@@ -210,7 +210,7 @@ describe("publication authority", () => {
       jobs: Record<
         string,
         {
-          needs?: string
+          needs?: string | string[]
           if?: string
           environment?: string
           permissions?: Record<string, unknown>
@@ -223,7 +223,10 @@ describe("publication authority", () => {
     expect(release?.if).toContain("!cancelled()")
     expect(release?.if).toContain("github.event_name == 'push'")
     expect(release?.if).toContain("github.ref == 'refs/heads/dev' && github.ref_protected")
-    expect(release?.needs).toBe("publish")
+    // The write token never reaches code that failed validation: `!cancelled()` alone would run
+    // this job after a failed validation, when `publish` is skipped.
+    expect(release?.needs).toEqual(["validation", "publish"])
+    expect(release?.if).toContain("needs.validation.result == 'success'")
     expect(release?.environment).toBeUndefined()
     expect(release?.permissions).toEqual({ contents: "write", actions: "read" })
     const previous = release?.steps?.find(
@@ -500,7 +503,7 @@ describe("the publishing workflows", () => {
     },
   )
 
-  test("a release job follows only a successful publish, and dev's prerelease job reports a failed one", () => {
+  test("stable's release job follows only a successful publish", () => {
     const stable = parse(".github/workflows/stable.yml") as {
       jobs: Record<string, { needs?: string; if?: string; permissions?: Record<string, string> }>
     }

@@ -10,7 +10,7 @@ export const promotionPrefix = "release/0.4.0/promote/"
 // protected stable tree from the initial 0.4.0 development tree. Never admit a different main.
 const stableMain = "56d8b8758b001c4eb0599ee9276aa02607310795"
 const devBaseline = "7b0aca66b52f0c2ce47f8ae9eb84ae1474a90863"
-const workflow = ".github/workflows/dev.yml"
+const workflow = ".github/workflows/publish.yml"
 const validationWorkflow = ".github/workflows/validation.yml"
 const required = ["branch-model", "version", "check", "windows", "installers"]
 const sha = "[a-f0-9]{40}"
@@ -160,7 +160,7 @@ export const checkExactPromotion = (
       publish.status !== "completed" ||
       publish.conclusion !== "success"
     )
-      return yield* reject("The latest official Dev run for the exact dev SHA is not green")
+      return yield* reject("The latest official Publish run for the exact dev SHA is not green")
   })
 
 /** Confirm that the official dev run did not skip validation or publication. */
@@ -175,8 +175,8 @@ export const checkSourceJobs = (
       "validation / windows",
       "validation / macos",
       "validation / installers",
-      "publish",
-      "prerelease",
+      "dev / publish",
+      "dev / prerelease",
     ],
     head,
     "Source dev",
@@ -341,7 +341,7 @@ export const verify = (
         api(`git/commits/${source}`, tree),
         api(`compare/${devBaseline}...${source}?per_page=1`, history),
         api(
-          `actions/workflows/dev.yml/runs?branch=dev&event=push&head_sha=${source}&per_page=1`,
+          `actions/workflows/publish.yml/runs?branch=dev&event=push&head_sha=${source}&per_page=1`,
           runs,
         ),
         Effect.tryPromise({

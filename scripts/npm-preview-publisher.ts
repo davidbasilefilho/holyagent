@@ -131,7 +131,8 @@ export const previewTagArgs = (change: PreviewChange): readonly string[] | undef
       ? ["dist-tag", "rm", change.package, change.tag]
       : undefined
   const parts = version.exec(change.version)
-  return parts && tag.test(change.tag) && (change.tag === "pr" || change.tag === `pr-${parts[1]}`)
+  // Only the tag of the PR that owns the version may be added; the floating `pr` is never written.
+  return parts && change.tag === `pr-${parts[1]}`
     ? ["dist-tag", "add", `${change.package}@${change.version}`, change.tag]
     : undefined
 }
@@ -149,10 +150,10 @@ const live = (root: string, npm: string, temp: string, token: string) =>
           confirm = value
         },
       )
-    const beforeWrite = (value: string, global: boolean) => {
+    const beforeWrite = (value: string) => {
       const match = version.exec(value)
       return confirm && match?.[2]
-        ? confirm(Number(match[1]), match[2], global)
+        ? confirm(Number(match[1]), match[2])
         : Effect.fail(denied("No exact candidate proof for the requested preview write"))
     }
     const userConfig = join(temp, "empty-user.npmrc")
@@ -194,7 +195,7 @@ const live = (root: string, npm: string, temp: string, token: string) =>
         Effect.gen(function* () {
           const args = previewTagArgs(change)
           if (!args) return yield* denied("Forbidden preview tag operation")
-          if (change.op === "add") yield* beforeWrite(change.version, change.tag === "pr")
+          if (change.op === "add") yield* beforeWrite(change.version)
           yield* invoke(args)
           pending = (v) =>
             v.tags[change.package][change.tag] ===
@@ -208,7 +209,7 @@ const live = (root: string, npm: string, temp: string, token: string) =>
           yield* run("Could not stage the verified archive bytes", async () => {
             await Bun.write(path, archive)
           })
-          yield* beforeWrite(value, false)
+          yield* beforeWrite(value)
           yield* invoke(["publish", path, "--access=public", `--tag=${staging}`])
           pending = (v) =>
             v.tags[name][staging] === value &&

@@ -95,7 +95,6 @@ export const withPreviewTag = (
 /** Reconciliation for one complete, already authenticated evidence snapshot. */
 export interface PreviewPlan {
   readonly sourceSha: string
-  readonly selected: number | null
   readonly candidates: readonly {
     readonly number: number
     readonly sha: string
@@ -121,6 +120,8 @@ export const parsePreviewEvidence = (
   Schema.decodeUnknownEffect(Snapshot, { onExcessProperty: "error" })(input).pipe(
     Effect.mapError(() => refused("Malformed preview evidence")),
   )
+// The bare `pr` is the retired floating tag. It stays in the namespace so a stray one is cleared
+// like any other tag no current PR owns, but it is never planned for writing.
 const ownedTag = /^pr(?:-([1-9]\d*))?$/
 const ownedVersion =
   /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-pr\.([1-9]\d*)\.\d{4}-\d\d-\d\d\.\d\d-\d\d-\d\d\.g[a-f0-9]{40}$/
@@ -151,7 +152,7 @@ const canonicalDate = (input: string) => {
 const rank = (a: Pull, b: Pull) =>
   a.committerUtc < b.committerUtc ? 1 : a.committerUtc > b.committerUtc ? -1 : b.number - a.number
 
-/** Decode and plan without credentials, I/O, trusting tags as proof, or selecting an older fallback. */
+/** Decode and plan without credentials, I/O, or trusting tags as proof. */
 export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewBlocked> =>
   Effect.gen(function* () {
     const s = yield* parsePreviewEvidence(input)
@@ -165,7 +166,7 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
     }
 
     const desired = new Map<string, string>()
-    // Rank open heads even if we could not publish one. Do not quietly substitute an older PR.
+    // Newest head first, so the newest PRs are staged first; every eligible PR gets its own tag.
     const selection = s.candidates.filter(({ open }) => open).toSorted(rank)
     const candidates: PreviewPlan["candidates"][number][] = []
     for (const pull of selection) {
@@ -216,8 +217,6 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
       if (ready) desired.set(`pr-${pull.number}`, version)
     }
 
-    const first = candidates[0]
-    if (first?.status === "ready" && first.version !== null) desired.set("pr", first.version)
     const changes: PreviewChange[] = []
     for (const name of previewPackages) {
       const tags = s.tags[name]
@@ -232,7 +231,7 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
       for (const [tag, version] of desired)
         if (tags[tag] !== version) changes.push({ op: "add", package: name, tag, version })
     }
-    return { sourceSha: s.source.sha, selected: first?.number ?? null, candidates, changes }
+    return { sourceSha: s.source.sha, candidates, changes }
   })
 
 const read = (path: string) =>
@@ -255,7 +254,6 @@ export const verifyPreviewTransition = (
     const next = decode(after)
     if (
       plan.sourceSha !== observed.sourceSha ||
-      plan.selected !== observed.selected ||
       JSON.stringify(plan.candidates) !== JSON.stringify(observed.candidates) ||
       !plan.changes.some((change) => JSON.stringify(change) === JSON.stringify(operation))
     )

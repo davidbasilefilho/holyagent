@@ -33,7 +33,7 @@ const proof: PromotionEvidence = {
   publishRun: {
     id: 45908297590,
     run_attempt: 1,
-    path: ".github/workflows/dev.yml",
+    path: ".github/workflows/publish.yml",
     event: "push",
     head_branch: "dev",
     head_sha: dev,
@@ -106,7 +106,7 @@ describe("the one-time exact promotion exception", () => {
       { publishRun: { ...proof.publishRun!, event: "pull_request" } },
       /not green/,
     ],
-    ["dev has no Dev run", { publishRun: undefined }, /not green/],
+    ["dev has no Publish run", { publishRun: undefined }, /not green/],
   ]
 
   for (const [name, variation, error] of denied)
@@ -124,8 +124,8 @@ test("source validation and prerelease jobs cannot be skipped in a green aggrega
     "validation / windows",
     "validation / macos",
     "validation / installers",
-    "publish",
-    "prerelease",
+    "dev / publish",
+    "dev / prerelease",
   ]
   const jobs = required.map((name) => ({
     name,
@@ -134,7 +134,7 @@ test("source validation and prerelease jobs cannot be skipped in a green aggrega
     conclusion: "success",
   }))
   expect(await Effect.runPromise(checkSourceJobs({ jobs }, dev))).toBeUndefined()
-  for (const name of ["publish", "validation / macos"]) {
+  for (const name of ["dev / publish", "validation / macos"]) {
     const skipped = jobs.map((job) => (job.name === name ? { ...job, conclusion: "skipped" } : job))
     const failure = await Effect.runPromise(Effect.flip(checkSourceJobs({ jobs: skipped }, dev)))
     expect(failure.detail).toContain(name)
@@ -250,7 +250,7 @@ describe("read-only preflight before any merge", () => {
       rest,
       [...green, one],
       [{ ...one, status: "IN_PROGRESS" }, ...rest],
-      [{ ...one, workflowName: "Dev" }, ...rest],
+      [{ ...one, workflowName: "Publish" }, ...rest],
       ...["SKIPPED", "FAILURE"].map((conclusion) => [{ ...one, conclusion }, ...rest]),
     ]) {
       const result = await Effect.runPromise(

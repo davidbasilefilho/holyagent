@@ -85,8 +85,11 @@ jobs:
           if-no-files-found: error
 
   prerelease:
-    needs: publish
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref_protected }}
+    # `!cancelled()` keeps the job running after a failed publish so it can report it, but it would
+    # also run after a failed validation (publish is then skipped). The write token is only for
+    # code that passed validation; a failed validation already fails the run.
+    needs: [validation, publish]
+    if: ${{ !cancelled() && needs.validation.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.ref_protected }}
     runs-on: ubuntu-latest
     # The current publication can wait about 10 minutes for npm to serve its tarball.
     timeout-minutes: 20

@@ -127,19 +127,32 @@ test("immutable publication and verified promotion are separate and isolated fro
     expect(await Effect.runPromise(executePreview(stage(name), x.io))).toBe("already-staged")
   }
   expect(await Effect.runPromise(executePreview(promote, x.io))).toBe("tag-verified")
-  expect(
-    await Effect.runPromise(
-      executePreview({ ...promote, change: { ...promote.change, tag: "pr" } }, x.io),
-    ),
-  ).toBe("tag-verified")
   expect(x.observed().tags.holyagent).toMatchObject({
-    pr: version,
     "pr-172": version,
     latest: "0.3.4",
     dev: "0.4.0-dev.1",
   })
-  // Promotion is per package: the other package's channels did not move.
-  expect(x.observed().tags["pi-holyagent-skills"]).not.toHaveProperty("pr")
+  // Promotion is per package: the other package's tag did not move.
+  expect(x.observed().tags["pi-holyagent-skills"]).not.toHaveProperty("pr-172")
+  const other = {
+    ...promote,
+    change: { ...promote.change, package: "pi-holyagent-skills" },
+  } as const
+  expect(await Effect.runPromise(executePreview(other, x.io))).toBe("tag-verified")
+  // The floating `pr` is no channel: it cannot be requested on either package.
+  for (const name of previewPackages)
+    await expect(
+      Effect.runPromise(
+        executePreview(
+          { ...promote, change: { ...promote.change, package: name, tag: "pr" } },
+          x.io,
+        ),
+      ),
+    ).rejects.toMatchObject({ detail: expect.stringContaining("no longer matches") })
+  for (const name of previewPackages)
+    expect(Object.keys(x.observed().tags[name]).sort()).toEqual(
+      [...Object.keys(initialTags), "pr-172", `pr-staged-172-${head}`].sort(),
+    )
   expect(x.calls.map((line) => line.split(" ")[0])).toEqual([
     "pack",
     "publish",
@@ -207,7 +220,7 @@ test("pending packages and arbitrary tag names cannot be requested for promotion
     detail: expect.stringContaining("no longer matches"),
   })
   for (const name of previewPackages) await Effect.runPromise(executePreview(stage(name), x.io))
-  for (const tag of ["latest", "dev", "pr-171", "arbitrary"]) {
+  for (const tag of ["latest", "dev", "pr", "pr-171", "arbitrary"]) {
     const request = { ...promote, change: { ...promote.change, tag } }
     await expect(Effect.runPromise(executePreview(request, x.io))).rejects.toMatchObject({
       detail: expect.stringContaining("no longer matches"),
@@ -274,7 +287,7 @@ test("a failed or misdirected registry write is reported rather than retried or 
   expect(fresh.observed().tags.holyagent["pr-172"]).toBeUndefined()
 })
 
-test("the reconciler stages every package first, promotes both channels on both, then cleans only its temporary tags", async () => {
+test("the reconciler stages every package first, tags only pr-<number> on both, then cleans only its temporary tags", async () => {
   const x = fixture()
   const current = await Effect.runPromise(reconcilePreviews(x.io))
   expect(current.changes).toEqual([])
@@ -285,24 +298,56 @@ test("the reconciler stages every package first, promotes both channels on both,
     `pack pi-holyagent-skills 172 ${head} ${time}`,
     `publish pi-holyagent-skills ${version}`,
     "tag holyagent pr-172",
-    "tag holyagent pr",
     "tag pi-holyagent-skills pr-172",
-    "tag pi-holyagent-skills pr",
     `tag holyagent ${staged}`,
     `tag pi-holyagent-skills ${staged}`,
   ])
   for (const name of previewPackages)
-    expect(x.observed().tags[name]).toEqual({ ...initialTags, "pr-172": version, pr: version })
+    expect(x.observed().tags[name]).toEqual({ ...initialTags, "pr-172": version })
   const steady = [...x.calls]
   await Effect.runPromise(reconcilePreviews(x.io))
   expect(x.calls).toEqual(steady)
 })
 
+test("the reconciler clears a stray floating pr tag from either package without touching other tags", async () => {
+  const x = fixture()
+  x.change((snapshot) => ({
+    ...snapshot,
+    tags: {
+      holyagent: { ...snapshot.tags.holyagent, pr: version },
+      "pi-holyagent-skills": { ...snapshot.tags["pi-holyagent-skills"], pr: version },
+    },
+  }))
+  await Effect.runPromise(reconcilePreviews(x.io))
+  expect(x.calls.filter((line) => line.startsWith("tag ")).slice(0, 2)).toEqual([
+    "tag holyagent pr",
+    "tag pi-holyagent-skills pr",
+  ])
+  for (const name of previewPackages)
+    expect(x.observed().tags[name]).toEqual({ ...initialTags, "pr-172": version })
+})
+
 test("no npm command can address dev/latest or a stage not owning that immutable version", () => {
   for (const name of previewPackages) {
-    for (const tag of ["dev", "latest", "pr-171", `pr-staged-171-${head}`, "--registry"]) {
+    for (const tag of ["dev", "latest", "pr", "pr-171", `pr-staged-171-${head}`, "--registry"]) {
       expect(previewTagArgs({ op: "add", package: name, tag, version })).toBeUndefined()
     }
+    // Another PR's version cannot be tagged as this PR, nor this version as another PR.
+    expect(
+      previewTagArgs({
+        op: "add",
+        package: name,
+        tag: "pr-172",
+        version: previewVersion("0.4.0", 171, time, head),
+      }),
+    ).toBeUndefined()
+    // The retired floating tag may only be removed.
+    expect(previewTagArgs({ op: "remove", package: name, tag: "pr", previous: version })).toEqual([
+      "dist-tag",
+      "rm",
+      name,
+      "pr",
+    ])
     for (const tag of ["dev", "latest", `pr-staged-171-${head}`, "--registry"]) {
       expect(
         previewTagArgs({ op: "remove", package: name, tag, previous: version }),

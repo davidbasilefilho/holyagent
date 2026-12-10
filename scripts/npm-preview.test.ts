@@ -83,21 +83,19 @@ const plan = (input: unknown) => Effect.runPromise(planPreview(input))
 const block = (input: unknown) => Effect.runPromise(Effect.flip(planPreview(input)))
 
 describe("preview channel evidence", () => {
-  test("selects by HEAD committer UTC with a stable PR-id tie and leaves latest/dev alone", async () => {
+  test("tags every eligible PR on both packages in a stable order and never writes a floating pr, latest or dev", async () => {
     const a = await plan(snapshot([second(), first(), candidate(2, prior, now)]))
     const b = await plan(snapshot([candidate(2, prior, now), first(), second()]))
     expect(a).toEqual(b)
-    expect(a.selected).toBe(3)
     expect(a.changes).toEqual(
       previewPackages.flatMap((name): PreviewChange[] => [
         { op: "add", package: name, tag: "pr-3", version: preview },
         { op: "add", package: name, tag: "pr-2", version: previewVersion("0.4.0", 2, now, prior) },
         { op: "add", package: name, tag: "pr-1", version: older },
-        { op: "add", package: name, tag: "pr", version: preview },
       ]),
     )
   })
-  test("does not promote an older ready preview when latest HEAD is not eligible or ready", async () => {
+  test("a newer HEAD that is not eligible or ready gets no tag, while other PRs keep theirs", async () => {
     for (const top of [
       { ...first(), sameRepository: false },
       { ...first(), base: "unprotected/topic" },
@@ -123,9 +121,25 @@ describe("preview channel evidence", () => {
       },
     ]) {
       const result = await plan(snapshot([second(), top], both({ pr: older, "pr-1": older })))
-      expect(result.selected).toBe(3)
+      expect(result.candidates.find(({ number }) => number === 3)?.status).not.toBe("ready")
+      // PR 1 keeps its own tag; only the stray floating tag goes.
       expect(result.changes).toEqual(eachPackage({ op: "remove", tag: "pr", previous: older }))
     }
+  })
+  test("a stray floating pr tag on either package is cleared, and never blocks planning", async () => {
+    const stray = both(
+      { "pr-3": preview },
+      { "pi-holyagent-skills": { "pr-3": preview, pr: preview } },
+    )
+    expect((await plan(snapshot([first()], stray))).changes).toEqual([
+      { op: "remove", package: "pi-holyagent-skills", tag: "pr", previous: preview },
+    ])
+    const onBoth = await plan(snapshot([first()], both({ "pr-3": preview, pr: older })))
+    expect(onBoth.changes).toEqual(eachPackage({ op: "remove", tag: "pr", previous: older }))
+    // With no open PR at all, the stray tag is still ours to clear.
+    expect((await plan(snapshot([], both({ pr: preview })))).changes).toEqual(
+      eachPackage({ op: "remove", tag: "pr", previous: preview }),
+    )
   })
   test("moves a channel only once every package holds its exact bytes, then names what is missing", async () => {
     const half = {
@@ -138,14 +152,11 @@ describe("preview channel evidence", () => {
       missing: ["pi-holyagent-skills"],
     })
     expect(waiting.changes).toEqual([])
-    const ready = await plan(
-      snapshot([first()], both({}, { holyagent: { "pr-3": preview, pr: preview } })),
-    )
+    const ready = await plan(snapshot([first()], both({}, { holyagent: { "pr-3": preview } })))
     expect(ready.candidates[0]).toMatchObject({ status: "ready", missing: [] })
     // Each package converges on its own tags: only the lagging package is written.
     expect(ready.changes).toEqual([
       { op: "add", package: "pi-holyagent-skills", tag: "pr-3", version: preview },
-      { op: "add", package: "pi-holyagent-skills", tag: "pr", version: preview },
     ])
   })
   test("validates a same-repository PR without a reviewer and rejects caller-supplied review metadata", async () => {
@@ -157,12 +168,12 @@ describe("preview channel evidence", () => {
   test("closes, reopens, and removes stale or superseded tags without republishing immutable bytes", async () => {
     const tags = both({ pr: preview, "pr-3": preview, unrelated: "stable", latest: "0.3.4" })
     const closed = await plan(snapshot([{ ...first(), open: false }, second()], tags))
-    expect(closed.selected).toBe(1)
     for (const change of eachPackage({ op: "remove", tag: "pr-3", previous: preview }))
       expect(closed.changes).toContainEqual(change)
-    for (const change of eachPackage({ op: "add", tag: "pr", version: older }))
+    for (const change of eachPackage({ op: "add", tag: "pr-1", version: older }))
       expect(closed.changes).toContainEqual(change)
-    expect(await plan(snapshot([first()], tags))).toMatchObject({ selected: 3, changes: [] })
+    const settled = both({ "pr-3": preview, unrelated: "stable", latest: "0.3.4" })
+    expect(await plan(snapshot([first()], settled))).toMatchObject({ changes: [] })
     const pushed = { ...first(), sha: prior }
     expect((await plan(snapshot([pushed], tags))).changes).toHaveLength(4)
   })
@@ -203,12 +214,12 @@ describe("preview channel evidence", () => {
     ).toContain("invalid commit UTC")
   })
   test("readback checks drift and refuses unrelated changes, even with a nominally successful write", async () => {
-    const old = snapshot([first()], both({ latest: "0.3.4", dev: "0.4.0-dev.1", "pr-3": preview }))
+    const old = snapshot([first()], both({ latest: "0.3.4", dev: "0.4.0-dev.1" }))
     const after = {
       ...old,
-      tags: { ...old.tags, holyagent: { ...old.tags.holyagent, pr: preview } },
+      tags: { ...old.tags, holyagent: { ...old.tags.holyagent, "pr-3": preview } },
     }
-    const op = { op: "add", package: "holyagent", tag: "pr", version: preview } as const
+    const op = { op: "add", package: "holyagent", tag: "pr-3", version: preview } as const
     expect(await Effect.runPromise(verifyPreviewTransition(old, after, op))).toBeUndefined()
     for (const moved of [
       old,
@@ -221,7 +232,7 @@ describe("preview channel evidence", () => {
         ...after,
         tags: {
           holyagent: old.tags.holyagent,
-          "pi-holyagent-skills": { ...old.tags["pi-holyagent-skills"], pr: preview },
+          "pi-holyagent-skills": { ...old.tags["pi-holyagent-skills"], "pr-3": preview },
         },
       },
       { ...after, candidates: [{ ...first(), sha: prior }] },
@@ -389,7 +400,7 @@ describe("controlled exact-Git preview packaging", () => {
   }, 20000)
 })
 
-test("live read binds the exact HEAD and workflow attempt, but a newer fork still wins the global ranking", async () => {
+test("live read binds the exact HEAD and workflow attempt, and a newer fork neither gets a tag nor blocks the same-repository PR", async () => {
   const git = Bun.spawnSync(["git", "show", "-s", "--format=%H%n%cI", "HEAD"])
   const [source = "", date = ""] = git.stdout.toString().trim().split(/\r?\n/)
   const utc = new Date(date).toISOString().replace(".000Z", "Z")
@@ -538,7 +549,8 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
     },
   })
   const loaded = await plan(raw)
-  expect(loaded.selected).toBe(2)
+  // The fork's newer head is not eligible, so only PR 1 is tagged; the stray `pr` is cleared.
+  expect(loaded.candidates.find(({ number }) => number === 2)?.status).toBe("ineligible")
   expect(loaded.changes).toEqual(
     previewPackages.flatMap((name): PreviewChange[] => [
       { op: "remove", package: name, tag: "pr", previous: packed.version },
@@ -548,12 +560,9 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
   expect(attempt).toEndWith("/actions/runs/51/attempts/2/jobs")
   expect(auth.some((url) => url.endsWith("/reviews"))).toBe(false)
   if (!confirm) throw new Error("Missing write confirmation")
-  await Effect.runPromise(confirm(1, source, false))
-  await expect(Effect.runPromise(confirm(1, source, true))).rejects.toMatchObject({
-    detail: expect.stringContaining("not the global winner"),
-  })
+  await Effect.runPromise(confirm(1, source))
   runAttempt = 3
-  await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
+  await expect(Effect.runPromise(confirm(1, source))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
   })
   runAttempt = 2
@@ -593,7 +602,7 @@ test("live read binds the exact HEAD and workflow attempt, but a newer fork stil
   }
   receipt = "exact"
   testResult = "skipped"
-  await expect(Effect.runPromise(confirm(1, source, false))).rejects.toMatchObject({
+  await expect(Effect.runPromise(confirm(1, source))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
   })
   const skipped = await Effect.runPromise(readPreviewPlan(process.cwd(), "test-token", request))

@@ -94,7 +94,6 @@ const relevant = (p: typeof Pull.Type) =>
 export type PreviewConfirmation = (
   number: number,
   head: string,
-  global: boolean,
 ) => Effect.Effect<void, PreviewBlocked>
 
 /**
@@ -318,41 +317,24 @@ export const readPreviewEvidence = (
       if (!mainTags?.ok || !skillsTags?.ok)
         throw denied("The public npm dist-tags could not be read")
       if (setConfirmation)
-        setConfirmation((number, head, global) =>
+        setConfirmation((number, head) =>
           Effect.tryPromise({
             try: async () => {
               const selected = all.find((p) => p.number === number && p.head.sha === head)
               const observed = confirmed.get(number)
               if (!selected || observed?.state !== "success")
                 throw denied("The target lacks successful exact validation")
-              if (global) {
-                const before = await Effect.runPromise(
-                  planPreview({
-                    repository: repo,
-                    source: { sha: current.commit.sha, checkout, protected: true },
-                    complete: true,
-                    candidates,
-                    tags: { holyagent: {}, "pi-holyagent-skills": {} },
-                  }),
-                )
-                if (before.selected !== number)
-                  throw denied("The chosen head is not the global winner")
-              }
-              const [protectedDev, exact, newest, protectedMain] = await Promise.all([
+              const [protectedDev, exact, protectedMain] = await Promise.all([
                 protectedBranch("dev"),
                 git(`pulls/${number}`, Pull),
-                global ? openPRs() : Promise.resolve(all),
                 main ? protectedBranch("main") : Promise.resolve(undefined),
               ])
               if (
                 protectedDev.commit.sha !== checkout ||
                 protectedMain?.commit.sha !== main?.commit.sha ||
-                JSON.stringify(observedPRs([exact])) !== JSON.stringify(observedPRs([selected])) ||
-                JSON.stringify(observedPRs(newest)) !== JSON.stringify(observedPRs(all))
+                JSON.stringify(observedPRs([exact])) !== JSON.stringify(observedPRs([selected]))
               )
-                throw denied(
-                  "The protected source, selected PR, or global winner moved before the write",
-                )
+                throw denied("The protected source or selected PR moved before the write")
               const now = await validationOf(exact)
               if (now.state !== "success" || now.attempt !== observed.attempt)
                 throw denied("The successful validation attempt changed before the write")

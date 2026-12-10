@@ -1,6 +1,6 @@
 name: PR preview channels
 
-# Manages the npm preview tags (`pr`, `pr-<number>` and the temporary `pr-staged-*`) of both public
+# Manages the npm preview tags (`pr-<number>` and the temporary `pr-staged-*`) of both public
 # packages. It never writes `latest` or `dev`, and stays disabled until NPM_PREVIEW_ENABLED is true.
 
 on:

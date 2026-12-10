@@ -34,7 +34,7 @@ type Step = {
   with?: Record<string, string>
   env?: Record<string, string>
 }
-type Job = { needs?: string; steps: Step[] }
+type Job = { needs?: string | string[]; steps: Step[] }
 const workflow = (name: string) =>
   Bun.YAML.parse(readFileSync(join(root, `.github/workflows/${name}.yml`), "utf8")) as {
     jobs: Record<string, Job>
@@ -121,7 +121,8 @@ describe("npm publication", () => {
       const jobs = workflow(name).jobs
       const publish = jobs["publish"]!
       const release = jobs[name === "stable" ? "release" : "prerelease"]!
-      expect(release.needs).toBe("publish")
+      // Dev's prerelease job holds the write token, so it also needs validation (see dev.yml).
+      expect(release.needs).toEqual(name === "stable" ? "publish" : ["validation", "publish"])
       const pack = publish.steps.find((step) => step.run?.includes("bun pm pack"))!
       const npm = publish.steps.find((step) => step.run?.includes("scripts/npm-publishing.ts"))!
       const upload = publish.steps.find((step) =>
