@@ -5,7 +5,7 @@
   "roleTask": "Explorer.map",
   "slug": "map-the-practical-parity-of-the-agentic",
   "objective": "Map the practical parity of the agentic process across HolyAgent's Claude Code, Pi and Codex integrations and list each gap with evidence.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Repository /home/user/holyagent at origin/dev (checkout /home/user/holyagent-fix-cloud-setup, read-only): packages/integrations/{claude,pi,codex}, packages/runtime/src (cli, pi, setup/codex, instructions), docs/pi/claude-parity.md and other parity docs. Also note what feat/pi-native-root (/home/user/holyagent-feat-pi-native-root) already adds for Pi."
   ],
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:41:51.711Z"
+  },
   "createdAt": "2026-12-10T18:41:30.933Z"
 }
