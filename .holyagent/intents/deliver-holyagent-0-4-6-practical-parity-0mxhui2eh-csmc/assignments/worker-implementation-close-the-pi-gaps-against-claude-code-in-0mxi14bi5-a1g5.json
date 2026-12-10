@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0mxi14bi5-a1g5",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-pi-gaps-against-claude-code-in",
+  "objective": "Close the Pi gaps against Claude Code in the Intent/Assignment process: automatic agent-launch recording and the Intent requirements after resume or compaction.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-feat-pi-parity (branch feat/pi-parity, from dev, which now includes the native-root grant of #270). Make no git writes (no stash, checkout, reset, add, commit); the root commits.",
+    "H4 agent-launch record: Claude Code records a dispatched specialist automatically (runtime/src/cli/hook.ts, the PostToolUse agent-launch hook: when the launch prompt's first line is the dispatched-Assignment marker it runs assignment record with the agent id and says so; on failure it hands the step back to the root). Pi has no recorder: the Pi root text (instructions/<family>/root/dispatch.md, e.g. kimi-k3.1 line 8) asks the root to record by hand, and docs/pi/claude-parity.md:137 claims the launcher records it. Add the same behavior to the Pi extension (a tool_result handler on the pi-subagents launch tool, or the launcher glue the doc describes), reusing the runtime's marker test and record logic rather than a second copy, so a launched Assignment is recorded with its agent id without the root doing it. Then update the Pi families' root text through the requirements tree (load the 'requirements' skill) so it says the launcher records it, as the Claude text says a hook does.",
+    "H2: after a resume or compaction, the Claude SessionStart hook adds the requirements of the Intent in use (docs/hooks.md:18); the Pi extension does not (docs/pi/extensions.md 'Not covered yet'). Add it to the Pi root's session_start(resume)/session_compact context within the same budget. Also add the setup-incomplete notice and the legacy-state notice the Claude hook adds, if they apply on Pi; the cloud identity text does not apply (no Pi cloud), say so in the doc.",
+    "Fix docs/pi/extensions.md ('Not covered yet'), docs/pi/claude-parity.md and docs/hooks.md where they describe these."
+  ],
+  "constraints": [
+    "Practical parity, not identical behavior (maintainer: 'tem que ter paridade prática entre as integrações, não necessariamente idêntico, mas prático'; 'eu também quis dizer na parte do processo agentico').",
+    "No friction or mandatory ceremony that worsens results, and nothing in agent context that makes agents track usage, tokens or word limits; generalization is essential.",
+    "Use Effect as AGENTS.md requires in runtime code; the Pi extension follows its existing patterns. JSDoc on every exported item; docs and comments in English."
+  ],
+  "criteria": [
+    {
+      "text": "A Pi root that launches a dispatched Assignment's specialist gets it recorded with the agent id automatically, with the same marker test and the same hand-back on failure as the Claude hook; a launch without the marker records nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "After a resume or compaction the Pi root's context carries the requirements of the Intent in use within the context budget",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Pi families' root text and the Pi docs describe the automatic record and no longer ask the root to record by hand",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Claude behavior and Pi child sessions are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior has a test that fails on the base",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass in the work tree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/src/launch-record.ts",
+    "packages/integrations/pi/tests/launch-record.test.ts",
+    "packages/integrations/pi/tests/extension.test.ts",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/instructions/requirements",
+    "packages/runtime/src/instructions/kimi-k3.1",
+    "packages/runtime/src/instructions/glm-5.4",
+    "packages/runtime/src/instructions/minimax-m4",
+    "packages/runtime/src/instructions/gpt-6",
+    "packages/runtime/src/instructions/coverage.ts",
+    "docs/pi/extensions.md",
+    "docs/pi/claude-parity.md",
+    "docs/hooks.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-pi-parity"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T20:48:19.517Z"
+}
