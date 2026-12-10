@@ -1,16 +1,14 @@
 import { Effect } from "effect"
 
 import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import { record } from "../domain/lifecycle.ts"
-import { findAssignment } from "../domain/project.ts"
-import { agentsFor, RoleTask, routeFor } from "../domain/route.ts"
-import type { Snapshot } from "../state/store.ts"
+import { RoleTask } from "../domain/route.ts"
+import { launchTransition } from "./agent-launch.ts"
 import { coreCommand } from "./core.ts"
-import { AgentMismatch } from "./errors.ts"
 import type { Call, Command } from "./types.ts"
 
-/** The plugin namespace the host knows the specialists under. */
-export const PLUGIN_NAMESPACE = "holyagent"
+// The launch transition lives apart from the command table so the Pi extension, which runs on
+// Node inside Pi, records launches without loading the commands.
+export { launchTransition, PLUGIN_NAMESPACE } from "./agent-launch.ts"
 
 const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
 
@@ -81,42 +79,6 @@ const CLOSE_USAGE =
 const LIST_USAGE = "assignment list [--state <state>] [--all] [--full]"
 
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
-
-const withoutNamespace = (type: string | undefined): string | undefined =>
-  type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
-
-/**
- * The transition that records the launch of a Running Assignment: binds the agent id, or with none
- * returns the Assignment to Ready because the launch failed. The `record` command and the launch
- * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
- * type that was launched must be the one the Assignment's route names.
- */
-export const launchTransition = (
-  snapshot: Snapshot,
-  id: string,
-  agentId: string | undefined,
-  launchedAs?: { readonly type: string | undefined },
-) =>
-  Effect.gen(function* () {
-    const assignment = yield* findAssignment(snapshot.project, id)
-    const route = routeFor(assignment.roleTask)
-    const { model, effort } = route
-    // A screen Assignment may be launched as the agent file of either form; the one a machine
-    // uses is decided at dispatch, and a plain agent never carries the screen tools.
-    const agents = agentsFor(route, assignment.screen)
-    const launched = withoutNamespace(launchedAs?.type)
-    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-      return yield* new AgentMismatch({
-        expected: agents.join(" or "),
-        launched: launchedAs.type,
-      })
-    return yield* record(
-      snapshot.project,
-      snapshot.specialists,
-      id,
-      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
-    )
-  })
 
 /** Records the launch of a Running Assignment under the state lock (see {@link launchTransition}). */
 export const recordLaunch = (

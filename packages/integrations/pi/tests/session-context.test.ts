@@ -89,6 +89,14 @@ describe("piContext", () => {
     expect(specialist).toContain("Ship the thing")
   })
 
+  test("gives the requirements to the root and never to a specialist", () => {
+    const requirements = { id: "intent-1", revision: 2, requirements: ["Keep the API stable."] }
+    expect(piContext("root", "/pkg", { status, requirements })).toContain("Keep the API stable.")
+    const specialist = piContext("specialist", "/pkg", { status, requirements }) ?? ""
+    expect(specialist).not.toContain("holyagent requirements:")
+    expect(specialist).toBe(piContext("specialist", "/pkg", { status }) ?? "")
+  })
+
   test("adds the Running rows of a reconcile result", () => {
     const reconcile = { running: [{ id: "assignment-1", role: "Worker.implementation" }] }
     expect(piContext("root", "/pkg", { status, reconcile })).toContain("assignment-1")
