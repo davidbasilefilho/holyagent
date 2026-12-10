@@ -1842,7 +1842,7 @@ var init_Array = __esm(() => {
   map2 = /* @__PURE__ */ dual(2, (self, f) => self.map(f));
 });
 
-var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3, bigint1e6, bigint1e9, bigintNanosPerMinute, bigintNanosPerHour, bigintNanosPerDay, bigintNanosPerWeek, roundTiesAwayFromZero = (input) => BigInt(Math.sign(input) * Math.round(Math.abs(input))), roundMillisToNanos = (millis) => Number.isInteger(millis) ? BigInt(millis) * bigint1e6 : roundTiesAwayFromZero(millis * 1e6), fromNanosNumber = (nanos) => make4(Number.isFinite(nanos) ? roundTiesAwayFromZero(nanos) : nanos), nanosToUnit = (nanos, divisor) => {
+var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint24, bigint60, bigint1e3, bigint1e6, bigint1e9, bigintNanosPerMinute, bigintNanosPerHour, bigintNanosPerDay, bigintNanosPerWeek, roundTiesAwayFromZero = (input) => BigInt(Math.sign(input) * Math.round(Math.abs(input))), roundMillisToNanos = (millis) => Number.isInteger(millis) ? BigInt(millis) * bigint1e6 : roundTiesAwayFromZero(millis * 1e6), fromNanosNumber = (nanos) => make4(Number.isFinite(nanos) ? roundTiesAwayFromZero(nanos) : nanos), nanosToUnit = (nanos, divisor) => {
   const value = Number(nanos);
   if (Number.isFinite(value))
     return value / divisor;
@@ -2009,7 +2009,38 @@ var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3
     };
   }
   return duration;
-}, isDuration = (u) => hasProperty2(u, TypeId4), zero, infinity, negativeInfinity, nanos = (nanos) => make4(nanos), millis = (millis) => make4(millis), toMillis = (self) => match2(fromInputUnsafe(self), {
+}, isDuration = (u) => hasProperty2(u, TypeId4), isZero = (self) => {
+  switch (self.value._tag) {
+    case "Millis":
+      return self.value.millis === 0;
+    case "Nanos":
+      return self.value.nanos === bigint0;
+    case "Infinity":
+    case "NegativeInfinity":
+      return false;
+  }
+}, isNegative = (self) => {
+  switch (self.value._tag) {
+    case "Millis":
+      return self.value.millis < 0;
+    case "Nanos":
+      return self.value.nanos < bigint0;
+    case "NegativeInfinity":
+      return true;
+    case "Infinity":
+      return false;
+  }
+}, abs = (self) => {
+  switch (self.value._tag) {
+    case "Infinity":
+    case "NegativeInfinity":
+      return infinity;
+    case "Millis":
+      return self.value.millis < 0 ? make4(-self.value.millis) : self;
+    case "Nanos":
+      return self.value.nanos < bigint0 ? make4(-self.value.nanos) : self;
+  }
+}, zero, infinity, negativeInfinity, nanos = (nanos) => make4(nanos), millis = (millis) => make4(millis), toMillis = (self) => match2(fromInputUnsafe(self), {
   onMillis: identity,
   onNanos: (nanos) => nanosToUnit(nanos, 1e6),
   onInfinity: () => Infinity,
@@ -2029,7 +2060,79 @@ var TypeId4 = "~effect/Duration", bigint0, bigint1, bigint2, bigint10, bigint1e3
   onMillis: (self, that) => self === that,
   onNanos: (self, that) => self === that,
   onInfinity: (self, that) => self.value._tag === that.value._tag
-}), equals2;
+}), equals2, parts = (self) => {
+  if (self.value._tag === "Infinity") {
+    return {
+      days: Infinity,
+      hours: Infinity,
+      minutes: Infinity,
+      seconds: Infinity,
+      millis: Infinity,
+      nanos: Infinity
+    };
+  }
+  if (self.value._tag === "NegativeInfinity") {
+    return {
+      days: -Infinity,
+      hours: -Infinity,
+      minutes: -Infinity,
+      seconds: -Infinity,
+      millis: -Infinity,
+      nanos: -Infinity
+    };
+  }
+  const n = toNanosUnsafe(self);
+  const neg = n < bigint0;
+  const a = neg ? -n : n;
+  const ms = a / bigint1e6;
+  const sec = ms / bigint1e3;
+  const min = sec / bigint60;
+  const hr = min / bigint60;
+  const d = hr / bigint24;
+  const sign = neg ? -1 : 1;
+  return {
+    days: sign * Number(d),
+    hours: sign * Number(hr % bigint24),
+    minutes: sign * Number(min % bigint60),
+    seconds: sign * Number(sec % bigint60),
+    millis: sign * Number(ms % bigint1e3),
+    nanos: sign * Number(a % bigint1e6)
+  };
+}, format2 = (self) => {
+  if (self.value._tag === "Infinity") {
+    return "Infinity";
+  }
+  if (self.value._tag === "NegativeInfinity") {
+    return "-Infinity";
+  }
+  if (isZero(self)) {
+    return "0";
+  }
+  if (isNegative(self)) {
+    return "-" + format2(abs(self));
+  }
+  const fragments = parts(self);
+  const pieces = [];
+  if (fragments.days !== 0) {
+    pieces.push(`${fragments.days}d`);
+  }
+  if (fragments.hours !== 0) {
+    pieces.push(`${fragments.hours}h`);
+  }
+  if (fragments.minutes !== 0) {
+    pieces.push(`${fragments.minutes}m`);
+  }
+  if (fragments.seconds !== 0) {
+    pieces.push(`${fragments.seconds}s`);
+  }
+  if (fragments.millis !== 0) {
+    pieces.push(`${fragments.millis}ms`);
+  }
+  if (fragments.nanos !== 0) {
+    pieces.push(`${fragments.nanos}ns`);
+  }
+  return pieces.join(" ");
+};
 var init_Duration = __esm(() => {
   init_Equal();
   init_Function();
@@ -2041,6 +2144,8 @@ var init_Duration = __esm(() => {
   bigint1 = /* @__PURE__ */ BigInt(1);
   bigint2 = /* @__PURE__ */ BigInt(2);
   bigint10 = /* @__PURE__ */ BigInt(10);
+  bigint24 = /* @__PURE__ */ BigInt(24);
+  bigint60 = /* @__PURE__ */ BigInt(60);
   bigint1e3 = /* @__PURE__ */ BigInt(1000);
   bigint1e6 = /* @__PURE__ */ BigInt(1e6);
   bigint1e9 = /* @__PURE__ */ BigInt(1e9);
@@ -2969,7 +3074,7 @@ ${prefix}}`;
   };
   MatchImpl.prototype = Proto;
   return MatchImpl;
-}, MatchImpl, matchEffect, match3, matchEager, exit = (self) => effectIsExit(self) ? exitSucceed(self) : exitPrimitive(self), exitPrimitive, timeoutOrElse, timeoutOption, ScopeTypeId = "~effect/Scope", ScopeCloseableTypeId = "~effect/Scope/Closeable", scopeTag, scopeClose = (self, exit_) => withFiber((fiber) => {
+}, MatchImpl, matchEffect, match3, matchEager, exit = (self) => effectIsExit(self) ? exitSucceed(self) : exitPrimitive(self), exitPrimitive, timeoutOrElse, timeoutErrorFromDuration = (duration) => new TimeoutError(`Operation timed out after '${format2(duration)}'`), timeout, timeoutOption, ScopeTypeId = "~effect/Scope", ScopeCloseableTypeId = "~effect/Scope/Closeable", scopeTag, scopeClose = (self, exit_) => withFiber((fiber) => {
   fiberEnterUninterruptibleUnsafe(fiber);
   return scopeCloseUnsafe(self, exit_) ?? void_;
 }), scopeCloseUnsafe = (self, exit_) => {
@@ -3427,7 +3532,7 @@ ${prefix}}`;
   });
   fiber.setContext(add(add(context, ParentSpan, span), CurrentStackFrame, frame(fiber.cache.stackFrame, span)));
   return self;
-}), ClockRef, MAX_TIMER_MILLIS, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef))), sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration))), currentTimeMillis, AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError", AsyncFiberError, UnknownErrorTypeId = "~effect/Cause/UnknownError", UnknownError, ConsoleRef, logLevelToOrder = (level) => {
+}), ClockRef, MAX_TIMER_MILLIS, nanosPerMilli, monotonicNowNanos, wallTimeNanos, clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef))), sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration))), currentTimeMillis, TimeoutErrorTypeId = "~effect/Cause/TimeoutError", TimeoutError, AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError", AsyncFiberError, UnknownErrorTypeId = "~effect/Cause/UnknownError", UnknownError, ConsoleRef, logLevelToOrder = (level) => {
   switch (level) {
     case "All":
       return Number.MIN_SAFE_INTEGER;
@@ -4113,6 +4218,13 @@ var init_effect = __esm(() => {
     }
   });
   timeoutOrElse = /* @__PURE__ */ dual(2, (self, options) => flatMap(timeoutOption(self, options.duration), (option) => isNone2(option) ? options.orElse() : succeed3(option.value)));
+  timeout = /* @__PURE__ */ dual(2, (self, duration) => {
+    const decoded = fromInputUnsafe(duration);
+    return timeoutOrElse(self, {
+      duration: decoded,
+      orElse: () => fail3(timeoutErrorFromDuration(decoded))
+    });
+  });
   timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as(sleep(duration), none2())));
   scopeTag = /* @__PURE__ */ Service("effect/Scope");
   scopeCloseFinalizers = /* @__PURE__ */ fnUntraced(function* (self, finalizers, exit_) {
@@ -4328,6 +4440,14 @@ var init_effect = __esm(() => {
     };
   }();
   currentTimeMillis = /* @__PURE__ */ clockWith((clock) => clock.currentTimeMillis);
+  TimeoutError = class TimeoutError extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
+    [TimeoutErrorTypeId] = TimeoutErrorTypeId;
+    constructor(message) {
+      super({
+        message
+      });
+    }
+  };
   AsyncFiberError = class AsyncFiberError extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
     [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
     constructor(fiber) {
@@ -4976,7 +5096,7 @@ var init_Metric = () => {};
 
 var init_Supervisor = () => {};
 
-var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, never2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeoutOption2, timeoutOrElse2, sleep2, raceFirst2, filter2, filterOrFail2, match4, matchEffect3, provide4, serviceOption2, provideService2, scoped2, acquireRelease2, acquireUseRelease2, ensuring2, onError2, uninterruptible2, forever3, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
+var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, never2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeout2, timeoutOption2, timeoutOrElse2, sleep2, raceFirst2, filter2, filterOrFail2, match4, matchEffect3, provide4, serviceOption2, provideService2, scoped2, acquireRelease2, acquireUseRelease2, ensuring2, onError2, uninterruptible2, forever3, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
 var init_Effect = __esm(() => {
   init_core();
   init_effect();
@@ -5021,6 +5141,7 @@ var init_Effect = __esm(() => {
   retry2 = retry;
   ignore2 = ignore;
   orElseSucceed2 = orElseSucceed;
+  timeout2 = timeout;
   timeoutOption2 = timeoutOption;
   timeoutOrElse2 = timeoutOrElse;
   sleep2 = sleep;
@@ -26366,6 +26487,10 @@ var init_directive2 = __esm(() => {
   init_directive();
 });
 
+var init_tree2 = __esm(() => {
+  init_tree();
+});
+
 var init_environment3 = __esm(() => {
   init_environment2();
 });
@@ -26443,10 +26568,6 @@ class Streamed {
 
 var init_capabilities3 = __esm(() => {
   init_capabilities();
-});
-
-var init_tree2 = __esm(() => {
-  init_tree();
 });
 
 import { mkdir as mkdir12, mkdtemp as mkdtemp4, rm as rm16 } from "fs/promises";
@@ -27176,7 +27297,7 @@ var init_settings6 = __esm(() => {
 
 import { Buffer as Buffer2 } from "buffer";
 import { win32 as win3212 } from "path";
-var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout2 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
+var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout3 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
   const code = character.charCodeAt(0);
   return code >= 32 && code !== 127;
 }), variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1], windowsDefaultExecutables;
@@ -27233,7 +27354,7 @@ public static class HolyAgentProtocolAssociation {
     const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
       cwd: root,
       stdin: "closed"
-    }).pipe(timeoutOption2(timeout2));
+    }).pipe(timeoutOption2(timeout3));
     if (isNone2(result) || result.value.exitCode !== 0 || result.value.stdout.length > maxOutput)
       return;
     const parsed = yield* decodeUnknownEffect2(protocolExecutables)(result.value.stdout, {
@@ -36337,7 +36458,7 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
     },
     series
   };
-}, renderUsageJson = (report) => JSON.stringify(report, null, 2), SERIES_POINTS = 8, n = (value) => value.toLocaleString("en-US"), parts = (tokens) => `uncached input ${n(tokens.uncachedInput)}, cache read ${n(tokens.cacheRead)}, cache write ${n(tokens.cacheWrite)}, output ${n(tokens.output)}`, sampled = (series) => {
+}, renderUsageJson = (report) => JSON.stringify(report, null, 2), SERIES_POINTS = 8, n = (value) => value.toLocaleString("en-US"), parts2 = (tokens) => `uncached input ${n(tokens.uncachedInput)}, cache read ${n(tokens.cacheRead)}, cache write ${n(tokens.cacheWrite)}, output ${n(tokens.output)}`, sampled = (series) => {
   if (series.length <= SERIES_POINTS)
     return series;
   const picks = new Set(Array.from({ length: SERIES_POINTS }, (_, index) => Math.round(index * (series.length - 1) / (SERIES_POINTS - 1))));
@@ -36358,14 +36479,14 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
     `${n(report.turns)} turns in ${n(report.sessions)} session files; ${n(report.total)} tokens`,
     ...unreadable,
     ...skipped,
-    `Total: ${parts(report.tokens)}`,
-    `Per turn: ${parts(report.perTurn)}`,
+    `Total: ${parts2(report.tokens)}`,
+    `Per turn: ${parts2(report.perTurn)}`,
     "",
     "By provider and model:",
     ...report.models.flatMap((row) => [
       `  ${row.provider} ${row.model}: ${n(row.total)} tokens in ${n(row.turns)} turns`,
-      `    ${parts(row.tokens)}`,
-      `    per turn: ${parts(row.perTurn)}`
+      `    ${parts2(row.tokens)}`,
+      `    per turn: ${parts2(row.perTurn)}`
     ]),
     "",
     `Inputs: ${n(report.media.images)} images, ${n(report.media.videos)} videos`,
@@ -36559,7 +36680,7 @@ Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)
 `;
 var init_delegating2 = () => {};
 
-var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- H4 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- H4 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise or on `resume`, run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 var init_dispatch2 = () => {};
 
 var evidence_and_steering_default2 = `## Evidence and steering
@@ -36896,7 +37017,7 @@ Before changing anything, load \`hillclimb\` when the work is judged against a b
 `;
 var init_delegating3 = () => {};
 
-var dispatch_default3 = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through `assignment dispatch`:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.\n";
+var dispatch_default3 = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through `assignment dispatch`:\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.\n2. Launch a single specialist with the host's agent tool. Use an inline workflow when it helps coordinate several Assignments and supports the route. A launcher that records a spawn says so in its result; otherwise or on a resume, run `assignment record <id> --agent <agent-id>` (`--failed` on launch failure).\n3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Get workflow report files from `assignment reports`. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap to the same specialist through the host's resume control and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.\n";
 var init_dispatch3 = () => {};
 
 var identity_default3 = `# HolyAgent root
@@ -37258,7 +37379,7 @@ Before changing anything, load \`hillclimb\` when the work is judged against a b
 `;
 var init_delegating4 = () => {};
 
-var dispatch_default4 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through `assignment dispatch`: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent. <!-- O22 -->\n";
+var dispatch_default4 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through `assignment dispatch`: <!-- O2: three outcome steps, since their order is fixed. -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns the agent, model and effort (or a warm agent to continue) and a `prompt` value. Pass that value verbatim and keep the brief out of your context. Use absolute paths for package files named in the brief.\n2. Use the host's agent tool for a single specialist. Use an inline workflow when it helps coordinate several Assignments and supports the route. A launcher that records a spawn says so in its result; otherwise or on a resume, run `assignment record <id> --agent <agent-id>` (`--failed` on launch failure).\n3. Close with `assignment close <id> --outcome <o> --report-file <path>` using the specialist's original file. For a workflow, get the file from `assignment reports`. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back to the same specialist through the host's resume control, then close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Reuse\n\nReuse is the CLI's decision: `assignment dispatch` prints either `continue` with a warm agent id and the text to send, or a spawn. For `continue`, resume that agent and send the text. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from. You only obey.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent. <!-- O22 -->\n";
 var init_dispatch4 = () => {};
 
 var evidence_and_steering_default3 = `## Evidence and steering
@@ -37606,7 +37727,7 @@ Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)
 `;
 var init_delegating5 = () => {};
 
-var dispatch_default5 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- K28, K36: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- K5 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default5 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- K28, K36: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- K5 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise or on `resume`, run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 var init_dispatch5 = () => {};
 
 var evidence_and_steering_default4 = `## Evidence and steering
@@ -37940,7 +38061,7 @@ Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)
 `;
 var init_delegating6 = () => {};
 
-var dispatch_default6 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- H4 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. Record the agent with `assignment record <id> --agent <agent-id>` (`--failed` on launch failure), unless the launcher says it recorded it.\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default6 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nDispatch every Assignment in these steps: <!-- H4 -->\n\n1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of your context and use absolute package file paths in it.\n2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise or on `resume`, run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).\n3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. If the notice carries only text, save it verbatim first. Add `--accept \"<rationale>\"` once its evidence holds.\n\nSend an evidence gap back through `agent` `resume` with the specialist's `pi:` agent id and close again. For a workflow agent, draft a follow-up with `--follow-up-of`.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host\u2019s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: close as `interrupted`, in that turn, each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 var init_dispatch6 = () => {};
 
 var evidence_and_steering_default5 = `## Evidence and steering
@@ -38960,21 +39081,97 @@ var VCS_COMMANDS = [
   }
 ];
 
-init_dist();
 init_host2();
+
+init_route();
+
+init_dist();
+
+init_errors3();
 
 init_lifecycle();
 
 init_project();
 
-init_route();
+init_dist();
+import { stat as stat7 } from "fs/promises";
+
+init_files();
+
+var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+
+init_launches();
+
+init_store();
+
+init_tree2();
+init_errors7();
+
+init_report();
+
+var PLUGIN_NAMESPACE = "holyagent";
+var withoutNamespace = (type) => type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type;
+var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
+  const assignment = yield* findAssignment(snapshot.project, id);
+  const route = routeFor(assignment.roleTask);
+  const { model, effort } = route;
+  const agents = agentsFor(route, assignment.screen);
+  const launched = withoutNamespace(launchedAs?.type);
+  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+    return yield* new AgentMismatch({
+      expected: agents.join(" or "),
+      launched: launchedAs.type
+    });
+  return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort });
+});
+var SAFE_ID = /^[\w.:-]{1,80}$/;
+var safeAgentId = (value) => typeof value === "string" && SAFE_ID.test(value) ? value : undefined;
+var HAND_BACK = {
+  AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
+  StateFolderMissing: "Run the command from the project that holds the Assignment.",
+  InvalidTransition: "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
+  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`."
+};
+var recordedLaunch = (launch) => {
+  const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined;
+  if (id === undefined)
+    return succeed6(undefined);
+  const { agentId } = launch;
+  const attempt = gen2(function* () {
+    if (agentId === undefined)
+      return yield* new AgentIdMissing;
+    const { directory } = yield* resolveState(launch.cwd, launch.env, "peek", false);
+    if (!(yield* hasStateFolder(directory)))
+      return yield* new StateFolderMissing;
+    const type = launch.type;
+    const { assignment } = yield* readOpenState(directory).pipe(flatMap2((snapshot) => launchTransition(snapshot, id, agentId, {
+      type: typeof type === "string" ? type : undefined
+    })));
+    const { specialist } = assignment;
+    if (specialist === undefined)
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: assignment.state,
+        action: "record the launch of"
+      });
+    yield* writeLaunchNote(directory, {
+      assignmentId: assignment.id,
+      agentId,
+      model: specialist.model,
+      effort: specialist.effort
+    });
+    return `holyagent: recorded agent ${agentId} for ${id}.`;
+  });
+  return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout2(launch.waitMs))).pipe(catch_2((error) => {
+    const { tag } = describeFailure2(error);
+    const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.`;
+    return succeed6(`holyagent: could not record the launch of ${id} (${tag}). ${next}`);
+  }));
+};
 
 init_src();
 init_dist();
 init_directive2();
-
-init_errors3();
-
 init_host2();
 
 init_ids();
@@ -39479,8 +39676,6 @@ var coreCommand = (name) => (call) => gen2(function* () {
   }
 });
 
-init_errors7();
-var PLUGIN_NAMESPACE = "holyagent";
 var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES = [
   "required: roleTask, objective and criteria; unknown fields are refused",
@@ -39522,20 +39717,6 @@ var RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
 var LIST_USAGE = "assignment list [--state <state>] [--all] [--full]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
-var withoutNamespace = (type) => type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type;
-var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
-  const assignment = yield* findAssignment(snapshot.project, id);
-  const route = routeFor(assignment.roleTask);
-  const { model, effort } = route;
-  const agents = agentsFor(route, assignment.screen);
-  const launched = withoutNamespace(launchedAs?.type);
-  if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-    return yield* new AgentMismatch({
-      expected: agents.join(" or "),
-      launched: launchedAs.type
-    });
-  return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort });
-});
 var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "create"],
@@ -39705,13 +39886,6 @@ init_dist();
 init_host2();
 
 init_dist();
-import { stat as stat7 } from "fs/promises";
-
-init_files();
-
-var hasStateFolder = (directory) => io(directory, () => stat7(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-
-init_dist();
 init_identity();
 init_context7();
 init_environment2();
@@ -39770,15 +39944,11 @@ var setupNotice = (env, cwd) => {
 };
 init_delivery();
 
-init_launches();
-
 init_layout();
 
 init_legacy();
 
 init_lock();
-
-init_store();
 
 init_tree2();
 init_errors6();
@@ -40083,8 +40253,6 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
     })
   }
 ];
-
-init_report();
 
 init_delivery();
 init_dist();
@@ -47357,17 +47525,7 @@ var hook = (name, summary, run, stateless) => ({
 });
 var RESUMED = new Set(["resume", "compact"]);
 var requirementsFrom = (snapshot) => resolveIntent2(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
-var SAFE_ID = /^[\w.:-]{1,80}$/;
-var launchedAgent = (response) => {
-  const agentId = typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined;
-  return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined;
-};
-var HAND_BACK = {
-  AgentMismatch: "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
-  StateFolderMissing: "Run the command from the project that holds the Assignment.",
-  InvalidTransition: "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
-  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`."
-};
+var launchedAgent = (response) => safeAgentId(typeof response === "object" && response !== null && "agentId" in response ? response.agentId : undefined);
 var postToolUse = (additionalContext) => output2({ hookEventName: "PostToolUse", additionalContext });
 var fileSetting = (key) => gitMaybe(["config", "--show-origin", "--get", key]).pipe(map5((line) => {
   if (line === undefined)
@@ -47430,42 +47588,13 @@ var HOOK_COMMANDS = [
     return rootFileReadable(call.env).pipe(flatMap2((readable) => start(rootCore(payload, call.env, !readable))));
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => {
-    const prompt = payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined;
-    const id = typeof prompt === "string" ? dispatchedAssignment(prompt) : undefined;
-    if (id === undefined)
-      return succeed6(NOTHING);
-    const agentId = launchedAgent(payload.tool_response);
-    return gen2(function* () {
-      if (agentId === undefined)
-        return yield* new AgentIdMissing;
-      const { directory } = yield* resolveState(call.cwd, call.env, "peek", false);
-      if (!(yield* hasStateFolder(directory)))
-        return yield* new StateFolderMissing;
-      const type = payload.tool_input?.subagent_type;
-      const { assignment } = yield* readOpenState(directory).pipe(flatMap2((snapshot) => launchTransition(snapshot, id, agentId, {
-        type: typeof type === "string" ? type : undefined
-      })));
-      const { specialist } = assignment;
-      if (specialist === undefined)
-        return yield* new InvalidTransition({
-          id: assignment.id,
-          state: assignment.state,
-          action: "record the launch of"
-        });
-      yield* writeLaunchNote(directory, {
-        assignmentId: assignment.id,
-        agentId,
-        model: specialist.model,
-        effort: specialist.effort
-      });
-      return postToolUse(`holyagent: recorded agent ${agentId} for ${id}.`);
-    }).pipe(catch_2((error) => {
-      const { tag } = describeFailure2(error);
-      const next = HAND_BACK[tag] ?? `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? "<agentId>"}\` yourself.`;
-      return succeed6(postToolUse(`holyagent: could not record the launch of ${id} (${tag}). ${next}`));
-    }));
-  }, true),
+  hook("agent-launch", "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch", (payload, call) => recordedLaunch({
+    prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
+    type: payload.tool_input?.subagent_type,
+    agentId: launchedAgent(payload.tool_response),
+    cwd: call.cwd,
+    env: call.env
+  }).pipe(map5((text) => text === undefined ? NOTHING : postToolUse(text))), true),
   hook("cloud-child", "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent", (payload, call) => {
     const tool = payload.tool_name;
     const sessionId = payload.session_id;

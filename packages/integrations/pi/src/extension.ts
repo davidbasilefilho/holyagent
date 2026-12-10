@@ -21,12 +21,16 @@ import {
   resolveState,
   status as coreStatus,
 } from "@holyagent/core"
+import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
+import type { Snapshot } from "@holyagent/core/state/store.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
+import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   BROWSER_SERVER_COMMAND,
@@ -85,6 +89,7 @@ import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { subagentEventsKnown } from "./host-features.ts"
+import { registerLaunchRecord } from "./launch-record.ts"
 import { drivenByPerson, NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
@@ -792,6 +797,16 @@ export interface CoreServices {
   ) => Effect.Effect<Readonly<Record<string, unknown>>, { readonly message: string }>
 }
 
+/**
+ * The Intent in use of a state snapshot, as `intent show` resolves it, with its requirements for a
+ * session that lost them; nothing when none is in use.
+ */
+export const requirementsOf = (snapshot: Snapshot): Effect.Effect<IntentRequirements | undefined> =>
+  resolveIntent(snapshot).pipe(
+    Effect.map(({ id, revision, requirements }) => ({ id, revision, requirements })),
+    Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
+  )
+
 /** What the lookup of Bun reads: an environment and tests for a file's existence and mode. */
 export interface BunSearch {
   /** The environment with `PATH`, `BUN_INSTALL` and the home folder; the process's by default. */
@@ -1463,20 +1478,42 @@ export const createExtension =
                   deferRouting: true,
                 })
               : undefined
-          const status =
+          const snapshot =
             coreServices === undefined && nativeContext !== undefined
-              ? statusFrom(yield* coreStatus(nativeContext, {}))
-              : yield* coreServices!.status(project, signal)
+              ? yield* coreStatus(nativeContext, {})
+              : undefined
+          const status =
+            snapshot === undefined
+              ? yield* coreServices!.status(project, signal)
+              : statusFrom(snapshot)
           const reconcile = RECONCILED.has(reason)
             ? coreServices === undefined && nativeContext !== undefined
               ? reconcileRows(yield* coreReconcile(nativeContext, {}), wordsFor("pi"))
               : yield* coreServices!.reconcile(project, signal)
             : undefined
-          const directory = yield* Effect.fromResult(folder)
-          const state: ProjectState | undefined =
-            typeof directory === "string" && (yield* hasStateFolder(directory))
-              ? { status, ...(reconcile === undefined ? {} : { reconcile }) }
+          // The root and a plain session lost the requirements with the conversation; a specialist
+          // is given its Assignment, not the Intent's requirements, and its context is unchanged.
+          // A host that supplies its own `coreServices` reads no snapshot, so it adds none.
+          const requirements =
+            RECONCILED.has(reason) && role !== "specialist" && snapshot !== undefined
+              ? yield* requirementsOf(snapshot)
               : undefined
+          const directory = yield* Effect.fromResult(folder)
+          const kept = typeof directory === "string" && (yield* hasStateFolder(directory))
+          // Without a state folder, the folders of the older products that hold state to convert.
+          const legacy =
+            kept || role === "specialist"
+              ? []
+              : yield* legacyFoldersWithState(located.top).pipe(
+                  Effect.orElseSucceed((): ReadonlyArray<string> => []),
+                )
+          const state: ProjectState | undefined = kept
+            ? {
+                status,
+                ...(reconcile === undefined ? {} : { reconcile }),
+                ...(requirements === undefined ? {} : { requirements }),
+              }
+            : undefined
           const content = piContext(
             role,
             root,
@@ -1485,6 +1522,7 @@ export const createExtension =
               model,
               configured.uniformCodex === true ? configured.codex?.rootFamily : undefined,
             ),
+            legacy,
           )
           // The provider is checked only after a collection that ended well: a failed one already
           // carries a notice, and the checks would start commands after its deadline.
@@ -2191,6 +2229,14 @@ export const createExtension =
     // The Stop reminder: a session that left Assignments Running is reminded once nothing runs,
     // unless the user switched HolyAgent off.
     registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
+
+    // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
+    registerLaunchRecord(pi, {
+      env,
+      isChild,
+      off: () => held?.gatesOff === true,
+      fill: (text) => fillPackageRoot(text, packageRoot, platformPath),
+    })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

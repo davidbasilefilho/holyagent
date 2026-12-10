@@ -95,7 +95,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/xhaf4tsq.js";
+} from "./chunks/2cfrhsbm.js";
 import"./chunks/zg88h5jg.js";
 import {
   providerEnv,
@@ -1433,7 +1433,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/1kgtetys.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/hwv5c8gt.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1764,6 +1764,7 @@ var MIGRATE_COMMANDS = [
     run: coreCommand("migrate")
   }
 ];
+
 var planNotes = (words) => [
   "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
   ...words.launchNote === undefined ? [] : [words.launchNote],
@@ -2431,7 +2432,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/c1dd1b7e.js")),
   promise(() => import("./chunks/bzv7fkt0.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/ngsm536d.js"));
+var meterModule = () => promise(() => import("./chunks/3ev0w8m1.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2896,6 +2897,7 @@ hint: ${hint}
 `, code };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
 for (const stream of [process.stdout, process.stderr])
   stream.on("error", (error) => {

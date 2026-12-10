@@ -7,13 +7,11 @@ import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
 import { Clock, Effect, Schema } from "effect"
 
-import { InvalidTransition } from "../domain/errors.ts"
 import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { setupNotice } from "../setup/check.ts"
 import { isSessionId, markRulesDelivered } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
-import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
@@ -24,12 +22,11 @@ import { gitMaybe } from "../vcs/git.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
-import { launchTransition } from "./assignment.ts"
+import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
-import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
+import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { intentInUse, resolveIntent } from "./intent.ts"
-import { dispatchedAssignment } from "./report.ts"
 import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -106,33 +103,16 @@ const requirementsFrom = (
     Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
   )
 
-/** Ids the host makes are short words; anything else is not echoed into a command to run. */
-const SAFE_ID = /^[\w.:-]{1,80}$/
-
 /**
  * The agent id of an Agent launch: `agentId` of the tool response, which a background launch
  * (`status: "async_launched"`) and a finished one (`status: "completed"`) both carry.
  */
-const launchedAgent = (response: unknown): string | undefined => {
-  const agentId =
+const launchedAgent = (response: unknown): string | undefined =>
+  safeAgentId(
     typeof response === "object" && response !== null && "agentId" in response
       ? response.agentId
-      : undefined
-  return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined
-}
-
-/**
- * What the root does about a launch the hook could not record, for the failures where recording by
- * hand cannot succeed; any other failure may pass on a retry, so it gets the record command.
- */
-const HAND_BACK: Readonly<Record<string, string>> = {
-  AgentMismatch:
-    "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
-  StateFolderMissing: "Run the command from the project that holds the Assignment.",
-  InvalidTransition:
-    "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
-  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`.",
-}
+      : undefined,
+  )
 
 const postToolUse = (additionalContext: string) =>
   output({ hookEventName: "PostToolUse", additionalContext })
@@ -294,55 +274,14 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "agent-launch",
     "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch",
-    (payload, call) => {
-      const prompt = payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined
-      const id = typeof prompt === "string" ? dispatchedAssignment(prompt) : undefined
-      if (id === undefined) return Effect.succeed(NOTHING)
-      const agentId = launchedAgent(payload.tool_response)
-      // Recording is bookkeeping and authorizes nothing, so any failure only hands the step back.
-      return Effect.gen(function* () {
-        if (agentId === undefined) return yield* new AgentIdMissing()
-        // Peek: nothing is made and no lock is taken, since launches run in parallel and the host
-        // ends the hook after ten seconds. The state worktree exists, as `assignment dispatch` made it.
-        const { directory } = yield* resolveState(call.cwd, call.env, "peek", false)
-        // The state folder is not made here: a project without one has no Assignment to record.
-        if (!(yield* hasStateFolder(directory))) return yield* new StateFolderMissing()
-        const type = payload.tool_input?.subagent_type
-        // The checks of `assignment record` on a read of the state, then a note that every read
-        // lays over the Assignment and the next state transition writes into its record.
-        const { assignment } = yield* readOpenState(directory).pipe(
-          Effect.flatMap((snapshot) =>
-            launchTransition(snapshot, id, agentId, {
-              type: typeof type === "string" ? type : undefined,
-            }),
-          ),
-        )
-        const { specialist } = assignment
-        if (specialist === undefined)
-          return yield* new InvalidTransition({
-            id: assignment.id,
-            state: assignment.state,
-            action: "record the launch of",
-          })
-        yield* writeLaunchNote(directory, {
-          assignmentId: assignment.id,
-          agentId,
-          model: specialist.model,
-          effort: specialist.effort,
-        })
-        return postToolUse(`holyagent: recorded agent ${agentId} for ${id}.`)
-      }).pipe(
-        Effect.catch((error) => {
-          const { tag } = describeFailure(error)
-          const next =
-            HAND_BACK[tag] ??
-            `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? "<agentId>"}\` yourself.`
-          return Effect.succeed(
-            postToolUse(`holyagent: could not record the launch of ${id} (${tag}). ${next}`),
-          )
-        }),
-      )
-    },
+    (payload, call) =>
+      recordedLaunch({
+        prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
+        type: payload.tool_input?.subagent_type,
+        agentId: launchedAgent(payload.tool_response),
+        cwd: call.cwd,
+        env: call.env,
+      }).pipe(Effect.map((text) => (text === undefined ? NOTHING : postToolUse(text)))),
     true,
   ),
   hook(
