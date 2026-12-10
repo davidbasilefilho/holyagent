@@ -1,15 +1,33 @@
 name: Stable
 
+# Publishes both public packages to the npm `latest` channel from protected main. Pull requests
+# validate work branches; only the publishing refs validate on push, before this publication.
+# Pushed tags never start this workflow.
 on:
-  workflow_call:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
+# A newer push queues behind a running one instead of cancelling a half-done release. The called
+# validation never cancels a push run either (see validation.yml).
+concurrency:
+  group: stable-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  validation:
+    uses: ./.github/workflows/validation.yml
+    # The called workflow cannot request more access than its caller, even for PR-only jobs.
+    permissions:
+      contents: read
+      actions: read
+
   publish:
+    needs: validation
     if: github.ref == 'refs/heads/main' && github.ref_protected
-    environment: npm
+    environment: npm-stable
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

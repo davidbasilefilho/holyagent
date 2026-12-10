@@ -111,7 +111,7 @@ export const verifyOriginalDevRun = (
       run.run_attempt !== identity.attempt ||
       run.head_sha !== commit ||
       run.head_branch !== "dev" ||
-      run.path !== ".github/workflows/publish.yml" ||
+      run.path !== ".github/workflows/dev.yml" ||
       run.event !== "push" ||
       run.repository.full_name !== repository ||
       run.head_repository.full_name !== repository ||
@@ -125,7 +125,7 @@ export const verifyOriginalDevRun = (
       ["validation / windows", ["success"]],
       ["validation / macos", ["success"]],
       ["validation / installers", ["success"]],
-      ["dev / publish", ["success", "failure"]],
+      ["publish", ["success", "failure"]],
     ] as const) {
       const matching = jobs.jobs.filter((job) => job.name === name)
       const job = matching[0]

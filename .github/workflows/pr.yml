@@ -1,4 +1,7 @@
-name: npm preview channels
+name: PR preview channels
+
+# Manages the npm preview tags (`pr`, `pr-<number>` and the temporary `pr-staged-*`) of both public
+# packages. It never writes `latest` or `dev`, and stays disabled until NPM_PREVIEW_ENABLED is true.
 
 on:
   push:
@@ -39,7 +42,7 @@ jobs:
   reconcile:
     needs: source
     # The environment also restricts the triggering deployment refs.
-    environment: npm-preview
+    environment: npm-pr
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

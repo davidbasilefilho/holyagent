@@ -5,7 +5,10 @@ import {
   PreviewBlocked,
   type PreviewChange,
   type PreviewEvidence,
+  type PreviewPackage,
+  samePreviewTags,
   verifyPreviewTransition,
+  withPreviewTag,
 } from "./npm-preview.ts"
 
 /** The exact protected source and one operation derived from fresh validation. */
@@ -13,6 +16,7 @@ export type PreviewOperation =
   | {
       readonly op: "stage"
       readonly source: string
+      readonly package: PreviewPackage
       readonly number: number
       readonly head: string
     }
@@ -22,11 +26,13 @@ export type PreviewOperation =
 export interface PreviewExecution {
   readonly evidence: () => Effect.Effect<PreviewEvidence, PreviewBlocked>
   readonly pack: (
+    name: PreviewPackage,
     number: number,
     head: string,
     utc: string,
   ) => Effect.Effect<{ readonly version: string; readonly archive: Uint8Array }, PreviewBlocked>
   readonly publish: (
+    name: PreviewPackage,
     version: string,
     archive: Uint8Array,
     stagingTag: string,
@@ -37,15 +43,11 @@ export interface PreviewExecution {
 const deny = (detail: string) => new PreviewBlocked({ detail })
 const signature = (archive: Uint8Array) =>
   `sha512-${new Bun.CryptoHasher("sha512").update(archive).digest("base64")}`
-const sameTags = (
-  left: Readonly<Record<string, string>>,
-  right: Readonly<Record<string, string>>,
-): boolean =>
-  [...new Set([...Object.keys(left), ...Object.keys(right)])].every(
-    (key) => left[key] === right[key],
-  )
 
-/** Execute one validated operation. Staging immutable bytes never promotes a user-facing tag. */
+/**
+ * Execute one validated operation. Staging one package's immutable bytes never promotes a
+ * user-facing tag.
+ */
 export const executePreview = Effect.fn("executeOneValidatedPreview")(function* (
   operation: PreviewOperation,
   io: PreviewExecution,
@@ -69,22 +71,21 @@ export const executePreview = Effect.fn("executeOneValidatedPreview")(function* 
   const evidence = first.candidates.find(
     ({ number, sha }) => number === operation.number && sha === operation.head,
   )
+  const name = operation.package
   const identity = evidence?.artifact
+  const expectedIntegrity = identity?.packages[name].expectedIntegrity
   if (
     exact?.version == null ||
     evidence === undefined ||
     identity?.sha !== operation.head ||
-    identity.expectedIntegrity === undefined ||
+    expectedIntegrity === undefined ||
     (exact.status !== "waiting-artifact" && exact.status !== "ready")
   )
     return yield* deny("The exact PR head is not exactly validated for staging")
-  if (exact.status === "ready") return "already-staged" as const
+  if (!exact.missing.includes(name)) return "already-staged" as const
 
-  const archive = yield* io.pack(operation.number, operation.head, evidence.committerUtc)
-  if (
-    archive.version !== exact.version ||
-    signature(archive.archive) !== identity.expectedIntegrity
-  )
+  const archive = yield* io.pack(name, operation.number, operation.head, evidence.committerUtc)
+  if (archive.version !== exact.version || signature(archive.archive) !== expectedIntegrity)
     return yield* deny("The staged archive is not the validated immutable package")
 
   const before = yield* io.evidence()
@@ -94,24 +95,26 @@ export const executePreview = Effect.fn("executeOneValidatedPreview")(function* 
   if (
     fresh.sourceSha !== plan.sourceSha ||
     JSON.stringify(fresh.candidates) !== JSON.stringify(plan.candidates) ||
-    current?.artifact?.expectedIntegrity !== identity.expectedIntegrity ||
-    !sameTags(first.tags, before.tags) ||
-    Object.hasOwn(before.tags, staging)
+    current?.artifact?.packages[name].expectedIntegrity !== expectedIntegrity ||
+    !samePreviewTags(first.tags, before.tags) ||
+    Object.hasOwn(before.tags[name], staging)
   )
     return yield* deny("Preview evidence moved while staging the archive")
 
-  yield* io.publish(exact.version, archive.archive, staging)
+  yield* io.publish(name, exact.version, archive.archive, staging)
   const after = yield* io.evidence()
   const observed = yield* planPreview(after)
-  const expected = fresh.candidates.map((candidate) =>
-    candidate.number === exact.number ? { ...candidate, status: "ready" } : candidate,
-  )
+  const expected = fresh.candidates.map((candidate) => {
+    if (candidate.number !== exact.number) return candidate
+    const missing = candidate.missing.filter((other) => other !== name)
+    return { ...candidate, status: missing.length === 0 ? "ready" : "waiting-artifact", missing }
+  })
   if (
     observed.sourceSha !== fresh.sourceSha ||
     JSON.stringify(observed.candidates) !== JSON.stringify(expected) ||
-    after.candidates.find(({ number }) => number === exact.number)?.artifact?.registryIntegrity !==
-      identity.expectedIntegrity ||
-    !sameTags({ ...before.tags, [staging]: exact.version }, after.tags)
+    after.candidates.find(({ number }) => number === exact.number)?.artifact?.packages[name]
+      .registryIntegrity !== expectedIntegrity ||
+    !samePreviewTags(withPreviewTag(before.tags, name, staging, exact.version), after.tags)
   )
     return yield* deny(
       "Preview staging readback disagreed. Inspect registry state before any retry.",

@@ -1,7 +1,7 @@
 name: Validation
 
-# Runs on pull requests, and publish.yml calls it for main and dev pushes so nothing is tagged
-# unvalidated. The job names below (check, windows, installers, branch-model, version) are the
+# Runs on pull requests, and stable.yml and dev.yml call it for main and dev pushes so nothing is
+# tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
 # status check contexts of pull requests; the rulesets in docs/development.md require them by name.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
@@ -12,8 +12,8 @@ on:
 permissions:
   contents: read
 
-# Only a pull request run is cancelled by a newer one. A push run is called by publish.yml, which
-# queues pushes itself; cancelling it would fail that publish and leave the commit untagged.
+# Only a pull request run is cancelled by a newer one. A push run is called by stable.yml or dev.yml,
+# which queue pushes themselves; cancelling it would fail that publish and leave the commit untagged.
 concurrency:
   group: validation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

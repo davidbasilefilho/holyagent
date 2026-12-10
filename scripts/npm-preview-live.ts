@@ -7,6 +7,8 @@ import {
   planPreview,
   PreviewBlocked,
   type PreviewEvidence,
+  type PreviewPackage,
+  previewPackages,
 } from "./npm-preview.ts"
 
 const repo = "davidbasilefilho/holyagent"
@@ -58,7 +60,7 @@ const Jobs = open({
   ),
 })
 const RegistryVersion = open({
-  name: Schema.Literal("holyagent"),
+  name: Schema.String,
   version: Schema.String,
   dist: open({ integrity: Schema.String }),
 })
@@ -271,30 +273,39 @@ export const readPreviewEvidence = (
           candidates.push({ ...candidate, controls, validation: { sha: p.head.sha, state } })
           continue
         }
-        const packed = await Effect.runPromise(
-          packPreview(root, p.number, p.head.sha, commit.committer.date),
-        )
-        const response = await registry(`holyagent/${encodeURIComponent(packed.version)}`)
-        let registryIntegrity: string | null = null
-        if (response.ok) {
-          const released = decode(RegistryVersion, await response.json())
-          if (released.version !== packed.version)
-            throw denied("Registry returned a different immutable version")
-          registryIntegrity = released.dist.integrity
-        } else if (response.status !== 404)
-          throw denied("Registry version evidence was unavailable")
+        const published = async (name: PreviewPackage) => {
+          const packed = await Effect.runPromise(
+            packPreview(root, name, p.number, p.head.sha, commit.committer.date),
+          )
+          const response = await registry(`${name}/${encodeURIComponent(packed.version)}`)
+          let registryIntegrity: string | null = null
+          if (response.ok) {
+            const released = decode(RegistryVersion, await response.json())
+            if (released.name !== name || released.version !== packed.version)
+              throw denied("Registry returned a different immutable version")
+            registryIntegrity = released.dist.integrity
+          } else if (response.status !== 404)
+            throw denied("Registry version evidence was unavailable")
+          return { packed, bytes: { expectedIntegrity: packed.integrity, registryIntegrity } }
+        }
+        const [bundle, standalone] = await Promise.all(previewPackages.map(published))
+        if (!bundle || !standalone || bundle.packed.version !== standalone.packed.version)
+          throw denied("The preview packages do not share one version")
         candidates.push({
           ...candidate,
           controls,
-          baseVersion: packed.version.slice(0, packed.version.indexOf("-pr.")),
+          baseVersion: bundle.packed.version.slice(0, bundle.packed.version.indexOf("-pr.")),
           validation: { sha: p.head.sha, state },
-          artifact: { sha: p.head.sha, expectedIntegrity: packed.integrity, registryIntegrity },
+          artifact: {
+            sha: p.head.sha,
+            packages: { holyagent: bundle.bytes, "pi-holyagent-skills": standalone.bytes },
+          },
         })
       }
-      const [current, after, tags, currentMain] = await Promise.all([
+      const [current, after, tagResponses, currentMain] = await Promise.all([
         protectedBranch("dev"),
         openPRs(),
-        registry("-/package/holyagent/dist-tags"),
+        Promise.all(previewPackages.map((name) => registry(`-/package/${name}/dist-tags`))),
         main ? protectedBranch("main") : Promise.resolve(undefined),
       ])
       if (
@@ -303,7 +314,9 @@ export const readPreviewEvidence = (
         JSON.stringify(observedPRs(all)) !== JSON.stringify(observedPRs(after))
       )
         throw denied("Protected dev or the open PR set moved during the evidence read")
-      if (!tags.ok) throw denied("The public npm dist-tags could not be read")
+      const [mainTags, skillsTags] = tagResponses
+      if (!mainTags?.ok || !skillsTags?.ok)
+        throw denied("The public npm dist-tags could not be read")
       if (setConfirmation)
         setConfirmation((number, head, global) =>
           Effect.tryPromise({
@@ -319,7 +332,7 @@ export const readPreviewEvidence = (
                     source: { sha: current.commit.sha, checkout, protected: true },
                     complete: true,
                     candidates,
-                    tags: {},
+                    tags: { holyagent: {}, "pi-holyagent-skills": {} },
                   }),
                 )
                 if (before.selected !== number)
@@ -355,7 +368,10 @@ export const readPreviewEvidence = (
         source: { sha: current.commit.sha, checkout, protected: current.protected },
         complete: true,
         candidates,
-        tags: decode(Tags, await tags.json()),
+        tags: {
+          holyagent: decode(Tags, await mainTags.json()),
+          "pi-holyagent-skills": decode(Tags, await skillsTags.json()),
+        },
       }
     },
     catch: (cause) =>
