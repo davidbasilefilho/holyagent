@@ -3,6 +3,7 @@ import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
@@ -30,37 +31,76 @@ const environment = (extra: Record<string, string>) => ({
   ...extra,
 })
 
-/** The public entry with a terminal attached and no way to read an answer: any prompt dies. */
-const publicCli = (argv: ReadonlyArray<string>, extra: Record<string, string> = {}) =>
-  Effect.runPromise(
-    run(
-      argv,
-      {
-        cwd: home,
-        env: environment(extra),
-        terminal: { stdin: true, stdout: true },
-        stdin: Effect.die("cloud setup must not read stdin"),
-        setupTui: () => Effect.die("cloud setup must not open the TUI"),
-      },
-      "public",
+/**
+ * What the public Context7 service answers once its monthly allowance is spent: the CLI prints the
+ * service's message and exits 1 on the library lookup.
+ */
+const QUOTA_SPENT = Context7ProbeTransport.of({
+  run: ({ args }) =>
+    Effect.succeed(
+      args[0] === "--version"
+        ? { exitCode: 0, stdout: "0.13.3", stderr: "" }
+        : {
+            exitCode: 1,
+            stdout: "",
+            stderr:
+              "\u2716 Monthly quota exceeded. Create a free API key at https://context7.com/dashboard for more requests.",
+          },
     ),
-  )
+})
 
-/** The internal entry, which carries `doctor` for the Claude Code settings. */
-const internalCli = (argv: ReadonlyArray<string>, extra: Record<string, string> = {}) =>
-  Effect.runPromise(
-    run(argv, {
+/** The public entry with a terminal attached and no way to read an answer: any prompt dies. */
+const publicCli = (
+  argv: ReadonlyArray<string>,
+  extra: Record<string, string> = {},
+  probe?: typeof QUOTA_SPENT,
+) => {
+  const program = run(
+    argv,
+    {
       cwd: home,
       env: environment(extra),
-      stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
-    }),
+      terminal: { stdin: true, stdout: true },
+      stdin: Effect.die("cloud setup must not read stdin"),
+      setupTui: () => Effect.die("cloud setup must not open the TUI"),
+    },
+    "public",
   )
+  return Effect.runPromise(
+    probe === undefined
+      ? program
+      : program.pipe(Effect.provideService(Context7ProbeTransport, probe)),
+  )
+}
+
+/** The internal entry, which carries `doctor` for the Claude Code settings. */
+const internalCli = (
+  argv: ReadonlyArray<string>,
+  extra: Record<string, string> = {},
+  probe?: typeof QUOTA_SPENT,
+) => {
+  const program = run(argv, {
+    cwd: home,
+    env: environment(extra),
+    stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
+  })
+  return Effect.runPromise(
+    probe === undefined
+      ? program
+      : program.pipe(Effect.provideService(Context7ProbeTransport, probe)),
+  )
+}
 
 const CLOUD_ARGS = ["setup", "claude", "--cloud", "--non-interactive", "--skip-ctx7"] as const
 const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" } }
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   subagentPromptCacheTtl: "1h",
+  modelSettings: {
+    "claude-opus-5-5": { effortLevel: "high" },
+    "claude-fable-5-2": { effortLevel: "high" },
+    "claude-sonnet-5-5": { effortLevel: "xhigh" },
+  },
 }
 const SCRIPT = CLOUD_SETUP_COMMAND
 
@@ -136,6 +176,73 @@ describe("holyagent setup claude --cloud", () => {
     const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
     expect(undone.code, undone.stdout + undone.stderr).toBe(0)
     expect(await readSettings()).toEqual({})
+  })
+})
+
+describe("a failed step in a cloud setup run", () => {
+  // The claude.ai environment's setup script stops the session from starting when it exits
+  // non-zero, so a cloud run reports the failure and leaves the exit code to a step that cannot be
+  // repaired later; `holyagent doctor` keeps failing for what is missing.
+  const QUOTA_LINE =
+    "! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded"
+  const CLOUD_NOTE = "~ cloud: a failed step above does not fail this run (exit 0)"
+
+  test("exits 0 with the ! line and every settings key written when the ctx7 check fails", async () => {
+    await installPrograms(home)
+    const result = await publicCli(
+      ["setup", "claude", "--cloud", "--non-interactive"],
+      {},
+      QUOTA_SPENT,
+    )
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain(QUOTA_LINE)
+    expect(result.stdout).toContain(CLOUD_NOTE)
+    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+  })
+
+  test("exits 0 in a claude.ai cloud session without the flag", async () => {
+    await installPrograms(home)
+    const result = await publicCli(
+      ["setup", "claude", "--non-interactive"],
+      { CLAUDE_CODE_REMOTE: "true" },
+      QUOTA_SPENT,
+    )
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain(QUOTA_LINE)
+  })
+
+  test("exits 0 for the plugin's own setup --cloud too", async () => {
+    await installPrograms(home)
+    const result = await internalCli(["setup", "--cloud"], {}, QUOTA_SPENT)
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain(QUOTA_LINE)
+  })
+
+  test("a step other than ctx7 that fails is tolerated too, while doctor still fails for it", async () => {
+    await Bun.write(settingsFile(), "[1]")
+    const result = await publicCli(CLOUD_ARGS)
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain("! user settings: ")
+    expect(await Bun.file(settingsFile()).text()).toBe("[1]")
+    const doctor = await internalCli(["doctor"], { CLAUDE_CODE_REMOTE: "true" })
+    expect(doctor.code).toBe(1)
+    expect(doctor.stdout).toContain("FAIL settings: ")
+  })
+
+  test("a cloud run that succeeds prints no note", async () => {
+    const result = await publicCli(CLOUD_ARGS)
+    expect(result.code).toBe(0)
+    expect(result.stdout).not.toContain(CLOUD_NOTE)
+  })
+
+  test("without --cloud, outside a cloud session, the same failure exits 1", async () => {
+    await installPrograms(home)
+    const result = await publicCli(["setup", "claude", "--non-interactive"], {}, QUOTA_SPENT)
+    expect(result.code).toBe(1)
+    expect(result.stdout).toContain(QUOTA_LINE)
+    expect(result.stdout).not.toContain(CLOUD_NOTE)
+    await Bun.write(settingsFile(), "[1]")
+    expect((await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])).code).toBe(1)
   })
 })
 

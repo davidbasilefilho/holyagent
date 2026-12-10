@@ -4,43 +4,50 @@ import { PROVIDER_ROUTES } from "@holyagent/core/config/schema.ts"
 import type { RouteKey } from "@holyagent/core/config/schema.ts"
 import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
+import * as evidence from "@holyagent/core/pi/role-evidence.ts"
 import {
   BOARDS,
-  COST,
   costAt,
   dataLeader,
   derivedEffort,
-  componentCurve,
-  componentMean,
-  e1At,
-  E1_CURVES,
-  E1_HARNESS,
   effortChoice,
   EFFORT_CHOICES,
+  frontierCodeAt,
+  indexAtMax,
   LIGHT_ROLES,
-  NEAR_TIE,
   MODEL_NAME,
+  NEAR_TIE,
   pointsPerDollar,
-  proxyCurve,
   QUALITY_FLOOR,
   QUALITY_MODEL,
   renderBoards,
+  renderCosts,
   renderEfforts,
+  renderFrontierCode,
+  renderIndex,
+  renderJoined,
   renderOrders,
   renderRecords,
+  renderRootEfforts,
   ROLE_BOARDS,
   ROWS,
   rowsOf,
 } from "@holyagent/core/pi/role-evidence.ts"
 
+import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 const DOC = new URL("../../../docs/routing-evidence.md", import.meta.url)
 
 /** The generated regions of docs/routing-evidence.md and what builds each. */
 const REGIONS: Readonly<Record<string, () => string>> = {
+  index: renderIndex,
+  frontiercode: renderFrontierCode,
+  costs: renderCosts,
+  joined: renderJoined,
   boards: renderBoards,
   efforts: renderEfforts,
+  root: () => renderRootEfforts(ROOT_EFFORTS),
   orders: renderOrders,
   records: renderRecords,
 }
@@ -66,8 +73,8 @@ const keys = Object.keys(CODEX_ROUTES) as ReadonlyArray<RouteKey>
 const efforts = ["medium", "high", "xhigh"] as const
 
 describe("docs/routing-evidence.md", () => {
-  // Set UPDATE_ROUTING_EVIDENCE=1 to rewrite the regions from the route tables and rows.
-  test("its generated regions equal what the route tables and rows produce", async () => {
+  // Set UPDATE_ROUTING_EVIDENCE=1 to rewrite the regions from the route tables and the dataset.
+  test("its generated regions equal what the route tables, the dataset and the rows produce", async () => {
     let text = await Bun.file(DOC).text()
     const update = Bun.env.UPDATE_ROUTING_EVIDENCE === "1"
     for (const [name, render] of Object.entries(REGIONS)) {
@@ -80,16 +87,21 @@ describe("docs/routing-evidence.md", () => {
     if (update) await Bun.write(DOC, text)
   })
 
-  test("each source, conflict and unreadable-source heading is present", async () => {
+  test("each source, method, data, conflict and unreadable-source heading is present", async () => {
     const text = await Bun.file(DOC).text()
     for (const heading of [
       "## Sources",
+      "## AA's method",
+      "## How a role's model and effort are chosen",
       "## Data",
+      "## Differences from AA's published rows",
+      "## Missing from the primary sources",
       "## The maintainer's ranking",
       "## Per-domain provider orders",
       "## Per-role records",
       "## Claude Code",
       "## Native Codex",
+      "## Left for 0.4.6",
       "## Conflicts between the ranking and the data",
       "## Settled defaults",
       "## Not readable or missing",
@@ -97,46 +109,77 @@ describe("docs/routing-evidence.md", () => {
       expect(text).toContain(`\n${heading}\n`)
     for (const board of Object.values(BOARDS)) expect(text).toContain(board.url)
   })
+
+  test("it carries no proxy mark, and every FrontierCode table says it is 1 of 3 components", async () => {
+    const text = await Bun.file(DOC).text()
+    expect(text).not.toContain("(proxy)")
+    expect(renderFrontierCode().match(/1 of 3 components/g)?.length).toBe(2)
+    expect(renderEfforts()).toContain("FrontierCode 2.0 (1 of 3 components)")
+  })
 })
 
 describe("the Codex rows follow the stated rules over the collected data", () => {
   const light = new Set<RouteKey>(LIGHT_ROLES)
+  const sol = "GPT-6.2 Sol"
 
-  test("a light role takes the best AA points per dollar among runnable rows above the quality floor", () => {
+  test("a light role takes the best FrontierCode points per dollar among runnable levels of models above the index floor", () => {
     const candidates = Object.values(MODEL_NAME)
-      .filter((name) => E1_HARNESS[name]?.harness === "Codex")
-      .filter((name) => (rowsOf(name, "E1")[0]?.score ?? 0) >= QUALITY_FLOOR)
+      .filter((name) => evidence.DATASET[name]?.harness === "Codex")
+      .filter((name) => (indexAtMax(name) ?? 0) >= QUALITY_FLOOR)
       .flatMap((name) =>
         efforts.map((effort) => ({ name, effort, value: pointsPerDollar(name, effort) })),
       )
       .filter((candidate) => candidate.value !== undefined)
       .toSorted((a, b) => (b.value ?? 0) - (a.value ?? 0))
-    expect(candidates[0]).toMatchObject({ name: "GPT-6.2 Sol", effort: "medium" })
+    expect(candidates[0]).toMatchObject({ name: sol, effort: "medium" })
     for (const key of LIGHT_ROLES)
       expect(CODEX_ROUTES[key]).toEqual({ model: "gpt-6.2-sol", thinking: "medium" })
   })
 
-  test("GPT-6 Luna is below the floor on both AA harnesses, so no default row uses it", () => {
-    expect(rowsOf("GPT-6 Luna", "E1")[0]?.score).toBeLessThan(QUALITY_FLOOR)
+  test("GPT-6 Luna is below the index floor at max, so no default row uses it", () => {
+    expect(indexAtMax("GPT-6 Luna")).toBeLessThan(QUALITY_FLOOR)
     for (const routes of Object.values(PROVIDER_ROUTES))
       for (const row of Object.values(routes)) expect(row.model).not.toBe("gpt-6-luna")
   })
 
-  test("a heavy Sol role runs the effort with the best measured AA index", () => {
-    const best = efforts.toSorted(
-      (a, b) =>
-        (rowsOf("GPT-6.2 Sol", "E1").find((row) => row.effort === b)?.score ?? 0) -
-        (rowsOf("GPT-6.2 Sol", "E1").find((row) => row.effort === a)?.score ?? 0),
-    )[0]
-    expect(best).toBe("xhigh")
-    for (const key of keys.filter(
-      (key) => !light.has(key) && CODEX_ROUTES[key].model === "gpt-6.2-sol",
-    ))
-      expect(CODEX_ROUTES[key].thinking).toBe("xhigh")
+  test("GPT-6.1 Terra has no index and no FrontierCode level, so its efforts rest on no primary row", () => {
+    expect(indexAtMax("GPT-6.1 Terra")).toBeUndefined()
+    for (const effort of ["low", "medium", "high", "xhigh", "max"])
+      expect(frontierCodeAt("GPT-6.1 Terra", effort)).toBeUndefined()
+    expect(derivedEffort("Librarian.research", "GPT-6.1 Terra")).toBeUndefined()
+  })
+
+  test("the heavy rule over Sol's FrontierCode levels picks medium, and the Sol heavy routes keep xhigh (left for 0.4.6)", () => {
+    const scores = efforts.map((effort) => frontierCodeAt(sol, effort) ?? Number.NaN)
+    expect(scores).toEqual([38.29, 39.72, 39.78])
+    expect((scores[2] ?? 0) - (scores[0] ?? 0)).toBeLessThan(NEAR_TIE)
+    const deferred = keys.filter(
+      (key) =>
+        !light.has(key) &&
+        CODEX_ROUTES[key].model === "gpt-6.2-sol" &&
+        derivedEffort(key, sol) !== CODEX_ROUTES[key].thinking,
+    )
+    expect(deferred).toEqual([
+      "root",
+      "Explorer.trace",
+      "Worker.implementation",
+      "Worker.integration",
+      "Worker.debugging",
+      "Worker.visual",
+      "Reviewer.visual",
+      "Reviewer.code",
+      "Reviewer.testing",
+      "Reviewer.audit",
+      "Reviewer.security",
+    ])
+    for (const key of deferred) {
+      expect(derivedEffort(key, sol), key).toBe("medium")
+      expect(CODEX_ROUTES[key].thinking, key).toBe("xhigh")
+    }
   })
 
   test("the writing roles run Terra at the highest effort Pi runs it at", () => {
-    expect(dataLeader(ROLE_BOARDS["Librarian.research"], "GPT-6.2 Sol", "GPT-6.1 Terra")).toBe(
+    expect(dataLeader(ROLE_BOARDS["Librarian.research"], sol, "GPT-6.1 Terra")).toBe(
       "GPT-6.1 Terra",
     )
     for (const key of ["Librarian.research", "Reviewer.artifact"] as const)
@@ -144,9 +187,7 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
   })
 
   test("the visual roles run Sol, which leads Terra on WebDev and 3D", () => {
-    expect(dataLeader(ROLE_BOARDS["Worker.visual"], "GPT-6.2 Sol", "GPT-6.1 Terra")).toBe(
-      "GPT-6.2 Sol",
-    )
+    expect(dataLeader(ROLE_BOARDS["Worker.visual"], sol, "GPT-6.1 Terra")).toBe(sol)
     for (const key of ["Worker.visual", "Reviewer.visual"] as const)
       expect(CODEX_ROUTES[key].model).toBe("gpt-6.2-sol")
   })
@@ -155,7 +196,7 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
     const overridden = keys.filter(
       (key) =>
         !light.has(key) &&
-        dataLeader(ROLE_BOARDS[key], "GPT-6.2 Sol", "GPT-6.1 Terra") === "GPT-6.1 Terra" &&
+        dataLeader(ROLE_BOARDS[key], sol, "GPT-6.1 Terra") === "GPT-6.1 Terra" &&
         CODEX_ROUTES[key].model === "gpt-6.2-sol",
     )
     expect(overridden).toEqual([
@@ -177,35 +218,23 @@ describe("the Claude Code roles follow the same rules", () => {
   const sonnet = "Claude Sonnet 5.5"
   const haiku = "Claude Haiku 5.5"
 
-  test("light roles and Reviewer.audit (by R-ROUTE) run Haiku, which clears the floor at its top row, and the rest run Sonnet", () => {
-    expect(rowsOf(haiku, "E1")[0]?.score).toBeGreaterThanOrEqual(QUALITY_FLOOR)
-    expect(rowsOf(sonnet, "E1")[0]?.score).toBeGreaterThan(rowsOf(haiku, "E1")[0]?.score ?? 0)
+  test("light roles and Reviewer.audit (by R-ROUTE) run Haiku, which clears the index floor, and the rest run Sonnet", () => {
+    expect(indexAtMax(haiku)).toBeGreaterThanOrEqual(QUALITY_FLOOR)
+    expect(indexAtMax(sonnet)).toBeGreaterThan(indexAtMax(haiku) ?? 0)
     for (const { roleTask, model } of ROUTES)
       expect(model).toBe(light.has(roleTask) || roleTask === "Reviewer.audit" ? "haiku" : "sonnet")
   })
 
-  test("AA measured Sonnet and Haiku only at max, so their other efforts scale their own FrontierCode and Terminal-Bench curve", () => {
+  test("Sonnet and Haiku have a measured FrontierCode level at every effort, and an index at max only", () => {
     for (const name of [sonnet, haiku]) {
-      expect(rowsOf(name, "E1").map((row) => row.effort)).toEqual(["max"])
-      expect(proxyCurve(name)).toBeUndefined()
-      expect(componentCurve(name)?.model).toBe(name)
+      for (const effort of ["low", "medium", "high", "xhigh", "max"])
+        expect(frontierCodeAt(name, effort), `${name} ${effort}`).toBeGreaterThan(0)
+      expect(indexAtMax(name)).toBeGreaterThan(0)
     }
-    const mean = (name: string, effort: "max" | "xhigh" | "high" | "medium") => {
-      const scores = componentCurve(name)?.scores[effort]
-      return scores === undefined ? Number.NaN : componentMean(scores)
-    }
-    expect(e1At(sonnet, "max")).toEqual({ score: 56, proxy: false })
-    for (const effort of ["xhigh", "high", "medium"] as const) {
-      expect(e1At(sonnet, effort)?.score).toBeCloseTo(
-        (56 * mean(sonnet, effort)) / mean(sonnet, "max"),
-        10,
-      )
-      expect(e1At(haiku, effort)?.score).toBeCloseTo(
-        (30 * mean(haiku, effort)) / mean(haiku, "max"),
-        10,
-      )
-      expect(e1At(haiku, effort)?.proxy).toBe(true)
-    }
+    expect(indexAtMax(sonnet)).toBe(60.12)
+    expect(indexAtMax(haiku)).toBe(43.68)
+    expect(frontierCodeAt(sonnet, "xhigh")).toBe(36.5)
+    expect(frontierCodeAt(haiku, "xhigh")).toBe(22.92)
   })
 
   test("each route's effort is the one the evidence derives for its role and model", () => {
@@ -218,11 +247,11 @@ describe("the Claude Code roles follow the same rules", () => {
     expect(EFFORT_CHOICES).not.toContain("max")
   })
 
-  test("each model's curve rises to xhigh by more than the near-tie, and the arena measures the visual boards apart", () => {
+  test("each model's FrontierCode rises to xhigh by more than the near-tie, and the arena measures the visual boards apart", () => {
     for (const name of [sonnet, haiku])
-      expect((e1At(name, "xhigh")?.score ?? 0) - (e1At(name, "high")?.score ?? 0)).toBeGreaterThan(
-        NEAR_TIE,
-      )
+      expect(
+        (frontierCodeAt(name, "xhigh") ?? 0) - (frontierCodeAt(name, "high") ?? 0),
+      ).toBeGreaterThan(NEAR_TIE)
     expect(effortChoice("Worker.implementation", sonnet)?.effort).toBe("xhigh")
     for (const board of ["E5", "E6"] as const) {
       const [top, next] = rowsOf(sonnet, board)
@@ -238,7 +267,7 @@ describe("the Claude Code roles follow the same rules", () => {
       ...["xhigh", "high", "medium"].map((effort) => pointsPerDollar(sonnet, effort) ?? 0),
     )
     const step = (from: string, to: string) =>
-      ((e1At(haiku, to)?.score ?? 0) - (e1At(haiku, from)?.score ?? 0)) /
+      ((frontierCodeAt(haiku, to) ?? 0) - (frontierCodeAt(haiku, from) ?? 0)) /
       ((costAt(haiku, to) ?? 0) - (costAt(haiku, from) ?? 0))
     expect(QUALITY_MODEL[haiku]).toBe(sonnet)
     expect(step("medium", "high")).toBeGreaterThan(price)
@@ -250,15 +279,19 @@ describe("the Claude Code roles follow the same rules", () => {
   test("a light role on Codex stays at Sol medium, where no step buys points as cheaply as Sol's own best", () => {
     const sol = "GPT-6.2 Sol"
     const step =
-      ((e1At(sol, "high")?.score ?? 0) - (e1At(sol, "medium")?.score ?? 0)) /
+      ((frontierCodeAt(sol, "high") ?? 0) - (frontierCodeAt(sol, "medium") ?? 0)) /
       ((costAt(sol, "high") ?? 0) - (costAt(sol, "medium") ?? 0))
     expect(step).toBeLessThan(pointsPerDollar(sol, "medium") ?? 0)
     expect(derivedEffort("Worker.mechanical", sol)).toBe("medium")
   })
 
-  test("Sonnet at medium scores below Haiku at xhigh and costs more, so the light roles stay on Haiku", () => {
-    expect(e1At(sonnet, "medium")?.score).toBeLessThan(e1At(haiku, "xhigh")?.score ?? 0)
+  test("Sonnet's lower efforts do not replace Haiku xhigh: medium scores below it and costs more, high matches it at nine times the cost", () => {
+    expect(frontierCodeAt(sonnet, "medium")).toBeLessThan(frontierCodeAt(haiku, "xhigh") ?? 0)
     expect(costAt(sonnet, "medium")).toBeGreaterThan(costAt(haiku, "xhigh") ?? Infinity)
+    expect(
+      Math.abs((frontierCodeAt(sonnet, "high") ?? 0) - (frontierCodeAt(haiku, "xhigh") ?? 0)),
+    ).toBeLessThan(NEAR_TIE)
+    expect(costAt(sonnet, "high")).toBeGreaterThan(9 * (costAt(haiku, "xhigh") ?? Infinity))
   })
 
   test("Sonnet's measured rows rise with effort where the arena measured two", () => {
@@ -268,28 +301,35 @@ describe("the Claude Code roles follow the same rules", () => {
       if (high !== undefined && top !== undefined) expect(top.score).toBeGreaterThan(high.score)
     }
   })
+
+  test("the root's effort is the maintainer's setting; the heavy rule agrees for Sonnet and picks xhigh for Opus and Fable", () => {
+    expect(ROOT_EFFORTS).toEqual({
+      "claude-opus-5-5": "high",
+      "claude-fable-5-2": "high",
+      "claude-sonnet-5-5": "xhigh",
+    })
+    expect(evidence.heavyEffort("Claude Sonnet 5.5")).toBe("xhigh")
+    expect(evidence.heavyEffort("Claude Opus 5.5")).toBe("xhigh")
+    expect(evidence.heavyEffort("Claude Fable 5.2")).toBe("xhigh")
+  })
 })
 
 describe("effort derivation leaves every other route as the tables set it", () => {
-  test("no route model borrows a curve: Claude models have their own, Codex has two that disagree, and Kimi, GLM and MiniMax none", () => {
-    expect(E1_CURVES.filter((curve) => curve.harness === "Codex")).toHaveLength(2)
-    for (const name of Object.values(MODEL_NAME)) expect(proxyCurve(name)).toBeUndefined()
+  test("no route model without FrontierCode levels and a cost has a derived effort (Luna has them, and no default row runs it)", () => {
+    for (const name of Object.values(MODEL_NAME))
+      if (!["GPT-6.2 Sol", "Claude Sonnet 5.5", "Claude Haiku 5.5", "GPT-6 Luna"].includes(name))
+        for (const key of Object.keys(CODEX_ROUTES) as ReadonlyArray<RouteKey>)
+          expect(derivedEffort(key, name), `${name} ${key}`).toBeUndefined()
   })
 
-  test("the Codex Sol curve of the evidence equals its E1 rows", () => {
-    const sol = E1_CURVES.find((curve) => curve.model === "GPT-6.2 Sol")
-    for (const row of rowsOf("GPT-6.2 Sol", "E1")) expect(sol?.scores[row.effort]).toBe(row.score)
-  })
-
-  test("a Sol route runs the derived effort, and no other Pi route has one to differ from", () => {
+  test("a Sol route derives an effort, and no other Pi route has one to differ from", () => {
     for (const [provider, routes] of Object.entries(PROVIDER_ROUTES))
-      for (const [key, { model, thinking }] of Object.entries(routes) as ReadonlyArray<
+      for (const [key, { model }] of Object.entries(routes) as ReadonlyArray<
         [RouteKey, { model: string; thinking: string }]
       >) {
         const name = MODEL_NAME[model]
         const derived = name === undefined ? undefined : derivedEffort(key, name)
-        if (name === "GPT-6.2 Sol")
-          expect<string | undefined>(derived, `${provider} ${key}`).toBe(thinking)
+        if (name === "GPT-6.2 Sol") expect(derived, `${provider} ${key}`).toBeDefined()
         else expect(derived, `${provider} ${key}`).toBeUndefined()
       }
   })
@@ -310,12 +350,14 @@ describe("native Codex role files", () => {
 describe("costs", () => {
   test("models without a published MyPriors cost have none recorded, never an estimate", () => {
     for (const name of ["MiniMax-M4", "MiniMax-M3.1-Flash", "Kimi K3.1 Pro", "GLM-5.4"])
-      expect(COST[name]).toBeUndefined()
-    expect(costAt("GPT-6.2 Sol", "xhigh")).toBe(0.038)
-    expect(costAt("GPT-6.2 Sol", "low")).toBeUndefined()
+      for (const effort of ["low", "medium", "high", "xhigh", "max"])
+        expect(costAt(name, effort), `${name} ${effort}`).toBeUndefined()
+    expect(costAt("GPT-6.2 Sol", "xhigh")).toBe(0.0379498)
+    expect(costAt("GLM-5.3-Flash", "max")).toBe(0.0174564)
+    expect(costAt("GLM-5.3-Flash", "high")).toBeUndefined()
   })
 
-  test("every row names a model that a route table or a conflict uses", () => {
+  test("every arena row names a model that a route table or a conflict uses", () => {
     const named = new Set(Object.values(MODEL_NAME))
     for (const row of ROWS) if (!named.has(row.model)) expect(row.model).toBe("GPT-6.1 Sol")
   })

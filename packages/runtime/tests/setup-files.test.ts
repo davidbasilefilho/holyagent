@@ -80,6 +80,35 @@ describe("the JSON files setup edits", () => {
     })
   })
 
+  test("applyDefaults replaces a different leaf only for an overwrite default and reports the previous value", () => {
+    const { merged, entries } = applyDefaults(
+      { a: { level: "low", keep: 1 }, scalar: 3, same: "x", list: ["x"] },
+      [
+        { path: ["a", "level"], value: "high", overwrite: true },
+        { path: ["a", "keep"], value: 2 },
+        { path: ["scalar", "deep"], value: 1, overwrite: true },
+        { path: ["same"], value: "x", overwrite: true },
+        { path: ["list"], value: ["y"], overwrite: true },
+        { path: ["fresh", "level"], value: "high", overwrite: true },
+      ],
+    )
+    expect(entries.map(({ path, status, previous }) => [path, status, previous])).toEqual([
+      ["a.level", "replaced", "low"],
+      ["a.keep", "kept", undefined],
+      ["scalar", "kept", undefined],
+      ["same", "present", undefined],
+      ["list", "replaced", ["x"]],
+      ["fresh.level", "added", undefined],
+    ])
+    expect(merged).toEqual({
+      a: { level: "high", keep: 1 },
+      scalar: 3,
+      same: "x",
+      list: ["y"],
+      fresh: { level: "high" },
+    })
+  })
+
   test("a write makes the folder, ends the file with a newline and leaves no temporary file", async () => {
     const file = join(directory, "deep", "settings.json")
     await Effect.runPromise(writeJsonObject(file, { a: 1 }, { mode: 0o600 }))

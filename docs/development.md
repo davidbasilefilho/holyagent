@@ -31,6 +31,7 @@ packages/
 .claude-plugin/marketplace.json generated; the marketplace entry for the plugin
 .github/                        the CI, publish and release workflows and the tag-release action
 scripts/                        Bun scripts behind the mise tasks: hooks, versions, the dependency updater, PR checks
+scripts/routing-data/           the routing-data scrapers and join (`routing:refresh`, never part of `verify`; docs/routing-data-refresh.md)
 install/wsl-install.sh          prerequisites installer (WSL Ubuntu): Bun, Node LTS, git, gh; --dev adds mise
 install/windows-install.ps1     the same for native Windows (PowerShell; -Dev adds mise)
 docs/                           these pages; docs/pi holds the Pi integration's docs, its decisions and the research behind them
@@ -70,6 +71,7 @@ bunx --no-install mise run verify
 | `instructions:scaffold` | Adds the requirements tree to every family as empty files       |
 | `bump:patch`            | Raises the root version by a patch, then `build` (Versioning)   |
 | `bump:minor`            | Raises the root version by a minor, then `build` (Versioning)   |
+| `routing:refresh`       | Rebuilds the routing data from the primary sources              |
 | `deps:update`           | Moves every pin to its newest stable release (see Dependencies) |
 | `deps:check`            | Fails when a pin is behind                                      |
 | `verify`                | `check`, `lint`, `fmt:check` and `test`, all read-only          |
@@ -210,7 +212,7 @@ Fetch both protected refs and run `git merge-base --is-ancestor origin/main orig
 
 Before an authorized release, check the source repository and ref on the exact PR, compare its head to current protected `dev`, and verify successful validation and the checked prerelease on that head. Recheck the current target and require a fresh review after changes to either side. A merge request can pin the reviewed head SHA but cannot replace review, release authorization or a repository-enforced source rule.
 
-**Validation** (`.github/workflows/validation.yml`) runs on pull requests (opened, pushed to, reopened and edited, so a changed base is checked again). `publish.yml` calls it again on pushes to the publishing branches `main` and `dev` to validate the exact commit being published. Its jobs and status check names are the job ids below.
+**Validation** (`.github/workflows/validation.yml`) runs on pull requests (opened, pushed to, reopened and edited, so a changed base is checked again). `stable.yml` (on `main`) and `dev.yml` (on `dev`) call it again on pushes to validate the exact commit being published. Its jobs and status check names are the job ids below.
 
 | Check          | Runs on              | Does                                                                                   |
 | -------------- | -------------------- | -------------------------------------------------------------------------------------- |
@@ -221,7 +223,7 @@ Before an authorized release, check the source repository and ref on the exact P
 | `branch-model` | PRs only             | Rejects forks and requires the PR into `main` to come from the current protected `dev` |
 | `version`      | PRs into `main` only | Compares the exact PR base and head and requires a strictly newer version              |
 
-Both PR-only jobs reject a fork before checking out code. For PRs into `main`, `branch-model` checks the literal source ref and compares the event head SHA to the live protected `dev` SHA, without checkout. It fails if GitHub cannot confirm the match. A new push or edit cancels an older run for the same pull request, but never a push run called by `publish.yml`: cancelling that would fail the publish and leave the commit untagged. A job skipped by its `if` reports as passed, so `version` can be required on `main` and `branch-model` on every protected branch without blocking other PRs.
+Both PR-only jobs reject a fork before checking out code. For PRs into `main`, `branch-model` checks the literal source ref and compares the event head SHA to the live protected `dev` SHA, without checkout. It fails if GitHub cannot confirm the match. A new push or edit cancels an older run for the same pull request, but never a push run called by `stable.yml` or `dev.yml`: cancelling that would fail the publish and leave the commit untagged. A job skipped by its `if` reports as passed, so `version` can be required on `main` and `branch-model` on every protected branch without blocking other PRs.
 
 **One full run, then the OS-sensitive subset.** `check` runs the full suite once (`mise run verify`, Linux). `windows` and `macos` run only the test files whose result can depend on the host OS, listed in `scripts/os-sensitive-tests.txt` and run by `mise run test:os` (`scripts/test-os.ts` passes each path to `bun test --timeout 30000` as an argument, so no shell quotes or globs anything). The type check, lint, format check and generated files do not depend on the OS and run only in `check`. A file belongs in the list when its assertions exercise host behavior: real paths and separators, junctions and symlinks, file modes and ACLs, `.cmd` shims, shells and pty, process spawning and killing, file locks, or an expectation that branches on `process.platform`. A file that only passes a fake platform or path module to the code under test stays out, because Linux already proves it. When in doubt, list the file. Add a new file when its tests touch the OS this way; `scripts/workflows.test.ts` fails when a listed file no longer exists, so a rename cannot silently drop one. The `windows` job also restores Bun's package cache, keyed on `bun.lock`.
 
@@ -229,7 +231,7 @@ Both PR-only jobs reject a fork before checking out code. For PRs into `main`, `
 
 **Branch protection.** Protect `main` and `dev` with PRs only, no force push and no deletion. `main` requires `check`, `windows`, `installers`, `branch-model` and `version`, with branches up to date; `dev` requires the first four. Protect `refs/tags/holyagent-*` against update and deletion. A repository admin configures these rules; workflows cannot create them. Required checks must have run recently before GitHub lets an admin select them, and renaming a job requires updating the ruleset.
 
-**Publishing** (`.github/workflows/publish.yml`) runs on pushes to `main` and `dev`. After validation, protected `main` publishes stable and protected `dev` publishes a prerelease. The development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>` and retains the `holyagent-` tag prefix. Both publication and tagging derive it from the commit, so retries use the same version. Only release jobs hold `contents: write`. npm jobs receive OIDC. External actions are pinned to full commit SHAs. See [npm publishing](npm-publishing.md) for the publication preflight and required environment configuration.
+**Publishing** has one top-level workflow per npm channel, each publishing both public packages: `.github/workflows/stable.yml` runs on pushes to `main` and, after validation, publishes stable under `latest`; `.github/workflows/dev.yml` runs on pushes to `dev` and publishes a prerelease under `dev`; `.github/workflows/pr.yml` manages the PR preview tags and never touches `latest` or `dev`. Each uses its own GitHub environment (`npm-stable`, `npm-dev`, `npm-pr`) and npm trusted publisher. The development version is `<version>-dev.<commit UTC date>.<commit UTC time>.g<seven-character SHA>` and retains the `holyagent-` tag prefix. Both publication and tagging derive it from the commit, so retries use the same version. Only release jobs hold `contents: write`. npm jobs receive OIDC. External actions are pinned to full commit SHAs. See [npm publishing](npm-publishing.md) for the publication preflight and required environment configuration.
 
 ### Managed source gate for `main`
 

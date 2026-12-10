@@ -14,12 +14,12 @@ The [Codex browser](https://learn.chatgpt.com/docs/browser), [ChatGPT browser ex
 
 ## Claude Code settings by surface
 
-| Surface                     | How setup reaches it                                                                                                                                                                                                                                                        |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code CLI and desktop | `/holyagent:setup` or `holyagent setup claude` writes the user, project or local settings, never prompts and keeps your values. Sessions read them from their next start.                                                                                                   |
-| Claude Code in the cloud    | The claude.ai environment's setup script runs `(cd ~ && bunx --bun holyagent@<version> setup claude --cloud --non-interactive)` as root before Claude Code starts. It writes no marketplace or plugin entry, because claude.ai syncs the plugin; only new sessions read it. |
+| Surface                     | How setup reaches it                                                                                                                                                                                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code CLI and desktop | `/holyagent:setup` or `holyagent setup claude` writes the user, project or local settings and never prompts. It keeps your values, except the root's effort per model, which a plain run sets again (`--keep-effort`, which the skill uses to complete missing keys, leaves it). Sessions read them from their next start. |
+| Claude Code in the cloud    | The claude.ai environment's setup script runs `(cd ~ && bunx --bun holyagent@<version> setup claude --cloud --non-interactive)` as root before Claude Code starts. It writes no marketplace or plugin entry, because claude.ai syncs the plugin; only new sessions read it.                                                |
 
-In both, setup also writes HolyAgent's compaction default (`autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"`) where unset. The cloud steps are in [the cloud route](install/claude-code.md#the-environments-setup-script).
+In both, setup also writes HolyAgent's compaction default (`autoCompactWindow: 400000` and `env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97"`) where unset. A cloud run (`--cloud`, or `CLAUDE_CODE_REMOTE=true`) prints a failed step as a `!` line and exits 0, because a setup script that exits non-zero stops the session from starting; `holyagent doctor` still fails for what is missing. Any other run exits 1 when a step fails. The cloud steps are in [the cloud route](install/claude-code.md#the-environments-setup-script).
 
 ## Cloud setup by harness
 

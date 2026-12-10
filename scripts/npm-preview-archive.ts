@@ -1,17 +1,26 @@
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
-import { PreviewBlocked, previewVersion } from "./npm-preview.ts"
+import { type PreviewPackage, PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
-const dist = "packages/integrations/pi/dist"
-const directories = new Set(["agents", "extensions", "families", "prompts", "scripts", "skills"])
+const piRoot = "packages/integrations/pi"
 const bytesLimit = 24 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
 const windowsDevice = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const repoUrl = "https://github.com/davidbasilefilho/holyagent"
 const stable = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
-const fields = [
+const map = Schema.Record(Schema.String, Schema.Unknown)
+const identity = <N extends PreviewPackage, D extends string>(name: N, directory: D) => ({
+  name: Schema.Literal(name),
+  version: Schema.String,
+  repository: Schema.Struct({
+    type: Schema.Literal("git"),
+    url: Schema.Literal(repoUrl),
+    directory: Schema.Literal(directory),
+  }),
+})
+const commonFields = [
   "name",
   "version",
   "description",
@@ -19,31 +28,40 @@ const fields = [
   "author",
   "repository",
   "type",
-  "bin",
   "keywords",
   "files",
   "pi",
-  "dependencies",
-  "peerDependencies",
-  "peerDependenciesMeta",
 ]
-const map = Schema.Record(Schema.String, Schema.Unknown)
-const Manifest = Schema.StructWithRest(
-  Schema.Struct({
-    name: Schema.Literal("holyagent"),
-    version: Schema.String,
-    repository: Schema.Struct({
-      type: Schema.Literal("git"),
-      url: Schema.Literal(repoUrl),
-      directory: Schema.Literal(dist),
-    }),
-    bin: Schema.Struct({
-      holyagent: Schema.Literal("./scripts/holyagent-public-bin.js"),
-      "holyagent-cli": Schema.Literal("./scripts/holyagent-cli-bin.js"),
-    }),
-  }),
-  [map],
-)
+/** The generated Git tree, manifest identity and entry points a preview of each package may carry. */
+const specs = {
+  holyagent: {
+    dist: `${piRoot}/dist`,
+    directories: new Set(["agents", "extensions", "families", "prompts", "scripts", "skills"]),
+    // Executable entry points the manifest's `bin` names.
+    executables: ["scripts/holyagent-public-bin.js", "scripts/holyagent-cli-bin.js"],
+    fields: [...commonFields, "bin", "dependencies", "peerDependencies", "peerDependenciesMeta"],
+    manifest: Schema.StructWithRest(
+      Schema.Struct({
+        ...identity("holyagent", `${piRoot}/dist`),
+        bin: Schema.Struct({
+          holyagent: Schema.Literal("./scripts/holyagent-public-bin.js"),
+          "holyagent-cli": Schema.Literal("./scripts/holyagent-cli-bin.js"),
+        }),
+      }),
+      [map],
+    ),
+  },
+  "pi-holyagent-skills": {
+    dist: `${piRoot}/dist-standalone`,
+    directories: new Set(["skills"]),
+    executables: [] as string[],
+    fields: commonFields,
+    manifest: Schema.StructWithRest(
+      Schema.Struct(identity("pi-holyagent-skills", `${piRoot}/dist-standalone`)),
+      [map],
+    ),
+  },
+} as const satisfies Record<PreviewPackage, unknown>
 
 const refused = (detail: string) => new PreviewBlocked({ detail })
 const commitSha = /^[a-f0-9]{40}$/
@@ -115,7 +133,8 @@ export interface PreviewTreeEntry {
 }
 
 /** Parse Git's NUL-delimited tree data without following symlinks, filters or archive attributes. */
-export const previewTree = (output: string): readonly PreviewTreeEntry[] => {
+export const previewTree = (output: string, name: PreviewPackage): readonly PreviewTreeEntry[] => {
+  const { dist, directories, executables } = specs[name]
   const rows = output.split("\x00")
   if (rows.pop() !== "" || rows.length === 0 || rows.length > fileLimit)
     throw refused("Invalid or oversize preview tree")
@@ -153,11 +172,7 @@ export const previewTree = (output: string): readonly PreviewTreeEntry[] => {
     if (total > bytesLimit) throw refused("Preview files exceed the archive size limit")
     entries.push({ path, oid, size, executable: mode === "100755" })
   }
-  for (const required of [
-    "package.json",
-    "scripts/holyagent-public-bin.js",
-    "scripts/holyagent-cli-bin.js",
-  ]) {
+  for (const required of ["package.json", ...executables]) {
     const entry = entries.find(({ path }) => path === required)
     if (!entry || (required !== "package.json" && !entry.executable))
       throw refused("A required preview package entry is missing or not executable")
@@ -165,10 +180,14 @@ export const previewTree = (output: string): readonly PreviewTreeEntry[] => {
   return entries.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
-const replaceManifest = (data: Buffer, base: string, version: string) => {
+const replaceManifest = (name: PreviewPackage, data: Buffer, base: string, version: string) => {
   const raw: unknown = JSON.parse(data.toString("utf8"))
-  const manifest = Schema.decodeUnknownSync(Manifest, { onExcessProperty: "error" })(raw)
-  if (manifest.version !== base || Object.keys(manifest).some((key) => !fields.includes(key)))
+  const spec = specs[name]
+  const manifest: { readonly version: string } = Schema.decodeUnknownSync(spec.manifest, {
+    onExcessProperty: "error",
+  })(raw)
+  const keys: readonly string[] = spec.fields
+  if (manifest.version !== base || Object.keys(manifest).some((key) => !keys.includes(key)))
     throw refused("Unexpected preview manifest versions or keys, including lifecycle configuration")
   return Buffer.from(JSON.stringify({ ...manifest, version }, null, 2) + "\n")
 }
@@ -213,9 +232,10 @@ const readBlobs = (data: Buffer, entries: readonly PreviewTreeEntry[]) => {
   return contents
 }
 
-/** Export the exact candidate SHA into an npm tarball without checking it out or executing it. */
+/** Export one package of the exact candidate SHA into an npm tarball without running it. */
 export const packPreview = (
   root: string,
+  name: PreviewPackage,
   number: number,
   sha: string,
   expectedCommitUtc: string,
@@ -227,6 +247,7 @@ export const packPreview = (
     try: async () => {
       if (!commitSha.test(sha) || !Number.isSafeInteger(number) || number < 1)
         throw refused("Invalid PR or commit SHA")
+      const { dist } = specs[name]
       const git = (args: string[]) => $`git --no-replace-objects ${args}`.cwd(root).quiet()
       const time = (await git(["show", "--no-notes", "-s", "--format=%cI", sha])).text().trim()
       const parsedTime = new Date(time).toISOString().replace(".000Z", "Z")
@@ -241,6 +262,7 @@ export const packPreview = (
       const version = previewVersion(rootManifest.version, number, parsedTime, sha)
       const entries = previewTree(
         (await git(["ls-tree", "-r", "-l", "-z", "--full-tree", sha, "--", dist])).text(),
+        name,
       )
       // These exact hashes and lengths have already passed the preview tree allowlist and bounds.
       // One read-only Git process avoids starting hundreds of processes on Windows runners.
@@ -253,7 +275,7 @@ export const packPreview = (
         if (source === undefined) throw refused("Missing expected preview blob")
         const data =
           file.path === "package.json"
-            ? replaceManifest(source, rootManifest.version, version)
+            ? replaceManifest(name, source, rootManifest.version, version)
             : source
         pieces.push(header(file.path, data.byteLength, file.executable), data)
         const trailing = (512 - (data.byteLength % 512)) % 512

@@ -6,6 +6,7 @@ import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
+import { SETTINGS_COMMANDS } from "./settings.ts"
 import { SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
@@ -21,6 +22,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,
   ...SETUP_COMMANDS,
+  ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS,
   ...BROWSER_SERVER_COMMANDS,
   ...VCS_COMMANDS,

@@ -1,10 +1,21 @@
 import { Console, Data, Effect, Schema } from "effect"
 
+/** The public npm packages that get preview channels, always together and at one version. */
+export const previewPackages = ["holyagent", "pi-holyagent-skills"] as const
+
+/** The name of a public package with preview channels. */
+export type PreviewPackage = (typeof previewPackages)[number]
+
 const Sha = Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/))
 const Version = Schema.String.check(Schema.isPattern(/^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/))
 const PrNumber = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))
 const Timestamp = Schema.String.check(Schema.isPattern(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/))
 const Integrity = Schema.String.check(Schema.isPattern(/^sha512-[A-Za-z0-9+/]{86}==$/))
+const PackageBytes = Schema.Struct({
+  expectedIntegrity: Integrity,
+  registryIntegrity: Schema.NullOr(Integrity),
+})
+const Tags = Schema.Record(Schema.String, Schema.NonEmptyString)
 const Candidate = Schema.Struct({
   number: PrNumber,
   open: Schema.Boolean,
@@ -23,8 +34,10 @@ const Candidate = Schema.Struct({
   artifact: Schema.optionalKey(
     Schema.Struct({
       sha: Sha,
-      expectedIntegrity: Integrity,
-      registryIntegrity: Schema.NullOr(Integrity),
+      packages: Schema.Struct({
+        holyagent: PackageBytes,
+        "pi-holyagent-skills": PackageBytes,
+      }),
     }),
   ),
 })
@@ -33,28 +46,62 @@ const Snapshot = Schema.Struct({
   source: Schema.Struct({ sha: Sha, checkout: Sha, protected: Schema.Boolean }),
   complete: Schema.Boolean,
   candidates: Schema.Array(Candidate),
-  tags: Schema.Record(Schema.String, Schema.NonEmptyString),
+  tags: Schema.Struct({ holyagent: Tags, "pi-holyagent-skills": Tags }),
 })
 
 /** Schema-checked input to preview planning, with the exact commit, time and artifact digest. */
 export type PreviewEvidence = typeof Snapshot.Type
 
+/** The dist-tags of every preview package, as read from the registry. */
+export type PreviewTags = PreviewEvidence["tags"]
+
 type Pull = PreviewEvidence["candidates"][number]
 
-/** One allowed tag mutation, never a stable or dev channel. */
+/** One allowed tag mutation on one package, never a stable or dev channel. */
 export type PreviewChange =
-  | { readonly op: "add"; readonly tag: string; readonly version: string }
-  | { readonly op: "remove"; readonly tag: string; readonly previous: string }
+  | {
+      readonly op: "add"
+      readonly package: PreviewPackage
+      readonly tag: string
+      readonly version: string
+    }
+  | {
+      readonly op: "remove"
+      readonly package: PreviewPackage
+      readonly tag: string
+      readonly previous: string
+    }
+
+const sameTagSet = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) =>
+  [...new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => a[key] === b[key])
+
+/** Whether two dist-tag snapshots agree on every tag of every preview package. */
+export const samePreviewTags = (a: PreviewTags, b: PreviewTags): boolean =>
+  previewPackages.every((name) => sameTagSet(a[name], b[name]))
+
+/** A copy of the snapshot with one tag of one package set to `version`, or removed when undefined. */
+export const withPreviewTag = (
+  tags: PreviewTags,
+  name: PreviewPackage,
+  tag: string,
+  version: string | undefined,
+): PreviewTags => {
+  const next = { ...tags[name] }
+  if (version === undefined) delete next[tag]
+  else next[tag] = version
+  return { ...tags, [name]: next }
+}
 
 /** Reconciliation for one complete, already authenticated evidence snapshot. */
 export interface PreviewPlan {
   readonly sourceSha: string
-  readonly selected: number | null
   readonly candidates: readonly {
     readonly number: number
     readonly sha: string
     readonly version: string | null
     readonly status: "ineligible" | "ready" | "waiting-validation" | "waiting-artifact"
+    /** The packages whose exact bytes are not yet in the registry; empty once `ready`. */
+    readonly missing: readonly PreviewPackage[]
   }[]
   readonly changes: readonly PreviewChange[]
 }
@@ -73,6 +120,8 @@ export const parsePreviewEvidence = (
   Schema.decodeUnknownEffect(Snapshot, { onExcessProperty: "error" })(input).pipe(
     Effect.mapError(() => refused("Malformed preview evidence")),
   )
+// The bare `pr` is the retired floating tag. It stays in the namespace so a stray one is cleared
+// like any other tag no current PR owns, but it is never planned for writing.
 const ownedTag = /^pr(?:-([1-9]\d*))?$/
 const ownedVersion =
   /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-pr\.([1-9]\d*)\.\d{4}-\d\d-\d\d\.\d\d-\d\d-\d\d\.g[a-f0-9]{40}$/
@@ -103,7 +152,7 @@ const canonicalDate = (input: string) => {
 const rank = (a: Pull, b: Pull) =>
   a.committerUtc < b.committerUtc ? 1 : a.committerUtc > b.committerUtc ? -1 : b.number - a.number
 
-/** Decode and plan without credentials, I/O, trusting tags as proof, or selecting an older fallback. */
+/** Decode and plan without credentials, I/O, or trusting tags as proof. */
 export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewBlocked> =>
   Effect.gen(function* () {
     const s = yield* parsePreviewEvidence(input)
@@ -117,12 +166,18 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
     }
 
     const desired = new Map<string, string>()
-    // Rank open heads even if we could not publish one. Do not quietly substitute an older PR.
+    // Newest head first, so the newest PRs are staged first; every eligible PR gets its own tag.
     const selection = s.candidates.filter(({ open }) => open).toSorted(rank)
     const candidates: PreviewPlan["candidates"][number][] = []
     for (const pull of selection) {
       if (!eligible(pull, s.source.sha)) {
-        candidates.push({ number: pull.number, sha: pull.sha, version: null, status: "ineligible" })
+        candidates.push({
+          number: pull.number,
+          sha: pull.sha,
+          version: null,
+          status: "ineligible",
+          missing: [],
+        })
         continue
       }
       if (pull.validation.sha !== pull.sha || pull.validation.state !== "success") {
@@ -131,42 +186,52 @@ export const planPreview = (input: unknown): Effect.Effect<PreviewPlan, PreviewB
           sha: pull.sha,
           version: null,
           status: "waiting-validation",
+          missing: [],
         })
         continue
       }
       if (!pull.baseVersion) return yield* refused("Missing base version for an eligible PR")
       const version = previewVersion(pull.baseVersion, pull.number, pull.committerUtc, pull.sha)
-      const artifact = pull.artifact
-      if (
-        artifact?.sha === pull.sha &&
-        artifact.registryIntegrity !== null &&
-        artifact.registryIntegrity !== artifact.expectedIntegrity
+      const artifact = pull.artifact?.sha === pull.sha ? pull.artifact : undefined
+      for (const name of previewPackages) {
+        const bytes = artifact?.packages[name]
+        if (
+          bytes !== undefined &&
+          bytes.registryIntegrity !== null &&
+          bytes.registryIntegrity !== bytes.expectedIntegrity
+        )
+          return yield* refused(`Immutable npm bytes conflict for ${name}@${version}`)
+      }
+      // A channel moves only once every package of the candidate holds its exact bytes.
+      const missing = previewPackages.filter(
+        (name) => artifact?.packages[name].registryIntegrity == null,
       )
-        return yield* refused(`Immutable npm bytes conflict for ${version}`)
-      const ready = artifact?.sha === pull.sha && artifact.registryIntegrity !== null
+      const ready = missing.length === 0
       candidates.push({
         number: pull.number,
         sha: pull.sha,
         version,
         status: ready ? "ready" : "waiting-artifact",
+        missing,
       })
       if (ready) desired.set(`pr-${pull.number}`, version)
     }
 
-    const first = candidates[0]
-    if (first?.status === "ready" && first.version !== null) desired.set("pr", first.version)
     const changes: PreviewChange[] = []
-    for (const [tag, version] of Object.entries(s.tags).sort(([a], [b]) => a.localeCompare(b))) {
-      const named = ownedTag.exec(tag)
-      if (!named) continue
-      const owned = ownedVersion.exec(version)
-      if (!owned || (named[1] !== undefined && named[1] !== owned[1]))
-        return yield* refused(`Cannot establish ownership of existing tag ${tag}`)
-      if (!desired.has(tag)) changes.push({ op: "remove", tag, previous: version })
+    for (const name of previewPackages) {
+      const tags = s.tags[name]
+      for (const [tag, version] of Object.entries(tags).sort(([a], [b]) => a.localeCompare(b))) {
+        const named = ownedTag.exec(tag)
+        if (!named) continue
+        const owned = ownedVersion.exec(version)
+        if (!owned || (named[1] !== undefined && named[1] !== owned[1]))
+          return yield* refused(`Cannot establish ownership of existing tag ${tag} of ${name}`)
+        if (!desired.has(tag)) changes.push({ op: "remove", package: name, tag, previous: version })
+      }
+      for (const [tag, version] of desired)
+        if (tags[tag] !== version) changes.push({ op: "add", package: name, tag, version })
     }
-    for (const [tag, version] of desired)
-      if (s.tags[tag] !== version) changes.push({ op: "add", tag, version })
-    return { sourceSha: s.source.sha, selected: first?.number ?? null, candidates, changes }
+    return { sourceSha: s.source.sha, candidates, changes }
   })
 
 const read = (path: string) =>
@@ -189,18 +254,19 @@ export const verifyPreviewTransition = (
     const next = decode(after)
     if (
       plan.sourceSha !== observed.sourceSha ||
-      plan.selected !== observed.selected ||
       JSON.stringify(plan.candidates) !== JSON.stringify(observed.candidates) ||
       !plan.changes.some((change) => JSON.stringify(change) === JSON.stringify(operation))
     )
       return yield* refused(
         "Promotion evidence moved or the requested tag operation was not planned",
       )
-    const expected = { ...old.tags }
-    if (operation.op === "add") expected[operation.tag] = operation.version
-    else delete expected[operation.tag]
-    const keys = new Set([...Object.keys(expected), ...Object.keys(next.tags)])
-    if ([...keys].some((key) => expected[key] !== next.tags[key]))
+    const expected = withPreviewTag(
+      old.tags,
+      operation.package,
+      operation.tag,
+      operation.op === "add" ? operation.version : undefined,
+    )
+    if (!samePreviewTags(expected, next.tags))
       return yield* refused("Registry readback changed a different tag or did not complete")
   })
 

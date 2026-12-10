@@ -240,13 +240,18 @@ describe("the telemetry of the built hooks", () => {
       const pluginBefore = (await readdir(plugin, { recursive: true })).toSorted()
       await sessionStart(project, "session-t")
       const events = join(data, "telemetry", "events")
-      const [file] = await readdir(events)
+      // One folder for the machine, with the day files in it.
+      const [file] = (await readdir(events, { recursive: true })).filter((name) =>
+        name.endsWith(".jsonl"),
+      )
+      expect(file).toMatch(/^[0-9a-f]{12}\/\d{4}-\d\d-\d\d\.jsonl$/)
       const lines = (await readFile(join(events, file ?? ""), "utf8")).split("\n").filter(Boolean)
       const record = JSON.parse(lines.at(-1) ?? "{}") as Record<string, unknown>
       expect(record).toMatchObject({ command: "hook session-start", exit: 0, harness: "claude" })
       expect(Object.keys(record).toSorted()).toEqual(
-        ["at", "command", "exit", "harness", "ms", "os", "version"].toSorted(),
+        ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
       )
+      expect(record["machine"]).toBe(file?.split("/")[0])
       expect((await readdir(plugin, { recursive: true })).toSorted()).toEqual(pluginBefore)
       expect(existsSync(join(project, ".claude"))).toBe(false)
       expect(JSON.stringify(await snapshot(project))).not.toContain("hook session-start")
@@ -266,10 +271,11 @@ describe("the telemetry of the built hooks", () => {
       )
       expect(result.code).toBe(0)
       const events = join(data, "telemetry", "events")
+      const files = (await readdir(events, { recursive: true })).filter((name) =>
+        name.endsWith(".jsonl"),
+      )
       const text = (
-        await Promise.all(
-          (await readdir(events)).map((name) => readFile(join(events, name), "utf8")),
-        )
+        await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
       ).join("")
       expect(text).toContain('"command":"hook workflow"')
     } finally {
@@ -292,7 +298,9 @@ describe("the split entries answer and record like the full CLI", () => {
   const recorded = async (folder: string) => {
     const events = join(folder, "telemetry", "events")
     if (!existsSync(events)) return []
-    const files = (await readdir(events)).toSorted()
+    const files = (await readdir(events, { recursive: true }))
+      .filter((name) => name.endsWith(".jsonl"))
+      .toSorted()
     const text = (
       await Promise.all(files.map((name) => readFile(join(events, name), "utf8")))
     ).join("")
@@ -354,9 +362,12 @@ describe("the split entries answer and record like the full CLI", () => {
           // lease (the mise test task) does not make this lease run wait for it.
           TMPDIR: project,
         })
-      // The folder and the times differ by run; everything else must match.
+      // The folder, the machine id and the times differ by run; everything else must match.
       const same = (script: string, text: string) =>
-        text.replaceAll(folders.get(script) ?? "", "<data>").replace(/^ *lastRun: .*\n/m, "")
+        text
+          .replaceAll(folders.get(script) ?? "", "<data>")
+          .replace(/^ *lastRun: .*\n/m, "")
+          .replace(/^ *machine: .*\n/m, "")
       const sequence = [
         ["telemetry"],
         ["telemetry", "remote", "file:///x"],

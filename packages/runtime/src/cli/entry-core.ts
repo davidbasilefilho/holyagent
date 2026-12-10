@@ -29,7 +29,7 @@ export type OutputPresentation = (
   text: string,
   kind: "stdout" | "stderr" | "progress",
   targetIsTty: boolean,
-  layout?: Pick<Result, "setupResult" | "publicHelp">,
+  layout?: Pick<Result, "setupResult" | "publicHelp" | "presented">,
 ) => Effect.Effect<string>
 
 const plainOutput: OutputPresentation = (text) => Effect.succeed(text)

@@ -19,7 +19,10 @@ HolyAgent maintains official support for [Claude Code](install/claude-code.md), 
 | [commit-authorship.md](commit-authorship.md)           | How commits and PRs are made, who is author and committer, how text is cleaned                        |
 | [cache-and-workflows.md](cache-and-workflows.md)       | How the design keeps the cache warm; how workflows run                                                |
 | [hooks.md](hooks.md)                                   | The hooks, what was removed and why                                                                   |
+| [settings.md](settings.md)                             | The `settings` command: keys by group, where a value comes from, integration overrides, safety        |
 | [telemetry.md](telemetry.md)                           | What the hooks and CLI record locally, where, and how to push or stop it                              |
+| [routing-evidence.md](routing-evidence.md)             | Evidence behind each role's model and effort: sources, AA's method, data, records                     |
+| [routing-data-refresh.md](routing-data-refresh.md)     | The only way the routing data is refreshed: primary sources, no proxies, scripts                      |
 | [development.md](development.md)                       | Repository layout, gates, the generated plugin, versioning                                            |
 | [decisions.md](decisions.md)                           | Standing decisions and their reasons                                                                  |
 | [attributions.md](attributions.md)                     | Third-party software HolyAgent uses and the attribution it owes                                       |
