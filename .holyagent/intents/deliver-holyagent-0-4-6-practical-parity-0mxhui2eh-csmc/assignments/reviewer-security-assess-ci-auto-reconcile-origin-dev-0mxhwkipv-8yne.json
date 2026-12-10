@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "assess-ci-auto-reconcile-origin-dev",
   "objective": "Assess ci/auto-reconcile (origin/dev...b52bec61, cwd /home/user/holyagent-ci-auto-reconcile, diff /home/user/holyagent-work/ci-auto-reconcile.diff) for security vulnerabilities in the reconcile workflow and its scripts.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "reconcile.yml triggers, permissions, token use (RECONCILE_TOKEN), action pinning, handling of untrusted PR branch names/content, merges into PR branches, -s ours reconcile into dev"
   ],
@@ -39,5 +39,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:41:54.278Z"
+  },
   "createdAt": "2026-12-10T18:40:57.283Z"
 }
