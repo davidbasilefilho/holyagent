@@ -19,7 +19,7 @@ When SessionStart reported setup incomplete, repair it and go back to the user's
 
 The cloud route: a cloud session reads its settings once, when it starts, and claude.ai syncs the plugin itself. Settings that setup writes during a running cloud session therefore take effect only in sessions started after them, and only the environment can write them before Claude Code starts. Tell the user to add this line as the claude.ai environment's setup script, which runs as root before Claude Code starts:
 
-`(cd ~ && bunx --bun holyagent@0.4.5 setup claude --cloud --non-interactive)`
+`(cd ~ && bunx --bun holyagent@0.4.6 setup claude --cloud --non-interactive)`
 
 It names the release this plugin shipped with and runs from the home directory, so a later release and the files of a repository checkout cannot change what runs as root. Pass it as written.
 
@@ -27,7 +27,7 @@ It names the release this plugin shipped with and runs from the home directory, 
 
 Notes:
 
-- Report lines start with `+` for added, `=` for already in place (with `--undo`, nothing to remove), `-` for skipped (with `--undo`, removed), `~` for kept, for a note or for something the user has to do, and `!` for a failed step; a failed step does not stop the others, and the command exits 1 when any step failed.
+- Report lines start with `+` for added, `=` for already in place (with `--undo`, nothing to remove), `-` for skipped (with `--undo`, removed), `~` for kept, for a note or for something the user has to do, and `!` for a failed step; a failed step does not stop the others, and the command exits 1 when any step failed. A cloud run (`--cloud`, or any run in a claude.ai cloud session) exits 0 even then, with the `!` line and a `~ cloud:` note, because an environment setup script that exits non-zero stops the session from starting; in a cloud session read the `!` lines, not the exit code.
 - `--scope project` writes `.claude/settings.json` and `--scope local` writes `.claude/settings.local.json`, in the git top-level of the current directory when that is the current directory or above it and holds a `.git` entry (else the current directory itself, with a `~` line saying so), so HolyAgent can be tried in one repository; they refuse a settings file or `.claude` folder that is a symlink. ctx7 is still installed for the user. Pass the same `--scope` to `holyagent doctor`.
 - Setup records what it adds and the git answer, per settings file, outside the project. `--undo` removes only recorded keys whose value still equals what setup wrote, and from `permissions.deny` only the entries setup added; this includes values earlier versions recorded for settings setup no longer writes. A changed value or a key with no record stays and is reported with `~`, for the user to remove by hand. It drops objects it leaves empty, clears the record and does not uninstall ctx7.
 - Setup no longer installs external Context7 skills or rules. Existing files are left in place. Context7 authentication is managed separately; the CLI check does not verify authentication.

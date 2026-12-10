@@ -6,7 +6,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./f3sdcsr3.js";
+} from "./cyzn1wcd.js";
 import {
   userFiles,
   SetupFailure
