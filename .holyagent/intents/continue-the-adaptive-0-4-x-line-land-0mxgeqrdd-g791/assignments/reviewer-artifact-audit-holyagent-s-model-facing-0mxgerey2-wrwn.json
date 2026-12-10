@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "audit-holyagent-s-model-facing",
   "objective": "Audit HolyAgent's model-facing instruction sources for dated patterns and friction, following the claude-api prompt-audit guide, and propose concrete edits.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "packages/runtime/src/instructions/claude-5.5/** and packages/runtime/src/instructions/requirements/** (sources); generated output in packages/integrations/claude/dist/holyagent/ only to see what the model reads"
   ],
@@ -42,7 +42,9 @@
     "agentId": "ae8c00c3b771ab941",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-09T17:34:48.988Z"
+    "startedAt": "2026-12-09T17:34:48.988Z",
+    "finishedAt": "2026-12-10T18:42:40.484Z"
   },
+  "result": "interrupted: The session that launched this agent ended before 0.4.6 began; no live agent remains and no report arrived.\n",
   "createdAt": "2026-12-09T17:34:39.723Z"
 }
