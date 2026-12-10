@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "re-review-the-reconcile-repair-on-ci",
   "objective": "Re-review the reconcile repair on ci/auto-reconcile (range 7ac9e835..b418494b, cwd /home/user/holyagent-ci-auto-reconcile, diff /home/user/holyagent-work/reconcile-repair.diff) against the open findings of the first review.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Findings ledger from /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkipv-8yne.md: F1 (Medium, open: forged reconcile branch reverts dev), F2 (Low, open: token in git child env), F5 (Info, open: comment length, holyagent/state), F3 and F4 (accepted trade-offs, documented). Judge whether each open finding is fixed and whether the repair introduces a new issue. Review in /home/user/holyagent-ci-auto-reconcile, not in /home/user/holyagent."
   ],
@@ -37,5 +37,10 @@
   "independentFrom": [
     "assignment-0mxhxztza-6n7l"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T19:29:19.750Z"
+  },
   "createdAt": "2026-12-10T19:29:19.220Z"
 }
