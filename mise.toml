@@ -66,6 +66,11 @@ run = [
   "bun packages/integrations/pi/build.ts",
 ]
 
+[tasks."routing:refresh"]
+# Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
+description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/routing-data-refresh.md); takes a new empty scratch directory"
+run = "bun scripts/routing-data/refresh.ts"
+
 [tasks."instructions:scaffold"]
 description = "Copy the instructions' requirements tree into every supported model family as empty files; adds missing paths and never overwrites"
 run = "bun packages/runtime/scripts/instructions-scaffold.ts"

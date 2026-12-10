@@ -77,8 +77,9 @@ const GO_LAST = evidence(
  * first; (3) GLM-5.4 serves debugging, reviewing and some implementation, below gpt-6.2-sol, above
  * gpt-6.1-terra on visual work only (Terra may rank above it elsewhere), and MiniMax M4 beats it in
  * visual and orchestration. Where the ranking is silent the evidence decides: quality is the AA
- * Coding Agent Index (E1) and the arena.ai leaderboards (E5 to E11), cost is MyPriors (E2, E3), and
- * E4 divides E1 by E2.
+ * Coding Agent Index at max (E1) with FrontierCode 2.0 per level (E12, 1 of its 3 components) and
+ * the arena.ai leaderboards (E5 to E11), cost is MyPriors (E2, E3), and E4 divides E1 or E12 by
+ * E2.
  */
 export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> = {
   orchestration: [
@@ -86,7 +87,7 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
       provider: "openai-codex",
       basis: maintainer(
         "(1) the root uses gpt-6.2-sol when Codex is enabled",
-        "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 52 above Sol xhigh 50: a conflict",
+        "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict",
       ),
     },
     {
@@ -130,7 +131,7 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
     {
       provider: "openai-codex",
       basis: evidence(
-        "E1, E2, E4: GPT-6.2 Sol medium 45 / 0.020 = 2,250 points per dollar, the best measured runnable row above the quality floor of 30; GPT-6 Luna scores 26 (Codex) or 21 (Pi), below it",
+        "E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi",
       ),
     },
     {

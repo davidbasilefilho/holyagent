@@ -31,6 +31,7 @@ packages/
 .claude-plugin/marketplace.json generated; the marketplace entry for the plugin
 .github/                        the CI, publish and release workflows and the tag-release action
 scripts/                        Bun scripts behind the mise tasks: hooks, versions, the dependency updater, PR checks
+scripts/routing-data/           the routing-data scrapers and join (`routing:refresh`, never part of `verify`; docs/routing-data-refresh.md)
 install/wsl-install.sh          prerequisites installer (WSL Ubuntu): Bun, Node LTS, git, gh; --dev adds mise
 install/windows-install.ps1     the same for native Windows (PowerShell; -Dev adds mise)
 docs/                           these pages; docs/pi holds the Pi integration's docs, its decisions and the research behind them
@@ -70,6 +71,7 @@ bunx --no-install mise run verify
 | `instructions:scaffold` | Adds the requirements tree to every family as empty files       |
 | `bump:patch`            | Raises the root version by a patch, then `build` (Versioning)   |
 | `bump:minor`            | Raises the root version by a minor, then `build` (Versioning)   |
+| `routing:refresh`       | Rebuilds the routing data from the primary sources              |
 | `deps:update`           | Moves every pin to its newest stable release (see Dependencies) |
 | `deps:check`            | Fails when a pin is behind                                      |
 | `verify`                | `check`, `lint`, `fmt:check` and `test`, all read-only          |

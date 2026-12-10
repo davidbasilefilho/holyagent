@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
+import { MAX_FILE_BYTES, MAX_LINE_CHARS, MAX_MACHINES } from "../src/telemetry/limits.ts"
 import { loadRecords } from "../src/telemetry/load.ts"
 import {
   decodeRecords,
+  matchMachines,
   percentile,
   renderReportJson,
   renderReportText,
@@ -261,7 +263,182 @@ describe("loadRecords", () => {
     expect(loaded.skipped).toBe(1)
   })
 
+  test("a run file over the size limit is skipped with a warning, and the others are read", async () => {
+    const id = "0123456789ab"
+    await mkdir(join(folder, "events", id), { recursive: true })
+    await writeFile(
+      join(folder, "events", id, "2026-03-01.jsonl"),
+      `${JSON.stringify(run("status", 3))}\n`,
+    )
+    // A sparse file: it has the size without taking the space.
+    await Bun.write(
+      join(folder, "events", id, "2026-03-02.jsonl"),
+      new Uint8Array(MAX_FILE_BYTES + 1),
+    )
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command }) => command)).toEqual(["status"])
+    expect(loaded.warnings).toHaveLength(1)
+    expect(loaded.warnings[0]).toContain(`${id}/2026-03-02.jsonl`)
+    expect(loaded.warnings[0]).toContain("skipped")
+  })
+
+  test("a line over the length limit is counted as skipped and never parsed", async () => {
+    await mkdir(join(folder, "events"))
+    await writeFile(
+      join(folder, "events", "2026-03-01.jsonl"),
+      `${JSON.stringify(run("a".repeat(MAX_LINE_CHARS), 3))}\n${JSON.stringify(run("status", 3))}\n`,
+    )
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command }) => command)).toEqual(["status"])
+    expect(loaded.skipped).toBe(1)
+    expect(decodeRecords(["x".repeat(MAX_LINE_CHARS + 1)]).skipped).toBe(1)
+  })
+
+  test("machine folders beyond the limit are left out with a warning", async () => {
+    for (let index = 0; index <= MAX_MACHINES; index += 1) {
+      const id = index.toString(16).padStart(12, "0")
+      await mkdir(join(folder, "events", id), { recursive: true })
+      await writeFile(
+        join(folder, "events", id, "2026-03-01.jsonl"),
+        `${JSON.stringify(run("status", 3))}\n`,
+      )
+    }
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records).toHaveLength(MAX_MACHINES)
+    expect(loaded.warnings).toHaveLength(1)
+    expect(loaded.warnings[0]).toContain("beyond the limits")
+  })
+
   test("a folder with no events has no records", async () => {
-    expect(await Effect.runPromise(loadRecords(folder))).toEqual({ records: [], skipped: 0 })
+    expect(await Effect.runPromise(loadRecords(folder))).toEqual({
+      records: [],
+      skipped: 0,
+      warnings: [],
+      machines: [],
+    })
+  })
+
+  const laptop = "a1b2c3d4e5f6"
+  const desktop = "0123456789ab"
+  const put = async (path: string, ...lines: ReadonlyArray<string>) => {
+    await mkdir(dirname(join(folder, "events", path)), { recursive: true })
+    await writeFile(join(folder, "events", path), `${lines.join("\n")}\n`)
+  }
+
+  test("reads the folder of each machine and marks every record with its machine", async () => {
+    await put(`${laptop}/2026-03-01.jsonl`, JSON.stringify(run("status", 3)), "{broken")
+    await put(`${desktop}/2026-03-01.jsonl`, JSON.stringify(run("hook stop", 9)))
+    await put(`${desktop}/2026-03-02.jsonl`, JSON.stringify(run("status", 4)))
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command, machine }) => [machine, command])).toEqual([
+      [desktop, "hook stop"],
+      [desktop, "status"],
+      [laptop, "status"],
+    ])
+    expect(loaded.skipped).toBe(1)
+    expect(loaded.machines).toEqual([
+      { id: desktop, name: desktop },
+      { id: laptop, name: laptop },
+    ])
+  })
+
+  test("reads flat day files an older version wrote as the legacy machine", async () => {
+    await put("2026-03-01.jsonl", JSON.stringify(run("intent show", 5)))
+    await put(`${laptop}/2026-03-02.jsonl`, JSON.stringify(run("status", 3)))
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records.map(({ command, machine }) => [machine, command])).toEqual([
+      ["legacy", "intent show"],
+      [laptop, "status"],
+    ])
+    expect(loaded.machines).toContainEqual({ id: "legacy", name: "legacy" })
+  })
+
+  test("names a machine by its meta file when that is a plain name, and this machine by its setting", async () => {
+    await put(`${laptop}/2026-03-01.jsonl`, JSON.stringify(run("status", 3)))
+    await put(`${desktop}/2026-03-01.jsonl`, JSON.stringify(run("status", 3)))
+    await put(`${desktop}/meta.json`, JSON.stringify({ id: desktop, name: "desk" }))
+    await put(`${laptop}/meta.json`, JSON.stringify({ id: laptop, name: "old name" }))
+    const named = await Effect.runPromise(loadRecords(folder))
+    expect(named.machines).toEqual([
+      { id: desktop, name: "desk" },
+      { id: laptop, name: "old name" },
+    ])
+    const self = await Effect.runPromise(loadRecords(folder, { id: laptop, name: "work laptop" }))
+    expect(self.machines.find(({ id }) => id === laptop)?.name).toBe("work laptop")
+    // A name that is not a plain label, or that looks like a key, is shown as the id.
+    await put(`${desktop}/meta.json`, JSON.stringify({ name: "\u001b[2Jevil" }))
+    await put(`${laptop}/meta.json`, JSON.stringify({ name: "sk-abcdefghijklmnopqrstuvwxyz" }))
+    const hostile = await Effect.runPromise(loadRecords(folder))
+    expect(hostile.machines.map(({ name }) => name)).toEqual([desktop, laptop])
+  })
+
+  test("never follows a link or a folder that is not a machine id", async () => {
+    await writeFile(join(folder, "secret.jsonl"), JSON.stringify(run("hook stop", 1)))
+    await mkdir(join(folder, "events", laptop), { recursive: true })
+    await symlink(join(folder, "secret.jsonl"), join(folder, "events", laptop, "2026-03-01.jsonl"))
+    await symlink(join(folder, "secret.jsonl"), join(folder, "events", "2026-03-02.jsonl"))
+    await symlink(join(folder, "events", laptop), join(folder, "events", desktop))
+    await put("not-a-machine/2026-03-01.jsonl", JSON.stringify(run("status", 3)))
+    const loaded = await Effect.runPromise(loadRecords(folder))
+    expect(loaded.records).toEqual([])
+  })
+})
+
+describe("the report per machine", () => {
+  const on = (machine: string, command: string, ms: number, over: Partial<ReportRecord> = {}) =>
+    run(command, ms, { machine, ...over })
+  const records = [
+    on("a1b2c3d4e5f6", "status", 10),
+    on("a1b2c3d4e5f6", "status", 30, { exit: 1 }),
+    on("a1b2c3d4e5f6", "hook stop", 5),
+    on("0123456789ab", "status", 100),
+    run("status", 7),
+  ]
+
+  test("counts, p50, p95, failures and the last run of each machine, the busiest first", () => {
+    const report = telemetryReport(records, {
+      machines: [{ id: "a1b2c3d4e5f6", name: "laptop" }],
+    })
+    expect(report.runs).toBe(5)
+    expect(report.machines).toEqual([
+      {
+        machine: "a1b2c3d4e5f6",
+        name: "laptop",
+        count: 3,
+        p50: 10,
+        p95: 30,
+        failures: 1,
+        first: "2026-03-01T10:00:00.000Z",
+        last: "2026-03-01T10:00:00.000Z",
+      },
+      expect.objectContaining({
+        machine: "0123456789ab",
+        name: "0123456789ab",
+        count: 1,
+        p50: 100,
+      }),
+      expect.objectContaining({ machine: "legacy", name: "legacy", count: 1, p50: 7 }),
+    ])
+  })
+
+  test("the text lists the machines with their names, and the JSON carries the same breakdown", () => {
+    const report = telemetryReport(records, { machines: [{ id: "a1b2c3d4e5f6", name: "laptop" }] })
+    const text = renderReportText(report)
+    expect(text).toContain("Machines (busiest first):")
+    expect(text).toContain("laptop (a1b2c3d4e5f6)")
+    expect(text).toContain("0123456789ab")
+    expect(text).toContain("legacy")
+    expect(JSON.parse(renderReportJson(report)).machines).toHaveLength(3)
+  })
+
+  test("matchMachines finds a machine by its id or, ignoring case, by its name, and keeps every machine of one name", () => {
+    const machines = [
+      { id: "a1b2c3d4e5f6", name: "Laptop" },
+      { id: "0123456789ab", name: "laptop" },
+      { id: "ffffffffffff", name: "desk" },
+    ]
+    expect(matchMachines(machines, "a1b2c3d4e5f6")).toEqual(["a1b2c3d4e5f6"])
+    expect(matchMachines(machines, "LAPTOP")).toEqual(["a1b2c3d4e5f6", "0123456789ab"])
+    expect(matchMachines(machines, "nobody")).toEqual([])
   })
 })

@@ -433,3 +433,28 @@ test("failed browser handoffs name the affected profile and preserve the actiona
   )
   expect(summary).toContainEqual({ title: "Failures", lines: [browse, chatgpt, runner] })
 })
+
+test.skipIf(!posix)(
+  "packed `settings list` is styled on a colour terminal and plain when piped or under --no-tui",
+  async () => {
+    const styled = await pty([node, launcher, "settings", "list", "telemetry"])
+    expect(styled.code).toBe(0)
+    expect(styled.output).toMatch(terminalCodes)
+    const readable = styled.output.replace(terminalCodes, "")
+    expect(readable).toContain("telemetry.enable")
+    expect(readable).toContain("telemetry.autosync")
+    expect(readable).not.toContain("\x1b")
+    for (const args of [
+      ["settings", "list", "telemetry"],
+      ["settings", "list", "telemetry", "--no-tui"],
+    ]) {
+      const result = await piped([node, launcher, ...args])
+      expect(result).toMatchObject({ code: 0, stderr: "" })
+      expect(result.stdout).toMatch(/telemetry\.enable\s+true\s+default/)
+      expect(result.stdout).not.toContain("\x1b")
+    }
+    const plainTty = await pty([node, launcher, "settings", "list", "telemetry", "--no-tui"])
+    expect(plainTty.output).not.toMatch(terminalCodes)
+  },
+  15_000,
+)
