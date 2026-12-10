@@ -648,7 +648,11 @@ export const main = (
     yield* Console.log(`::add-mask::${token}`)
     yield* Console.log(`::add-mask::${authHeaderSecret(token)}`)
 
-    const repo: GitRepo = { dir: process.cwd(), env: gitEnv(botIdentity, token) }
+    const repo: GitRepo = {
+      dir: process.cwd(),
+      env: gitEnv(botIdentity),
+      auth: gitEnv(botIdentity, token),
+    }
     const origin = yield* gitOut(repo, ["remote", "get-url", "origin"])
     if (
       origin.replace(/\.git$/, "").toLowerCase() !==

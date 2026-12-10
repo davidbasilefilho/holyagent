@@ -11,10 +11,15 @@ export class GitError extends Data.TaggedError("GitError")<{ readonly detail: st
   }
 }
 
-/** A local clone and the environment every Git command in it runs with. */
+/**
+ * A local clone and the environment every Git command in it runs with. `auth` is the environment of
+ * the commands that reach the remote (fetch and push): only they carry the credential, so a program
+ * Git starts while it handles a branch's tree locally never sees it.
+ */
 export interface GitRepo {
   readonly dir: string
   readonly env: Readonly<Record<string, string>>
+  readonly auth?: Readonly<Record<string, string>>
 }
 
 /** The exit code and output of one Git command. */
@@ -91,11 +96,17 @@ const inherited = () =>
  * Runs `git <args>` in the clone, with the process environment minus the withheld variables and
  * then the clone's own. A non-zero exit is a result, not an error.
  */
-export const git = (repo: GitRepo, args: ReadonlyArray<string>) =>
+export const git = (repo: GitRepo, args: ReadonlyArray<string>) => run(repo.dir, repo.env, args)
+
+/** Runs `git <args>` against the remote, with the credential-carrying environment when there is one. */
+const remoteGit = (repo: GitRepo, args: ReadonlyArray<string>) =>
+  run(repo.dir, repo.auth ?? repo.env, args)
+
+const run = (dir: string, env: Readonly<Record<string, string>>, args: ReadonlyArray<string>) =>
   Effect.tryPromise({
     try: async (): Promise<GitResult> => {
-      const result = await $`git -C ${repo.dir} ${args}`
-        .env({ ...inherited(), ...repo.env })
+      const result = await $`git -C ${dir} ${args}`
+        .env({ ...inherited(), ...env })
         .quiet()
         .nothrow()
       return {
@@ -154,7 +165,7 @@ export const parentsOf = (repo: GitRepo, commit: string) =>
  */
 export const fetchBranch = (repo: GitRepo, name: string) =>
   Effect.gen(function* () {
-    const result = yield* git(repo, [
+    const result = yield* remoteGit(repo, [
       "fetch",
       "--no-tags",
       "--quiet",
@@ -220,7 +231,12 @@ export type PushResult =
  */
 export const push = (repo: GitRepo, commit: string, branch: string) =>
   Effect.gen(function* () {
-    const result = yield* git(repo, ["push", "--quiet", "origin", `${commit}:refs/heads/${branch}`])
+    const result = yield* remoteGit(repo, [
+      "push",
+      "--quiet",
+      "origin",
+      `${commit}:refs/heads/${branch}`,
+    ])
     if (result.code === 0) return { _tag: "Pushed" } as const
     // Classify on the whole output: the reason is not always in its last lines.
     const output = result.stderr.trim()

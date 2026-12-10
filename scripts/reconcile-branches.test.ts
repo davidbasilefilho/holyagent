@@ -14,7 +14,7 @@ import {
   reconcileDevIntoPulls,
   reconcileMainIntoDev,
 } from "./reconcile-branches.ts"
-import { git, gitEnv } from "./reconcile-git.ts"
+import { authHeaderSecret, fetchBranch, git, gitEnv } from "./reconcile-git.ts"
 import {
   type CheckRun,
   type GitHubApi,
@@ -938,6 +938,37 @@ describe("the Git environment", () => {
       if (before === undefined) delete process.env["RECONCILE_TOKEN"]
       else process.env["RECONCILE_TOKEN"] = before
     }
+  })
+
+  test("a local Git command never sees the credential header, which only fetch and push receive", async () => {
+    const box = await sandbox()
+    const token = "tok-123456789012345678901234567890"
+    const repo = { dir: box.seed, env: gitEnv(identity), auth: gitEnv(identity, token) }
+    const result = await succeeds(git(repo, ["-c", "alias.leak=!env", "leak"]))
+    expect(result.stdout).not.toContain("extraheader")
+    expect(result.stdout).not.toContain("AUTHORIZATION")
+    expect(result.stdout).not.toContain(authHeaderSecret(token))
+  })
+
+  test("fetch reaches the remote with the credential-carrying environment", async () => {
+    const box = await sandbox()
+    await g(box.seed, "commit", "-q", "--allow-empty", "-m", "seed")
+    await publish(box)
+    const base = gitEnv(identity)
+    const count = Number(base["GIT_CONFIG_COUNT"])
+    // Only an environment that fetch really uses redirects the remote to a path that does not exist.
+    const auth = {
+      ...base,
+      GIT_CONFIG_COUNT: String(count + 1),
+      [`GIT_CONFIG_KEY_${count}`]: "url./nonexistent/holyagent-remote.insteadOf",
+      [`GIT_CONFIG_VALUE_${count}`]: box.remote,
+    }
+    expect(await succeeds(fetchBranch({ dir: box.runner, env: base }, "main"))).toMatch(
+      /^[0-9a-f]{40}$/,
+    )
+    expect(await failsWith(fetchBranch({ dir: box.runner, env: base, auth }, "main"))).toContain(
+      "git fetch main failed",
+    )
   })
 
   test("carries the token only as a header scoped to github.com and turns user config and hooks off", () => {
