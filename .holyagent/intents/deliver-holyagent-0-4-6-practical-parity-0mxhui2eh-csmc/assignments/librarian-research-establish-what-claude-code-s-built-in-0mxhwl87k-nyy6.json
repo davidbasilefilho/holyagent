@@ -5,7 +5,7 @@
   "roleTask": "Librarian.research",
   "slug": "establish-what-claude-code-s-built-in",
   "objective": "Establish what Claude Code's built-in git instructions (the includeGitInstructions setting) say today, whether they reach a session whose main-thread agent is a plugin agent, and which of their statements concretely conflict with HolyAgent's root git rules.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Claude Code official docs and changelog (code.claude.com / docs.anthropic.com), the settings reference for includeGitInstructions and attribution, the agent/--agent main-thread docs; HolyAgent root rules at /home/user/holyagent/packages/integrations/claude/dist/holyagent/agents/holyagent.md (sections 'Version control', 'Stack plan', 'PR text'); setup code at /home/user/holyagent/packages/core/src/setup/settings.ts"
   ],
@@ -31,5 +31,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T18:41:53.058Z"
+  },
   "createdAt": "2026-12-10T18:41:30.321Z"
 }
