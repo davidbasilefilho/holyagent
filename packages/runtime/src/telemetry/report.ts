@@ -1,6 +1,8 @@
 import { Schema } from "effect"
 
 import { looksLikeCredential } from "./credential.ts"
+import { MAX_LINE_CHARS } from "./limits.ts"
+import { LEGACY_MACHINE } from "./machine.ts"
 import type { RunRecord } from "./record.ts"
 
 /**
@@ -20,8 +22,33 @@ const RecordFields = Schema.Struct({
 // fields this report does not read, and refusing them would skip every run of that version.
 const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(RecordFields))
 
-/** A run record as the report reads it: the subset of {@link RunRecord} that it uses. */
-export type ReportRecord = Pick<RunRecord, "at" | "command" | "ms" | "exit" | "version">
+/**
+ * A run record as the report reads it: the subset of {@link RunRecord} that it uses, and the
+ * machine that wrote it. The machine comes from the folder the record was found in, not from the
+ * record's own field, so a record without one is the {@link LEGACY_MACHINE}'s.
+ */
+export type ReportRecord = Pick<RunRecord, "at" | "command" | "ms" | "exit" | "version"> & {
+  readonly machine?: string
+}
+
+/** A machine that wrote records: its id and the name it is shown by (the id when it has none). */
+export interface MachineInfo {
+  readonly id: string
+  readonly name: string
+}
+
+/**
+ * The ids of the machines a `--machine` value names: the one whose id is exactly the value, and
+ * every one whose name equals it ignoring case (two machines may share a name, and then both are
+ * kept).
+ */
+export const matchMachines = (
+  machines: ReadonlyArray<MachineInfo>,
+  wanted: string,
+): ReadonlyArray<string> =>
+  machines
+    .filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase())
+    .map(({ id }) => id)
 
 /** The lines of the run files turned into records, and how many lines could not be read. */
 export interface DecodedRecords {
@@ -40,18 +67,23 @@ const labelOf = (value: string): string =>
 
 /**
  * Decodes the lines of run files into records. A blank line is ignored; a line that is not JSON,
- * lacks a field the report needs or has a time that is not a date is counted in `skipped` and never
- * stops the others. The files are plain text a person or another tool can edit, so what reaches the
- * report is normalized: the time as an ISO timestamp, and a command or version that is not a short
- * plain name (letters, digits, space and `._:@-`), or that looks like a credential, as `unknown`.
- * That keeps control characters, escape sequences and long or secret-shaped text out of the text
- * and JSON output.
+ * lacks a field the report needs, has a time that is not a date or is longer than
+ * {@link MAX_LINE_CHARS} is counted in `skipped` and never stops the others. The files are plain
+ * text a person or another tool can edit, so what reaches the report is normalized: the time as an
+ * ISO timestamp, and a command or version that is not a short plain name (letters, digits, space
+ * and `._:@-`), or that looks like a credential, as `unknown`. That keeps control characters,
+ * escape sequences and long or secret-shaped text out of the text and JSON output.
  */
 export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
   const records: Array<ReportRecord> = []
   let skipped = 0
   for (const line of lines) {
     if (line.trim() === "") continue
+    // A record is a couple of hundred characters; a longer line is not one and is not parsed.
+    if (line.length > MAX_LINE_CHARS) {
+      skipped += 1
+      continue
+    }
     const decoded = decodeLine(line)
     if (decoded._tag === "None") {
       skipped += 1
@@ -120,6 +152,17 @@ export interface VersionComparison {
   readonly p95Delta: number
 }
 
+/** One machine across all of its runs. */
+export interface MachineStat extends DurationStat {
+  readonly machine: string
+  /** The name shown for the machine: its `telemetry.machineName`, else its id. */
+  readonly name: string
+  readonly failures: number
+  /** The time of the machine's first and last record. */
+  readonly first: string
+  readonly last: string
+}
+
 /** What {@link telemetryReport} returns. */
 export interface TelemetryReport {
   /** The runs the report covers. */
@@ -136,6 +179,8 @@ export interface TelemetryReport {
   readonly failures: ReadonlyArray<FailureStat>
   /** Every version, oldest first. */
   readonly versions: ReadonlyArray<VersionStat>
+  /** Every machine that wrote a record, the busiest first. */
+  readonly machines: ReadonlyArray<MachineStat>
   /** The commands and hooks present in two or more versions, the largest p95 rise first. */
   readonly comparison: ReadonlyArray<VersionComparison>
 }
@@ -146,6 +191,8 @@ export interface ReportOptions {
   readonly top?: number
   /** Lines of the run files that could not be read, carried into the report. */
   readonly skipped?: number
+  /** The names of the machines; a machine not listed is shown by its id. */
+  readonly machines?: ReadonlyArray<MachineInfo>
 }
 
 /** How many commands and hooks the report lists when `top` is not given. */
@@ -207,7 +254,9 @@ export const telemetryReport = (
   const commandRows = new Map<string, Map<string, Array<ReportRecord>>>()
   const failed = new Map<string, Array<ReportRecord>>()
   const versionRows = new Map<string, Array<ReportRecord>>()
+  const machineRows = new Map<string, Array<ReportRecord>>()
   for (const row of records) {
+    push(machineRows, row.machine ?? LEGACY_MACHINE, row)
     const versions = commandRows.get(row.command) ?? new Map<string, Array<ReportRecord>>()
     commandRows.set(row.command, versions)
     push(versions, row.version, row)
@@ -260,6 +309,20 @@ export const telemetryReport = (
           ]
     })
     .toSorted((a, b) => b.p95Delta - a.p95Delta || a.command.localeCompare(b.command))
+  const names = new Map((options.machines ?? []).map(({ id, name }) => [id, name]))
+  const machines = [...machineRows]
+    .map(([machine, rows]): MachineStat => {
+      const times = rows.map(({ at }) => at).toSorted((a, b) => Date.parse(a) - Date.parse(b))
+      return {
+        machine,
+        name: names.get(machine) ?? machine,
+        ...durations(rows),
+        failures: rows.filter(({ exit }) => exit !== 0).length,
+        first: times[0] ?? "",
+        last: times.at(-1) ?? "",
+      }
+    })
+    .toSorted((a, b) => b.count - a.count || a.machine.localeCompare(b.machine))
   const times = records.map(({ at }) => at).toSorted((a, b) => Date.parse(a) - Date.parse(b))
   return {
     runs: records.length,
@@ -269,6 +332,7 @@ export const telemetryReport = (
     commands: slowest.filter(({ command }) => !isHook(command)).slice(0, top),
     hooks: slowest.filter(({ command }) => isHook(command)).slice(0, top),
     failures,
+    machines,
     versions: sortedVersions.map(({ version, rows, firstSeen }) => ({
       version,
       firstSeen,
@@ -346,6 +410,19 @@ export const renderReportText = (report: TelemetryReport): string => {
         ms(p50),
         ms(p95),
         String(failures),
+      ]),
+    ]).map((l) => `  ${l}`),
+    "",
+    "Machines (busiest first):",
+    ...table([
+      ["machine", "runs", "p50", "p95", "failed", "last run"],
+      ...report.machines.map(({ machine, name, count, p50, p95, failures, last }) => [
+        name === machine ? machine : `${name} (${machine})`,
+        String(count),
+        ms(p50),
+        ms(p95),
+        String(failures),
+        last,
       ]),
     ]).map((l) => `  ${l}`),
     "",

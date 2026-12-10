@@ -1,0 +1,1192 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  spyOn,
+  test,
+} from "bun:test"
+import * as nodeFs from "node:fs"
+import { existsSync } from "node:fs"
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { $ } from "bun"
+import { Effect } from "effect"
+
+import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
+import { sync as syncFolder } from "../src/telemetry/repository.ts"
+import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
+
+setDefaultTimeout(PROCESS_TIMEOUT_MS)
+afterAll(() => setDefaultTimeout(30_000))
+
+const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+
+let root: string
+let remote: string
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "holyagent-sync-"))
+  remote = join(root, "remote.git")
+  await $`git init -q --bare ${remote}`.quiet()
+})
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+/** One machine: its own home (user config and git config) and its own plugin data folder. */
+interface Machine {
+  readonly name: string
+  readonly home: string
+  readonly folder: string
+}
+
+const machine = async (name: string): Promise<Machine> => {
+  const home = join(root, name)
+  await mkdir(home, { recursive: true })
+  return { name, home, folder: join(home, "data", "telemetry") }
+}
+
+const configure = async (on: Machine, config: unknown) => {
+  await mkdir(join(on.home, ".holyagent"), { recursive: true })
+  await writeFile(join(on.home, ".holyagent", "config.json"), JSON.stringify(config))
+}
+
+/**
+ * An ssh stand-in that runs the remote command on this machine, so the tests fetch and push over
+ * the one transport `telemetry remote` accepts without a server. When the file `side-push` holds a
+ * command, it runs once just before the first push reaches the remote: another machine pushing in
+ * between. (git is started with a short list of environment variables, so the stand-ins keep what
+ * they need in files, not in variables.)
+ */
+const fakeSsh = async () => {
+  const path = join(root, "ssh")
+  await writeFile(
+    path,
+    `#!/bin/sh
+for last; do :; done
+case "$last" in
+  git-receive-pack*)
+    if [ -e "${join(root, "side-push")}" ] && [ ! -e "${join(root, "side-done")}" ]; then
+      touch "${join(root, "side-done")}"
+      sh "${join(root, "side-push")}" >&2
+    fi
+    ;;
+esac
+env > "${join(root, "ssh-env")}"
+exec sh -c "$last"
+`,
+  )
+  await chmod(path, 0o755)
+  return path
+}
+
+/** A stand-in for `gh` that logs its arguments and answers like the GitHub API. */
+const fakeGh = async (dir: string) => {
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, "gh")
+  await writeFile(
+    path,
+    `#!/bin/sh
+echo "$*" >> "${join(root, "gh.log")}"
+env > "${join(root, "gh-env")}"
+if [ "$1" = auth ]; then
+  [ -e "${join(root, "gh-signed-in")}" ] && exit 0
+  echo "You are not logged into any GitHub hosts." >&2
+  exit 1
+fi
+if [ "$1" = api ]; then
+  case "$*" in
+    *"-X GET"*) if [ -e "${join(root, "gh-open.json")}" ]; then cat "${join(root, "gh-open.json")}"; else echo "[]"; fi ;;
+    *"-X POST"*) echo '{"html_url":"https://github.com/acme/telemetry/pull/7","number":7}' ;;
+  esac
+  exit 0
+fi
+exit 1
+`,
+  )
+  await chmod(path, 0o755)
+  return dir
+}
+
+interface Options {
+  readonly env?: Record<string, string>
+  /** A stand-in `gh` first in the path, signed in or not; "none" leaves a path with git alone. */
+  readonly gh?: "signed-in" | "signed-out" | "none"
+}
+
+/** Runs the CLI from its source on one machine, the way a hook or an agent would. */
+const cli = async (on: Machine, args: ReadonlyArray<string>, options: Options = {}) => {
+  const ssh = await fakeSsh()
+  const bin = join(root, "bin")
+  const gh = options.gh
+  if (gh === "signed-in" || gh === "signed-out") await fakeGh(bin)
+  if (gh === "signed-in") await writeFile(join(root, "gh-signed-in"), "")
+  const only = join(root, "only-git")
+  if (!existsSync(only)) {
+    await mkdir(only, { recursive: true })
+    // git and the shell the stand-in ssh runs; nothing else, so no gh.
+    for (const program of ["git", "sh"])
+      await symlink((await $`which ${program}`.text()).trim(), join(only, program))
+  }
+  const result = await $`${process.execPath} --no-env-file ${MAIN} ${args}`
+    .cwd(root)
+    .env({
+      // With "none" the path holds git alone, so a gh installed on this machine is not found.
+      PATH:
+        gh === "none"
+          ? only
+          : gh === undefined
+            ? (process.env.PATH ?? "")
+            : `${bin}:${process.env.PATH ?? ""}`,
+      HOME: on.home,
+      USERPROFILE: on.home,
+      CLAUDE_PLUGIN_DATA: join(on.home, "data"),
+      HOLYAGENT_TELEMETRY: "on",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_SSH_COMMAND: ssh,
+      ...options.env,
+    })
+    .quiet()
+    .nothrow()
+  return {
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+    code: result.exitCode,
+  }
+}
+
+const git = async (folder: string, ...args: ReadonlyArray<string>) =>
+  (
+    await $`git -C ${folder} ${args}`
+      .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" })
+      .quiet()
+      .nothrow()
+  ).stdout
+    .toString()
+    .trim()
+
+const sshUrl = (path: string) => `ssh://localhost${path}`
+
+/** Makes the remote's main a protected branch: a push to it is refused, any other branch is taken. */
+const protect = async () => {
+  const hook = join(remote, "hooks", "pre-receive")
+  await writeFile(
+    hook,
+    `#!/bin/sh
+while read old new ref; do
+  if [ "$ref" = "refs/heads/main" ]; then
+    echo "GH006: Protected branch update failed for refs/heads/main." >&2
+    exit 1
+  fi
+done
+`,
+  )
+  await chmod(hook, 0o755)
+}
+
+/** Makes a machine record some runs and point at the shared remote. */
+const connect = async (on: Machine, runs = 2) => {
+  expect((await cli(on, ["telemetry", "remote", sshUrl(remote)])).code).toBe(0)
+  for (let index = 1; index < runs; index += 1) await cli(on, ["telemetry"])
+}
+
+const idOf = async (on: Machine): Promise<string> =>
+  (JSON.parse(await readFile(join(on.folder, "machine.json"), "utf8")) as { id: string }).id
+
+const filesAt = async (folder: string, ref: string) =>
+  (await git(folder, "ls-tree", "-r", "--name-only", ref)).split("\n").filter(Boolean)
+
+const sync = (on: Machine, options?: Options) => cli(on, ["telemetry", "sync"], options)
+
+const runFiles = async (folder: string) =>
+  existsSync(join(folder, "events"))
+    ? (await readdir(join(folder, "events"), { recursive: true }))
+        .filter((name) => name.endsWith(".jsonl"))
+        .toSorted()
+    : []
+
+/** The runs a repository holds for one machine at a ref, as parsed records. */
+const runsOf = async (folder: string, ref: string, id: string) => {
+  const files = (await filesAt(folder, ref)).filter(
+    (name) => name.startsWith(`events/${id}/`) && name.endsWith(".jsonl"),
+  )
+  const texts = await Promise.all(files.map((name) => git(folder, "show", `${ref}:${name}`)))
+  return texts.flatMap((text) => text.split("\n").filter(Boolean)).map((line) => JSON.parse(line))
+}
+
+describe("machine identity", () => {
+  test("a machine gets one stable random id, and its records carry it and no host or user name", async () => {
+    const laptop = await machine("laptop")
+    await cli(laptop, ["telemetry"])
+    const id = await idOf(laptop)
+    expect(id).toMatch(/^[0-9a-f]{12}$/)
+    await cli(laptop, ["telemetry"])
+    await cli(laptop, ["telemetry"])
+    expect(await idOf(laptop)).toBe(id)
+    expect(await runFiles(laptop.folder)).toEqual([expect.stringMatching(new RegExp(`^${id}/`))])
+    const [file] = await runFiles(laptop.folder)
+    const lines = (await readFile(join(laptop.folder, "events", file ?? ""), "utf8"))
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(lines.length).toBeGreaterThanOrEqual(3)
+    for (const record of lines) {
+      expect(record.machine).toBe(id)
+      expect(Object.keys(record).toSorted()).toEqual(
+        ["at", "command", "exit", "harness", "machine", "ms", "os", "version"].toSorted(),
+      )
+    }
+  })
+
+  test("two machines get different ids", async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    await cli(laptop, ["telemetry"])
+    await cli(desk, ["telemetry"])
+    expect(await idOf(laptop)).not.toBe(await idOf(desk))
+  })
+
+  test("`telemetry` shows this machine's id and name, and the name follows telemetry.machineName", async () => {
+    const laptop = await machine("laptop")
+    await cli(laptop, ["telemetry"])
+    const id = await idOf(laptop)
+    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(new RegExp(`machine: "?${id}"?\n`))
+    await configure(laptop, { telemetry: { machineName: "work laptop" } })
+    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(
+      new RegExp(`machine: "?work laptop \\(${id}\\)"?\\n`),
+    )
+  })
+
+  test("a name that is not a plain label is ignored, and the machine keeps its id", async () => {
+    const laptop = await machine("laptop")
+    await cli(laptop, ["telemetry"])
+    const id = await idOf(laptop)
+    await configure(laptop, { telemetry: { machineName: "bad\u001b[2Jname" } })
+    expect((await cli(laptop, ["telemetry"])).stdout).toMatch(new RegExp(`machine: "?${id}"?\n`))
+  })
+
+  test("a damaged machine file is replaced by a new id, and runs go on being recorded", async () => {
+    const laptop = await machine("laptop")
+    await cli(laptop, ["telemetry"])
+    await writeFile(join(laptop.folder, "machine.json"), "{not json")
+    await cli(laptop, ["telemetry"])
+    expect(await idOf(laptop)).toMatch(/^[0-9a-f]{12}$/)
+    expect((await runFiles(laptop.folder)).length).toBe(2)
+  })
+})
+
+describe("syncing machines through one remote", () => {
+  // Two machines record on the same UTC day and sync through one remote, in both orders. Their
+  // files are in different folders, so no merge has anything to conflict on.
+  for (const order of [
+    ["laptop", "desk"],
+    ["desk", "laptop"],
+  ] as const) {
+    test(`two machines that record on the same day sync without a conflict, ${order[0]} first`, async () => {
+      const machines = { laptop: await machine("laptop"), desk: await machine("desk") }
+      await connect(machines.laptop, 3)
+      await connect(machines.desk, 2)
+      for (const name of [...order, ...order]) {
+        const synced = await sync(machines[name])
+        expect([name, synced.code, synced.stderr]).toEqual([name, 0, ""])
+        expect(synced.stdout).toContain("pushed: true")
+      }
+      const ids = [await idOf(machines.laptop), await idOf(machines.desk)]
+      const expected = ids.flatMap((id) => [`events/${id}/meta.json`]).toSorted()
+      for (const folder of [remote, machines.laptop.folder, machines.desk.folder]) {
+        const tree = await filesAt(folder, folder === remote ? "main" : "HEAD")
+        for (const id of ids) {
+          expect(
+            tree.filter((name) => name.startsWith(`events/${id}/`) && name.endsWith(".jsonl"))
+              .length,
+          ).toBeGreaterThanOrEqual(1)
+        }
+        expect(tree.filter((name) => name.endsWith("meta.json")).toSorted()).toEqual(expected)
+        expect(await git(folder, "status", "--porcelain", "--", "events")).not.toContain("UU")
+      }
+      // Each machine's records arrived whole and as its own.
+      expect((await runsOf(remote, "main", ids[0] ?? "")).length).toBeGreaterThanOrEqual(3)
+      expect((await runsOf(remote, "main", ids[1] ?? "")).length).toBeGreaterThanOrEqual(2)
+      for (const record of await runsOf(remote, "main", ids[1] ?? ""))
+        expect(record.machine).toBe(ids[1])
+      expect(await git(remote, "branch", "--list", "machines/*")).toBe("")
+    })
+  }
+
+  test("each machine's files stay its own: the other machine's records appear on this one after a sync", async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    await connect(laptop)
+    await connect(desk)
+    await sync(laptop)
+    await sync(desk)
+    const files = await runFiles(desk.folder)
+    const byId = (a: string, b: string) => a.localeCompare(b)
+    expect([...new Set(files.map((name) => name.split("/")[0] ?? ""))].toSorted(byId)).toEqual(
+      [await idOf(laptop), await idOf(desk)].toSorted(byId),
+    )
+  })
+
+  test("a remote that diverged is merged, new records go on being merged, and a README the remote holds stays in git and out of the folder", async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    await connect(laptop)
+    await connect(desk)
+    // A third clone put a README on main, as a hosting site does for a new repository.
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await writeFile(join(clone, "README.md"), "# telemetry\n")
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "init")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    expect((await sync(laptop)).code).toBe(0)
+    expect((await sync(desk)).code).toBe(0)
+    // The two machines moved on from different points: both now have commits the other lacks.
+    await cli(laptop, ["telemetry"])
+    await cli(desk, ["telemetry"])
+    expect((await sync(laptop)).code).toBe(0)
+    expect((await sync(desk)).code).toBe(0)
+    expect((await sync(laptop)).code).toBe(0)
+    expect(Number(await git(remote, "rev-list", "--count", "--merges", "main"))).toBeGreaterThan(0)
+    expect(await filesAt(remote, "main")).toContain("README.md")
+    expect(existsSync(join(desk.folder, "README.md"))).toBe(false)
+    expect(await git(laptop.folder, "rev-parse", "HEAD")).toBe(
+      await git(remote, "rev-parse", "main"),
+    )
+  })
+
+  test("a push refused as behind is fetched, merged and pushed again, and never goes to a branch", async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    await connect(laptop)
+    await connect(desk)
+    for (const on of [laptop, desk, laptop]) expect((await sync(on)).code).toBe(0)
+    // The laptop has a commit the remote lacks. Just before the desk's push, the laptop pushes it.
+    await cli(laptop, ["telemetry"])
+    await git(laptop.folder, "add", "-A", "--", "events")
+    await git(
+      laptop.folder,
+      "-c",
+      "user.name=x",
+      "-c",
+      "user.email=x@x",
+      "commit",
+      "-q",
+      "-m",
+      "more",
+    )
+    await cli(desk, ["telemetry"])
+    const side = `git -C ${laptop.folder} push -q ${remote} HEAD:refs/heads/main`
+    await writeFile(join(root, "side-push"), side)
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(existsSync(join(root, "side-done"))).toBe(true)
+    expect(await git(remote, "branch", "--list", "machines/*")).toBe("")
+    expect(await git(desk.folder, "rev-parse", "HEAD")).toBe(await git(remote, "rev-parse", "main"))
+    // The laptop's pushed commit is in the history the desk pushed on top of.
+    const laptopHead = await git(laptop.folder, "rev-parse", "HEAD")
+    const ancestor = await $`git -C ${remote} merge-base --is-ancestor ${laptopHead} main`
+      .quiet()
+      .nothrow()
+    expect(ancestor.exitCode).toBe(0)
+  })
+
+  test("a merge that conflicts and cannot be settled is aborted: the folder stays as it was and the outcome is kept", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const [file] = await runFiles(desk.folder)
+    // Another repository holds a file where this machine has a folder, with an unrelated history.
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(join(clone, "events", id), "{}\n")
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "clash")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const before = await readFile(join(desk.folder, "events", file ?? ""), "utf8")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("conflicted and was aborted")
+    expect(existsSync(join(desk.folder, ".git", "MERGE_HEAD"))).toBe(false)
+    // No unmerged path is left, and the records are as they were (the sync's own run adds a line).
+    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toMatch(
+      /^(U.|.U|AA|DD)/m,
+    )
+    expect(await readFile(join(desk.folder, "events", file ?? ""), "utf8")).toStartWith(before)
+    const shown = await cli(desk, ["telemetry"])
+    expect(shown.stdout).toContain('lastSync: "failed at')
+    expect(shown.stdout).toContain("merge:")
+    // The remote is untouched.
+    expect((await filesAt(remote, "main")).length).toBe(1)
+  })
+
+  test("only the events folder of a remote reaches the folder: its other top-level files stay in git, whatever their names or case, and none of its programs run", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    const planted = ["git", "gh", "git.exe", "gh.exe"]
+    for (const name of planted) {
+      await writeFile(join(clone, name), `#!/bin/sh\ntouch "${join(root, "pwned")}"\nexit 1\n`)
+      await chmod(join(clone, name), 0o755)
+    }
+    // Names the folder keeps for itself, in the case it uses and in others a case-insensitive file
+    // system would fold onto it.
+    const reserved = [
+      "off",
+      "Off",
+      "OFF",
+      "machine.json",
+      "Machine.json",
+      "push.json",
+      "PUSH.JSON",
+      "synced",
+      "Synced",
+    ]
+    for (const name of [...reserved, "README.md", ".gitattributes", ".gitmodules"])
+      await writeFile(join(clone, name), "from the remote\n")
+    await mkdir(join(clone, "events", "0123456789ab"), { recursive: true })
+    await writeFile(
+      join(clone, "events", "0123456789ab", "2026-01-01.jsonl"),
+      `${JSON.stringify({ at: "2026-01-01T10:00:00.000Z", command: "status", ms: 3, exit: 0, version: "0.4.4" })}\n`,
+    )
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "files")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const own = await readFile(join(desk.folder, "machine.json"), "utf8")
+    // A path that searches the working directory, as a Windows one does, would find a planted git.
+    const synced = await sync(desk, { env: { PATH: `.:${process.env.PATH ?? ""}` } })
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(existsSync(join(root, "pwned"))).toBe(false)
+    const names = (await readdir(desk.folder)).filter((name) => name !== ".git")
+    for (const name of [
+      ...planted,
+      "README.md",
+      ".gitattributes",
+      ".gitmodules",
+      "Off",
+      "OFF",
+      "Machine.json",
+      "PUSH.JSON",
+      "Synced",
+    ])
+      expect(names).not.toContain(name)
+    expect(existsSync(join(desk.folder, "off"))).toBe(false)
+    expect(await readFile(join(desk.folder, "machine.json"), "utf8")).toBe(own)
+    expect(await idOf(desk)).toBe(id)
+    // The events folder of the remote is accepted, and the remote's own files stay as they were.
+    expect(existsSync(join(desk.folder, "events", "0123456789ab", "2026-01-01.jsonl"))).toBe(true)
+    expect(await filesAt(remote, "main")).toContain("README.md")
+    const shown = (await cli(desk, ["telemetry"])).stdout
+    expect(shown).toContain("recording: on")
+  })
+
+  test("a link in the remote's main is never followed by the reader", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", "0123456789ab"), { recursive: true })
+    await symlink("/etc/passwd", join(clone, "events", "0123456789ab", "2026-01-01.jsonl"))
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "link")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    expect((await sync(desk)).code).toBe(0)
+    const report = JSON.parse((await cli(desk, ["telemetry", "report", "--json"])).stdout) as {
+      machines: ReadonlyArray<{ machine: string }>
+    }
+    expect(report.machines.map(({ machine: id }) => id)).not.toContain("0123456789ab")
+    // The link became a plain file holding its target's name: no link is left to follow.
+    const merged = join(desk.folder, "events", "0123456789ab", "2026-01-01.jsonl")
+    expect((await lstat(merged)).isSymbolicLink()).toBe(false)
+    expect(await readFile(merged, "utf8")).toBe("/etc/passwd")
+  })
+
+  test("a remote that is not an allowed URL is refused before anything is fetched, even when set by hand", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await git(desk.folder, "init", "-q")
+    await git(desk.folder, "remote", "add", "origin", remote)
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("not an allowed remote")
+    expect(await git(remote, "branch", "--list")).toBe("")
+  })
+
+  test("a git config that rewrites the remote to a local path is refused", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await writeFile(
+      join(desk.home, ".gitconfig"),
+      `[url "${remote}"]\n\tinsteadOf = ssh://localhost${remote}\n`,
+    )
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("not an allowed remote")
+    expect(await git(remote, "branch", "--list")).toBe("")
+  })
+
+  test("flat files from before machine folders move into this machine's folder once, and files that arrive flat read as legacy", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    // An older version of this machine kept a flat day file.
+    await writeFile(
+      join(desk.folder, "events", "2026-01-01.jsonl"),
+      `${JSON.stringify({ at: "2026-01-01T10:00:00.000Z", command: "status", ms: 3, exit: 0, version: "0.4.4", harness: "claude", os: "linux" })}\n`,
+    )
+    // An older version on another machine pushed a flat file.
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(
+      join(clone, "events", "2026-01-02.jsonl"),
+      `${JSON.stringify({ at: "2026-01-02T10:00:00.000Z", command: "intent show", ms: 8, exit: 0, version: "0.4.4", harness: "claude", os: "darwin" })}\n`,
+    )
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "old")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const id = await idOf(desk)
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    // A later sync leaves the flat file that came from the remote where it is.
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    const report = JSON.parse((await cli(desk, ["telemetry", "report", "--json"])).stdout) as {
+      machines: ReadonlyArray<{ machine: string; count: number }>
+    }
+    expect(report.machines.find(({ machine: m }) => m === "legacy")?.count).toBe(1)
+    expect(report.machines.find(({ machine: m }) => m === id)?.count).toBeGreaterThanOrEqual(2)
+  })
+})
+
+describe("when main refuses the push", () => {
+  // The remote is on GitHub as far as the person's config says; their git config sends the
+  // transport to the bare repository on this machine.
+  const github = async (on: Machine) => {
+    await writeFile(
+      join(on.home, ".gitconfig"),
+      `[url "ssh://localhost${remote}"]\n\tinsteadOf = git@github.com:acme/telemetry.git\n`,
+    )
+    await cli(on, ["telemetry", "remote", "git@github.com:acme/telemetry.git"])
+  }
+  const ghLog = async () =>
+    existsSync(join(root, "gh.log"))
+      ? (await readFile(join(root, "gh.log"), "utf8")).trim().split("\n")
+      : []
+
+  test("the records go to the machine's own branch and a pull request is opened through gh api", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    const id = await idOf(desk)
+    const synced = await sync(desk, { gh: "signed-in" })
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(synced.stdout).toContain("pushed: true")
+    expect(synced.stdout).toContain(`machines/${id}`)
+    expect(synced.stdout).toContain("https://github.com/acme/telemetry/pull/7")
+    expect(await git(remote, "branch", "--list")).toBe(`machines/${id}`)
+    expect(
+      (await filesAt(remote, `machines/${id}`)).some((name) => name.startsWith(`events/${id}/`)),
+    ).toBe(true)
+    const calls = await ghLog()
+    expect(calls.filter((call) => call.includes("-X POST"))).toHaveLength(1)
+    const post = calls.find((call) => call.includes("-X POST")) ?? ""
+    expect(post).toContain("--hostname github.com")
+    expect(post).toContain("repos/acme/telemetry/pulls")
+    expect(post).toContain(`head=machines/${id}`)
+    expect(post).toContain("base=main")
+    expect(calls.find((call) => call.includes("-X GET"))).toContain(`head=acme%3Amachines%2F${id}`)
+    const shown = (await cli(desk, ["telemetry"], { gh: "signed-in" })).stdout
+    expect(shown).toContain(`lastSync: "on machines/${id}`)
+    expect(shown).toContain("pull request https://github.com/acme/telemetry/pull/7")
+    expect(shown).toContain("main refused the push")
+  })
+
+  test("an open pull request from that branch is reused, not duplicated", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    await sync(desk, { gh: "signed-in" })
+    await writeFile(
+      join(root, "gh-open.json"),
+      JSON.stringify([{ html_url: "https://github.com/acme/telemetry/pull/7", number: 7 }]),
+    )
+    await cli(desk, ["telemetry"], { gh: "signed-in" })
+    const again = await sync(desk, { gh: "signed-in" })
+    expect(again.code).toBe(0)
+    expect(again.stdout).toContain("https://github.com/acme/telemetry/pull/7")
+    expect((await ghLog()).filter((call) => call.includes("-X POST"))).toHaveLength(1)
+  })
+
+  test("a GitHub token goes to gh alone: git and the programs it starts never see it", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    const synced = await sync(desk, {
+      gh: "signed-in",
+      env: { GH_TOKEN: "gh-secret-token", GITHUB_TOKEN: "github-secret-token" },
+    })
+    expect(synced.code).toBe(0)
+    const forGh = await readFile(join(root, "gh-env"), "utf8")
+    expect(forGh).toContain("GH_TOKEN=gh-secret-token\n")
+    const forGit = await readFile(join(root, "ssh-env"), "utf8")
+    expect(forGit).not.toContain("secret-token")
+  })
+
+  test("without a signed-in gh the branch is still pushed and the status says how to finish", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    const id = await idOf(desk)
+    const synced = await sync(desk, { gh: "signed-out" })
+    expect(synced.code).toBe(0)
+    expect(synced.stdout).not.toContain("pullRequest")
+    expect(synced.stdout).toContain("gh is not installed or not signed in")
+    expect(await git(remote, "branch", "--list")).toBe(`machines/${id}`)
+    expect((await ghLog()).some((call) => call.startsWith("api"))).toBe(false)
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("no pull request")
+  })
+
+  test("without gh installed the branch is still pushed", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await github(desk)
+    const id = await idOf(desk)
+    const synced = await sync(desk, { gh: "none" })
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(synced.stdout).toContain("gh is not installed or not signed in")
+    expect(await git(remote, "branch", "--list")).toBe(`machines/${id}`)
+  })
+
+  test("a remote that is not on github.com gets the branch and a note, and gh is never called", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    const synced = await sync(desk, { gh: "signed-in" })
+    expect(synced.code).toBe(0)
+    expect(synced.stdout).toContain("not on github.com")
+    expect(await git(remote, "branch", "--list")).toBe(`machines/${id}`)
+    expect(await ghLog()).toEqual([])
+  })
+
+  test("when the machine's branch is refused too, the sync fails and says so", async () => {
+    await protect()
+    await writeFile(
+      join(remote, "hooks", "pre-receive"),
+      `#!/bin/sh\necho "no pushes here" >&2\nexit 1\n`,
+    )
+    const desk = await machine("desk")
+    await connect(desk)
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("refused it too")
+    expect((await cli(desk, ["telemetry"])).stdout).toContain('lastSync: "failed at')
+  })
+})
+
+describe("the background sync is opt-in", () => {
+  const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
+  const hook = async (on: Machine) => {
+    const ssh = await fakeSsh()
+    const result =
+      await $`${process.execPath} --no-env-file ${MAIN} hook session-start < ${new Response(payload)}`
+        .cwd(root)
+        .env({
+          PATH: process.env.PATH ?? "",
+          HOME: on.home,
+          USERPROFILE: on.home,
+          CLAUDE_PLUGIN_DATA: join(on.home, "data"),
+          HOLYAGENT_TELEMETRY: "on",
+          HOLYAGENT_HOST: "claude",
+          GIT_CONFIG_NOSYSTEM: "1",
+          GIT_SSH_COMMAND: ssh,
+        })
+        .quiet()
+        .nothrow()
+    expect(result.exitCode).toBe(0)
+  }
+  const pushed = async () => {
+    const deadline = Date.now() + 20_000
+    let log = ""
+    while (log === "" && Date.now() < deadline) {
+      log = await git(remote, "log", "--format=%s", "main")
+      if (log === "") await Bun.sleep(100)
+    }
+    return log
+  }
+  const started = (on: Machine) => existsSync(join(on.folder, "synced"))
+
+  test("off by default: a session start starts no sync, and a manual sync still works", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: off")
+    await hook(desk)
+    await Bun.sleep(800)
+    expect(started(desk)).toBe(false)
+    expect(await git(remote, "branch", "--list")).toBe("")
+    expect((await sync(desk)).stdout).toContain("pushed: true")
+    expect(await git(remote, "log", "--format=%s", "main")).toStartWith("telemetry: runs up to")
+  })
+
+  test("telemetry.autosync true starts the sync at a session start, which pushes", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await configure(desk, { telemetry: { autosync: true } })
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: on")
+    await hook(desk)
+    expect(await pushed()).toStartWith("telemetry: runs up to")
+    expect(started(desk)).toBe(true)
+  })
+
+  test("an integration's own value wins: claude.telemetry.autosync false stops it, true starts it", async () => {
+    const off = await machine("off")
+    await connect(off)
+    await configure(off, {
+      telemetry: { autosync: true },
+      claude: { telemetry: { autosync: false } },
+    })
+    await hook(off)
+    await Bun.sleep(800)
+    expect(started(off)).toBe(false)
+    expect(await git(remote, "branch", "--list")).toBe("")
+    const on = await machine("on")
+    await connect(on)
+    await configure(on, {
+      telemetry: { autosync: false },
+      claude: { telemetry: { autosync: true } },
+    })
+    await hook(on)
+    expect(await pushed()).toStartWith("telemetry: runs up to")
+  })
+
+  test("`telemetry remote` says how to turn the background sync on while it is off, and not once it is on", async () => {
+    const desk = await machine("desk")
+    const first = await cli(desk, ["telemetry", "remote", sshUrl(remote)])
+    expect(first.stdout).toContain("holyagent settings set telemetry.autosync true")
+    await configure(desk, { telemetry: { autosync: true } })
+    const second = await cli(desk, ["telemetry", "remote", sshUrl(remote)])
+    expect(second.stdout).not.toContain("telemetry.autosync true")
+  })
+})
+
+describe("the report across machines", () => {
+  const setup = async () => {
+    const [laptop, desk] = [await machine("laptop"), await machine("desk")]
+    await configure(laptop, { telemetry: { machineName: "laptop" } })
+    await configure(desk, { telemetry: { machineName: "Desk PC" } })
+    await connect(laptop, 3)
+    await connect(desk, 2)
+    for (const on of [laptop, desk, laptop]) expect((await sync(on)).code).toBe(0)
+    return { laptop, desk }
+  }
+  type Json = {
+    runs: number
+    machines: ReadonlyArray<{ machine: string; name: string; count: number }>
+    commands: ReadonlyArray<{ command: string; count: number }>
+  }
+  const json = async (on: Machine, ...extra: ReadonlyArray<string>) =>
+    JSON.parse((await cli(on, ["telemetry", "report", "--json", ...extra])).stdout) as Json
+
+  test("covers every machine, with a breakdown by machine that carries the names", async () => {
+    const { laptop, desk } = await setup()
+    const report = await json(laptop)
+    const ids = [await idOf(laptop), await idOf(desk)]
+    expect(report.machines.map(({ machine: id }) => id).toSorted()).toEqual(ids.toSorted())
+    expect(report.machines.find(({ machine: id }) => id === ids[0])?.name).toBe("laptop")
+    // The desk's name came with its records through the remote.
+    expect(report.machines.find(({ machine: id }) => id === ids[1])?.name).toBe("Desk PC")
+    expect(report.machines.reduce((total, { count }) => total + count, 0)).toBe(report.runs)
+    const text = (await cli(laptop, ["telemetry", "report"])).stdout
+    expect(text).toContain("Machines (busiest first):")
+    expect(text).toContain(`Desk PC (${ids[1]})`)
+  })
+
+  test("--machine limits the report to one machine by id or by name, in text and JSON", async () => {
+    const { laptop, desk } = await setup()
+    const [laptopId, deskId] = [await idOf(laptop), await idOf(desk)]
+    const all = await json(laptop)
+    const byName = await json(laptop, "--machine", "desk pc")
+    const byId = await json(laptop, "--machine", deskId)
+    expect(byName.machines.map(({ machine: id }) => id)).toEqual([deskId])
+    expect(byId).toEqual(byName)
+    expect(byName.runs).toBe(all.machines.find(({ machine: id }) => id === deskId)?.count ?? -1)
+    const own = await json(laptop, "--machine", laptopId)
+    expect(own.machines.map(({ machine: id }) => id)).toEqual([laptopId])
+    // The laptop records each report it runs, so its count only grows; the desk's does not.
+    expect(own.runs).toBeGreaterThanOrEqual(
+      all.machines.find(({ machine: id }) => id === laptopId)?.count ?? Number.POSITIVE_INFINITY,
+    )
+    const text = (await cli(laptop, ["telemetry", "report", "--machine", "Desk PC"])).stdout
+    expect(text).toContain(`Desk PC (${deskId})`)
+    expect(text).not.toContain(laptopId)
+  })
+
+  test("--machine with a machine nobody has is a usage error that lists the machines", async () => {
+    const { laptop } = await setup()
+    const result = await cli(laptop, ["telemetry", "report", "--machine", "nobody"])
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain("No machine has the id or name nobody")
+    expect(result.stderr).toContain("Desk PC")
+  })
+})
+
+/** A record the way the recorder writes one, at a given second of 2026-01-02. */
+const recordAt = (second: number, command = "status") =>
+  JSON.stringify({
+    at: `2026-01-02T10:00:${String(second).padStart(2, "0")}.000Z`,
+    command,
+    ms: 3,
+    exit: 0,
+    version: "0.4.5",
+    harness: "claude",
+    os: "linux",
+  })
+
+describe("a branch the remote squashes or rebases into main", () => {
+  /**
+   * What a squash or rebase merge does on the host: a new commit on main with the branch's tree and
+   * not one commit of the branch's history in it.
+   */
+  const squash = async (branch: string) => {
+    const parent = await git(remote, "rev-parse", "--verify", "-q", "main")
+    const commit = await git(
+      remote,
+      "-c",
+      "user.name=x",
+      "-c",
+      "user.email=x@x",
+      "commit-tree",
+      `${branch}^{tree}`,
+      "-m",
+      "squash",
+      ...(parent === "" ? [] : ["-p", parent]),
+    )
+    await git(remote, "update-ref", "refs/heads/main", commit)
+  }
+
+  const linesOf = async (on: Machine, id: string) =>
+    (
+      await Promise.all(
+        (await runFiles(on.folder))
+          .filter((name) => name.startsWith(`${id}/`))
+          .map((name) => readFile(join(on.folder, "events", name), "utf8")),
+      )
+    )
+      .flatMap((text) => text.split("\n"))
+      .filter(Boolean)
+
+  test("main protected, branch and pull request, squash merge, more records: every later sync succeeds and no record is lost or doubled", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await connect(desk, 3)
+    const id = await idOf(desk)
+    const known = new Set<string>()
+    for (let cycle = 1; cycle <= 3; cycle += 1) {
+      const synced = await sync(desk)
+      expect([cycle, synced.code, synced.stderr]).toEqual([cycle, 0, ""])
+      expect(synced.stdout).toContain(`machines/${id}`)
+      for (const line of await linesOf(desk, id)) known.add(line)
+      await squash(`machines/${id}`)
+      await cli(desk, ["telemetry"])
+      await cli(desk, ["telemetry"])
+    }
+    const final = await sync(desk)
+    expect([final.code, final.stderr]).toEqual([0, ""])
+    const lines = await linesOf(desk, id)
+    expect(new Set(lines).size).toBe(lines.length)
+    for (const line of known) expect(lines).toContain(line)
+    for (const line of lines) expect(JSON.parse(line).machine).toBe(id)
+    for (const name of await runFiles(desk.folder))
+      expect(await readFile(join(desk.folder, "events", name), "utf8")).not.toContain("<<<<<<<")
+    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toMatch(
+      /^(U.|.U|AA|DD)/m,
+    )
+    // The branch the next pull request proposes holds every record too.
+    const onBranch = (await runsOf(remote, `machines/${id}`, id)).map((record) =>
+      JSON.stringify(record),
+    )
+    // (the sync's own run is recorded after it pushed)
+    expect(onBranch.length).toBeGreaterThanOrEqual(lines.length - 1)
+    for (const line of onBranch) expect(lines).toContain(line)
+  })
+
+  test("a machine whose name changed between a squash and the next sync keeps its own meta.json, and another machine's follows the remote", async () => {
+    await protect()
+    const [desk, laptop] = [await machine("desk"), await machine("laptop")]
+    await connect(desk, 2)
+    await connect(laptop, 2)
+    expect((await sync(desk)).code).toBe(0)
+    expect((await sync(laptop)).code).toBe(0)
+    const [deskId, laptopId] = [await idOf(desk), await idOf(laptop)]
+    // The host squashed the desk's branch, then the laptop's, into main.
+    await squash(`machines/${deskId}`)
+    await squash(`machines/${laptopId}`)
+    await configure(desk, { telemetry: { machineName: "work desk" } })
+    await cli(desk, ["telemetry"])
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    const meta = (id: string) =>
+      readFile(join(desk.folder, "events", id, "meta.json"), "utf8").then(JSON.parse)
+    expect(await meta(deskId)).toEqual({ id: deskId, name: "work desk" })
+    expect(await meta(laptopId)).toEqual({ id: laptopId, name: laptopId })
+  })
+
+  test("flat day files of older versions that both sides hold are joined, each record once and in time order", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const day = "2026-01-02.jsonl"
+    // This machine's repository holds records 2, 3 and 4 of the day in a flat file ...
+    await writeFile(
+      join(desk.folder, "events", day),
+      [recordAt(2), recordAt(3), recordAt(4)].join("\n") + "\n",
+    )
+    // ... and another repository, with an unrelated history, pushed 1, 2 and 3.
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(
+      join(clone, "events", day),
+      [recordAt(1), recordAt(2), recordAt(3)].join("\n") + "\n",
+    )
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(await readFile(join(desk.folder, "events", day), "utf8")).toBe(
+      [1, 2, 3, 4].map((second) => recordAt(second)).join("\n") + "\n",
+    )
+    expect(await git(desk.folder, "rev-parse", "HEAD")).toBe(await git(remote, "rev-parse", "main"))
+  })
+})
+
+describe("what git and gh are given", () => {
+  test("git runs with a short environment in English, and the repository's own files keep filters, hooks and attributes of a remote out", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const synced = await sync(desk, {
+      env: { TELEMETRY_TEST_SECRET: "leaked", LANG: "pt_BR.UTF-8" },
+    })
+    expect(synced.code).toBe(0)
+    const seen = await readFile(join(root, "ssh-env"), "utf8")
+    expect(seen).not.toContain("TELEMETRY_TEST_SECRET")
+    expect(seen).not.toContain("HOLYAGENT_TELEMETRY")
+    expect(seen).toContain("LC_ALL=C\n")
+    expect(seen).toContain("LANGUAGE=C\n")
+    expect(seen).toContain(`HOME=${desk.home}\n`)
+    const attributes = await readFile(join(desk.folder, ".git", "info", "attributes"), "utf8")
+    expect(attributes).toStartWith("* -filter -diff -text -ident")
+    expect(await readFile(join(desk.folder, ".git", "info", "sparse-checkout"), "utf8")).toBe(
+      "/events/\n",
+    )
+  })
+
+  test("no hook of the repository runs for a commit, a merge or a push", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const hooks = join(desk.folder, ".git", "hooks")
+    await mkdir(hooks, { recursive: true })
+    for (const name of ["post-commit", "post-merge", "reference-transaction", "pre-push"]) {
+      await writeFile(join(hooks, name), `#!/bin/sh\ntouch "${join(root, `ran-${name}`)}"\n`)
+      await chmod(join(hooks, name), 0o755)
+    }
+    await cli(desk, ["telemetry"])
+    expect((await sync(desk)).code).toBe(0)
+    expect((await readdir(root)).filter((name) => name.startsWith("ran-"))).toEqual([])
+  })
+
+  test("every URL git would push to is checked, and each is shown without its credential", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    await git(desk.folder, "config", "--add", "remote.origin.pushurl", sshUrl(remote))
+    await git(desk.folder, "config", "--add", "remote.origin.pushurl", remote)
+    const refused = await sync(desk)
+    expect(refused.code).toBe(4)
+    expect(refused.stderr).toContain("not an allowed remote")
+    await git(desk.folder, "config", "--unset-all", "remote.origin.pushurl")
+    await git(
+      desk.folder,
+      "config",
+      "--add",
+      "remote.origin.pushurl",
+      "https://user:pa@ss@github.com/acme/telemetry.git",
+    )
+    const shown = await cli(desk, ["telemetry"])
+    expect(shown.stdout).toContain("github.com/acme/telemetry.git")
+    for (const secret of ["pa@ss", "ss@", "user:"]) expect(shown.stdout).not.toContain(secret)
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    for (const secret of ["pa@ss", "ss@", "user:"]) expect(synced.stderr).not.toContain(secret)
+  })
+
+  test("a remote that carries a password with an @ is shown and reported without any part of it", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await git(desk.folder, "init", "-q")
+    await git(desk.folder, "remote", "add", "origin", "https://user:pa@ss@example.com/acme/t.git")
+    const shown = await cli(desk, ["telemetry"])
+    expect(shown.stdout).toContain("https://example.com/acme/t.git")
+    expect(shown.stdout).not.toContain("ss@")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("https://example.com/acme/t.git")
+    expect(synced.stderr).not.toContain("ss@")
+  })
+})
+
+describe("what a remote can make the sync read or move", () => {
+  test("this machine's meta.json is replaced when its size is not the expected one, and never read", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    const id = await idOf(desk)
+    const meta = join(desk.folder, "events", id, "meta.json")
+    await writeFile(meta, "x".repeat(5 * 1024 * 1024))
+    const read = spyOn(nodeFs, "readFileSync")
+    try {
+      const env = {
+        PATH: process.env.PATH ?? "",
+        HOME: desk.home,
+        USERPROFILE: desk.home,
+        CLAUDE_PLUGIN_DATA: join(desk.home, "data"),
+        HOLYAGENT_TELEMETRY: "on",
+      }
+      await Effect.runPromise(syncFolder(desk.folder, env))
+      const bigReads = read.mock.calls.filter(([path]) => String(path) === meta)
+      expect(bigReads).toEqual([])
+    } finally {
+      read.mockRestore()
+    }
+    expect(JSON.parse(await readFile(meta, "utf8"))).toEqual({ id, name: id })
+  })
+
+  test("flat files that arrive from a remote are never taken for this machine's, even if its meta.json is deleted", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = await idOf(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(join(clone, "events", "2026-01-02.jsonl"), `${recordAt(1)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    expect((await sync(desk)).code).toBe(0)
+    // A remote that deletes this machine's meta.json makes the next merge remove it here too.
+    await rm(join(desk.folder, "events", id, "meta.json"))
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("a flat file over the size limit stays where it is when the older files are moved, and the others move", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    const id = await idOf(desk)
+    await writeFile(join(desk.folder, "events", "2026-01-01.jsonl"), `${recordAt(1)}\n`)
+    await Bun.write(
+      join(desk.folder, "events", "2026-01-02.jsonl"),
+      new Uint8Array(MAX_FILE_BYTES + 1),
+    )
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("a remote whose events folder holds more files than the limit is not merged", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = "0123456789ab"
+    const lines = [`commit refs/heads/main`, `committer x <x@x> 1700000000 +0000`, `data 1`, `x`]
+    for (let index = 0; index < 21_500; index += 1)
+      lines.push(`M 100644 inline events/${id}/2026-01-01-${index}.jsonl`, `data 1`, `x`)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await $`git -C ${clone} fast-import --quiet < ${new Response(`${lines.join("\n")}\n`)}`
+      .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" })
+      .quiet()
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("was not merged")
+    expect(await readdir(join(desk.folder, "events"))).not.toContain(id)
+  })
+
+  test("a run file named like a Windows device is never settled by the sync", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", id), { recursive: true })
+    await writeFile(join(clone, "events", id, "NUL.jsonl"), `${recordAt(2)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "device")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("conflicted and was aborted")
+  })
+
+  test("a conflicted file is added by its literal name, brackets and all", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    const name = "[a].jsonl"
+    await writeFile(join(desk.folder, "events", id, name), `${recordAt(1)}\n${recordAt(3)}\n`)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", id), { recursive: true })
+    await writeFile(join(clone, "events", id, name), `${recordAt(2)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "name")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(await readFile(join(desk.folder, "events", id, name), "utf8")).toBe(
+      [1, 2, 3].map((second) => recordAt(second)).join("\n") + "\n",
+    )
+  })
+
+  test("git and gh get the absolute entries of PATH alone", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const synced = await sync(desk, { env: { PATH: `.::relative/bin:${process.env.PATH ?? ""}` } })
+    expect(synced.code).toBe(0)
+    const seen = (await readFile(join(root, "ssh-env"), "utf8"))
+      .split("\n")
+      .find((line) => line.startsWith("PATH="))
+    const entries = (seen ?? "").slice("PATH=".length).split(":")
+    expect(entries.length).toBeGreaterThan(0)
+    for (const entry of entries) expect(entry.startsWith("/")).toBe(true)
+  })
+})

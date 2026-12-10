@@ -4,23 +4,13 @@ import { Effect, Schema } from "effect"
 
 import { fileSystem } from "../ports/filesystem.ts"
 import { hasCode, io } from "../state/files.ts"
-import { CONFIG_FILE, STATE_DIRECTORY } from "../state/layout.ts"
-import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
+import { CONFIG_FILE } from "../state/layout.ts"
+import type { Env } from "./environment.ts"
 import { ConfigInvalid } from "./errors.ts"
 import { Config, ConfigFile } from "./schema.ts"
+import { userConfigFile } from "./user-file.ts"
 
-/**
- * The environment variable that names the home directory of the user-level config, in place of the
- * operating system's; tests and sandboxes use it to keep the real home out of a run.
- */
-export const HOME_VARIABLE = "HOLYAGENT_HOME"
-
-/**
- * The user-level config file: `.holyagent/config.json` in `HOLYAGENT_HOME`, else in the home
- * directory.
- */
-export const userConfigFile = (env: Env): string =>
-  join(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE)
+export { HOME_VARIABLE, userConfigFile } from "./user-file.ts"
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -63,7 +53,8 @@ const FINAL_OFF: ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly 
   { path: ["pi", "t3", "deviceAccess"], off: false },
 ]
 
-const valueAt = (value: unknown, path: ReadonlyArray<string>): unknown =>
+/** The value at a key path of a decoded config, or undefined when a key on the way is missing. */
+export const valueAt = (value: unknown, path: ReadonlyArray<string>): unknown =>
   path.reduce((node, key) => (isRecord(node) ? node[key] : undefined), value)
 
 const setAt = (value: unknown, path: ReadonlyArray<string>, leaf: unknown): unknown => {
@@ -91,14 +82,29 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["pi", "features", "autoReview"],
   ["pi", "autoReview"],
+  // Telemetry is the person's choice alone: a repository must neither switch recording off or on
+  // nor switch the background sync on, for the shared setting or an integration's override of it.
+  ["telemetry"],
+  ["claude", "telemetry"],
+  ["pi", "telemetry"],
 ]
 
 /**
  * Whether a setting is one only the user-level file decides (see `USER_ONLY`): a project or local
- * file that holds it is ignored, so setup must not write it there.
+ * file that holds it is ignored, so setup must not write it there. A key below a user-only section
+ * (`telemetry.enable` below `telemetry`) is user-only too.
  */
 export const isUserOnly = (path: ReadonlyArray<string>): boolean =>
-  USER_ONLY.some((entry) => entry.join(".") === path.join("."))
+  USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word))
+
+/**
+ * The "off" value of a setting that the user file can switch off for good (see `FINAL_OFF`), or
+ * undefined when the setting at `path` is not one of them.
+ */
+export const lockedOffValue = (
+  path: ReadonlyArray<string>,
+): { readonly off: unknown } | undefined =>
+  FINAL_OFF.find((entry) => entry.path.join(".") === path.join("."))
 
 // The value without the key at `path`, which stays out of the merge.
 const withoutAt = (value: unknown, path: ReadonlyArray<string>): unknown => {
@@ -112,6 +118,10 @@ const withoutAt = (value: unknown, path: ReadonlyArray<string>): unknown => {
   )
 }
 
+/** A decoded project file without the settings that only the user file decides. */
+export const withoutUserOnly = (project: unknown): unknown =>
+  USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project)
+
 /**
  * Merges the project over the user, without the project's value for a user-only setting, then
  * restores every setting the user switched off for good.
@@ -119,10 +129,7 @@ const withoutAt = (value: unknown, path: ReadonlyArray<string>): unknown => {
 const mergeFiles = (user: unknown, project: unknown): unknown =>
   FINAL_OFF.reduce(
     (merged, { path, off }) => (valueAt(user, path) === off ? setAt(merged, path, off) : merged),
-    merge(
-      user,
-      USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project),
-    ),
+    merge(user, withoutUserOnly(project)),
   )
 
 const JsonValue = Schema.fromJsonString(Schema.Unknown)
@@ -165,16 +172,23 @@ export interface ConfigSources {
   readonly env?: Env
 }
 
+/** The config files that apply, each decoded strictly and not yet merged. */
+export interface ConfigLayers {
+  /** The user-level file's path. */
+  readonly userPath: string
+  /** The decoded user-level file; undefined when it does not exist. */
+  readonly user: ConfigFile | undefined
+  /** The path of the first project file found; undefined when the project has none. */
+  readonly projectPath: string | undefined
+  /** The decoded project file; undefined when the project has none. */
+  readonly project: ConfigFile | undefined
+}
+
 /**
- * Loads the HolyAgent config: the user-level `~/.holyagent/config.json`, then the project's
- * `.holyagent/config.json`, each decoded with excess properties refused, merged key by key with the
- * project winning (lists replace wholesale), and the defaults filling what neither file sets. A
- * setting that the user file switches off for good (`pi.features.computerUse`, `pi.features.web`,
- * `pi.t3.deviceAccess`) stays off whatever the project says, and auto-review's switch and policy
- * (`pi.features.autoReview`, `pi.autoReview`) are the user file's alone. A missing file reads as an
- * empty one; a bad file stops the load with ConfigInvalid for that file.
+ * Reads the user-level and the project config file, each decoded with excess properties refused. A
+ * missing file reads as undefined; a bad one stops with ConfigInvalid for that file.
  */
-export const loadConfigWithSource = ({ projectDirectories, env = process.env }: ConfigSources) =>
+export const readConfigLayers = ({ projectDirectories, env = process.env }: ConfigSources) =>
   Effect.gen(function* () {
     const userPath = userConfigFile(env)
     const user = yield* readConfigFile(userPath)
@@ -188,6 +202,15 @@ export const loadConfigWithSource = ({ projectDirectories, env = process.env }: 
         break
       }
     }
+    return { userPath, user, projectPath, project } satisfies ConfigLayers
+  })
+
+/**
+ * Merges the two layers as the loader does (see {@link loadConfigWithSource}) and decodes the result
+ * with the defaults filled in: `written` holds only what the files set, `config` every setting.
+ */
+export const mergeConfigLayers = ({ userPath, user, projectPath, project }: ConfigLayers) =>
+  Effect.gen(function* () {
     // Preserve the written values as well as the resolved defaults so explicit routes stay explicit.
     const written = yield* Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(
       mergeFiles(user ?? {}, project ?? {}),
@@ -204,6 +227,29 @@ export const loadConfigWithSource = ({ projectDirectories, env = process.env }: 
     return { config, written }
   })
 
+/**
+ * Loads the HolyAgent config: the user-level `~/.holyagent/config.json`, then the project's
+ * `.holyagent/config.json`, each decoded with excess properties refused, merged key by key with the
+ * project winning (lists replace wholesale), and the defaults filling what neither file sets. A
+ * setting that the user file switches off for good (`pi.features.computerUse`, `pi.features.web`,
+ * `pi.t3.deviceAccess`) stays off whatever the project says, and auto-review's switch and policy
+ * (`pi.features.autoReview`, `pi.autoReview`) and the telemetry settings (`telemetry`, and each
+ * integration's `telemetry` override) are the user file's alone. A missing file reads as an empty
+ * one; a bad file stops the load with ConfigInvalid for that file.
+ */
+export const loadConfigWithSource = (sources: ConfigSources) =>
+  readConfigLayers(sources).pipe(Effect.flatMap(mergeConfigLayers))
+
 /** Loads the resolved config without its source-level override information. */
 export const loadConfig = (sources: ConfigSources) =>
   loadConfigWithSource(sources).pipe(Effect.map(({ config }) => config))
+
+/**
+ * Decodes the content of a config file strictly, as {@link readConfigFile} does for a file read from
+ * disk, so a change can be checked before it is written: an unknown key or an invalid value fails
+ * with ConfigInvalid naming the field and `path`.
+ */
+export const decodeConfigFile = (path: string, value: unknown) =>
+  Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(withoutNullVcs(value)).pipe(
+    Effect.mapError((error) => new ConfigInvalid({ path, reason: error.message })),
+  )

@@ -5,6 +5,8 @@ import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { type Harness, telemetryFolder } from "./folder.ts"
+import { ensureMachineId } from "./machine.ts"
+import { telemetryAutosync, telemetryEnabled } from "./setting.ts"
 
 /** The environment variable that turns recording and the background sync off when it is `off`. */
 export const TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY"
@@ -30,8 +32,9 @@ const SYNC_TRIGGER = "hook session-start"
 
 /**
  * What a run records, and nothing else: the command or hook name, how long the process ran, its
- * exit code, the HolyAgent version, the harness and the operating system. No argument, path,
- * environment value or content reaches a record.
+ * exit code, the HolyAgent version, the harness, the operating system and the random id of the
+ * machine (see `ensureMachineId`). No argument, path, host name, user name, environment value or
+ * content reaches a record.
  */
 export interface RunRecord {
   readonly at: string
@@ -41,6 +44,7 @@ export interface RunRecord {
   readonly version: string
   readonly harness: Harness
   readonly os: string
+  readonly machine: string
 }
 
 /**
@@ -80,58 +84,81 @@ const day = (at: string) => at.slice(0, 10)
 /**
  * Starts the sync in a process of its own, so a slow or failing git and a push to a remote can
  * neither delay nor fail the run: the new process is detached, reads and writes nothing of this
- * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}.
+ * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}, and only
+ * when the effective `telemetry.autosync` for the harness is true: the background sync is opt-in.
  */
 const syncSoon = (folder: string, context: RunContext, script: string) =>
-  Effect.try(() => {
-    const marker = join(folder, SYNCED_FILE)
-    if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS) return
-    writeFileSync(marker, "")
-    Bun.spawn({
-      cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
-      env: { ...context.env, HOLYAGENT_HOST: context.harness },
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-      detached: true,
-    }).unref()
-  }).pipe(Effect.ignore)
+  telemetryAutosync(context.env, context.harness).pipe(
+    Effect.flatMap((on) =>
+      on
+        ? Effect.try(() => {
+            const marker = join(folder, SYNCED_FILE)
+            if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
+              return
+            writeFileSync(marker, "")
+            Bun.spawn({
+              cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
+              env: { ...context.env, HOLYAGENT_HOST: context.harness },
+              stdin: "ignore",
+              stdout: "ignore",
+              stderr: "ignore",
+              detached: true,
+            }).unref()
+          })
+        : Effect.void,
+    ),
+    Effect.ignore,
+  )
 
 /**
- * Appends one run to the telemetry repository's working files, `events/<UTC day>.jsonl`. It is a
- * single synchronous append (the folder is made the first time), with no git process: committing
- * and pushing happen in the background sync that the session-start hook starts. A folder that holds
- * the {@link OFF_FILE} marker, or an environment that sets {@link TELEMETRY_VARIABLE} to `off`,
- * records nothing. Every failure is ignored, because telemetry must never change the run it
- * records.
+ * Appends one run to the telemetry repository's working files, `events/<machine id>/<UTC
+ * day>.jsonl`: a folder for each machine, so machines that share a remote never write the same
+ * path. It is a single synchronous append (the folders and the machine id are made the first time),
+ * with no git process: committing and pushing happen in the sync, which the session-start hook
+ * starts in the background only when `telemetry.autosync` is on. A folder that holds the
+ * {@link OFF_FILE} marker (an older `telemetry off`), an environment that sets
+ * {@link TELEMETRY_VARIABLE} to `off`, or a user config whose effective `telemetry.enable` for the
+ * harness is false, records nothing. Every failure is ignored, because telemetry must never change
+ * the run it records.
  */
 export const recordRun = (context: RunContext): Effect.Effect<void> => {
   if (optedOut(context.env)) return Effect.void
   const script = context.script ?? Bun.main
   const folder = telemetryFolder(context.harness, context.env, script)
   if (existsSync(join(folder, OFF_FILE))) return Effect.void
-  const at = new Date().toISOString()
-  const record: RunRecord = {
-    at,
-    command: context.command,
-    ms: Math.round(context.durationMs * 10) / 10,
-    exit: context.exitCode,
-    version,
-    harness: context.harness,
-    os: process.platform,
-  }
-  const file = join(folder, EVENTS_FOLDER, `${day(at)}.jsonl`)
-  const line = `${JSON.stringify(record)}\n`
-  return Effect.try(() => appendFileSync(file, line)).pipe(
-    Effect.catch(() =>
-      Effect.try(() => {
-        mkdirSync(join(folder, EVENTS_FOLDER), { recursive: true })
-        appendFileSync(file, line)
-      }),
-    ),
+  return telemetryEnabled(context.env, context.harness).pipe(
+    Effect.flatMap((enabled) => (enabled ? append(context, folder, script) : Effect.void)),
+  )
+}
+
+const append = (context: RunContext, folder: string, script: string): Effect.Effect<void> =>
+  ensureMachineId(folder).pipe(
+    Effect.flatMap((machine) => {
+      const at = new Date().toISOString()
+      const record: RunRecord = {
+        at,
+        command: context.command,
+        ms: Math.round(context.durationMs * 10) / 10,
+        exit: context.exitCode,
+        version,
+        harness: context.harness,
+        os: process.platform,
+        machine,
+      }
+      const directory = join(folder, EVENTS_FOLDER, machine)
+      const file = join(directory, `${day(at)}.jsonl`)
+      const line = `${JSON.stringify(record)}\n`
+      return Effect.try(() => appendFileSync(file, line)).pipe(
+        Effect.catch(() =>
+          Effect.try(() => {
+            mkdirSync(directory, { recursive: true })
+            appendFileSync(file, line)
+          }),
+        ),
+      )
+    }),
     Effect.flatMap(() =>
       context.command === SYNC_TRIGGER ? syncSoon(folder, context, script) : Effect.void,
     ),
     Effect.ignore,
   )
-}

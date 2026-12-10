@@ -163,7 +163,7 @@ For a project-scope install, name the scope: `holyagent setup claude --scope pro
 
 The session-start hint already checks the user, project and local settings ([First launch](#install)). The Pi integration has its own two scopes, global and project-local ([Pi](#pi)), and claude.ai chat and Cowork install per account ([claude.ai](#claudeai)). The one `--scope` of `holyagent setup` and `holyagent doctor` covers both hosts: `user` is Claude's user settings and Pi's global settings, and `project` and `local` are Claude's project or local file and Pi's project `.pi/settings.json`; the table is in [pi/installation.md](pi/installation.md#global-and-project-local-installs).
 
-**A user-level HolyAgent config.** A `~/.holyagent/config.json` with the same schema as the project's `.holyagent/config.json` holds your per-user defaults, and the project file overrides it key by key. Both files are decoded with `onExcessProperty: "error"` before they are merged. The schema, with its common settings and its `pi` and `claude` sections, is described in [pi/configuration.md](pi/configuration.md#holyagent-configjson).
+**A user-level HolyAgent config.** A `~/.holyagent/config.json` with the same schema as the project's `.holyagent/config.json` holds your per-user defaults, and the project file overrides it key by key. Both files are decoded with `onExcessProperty: "error"` before they are merged. The schema, with its common settings and its `pi`, `claude` and `codex` sections, is described in [pi/configuration.md](pi/configuration.md#holyagent-configjson). `holyagent settings` lists and changes the keys ([settings.md](settings.md)).
 
 ## Pi
 

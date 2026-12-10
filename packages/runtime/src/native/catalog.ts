@@ -133,6 +133,37 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "The context meter measures the instruction text the CLI ships for the owner; a native call has no schema for it.",
   },
+  settings: {
+    kind: "unsupported",
+    reason:
+      "Settings are read and changed through the `holyagent-cli settings` command, with the user's permission; a native call has no schema or approval contract for them.",
+  },
+  "settings set": {
+    kind: "unsupported",
+    reason:
+      "Changing a setting needs the user's permission, which a native call has no approval contract for; use `holyagent-cli settings set`.",
+  },
+  "settings unset": {
+    kind: "unsupported",
+    reason:
+      "Removing a setting needs the user's permission, which a native call has no approval contract for; use `holyagent-cli settings unset`.",
+  },
+  "settings get": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings list": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings ls": {
+    kind: "unsupported",
+    reason: "The CLI prints settings for the reader; a native call has no schema for it.",
+  },
+  "settings help": {
+    kind: "unsupported",
+    reason: "The CLI prints settings help for the reader; a native call has no schema for it.",
+  },
   "lease run": {
     kind: "unsupported",
     reason:
