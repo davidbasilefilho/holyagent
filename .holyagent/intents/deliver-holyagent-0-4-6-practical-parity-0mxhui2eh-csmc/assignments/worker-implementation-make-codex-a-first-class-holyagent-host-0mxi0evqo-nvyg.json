@@ -1,0 +1,89 @@
+{
+  "id": "assignment-0mxi0evqo-nvyg",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "make-codex-a-first-class-holyagent-host",
+  "objective": "Make Codex a first-class HolyAgent host: the CLI, dispatch, telemetry and version-control checks recognize a Codex session as codex instead of treating it as claude.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-feat-codex-host (branch feat/codex-host-identity, from dev). Make no git writes (no stash, checkout, reset, add, commit); the root commits.",
+    "Gaps to close, from the 0.4.6 parity map (paths relative to the work tree): I1 host words: core/src/domain/host.ts AGENT_HOSTS is claude|pi and runtime/src/cli/config.ts defaults the host to claude, so a Codex session's dispatch, plan and help name Workflow, Agent and SendMessage; add codex with words that name Codex's own controls (its native subagents, its wait tool, its question tool, steering), as PI_WORDS does for Pi. I2: core/src/api/construct.ts takes the claude branch for Codex, so workflows read as available; Codex has no Workflow tool. S7: core/src/api/assignment.ts gives 'holyagent:<agent>' for any non-pi host, but the Codex profiles are named 'holyagent-<agent>' (runtime/src/setup/codex/assets.ts:220); dispatch must name the agent Codex actually launches. T1/T2 telemetry: runtime/src/telemetry/folder.ts harnessOf maps everything but pi to claude, and the Harness, meter and usage source enumerations (telemetry/folder.ts, instructions/meter.ts, usage/event.ts) know no codex; Codex runs must be recorded under their own harness and folder and read the codex settings, not Claude's. C2/C3: core/src/vcs/identity.ts refuses Claude identities only and core/src/vcs/message.ts cleans Claude and Pi attribution forms only; add the Codex/OpenAI agent identities and commit/PR attribution forms Codex actually produces (find them from Codex's own documentation or source, not guesses).",
+    "How a Codex session announces itself: find the supported way for the HolyAgent Codex profile written by setup (runtime/src/setup/codex/startup.ts and assets.ts) to make HOLYAGENT_HOST=codex visible to commands the Codex agent runs (for example Codex's shell_environment_policy in config.toml), or a variable Codex itself sets in its shell. Look it up with the ctx7 CLI or Context7 tools in current Codex documentation before writing it, and cite the source in the report. If no supported mechanism exists, report that as a blocker instead of inventing one.",
+    "Update the docs that describe hosts, telemetry harnesses and identity checks (for example docs/telemetry.md, docs/commit-authorship.md, docs/agent-cli-output.md, packages/integrations/codex/README.md) so they include codex."
+  ],
+  "constraints": [
+    "Practical parity, not identical behavior (maintainer: 'tem que ter paridade prática entre as integrações, não necessariamente idêntico, mas prático'; 'eu também quis dizer na parte do processo agentico'). Codex carries the agentic process and its own telemetry harness.",
+    "No friction or mandatory ceremony that worsens results, and nothing in agent context that makes agents track usage, tokens or word limits; generalization is essential.",
+    "Use Effect and Effect Schema as AGENTS.md requires; JSDoc on every exported item; docs and comments in English."
+  ],
+  "criteria": [
+    {
+      "text": "With HOLYAGENT_HOST=codex the CLI accepts the host, and dispatch, plan and help output name Codex's controls and the 'holyagent-<agent>' profile names, never Workflow, Agent or SendMessage, and never report workflows as available",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Codex profile setup writes makes commands the Codex agent runs see HOLYAGENT_HOST=codex through a documented Codex mechanism, cited in the report",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Telemetry, the context meter and usage enumerations carry a codex harness; a Codex run is recorded under codex and reads the codex settings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "vcs commit and identity refuse the Codex agent identities, and message cleaning removes the Codex attribution forms, both taken from a cited source",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Claude and Pi host behavior is unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each behavior has a test that fails on the base",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass in the work tree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "sources"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/domain",
+    "packages/core/src/api/construct.ts",
+    "packages/core/src/api/assignment.ts",
+    "packages/core/src/vcs",
+    "packages/runtime/src/cli/config.ts",
+    "packages/runtime/src/cli/core.ts",
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/instructions/meter.ts",
+    "packages/runtime/src/usage",
+    "packages/runtime/src/setup/codex",
+    "packages/core/tests",
+    "packages/runtime/tests/codex-host.test.ts",
+    "docs/telemetry.md",
+    "docs/commit-authorship.md",
+    "docs/agent-cli-output.md",
+    "packages/integrations/codex/README.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-host"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T20:28:32.688Z"
+}
