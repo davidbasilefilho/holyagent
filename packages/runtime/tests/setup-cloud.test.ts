@@ -61,6 +61,11 @@ const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OV
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
   subagentPromptCacheTtl: "1h",
+  modelSettings: {
+    "claude-opus-5-5": { effortLevel: "high" },
+    "claude-fable-5-2": { effortLevel: "high" },
+    "claude-sonnet-5-5": { effortLevel: "xhigh" },
+  },
 }
 const SCRIPT = CLOUD_SETUP_COMMAND
 

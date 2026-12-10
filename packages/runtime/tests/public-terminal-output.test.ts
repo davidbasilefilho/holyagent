@@ -407,6 +407,19 @@ test("combined setup shows one shared scope, names all harnesses, and keeps warn
   })
 })
 
+test("a replaced setting counts as a change and is not a warning", () => {
+  const line = '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"'
+  for (const dryRun of [false, true]) {
+    const summary = summarizeResult({ ok: true, lines: [line] }, dryRun)
+    expect(summary).toEqual([
+      {
+        title: dryRun ? "Planned changes" : "Changes",
+        lines: ["modelSettings.claude-opus-5-5.effortLevel"],
+      },
+    ])
+  }
+})
+
 test("failed browser handoffs name the affected profile and preserve the actionable failure", () => {
   const browse = "OpenCode Browse: Helium, Default: pairing was not confirmed."
   const chatgpt = "ChatGPT browser extension: Edge profile no longer available. Choose it again."

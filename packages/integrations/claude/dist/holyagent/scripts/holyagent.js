@@ -19020,7 +19020,7 @@ var JsonObjectText, strict2, empty4, fileOperation = (path, what, run) => tryPro
     yield* fileOperation(target, "write", () => fs.rename(temporary, target));
     return true;
   }).pipe(onError2(() => ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))));
-}), place = (node, path, depth, wanted) => {
+}), place = (node, path, depth, wanted, overwrite) => {
   const key = path[depth];
   const reported = path.slice(0, depth + 1).join(".");
   const current = node[key];
@@ -19031,19 +19031,25 @@ var JsonObjectText, strict2, empty4, fileOperation = (path, what, run) => tryPro
         { path: reported, status: "added", value: wanted, wanted }
       ];
     }
-    const status = equals(current, wanted) ? "present" : "kept";
-    return [node, { path: reported, status, value: current, wanted }];
+    if (equals(current, wanted))
+      return [node, { path: reported, status: "present", value: current, wanted }];
+    if (overwrite)
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "replaced", value: wanted, wanted, previous: current }
+      ];
+    return [node, { path: reported, status: "kept", value: current, wanted }];
   }
   if (current !== undefined && !isJsonObject(current)) {
     return [node, { path: reported, status: "kept", value: current, wanted }];
   }
-  const [child, entry] = place(current ?? {}, path, depth + 1, wanted);
+  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite);
   return [child === current ? node : { ...node, [key]: child }, entry];
 }, applyDefaults = (existing, defaults) => {
   let merged = existing;
   const entries = new Map;
-  for (const { path, value } of defaults) {
-    const [next, entry] = place(merged, path, 0, value);
+  for (const { path, value, overwrite } of defaults) {
+    const [next, entry] = place(merged, path, 0, value, overwrite === true);
     merged = next;
     if (!entries.has(entry.path))
       entries.set(entry.path, entry);
@@ -20770,13 +20776,21 @@ var init_record2 = __esm(() => {
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
+var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+  const models = settings["modelSettings"];
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
+      return true;
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined;
+  });
+}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
+  ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -20784,7 +20798,7 @@ var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_
     },
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
-], gitInstructionsPending, gitRecommendationOpen, compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe3 = ({ path, status, value, wanted }) => {
+], gitInstructionsPending, gitRecommendationOpen, compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe3 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -20792,6 +20806,8 @@ var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_
       return `= ${path}: already ${show3(value)}`;
     case "kept":
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
+    case "replaced":
+      return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
 }, RETIRED_WINDOW, retireWindow, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
   let current = node;
@@ -20857,6 +20873,16 @@ var init_settings4 = __esm(() => {
   CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
   CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
   CACHE_TTLS = ["1h", "5m"];
+  ROOT_EFFORTS = {
+    "claude-opus-5-5": "high",
+    "claude-fable-5-2": "high",
+    "claude-sonnet-5-5": "xhigh"
+  };
+  ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
+    path: ["modelSettings", model, "effortLevel"],
+    value: effort,
+    overwrite: true
+  }));
   COMPACTION_DEFAULTS = [
     { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
     { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
@@ -20914,15 +20940,17 @@ var init_settings4 = __esm(() => {
     const shared = options.shared === true;
     const answer = options.choices?.compaction;
     const compaction = shared || answer === "keep" ? answer : undefined;
-    const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+    const defaults = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
-    const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
-    const added = names.size;
+    const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
+    const added = entries.filter((entry) => entry.status === "added").length;
+    const replaced = names.size - added;
     const removed = retirement.removed ? 1 : 0;
-    if (added + removed > 0 && !options.dryRun) {
+    if (added + replaced + removed > 0 && !options.dryRun) {
       yield* readRecorded(env, file);
       yield* writeJsonObject(file, merged);
-      yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
+      yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
     }
     if (retirement.forget && !options.dryRun) {
       yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
@@ -20939,6 +20967,7 @@ var init_settings4 = __esm(() => {
     ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
     const changes = [
       ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+      ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
       ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
     ].join(", ");
     const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
@@ -20981,7 +21010,7 @@ var init_settings4 = __esm(() => {
   });
   missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -23255,6 +23284,7 @@ var init_steps = __esm(() => {
           ...options.claude === undefined ? {} : { choices: options.claude },
           cloud: cloudSettings,
           shared: scope === "project",
+          reapplyEffort: options.keepEffort !== true,
           dryRun: options.dryRun
         }).pipe(map5((lines) => cloudSettings ? [
           ...lines.slice(0, 1),
@@ -23381,6 +23411,7 @@ var init_doctor = __esm(() => {
       file,
       subagentCacheTtl: "1h",
       recommend: false,
+      reapplyEffort: false,
       cloud,
       shared: scope === "project",
       dryRun: false
@@ -23450,6 +23481,7 @@ var init_setup = __esm(() => {
       subagentCacheTtl: Literals(CACHE_TTLS),
       claude: optionalKey2(ClaudeChoices),
       cloud: optionalKey2(Boolean3),
+      keepEffort: optionalKey2(Boolean3),
       t3Workflow: optionalKey2(Boolean3),
       target: optionalKey2(Literals(SETUP_TARGETS)),
       installedPackageRoot: optionalKey2(String6),
@@ -32864,12 +32896,13 @@ var browserSubject = (detail, mark) => {
   if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
     return "next";
   return "warning";
-}, summarizeResult = (result, dryRun) => {
+}, isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line), summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- ")
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
-  const linesOf = (kind) => result.lines.filter((line) => setupNotice2(line) === kind);
+  const linesOf = (kind) => result.lines.filter((line) => setupNotice2(line) === kind && !isReplacement(line));
   const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
   const failures = subjects(result.lines, "! ");
   const warnings = subjects(linesOf("warning"), "~ ");
@@ -33891,7 +33924,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
   authorize: () => true
 }), CAPABILITY_FLAGS, printed = (report) => new Verbatim(`${report.lines.join(`
 `)}
-`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join46(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join46(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -33965,13 +33998,13 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, and an Opus 5.5 effortLevel, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one)",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
@@ -34082,6 +34115,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
           undo: booleanFlag(args, "undo"),
           subagentCacheTtl,
           ...Object.keys(claude).length === 0 ? {} : { claude },
+          ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "keep-effort") ? { keepEffort: true } : {},
           ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "cloud") ? { cloud: true } : {},
           dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
           skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
@@ -34224,6 +34258,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
     "subagent-cache-ttl": _claudeOnly,
     "git-instructions": _gitInstructions,
     compaction: _compaction,
+    "keep-effort": _keepEffort,
     cloud: _cloud,
     ...flags
   } = command.flags;
@@ -34369,7 +34404,8 @@ var init_setup3 = __esm(() => {
   });
   CLAUDE_CHOICE_FLAGS = {
     "git-instructions": "string",
-    compaction: "string"
+    compaction: "string",
+    "keep-effort": "boolean"
   };
   GitFlag = Literals(GIT_ANSWERS);
   CompactionFlag = Literals(COMPACTION_ANSWERS);
@@ -34448,8 +34484,8 @@ var init_setup3 = __esm(() => {
         "non-interactive": "boolean"
       },
       notes: [
-        "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values.",
-        "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes. A value you set stays, and --undo removes these only while they still hold what setup wrote.",
+        "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
+        "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
         "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
         `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
         "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",

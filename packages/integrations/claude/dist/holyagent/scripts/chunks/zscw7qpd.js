@@ -1779,7 +1779,7 @@ var replaceJsonObject = (path, value, options, snapshot) => gen(function* () {
     return true;
   }).pipe(onError(() => ignore(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))));
 });
-var place = (node, path, depth, wanted) => {
+var place = (node, path, depth, wanted, overwrite) => {
   const key = path[depth];
   const reported = path.slice(0, depth + 1).join(".");
   const current = node[key];
@@ -1790,20 +1790,26 @@ var place = (node, path, depth, wanted) => {
         { path: reported, status: "added", value: wanted, wanted }
       ];
     }
-    const status = equals(current, wanted) ? "present" : "kept";
-    return [node, { path: reported, status, value: current, wanted }];
+    if (equals(current, wanted))
+      return [node, { path: reported, status: "present", value: current, wanted }];
+    if (overwrite)
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "replaced", value: wanted, wanted, previous: current }
+      ];
+    return [node, { path: reported, status: "kept", value: current, wanted }];
   }
   if (current !== undefined && !isJsonObject(current)) {
     return [node, { path: reported, status: "kept", value: current, wanted }];
   }
-  const [child, entry] = place(current ?? {}, path, depth + 1, wanted);
+  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite);
   return [child === current ? node : { ...node, [key]: child }, entry];
 };
 var applyDefaults = (existing, defaults) => {
   let merged = existing;
   const entries = new Map;
-  for (const { path, value } of defaults) {
-    const [next, entry] = place(merged, path, 0, value);
+  for (const { path, value, overwrite } of defaults) {
+    const [next, entry] = place(merged, path, 0, value, overwrite === true);
     merged = next;
     if (!entries.has(entry.path))
       entries.set(entry.path, entry);
@@ -3558,6 +3564,24 @@ var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
+var ROOT_EFFORTS = {
+  "claude-opus-5-5": "high",
+  "claude-fable-5-2": "high",
+  "claude-sonnet-5-5": "xhigh"
+};
+var ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
+  path: ["modelSettings", model, "effortLevel"],
+  value: effort,
+  overwrite: true
+}));
+var withoutChosenEffort = (settings, defaults) => {
+  const models = settings["modelSettings"];
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
+      return true;
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined;
+  });
+};
 var COMPACTION_DEFAULTS = [
   { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
   { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
@@ -3569,6 +3593,7 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
+  ...shared ? [] : ROOT_EFFORT_DEFAULTS,
   ...cloud ? [] : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
@@ -3595,7 +3620,7 @@ var compactionKept = fn("compactionKept")(function* (env, file) {
 });
 var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
 var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
-var describe = ({ path, status, value, wanted }) => {
+var describe = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -3603,6 +3628,8 @@ var describe = ({ path, status, value, wanted }) => {
       return `= ${path}: already ${show3(value)}`;
     case "kept":
       return `~ ${path}: kept ${show3(value)} (recommended ${show3(wanted)})`;
+    case "replaced":
+      return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
 };
 var RETIRED_WINDOW = {
@@ -3642,15 +3669,17 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
   const shared = options.shared === true;
   const answer = options.choices?.compaction;
   const compaction = shared || answer === "keep" ? answer : undefined;
-  const defaults = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+  const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
+  const defaults = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
   const { merged, entries } = applyDefaults(retirement.settings, defaults);
-  const names = new Set(entries.filter((entry) => entry.status === "added").map((entry) => entry.path));
-  const added = names.size;
+  const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
+  const added = entries.filter((entry) => entry.status === "added").length;
+  const replaced = names.size - added;
   const removed = retirement.removed ? 1 : 0;
-  if (added + removed > 0 && !options.dryRun) {
+  if (added + replaced + removed > 0 && !options.dryRun) {
     yield* readRecorded(env, file);
     yield* writeJsonObject(file, merged);
-    yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))));
+    yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
   }
   if (retirement.forget && !options.dryRun) {
     yield* removeRecorded(env, file, [RETIRED_WINDOW.path]);
@@ -3667,6 +3696,7 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
   ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
   const changes = [
     ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+    ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
     ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
   ].join(", ");
   const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
@@ -3766,7 +3796,7 @@ var undoUserSettings = fn("undoUserSettings")(function* (options) {
 });
 var missingSettingKeys = fn("missingSettingKeys")(function* (file, cloud = false, shared = false) {
   const existing = yield* readJsonObject(file);
-  return applyDefaults(existing, userSettingsDefaults("1h", {}, cloud, shared)).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+  return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
 });
 var tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined;
 var compactionOverride = fn("compactionOverride")(function* (file) {

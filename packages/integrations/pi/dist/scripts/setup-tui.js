@@ -8017,12 +8017,14 @@ var setupNotice = (line) => {
     return "next";
   return "warning";
 };
+var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
 var summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- ")
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
-  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind);
+  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
   const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
   const failures = subjects(result.lines, "! ");
   const warnings = subjects(linesOf("warning"), "~ ");
