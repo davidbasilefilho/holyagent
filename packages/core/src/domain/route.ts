@@ -122,11 +122,14 @@ const spec = (
  * The Claude Code role table. The model aliases are haiku and sonnet and the efforts medium to
  * xhigh, so the choice per role is between those: the light roles and Reviewer.audit (R-ROUTE sends
  * the read-only checks of work against requirements to the haiku routes) run on haiku and every
- * other role on sonnet, at xhigh. AA scores Sonnet 5.5 56 and Haiku 5.5 30 (both at max, the only
- * measured row), and the arena boards that carry effort rows put Sonnet xhigh above high (WebDev
- * 1772 against 1713); Haiku clears the light-work floor of 30 only at its top row, so the light
- * roles take the highest runnable effort too, at $0.0006 per task against $0.0003 at medium
- * (MyPriors). The per-role records are in docs/routing-evidence.md.
+ * other role on sonnet, at xhigh. The index at max, from each component's own publisher, is 60.12
+ * for Sonnet 5.5 and 43.68 for Haiku 5.5 (no component but FrontierCode exists below max). The
+ * effort comes from FrontierCode 2.0 per level (1 of the index's 3 components) crossed with the
+ * MyPriors cost per task: Sonnet scores 36.5 at xhigh against 22.95 at high, and the arena boards
+ * that carry effort rows put Sonnet xhigh above high (WebDev 1772 against 1713); Haiku steps up
+ * from medium to xhigh because each step (34,674 and 20,994 FrontierCode points per dollar) buys
+ * points more cheaply than Sonnet's best (4,714), at $0.000575 per task against $0.00025 at medium.
+ * The per-role records are in docs/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
