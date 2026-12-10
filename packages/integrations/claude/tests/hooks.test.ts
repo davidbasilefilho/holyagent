@@ -2425,7 +2425,9 @@ describe("the hooks as the host runs them", () => {
           await rm(again, { recursive: true, force: true })
         }
       }
-  })
+    // 110 process starts in a row (5 entries, 11 payloads, each through its own bundle and the full
+    // CLI): about 12 s alone, and more than twice that while the heavier test files share the runner.
+  }, 90_000)
 
   test("the PreToolUse rules hook exits before loading anything outside a cloud session, and answers from its own small entry in one", async () => {
     const entry = (await entries()).find((candidate) =>
