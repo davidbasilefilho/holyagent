@@ -136,8 +136,9 @@ test("the native role files project the shared catalog and preserve host setting
   }
   const profile = (name: string) => parsed.find((config) => config.name === `holyagent-${name}`)
   expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("medium")
-  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("xhigh")
-  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("xhigh")
+  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
+  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("medium")
+  expect(profile("worker-visual")?.model_reasoning_effort).toBe("xhigh")
   expect(profile("reviewer-security")?.developer_instructions).toContain("Review independently")
   expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
   expect(profile("reviewer-visual")?.developer_instructions).toContain(

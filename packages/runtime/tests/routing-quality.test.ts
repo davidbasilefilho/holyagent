@@ -7,14 +7,21 @@ import {
   ROLE_DOMAIN,
 } from "@holyagent/core/pi/domains.ts"
 import { FAST_PROFILES } from "@holyagent/core/pi/fast.ts"
+import { THINKING_RANK } from "@holyagent/core/pi/thinking.ts"
 import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
 
-import { Config, PROVIDER_ROUTES, PiProvider } from "../src/config/schema.ts"
+import { ROOT_EFFORTS } from "../../core/src/setup/settings.ts"
+import { Config, PROVIDER_ROUTES, PiProvider, type Thinking } from "../src/config/schema.ts"
 import { RoleTask, routeFor } from "../src/domain/route.ts"
-import { PROVIDERS, rootModelSettings, routeModel } from "../src/pi/provider.ts"
+import {
+  enabledProviderRoute,
+  PROVIDERS,
+  rootModelSettings,
+  routeModel,
+} from "../src/pi/provider.ts"
 import { selectConfiguredRoute } from "../src/routing/selection.ts"
-import { codexRoleFiles } from "../src/setup/codex/assets.ts"
+import { CODEX_DEFAULT_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the
 // recorded baseline (the base commit, measured with the same selection entry point on a Kimi plus
@@ -135,7 +142,21 @@ describe("increment (d): the fast profile moves specialists, never the root", ()
     expect(differing).toBe(0)
   })
 
-  test("fast changes specialist rows on every provider, and never to a model outside the table or its flash model", async () => {
+  /**
+   * A provider whose `fast` profile has nothing to move to: no flash model, and every row already
+   * at the lowest level its model takes. Kimi is the only one since no route runs above `xhigh`:
+   * every Kimi row is at `high`, the floor of both its models.
+   */
+  const hasNothingToStepDownTo = (provider: PiProvider): boolean => {
+    const { flash, levels } = FAST_PROFILES[provider]
+    return (
+      flash === undefined &&
+      Object.values(PROVIDER_ROUTES[provider]).every((row) => levels(row.model)[0] === row.thinking)
+    )
+  }
+
+  test("fast changes specialist rows on every provider with a level or a flash model to move to, and never to a model outside the table or its flash model", async () => {
+    const stuck: Array<PiProvider> = []
     for (const provider of PiProvider.literals) {
       const catalog = catalogOf([provider])
       const normal = await decode({ pi: { providers: [provider] } })
@@ -148,8 +169,12 @@ describe("increment (d): the fast profile moves specialists, never the root", ()
         expect(tableModels.has(b.model.split("/").slice(1).join("/"))).toBe(true)
         if (a.model !== b.model || a.effort !== b.effort) changed += 1
       }
-      expect(changed).toBeGreaterThan(BEFORE_FAST_SPECIALISTS_CHANGED)
+      if (hasNothingToStepDownTo(provider)) {
+        stuck.push(provider)
+        expect(changed, provider).toBe(0)
+      } else expect(changed, provider).toBeGreaterThan(BEFORE_FAST_SPECIALISTS_CHANGED)
     }
+    expect(stuck).toEqual(["kimi-coding-global"])
   })
 })
 
@@ -450,6 +475,74 @@ describe("c16: no route uses low thinking", () => {
     for (const file of codexRoleFiles())
       expect(file.content).not.toMatch(/model_reasoning_effort = "(low|minimal|off)"/)
     for (const role of roles) expect(levels).not.toContain(routeFor(role).effort)
+  })
+})
+
+describe("c17: no route runs above xhigh", () => {
+  /** The maintainer's standing ceiling: a route of any harness, provider or profile stops here. */
+  const CEILING: Thinking = "xhigh"
+  const above = (level: string) => THINKING_RANK[level as Thinking] > THINKING_RANK[CEILING]
+
+  test("no table row, profile row or screen route of any provider is above xhigh", async () => {
+    const offenders: Array<string> = []
+    for (const provider of PiProvider.literals) {
+      for (const [key, row] of Object.entries(PROVIDER_ROUTES[provider]))
+        if (above(row.thinking)) offenders.push(`${provider} ${key} ${row.thinking}`)
+      for (const profile of ["normal", "fast"] as const) {
+        for (const key of ["root", ...roles] as const) {
+          for (const screen of [false, true]) {
+            const { thinking } = enabledProviderRoute(key, provider, undefined, screen, profile)
+            if (above(thinking)) offenders.push(`${provider} ${profile} ${key} ${thinking}`)
+          }
+        }
+      }
+      const config = await decode({ pi: { providers: [provider], profile: "fast" } })
+      for (const key of ["root", ...roles] as const)
+        for (const screen of [false, true])
+          if (above(routeModel(config, key, { screen }).thinking))
+            offenders.push(`${provider} config ${key}`)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  test("no selection of any combination, role or profile is above xhigh", async () => {
+    for (const providers of COMBINATIONS.filter((combination) => combination.length <= 2)) {
+      for (const profile of ["normal", "fast"] as const) {
+        const config = await decode({ pi: { providers, profile } })
+        const catalog = catalogOf(providers)
+        for (const role of roles) {
+          const selection = select(config, providers, role, { catalog, profile })
+          expect(above(selection.effort), `${providers.join("+")} ${profile} ${role}`).toBe(false)
+          for (const fallback of selection.fallbacks) expect(above(fallback.effort)).toBe(false)
+        }
+      }
+    }
+  })
+
+  test("the native Codex role files, the Claude role specs and the Claude root efforts stop at xhigh", () => {
+    for (const file of codexRoleFiles()) {
+      const level = /model_reasoning_effort = "([a-z]+)"/.exec(file.content)?.[1]
+      expect(level, file.path).toBeDefined()
+      expect(above(level ?? "max"), file.path).toBe(false)
+    }
+    expect(above(CODEX_DEFAULT_EFFORT)).toBe(false)
+    for (const role of roles) expect(above(routeFor(role).effort), role).toBe(false)
+    for (const effort of Object.values(ROOT_EFFORTS)) expect(above(effort)).toBe(false)
+  })
+
+  test("a row that ran at max takes the highest level its model runs at: xhigh for MiniMax M4, high for GLM and Kimi", () => {
+    // BEFORE: every row below ran at max.
+    const writers = ["Worker.implementation", "Worker.integration", "Worker.debugging"] as const
+    const judges = ["Reviewer.code", "Reviewer.security"] as const
+    const level = (provider: PiProvider, key: RoleTask) => PROVIDER_ROUTES[provider][key].thinking
+    for (const key of [...writers, ...judges]) {
+      expect(level("minimax", key), `minimax ${key}`).toBe("xhigh")
+      expect(level("zai", key), `zai ${key}`).toBe("high")
+    }
+    for (const key of writers) expect(level("opencode-go", key), `go ${key}`).toBe("xhigh")
+    for (const key of judges) expect(level("opencode-go", key), `go ${key}`).toBe("high")
+    for (const key of [...writers, ...judges, "Reviewer.testing", "Reviewer.artifact"] as const)
+      expect(level("kimi-coding-global", key), `kimi ${key}`).toBe("high")
   })
 })
 

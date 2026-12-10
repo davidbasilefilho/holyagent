@@ -12,7 +12,7 @@ import {
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./25y7bt7d.js";
+} from "./0g6g4rn3.js";
 import {
   RoleTask,
   isReviewer
@@ -28,7 +28,7 @@ import {
 } from "./40xk4zkv.js";
 import {
   package_default
-} from "./e9sjzrvw.js";
+} from "./d1r95qg4.js";
 import {
   transform,
   decodeUnknownEffect,
@@ -291,17 +291,17 @@ var MINIMAX_ROUTES = {
   "Librarian.lookup": choice(MINIMAX_FLASH, "medium"),
   "Librarian.research": choice(MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice(MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice(MINIMAX_STRONG, "max"),
-  "Worker.integration": choice(MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice(MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice(MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice(MINIMAX_FLASH, "medium"),
   "Worker.validation": choice(MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice(MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice(MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice(MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice(MINIMAX_STRONG, "medium"),
-  "Reviewer.code": choice(MINIMAX_STRONG, "max"),
+  "Reviewer.code": choice(MINIMAX_STRONG, "xhigh"),
   "Reviewer.testing": choice(MINIMAX_STRONG, "high"),
   "Reviewer.audit": choice(MINIMAX_STRONG, "high"),
-  "Reviewer.security": choice(MINIMAX_STRONG, "max"),
+  "Reviewer.security": choice(MINIMAX_STRONG, "xhigh"),
   "Reviewer.artifact": choice(MINIMAX_STRONG, "high")
 };
 
@@ -318,17 +318,17 @@ var ZAI_ROUTES = {
   "Librarian.lookup": choice2(ZAI_FLASH, "high"),
   "Librarian.research": choice2(ZAI_STRONG, "high"),
   "Worker.mechanical": choice2(ZAI_FLASH, "high"),
-  "Worker.implementation": choice2(ZAI_STRONG, "max"),
-  "Worker.integration": choice2(ZAI_STRONG, "max"),
+  "Worker.implementation": choice2(ZAI_STRONG, "high"),
+  "Worker.integration": choice2(ZAI_STRONG, "high"),
   "Worker.operations": choice2(ZAI_FLASH, "high"),
   "Worker.validation": choice2(ZAI_FLASH, "high"),
-  "Worker.debugging": choice2(ZAI_STRONG, "max"),
+  "Worker.debugging": choice2(ZAI_STRONG, "high"),
   "Worker.visual": choice2(ZAI_STRONG, "high"),
   "Reviewer.visual": choice2(ZAI_STRONG, "high"),
-  "Reviewer.code": choice2(ZAI_STRONG, "max"),
+  "Reviewer.code": choice2(ZAI_STRONG, "high"),
   "Reviewer.testing": choice2(ZAI_STRONG, "high"),
   "Reviewer.audit": choice2(ZAI_STRONG, "high"),
-  "Reviewer.security": choice2(ZAI_STRONG, "max"),
+  "Reviewer.security": choice2(ZAI_STRONG, "high"),
   "Reviewer.artifact": choice2(ZAI_STRONG, "high")
 };
 
@@ -346,17 +346,17 @@ var OPENCODE_GO_ROUTES = {
   "Librarian.lookup": choice3(GO_MINIMAX_FLASH, "medium"),
   "Librarian.research": choice3(GO_MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice3(GO_MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice3(GO_MINIMAX_STRONG, "max"),
-  "Worker.integration": choice3(GO_MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice3(GO_MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice3(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice3(GO_MINIMAX_FLASH, "medium"),
   "Worker.validation": choice3(GO_MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice3(GO_MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice3(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice3(GO_MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice3(GO_GLM_STRONG, "high"),
-  "Reviewer.code": choice3(GO_GLM_STRONG, "max"),
+  "Reviewer.code": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.testing": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.audit": choice3(GO_GLM_STRONG, "high"),
-  "Reviewer.security": choice3(GO_GLM_STRONG, "max"),
+  "Reviewer.security": choice3(GO_GLM_STRONG, "high"),
   "Reviewer.artifact": choice3(GO_GLM_STRONG, "high")
 };
 
@@ -1095,18 +1095,18 @@ var KIMI_ROUTES = {
   "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
   "Librarian.research": kimi(KIMI_ROOT, "high"),
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
-  "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
   "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
   "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
   "Worker.visual": kimi(KIMI_ROOT, "high"),
   "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-  "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-  "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+  "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.artifact": kimi(KIMI_ROOT, "high")
 };
 var PROVIDER_ROUTES = {
   "kimi-coding-global": KIMI_ROUTES,

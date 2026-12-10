@@ -71,7 +71,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./swgpy8br.js";
+} from "./cyzn1wcd.js";
 import {
   StateIo,
   CorruptRecord,
@@ -89,7 +89,7 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./25y7bt7d.js";
+} from "./0g6g4rn3.js";
 import {
   RoleTask,
   Model,
@@ -180,13 +180,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./mt734bm3.js";
+} from "./ff6zfqp6.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./fqmzxryc.js";
+} from "./ddnjm2f2.js";
 import {
   decode
 } from "./1cd0ab2j.js";
@@ -196,7 +196,7 @@ import {
 } from "./40xk4zkv.js";
 import {
   package_default
-} from "./e9sjzrvw.js";
+} from "./d1r95qg4.js";
 import {
   is,
   decodeUnknownEffect,
@@ -7109,6 +7109,15 @@ var installCtx7Anonymously = fn("installCtx7Anonymously")(function* (env, bunCon
   yield* tryPromise(() => createManagedPrefix(prefix)).pipe(mapError(() => fail5("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
   return yield* install.pipe(onError(() => tryPromise(() => rm12(prefix, { recursive: true, force: true })).pipe(ignore)));
 });
+var refusalReason = (diagnostic) => {
+  if (/\bquota\b/i.test(diagnostic))
+    return "the public usage quota was exceeded";
+  if (/\b429\b|rate limit/i.test(diagnostic))
+    return "the public rate limit was reached";
+  if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
+    return "anonymous access was refused by the public service";
+  return "the launcher or public endpoint did not respond successfully";
+};
 var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, cwd) {
   const shell = yield* Shell;
   const transport = yield* serviceOption(Context7ProbeTransport);
@@ -7149,8 +7158,7 @@ var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, 
       const diagnostic = result.stderr;
       if (diagnostic === "ctx7 operation timed out")
         return fail3(fail5(`anonymous ctx7 ${label} timed out`));
-      const reason = /\b429\b|rate limit/i.test(diagnostic) ? "the public rate limit was reached" : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic) ? "anonymous access was refused by the public service" : "the launcher or public endpoint did not respond successfully";
-      return fail3(fail5(`anonymous ctx7 ${label} failed: ${reason}`));
+      return fail3(fail5(`anonymous ctx7 ${label} failed: ${refusalReason(diagnostic)}`));
     }));
     const version = (yield* invoke("version check", ["--version"])).trim();
     if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*$/.test(version))

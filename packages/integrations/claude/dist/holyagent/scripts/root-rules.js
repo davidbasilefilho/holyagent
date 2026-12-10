@@ -6755,7 +6755,7 @@ var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import { appendFileSync, existsSync as existsSync2, mkdirSync as mkdirSync2, statSync, writeFileSync as writeFileSync2 } from "fs";
 import { join as join4 } from "path";
-var version = "0.4.5";
+var version = "0.4.6";
 
 import { homedir } from "os";
 import { isAbsolute, join, resolve as resolve3 } from "path";

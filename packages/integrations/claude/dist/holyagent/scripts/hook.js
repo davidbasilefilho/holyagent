@@ -11023,21 +11023,21 @@ var init_routes = __esm(() => {
     root: choice(SOL, "xhigh"),
     "Explorer.map": choice(SOL, "medium"),
     "Explorer.lookup": choice(SOL, "medium"),
-    "Explorer.trace": choice(SOL, "xhigh"),
+    "Explorer.trace": choice(SOL, "medium"),
     "Librarian.lookup": choice(SOL, "medium"),
     "Librarian.research": choice(TERRA, "xhigh"),
     "Worker.mechanical": choice(SOL, "medium"),
-    "Worker.implementation": choice(SOL, "xhigh"),
-    "Worker.integration": choice(SOL, "xhigh"),
+    "Worker.implementation": choice(SOL, "medium"),
+    "Worker.integration": choice(SOL, "medium"),
     "Worker.operations": choice(SOL, "medium"),
     "Worker.validation": choice(SOL, "medium"),
-    "Worker.debugging": choice(SOL, "xhigh"),
+    "Worker.debugging": choice(SOL, "medium"),
     "Worker.visual": choice(SOL, "xhigh"),
     "Reviewer.visual": choice(SOL, "xhigh"),
-    "Reviewer.code": choice(SOL, "xhigh"),
-    "Reviewer.testing": choice(SOL, "xhigh"),
-    "Reviewer.audit": choice(SOL, "xhigh"),
-    "Reviewer.security": choice(SOL, "xhigh"),
+    "Reviewer.code": choice(SOL, "medium"),
+    "Reviewer.testing": choice(SOL, "medium"),
+    "Reviewer.audit": choice(SOL, "medium"),
+    "Reviewer.security": choice(SOL, "medium"),
     "Reviewer.artifact": choice(TERRA, "xhigh")
   };
 });
@@ -11179,17 +11179,17 @@ var init_routes2 = __esm(() => {
     "Librarian.lookup": choice2(MINIMAX_FLASH, "medium"),
     "Librarian.research": choice2(MINIMAX_STRONG, "high"),
     "Worker.mechanical": choice2(MINIMAX_FLASH, "medium"),
-    "Worker.implementation": choice2(MINIMAX_STRONG, "max"),
-    "Worker.integration": choice2(MINIMAX_STRONG, "max"),
+    "Worker.implementation": choice2(MINIMAX_STRONG, "xhigh"),
+    "Worker.integration": choice2(MINIMAX_STRONG, "xhigh"),
     "Worker.operations": choice2(MINIMAX_FLASH, "medium"),
     "Worker.validation": choice2(MINIMAX_FLASH, "medium"),
-    "Worker.debugging": choice2(MINIMAX_STRONG, "max"),
+    "Worker.debugging": choice2(MINIMAX_STRONG, "xhigh"),
     "Worker.visual": choice2(MINIMAX_STRONG, "medium"),
     "Reviewer.visual": choice2(MINIMAX_STRONG, "medium"),
-    "Reviewer.code": choice2(MINIMAX_STRONG, "max"),
+    "Reviewer.code": choice2(MINIMAX_STRONG, "xhigh"),
     "Reviewer.testing": choice2(MINIMAX_STRONG, "high"),
     "Reviewer.audit": choice2(MINIMAX_STRONG, "high"),
-    "Reviewer.security": choice2(MINIMAX_STRONG, "max"),
+    "Reviewer.security": choice2(MINIMAX_STRONG, "xhigh"),
     "Reviewer.artifact": choice2(MINIMAX_STRONG, "high")
   };
 });
@@ -11205,17 +11205,17 @@ var init_routes3 = __esm(() => {
     "Librarian.lookup": choice3(ZAI_FLASH, "high"),
     "Librarian.research": choice3(ZAI_STRONG, "high"),
     "Worker.mechanical": choice3(ZAI_FLASH, "high"),
-    "Worker.implementation": choice3(ZAI_STRONG, "max"),
-    "Worker.integration": choice3(ZAI_STRONG, "max"),
+    "Worker.implementation": choice3(ZAI_STRONG, "high"),
+    "Worker.integration": choice3(ZAI_STRONG, "high"),
     "Worker.operations": choice3(ZAI_FLASH, "high"),
     "Worker.validation": choice3(ZAI_FLASH, "high"),
-    "Worker.debugging": choice3(ZAI_STRONG, "max"),
+    "Worker.debugging": choice3(ZAI_STRONG, "high"),
     "Worker.visual": choice3(ZAI_STRONG, "high"),
     "Reviewer.visual": choice3(ZAI_STRONG, "high"),
-    "Reviewer.code": choice3(ZAI_STRONG, "max"),
+    "Reviewer.code": choice3(ZAI_STRONG, "high"),
     "Reviewer.testing": choice3(ZAI_STRONG, "high"),
     "Reviewer.audit": choice3(ZAI_STRONG, "high"),
-    "Reviewer.security": choice3(ZAI_STRONG, "max"),
+    "Reviewer.security": choice3(ZAI_STRONG, "high"),
     "Reviewer.artifact": choice3(ZAI_STRONG, "high")
   };
 });
@@ -11232,17 +11232,17 @@ var init_routes4 = __esm(() => {
     "Librarian.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
     "Librarian.research": choice4(GO_MINIMAX_STRONG, "high"),
     "Worker.mechanical": choice4(GO_MINIMAX_FLASH, "medium"),
-    "Worker.implementation": choice4(GO_MINIMAX_STRONG, "max"),
-    "Worker.integration": choice4(GO_MINIMAX_STRONG, "max"),
+    "Worker.implementation": choice4(GO_MINIMAX_STRONG, "xhigh"),
+    "Worker.integration": choice4(GO_MINIMAX_STRONG, "xhigh"),
     "Worker.operations": choice4(GO_MINIMAX_FLASH, "medium"),
     "Worker.validation": choice4(GO_MINIMAX_FLASH, "medium"),
-    "Worker.debugging": choice4(GO_MINIMAX_STRONG, "max"),
+    "Worker.debugging": choice4(GO_MINIMAX_STRONG, "xhigh"),
     "Worker.visual": choice4(GO_MINIMAX_STRONG, "medium"),
     "Reviewer.visual": choice4(GO_GLM_STRONG, "high"),
-    "Reviewer.code": choice4(GO_GLM_STRONG, "max"),
+    "Reviewer.code": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.testing": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.audit": choice4(GO_GLM_STRONG, "high"),
-    "Reviewer.security": choice4(GO_GLM_STRONG, "max"),
+    "Reviewer.security": choice4(GO_GLM_STRONG, "high"),
     "Reviewer.artifact": choice4(GO_GLM_STRONG, "high")
   };
 });
@@ -12022,18 +12022,18 @@ var init_schema = __esm(() => {
     "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
     "Librarian.research": kimi(KIMI_ROOT, "high"),
     "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
-    "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+    "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
+    "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
     "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
     "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+    "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
     "Worker.visual": kimi(KIMI_ROOT, "high"),
     "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-    "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
-    "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+    "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
+    "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
     "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-    "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+    "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
+    "Reviewer.artifact": kimi(KIMI_ROOT, "high")
   };
   PROVIDER_ROUTES = {
     "kimi-coding-global": KIMI_ROUTES,
@@ -12426,7 +12426,7 @@ var init_errors3 = __esm(() => {
   };
 });
 
-var version = "0.4.5", package_default;
+var version = "0.4.6", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -25731,6 +25731,15 @@ var installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunCo
   yield* tryPromise2(() => createManagedPrefix(prefix)).pipe(mapError2(() => fail10("could not create a fresh user-owned ctx7 install directory; check the setup destination")));
   return yield* install.pipe(onError2(() => tryPromise2(() => rm15(prefix, { recursive: true, force: true })).pipe(ignore2)));
 });
+var refusalReason = (diagnostic) => {
+  if (/\bquota\b/i.test(diagnostic))
+    return "the public usage quota was exceeded";
+  if (/\b429\b|rate limit/i.test(diagnostic))
+    return "the public rate limit was reached";
+  if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
+    return "anonymous access was refused by the public service";
+  return "the launcher or public endpoint did not respond successfully";
+};
 var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable, cwd) {
   const shell = yield* Shell;
   const transport = yield* serviceOption2(Context7ProbeTransport);
@@ -25771,8 +25780,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
       const diagnostic = result.stderr;
       if (diagnostic === "ctx7 operation timed out")
         return fail5(fail10(`anonymous ctx7 ${label} timed out`));
-      const reason = /\b429\b|rate limit/i.test(diagnostic) ? "the public rate limit was reached" : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic) ? "anonymous access was refused by the public service" : "the launcher or public endpoint did not respond successfully";
-      return fail5(fail10(`anonymous ctx7 ${label} failed: ${reason}`));
+      return fail5(fail10(`anonymous ctx7 ${label} failed: ${refusalReason(diagnostic)}`));
     }));
     const version = (yield* invoke("version check", ["--version"])).trim();
     if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*$/.test(version))
