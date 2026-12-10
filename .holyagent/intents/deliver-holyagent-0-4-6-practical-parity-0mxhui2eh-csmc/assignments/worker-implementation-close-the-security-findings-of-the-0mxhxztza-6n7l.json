@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-security-findings-of-the",
   "objective": "Close the security findings of the reconcile workflow on ci/auto-reconcile so a forged reconcile branch cannot change dev's content.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Worktree /home/user/holyagent-ci-auto-reconcile (branch ci/auto-reconcile, dev already merged in): scripts/reconcile-*.ts and their tests, .github/workflows/reconcile.yml only if needed, docs/development.md. Work only in that worktree."
   ],
@@ -52,9 +52,44 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a6de5b2233bc40706",
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-10T19:20:52.468Z"
+    "startedAt": "2026-12-10T19:20:52.468Z",
+    "finishedAt": "2026-12-10T19:28:47.759Z"
+  },
+  "result": "result: F1, F2 and F5 are fixed and `mise run verify` passes. A forged reconcile branch can no longer change dev's tree. The work is uncommitted, with no git writes by me.\n\nchanged (all under /home/user/holyagent-ci-auto-reconcile): scripts/reconcile-branches.ts, scripts/reconcile-branches.test.ts, scripts/reconcile-git.ts, docs/development.md\n\nevidence:\n- A reconcile branch whose merge into dev would change dev's tree is refused before any merge, also when dev moves after verification: requireNeutral runs in verifyOwnBranch and again right before ctx.api.merge on a freshly fetched dev. Tests \"refuses a reconcile branch made only of content-free merges that still reverts dev\" and \"refuses to merge when dev changed under a verified branch while the checks ran\" assert no merges and dev unchanged. Observed by running: exit 0.\n- A regression test with the M1/M2 revert shape fails without the fix and passes with it: without the fix 34 pass, 5 fail; with the fix 47 pass, 0 fail.\n- git child processes no longer receive RECONCILE_TOKEN; holyagent/state is never updated; the conflict comment is length-capped: three tests (\"a Git child never sees RECONCILE_TOKEN\", \"never updates the HolyAgent state branch\", \"caps the conflict comment\") failed before and pass after.\n- mise run verify passes: exit 0 (fmt:check, tsrs check, lint, 5382 pass / 0 fail) in /home/user/holyagent-ci-auto-reconcile.\n- diff-file: /tmp/claude-0/s/668644498738/scratchpad/reconcile-fixes.diff\n- verify-log: /tmp/claude-0/s/668644498738/scratchpad/verify.log\n\nnotes: GitHub's merge API pins the head sha, not dev's, so a window of seconds remains between the re-check and the merge. A ruleset restricting reconcile/** to the token identity would also prevent a hostile branch from failing the run (availability only). The \"dev changed\" test force-pushes dev inside the bare fixture remote.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Fix read in diff; red-before-green for all five new tests; verify passed; a security re-review of the repair follows",
+    "criteria": [
+      {
+        "criterion": "A reconcile branch whose merge into dev would change dev's tree is refused before any merge, also when dev moves after verification",
+        "support": "requireNeutral runs in verifyOwnBranch and again right before ctx.api.merge on a freshly fetched dev. Tests \"refuses a reconcile branch made only of content-free merges that still reverts dev\" and \"refuses to merge when dev changed under a verified branch while the checks ran\" assert no merges and dev unchanged. Observed by running: exit 0."
+      },
+      {
+        "criterion": "A regression test with the M1/M2 revert shape fails without the fix and passes with it",
+        "support": "without the fix 34 pass, 5 fail; with the fix 47 pass, 0 fail."
+      },
+      {
+        "criterion": "git child processes no longer receive RECONCILE_TOKEN; holyagent/state is never updated; the conflict comment is length-capped",
+        "support": "three tests (\"a Git child never sees RECONCILE_TOKEN\", \"never updates the HolyAgent state branch\", \"caps the conflict comment\") failed before and pass after."
+      },
+      {
+        "criterion": "mise run verify passes",
+        "support": "exit 0 (fmt:check, tsrs check, lint, 5382 pass / 0 fail) in /home/user/holyagent-ci-auto-reconcile."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/reconcile-fixes.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/verify.log"
+      }
+    ]
   },
   "createdAt": "2026-12-10T19:20:51.334Z"
 }
