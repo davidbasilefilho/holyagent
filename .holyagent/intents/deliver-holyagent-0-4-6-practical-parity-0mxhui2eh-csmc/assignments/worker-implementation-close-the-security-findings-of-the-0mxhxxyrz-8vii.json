@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-security-findings-of-the",
   "objective": "Close the security findings of the reconcile workflow on ci/auto-reconcile so a forged reconcile branch cannot change dev's content.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-ci-auto-reconcile (branch ci/auto-reconcile, dev already merged in): scripts/reconcile-*.ts and their tests, .github/workflows/reconcile.yml only if needed, docs/development.md. Work only in that worktree."
   ],
@@ -47,5 +47,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T19:20:02.861Z"
+  },
   "createdAt": "2026-12-10T19:19:24.240Z"
 }
