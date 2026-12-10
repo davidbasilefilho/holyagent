@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-pi-gaps-against-claude-code-in",
   "objective": "Close the Pi gaps against Claude Code in the Intent/Assignment process: automatic agent-launch recording and the Intent requirements after resume or compaction.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-feat-pi-parity (branch feat/pi-parity, from dev, which now includes the native-root grant of #270). Make no git writes (no stash, checkout, reset, add, commit); the root commits.",
     "H4 agent-launch record: Claude Code records a dispatched specialist automatically (runtime/src/cli/hook.ts, the PostToolUse agent-launch hook: when the launch prompt's first line is the dispatched-Assignment marker it runs assignment record with the agent id and says so; on failure it hands the step back to the root). Pi has no recorder: the Pi root text (instructions/<family>/root/dispatch.md, e.g. kimi-k3.1 line 8) asks the root to record by hand, and docs/pi/claude-parity.md:137 claims the launcher records it. Add the same behavior to the Pi extension (a tool_result handler on the pi-subagents launch tool, or the launcher glue the doc describes), reusing the runtime's marker test and record logic rather than a second copy, so a launched Assignment is recorded with its agent id without the root doing it. Then update the Pi families' root text through the requirements tree (load the 'requirements' skill) so it says the launcher records it, as the Claude text says a hook does.",
@@ -77,5 +77,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-10T21:09:01.606Z"
+  },
   "createdAt": "2026-12-10T20:48:19.517Z"
 }
