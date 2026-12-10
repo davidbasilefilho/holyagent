@@ -305,7 +305,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             result.action === "workflow"
               ? present({
                   action: "subagent",
-                  when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
+                  when: `only if ${wordsFor(host).workflowsUnavailable}`,
                   assignments: result.fallback.assignmentIds,
                   parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
                   afterwards: result.fallback.afterwards,

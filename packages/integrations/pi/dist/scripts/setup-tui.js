@@ -6927,7 +6927,7 @@ var RoleTask = Literals([
 var Model = Literals(["haiku", "sonnet"]);
 var Effort = Literals(["medium", "high", "xhigh"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
+  host: Literals(["pi", "claude", "codex"]),
   provider: String5,
   model: String5,
   effort: String5,
@@ -7974,11 +7974,13 @@ var RoutingSettings = Struct({
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
 var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);

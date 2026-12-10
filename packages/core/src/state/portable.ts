@@ -9,13 +9,8 @@ export const definedEnv = (
     ),
   )
 
-/** Matches known runtime-owned identities without matching similar human names. */
-export const looksLikeAgent = ({
-  name,
-  email,
-}: {
-  readonly name: string
-  readonly email: string
-}): boolean =>
-  email.trim().toLowerCase() === "noreply@anthropic.com" ||
-  ["claude", "claude code"].includes(name.replace(/\s+/g, " ").trim().toLowerCase())
+/**
+ * Matches known runtime-owned identities without matching similar human names; the one check of the
+ * commit commands, shared so the state commits and the user's commits refuse the same agents.
+ */
+export { looksLikeAgent } from "../vcs/identity.ts"

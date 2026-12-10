@@ -16,7 +16,7 @@ The same command exists on both CLIs:
 | `settings unset <key> [--project]`               | Remove a key from that file, so the next layer or the default applies again                                        |
 | `settings help`                                  | Usage, the precedence rules and every group and key                                                                |
 
-`list` and `get` take `--integration claude\|pi`; without it they use the integration the command runs under (`HOLYAGENT_HOST`, which the Claude plugin and the Pi extension set) and, with none, show the shared values and list each integration's override.
+`list` and `get` take `--integration claude\|pi\|codex`; without it they use the integration the command runs under (`HOLYAGENT_HOST`, which the Claude plugin and the Pi extension set, and `setup codex` sets for the commands Codex runs) and, with none, show the shared values and list each integration's override.
 
 ## Keys and groups
 
@@ -27,6 +27,7 @@ A key is a dotted path into the config. The command derives the list, each key's
 | `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (default `false`, opt-in) and `telemetry.machineName` (unset), shared by every integration |
 | `claude`    | `claude.telemetry.enable` and `claude.telemetry.autosync`: Claude Code's overrides of the shared keys                                                |
 | `pi`        | `pi.enable`, `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides        |
+| `codex`     | `codex.telemetry.enable` and `codex.telemetry.autosync`: Codex's overrides of the shared keys                                                        |
 | `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                 |
 | `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                       |
 
