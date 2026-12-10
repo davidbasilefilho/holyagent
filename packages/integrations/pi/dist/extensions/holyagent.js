@@ -18846,9 +18846,6 @@ var save = (env, files) => {
 var readRecorded = fn2("readRecorded")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.keys ?? [];
 });
-var readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
-  return (yield* load(env))[keyOf(file)]?.gitInstructions;
-});
 var readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.compaction;
 });
@@ -18947,12 +18944,6 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
 ];
-var gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
-  return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
-});
-var gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
-  return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
-});
 var compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
   return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
 });
@@ -18964,7 +18955,6 @@ var compactionKept = fn2("compactionKept")(function* (env, file) {
   return (yield* readCompactionAnswer(env, file)) === "keep";
 });
 var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
-var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe3 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
@@ -19035,7 +19025,7 @@ var mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     yield* recordCompactionAnswer(env, file, compaction);
   const git = choice === "keep" ? [
     options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
-  ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  ] : [];
   const compactionLines = compaction === "keep" ? [
     shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
   ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
@@ -21500,15 +21490,11 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
-var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map4((open) => open ? [
-  gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
-] : []), orElseSucceed2(() => []));
 var checks = (env, file, scope) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-  checkSettings(file, scope, inCloudSession(env)),
-  checkGitRecommendation(env, file, scope)
-]).pipe(map4(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
+  checkSettings(file, scope, inCloudSession(env))
+]);
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();

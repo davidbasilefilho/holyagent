@@ -1665,9 +1665,6 @@ var save = (env, files) => {
 var readRecorded = fn("readRecorded")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.keys ?? [];
 });
-var readGitAnswer = fn("readGitAnswer")(function* (env, file) {
-  return (yield* load(env))[keyOf(file)]?.gitInstructions;
-});
 var readCompactionAnswer = fn("readCompactionAnswer")(function* (env, file) {
   return (yield* load(env))[keyOf(file)]?.compaction;
 });
@@ -1766,12 +1763,6 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
 ];
-var gitInstructionsPending = fn("gitInstructionsPending")(function* (env, file) {
-  return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
-});
-var gitRecommendationOpen = fn("gitRecommendationOpen")(function* (env, file, existing) {
-  return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
-});
 var compactionQuestionOpen = fn("compactionQuestionOpen")(function* (env, file, existing) {
   return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
 });
@@ -1783,7 +1774,6 @@ var compactionKept = fn("compactionKept")(function* (env, file) {
   return (yield* readCompactionAnswer(env, file)) === "keep";
 });
 var compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`);
-var gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`);
 var describe = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
@@ -1854,7 +1844,7 @@ var mergeUserSettings = fn("mergeUserSettings")(function* (options) {
     yield* recordCompactionAnswer(env, file, compaction);
   const git = choice === "keep" ? [
     options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
-  ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+  ] : [];
   const compactionLines = compaction === "keep" ? [
     shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
   ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
@@ -1982,4 +1972,4 @@ var compactionOverride = fn("compactionOverride")(function* (file) {
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
 });
 
-export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, gitInstructionsPending, gitNote, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
+export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };

@@ -55,7 +55,11 @@ const insideRepo = () =>
       line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
   })
 
-/** The git recommendation answered with apply, so the runs below write every key setup can write. */
+/**
+ * The answer apply, so the runs below write every key setup can write, `includeGitInstructions`
+ * included. Without it, the default, Claude Code's git instructions stay in force and setup writes
+ * and reports nothing for them.
+ */
 const APPLY_GIT = { gitInstructions: "apply" } as const
 
 type Extra = {
@@ -212,26 +216,42 @@ describe("holyagent setup --scope", () => {
     expect(await exists(projectFile())).toBe(false)
   })
 
-  test("project writes no includeGitInstructions until the question is answered, and says so with a note", async () => {
-    const report = await runSetup("project", { claude: {} })
-    expect(report.ok).toBe(true)
-    expect(
-      report.lines.filter((line) => line.startsWith("~ includeGitInstructions:")),
-    ).toHaveLength(1)
-    const written = await readJson(projectFile())
-    expect(written).not.toHaveProperty("includeGitInstructions")
-    expect(written).not.toHaveProperty("permissions")
-    expect(written).not.toHaveProperty("modelSettings")
+  test("without the answer apply, no scope writes or mentions includeGitInstructions", async () => {
+    for (const scope of ["user", "project", "local"] as const) {
+      const report = await runSetup(scope, { claude: {} })
+      expect(report.ok, scope).toBe(true)
+      expect(
+        report.lines.filter((line) => /includeGitInstructions|not answered/.test(line)),
+        scope,
+      ).toEqual([])
+      const written = await readJson(fileOf(scope))
+      expect(written, scope).not.toHaveProperty("includeGitInstructions")
+      expect(written, scope).not.toHaveProperty("permissions")
+      // A second run has nothing to say about it either.
+      const again = await runSetup(scope, { claude: {} })
+      expect(
+        again.lines.some((line) => line.includes("includeGitInstructions")),
+        scope,
+      ).toBe(false)
+    }
   })
 
-  test("an answer belongs to the settings file it was given for", async () => {
+  test("a keep answer writes nothing to the settings file and stays in the record for that file only", async () => {
     await runSetup("project", { claude: { gitInstructions: "keep" } })
-    const project = await runSetup("project", { claude: {} })
-    expect(project.lines.some((line) => line.includes("includeGitInstructions"))).toBe(false)
-    const user = await runSetup("user", { claude: {} })
-    expect(user.lines.filter((line) => line.startsWith("~ includeGitInstructions:"))).toHaveLength(
-      1,
-    )
+    expect(await readJson(projectFile())).not.toHaveProperty("includeGitInstructions")
+    const record = (await readJson(recordFile())) as {
+      files: { [file: string]: { gitInstructions?: string } }
+    }
+    expect(record.files[resolve(projectFile())]?.gitInstructions).toBe("keep")
+    expect(Object.keys(record.files)).toEqual([resolve(projectFile())])
+  })
+
+  test("a record that holds a git answer from an earlier version still decodes", async () => {
+    await runSetup("project", { claude: { gitInstructions: "apply" } })
+    const report = await runSetup("project", { claude: {} })
+    expect(report.ok).toBe(true)
+    expect(report.lines.some((line) => line.startsWith("!"))).toBe(false)
+    expect(await readJson(projectFile())).toMatchObject({ includeGitInstructions: false })
   })
 
   test("project and local never overwrite a value already set", async () => {
@@ -377,18 +397,17 @@ describe("holyagent setup --undo", () => {
     expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 12")
   })
 
-  test("clears a recorded git answer with the rest of the record, so the question is open again", async () => {
+  test("clears a recorded git answer with the rest of the record", async () => {
     await runSetup("project", { claude: { gitInstructions: "keep" } })
-    expect(
-      (await runSetup("project", { claude: {} })).lines.some((line) =>
-        line.includes("includeGitInstructions"),
-      ),
-    ).toBe(false)
+    const recorded = async () =>
+      ((await readJson(recordFile())) as { files: { [file: string]: unknown } }).files[
+        resolve(projectFile())
+      ]
+    expect(await recorded()).toMatchObject({ gitInstructions: "keep" })
     await runSetup("project", { undo: true })
+    expect(await recorded()).toBeUndefined()
     const after = await runSetup("project", { claude: {} })
-    expect(after.lines.filter((line) => line.startsWith("~ includeGitInstructions:"))).toHaveLength(
-      1,
-    )
+    expect(after.lines.some((line) => line.includes("includeGitInstructions"))).toBe(false)
   })
 
   test("a record that does not decode fails the step and changes nothing", async () => {

@@ -12614,7 +12614,7 @@ var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, RecordFile, recordPath = (env)
     ]))
   };
   return writeJsonObject(recordPath(env), body, { mode: 384 });
-}, readRecorded, readGitAnswer, readCompactionAnswer, recordGitAnswer, recordCompactionAnswer, addRecorded, clearRecorded, removeRecorded;
+}, readRecorded, readCompactionAnswer, recordGitAnswer, recordCompactionAnswer, addRecorded, clearRecorded, removeRecorded;
 var init_record = __esm(() => {
   init_dist();
   init_environment2();
@@ -12635,9 +12635,6 @@ var init_record = __esm(() => {
   });
   readRecorded = fn2("readRecorded")(function* (env, file) {
     return (yield* load(env))[keyOf(file)]?.keys ?? [];
-  });
-  readGitAnswer = fn2("readGitAnswer")(function* (env, file) {
-    return (yield* load(env))[keyOf(file)]?.gitInstructions;
   });
   readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
     return (yield* load(env))[keyOf(file)]?.compaction;
@@ -12712,7 +12709,7 @@ var MARKETPLACE, PLUGIN_ID, CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, COMPACT_
     },
     { path: ["enabledPlugins", PLUGIN_ID], value: true }
   ]
-], gitInstructionsPending, gitRecommendationOpen, compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), gitNote = (answerWith) => hint(`includeGitInstructions: recommended false, not answered yet (HolyAgent's root carries its own git rules, and Claude Code's add co-author lines and a second set); ${answerWith}`), describe3 = ({ path, status, value, wanted, previous }) => {
+], compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), describe3 = ({ path, status, value, wanted, previous }) => {
   switch (status) {
     case "added":
       return `+ ${path}: added ${show3(value)}`;
@@ -12801,12 +12798,6 @@ var init_settings2 = __esm(() => {
     { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
     { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
   ];
-  gitInstructionsPending = fn2("gitInstructionsPending")(function* (env, file) {
-    return yield* gitRecommendationOpen(env, file, yield* readJsonObject(file));
-  });
-  gitRecommendationOpen = fn2("gitRecommendationOpen")(function* (env, file, existing) {
-    return existing["includeGitInstructions"] === undefined && (yield* readGitAnswer(env, file)) === undefined;
-  });
   compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
     return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
   });
@@ -12875,7 +12866,7 @@ var init_settings2 = __esm(() => {
       yield* recordCompactionAnswer(env, file, compaction);
     const git = choice === "keep" ? [
       options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
-    ] : choice === undefined && options.recommend !== false && (yield* gitRecommendationOpen(env, file, read)) ? [gitNote("answer with --git-instructions apply|keep")] : [];
+    ] : [];
     const compactionLines = compaction === "keep" ? [
       shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
     ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
@@ -26487,15 +26478,11 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail9("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail9("settings", error.message))));
-var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map5((open) => open ? [
-  gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
-] : []), orElseSucceed2(() => []));
 var checks = (env, file, scope) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-  checkSettings(file, scope, inCloudSession(env)),
-  checkGitRecommendation(env, file, scope)
-]).pipe(map5(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
+  checkSettings(file, scope, inCloudSession(env))
+]);
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -28036,23 +28023,17 @@ var setupNotice = (env, cwd) => {
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
     const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
-    return {
-      keys: (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key)),
-      git: cloud ? false : yield* gitInstructionsPending(env, file).pipe(orElseSucceed2(() => false))
-    };
+    return (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
   });
   const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
     return;
   }));
   const missing = gen2(function* () {
     const user = yield* gaps(userFiles(env).settings);
-    if (cwd === undefined || user.keys.length === 0 && !user.git)
+    if (cwd === undefined || user.length === 0)
       return user;
     const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
-    return {
-      keys: user.keys.filter((key) => others.every((found) => found === undefined || found.keys.includes(key))),
-      git: user.git && others.every((found) => found === undefined || found.git)
-    };
+    return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
   });
   const kept = gen2(function* () {
     const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
@@ -28065,12 +28046,11 @@ var setupNotice = (env, cwd) => {
   const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
     return;
   })));
-  const gapsFound = missing.pipe(orElseSucceed2(() => ({ keys: [], git: false })));
-  return all2([gapsFound, override]).pipe(map5(([{ keys, git }, overridden]) => {
+  const gapsFound = missing.pipe(orElseSucceed2(() => []));
+  return all2([gapsFound, override]).pipe(map5(([keys, overridden]) => {
     const lacks = [
       ...isNone2(ctx7) ? ["ctx7"] : [],
-      ...keys.length === 0 ? [] : ["user settings keys"],
-      ...git ? ["an answer on includeGitInstructions"] : []
+      ...keys.length === 0 ? [] : ["user settings keys"]
     ];
     const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     if (lacks.length === 0)
@@ -29188,7 +29168,7 @@ Own the user relationship, material decisions, acceptance, version control and c
 - Never force-push or push to the base, default or a protected branch without the user's approval. The base is the branch the conventions or the user name as the work's target, else the default branch. Creating and pushing a convention-named base absent remotely is not such a push; pushing commits to an existing base is.
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before the first commit, check \`git branch --show-current\`; on an assigned branch, first create the conventional branch in a worktree, then commit and push only there. Name it by the repository's convention, no platform or random name, else \`exp/<experiment>/<type>/<change>\`, or \`release/<version>/<type>/<change>\` with tags. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; it is never a default, so park the push when the user is away.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
-- Claude Code: commit with \`holyagent-cli vcs commit\`; use Git and \`gh\` for the rest.
+- Claude Code: commit with \`holyagent-cli vcs commit\`, open PRs with \`vcs pr\`; Git and \`gh\` do the rest.
 - Merging, publishing, deploying, credentials, security settings, third-party messages and destructive steps need user approval; a branch name or stack grants none.
 - These rules are HolyAgent's, never the repository's. Cite its AGENTS.md, CLAUDE.md or CONTRIBUTING only for a sentence you read in it this session, quoted.
 `;
@@ -36609,7 +36589,7 @@ var REMINDER_GAP_MS = 30000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core) => gen2(function* () {
       const notices = [yield* setupNotice(call.env, call.cwd), yield* cloudCheckoutNotice(call)];
