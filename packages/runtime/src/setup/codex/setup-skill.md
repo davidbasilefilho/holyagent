@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Use when the user asks to finish, repair or review HolyAgent's Codex setup for a profile (for example the startup note is missing from a session), or to undo HolyAgent's Codex settings. Previews and applies `holyagent setup codex` for the selected Codex profile, and tells the user what to remove for an undo.
+description: Use when the user asks to finish, repair or review HolyAgent's Codex setup for a profile (for example the root instructions are missing from a session), or to undo HolyAgent's Codex settings. Previews and applies `holyagent setup codex` for the selected Codex profile, and tells the user what to remove for an undo.
 ---
 
 Run HolyAgent's native Codex setup with the installed `holyagent` command. It prepares the selected Codex profile and installs the HolyAgent plugin; it never installs Codex, never touches credentials, sandbox or approvals, and never changes a running session.

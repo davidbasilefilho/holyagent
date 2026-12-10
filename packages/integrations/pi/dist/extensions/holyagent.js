@@ -33864,11 +33864,13 @@ var TEXTS = {
     "../shared/history-rules.md": history_rules_default
   }
 };
-var piRootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"))).trim();
-var promptOf = (family) => PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)).reduce((text, section, at) => at === 0 ? section : `${text}${PI_ROOT_SECTIONS[at] === "../shared/history-rules.md" ? `
+var rootSection = (family, file, access) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", access)).trim();
+var piRootSection = (family, file) => rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"));
+var joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
 `}${section}`, "");
+var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)));
 var PI_ROOT_PROMPTS = {
   "kimi-k3.1": promptOf("kimi-k3.1"),
   "gpt-6": promptOf("gpt-6"),

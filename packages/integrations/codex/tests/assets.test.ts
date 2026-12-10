@@ -19,15 +19,25 @@ import {
   SPECIALIST_SKILL_TIMING,
   standaloneSkillFiles,
 } from "../../../runtime/src/instructions/skills.ts"
+import { PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
+import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
+import { agentFiles } from "../../pi/src/agents.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
+  CODEX_PROJECT_DOC_BYTES,
+  CODEX_ROOT_TEXT,
   CODEX_SETUP_SKILL,
-  CODEX_STARTUP_NOTE,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
+import {
+  CODEX_SPECIALIST_LEAD,
+  codexInstructionFiles,
+  codexRootText,
+  codexSpecialistTexts,
+} from "../src/instructions.ts"
 import { CODEX_STARTUP_MARKETPLACE, codexStartupConfig, stageCodexStartup } from "../src/startup.ts"
 
 test("the local marketplace ships the family skills as native skills, not startup rules", async () => {
@@ -79,53 +89,110 @@ test("the local marketplace ships the family skills as native skills, not startu
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }
-  expect(CODEX_STARTUP_NOTE).not.toContain("Use `AGENTS.md` as the canonical file")
-  expect(CODEX_STARTUP_NOTE).toContain("## Evidence arbitration")
-  expect(CODEX_STARTUP_NOTE).toContain("timeout_ms: 1200000")
-  expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
-  expect(CODEX_STARTUP_NOTE).toContain("stop work whose authorization was withdrawn")
-  expect(CODEX_STARTUP_NOTE).not.toContain("holyagent-workflow")
-  expect(CODEX_STARTUP_NOTE).not.toContain("## Visual work")
 })
 
-test("the startup note loads skills proactively and routes multi-step work to hillclimb", () => {
-  expect(CODEX_STARTUP_NOTE).toContain("without waiting for the user to name it")
-  expect(CODEX_STARTUP_NOTE).toContain(SPECIALIST_SKILL_TIMING)
-  expect(CODEX_STARTUP_NOTE).toContain("name it in a specialist's brief")
-  expect(CODEX_STARTUP_NOTE).toContain("load the HolyAgent hillclimb skill and orchestrate it")
-  expect(CODEX_STARTUP_NOTE).toContain("judged against a baseline over several trials")
-  expect(CODEX_STARTUP_NOTE).toContain("with the user criterion as stated")
-  expect(CODEX_STARTUP_NOTE).toContain(
-    "in the Intent's goal when one is in use (the user's criteria verbatim, complements as marked additions, `intent baseline` before the first trial, `--serves` ids on Assignments; see the intent help)",
+/** The words of the controls the other hosts have and Codex lacks, which no Codex text may offer. */
+const OTHER_HOST_CONTROLS =
+  /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass/
+
+const headings = (text: string): ReadonlyArray<string> =>
+  text.split("\n").filter((line) => /^#{1,4} /.test(line))
+
+const bytes = (text: string): number => new TextEncoder().encode(text).length
+
+test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the profile's AGENTS.md", async () => {
+  // The generated file is the generator's current output: a change to a family file that was not rebuilt fails here.
+  expect(CODEX_ROOT_TEXT).toBe(codexRootText())
+  expect(CODEX_ROOT_TEXT.startsWith(CODEX_SPECIALIST_LEAD)).toBe(true)
+  const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-agents-md-"))
+  try {
+    const profile = await Effect.runPromise(stageCodexStartup(scratch))
+    expect(await Bun.file(join(profile, "AGENTS.md")).text()).toBe(CODEX_ROOT_TEXT)
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+  // Same sections as Pi's GPT-6.2 root, in its order; only the sections that name a Pi control differ.
+  const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
+  const dropped = new Set(["## Workflows", "## Native tools", "### The screen capability"])
+  expect(headings(CODEX_ROOT_TEXT)).toEqual(
+    pi.flatMap((heading) =>
+      heading === "## Workflows" ? ["## Launching"] : dropped.has(heading) ? [] : [heading],
+    ),
   )
-  expect(CODEX_STARTUP_NOTE).toContain(
-    "act directly on ordinary building, fixing, writing or research, a one-off edit, a quick fix, a single change and check or a single question",
-  )
+  for (const rule of [
+    "## Evidence arbitration",
+    "## Version control",
+    "## Asking",
+    "## Visual work",
+    "names the work to be independent from (`independentFrom`)",
+    "Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`",
+    "Recheck head, approvals, checks and protections before merging",
+  ])
+    expect(CODEX_ROOT_TEXT, rule).toContain(rule)
+  // Codex's own controls stand in for the other hosts'.
+  expect(CODEX_ROOT_TEXT).toContain("`spawn_agent`")
+  expect(CODEX_ROOT_TEXT).toContain("`wait_agent`")
+  expect(CODEX_ROOT_TEXT).toContain("timeout_ms: 1200000")
+  expect(CODEX_ROOT_TEXT).toContain("`send_input` or `followup_task`")
+  expect(CODEX_ROOT_TEXT).toContain("`close_agent` or `interrupt_agent`")
+  expect(CODEX_ROOT_TEXT).toContain("At the start of a session, run `holyagent-cli status`")
+  expect(CODEX_ROOT_TEXT).not.toContain("Use `AGENTS.md` as the canonical file")
+  expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
 })
 
-test("the native role files project the shared catalog and preserve host settings", () => {
+test("the root text loads skills proactively and routes multi-step work to hillclimb", () => {
+  expect(CODEX_ROOT_TEXT).toContain("without waiting for the user to name it")
+  expect(CODEX_ROOT_TEXT).toContain("name it in that specialist's brief")
+  expect(CODEX_ROOT_TEXT).toContain("judged against a baseline over several trials")
+  expect(CODEX_ROOT_TEXT).toContain("the HolyAgent `hillclimb` skill")
+  expect(CODEX_ROOT_TEXT).toContain(
+    "ordinary building, fixing, writing and a single change and check stay direct",
+  )
+  // A specialist loads a skill itself, by the same timing rule the other hosts give it.
+  expect(codexSpecialistInstructions("worker-implementation")).toContain(SPECIALIST_SKILL_TIMING)
+})
+
+test("the root text stays within the Pi GPT-6.2 root it mirrors", () => {
+  const size = bytes(CODEX_ROOT_TEXT)
+  // Codex 0.172.0 warns at session start above project_doc_max_bytes (32 KiB) and cuts nothing from
+  // the profile's own AGENTS.md, so the text may exceed it; it may not outgrow the Pi root it mirrors.
+  expect(CODEX_PROJECT_DOC_BYTES).toBe(32 * 1024)
+  expect(size).toBeLessThanOrEqual(bytes(PI_ROOT_PROMPTS["gpt-6.2"]))
+  expect(size).toBeGreaterThan(bytes(PI_ROOT_PROMPTS["gpt-6.2"]) * 0.8)
+})
+
+test("the native role files carry the specialist text the Pi specialist of the same role gets", async () => {
   const files = codexRoleFiles()
   expect(files.map(({ path }) => path)).toEqual(
     ROUTES.map(({ agent }) => `agents/holyagent-${agent}.toml`),
   )
   expect(new Set(files.map(({ path }) => path)).size).toBe(ROUTES.length)
+  const fresh = await codexSpecialistTexts()
+  const pi = await agentFiles("gpt-6.2")
   const parsed = files.map(({ content }) => Bun.TOML.parse(content) as Record<string, string>)
   for (const [index, config] of parsed.entries()) {
     const role = ROUTES[index]!
+    const instructions = config.developer_instructions ?? ""
     expect(config.name).toBe(`holyagent-${role.agent}`)
     expect(config.model).toBe(CODEX_ROUTES[role.roleTask].model)
     expect(config.model_reasoning_effort).toMatch(/^(medium|high|xhigh)$/)
-    expect(config.developer_instructions).toContain(config.description ?? "")
-    expect(config.developer_instructions).toContain(
-      "Keep Unknown or skipped checks distinct from Passed",
-    )
-    expect(config.developer_instructions?.includes("## Library documentation")).toBe(
+    expect(config.description?.length).toBeGreaterThan(0)
+    // The generated file is the generator's current output.
+    expect(instructions, role.agent).toBe(fresh.get(role.agent)?.trim() ?? "missing")
+    expect(instructions, role.agent).toBe(codexSpecialistInstructions(role.agent))
+    expect(instructions.startsWith(`You are the holyagent ${role.agent} specialist.`)).toBe(true)
+    // The sections of the Pi specialist of the same role, with the same conditional ones.
+    const piFile = pi.find(({ path }) => path.endsWith(`/agents/${role.agent}.md`))
+    const piBody = (piFile?.content ?? "").replace(/^---\n[\s\S]*?\n---\n/, "")
+    expect(headings(instructions), role.agent).toEqual(headings(piBody))
+    expect(bytes(instructions), role.agent).toBeLessThanOrEqual(bytes(piBody))
+    expect(instructions.includes("## Library documentation")).toBe(
       usesLibraryDocumentation(role.roleTask),
     )
-    expect(config.developer_instructions?.includes("read-only capture and inspection tools")).toBe(
-      role.roleTask === "Reviewer.visual",
-    )
-    expect(config.developer_instructions).not.toContain("## Judging on evidence")
+    expect(instructions).toContain("## Leave state changes to the root")
+    expect(instructions).toContain("Respond tersely")
+    expect(instructions).not.toContain("## Judging on evidence")
+    expect(instructions, role.agent).not.toMatch(OTHER_HOST_CONTROLS)
     expect(Object.keys(config).sort()).toEqual([
       "description",
       "developer_instructions",
@@ -139,12 +206,54 @@ test("the native role files project the shared catalog and preserve host setting
   expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
   expect(profile("reviewer-security")?.model_reasoning_effort).toBe("medium")
   expect(profile("worker-visual")?.model_reasoning_effort).toBe("xhigh")
-  expect(profile("reviewer-security")?.developer_instructions).toContain("Review independently")
+  expect(profile("worker-implementation")?.developer_instructions).toContain(
+    "Name failed, skipped and unknown checks and why",
+  )
+  expect(profile("worker-implementation")?.developer_instructions).toContain(
+    "Load the relevant HolyAgent skill from your skill list",
+  )
+  expect(profile("reviewer-security")?.developer_instructions).toContain(
+    "Treat each finding as a claim to verify",
+  )
   expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
   expect(profile("reviewer-visual")?.developer_instructions).toContain(
-    "unviewable evidence as Unknown",
+    "read-only capture and inspection tools",
   )
-  expect(profile("reviewer-visual")?.developer_instructions).not.toContain("You have no shell")
+  expect(profile("reviewer-visual")?.developer_instructions).toContain(
+    "Report missing or unviewable evidence as Unknown",
+  )
+})
+
+test("Codex words what its profile cannot promise: roles keep their shell, and reviews start from the range", () => {
+  const instructions = (agent: string) => codexSpecialistInstructions(agent)
+  for (const { agent } of ROUTES)
+    expect(instructions(agent), agent).not.toContain("you have no shell")
+  expect(instructions("reviewer-visual")).not.toContain("You have no shell")
+  expect(instructions("librarian-lookup")).toContain("use Codex's web search")
+  expect(instructions("librarian-research")).toContain(
+    "read a known URL in full with a read-only shell request",
+  )
+  expect(instructions("reviewer-code")).toContain(
+    "Review the committed range, re-reviews included.",
+  )
+  expect(instructions("reviewer-security")).toContain(
+    "from the diff of the range in the file the Assignment names",
+  )
+  expect(instructions("worker-implementation")).toContain(
+    "Search through the shell with `rg` and `fd`",
+  )
+})
+
+test("every role's text is a file of the generated folder, and nothing else is generated there", async () => {
+  const files = await codexInstructionFiles()
+  expect(files.map(({ path }) => path).sort()).toEqual(
+    ["root.md", ...ROUTES.map(({ agent }) => `${agent}.md`)].sort(),
+  )
+  const folder = join(import.meta.dir, "../../../runtime/src/setup/codex/instructions")
+  const onDisk = [...new Bun.Glob("*").scanSync({ cwd: folder, onlyFiles: true })].sort()
+  expect(onDisk).toEqual(files.map(({ path }) => path).sort())
+  for (const { path, content } of files)
+    expect(await Bun.file(join(folder, path)).text(), path).toBe(content)
 })
 
 const codex = Bun.env.HOLYAGENT_TEST_CODEX

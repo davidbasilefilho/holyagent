@@ -16,7 +16,7 @@ import {
   renderMeterText,
   STATUS_HEADROOM,
 } from "../src/instructions/meter.ts"
-import { CODEX_STARTUP_NOTE } from "../src/setup/codex/assets.ts"
+import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 
 const ROOT = "/opt/holyagent/pi"
 const meter = contextMeter(ROOT)
@@ -38,9 +38,11 @@ describe("the context meter", () => {
     expect(meter.budget).toBe(CONTEXT_BUDGET)
     expect(meter.headroom).toBe(1000)
     for (const row of meter.rows) {
-      expect(row.budget).toBe(CONTEXT_BUDGET)
-      // Codex injects no status, so its row keeps no headroom.
-      expect(row.staticLimit).toBe(CONTEXT_BUDGET - (row.harness === "codex" ? 0 : STATUS_HEADROOM))
+      // Codex injects no status, so its row keeps no headroom, and its limit counts bytes.
+      const codex = row.harness === "codex"
+      expect(row.budget).toBe(codex ? CODEX_PROJECT_DOC_BYTES : CONTEXT_BUDGET)
+      expect(row.unit).toBe(codex ? "bytes" : "characters")
+      expect(row.staticLimit).toBe(row.budget - (codex ? 0 : STATUS_HEADROOM))
     }
   })
 
@@ -68,18 +70,24 @@ describe("the context meter", () => {
     }
   })
 
-  test("sizes Codex's startup note, the only static text of its profile, against the whole budget", () => {
+  test("sizes Codex's root text, the AGENTS.md of its profile, in bytes against project_doc_max_bytes", () => {
     const row = meter.rows.find(({ harness }) => harness === "codex")
     if (row === undefined) throw new Error("no row for the codex harness")
+    const bytes = new TextEncoder().encode(CODEX_ROOT_TEXT).length
     expect(row.family).toBe("gpt-6.2")
-    expect(row.parts).toEqual([{ part: "startup note", chars: CODEX_STARTUP_NOTE.length }])
-    expect(row.total).toBe(CODEX_STARTUP_NOTE.length)
-    expect(row.staticLimit).toBe(CONTEXT_BUDGET)
-    expect(row.withinLimit).toBe(true)
+    expect(row.unit).toBe("bytes")
+    expect(row.parts).toEqual([{ part: "root text", chars: bytes }])
+    expect(row.total).toBe(bytes)
+    expect(row.budget).toBe(32 * 1024)
+    expect(row.staticLimit).toBe(32 * 1024)
+    // The text carries the whole GPT-6.2 root, so the row reports the excess instead of hiding it.
+    expect(row.withinLimit).toBe(bytes <= 32 * 1024)
     expect(
       JSON.parse(renderMeterJson(meter)).rows.map((r: { harness: string }) => r.harness),
     ).toContain("codex")
-    expect(renderMeterText(meter)).toContain("codex")
+    expect(renderMeterText(meter)).toContain(
+      `static total: ${bytes.toLocaleString("en-US")} of 32,768 bytes`,
+    )
   })
 
   test("the Claude parts without the cloud identity are the bare context of a main thread", () => {
