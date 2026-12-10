@@ -10899,18 +10899,18 @@ var init_route = __esm(() => {
   ]);
   Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites"),
+    "Explorer.map": spec("Explorer", "map", "haiku", "high", "ReadOnly", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites"),
     "Explorer.trace": spec("Explorer", "trace", "sonnet", "high", "ReadOnly", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites", [
+    "Librarian.lookup": spec("Librarian", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites", [
       "Search"
     ]),
     "Librarian.research": spec("Librarian", "research", "sonnet", "high", "ReadOnly", "DependenciesTerminal", ["Search"]),
-    "Worker.mechanical": spec("Worker", "mechanical", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Write"]),
+    "Worker.mechanical": spec("Worker", "mechanical", "haiku", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
     "Worker.implementation": spec("Worker", "implementation", "sonnet", "high", "ScopedWrite", "DisjointWrites", ["Write"]),
     "Worker.integration": spec("Worker", "integration", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-    "Worker.operations": spec("Worker", "operations", "haiku", "medium", "ScopedWrite", "DisjointWrites", ["Shell"]),
-    "Worker.validation": spec("Worker", "validation", "haiku", "medium", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+    "Worker.operations": spec("Worker", "operations", "haiku", "high", "ScopedWrite", "DisjointWrites", ["Shell"]),
+    "Worker.validation": spec("Worker", "validation", "haiku", "high", "ReadOnly", "DependenciesTerminal", ["Shell"]),
     "Worker.debugging": spec("Worker", "debugging", "sonnet", "high", "ScopedWrite", "DependenciesTerminal", ["Write"]),
     "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
       "Write",

@@ -20,7 +20,7 @@ describe("route table", () => {
       mutability: "ScopedWrite",
       independence: "DisjointWrites",
     })
-    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "medium" })
+    expect(routeFor("Explorer.map")).toMatchObject({ model: "haiku", effort: "high" })
     expect(routeFor("Reviewer.testing")).toMatchObject({
       model: "sonnet",
       effort: "high",
@@ -29,9 +29,9 @@ describe("route table", () => {
     expect(routeFor("Worker.validation").mutability).toBe("ReadOnly")
   })
 
-  test("the light roles run haiku at medium, the visual roles sonnet at xhigh and the other roles sonnet at high", () => {
+  test("the light roles run haiku at high, the visual roles sonnet at xhigh and the other roles sonnet at high", () => {
     for (const roleTask of ["Worker.operations", "Worker.validation", "Worker.mechanical"] as const)
-      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "medium" })
+      expect(routeFor(roleTask)).toMatchObject({ model: "haiku", effort: "high" })
     for (const roleTask of [
       "Worker.integration",
       "Worker.implementation",

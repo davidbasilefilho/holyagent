@@ -126,16 +126,17 @@ const spec = (
  * packages/core/src/pi/role-evidence.ts: AA measured Haiku 5.5 (30) and Sonnet 5.5 (56) only at
  * max, so their other efforts scale the max row by the Fable 5.2 curve, the one measured Claude
  * Code curve (a proxy, marked in the docs), and E2 prices each effort. The light roles take the
- * best points per dollar, medium; Reviewer.audit and the sonnet roles with no arena effort contrast
- * take the cheapest effort within 2 points of the best, high (xhigh ties it for more cost); the
- * visual roles take xhigh, where the arena measures Sonnet's WebDev and 3D intervals apart (1772
- * against 1713, 1863 against 1818).
+ * best points per dollar among the efforts that reach the floor of 30, high (Haiku's scaled medium,
+ * 28.4, is under it); Reviewer.audit and the sonnet roles with no arena effort contrast take the
+ * cheapest effort within 2 points of the best, high (xhigh ties it for more cost); the visual roles
+ * take xhigh, where the arena measures Sonnet's WebDev and 3D intervals apart (1772 against 1713,
+ * 1863 against 1818).
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "medium", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites"),
+  "Explorer.map": spec("Explorer", "map", "haiku", "high", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites"),
   "Explorer.trace": spec("Explorer", "trace", "sonnet", "high", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "medium", "ReadOnly", "DisjointWrites", [
+  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "high", "ReadOnly", "DisjointWrites", [
     "Search",
   ]),
   "Librarian.research": spec(
@@ -151,7 +152,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "mechanical",
     "haiku",
-    "medium",
+    "high",
     "ScopedWrite",
     "DisjointWrites",
     ["Write"],
@@ -178,7 +179,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "operations",
     "haiku",
-    "medium",
+    "high",
     "ScopedWrite",
     "DisjointWrites",
     ["Shell"],
@@ -187,7 +188,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
     "Worker",
     "validation",
     "haiku",
-    "medium",
+    "high",
     "ReadOnly",
     "DependenciesTerminal",
     ["Shell"],

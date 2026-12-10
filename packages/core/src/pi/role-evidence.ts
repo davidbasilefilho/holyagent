@@ -242,7 +242,7 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
   "Worker.validation",
 ]
 
-/** The AA index a light role's model must reach at its best row to be a candidate. */
+/** The AA index a light role's effort must reach, measured or proxy, to be a candidate. */
 export const QUALITY_FLOOR = 30
 
 /** Scores this close on E1, or intervals that overlap on an arena board, are a tie; cost decides. */
@@ -503,9 +503,9 @@ const cheapest = (options: ReadonlyArray<EffortOption>): EffortOption | undefine
  *
  * - A board of the role where the model has arena rows at two or more efforts decides first: the
  *   efforts whose intervals overlap the best row's stay, and the cheapest of them wins.
- * - Otherwise the E1 curve decides. A light role takes the best points per dollar, provided the
- *   model's best measured row reaches {@link QUALITY_FLOOR}; any other role takes the best score,
- *   with the cheapest effort within {@link NEAR_TIE} of it.
+ * - Otherwise the E1 curve decides. A light role takes the best points per dollar among the efforts
+ *   whose score reaches {@link QUALITY_FLOOR}; any other role takes the best score, with the
+ *   cheapest effort within {@link NEAR_TIE} of it.
  */
 export const effortChoice = (key: RouteKey, model: string): EffortChoice | undefined => {
   const options = effortOptions(model)
@@ -542,14 +542,14 @@ export const effortChoice = (key: RouteKey, model: string): EffortChoice | undef
   }
   if (options.length < 2) return undefined
   if (LIGHT_ROLES.includes(key)) {
-    const floor = Math.max(...rowsOf(model, "E1").map(({ score }) => score))
-    if (floor < QUALITY_FLOOR) return undefined
-    const [pick] = options.toSorted((a, b) => b.perDollar - a.perDollar)
+    const [pick] = options
+      .filter(({ score }) => score >= QUALITY_FLOOR)
+      .toSorted((a, b) => b.perDollar - a.perDollar)
     return pick === undefined
       ? undefined
       : {
           effort: pick.effort,
-          rule: `light: best points per dollar (${grouped(pick.perDollar)}); best measured row ${floor} reaches the floor ${QUALITY_FLOOR}`,
+          rule: `light: best points per dollar (${grouped(pick.perDollar)}) among the efforts at or above the floor ${QUALITY_FLOOR} (${shown(pick.score)})`,
         }
   }
   const best = Math.max(...options.map(({ score }) => score))
