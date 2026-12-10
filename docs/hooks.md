@@ -131,4 +131,4 @@ The flags keep the project out of the CLI. The working directory is the project,
 
 ## Telemetry
 
-Every hook run, and every `holyagent` and `holyagent-cli` run, records its command or hook name, duration, exit code, HolyAgent version, harness and operating system in a local git repository; [telemetry.md](telemetry.md) has the fields, the folder, the sync and how to stop it. The record is one appended line and fails silently, so it never changes a hook's output or exit code.
+Every hook run, and every `holyagent` and `holyagent-cli` run, records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id in a local git repository; [telemetry.md](telemetry.md) has the fields, the folder, the sync and how to stop it. The record is one appended line and fails silently, so it never changes a hook's output or exit code.

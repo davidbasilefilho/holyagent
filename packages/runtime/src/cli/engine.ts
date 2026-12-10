@@ -7,7 +7,7 @@ import { Cause, Effect, Schema } from "effect"
 import { type AgentHost, type HostWords, wordsFor } from "../domain/host.ts"
 import { PI_PROJECT_FLAG, projectOf } from "../hooks/pi-project.ts"
 import type { SetupResult } from "../setup/tui/result-file.ts"
-import type { PublicHelp } from "../setup/tui/types.ts"
+import type { PublicHelp, TerminalOutputLine } from "../setup/tui/types.ts"
 import { StateIo } from "../state/errors.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { WorkTree } from "../state/local.ts"
@@ -25,6 +25,7 @@ import {
   type CliSurface,
   type Command,
   type Host,
+  Presented,
   Streamed,
   Verbatim,
   WithTrailer,
@@ -40,6 +41,8 @@ export interface Result {
   readonly setupResult?: SetupResult
   /** Extra layout information for bare public help, independent of its plain stdout. */
   readonly publicHelp?: PublicHelp
+  /** The toned lines of a result the public surface presents, whose plain text is `stdout`. */
+  readonly presented?: ReadonlyArray<TerminalOutputLine>
 }
 
 export { encodeRecord } from "../toon.ts"
@@ -515,6 +518,8 @@ const execute = (
         code: output.code,
         setupResult: output,
       }
+    if (output instanceof Presented)
+      return { stdout: output.text, stderr: "", code: 0, presented: output.lines }
     if (surface === "agent") {
       const stdout = emitted.join("")
       if (output instanceof Verbatim)

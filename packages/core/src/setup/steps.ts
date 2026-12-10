@@ -146,6 +146,12 @@ export interface SetupOptions {
    * entries. Implied by `CLAUDE_CODE_REMOTE=true`.
    */
   readonly cloud?: boolean
+  /**
+   * Keep the root's effort the Claude Code settings already hold (see `mergeUserSettings`'
+   * `reapplyEffort`), for a run that completes missing settings and not HolyAgent's defaults; false
+   * when absent, so an explicit setup run sets it.
+   */
+  readonly keepEffort?: boolean
   readonly dryRun: boolean
   readonly skipCtx7: boolean
   /** Standard host setup verifies a read-only documentation query from a disposable profile. */
@@ -564,6 +570,7 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 ...(options.claude === undefined ? {} : { choices: options.claude }),
                 cloud: cloudSettings,
                 shared: scope === "project",
+                reapplyEffort: options.keepEffort !== true,
                 dryRun: options.dryRun,
               }).pipe(
                 Effect.map((lines) =>

@@ -10,6 +10,7 @@ import { ZAI_ROUTES } from "../pi/zai/routes.ts"
 import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
+import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -235,6 +236,48 @@ const CAPABILITY_FIELDS = Object.fromEntries(
   CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]),
 ) as { readonly [F in CapabilityFeature]: ReturnType<typeof capabilitySwitch> }
 
+/**
+ * The telemetry settings shared by every integration: whether runs are recorded and whether the
+ * recorded runs are synced in the background. Only the user-level file decides them (a repository
+ * must not switch recording or syncing on), see `USER_ONLY` in `load.ts`.
+ */
+export const TelemetrySettings = Schema.Struct({
+  /** Record runs in the local telemetry repository. */
+  enable: defaulted(Enabled, true),
+  /** Sync the recorded runs in the background. Off until the user opts in. */
+  autosync: defaulted(Enabled, false),
+  /**
+   * A readable name for this machine in the shared telemetry repository; unset, the machine is
+   * known by its short random id. It is a property of the machine, so no integration overrides it.
+   */
+  machineName: Schema.optionalKey(
+    Schema.String.check(
+      Schema.isPattern(MACHINE_NAME),
+      Schema.makeFilter((name: string) =>
+        isMachineName(name) ? undefined : "a machine name must not look like a credential",
+      ),
+    ),
+  ),
+})
+/** The shared telemetry settings. */
+export type TelemetrySettings = typeof TelemetrySettings.Type
+
+/**
+ * One integration's own value of a shared telemetry setting. A key left out inherits the shared
+ * `telemetry` value; one that is set wins for that integration.
+ */
+const TelemetryOverride = Schema.Struct({
+  enable: Schema.optionalKey(Enabled),
+  autosync: Schema.optionalKey(Enabled),
+})
+
+/**
+ * The shared settings an integration may override in its own section (`claude.telemetry.enable`
+ * over `telemetry.enable`). The overrides sit under `telemetry` in each integration's section, so
+ * the key an override has is the shared key with the integration's name in front.
+ */
+const INTEGRATION_OVERRIDES = { telemetry: Schema.optionalKey(TelemetryOverride) }
+
 const PI_FIELDS = {
   enable: defaulted(Enabled, true),
   provider: defaulted(PiProvider, "kimi-coding-global"),
@@ -264,6 +307,7 @@ const PI_FIELDS = {
     {},
   ),
   autoReview: defaulted(AutoReviewPolicy, {}),
+  ...INTEGRATION_OVERRIDES,
 }
 
 /** The `pi` section as a file writes it: route rows may still lack a model or a thinking level. */
@@ -371,16 +415,17 @@ export const RoutingSettings = Schema.Struct({
 /** One configured routing dataset. */
 export type RoutingSettings = typeof RoutingSettings.Type
 
-/** The `claude` section: read only by the Claude plugin. It holds no option yet. */
-const ClaudeSection = defaulted(Schema.Record(Schema.String, Schema.Never), {})
+/** The `claude` section: read only by the Claude plugin. It holds its overrides of shared settings. */
+const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
 
 /**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
- * default. Decode a merged config file with it. Settings common to both hosts sit outside the `pi`
- * and `claude` sections.
+ * default. Decode a merged config file with it. Settings common to every integration sit outside
+ * the `pi` and `claude` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
+  telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
   routing: Schema.optionalKey(RoutingSettings),

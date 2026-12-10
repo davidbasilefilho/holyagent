@@ -137,6 +137,11 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
     "R-DELEGATE": {
       section: "root/delegating.md",
       phrase: "Delegate when the work splits into independent pieces",
@@ -486,6 +491,11 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
@@ -893,6 +903,11 @@ const EXISTING_COVERAGE = {
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
+    "R-SETTINGS-PERMISSION": {
+      section: "root/asking.md",
+      phrase:
+        "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
+    },
     "R-GIT": {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",

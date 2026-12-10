@@ -1,6 +1,24 @@
 import { spawn as spawnChild } from "node:child_process"
+import { win32 } from "node:path"
 
 import { Effect } from "effect"
+
+/**
+ * The command that ends a Windows process tree: `taskkill.exe` by its absolute path in the system
+ * folder, started from that folder. A bare `taskkill` is searched for in the working directory
+ * first, where a file of the caller's project or of a remote could stand in for it.
+ */
+export const taskkillCommand = (
+  pid: number,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+) => {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows"
+  return {
+    program: win32.join(root, "System32", "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+    cwd: root,
+  } as const
+}
 
 /** Runs a subprocess without a shell; interrupting it kills the detached process group. */
 export const spawn = (
@@ -50,7 +68,9 @@ export const spawn = (
                   child.kill("SIGKILL")
                 })
               : Effect.callback<void>((done) => {
-                  const killer = spawnChild("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+                  const command = taskkillCommand(child.pid ?? 0)
+                  const killer = spawnChild(command.program, command.args, {
+                    cwd: command.cwd,
                     stdio: "ignore",
                     windowsHide: true,
                   })

@@ -407,6 +407,19 @@ test("combined setup shows one shared scope, names all harnesses, and keeps warn
   })
 })
 
+test("a replaced setting counts as a change and is not a warning", () => {
+  const line = '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"'
+  for (const dryRun of [false, true]) {
+    const summary = summarizeResult({ ok: true, lines: [line] }, dryRun)
+    expect(summary).toEqual([
+      {
+        title: dryRun ? "Planned changes" : "Changes",
+        lines: ["modelSettings.claude-opus-5-5.effortLevel"],
+      },
+    ])
+  }
+})
+
 test("failed browser handoffs name the affected profile and preserve the actionable failure", () => {
   const browse = "OpenCode Browse: Helium, Default: pairing was not confirmed."
   const chatgpt = "ChatGPT browser extension: Edge profile no longer available. Choose it again."
@@ -420,3 +433,28 @@ test("failed browser handoffs name the affected profile and preserve the actiona
   )
   expect(summary).toContainEqual({ title: "Failures", lines: [browse, chatgpt, runner] })
 })
+
+test.skipIf(!posix)(
+  "packed `settings list` is styled on a colour terminal and plain when piped or under --no-tui",
+  async () => {
+    const styled = await pty([node, launcher, "settings", "list", "telemetry"])
+    expect(styled.code).toBe(0)
+    expect(styled.output).toMatch(terminalCodes)
+    const readable = styled.output.replace(terminalCodes, "")
+    expect(readable).toContain("telemetry.enable")
+    expect(readable).toContain("telemetry.autosync")
+    expect(readable).not.toContain("\x1b")
+    for (const args of [
+      ["settings", "list", "telemetry"],
+      ["settings", "list", "telemetry", "--no-tui"],
+    ]) {
+      const result = await piped([node, launcher, ...args])
+      expect(result).toMatchObject({ code: 0, stderr: "" })
+      expect(result.stdout).toMatch(/telemetry\.enable\s+true\s+default/)
+      expect(result.stdout).not.toContain("\x1b")
+    }
+    const plainTty = await pty([node, launcher, "settings", "list", "telemetry", "--no-tui"])
+    expect(plainTty.output).not.toMatch(terminalCodes)
+  },
+  15_000,
+)

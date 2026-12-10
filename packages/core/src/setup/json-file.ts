@@ -221,15 +221,25 @@ const replaceJsonObject = (
 export interface Default {
   readonly path: readonly [string, ...Array<string>]
   readonly value: unknown
+  /**
+   * Replace a different existing value instead of keeping it; false when absent. Only for a key
+   * whose default an explicit setup run reapplies, since every other key stays the user's.
+   */
+  readonly overwrite?: boolean
 }
 
-/** One planned key: `added` when missing, `present` when already equal, `kept` when it differs. */
+/**
+ * One planned key: `added` when missing, `present` when already equal, `kept` when it differs, and
+ * `replaced` when it differed and the default overwrites it (see {@link Default.overwrite}).
+ */
 export interface Entry {
   readonly path: string
-  readonly status: "added" | "present" | "kept"
+  readonly status: "added" | "present" | "kept" | "replaced"
   /** The value now in the file (the existing one for `present` and `kept`). */
   readonly value: unknown
   readonly wanted: unknown
+  /** The value a `replaced` entry took the place of. */
+  readonly previous?: unknown
 }
 
 const place = (
@@ -237,6 +247,7 @@ const place = (
   path: readonly [string, ...Array<string>],
   depth: number,
   wanted: unknown,
+  overwrite: boolean,
 ): readonly [JsonObject, Entry] => {
   const key = path[depth] as string
   const reported = path.slice(0, depth + 1).join(".")
@@ -248,20 +259,27 @@ const place = (
         { path: reported, status: "added", value: wanted, wanted },
       ]
     }
-    const status = Equal.equals(current, wanted) ? "present" : "kept"
-    return [node, { path: reported, status, value: current, wanted }]
+    if (Equal.equals(current, wanted))
+      return [node, { path: reported, status: "present", value: current, wanted }]
+    if (overwrite)
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "replaced", value: wanted, wanted, previous: current },
+      ]
+    return [node, { path: reported, status: "kept", value: current, wanted }]
   }
   // A scalar or array where an object is needed is the user's choice; leave it alone.
   if (current !== undefined && !isJsonObject(current)) {
     return [node, { path: reported, status: "kept", value: current, wanted }]
   }
-  const [child, entry] = place(current ?? {}, path, depth + 1, wanted)
+  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite)
   return [child === current ? node : { ...node, [key]: child }, entry]
 }
 
 /**
- * Adds each default that is missing and leaves every existing value as it is. Returns the merged
- * object, which is the input itself when nothing was added, and one entry per distinct key path.
+ * Adds each default that is missing and leaves every existing value as it is, except that a default
+ * with `overwrite` replaces a different value. Returns the merged object, which is the input itself
+ * when nothing changed, and one entry per distinct key path.
  */
 export const applyDefaults = (
   existing: JsonObject,
@@ -269,8 +287,8 @@ export const applyDefaults = (
 ): { readonly merged: JsonObject; readonly entries: ReadonlyArray<Entry> } => {
   let merged = existing
   const entries = new Map<string, Entry>()
-  for (const { path, value } of defaults) {
-    const [next, entry] = place(merged, path, 0, value)
+  for (const { path, value, overwrite } of defaults) {
+    const [next, entry] = place(merged, path, 0, value, overwrite === true)
     merged = next
     if (!entries.has(entry.path)) entries.set(entry.path, entry)
   }

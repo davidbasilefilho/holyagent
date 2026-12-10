@@ -510,9 +510,6 @@ function isFunction(input) {
 function isNotNullish(input) {
   return input != null;
 }
-function isNever(_) {
-  return false;
-}
 function isUnknown(_) {
   return true;
 }
@@ -4479,16 +4476,6 @@ var Declaration = class extends ASTNodeImpl {
     return "<Declaration>";
   }
 };
-var Never = class extends ASTNodeImpl {
-  _tag = "Never";
-  getParser() {
-    return fromRefinement(this, isNever);
-  }
-  getExpected() {
-    return "never";
-  }
-};
-var never2 = /* @__PURE__ */ new Never;
 var Unknown = class extends ASTNodeImpl {
   _tag = "Unknown";
   getParser() {
@@ -6583,7 +6570,6 @@ function Literal2(literal) {
   });
   return out;
 }
-var Never2 = /* @__PURE__ */ make6(never2);
 var String5 = /* @__PURE__ */ make6(string2);
 var Number5 = /* @__PURE__ */ make6(number2);
 var Boolean3 = /* @__PURE__ */ make6(boolean);
@@ -7059,7 +7045,7 @@ var DOMAIN_ORDER = {
   orchestration: [
     {
       provider: "openai-codex",
-      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 52 above Sol xhigh 50: a conflict")
+      basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict")
     },
     {
       provider: "minimax",
@@ -7089,7 +7075,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E2, E4: GPT-6.2 Sol medium 45 / 0.020 = 2,250 points per dollar, the best measured runnable row above the quality floor of 30; GPT-6 Luna scores 26 (Codex) or 21 (Pi), below it")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",
@@ -7822,6 +7808,13 @@ var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
   return first === undefined ? [] : [[capability.feature, first]];
 }));
 
+var CREDENTIAL_PREFIX = /^(?:(?:sk|pk|rk)-|gh[pousr]_|github_pat_|xox[a-z]-|(?:AKIA|ASIA)[A-Z0-9]{12}|AIza|eyJ)/i;
+var OPAQUE_RUN = /[A-Za-z0-9]{24,}/;
+var looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN.test(value);
+
+var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
+var isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
@@ -7886,6 +7879,16 @@ var AutoReviewPolicy = Struct({
 });
 var capabilitySwitch = (on) => defaulted(Enabled, on);
 var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.feature, capabilitySwitch(capability.defaultOn)]));
+var TelemetrySettings = Struct({
+  enable: defaulted(Enabled, true),
+  autosync: defaulted(Enabled, false),
+  machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
+});
+var TelemetryOverride = Struct({
+  enable: optionalKey2(Enabled),
+  autosync: optionalKey2(Enabled)
+});
+var INTEGRATION_OVERRIDES = { telemetry: optionalKey2(TelemetryOverride) };
 var PI_FIELDS = {
   enable: defaulted(Enabled, true),
   provider: defaulted(PiProvider, "kimi-coding-global"),
@@ -7905,7 +7908,8 @@ var PI_FIELDS = {
     worktrees: defaulted(Enabled, true),
     deviceAccess: defaulted(Enabled, true)
   }), {}),
-  autoReview: defaulted(AutoReviewPolicy, {})
+  autoReview: defaulted(AutoReviewPolicy, {}),
+  ...INTEGRATION_OVERRIDES
 };
 var PiAsWritten = Struct(PI_FIELDS);
 var PiResolved = toType2(Struct({
@@ -7969,9 +7973,10 @@ var RoutingSettings = Struct({
   benchmarks: ArraySchema(RoutingBenchmark),
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
-var ClaudeSection = defaulted(Record(String5, Never2), {});
+var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
+  telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
   routing: optionalKey2(RoutingSettings)
@@ -8017,12 +8022,14 @@ var setupNotice = (line) => {
     return "next";
   return "warning";
 };
+var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
 var summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- ")
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
-  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind);
+  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
   const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
   const failures = subjects(result.lines, "! ");
   const warnings = subjects(linesOf("warning"), "~ ");

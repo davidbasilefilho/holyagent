@@ -59,9 +59,11 @@ export const publicOutput = (
     if (!colorEnabled(env, true)) return Effect.succeed(text)
     const summary = layout?.setupResult
     const lines: ReadonlyArray<TerminalOutputLine> =
-      summary === undefined
-        ? text.split("\n").map((line, index) => ({ text: line, tone: toneOf(line, kind, index) }))
-        : [...setupResultLines(summary), { text: "", tone: "argument" }]
+      layout?.presented !== undefined
+        ? [...layout.presented, { text: "", tone: "argument" }]
+        : summary === undefined
+          ? text.split("\n").map((line, index) => ({ text: line, tone: toneOf(line, kind, index) }))
+          : [...setupResultLines(summary), { text: "", tone: "argument" }]
     return loadPackagedTerminalOutput().pipe(
       Effect.flatMap((render) => Effect.try(() => render({ env, lines }))),
       Effect.orElseSucceed(() => text),

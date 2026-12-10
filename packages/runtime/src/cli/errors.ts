@@ -96,6 +96,7 @@ const REFUSED_ERRORS = new Set([
   "NothingToMigrate",
   "StateModeRefused",
   "Unauthorized",
+  "SettingRefused",
   ...VCS_REFUSED_ERRORS,
 ])
 
@@ -167,6 +168,9 @@ const HINTS: Readonly<Record<string, string>> = {
   ...VCS_HINTS,
 }
 
+const hasHint = (error: unknown): error is { readonly hint: string } =>
+  typeof error === "object" && error !== null && "hint" in error && typeof error.hint === "string"
+
 /** What the caller prints for a failed command: the tag, message, hint and exit code. */
 export interface Failure {
   readonly tag: string
@@ -206,7 +210,7 @@ export const describeFailure = (error: unknown, words: HostWords = CLAUDE_WORDS)
     tag,
     message: plainText(message),
     hint: plainText(
-      error instanceof Usage
+      error instanceof Usage || (tag === "SettingRefused" && hasHint(error))
         ? error.hint
         : tag === "InsufficientAcceptance"
           ? insufficientAcceptanceHint(
