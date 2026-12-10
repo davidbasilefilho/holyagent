@@ -22557,7 +22557,15 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
       throw new Error("non-directory in tool prefix");
   }
   await mkdir10(prefix, { mode: 448 });
-}, installCtx7Anonymously, verifyCtx7Anonymous;
+}, installCtx7Anonymously, refusalReason = (diagnostic) => {
+  if (/\bquota\b/i.test(diagnostic))
+    return "the public usage quota was exceeded";
+  if (/\b429\b|rate limit/i.test(diagnostic))
+    return "the public rate limit was reached";
+  if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
+    return "anonymous access was refused by the public service";
+  return "the launcher or public endpoint did not respond successfully";
+}, verifyCtx7Anonymous;
 var init_ctx7_anonymous = __esm(() => {
   init_dist();
   init_cmd();
@@ -22652,8 +22660,7 @@ var init_ctx7_anonymous = __esm(() => {
         const diagnostic = result.stderr;
         if (diagnostic === "ctx7 operation timed out")
           return fail5(fail10(`anonymous ctx7 ${label} timed out`));
-        const reason = /\b429\b|rate limit/i.test(diagnostic) ? "the public rate limit was reached" : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic) ? "anonymous access was refused by the public service" : "the launcher or public endpoint did not respond successfully";
-        return fail5(fail10(`anonymous ctx7 ${label} failed: ${reason}`));
+        return fail5(fail10(`anonymous ctx7 ${label} failed: ${refusalReason(diagnostic)}`));
       }));
       const version = (yield* invoke("version check", ["--version"])).trim();
       if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)*$/.test(version))
@@ -34365,9 +34372,13 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
   host: "claude",
   execution: DEFAULT_CONFIG,
   authorize: () => true
-}), CAPABILITY_FLAGS, printed = (report) => new Verbatim(`${report.lines.join(`
+}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTE = "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing", printed = (report, cloud = false) => {
+  const tolerated = cloud && !report.ok;
+  const lines = tolerated ? [...report.lines, hint(CLOUD_FAILURE_NOTE)] : report.lines;
+  return new Verbatim(`${lines.join(`
 `)}
-`, "", report.ok ? 0 : 1), resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join51(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+`, "", report.ok || cloud ? 0 : 1);
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join51(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -34436,7 +34447,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
     summary: target === "claude" ? "Configure HolyAgent for Claude Code, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
-    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
+    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed" + (usage.includes("--cloud") ? ", except in a cloud run (--cloud, or CLAUDE_CODE_REMOTE=true), which prints the `!` lines and a `~ cloud:` note and exits 0" : ""),
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
@@ -34448,7 +34459,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one)",
+      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -34483,9 +34494,11 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
       installedPackageRoot,
       surface
     }) => gen2(function* () {
+      const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
+      const finish = (report) => printed(report, cloudRun);
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
       if (resolved instanceof SetupFailure) {
-        return printed({ lines: [`! scope: ${resolved.message}`], ok: false });
+        return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
       const claude = yield* claudeChoices(args, usage);
@@ -34584,7 +34597,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
         };
       }).pipe(provide4(shellLive(env)), catch_2((error) => succeed6({ lines: [`! setup: ${error.message}`], ok: false })));
       if (target === "claude")
-        return printed(yield* apply(flagged, capabilities));
+        return finish(yield* apply(flagged, capabilities));
       const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
       const browserExecutable = stringFlag(args, "browser-executable");
       const interactive = yield* runInteractive({
@@ -34642,9 +34655,9 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
         } : {}
       });
       if (interactive.kind === "done")
-        return printed(interactive.report);
+        return finish(interactive.report);
       if (interactive.kind === "applied")
-        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : printed(interactive.report);
+        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : finish(interactive.report);
       if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined || booleanFlag(args, "force")))
         return printed({
           ok: false,
@@ -34681,7 +34694,7 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
         ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
       ]);
       if (!report.ok || !openBrowse || browseUnavailable !== undefined)
-        return printed(report);
+        return finish(report);
       const handoff = yield* gen2(function* () {
         const config = yield* loadPiConfig(env, cwd, resolved.scope);
         if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) || !config.pi.enable || !config.pi.features.mcp || !config.pi.features.browserUse)
@@ -34757,6 +34770,7 @@ var init_setup3 = __esm(() => {
   init_t3_settings2();
   init_result_file();
   init_session();
+  init_identity2();
   init_args();
   init_errors7();
   CacheTtlFlag = Literals(CACHE_TTLS);
@@ -34930,7 +34944,7 @@ var init_setup3 = __esm(() => {
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
         "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
         "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
+        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
         "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",

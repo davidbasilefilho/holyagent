@@ -280,6 +280,19 @@ export const installCtx7Anonymously = Effect.fn("installCtx7Anonymously")(functi
   )
 })
 
+/**
+ * Why a failed anonymous ctx7 request failed, as a fixed phrase that repeats nothing the service
+ * answered. The CLI prints the service's own message, which for the shared monthly allowance names
+ * no status code ("Monthly quota exceeded. Create a free API key ...").
+ */
+const refusalReason = (diagnostic: string) => {
+  if (/\bquota\b/i.test(diagnostic)) return "the public usage quota was exceeded"
+  if (/\b429\b|rate limit/i.test(diagnostic)) return "the public rate limit was reached"
+  if (/\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic))
+    return "anonymous access was refused by the public service"
+  return "the launcher or public endpoint did not respond successfully"
+}
+
 /** Require a public library lookup and real documentation payload without any current account. */
 export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
   env: Env,
@@ -342,12 +355,7 @@ export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
             const diagnostic = result.stderr
             if (diagnostic === "ctx7 operation timed out")
               return Effect.fail(fail(`anonymous ctx7 ${label} timed out`))
-            const reason = /\b429\b|rate limit/i.test(diagnostic)
-              ? "the public rate limit was reached"
-              : /\b40[13]\b|unauthori[sz]ed|authentication required/i.test(diagnostic)
-                ? "anonymous access was refused by the public service"
-                : "the launcher or public endpoint did not respond successfully"
-            return Effect.fail(fail(`anonymous ctx7 ${label} failed: ${reason}`))
+            return Effect.fail(fail(`anonymous ctx7 ${label} failed: ${refusalReason(diagnostic)}`))
           }),
         )
       const version = (yield* invoke("version check", ["--version"])).trim()
