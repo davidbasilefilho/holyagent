@@ -49,6 +49,7 @@ import {
   GIT_ANSWERS,
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
+  CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS,
   t3SettingsFile,
   previewT3Settings,
@@ -59,7 +60,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./w0yavy79.js";
+} from "./w1nf71vf.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -87,7 +88,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./zg88w9wj.js";
+} from "./4yywky8h.js";
 import"./w7cenmkw.js";
 import {
   CODEX_ASSET_VERSION,
@@ -4850,7 +4851,7 @@ var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--su
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
 var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
-var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]";
+var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]";
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
 var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => Bun.file(join8(installedPackageRoot, "package.json")).json()).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed(() => {
   return;
@@ -4933,7 +4934,8 @@ var codexCommand = {
     "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
-    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store."
+    "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    `--cloud prepares a Codex Cloud environment from its setup script, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` as the environment's setup script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
   ],
   flags: {
     "codex-home": "string",
@@ -4943,7 +4945,8 @@ var codexCommand = {
     "dry-run": "boolean",
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
-    "no-tui": "boolean"
+    "no-tui": "boolean",
+    cloud: "boolean"
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -4952,6 +4955,16 @@ var codexCommand = {
     const dryRun = booleanFlag(args, "dry-run");
     const form = yield* formOf(args, env, CODEX_USAGE);
     const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map3(printed));
+    if (booleanFlag(args, "cloud")) {
+      const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
+      return printed({
+        ...report,
+        lines: [
+          `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+          ...report.lines
+        ]
+      });
+    }
     if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
       return yield* direct();
     const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);

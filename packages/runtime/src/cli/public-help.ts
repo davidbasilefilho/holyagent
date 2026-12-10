@@ -1,3 +1,4 @@
+import { CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
 import type { Command } from "./types.ts"
 
 const switches: Readonly<Record<string, string>> = {
@@ -11,7 +12,8 @@ const switches: Readonly<Record<string, string>> = {
   worktrees: "Enable or disable new threads in worktrees (on|off).",
   "device-access": "Enable or disable device setup (on|off).",
   "skip-ctx7": "Skip Context7 preparation.",
-  cloud: "Write settings for a claude.ai cloud session: no plugin entries.",
+  cloud:
+    "Set up from a cloud environment's setup script: claude.ai (no plugin entries) or Codex Cloud.",
   "codex-home": "Choose an explicit absolute Codex profile.",
   "root-only-catalog": "Select the reviewed native root-only catalog.",
   "browser-executable": "Add a portable browser executable to the graphical chooser.",
@@ -79,7 +81,14 @@ export const publicCommandHelp = (command: Command): string => {
               "Install the HolyAgent plugin through Claude Code before configuring its scope.",
               "This command reviews or updates settings, not the plugin or a running session.",
             ]
-          : []
+          : command.path[1] === "codex"
+            ? [
+                "",
+                "Codex Cloud: add this line as the environment's setup script. It uses CODEX_HOME, else ~/.codex.",
+                `  ${CODEX_CLOUD_SETUP_COMMAND}`,
+                "This route is untested in a real Codex Cloud environment.",
+              ]
+            : []
       : (command.notes?.length ?? 0) > 0
         ? ["", "Details:", ...(command.notes ?? [])]
         : []),

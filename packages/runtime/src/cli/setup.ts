@@ -35,7 +35,7 @@ import {
   scopeNotices,
   SCOPES,
 } from "../setup/scope.ts"
-import { CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
+import { CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
 import { CACHE_TTLS, type ClaudeChoices } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
@@ -110,7 +110,7 @@ const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   )
 
 const CODEX_USAGE =
-  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]"
+  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]"
 const PublicManifest = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
@@ -257,6 +257,7 @@ const codexCommand: Command = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    `--cloud prepares a Codex Cloud environment from its setup script, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` as the environment's setup script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`,
   ],
   flags: {
     "codex-home": "string",
@@ -267,6 +268,7 @@ const codexCommand: Command = {
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
     "no-tui": "boolean",
+    cloud: "boolean",
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -277,6 +279,30 @@ const codexCommand: Command = {
       const form = yield* formOf(args, env, CODEX_USAGE)
       const direct = () =>
         codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(Effect.map(printed))
+      if (booleanFlag(args, "cloud")) {
+        // Questions cannot be answered from an environment's setup script, so --cloud never opens
+        // the screen. It reuses the managed-profile apply that `setup codex cloud --apply` runs.
+        const report = yield* codexPlan(
+          args,
+          env,
+          cwd,
+          installedPackageRoot,
+          dryRun,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          true,
+        )
+        return printed({
+          ...report,
+          lines: [
+            `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+            ...report.lines,
+          ],
+        })
+      }
       if (
         dryRun ||
         booleanFlag(args, "no-tui") ||

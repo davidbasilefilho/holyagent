@@ -8,7 +8,7 @@ import {
   inCloudSession,
   findCommand,
   detectForm
-} from "./chunks/w0yavy79.js";
+} from "./chunks/w1nf71vf.js";
 import {
   StateIo,
   hasCode,
@@ -94,7 +94,7 @@ import {
   WithTrailer,
   Verbatim,
   Streamed
-} from "./chunks/zg88w9wj.js";
+} from "./chunks/4yywky8h.js";
 import"./chunks/w7cenmkw.js";
 import {
   harnessOf,
@@ -1413,7 +1413,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/r6tydy55.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/6ethvcq1.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1978,7 +1978,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/edy50q5r.js")),
+  promise(() => import("./chunks/72pg3da9.js")),
   promise(() => import("./chunks/szc4gtcn.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/1ad9x8px.js"));

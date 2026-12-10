@@ -1,8 +1,22 @@
 # Managed Codex Cloud
 
-> **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud route is untested. An agent following the Cloud route proceeds and reports that the route is untested.
+> **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested, both the setup-script line below and the Install-script installer after it. Testing them in a real Codex Cloud environment and fixing what you find are welcome as pull requests. An agent following a Cloud route proceeds and reports that the route is untested.
 
 Take this route when the host identifies the task as managed Codex Cloud. Codex Cloud documents no signal a process can use to detect it, so setup never infers it: the environment's Install script runs this route explicitly. A Claude Code cloud session has its own route ([Cloud setup by harness](../setup-surfaces.md#cloud-setup-by-harness)). Ask **zero questions**, even if native questions are available. Do not run local Codex, Pi or Claude setup, start another task on the user's behalf, or edit project `AGENTS.md`. Give the owner the instructions below. Keep installation, native discovery and runtime use as separate results.
+
+## The setup-script line
+
+Like Claude Code's cloud route, this one needs only the environment's setup script. In **Settings → Codex Cloud → Environments**, **Edit** the personal environment and add this one line to its setup (Install) script, keeping its other commands:
+
+```sh
+(cd ~ && bunx --bun holyagent@<version> setup codex --cloud --non-interactive)
+```
+
+`<version>` is the release you approve; the line is printed with this build's version by the CLI's `setup codex --help`. It names a version, not `latest`, so a later release cannot change what runs as root unreviewed, and it runs from the home directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the working directory, which can be a repository checkout whose files could redirect the package registry. Bun must be on the container's PATH, and the public npm registry and the public Context7 documentation endpoint must be reachable under the environment's policy.
+
+`setup codex --cloud` asks no questions and does what [native Codex setup](codex-native.md) does for one profile: it writes HolyAgent's instruction file, named `agents/*.toml` profiles and configuration, registers the local marketplace, installs the plugin with the container's own `codex` CLI, checks the enabled version, and installs or reuses `ctx7` with an anonymous documentation check (`--skip-ctx7` leaves that out). The profile is the environment's `CODEX_HOME` when it sets one, else Codex's default `~/.codex`; `--codex-home <absolute-directory>` overrides both. Existing settings it does not own are kept, and an existing `AGENTS.md` or `AGENTS.override.md` is handled as the native setup does, which fails without writes unless `--force` is given. It never installs or updates Codex itself (the platform provides it) and never touches a running task. Add `--dry-run` to the command to preview; it writes nothing.
+
+This route does not verify that Codex Cloud's managed launcher reads that profile; see [Provision the effective managed profile](#provision-the-effective-managed-profile). It is also untested in a real Codex Cloud environment. After saving, publish the environment and check a **new managed task** as in [Verify the new managed task](#verify-the-new-managed-task). It stays beside the Install-script installer below until it has been tested; use one of the two, not both.
 
 ## Personal account: prepare the existing environment
 
@@ -52,6 +66,8 @@ For a disposable environment whose test profile and user bin are already known, 
 Use the same named personal environment that produced the preparation logs, with a different, already authorized repository whose checkout does not provide the HolyAgent catalog. Do not add or switch access, check out HolyAgent in that task, copy its skills, or manually load them. If the repo or launcher cannot meet those conditions, report the limitation and stop. Confirm discovery from the prepared environment itself.
 
 ## Provision the effective managed profile
+
+The setup-script line above applies this profile in one step. The rest of this section is the installer route's explicit profile step.
 
 On a supported local profile, [native Codex setup](codex-native.md) selects `--codex-home`, then `CODEX_HOME`, then the native default. It stages HolyAgent's instruction file and named `agents/*.toml` profiles separately from the skill plugin. It preserves existing settings it does not own, registers the local marketplace, installs the plugin, and checks the enabled version with the native CLI. The npm package's role and skill files alone are not those registrations. [Custom agent discovery](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)
 
