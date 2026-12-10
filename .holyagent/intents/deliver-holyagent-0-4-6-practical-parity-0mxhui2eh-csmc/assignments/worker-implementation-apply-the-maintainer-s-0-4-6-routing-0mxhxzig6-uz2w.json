@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "apply-the-maintainer-s-0-4-6-routing",
   "objective": "Apply the maintainer's 0.4.6 routing decisions: the eight GPT-6.2 Sol code routes at medium, and every route's effort capped at xhigh.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Worktree /home/user/holyagent-feat-routing (branch feat/routing-effort-046 from dev): packages/core/src/pi/*/routes.ts and wherever else routes are declared (Kimi included), packages/core/src/pi/role-evidence.ts, docs/routing-evidence.md (its generated tables come from the build), packages/runtime/tests/routing-*.ts. Work only in that worktree."
   ],
@@ -58,7 +58,41 @@
     "agentId": "a5e3144eb851f8d1c",
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-10T19:29:09.450Z"
+    "startedAt": "2026-12-10T19:29:09.450Z",
+    "finishedAt": "2026-12-10T19:50:29.653Z"
+  },
+  "result": "result: both 0.4.6 decisions are applied in /home/user/holyagent-feat-routing, and `mise run verify` passes (exit 0, 5334 pass, 15 skip, 0 fail).\n\nNOTE ON LOCATION: the brief named /home/user/holyagent-ci-auto-reconcile as the work tree, but the scope and your later message pointed to feat-routing, so all final edits and checks ran in /home/user/holyagent-feat-routing. I ran no `git stash` or any other git write. The stash your message mentions was not mine, and ci-auto-reconcile now shows only unrelated modifications (docs/development.md, scripts/reconcile-*), none from me.\n\nChanges:\n- Decision 1 (`CODEX_ROUTES`): the eight Sol code routes are now medium: Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Reviewer.code, Reviewer.testing, Reviewer.audit, Reviewer.security. root, Worker.visual and Reviewer.visual stay xhigh. The reason is in the routes.ts comments and in docs/routing-evidence.md: E7/E8 and E5/E6 hold Sol rows at max only, and E12 is not on those roles' boards.\n- Decision 2 (ceiling at xhigh):\n\n  | Provider | Rows that ran at max | Now |\n  | --- | --- | --- |\n  | `minimax` | M4: implementation, integration, debugging, code review, security review | xhigh |\n  | `opencode-go` | `minimax-m4`: implementation, integration, debugging | xhigh |\n  | `opencode-go` | `glm-5.4`: code review, security review | high |\n  | `zai` | GLM-5.4: the same five as MiniMax | high |\n  | Kimi (`KIMI_ROUTES`) | seven rows | high |\n\n  Routing data rows are untouched. The claude, native Codex and Terra routes were already at or below xhigh.\n- docs/routing-evidence.md:\n  - The generated tables are regenerated.\n  - \"Left for 0.4.6\" is now \"## Routing decisions of 0.4.6\", with the eight moved routes, the held three and the reason, and the table of changed max rows.\n  - New \"Thinking ceiling\" section.\n  - Updated the heavy-rule bullets, the Native Codex table and the Settled defaults.\n- Tests:\n  - routing-evidence.test.ts: replaced the \"left for 0.4.6\" test with two tests. One pins the eight code routes at medium, derived medium, with FrontierCode scores 38.29/39.72/39.78 and costs 0.0199695 vs 0.0379498. The other pins root and the two visual routes at xhigh, with every Sol row on their boards at max only, and checks they are the only Sol routes that differ from the derived effort. The heading test follows the rename.\n  - routing-quality.test.ts: new `c17: no route runs above xhigh`. It covers every provider table row, the normal and fast profiles, screen routes, selections for 1–2 provider combinations, native Codex role files, Claude role specs and ROOT_EFFORTS. A fourth test pins the exact max→xhigh/high rows.\n  - Before the source change, the c17 table, selection and max→xhigh/high tests and the two new evidence tests failed on the base. The c17 native-file/Claude/root test passed on the base, since those routes were already capped; it pins that.\n\nchecks (all in /home/user/holyagent-feat-routing):\n- `bunx --no-install mise run verify` -> exit 0: check, lint, fmt:check and test all pass; 5334 pass, 15 skip, 0 fail across 226 files.\n- `bunx --no-install mise run build` -> exit 0. Regenerated dist is left changed in packages/integrations/claude/dist and packages/integrations/pi/dist, with chunk files renamed (deleted and added).\n\nblockers: none\n\nquestions:\n- Is the `fast` profile being a no-op for Kimi acceptable? Every Kimi row is now `high`, with no flash model and no level below it. I changed routing-quality's \"fast changes rows on every provider\" test to assert exactly this: 0 changes for Kimi, more than 0 for every other provider.\n\nnotes:\n- Edits outside the listed ownership paths, all needed for verify to pass:\n  - packages/core/src/config/schema.ts (KIMI_ROUTES, as the scope said \"Kimi included\").\n  - Test expectations that pin changed values: packages/runtime/tests/config/schema.test.ts, pi-reports-e2e.test.ts, pi/codex-provider.test.ts, pi/provider.test.ts, routing-dispatch.test.ts, screen.test.ts, packages/integrations/codex/tests/assets.test.ts, packages/integrations/pi/tests/routing.test.ts.\n  - Specific fixture changes: the routing-dispatch Kimi candidate effort max→high (the \"wrong efforts\" test relied on a max Kimi row matching the table); the screen test's \"effort above medium stays\" check now dispatches Worker.visual instead of Worker.debugging.\n- Stale docs outside my paths that still describe the old values. Please assign them:\n  - docs/pi/providers.md lines 89-95 (Kimi table at max), 111, 113, 154, 205, 220 and 228. Line 154 also links `routing-evidence.md#left-for-046`, which no longer exists; the new anchor is `#routing-decisions-of-046`.\n  - docs/pi/README.md line 60 (Kimi \"at max or high\").\n  - docs/routing-data-refresh.md lines 119-120 (name the old \"Left for 0.4.6\" section).\n- A screen Assignment on the eight code roles now runs Terra at medium, where it was xhigh.\n- Codex `fast` routes for the eight now go to Luna at medium, where they were high.\n- A MiniMax reviewer under `fast` steps from xhigh to high, where it stepped from max to xhigh.\n- User-supplied `pi.routes` overrides and user routing-evidence candidates can still name max; the ceiling applies only to default tables and derived routes.\n\nevidence:\nThe eight Sol code routes run at medium; root and the two visual Sol routes stay xhigh with the documented reason: packages/core/src/pi/codex/routes.ts; pinned by the two new tests in packages/runtime/tests/routing-evidence.test.ts; reason in docs/routing-evidence.md \"Routing decisions of 0.4.6\"; verify-log shows 0 fail.\nNo route of any harness, provider or profile runs above xhigh: the c17 tests in packages/runtime/tests/routing-quality.test.ts, verify exit 0.\nTests pin both decisions and fail without the change: the c17 table/selection/max→xhigh-high tests and the two evidence tests failed on the unmodified source before the edits, and pass after. One c17 test already passed on the base and is a regression pin.\ndocs/routing-evidence.md and route comments match the tables; mise run verify passes: the generated regions are regenerated and `its generated regions equal what the route tables ... produce` passes; `bunx --no-install mise run verify` exit 0 with 0 fail.\ndiff-file: /tmp/claude-0/s/668644498738/scratchpad/routing-effort-046.diff (995 lines, 17 paths; generated dist excluded)\nverify-log: /tmp/claude-0/s/668644498738/scratchpad/verify-routing.log (ends with `exit 0`)\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "verify 5334 pass 0 fail; both decisions pinned by tests that fail on the base; stale docs repaired by the root; Kimi fast no-op accepted as a consequence of the ceiling",
+    "criteria": [
+      {
+        "criterion": "The eight Sol code routes run at medium; root and the two visual Sol routes stay xhigh with the documented reason",
+        "support": "packages/core/src/pi/codex/routes.ts; pinned by the two new tests in packages/runtime/tests/routing-evidence.test.ts; reason in docs/routing-evidence.md \"Routing decisions of 0.4.6\"; verify-log shows 0 fail."
+      },
+      {
+        "criterion": "No route of any harness, provider or profile runs above xhigh",
+        "support": "the c17 tests in packages/runtime/tests/routing-quality.test.ts, verify exit 0."
+      },
+      {
+        "criterion": "Tests pin both decisions and fail without the change",
+        "support": "the c17 table/selection/max→xhigh-high tests and the two evidence tests failed on the unmodified source before the edits, and pass after. One c17 test already passed on the base and is a regression pin."
+      },
+      {
+        "criterion": "docs/routing-evidence.md and route comments match the tables; mise run verify passes",
+        "support": "the generated regions are regenerated and `its generated regions equal what the route tables ... produce` passes; `bunx --no-install mise run verify` exit 0 with 0 fail."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/routing-effort-046.diff (995 lines, 17 paths; generated dist excluded)"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/verify-routing.log (ends with `exit 0`)"
+      }
+    ]
   },
   "createdAt": "2026-12-10T19:20:36.391Z"
 }
