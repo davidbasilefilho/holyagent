@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "bring-feat-codex-cloud-setup-to-merge",
   "objective": "Bring feat/codex-cloud-setup to merge-ready: close the review's blockers and apply the cloud exit rule to setup codex --cloud.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Worktree /home/user/holyagent-feat-codex-cloud-setup (branch feat/codex-cloud-setup; dev, now at version 0.4.6 with the cloud setup fix of #266, is merged in). Work only in that worktree, not in /home/user/holyagent."
   ],
@@ -63,7 +63,37 @@
     "agentId": "ad1ede1f0e1a97474",
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-10T19:30:29.603Z"
+    "startedAt": "2026-12-10T19:30:29.603Z",
+    "finishedAt": "2026-12-10T19:44:24.970Z"
+  },
+  "result": "result: the three review blockers are closed and setup codex --cloud now follows the cloud exit rule. mise run verify passes (exit 0, 5352 pass, 15 skip, 0 fail, 227 files) and every printed setup line names 0.4.6.\n\nevidence:\n- setup codex --cloud never prompts, alone or with other flags, and exits 0 with the ! line when a step fails; setup codex cloud --apply is unchanged: the --cloud branch sits above the interactive check and ends in printed(..., \"codex\"). No-prompt tests run --cloud alone, with --form normal and with --force, with a terminal attached and dying TUI and stdin; a control shows plain setup codex reaches the TUI (exit 4). Exit-0 tests cover a ctx7 quota failure, a missing platform codex, a conflicting AGENTS.md and a non-empty AGENTS.override.md; without --cloud the ctx7 failure exits 1. codex-cloud.ts changed only in its --instructions text; setup-codex-cloud.test.ts passes.\n- The no-prompt and exit-0 behaviors have tests that fail without them, and no test depends on the network or an unpinned package: mutant 1 fails 3 no-prompt tests, mutant 2 fails 4 exit-0 tests; the fake codex imports only node: modules; ctx7 is skipped or faked in-process.\n- Help, docs, README and INSTALL are accurate and not duplicated; mise run verify passes: README and INSTALL link to docs/install/codex-cloud.md#the-setup-script-line; help keyed per target with a test; verify exit 0.\n- diff-file: /tmp/claude-0/s/668644498738/scratchpad/assignment-0mxhyc7p3-nz0b.diff\n- verify-log: /tmp/claude-0/s/668644498738/scratchpad/verify-log.txt\nnotes: Windows run of the listed test is unverified until CI; a relative --codex-home under --cloud is a tolerated failed step.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Mutants prove the new tests; verify passed; remaining doc repeats fixed by the root in the same commit",
+    "criteria": [
+      {
+        "criterion": "setup codex --cloud never prompts, alone or with other flags, and exits 0 with the ! line when a step fails; setup codex cloud --apply is unchanged",
+        "support": "the --cloud branch sits above the interactive check and ends in printed(..., \"codex\"). No-prompt tests run --cloud alone, with --form normal and with --force, with a terminal attached and dying TUI and stdin; a control shows plain setup codex reaches the TUI (exit 4). Exit-0 tests cover a ctx7 quota failure, a missing platform codex, a conflicting AGENTS.md and a non-empty AGENTS.override.md; without --cloud the ctx7 failure exits 1. codex-cloud.ts changed only in its --instructions text; setup-codex-cloud.test.ts passes."
+      },
+      {
+        "criterion": "The no-prompt and exit-0 behaviors have tests that fail without them, and no test depends on the network or an unpinned package",
+        "support": "mutant 1 fails 3 no-prompt tests, mutant 2 fails 4 exit-0 tests; the fake codex imports only node: modules; ctx7 is skipped or faked in-process."
+      },
+      {
+        "criterion": "Help, docs, README and INSTALL are accurate and not duplicated; mise run verify passes",
+        "support": "README and INSTALL link to docs/install/codex-cloud.md#the-setup-script-line; help keyed per target with a test; verify exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/assignment-0mxhyc7p3-nz0b.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/668644498738/scratchpad/verify-log.txt"
+      }
+    ]
   },
   "createdAt": "2026-12-10T19:30:28.983Z"
 }
