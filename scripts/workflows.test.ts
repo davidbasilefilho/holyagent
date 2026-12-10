@@ -456,12 +456,13 @@ describe("the publishing workflows", () => {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("there are exactly three top-level publishing workflows, and only validation is reusable", () => {
+  test("there are exactly three top-level publishing workflows and the reconcile workflow, and only validation is reusable", () => {
     expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
     expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
     expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
       "dev.yml",
       "pr.yml",
+      "reconcile.yml",
       "stable.yml",
       "validation.yml",
     ])
@@ -552,6 +553,67 @@ describe("the publishing workflows", () => {
     const text = JSON.stringify(jobs)
     expect(text).not.toMatch(/npm-publishing|npm publish/)
     expect(text).not.toMatch(channel("latest"))
+  })
+})
+
+describe("reconcile.yml", () => {
+  const file = ".github/workflows/reconcile.yml"
+  const workflow = parse(file) as {
+    on: Record<string, unknown>
+    permissions: Record<string, string>
+    concurrency: { group: string; "cancel-in-progress": boolean }
+    jobs: Record<
+      string,
+      {
+        if?: string
+        environment?: string
+        permissions?: Record<string, string>
+        steps: Array<{ uses?: string; run?: string; env?: Record<string, string> }>
+      }
+    >
+  }
+  const job = workflow.jobs["reconcile"]
+
+  test("runs only on pushes to main and dev, queued per branch and never cancelled", () => {
+    expect(workflow.on).toEqual({ push: { branches: ["main", "dev"] } })
+    expect(Object.keys(workflow.jobs)).toEqual(["reconcile"])
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
+    // One group per ref: a pending dev run must never replace a pending main run.
+    expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
+  })
+
+  test("holds no write permission: the writes use the environment's token", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" })
+    expect(job?.permissions).toBeUndefined()
+    expect(job?.environment).toBe("reconcile")
+    expect(job?.if).toBe(
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
+    )
+  })
+
+  test("passes the branch and the token to the script through the environment only", () => {
+    const steps = job?.steps ?? []
+    const script = steps.find(({ run }) => run?.includes("scripts/reconcile-branches.ts"))
+    expect(script?.run).toBe('bun scripts/reconcile-branches.ts "$BRANCH"')
+    expect(script?.env).toEqual({
+      RECONCILE_TOKEN: "${{ secrets.RECONCILE_TOKEN }}",
+      BRANCH: "${{ github.ref_name }}",
+    })
+    // No expression inside a script, and the token reaches no other step.
+    for (const step of steps) expect(step.run ?? "").not.toContain("${{")
+    expect(steps.filter(({ env }) => JSON.stringify(env ?? {}).includes("secrets."))).toHaveLength(
+      1,
+    )
+    expect(read(file)).not.toMatch(
+      /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
+    )
+  })
+
+  test("checks out full history without keeping credentials", () => {
+    const checkout = job?.steps.find(({ uses }) => uses?.startsWith("actions/checkout@")) as
+      | { with?: Record<string, unknown> }
+      | undefined
+    expect(checkout?.with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
   })
 })
 

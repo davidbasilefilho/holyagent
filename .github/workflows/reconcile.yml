@@ -1,0 +1,46 @@
+name: Reconcile
+
+# Keeps dev and the open pull requests into dev free of the conflicts a squash merge causes. After a
+# squash into main it merges main back into dev with `-s ours` through a pull request; after a squash
+# into dev it brings each open same-repository pull request up to date with dev. The logic is in
+# scripts/reconcile-branches.ts; docs/development.md ("Reconciling after a squash") has the rules and the
+# settings it needs. It is a workflow of its own so that a failure here never blocks or cancels a
+# publication, and it holds no write permission: the writes use RECONCILE_TOKEN, because a push or a
+# pull request made with the workflow token starts no workflow, so the required checks would never run.
+on:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+# One run per branch, queued behind a running one and never cancelled. A newer pending run replaces an
+# older pending one, which loses nothing: the script reads the current branch heads, not the event.
+# main and dev have separate groups so that a dev run can never replace a pending main run.
+concurrency:
+  group: reconcile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.repository == 'davidbasilefilho/holyagent' && github.ref_protected
+    # Holds RECONCILE_TOKEN and restricts it to runs on main and dev; see docs/development.md.
+    environment: reconcile
+    runs-on: ubuntu-latest
+    # A reconcile pull request waits for the required checks, the slowest of which takes about 30 minutes.
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Reconcile
+        env:
+          RECONCILE_TOKEN: ${{ secrets.RECONCILE_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: bun scripts/reconcile-branches.ts "$BRANCH"
