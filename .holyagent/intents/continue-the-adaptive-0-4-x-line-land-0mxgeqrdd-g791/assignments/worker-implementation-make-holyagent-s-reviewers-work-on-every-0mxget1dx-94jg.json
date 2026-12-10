@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-holyagent-s-reviewers-work-on-every",
   "objective": "Make HolyAgent's reviewers work on every host and report findings a root can act on, with lean tool schemas (items H1-H6 from an audit of a review run).",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "Work only in the worktree /home/user/holyagent-reviewers (branch fix/reviewer-tools-and-reports, from dev); every path below is relative to it. Sources: packages/integrations/claude/src/agents.ts and its tests, packages/runtime/src/instructions/requirements/** and every family under packages/runtime/src/instructions/*/ that holds the touched role or root text, coverage.ts, the matching tests; regenerate with mise run build."
   ],
@@ -61,7 +61,9 @@
     "agentId": "a50d734e733a4e13e",
     "model": "sonnet",
     "effort": "high",
-    "startedAt": "2026-12-09T17:35:57.717Z"
+    "startedAt": "2026-12-09T17:35:57.717Z",
+    "finishedAt": "2026-12-10T18:42:41.063Z"
   },
+  "result": "interrupted: The session that launched this agent ended before 0.4.6 began; no live agent remains and no report arrived.\n",
   "createdAt": "2026-12-09T17:35:55.461Z"
 }
