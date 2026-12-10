@@ -14,8 +14,9 @@ export interface Recorded {
 }
 
 /**
- * The answers to the `includeGitInstructions` recommendation: `apply` writes `false`, `keep` leaves
- * Claude Code's own git instructions in force.
+ * The answers `--git-instructions` accepts: `apply` writes `includeGitInstructions: false`, `keep`
+ * leaves Claude Code's own git instructions in force, as they are without an answer. Setup no
+ * longer asks; an answer is for a user who gives one, and a recorded answer still decodes.
  */
 export const GIT_ANSWERS = ["apply", "keep"] as const
 
@@ -50,7 +51,7 @@ const RecordFile = Schema.Struct({
 /** What the record holds for one settings file. */
 interface FileRecord {
   readonly keys: ReadonlyArray<Recorded>
-  /** The answer to the git recommendation, once given. */
+  /** The answer given with `--git-instructions`, once given. */
   readonly gitInstructions?: GitAnswer
   /** The answer to the compaction question of the project's shared settings, once given. */
   readonly compaction?: CompactionAnswer
@@ -113,14 +114,6 @@ export const readRecorded = Effect.fn("readRecorded")(function* (env: Env, file:
 })
 
 /**
- * The answer recorded for the git recommendation of the settings file `file`, or undefined while it
- * is unanswered. Fails with SetupFailure when the record exists but cannot be decoded.
- */
-export const readGitAnswer = Effect.fn("readGitAnswer")(function* (env: Env, file: string) {
-  return (yield* load(env))[keyOf(file)]?.gitInstructions
-})
-
-/**
  * The answer recorded for the compaction question of the settings file `file`, or undefined while
  * it is unanswered. Fails with SetupFailure when the record exists but cannot be decoded.
  */
@@ -132,8 +125,8 @@ export const readCompactionAnswer = Effect.fn("readCompactionAnswer")(function* 
 })
 
 /**
- * Records `answer` as the answer to the git recommendation of the settings file `file`, keeping the
- * keys recorded for it. Fails with SetupFailure when the record cannot be decoded or written.
+ * Records `answer` as the `--git-instructions` answer of the settings file `file`, keeping the keys
+ * recorded for it. Fails with SetupFailure when the record cannot be decoded or written.
  */
 export const recordGitAnswer = Effect.fn("recordGitAnswer")(function* (
   env: Env,

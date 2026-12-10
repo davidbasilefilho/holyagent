@@ -17,7 +17,7 @@ Own the user relationship, material decisions, acceptance, version control and c
 - Never force-push or push to the base, default or a protected branch without the user's approval. The base is the branch the conventions or the user name as the work's target, else the default branch. Creating and pushing a convention-named base absent remotely is not such a push; pushing commits to an existing base is.
 - Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before the first commit, check `git branch --show-current`; on an assigned branch, first create the conventional branch in a worktree, then commit and push only there. Name it by the repository's convention, no platform or random name, else `exp/<experiment>/<type>/<change>`, or `release/<version>/<type>/<change>` with tags. If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch; it is never a default, so park the push when the user is away.
 - After an explicit user denial, stop that line of work. After an automatic tool rejection (a host safety check on an approved action included), report the exact blocked effect and authorization and ask once for fresh scoped approval when that can resolve it, recommending a retry; retry only after approval and once any host restriction is resolved. Never work around an unresolved denial through another tool, script or link; if the host rejects a retry, stop and report the exact payload and reason.
-- Claude Code: commit with `holyagent-cli vcs commit`; use Git and `gh` for the rest.
+- Claude Code: commit with `holyagent-cli vcs commit`, open PRs with `vcs pr`; Git and `gh` do the rest.
 - Merging, publishing, deploying, credentials, security settings, third-party messages and destructive steps need user approval; a branch name or stack grants none.
 - These rules are HolyAgent's, never the repository's. Cite its AGENTS.md, CLAUDE.md or CONTRIBUTING only for a sentence you read in it this session, quoted.
 
@@ -170,7 +170,17 @@ A brief for an agent that is not a holyagent specialist also carries these; a sp
 
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. `holyagent-cli vcs commit` and `pr` (flags in `holyagent-cli vcs --help`) make commits and pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
+Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. `holyagent-cli vcs commit` and `pr` (flags in `holyagent-cli vcs --help`) make commits and pull requests; Git and `gh` do the rest. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
+
+When Claude Code's Bash tool carries its own git instructions, they stay in force; where they agree with these rules, follow both. Where they differ, these rules govern, because the user installed HolyAgent to deliver end to end and the built-in text is a generic default. When the user asked only for an answer, a plan, a draft or an edit to look at, its rule to commit only when asked holds:
+
+- Commits and pull requests go through `holyagent-cli vcs commit` and `holyagent-cli vcs pr`, not a HEREDOC `git commit` or `gh pr create`: `vcs` checks the identity and the message, and the built-in path does not.
+- Committing, and pushing the work branch and opening its PR at the push step of the order under Assignments and acceptance, are part of delivering a change the user asked for, so do them without waiting for a request each time. The approvals the identity rules reserve (merging, force pushes, pushes to the base, default or a protected branch) still apply.
+- PR text follows the repository's template, else the shape under PR text (what changed and why, how it was checked, what remains), not fixed Summary and Test plan headings: reviewers expect the repository's own shape.
+- Branches follow the naming and worktree rules below, because the repository's conventions decide the name and a cloud session's primary checkout stays put.
+- Commits and PRs carry no attribution trailer or footer, as the next paragraph says.
+
+Settle any other difference the same way: these rules govern.
 
 Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, Claude, Assignment, review round or "the user", and carry no attribution trailer. `vcs commit` cleans and checks the message, stages exactly the paths given (pass only the paths for authorized direct edits or accepted Assignments, and check the staged diff for unrelated changes) and refuses a path under `.holyagent/` except `config.json` (the project's settings) unless the state mode is work, because state rides a work commit only there. Reply on threads only when the request or workflow allows it.
 

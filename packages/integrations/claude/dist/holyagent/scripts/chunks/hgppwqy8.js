@@ -64,14 +64,12 @@ import {
   removeRecorded,
   CLOUD_FIX,
   CACHE_TTLS,
-  gitInstructionsPending,
-  gitNote,
   mergeUserSettings,
   take,
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./jdvjha0a.js";
+} from "./vk5n0fh9.js";
 import {
   StateIo,
   CorruptRecord,
@@ -180,13 +178,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./5mgy8wsn.js";
+} from "./qyzxb9d0.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./fp3r8ea3.js";
+} from "./a95vsnpk.js";
 import {
   decode
 } from "./1cd0ab2j.js";
@@ -7851,15 +7849,11 @@ var checkCtx7 = (env, fix = FIX) => gen(function* () {
 });
 var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
 var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
-var checkGitRecommendation = (env, file, scope) => gitInstructionsPending(env, file).pipe(map3((open) => open ? [
-  gitNote(scope === "user" ? "answer it with /holyagent:setup" : `answer it with /holyagent:setup --scope ${scope}`)
-] : []), orElseSucceed(() => []));
 var checks = (env, file, scope) => all([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-  checkSettings(file, scope, inCloudSession(env)),
-  checkGitRecommendation(env, file, scope)
-]).pipe(map3(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]));
+  checkSettings(file, scope, inCloudSession(env))
+]);
 var doctor2 = fn("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();

@@ -16,13 +16,7 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import {
-  CLOUD_FIX,
-  gitInstructionsPending,
-  gitNote,
-  mergeUserSettings,
-  missingSettingKeys,
-} from "./settings.ts"
+import { CLOUD_FIX, mergeUserSettings, missingSettingKeys } from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
 import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
@@ -84,39 +78,17 @@ const checkSettings = (file: string, scope: Scope, cloud: boolean) =>
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
 
-/**
- * The note for an open git recommendation, or no line. A note is not a failure: setup is complete
- * without the answer, and a file that cannot be read is already the settings check's failure.
- */
-const checkGitRecommendation = (env: Env, file: string, scope: Scope) =>
-  gitInstructionsPending(env, file).pipe(
-    Effect.map((open) =>
-      open
-        ? [
-            gitNote(
-              scope === "user"
-                ? "answer it with /holyagent:setup"
-                : `answer it with /holyagent:setup --scope ${scope}`,
-            ),
-          ]
-        : [],
-    ),
-    Effect.orElseSucceed((): ReadonlyArray<string> => []),
-  )
-
 const checks = (env: Env, file: string, scope: Scope) =>
   Effect.all([
     checkBun,
     checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
     checkSettings(file, scope, inCloudSession(env)),
-    checkGitRecommendation(env, file, scope),
-  ]).pipe(Effect.map(([bun, ctx7, settings, git]) => [bun, ctx7, settings, ...git]))
+  ])
 
 /**
- * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability,
- * the required keys of the settings of the chosen scope (`user` unless set; `project` and `local`
- * are found from `cwd`, the process directory when absent) with, as a `~` note and never a failure,
- * the `includeGitInstructions` recommendation while it is unanswered, then the Pi checks of
+ * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability
+ * and the required keys of the settings of the chosen scope (`user` unless set; `project` and
+ * `local` are found from `cwd`, the process directory when absent), then the Pi checks of
  * {@link piChecks} (the form in force and each enabled capability's health included) when Pi is in
  * use and `pi.enable` is on in the HolyAgent config of that scope (the user's file for `user`, so a
  * repository's own config cannot change what doctor expects of the global install; the project's
@@ -220,8 +192,8 @@ export const doctor = Effect.fn("doctor")(function* (
     options.fix && failing("settings")
       ? yield* asStep(
           `${scope} settings`,
-          // The checks name an open git recommendation; `--fix` never answers it for the user, and
-          // it never sets the root's effort over one the user chose.
+          // `--fix` never raises the project's compaction question, which is the user's to answer,
+          // and it never sets the root's effort over one the user chose.
           mergeUserSettings({
             env,
             file,
