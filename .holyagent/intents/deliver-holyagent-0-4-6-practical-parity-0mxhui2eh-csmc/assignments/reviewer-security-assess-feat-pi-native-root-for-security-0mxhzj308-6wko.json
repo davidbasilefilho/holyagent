@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxhzj308-6wko",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-feat-pi-native-root-for-security",
+  "objective": "Assess feat/pi-native-root for security vulnerabilities before its PR to dev: who gets the native holyagent_* tools and wait_for_agents in Pi, and what a caller can do with them.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-feat-pi-native-root (read-only; make no writes there or anywhere in git). Range: merge-base with origin/dev (1b878e83951a939d1487084591a8accdc2743a2b) up to HEAD. Diff file without generated dist: /home/user/holyagent-work/pi-native-root.diff. Read the surrounding source of each changed path, not only the diff.",
+    "Trust boundaries to trace: the default grant (terminal UI or T3 Code, via drivenByPerson and isT3Session), the --holyagent-native-root flag, child sessions (#<8hex> names) and the configuration off switch; each native tool's inputs to the state, version-control and process sinks it reaches; whether a child or an RPC automation process can obtain root-only tools; T3 detection through T3_PI_RUNTIME_MODE / T3_MCP_URL being a host signal, not authentication (judge whether that matters given who controls the process environment)."
+  ],
+  "constraints": [
+    "Report findings only with a source-to-sink trace and a severity; mark a validated vulnerability blocking, everything else optional."
+  ],
+  "criteria": [
+    {
+      "text": "Every finding traces a reachable source to a sink with its preconditions, and states whether the change introduces or worsens it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States whether a child session or an unflagged RPC automation process can reach a root-only native tool",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxhxzhg9-v0wl"
+  ],
+  "createdAt": "2026-12-10T20:03:49.112Z"
+}
