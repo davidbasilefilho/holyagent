@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxhxxyrz-8vii",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-security-findings-of-the",
+  "objective": "Close the security findings of the reconcile workflow on ci/auto-reconcile so a forged reconcile branch cannot change dev's content.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-ci-auto-reconcile (branch ci/auto-reconcile, dev already merged in): scripts/reconcile-*.ts and their tests, .github/workflows/reconcile.yml only if needed, docs/development.md. Work only in that worktree."
+  ],
+  "constraints": [
+    "Security review findings are in /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxhwkipv-8yne.md (read it, including its PoC description). F1 (Medium, blocking): verifyOwnBranch accepts a pre-existing reconcile/main-<sha> branch whose merges revert dev (M1 with parents dev tip and an ancient dev commit and the ancient tree, M2 merging main with M1's tree), and the bot merges it. Fix by checking the real invariant before every merge into dev: git merge-tree --write-tree <dev> <head> must equal dev's tree, re-checked right before ctx.api.merge; add a regression test with the M1/M2 shape that fails without the fix.",
+    "Also fix F2 (do not pass RECONCILE_TOKEN in the environment of git child processes; the extraheader carries the credential), and F5 (exclude holyagent/state from the PR-branch updates, and cap the conflict comment so it stays under GitHub's 65536-character limit). F3 and F4 are documented trade-offs: leave them, and keep the docs accurate.",
+    "Follow AGENTS.md (Effect and tagged errors, Schema at boundaries, Bun APIs, JSDoc on exports). Native mise is at /root/.local/bin/mise: export PATH=/root/.local/bin:$PATH, then run gates as bunx --no-install mise run <task> (targeted bun test while working; mise run verify once at the end; mise run build after source changes). Dependencies are installed. Make no commits and no git writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "A reconcile branch whose merge into dev would change dev's tree is refused before any merge, also when dev moves after verification",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A regression test with the M1/M2 revert shape fails without the fix and passes with it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "git child processes no longer receive RECONCILE_TOKEN; holyagent/state is never updated; the conflict comment is length-capped",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "scripts",
+    "docs",
+    ".github"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-10T19:19:24.240Z"
+}
