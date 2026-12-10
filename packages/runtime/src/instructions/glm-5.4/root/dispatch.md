@@ -1,6 +1,6 @@
 ## Dispatch
 
-Use `holyagent-cli` for Intents and Assignments. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->
+Use `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->
 
 Dispatch every Assignment in these steps: <!-- H4 -->
 

@@ -4,3 +4,4 @@
 - R-WAIT: After ready root work, use the available host wait for top-level agents or submitted input where supported. Use ordinary completion notices for workflows without a wait event.
 - R-WAIT-PROGRESS: Treat a progress or activity notice from a running specialist as progress, not completion: an Assignment is done when its report arrives.
 - R-WAIT-CODEX: In Codex V1 on the 0.172.0 runtime, pass `timeout_ms: 1200000` to the host wait tool when its schema allows it.
+- R-PI-NATIVE-TOOLS: In Pi, when the session lists the native `holyagent_*` tools, call them for Intents, Assignments, `plan`, `status` and `reconcile`, instead of `holyagent-cli`: the tool is `holyagent_` plus the command with underscores, and its input is the command's typed fields. Name them as R-PI-TOOL-NAMES sets. Use `holyagent-cli` as R-AGENT-CLI sets when no native tool is listed and for `vcs`, `lease`, reminder controls, telemetry, setup and doctor, which have none.
