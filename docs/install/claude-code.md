@@ -46,7 +46,8 @@ Use the line exactly as the SessionStart notice, `holyagent doctor` and the `/ho
 
 - A session that is already running keeps the settings it started with. Settings written during it, by `holyagent setup` or `holyagent doctor --fix`, apply only to sessions started afterwards.
 - While setup is incomplete, the SessionStart notice and `holyagent doctor` say so and name this line. They stop once the settings and ctx7 are in place, and a cloud check does not ask for the plugin entries.
-- A setup script that exits non-zero stops the session from starting, and `setup` exits 1 when any step fails. If the environment's network blocks the package registry or Context7, add `--skip-ctx7` (readiness stays unverified) or end the line with `|| true`.
+- A setup script that exits non-zero stops the session from starting, so a cloud run (`--cloud`, or any run with `CLAUDE_CODE_REMOTE=true`) reports a failed step with its `!` line and a closing `~ cloud:` note and still exits 0. The other steps run as usual, and a bad command line is still a usage error. Without `--cloud`, outside a cloud session, `setup` exits 1 when any step fails. `holyagent doctor` still fails for what is missing, such as a lacking settings key or a ctx7 that is not installed; it checks that ctx7 is installed, not the documentation lookup.
+- Context7's public allowance can run out. The ctx7 step then prints `! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded` (a spent short-term limit reads `the public rate limit was reached`) and the session starts anyway. Run `/holyagent:setup` once the allowance resets to check documentation again. Setup never adds a Context7 API key. If the environment's network blocks the package registry or Context7, add `--skip-ctx7` to leave readiness unverified without trying.
 
 ## Standalone skills
 

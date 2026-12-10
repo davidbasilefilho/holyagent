@@ -34,7 +34,7 @@ import {
   optedOut,
   SYNCED_FILE,
   EVENTS_FOLDER
-} from "./8wmhm57f.js";
+} from "./194fa9ze.js";
 import {
   spawn
 } from "./40xk4zkv.js";
