@@ -1628,6 +1628,22 @@ const PI_TOOL_NAMES = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * The native `holyagent_*` tools of the Pi root: the Pi families' root text names them, and Claude
+ * Code has no such tools (its host supplies no trusted per-call authority), so the one place that
+ * grants them stands for it.
+ */
+const PI_NATIVE_TOOLS = {
+  "R-PI-NATIVE-TOOLS": { section: "root/workflows.md", phrase: "`holyagent_assignment_dispatch`" },
+} as const satisfies Record<string, Coverage>
+
+const PI_NATIVE_TOOLS_CARRIED = {
+  "R-PI-NATIVE-TOOLS": {
+    carriedBy: "packages/integrations/pi/src/native-tools.ts",
+    phrase: "nativeRootGranted",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Requirements the instruction review redefined, split or added. An entry here overrides any
  * earlier one for the same id, and each phrase is specific to the new wording, so the old text
  * fails it.
@@ -2170,6 +2186,7 @@ const KIMI_BASED = {
   ...ORCHESTRATION_COVERAGE,
   ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
+  ...PI_NATIVE_TOOLS,
   "R-PERFORMANCE-ROUTE": {
     section: "root/skills.md",
     phrase:
@@ -2197,6 +2214,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
+    ...PI_NATIVE_TOOLS_CARRIED,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
@@ -2211,6 +2229,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
+    ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
@@ -2225,6 +2244,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
+    ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
@@ -2244,6 +2264,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
+    ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],
