@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent"
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { makeContext } from "@holyagent/core"
 import { Cause, Effect, Schema } from "effect"
 import { type TSchema, Type } from "typebox"
@@ -9,6 +9,7 @@ import { firstPassPrompt } from "../../../runtime/src/prompts/index.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
 import { reportsToolExposure } from "./host-features.ts"
 import { authenticatedPiModels } from "./profile-gate.ts"
+import { isT3Session } from "./t3.ts"
 
 /**
  * Explicit root capability, an override of the default grant; child sessions do not inherit
@@ -22,25 +23,36 @@ export interface NativeHost {
   /** Whether this is the root role and not a session the subagent package launched. */
   readonly isRoot: () => boolean
   /**
-   * Whether Pi bound this session to a user interface (`ctx.hasUI`: its terminal UI or RPC mode).
-   * The pinned subagent package binds its children without one, so with the root role it grants the
-   * root capability by default. Absent or false, only the explicit flag grants it.
+   * Whether a person drives this session (see {@link drivenByPerson}). The pinned subagent package
+   * binds its children with no mode, so with the root role it grants the root capability by
+   * default. Absent or false, only the explicit flag grants it.
    */
-  readonly isInteractive?: () => boolean
+  readonly isPersonDriven?: () => boolean
 }
 
 /**
+ * Whether a person drives the session: Pi's terminal UI (`ctx.mode` is `tui`) or T3 Code (see
+ * {@link isT3Session}). `ctx.hasUI` does not tell, since Pi's RPC mode binds a user interface
+ * unconditionally and RPC is also how SDK clients, CI and orchestrators automate Pi; those still
+ * need the explicit flag.
+ */
+export const drivenByPerson = (
+  context: Pick<ExtensionContext, "mode">,
+  env: Readonly<Record<string, string | undefined>>,
+): boolean => context.mode === "tui" || isT3Session(context, env)
+
+/**
  * Whether the session holds the native root capability: the root role, and either the explicit flag
- * or, with no flag, a session bound to a user interface. A throwing host or role check denies, so
- * an unreadable session never gains authority.
+ * or, with no flag, a session a person drives. A throwing host or role check denies, so an
+ * unreadable session never gains authority.
  */
 export const nativeRootGranted = (
   pi: Pick<ExtensionAPI, "getFlag">,
   isRoot: () => boolean,
-  isInteractive: () => boolean = () => false,
+  isPersonDriven: () => boolean = () => false,
 ): boolean => {
   try {
-    return isRoot() && (pi.getFlag(NATIVE_ROOT_FLAG) === true || isInteractive())
+    return isRoot() && (pi.getFlag(NATIVE_ROOT_FLAG) === true || isPersonDriven())
   } catch {
     return false
   }
@@ -67,7 +79,7 @@ export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeT
   const active = new Map<AbortController, Promise<unknown>>()
   const rootFlag = () => {
     try {
-      return reportsToolExposure(pi) && nativeRootGranted(pi, host.isRoot, host.isInteractive)
+      return reportsToolExposure(pi) && nativeRootGranted(pi, host.isRoot, host.isPersonDriven)
     } catch {
       return false
     }
@@ -79,7 +91,7 @@ export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeT
   }
   pi.registerFlag(NATIVE_ROOT_FLAG, {
     description:
-      "Grant HolyAgent native tools to this root session in modes with no user interface (they are on by default in the terminal UI and RPC mode)",
+      "Grant HolyAgent native tools to this root session outside the terminal UI and T3 Code (they are on by default in both, and need this flag for RPC automation, print and JSON modes)",
     type: "boolean",
   })
   const setEnabled = (confirmed: boolean) => {

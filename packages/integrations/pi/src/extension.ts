@@ -85,7 +85,7 @@ import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { subagentEventsKnown } from "./host-features.ts"
-import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
+import { drivenByPerson, NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
   checkProfileLaunch,
@@ -1312,16 +1312,17 @@ export const createExtension =
     }).pipe(Effect.orDie)
 
     // The native root capability needs the root role in a session that no package launched, and
-    // then either the explicit flag or a session Pi bound to a user interface (see
-    // `nativeRootGranted`). The subagent package gives every child a `#<id>` name and binds it with
-    // no interface, so a child fails both ways even when its role reads as the default root.
-    // `interactive` is read at each start and compaction, since `ctx` is a live view that Pi stops
-    // after a reload; a read that throws counts as no interface.
-    let interactive = false
+    // then either the explicit flag or a session a person drives: Pi's terminal UI or T3 Code (see
+    // `drivenByPerson`). The subagent package gives every child a `#<id>` name and binds it with no
+    // mode, so a child fails both ways even when its role reads as the default root; RPC
+    // automation outside T3 Code needs the flag. `personDriven` is read at each start and
+    // compaction, since `ctx` is a live view that Pi stops after a reload; a read that throws
+    // counts as not driven.
+    let personDriven = false
     const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName())
-    const isInteractive = () => interactive
-    const native = registerNativeTools(pi, { env, isRoot, isInteractive })
-    const agentWait = registerAgentWait(pi, isRoot, false, isInteractive)
+    const isPersonDriven = () => personDriven
+    const native = registerNativeTools(pi, { env, isRoot, isPersonDriven })
+    const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven)
     let aliasesAllowed = false
     let ownedAliases: ReadonlyArray<string> = []
     let suppressedAliases: ReadonlyArray<string> = []
@@ -1519,7 +1520,7 @@ export const createExtension =
     // started has ended, the ones of an older start or compaction included, and every child they
     // started has exited or its stop grace (STOP_GRACE_MS, the graceMs option) has passed.
     const release = (): Promise<void> => {
-      interactive = false
+      personDriven = false
       suspendAliases()
       disableAgentWait()
       native.setEnabled(false)
@@ -1753,8 +1754,8 @@ export const createExtension =
     // the tools since, and one that stopped the start's collection must not skip them. The provider's
     // variables are applied before the checks start, since the checks inherit the environment.
     const gather = (taken: Held, ctx: ExtensionContext, reason: Reason): Promise<void> => {
-      interactive = Effect.runSync(
-        Effect.try(() => ctx.hasUI === true).pipe(Effect.orElseSucceed(() => false)),
+      personDriven = Effect.runSync(
+        Effect.try(() => drivenByPerson(ctx, env)).pipe(Effect.orElseSucceed(() => false)),
       )
       suspendAliases()
       disableAgentWait()

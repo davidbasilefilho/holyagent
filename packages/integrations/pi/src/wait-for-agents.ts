@@ -184,7 +184,7 @@ export const registerAgentWait = (
   pi: ExtensionAPI,
   isRoot: () => boolean,
   registerRootFlag = true,
-  isInteractive: () => boolean = () => false,
+  isPersonDriven: () => boolean = () => false,
 ): { readonly enable: () => void; readonly disable: () => void } => {
   if (registerRootFlag)
     pi.registerFlag(NATIVE_ROOT_FLAG, {
@@ -223,7 +223,7 @@ export const registerAgentWait = (
       pi.setActiveTools(pi.getActiveTools().filter((name) => name !== "wait_for_agents"))
     }
   }
-  const allowed = () => nativeRootGranted(pi, isRoot, isInteractive)
+  const allowed = () => nativeRootGranted(pi, isRoot, isPersonDriven)
   const enable = () => {
     if (!allowed() || !waiting.available() || !subagentEventsKnown(pi)) {
       disable()

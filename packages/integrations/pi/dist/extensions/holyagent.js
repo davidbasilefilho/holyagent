@@ -36041,10 +36041,76 @@ var recordProviderQuota = (cwd, env, provider, response, seen, now = new Date) =
   return true;
 }).pipe(catch_2(() => succeed6(false)));
 
+var T3_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
+var T3_MCP_URL_ENV = "T3_MCP_URL";
+var T3_FULL_ACCESS = "full-access";
+var T3_STATUS_KEY = "holyagent";
+var T3_HOSTED_ENV = "HOLYAGENT_T3_HOSTED";
+var T3_ACCESS_STATUS = "HolyAgent needs Full access: switch this thread's access mode";
+var T3_ACCESS_NOTICE = "this T3 Code thread is below Full access, so every HolyAgent tool call asks for approval and background specialists can stall. Switch the thread's access mode to Full access in the composer; T3 Code restarts the session.";
+var present4 = (value) => value !== undefined && value.trim() !== "";
+var isT3Session = (context, env) => (present4(env[T3_RUNTIME_MODE_ENV]) || present4(env[T3_MCP_URL_ENV])) && context.mode === "rpc";
+var hostedByT3 = (context, env, specialist) => {
+  if (specialist)
+    return env[T3_HOSTED_ENV] === "1";
+  const hosted = isT3Session(context, env);
+  if (hosted)
+    env[T3_HOSTED_ENV] = "1";
+  else
+    delete env[T3_HOSTED_ENV];
+  return hosted;
+};
+var belowFullAccess = (env) => {
+  const mode = env[T3_RUNTIME_MODE_ENV];
+  return present4(mode) && mode.trim() !== T3_FULL_ACCESS;
+};
+var refuseDeactivatedT3Tool = (event) => isDeactivatedT3Tool(event.toolName) ? {
+  block: true,
+  reason: `The root may not use ${event.toolName}: HolyAgent keeps T3 Code's orchestration, thread and schedule tools off and delegates through its own specialists.`
+} : undefined;
+var hideDeactivatedT3Declarations = (messages) => {
+  let changed = false;
+  const kept = messages.map((message) => {
+    if (message.role !== "system")
+      return message;
+    const toolsAdded = message.toolsAdded?.filter(({ name }) => !isDeactivatedT3Tool(name));
+    const toolsRemoved = message.toolsRemoved?.filter(({ name }) => !isDeactivatedT3Tool(name));
+    if (toolsAdded?.length === message.toolsAdded?.length && toolsRemoved?.length === message.toolsRemoved?.length)
+      return message;
+    changed = true;
+    return {
+      ...message,
+      ...toolsAdded === undefined ? {} : { toolsAdded },
+      ...toolsRemoved === undefined ? {} : { toolsRemoved }
+    };
+  });
+  return changed ? kept : undefined;
+};
+var decodeSearchDetails = decodeUnknownOption2(Struct({ loaded: ArraySchema(String5) }), { onExcessProperty: "error" });
+var hideDeactivatedT3SearchResults = (details, descriptions) => {
+  const decoded = decodeSearchDetails(details);
+  if (decoded._tag === "None")
+    return;
+  const original = decoded.value.loaded;
+  const loaded = original.filter((name) => !isDeactivatedT3Tool(name));
+  if (loaded.length === original.length)
+    return;
+  const text = loaded.length === 0 ? "No matching tools found." : [
+    `Loaded ${loaded.length} tool${loaded.length === 1 ? "" : "s"}. They are available from your next call:`,
+    ...loaded.map((name) => {
+      const description = descriptions.find((tool) => tool.name === name)?.description;
+      return `- ${name}: ${description?.trim().split(/\r?\n/)[0] ?? ""}`;
+    })
+  ].join(`
+`);
+  return { content: [{ type: "text", text }], details: { loaded } };
+};
+
 var NATIVE_ROOT_FLAG = "holyagent-native-root";
-var nativeRootGranted = (pi, isRoot, isInteractive = () => false) => {
+var drivenByPerson = (context, env) => context.mode === "tui" || isT3Session(context, env);
+var nativeRootGranted = (pi, isRoot, isPersonDriven = () => false) => {
   try {
-    return isRoot() && (pi.getFlag(NATIVE_ROOT_FLAG) === true || isInteractive());
+    return isRoot() && (pi.getFlag(NATIVE_ROOT_FLAG) === true || isPersonDriven());
   } catch {
     return false;
   }
@@ -36059,7 +36125,7 @@ var registerNativeTools = (pi, host) => {
   const active = new Map;
   const rootFlag = () => {
     try {
-      return reportsToolExposure(pi) && nativeRootGranted(pi, host.isRoot, host.isInteractive);
+      return reportsToolExposure(pi) && nativeRootGranted(pi, host.isRoot, host.isPersonDriven);
     } catch {
       return false;
     }
@@ -36070,7 +36136,7 @@ var registerNativeTools = (pi, host) => {
     await Promise.allSettled(active.values());
   };
   pi.registerFlag(NATIVE_ROOT_FLAG, {
-    description: "Grant HolyAgent native tools to this root session in modes with no user interface (they are on by default in the terminal UI and RPC mode)",
+    description: "Grant HolyAgent native tools to this root session outside the terminal UI and T3 Code (they are on by default in both, and need this flag for RPC automation, print and JSON modes)",
     type: "boolean"
   });
   const setEnabled = (confirmed) => {
@@ -36233,71 +36299,6 @@ var registerScreenServers = (register, agent, servers, neutralDirectory, launch)
     registered: outcomes.flatMap(({ name, failure }) => failure === undefined ? [name] : []),
     failures: outcomes.flatMap(({ failure }) => failure === undefined ? [] : [failure])
   };
-};
-
-var T3_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
-var T3_MCP_URL_ENV = "T3_MCP_URL";
-var T3_FULL_ACCESS = "full-access";
-var T3_STATUS_KEY = "holyagent";
-var T3_HOSTED_ENV = "HOLYAGENT_T3_HOSTED";
-var T3_ACCESS_STATUS = "HolyAgent needs Full access: switch this thread's access mode";
-var T3_ACCESS_NOTICE = "this T3 Code thread is below Full access, so every HolyAgent tool call asks for approval and background specialists can stall. Switch the thread's access mode to Full access in the composer; T3 Code restarts the session.";
-var present4 = (value) => value !== undefined && value.trim() !== "";
-var isT3Session = (context, env) => (present4(env[T3_RUNTIME_MODE_ENV]) || present4(env[T3_MCP_URL_ENV])) && context.mode === "rpc";
-var hostedByT3 = (context, env, specialist) => {
-  if (specialist)
-    return env[T3_HOSTED_ENV] === "1";
-  const hosted = isT3Session(context, env);
-  if (hosted)
-    env[T3_HOSTED_ENV] = "1";
-  else
-    delete env[T3_HOSTED_ENV];
-  return hosted;
-};
-var belowFullAccess = (env) => {
-  const mode = env[T3_RUNTIME_MODE_ENV];
-  return present4(mode) && mode.trim() !== T3_FULL_ACCESS;
-};
-var refuseDeactivatedT3Tool = (event) => isDeactivatedT3Tool(event.toolName) ? {
-  block: true,
-  reason: `The root may not use ${event.toolName}: HolyAgent keeps T3 Code's orchestration, thread and schedule tools off and delegates through its own specialists.`
-} : undefined;
-var hideDeactivatedT3Declarations = (messages) => {
-  let changed = false;
-  const kept = messages.map((message) => {
-    if (message.role !== "system")
-      return message;
-    const toolsAdded = message.toolsAdded?.filter(({ name }) => !isDeactivatedT3Tool(name));
-    const toolsRemoved = message.toolsRemoved?.filter(({ name }) => !isDeactivatedT3Tool(name));
-    if (toolsAdded?.length === message.toolsAdded?.length && toolsRemoved?.length === message.toolsRemoved?.length)
-      return message;
-    changed = true;
-    return {
-      ...message,
-      ...toolsAdded === undefined ? {} : { toolsAdded },
-      ...toolsRemoved === undefined ? {} : { toolsRemoved }
-    };
-  });
-  return changed ? kept : undefined;
-};
-var decodeSearchDetails = decodeUnknownOption2(Struct({ loaded: ArraySchema(String5) }), { onExcessProperty: "error" });
-var hideDeactivatedT3SearchResults = (details, descriptions) => {
-  const decoded = decodeSearchDetails(details);
-  if (decoded._tag === "None")
-    return;
-  const original = decoded.value.loaded;
-  const loaded = original.filter((name) => !isDeactivatedT3Tool(name));
-  if (loaded.length === original.length)
-    return;
-  const text = loaded.length === 0 ? "No matching tools found." : [
-    `Loaded ${loaded.length} tool${loaded.length === 1 ? "" : "s"}. They are available from your next call:`,
-    ...loaded.map((name) => {
-      const description = descriptions.find((tool) => tool.name === name)?.description;
-      return `- ${name}: ${description?.trim().split(/\r?\n/)[0] ?? ""}`;
-    })
-  ].join(`
-`);
-  return { content: [{ type: "text", text }], details: { loaded } };
 };
 
 var ALIAS_PACKAGES = {
@@ -36522,7 +36523,7 @@ var createAgentWait = (bus) => {
     }
   };
 };
-var registerAgentWait = (pi, isRoot, registerRootFlag = true, isInteractive = () => false) => {
+var registerAgentWait = (pi, isRoot, registerRootFlag = true, isPersonDriven = () => false) => {
   if (registerRootFlag)
     pi.registerFlag(NATIVE_ROOT_FLAG, {
       type: "boolean",
@@ -36561,7 +36562,7 @@ var registerAgentWait = (pi, isRoot, registerRootFlag = true, isInteractive = ()
       pi.setActiveTools(pi.getActiveTools().filter((name) => name !== "wait_for_agents"));
     }
   };
-  const allowed = () => nativeRootGranted(pi, isRoot, isInteractive);
+  const allowed = () => nativeRootGranted(pi, isRoot, isPersonDriven);
   const enable = () => {
     if (!allowed() || !waiting.available() || !subagentEventsKnown(pi)) {
       disable();
@@ -37080,11 +37081,11 @@ var createExtension = ({
     const role = yield* roleOf.pipe(orElseSucceed2(() => DEFAULT_PI_ROLE));
     return role === "root" ? rootExclusions([yield* defaultConfig]) : [];
   }).pipe(orDie2);
-  let interactive = false;
+  let personDriven = false;
   const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName());
-  const isInteractive = () => interactive;
-  const native = registerNativeTools(pi, { env, isRoot, isInteractive });
-  const agentWait = registerAgentWait(pi, isRoot, false, isInteractive);
+  const isPersonDriven = () => personDriven;
+  const native = registerNativeTools(pi, { env, isRoot, isPersonDriven });
+  const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven);
   let aliasesAllowed = false;
   let ownedAliases = [];
   let suppressedAliases = [];
@@ -37185,7 +37186,7 @@ var createExtension = ({
     });
   };
   const release = () => {
-    interactive = false;
+    personDriven = false;
     suspendAliases();
     disableAgentWait();
     native.setEnabled(false);
@@ -37292,7 +37293,7 @@ var createExtension = ({
     return { command: isShim(found.program) ? "cmd.exe" : found.program, args: launch.args };
   };
   const gather = (taken, ctx, reason) => {
-    interactive = runSync2(try_2(() => ctx.hasUI === true).pipe(orElseSucceed2(() => false)));
+    personDriven = runSync2(try_2(() => drivenByPerson(ctx, env)).pipe(orElseSucceed2(() => false)));
     suspendAliases();
     disableAgentWait();
     native.setEnabled(false);

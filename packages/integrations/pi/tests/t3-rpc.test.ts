@@ -306,8 +306,7 @@ const drive = async (
     },
   })(pi)
   plant?.(pi)
-  // Any member of the context but cwd, mode, ui and hasUI (true in Pi's RPC mode) fails the test,
-  // as in extension.test.ts.
+  // Any member of the context but cwd, mode and ui fails the test, as in extension.test.ts.
   const ctx = new Proxy(
     { cwd: SESSION_CWD },
     {
@@ -315,7 +314,6 @@ const drive = async (
         if (key === "cwd") return target.cwd
         if (key === "mode") return "rpc"
         if (key === "ui") return recorded.ui
-        if (key === "hasUI") return true
         // The auto-review gate reads the active model's provider; no model keeps it inert.
         if (key === "model") return undefined
         touched.push(String(key))

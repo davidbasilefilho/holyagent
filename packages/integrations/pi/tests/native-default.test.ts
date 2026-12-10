@@ -13,10 +13,12 @@ import {
 } from "@earendil-works/pi-coding-agent"
 
 import { createExtension, packageChildName } from "../src/extension.ts"
-import { NATIVE_ROOT_FLAG, nativeRootGranted } from "../src/native-tools.ts"
+import { drivenByPerson, NATIVE_ROOT_FLAG, nativeRootGranted } from "../src/native-tools.ts"
+import { T3_MCP_URL_ENV, T3_RUNTIME_MODE_ENV } from "../src/t3.ts"
 
-// What Pi binds to a top-level session in its terminal UI or RPC mode; a child of the subagent
-// package is bound with `onError` alone, which leaves Pi's no-op context and `hasUI` false.
+// What Pi binds to a top-level session in its terminal UI or RPC mode, which also leaves `hasUI`
+// true for any RPC automation; a child of the subagent package is bound with `onError` alone,
+// which leaves Pi's no-op context and no mode.
 const userInterface = new Proxy({}, { get: () => () => undefined }) as unknown as ExtensionUIContext
 
 const NATIVE = "holyagent_intent_create"
@@ -51,8 +53,10 @@ const withFixture = async (body: (fixture: Fixture) => Promise<void>) => {
 }
 
 interface Launch {
-  /** Bind a user interface, as Pi's terminal UI and RPC mode do. */
-  readonly ui?: boolean
+  /** Bind a user interface in this mode, as Pi's terminal UI (`tui`) and RPC mode do. */
+  readonly mode?: "tui" | "rpc"
+  /** Run as T3 Code hosts Pi: the variables its bridge sets (it drives Pi in RPC mode). */
+  readonly t3?: boolean
   /** Pass `--holyagent-native-root`. */
   readonly flag?: boolean
   /** The session name the subagent package gives a child, set before the extensions bind. */
@@ -61,7 +65,12 @@ interface Launch {
 
 /** A real Pi session, with the real extension, started the way Pi or the subagent package does. */
 const start = async (fixture: Fixture, launch: Launch): Promise<AgentSession> => {
-  const env = { ...process.env, HOME: fixture.home, HOLYAGENT_HOME: fixture.home }
+  const env = {
+    ...process.env,
+    HOME: fixture.home,
+    HOLYAGENT_HOME: fixture.home,
+    ...(launch.t3 === true ? { [T3_RUNTIME_MODE_ENV]: "full-access" } : {}),
+  }
   const services = await createAgentSessionServices({
     cwd: fixture.project,
     agentDir: join(fixture.cwd, `agent-${fixture.sessions.length}`),
@@ -85,9 +94,9 @@ const start = async (fixture: Fixture, launch: Launch): Promise<AgentSession> =>
   fixture.sessions.push(session)
   if (launch.name !== undefined) session.setSessionName(launch.name)
   await session.bindExtensions(
-    launch.ui === true
-      ? { uiContext: userInterface, mode: "rpc", onError: () => {} }
-      : { onError: () => {} },
+    launch.mode === undefined
+      ? { onError: () => {} }
+      : { uiContext: userInterface, mode: launch.mode, onError: () => {} },
   )
   return session
 }
@@ -99,10 +108,13 @@ const holds = (session: AgentSession) => ({
 const granted = { native: true, wait: true }
 const denied = { native: false, wait: false }
 
+/** The launches a person drives: Pi's terminal UI, and T3 Code over RPC mode. */
+const PERSON: ReadonlyArray<Launch> = [{ mode: "tui" }, { mode: "rpc", t3: true }]
+
 describe("the native root capability by default", () => {
-  test("a root session bound to a user interface gets the native tools and the wait with no flag", async () => {
+  test("the terminal UI root gets the native tools and the wait with no flag", async () => {
     await withFixture(async (fixture) => {
-      const root = await start(fixture, { ui: true })
+      const root = await start(fixture, { mode: "tui" })
       expect(holds(root)).toEqual(granted)
       const create = root.getToolDefinition(NATIVE)
       if (create === undefined) throw new Error("native tool missing")
@@ -121,7 +133,27 @@ describe("the native root capability by default", () => {
     })
   }, 15000)
 
-  test("a session of the subagent package never gets them, whatever interface or flag it has", async () => {
+  test("a root hosted by T3 Code gets them with no flag", async () => {
+    await withFixture(async (fixture) => {
+      expect(holds(await start(fixture, { mode: "rpc", t3: true }))).toEqual(granted)
+    })
+  }, 15000)
+
+  test("RPC automation that T3 Code does not host gets them only through the explicit flag", async () => {
+    await withFixture(async (fixture) => {
+      // Pi binds a user interface in RPC mode whoever drives it, so `hasUI` is true here.
+      expect(holds(await start(fixture, { mode: "rpc" }))).toEqual(denied)
+      expect(holds(await start(fixture, { mode: "rpc", flag: true }))).toEqual(granted)
+    })
+  }, 30000)
+
+  test("T3 Code's variables grant nothing outside its RPC mode", async () => {
+    await withFixture(async (fixture) => {
+      expect(holds(await start(fixture, { t3: true }))).toEqual(denied)
+    })
+  }, 15000)
+
+  test("a session of the subagent package never gets them, whatever its mode or flag", async () => {
     await withFixture(async (fixture) => {
       // The package names every child `<agent type>#<8 hex digits>`: the specialists, its own
       // `general-purpose` and `Explore` agents and any custom agent.
@@ -132,10 +164,15 @@ describe("the native root capability by default", () => {
         "worker-implementation#12345678",
         "my custom agent#cafe1234",
       ]) {
-        for (const ui of [true, false]) {
+        for (const launch of [...PERSON, { mode: "rpc" as const }, {}]) {
           for (const flag of [true, false]) {
-            const child = await start(fixture, { ui, flag, name })
-            expect({ name, ui, flag, ...holds(child) }).toEqual({ name, ui, flag, ...denied })
+            const child = await start(fixture, { ...launch, flag, name })
+            expect({ name, launch, flag, ...holds(child) }).toEqual({
+              name,
+              launch,
+              flag,
+              ...denied,
+            })
             expect(child.getToolDefinition(NATIVE)).toBeUndefined()
           }
         }
@@ -143,7 +180,7 @@ describe("the native root capability by default", () => {
     })
   }, 60000)
 
-  test("a child bound as the package binds it, with no interface and no flag, gets nothing", async () => {
+  test("a child bound as the package binds it, with no mode and no flag, gets nothing", async () => {
     await withFixture(async (fixture) => {
       const child = await start(fixture, { name: "general-purpose#1a2b3c4d" })
       expect(holds(child)).toEqual(denied)
@@ -152,7 +189,7 @@ describe("the native root capability by default", () => {
 
   test("a root that is renamed to a child's name loses its capability and its stale tools refuse", async () => {
     await withFixture(async (fixture) => {
-      const root = await start(fixture, { ui: true })
+      const root = await start(fixture, { mode: "tui" })
       expect(holds(root)).toEqual(granted)
       const stale = root.getToolDefinition("holyagent_intent_list")
       root.setSessionName("general-purpose#1a2b3c4d")
@@ -165,18 +202,19 @@ describe("the native root capability by default", () => {
     })
   }, 15000)
 
-  test("a session with no user interface gets them only through the explicit flag", async () => {
+  test("a session no person drives gets them only through the explicit flag", async () => {
     await withFixture(async (fixture) => {
       expect(holds(await start(fixture, {}))).toEqual(denied)
       expect(holds(await start(fixture, { flag: true }))).toEqual(granted)
-      expect(holds(await start(fixture, { ui: true, flag: true }))).toEqual(granted)
+      for (const launch of PERSON)
+        expect(holds(await start(fixture, { ...launch, flag: true }))).toEqual(granted)
     })
   }, 30000)
 
   test("a configuration that is off or unreadable keeps the default root closed, as it does the flag", async () => {
     await withFixture(async (fixture) => {
       const closed = async (why: string) => {
-        for (const launch of [{ ui: true }, { flag: true }, { ui: true, flag: true }]) {
+        for (const launch of [...PERSON, { flag: true }, { mode: "tui" as const, flag: true }]) {
           const session = await start(fixture, launch)
           expect({ why, launch, ...holds(session) }).toEqual({ why, launch, ...denied })
         }
@@ -191,7 +229,7 @@ describe("the native root capability by default", () => {
       await writeFile(fixture.projectConfig, "{")
       await closed("project config unreadable")
       await writeFile(fixture.projectConfig, JSON.stringify({ pi: { enable: true } }))
-      expect(holds(await start(fixture, { ui: true }))).toEqual(granted)
+      expect(holds(await start(fixture, { mode: "tui" }))).toEqual(granted)
     })
   }, 60000)
 })
@@ -199,7 +237,7 @@ describe("the native root capability by default", () => {
 describe("the grant rule", () => {
   const pi = (flag: string | boolean | undefined) => ({ getFlag: () => flag })
 
-  test("needs the root role, then the flag or a user interface", () => {
+  test("needs the root role, then the flag or a session a person drives", () => {
     const yes = () => true
     const no = () => false
     expect(nativeRootGranted(pi(undefined), yes, yes)).toBe(true)
@@ -210,7 +248,7 @@ describe("the grant rule", () => {
     expect(nativeRootGranted(pi("true"), yes, no)).toBe(false)
   })
 
-  test("denies when the role, the flag or the interface check throws", () => {
+  test("denies when the role, the flag or the person check throws", () => {
     const boom = () => {
       throw new Error("stale")
     }
@@ -223,6 +261,27 @@ describe("the grant rule", () => {
         () => true,
       ),
     ).toBe(false)
+  })
+
+  test("a person drives the terminal UI and T3 Code, and no other mode", () => {
+    const t3 = { [T3_RUNTIME_MODE_ENV]: "full-access" }
+    const bridge = { [T3_MCP_URL_ENV]: "http://127.0.0.1:1/mcp" }
+    // The terminal UI, with or without T3's variables.
+    expect(drivenByPerson({ mode: "tui" }, {})).toBe(true)
+    expect(drivenByPerson({ mode: "tui" }, t3)).toBe(true)
+    // T3 Code: RPC mode and one of the variables its bridge sets.
+    expect(drivenByPerson({ mode: "rpc" }, t3)).toBe(true)
+    expect(drivenByPerson({ mode: "rpc" }, bridge)).toBe(true)
+    // RPC automation: a user interface is bound, but nothing says T3 Code hosts it.
+    expect(drivenByPerson({ mode: "rpc" }, {})).toBe(false)
+    expect(
+      drivenByPerson({ mode: "rpc" }, { [T3_RUNTIME_MODE_ENV]: "  ", [T3_MCP_URL_ENV]: "" }),
+    ).toBe(false)
+    // Modes with no user interface, T3's variables or not.
+    for (const mode of ["print", "json"] as const) {
+      expect(drivenByPerson({ mode }, {})).toBe(false)
+      expect(drivenByPerson({ mode }, t3)).toBe(false)
+    }
   })
 
   test("reads the subagent package's session name for every agent type", () => {

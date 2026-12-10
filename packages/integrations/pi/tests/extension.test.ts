@@ -316,12 +316,13 @@ const fakeApi = (
     readonly toolsFail?: Error
     /** Makes the first `setActiveTools` throw this; later calls succeed. */
     readonly toolsFailOnce?: Error
-    /** The context's run mode; read only by a session under T3 Code, so absent for any other. */
+    /**
+     * The context's run mode, read by the native root grant and by a session under T3 Code; absent
+     * for a session Pi bound with no mode, such as a child of the subagent package.
+     */
     readonly mode?: ExtensionContext["mode"]
     /** The context's `ui`, likewise only for a session that uses it. */
     readonly ui?: object
-    /** The context's `hasUI`, which the native root grant reads; false by default. */
-    readonly hasUI?: boolean
     /** The context's active model; none by default. */
     readonly model?: { readonly provider: string; readonly id?: string }
     /** Other members of the context a test gives (a session manager, a model registry). */
@@ -398,15 +399,14 @@ const fakeApi = (
       }
     },
   }
-  // Only `cwd` and the boolean `hasUI` of the context are read, and `mode` and `ui` when the test
-  // gives them: any other member fails the test.
+  // Only `cwd` and `mode` of the context are read, and `ui` when the test gives it: any other
+  // member fails the test.
   const context = new Proxy(
     { cwd },
     {
       get: (target, key) => {
         if (key === "cwd") return target.cwd
-        if (key === "hasUI") return session.hasUI === true
-        if (key === "mode" && session.mode !== undefined) return session.mode
+        if (key === "mode") return session.mode
         if (key === "ui" && session.ui !== undefined) return session.ui
         // The auto-review gate reads the active model's provider on every tool call; the model is
         // absent unless a test gives one, which keeps the gate inert.
@@ -3977,7 +3977,8 @@ describe("under T3 Code", () => {
   })
 
   test("outside T3 Code the tools and messages are what they were", async () => {
-    // RPC mode alone is not T3: the environment decides, and the context is never read.
+    // RPC mode alone is not T3: the environment decides, and the T3 gate reads no member of the
+    // context (the native root grant reads its mode, which no test here gives).
     for (const env of [{}, { T3_PI_RUNTIME_MODE: "", T3_MCP_URL: "  " }]) {
       const { api } = await run(healthy("/missing"), {
         env,
