@@ -6933,6 +6933,15 @@ var RoleTask = Literals([
   "Reviewer.artifact"
 ]);
 var Model = Literals(["haiku", "sonnet"]);
+var Tier = Literals(["light", "default", "heavy"]);
+var TIER_MODELS = {
+  light: "haiku",
+  default: "sonnet",
+  heavy: "opus"
+};
+var AgentKind = Literals(["reader", "writer", "visual"]);
+var NO_LIGHT = new Set(["visual"]);
+var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
 var IntendedLaunch = Struct({
   host: Literals(["pi", "claude", "codex"]),
@@ -6949,40 +6958,49 @@ var Independence = Literals([
   "IndependentReview"
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
+var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
     "Search"
   ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Librarian.research": spec("Librarian", "research", "default", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "default", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "light", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection"
   ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "xhigh", "ReadOnly", "IndependentReview")
 };
-var routeFor = (roleTask) => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask]
-});
+var routeFor = (roleTask) => {
+  const own = SPECS[roleTask];
+  const kind = kindOf(own);
+  return {
+    roleTask,
+    agent: `${own.role}-${own.task}`.toLowerCase(),
+    agentKind: kind,
+    baseAgent: `${own.tier}-${kind}`,
+    model: TIER_MODELS[own.tier],
+    ...own
+  };
+};
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
+var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 
 var Slug = String5.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
 
@@ -7762,9 +7780,7 @@ var Payload = Struct({
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),
-  session_crons: optionalKey2(Unknown2),
-  model: optionalKey2(Unknown2),
-  to_model: optionalKey2(Unknown2)
+  session_crons: optionalKey2(Unknown2)
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
@@ -13443,7 +13459,7 @@ var AGENT_OPTIONS = new Set([
   "phase"
 ]);
 var PLUGIN_NAMESPACE = "holyagent";
-var CLAUDE_SPECIALISTS = new Set(ROUTES.map((route) => `${PLUGIN_NAMESPACE}:${route.agent}`));
+var CLAUDE_SPECIALISTS = new Set([...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)].map((name) => `${PLUGIN_NAMESPACE}:${name}`));
 var UNARY = new Set(["!", "-", "+", "~", "typeof", "void"]);
 var newBinding = () => ({
   unsafe: false,

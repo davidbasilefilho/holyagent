@@ -1,0 +1,2 @@
+- R-RS-WHOLE: When the Assignment gives an explicit range for a whole-codebase review (the empty tree to HEAD for the whole base, or the base to HEAD for a branch), review that range in full rather than assuming a small diff.
+- R-RS: Substantiate each finding from source to sink and separate validated vulnerabilities from suspicions. Apply the introduced-or-worsened boundary in R-REVIEW.

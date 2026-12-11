@@ -57,23 +57,6 @@
         ]
       },
       {
-        "matcher": "Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
-              "model-guard"
-            ],
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
         "hooks": [
           {
@@ -85,24 +68,6 @@
               "${CLAUDE_PLUGIN_ROOT}/scripts/cloud-gate.js",
               "hook",
               "root-rules"
-            ],
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostModelSwitch": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
-              "model-guard"
             ],
             "timeout": 10
           }

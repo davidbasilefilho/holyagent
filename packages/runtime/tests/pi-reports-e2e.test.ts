@@ -63,7 +63,7 @@ describe("assignment dispatch under each host", () => {
       const out = await cli(["assignment", "dispatch"], draft(`x${host}`), { HOLYAGENT_HOST: host })
       return out.stdout.split("\nprompt:\n")[0] ?? ""
     }
-    expect(await under("claude")).toContain("holyagent:worker-implementation")
+    expect(await under("claude")).toContain("holyagent:default-writer")
     const pi = await under("pi")
     expect(pi).toContain("worker-implementation")
     expect(pi).not.toContain("holyagent:")

@@ -1,4 +1,5 @@
 import { PI_WORKFLOW_AGENT_PREFIX, WORKFLOW_AGENT_PREFIX } from "./directive.ts"
+import { BASE_AGENT_ALIASES } from "./route.ts"
 
 /**
  * The agent hosts the runtime serves: Claude Code, pi with the `@tintinweb/pi-subagents` launcher,
@@ -149,10 +150,15 @@ export const wordsFor = (host: AgentHost): HostWords =>
   host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS
 
 /**
- * The name a host launches a specialist under, from the name of its agent file (`agentFor`): Claude
- * Code namespaces plugin agents (`holyagent:worker-implementation`), pi launches the bare name, and
- * Codex runs the profile setup wrote as `holyagent-<agent>` (`agents/<name>.toml`, whose `name` is
- * the `agent_type` `spawn_agent` takes).
+ * The name a host launches a specialist under, from the name of its role's agent (`agentFor`):
+ * Claude Code launches the role's base agent, namespaced as plugin agents are
+ * (`holyagent:default-writer` for `worker-implementation`, see `BASE_AGENT_ALIASES`), pi launches
+ * the bare role name, and Codex runs the profile setup wrote as `holyagent-<agent>`
+ * (`agents/<name>.toml`, whose `name` is the `agent_type` `spawn_agent` takes).
  */
 export const launchedAgent = (host: AgentHost, agentName: string): string =>
-  host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`
+  host === "pi"
+    ? agentName
+    : host === "codex"
+      ? `holyagent-${agentName}`
+      : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`

@@ -1,16 +1,21 @@
 import { Effect } from "effect"
 
-import { type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
+import {
+  type AgentKind,
+  BASE_AGENTS,
+  type BaseAgent,
+  ROLE_PURPOSES,
+  type Route,
+  ROUTES,
+  type Tier,
+} from "../../../runtime/src/domain/route.ts"
 import {
   PRECEDENCE_FILE,
   ROOT_CORE_FILES,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
-import { roleFolder } from "../../../runtime/src/instructions/families.ts"
-import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
   embedMateriality,
   MATERIALITY_PATH,
-  OWNED_SKILLS,
   type SkillAccess,
   SKILL_ROUTER_MARKER,
   skillRouter,
@@ -34,11 +39,11 @@ const ROOT_DESCRIPTION =
 /**
  * The built-in tools of Claude Code that an agent definition can grant or deny: the ones a
  * background subagent keeps (per the sub-agents documentation) plus the dispatch, ask and task
- * tools the root uses. Each agent's `disallowedTools` is this list minus what its role grants, so a
- * grant and its denial cannot drift. MCP tools are not in it: an agent without a `tools` line
- * inherits every MCP tool of the session, custom servers included, with their schemas. The
- * reviewers therefore list their `tools` instead (see {@link isReviewer}), and only they leave the
- * MCP tools out.
+ * tools the root uses. Each denylisted agent's `disallowedTools` is this list minus what it is
+ * granted, so a grant and its denial cannot drift. MCP tools are not in it: an agent without a
+ * `tools` line inherits every MCP tool of the session, custom servers included, with their schemas.
+ * The readers and the visual agents therefore list their `tools` instead (see {@link toolsLine}),
+ * and only they leave the MCP tools out.
  */
 export const BUILTIN_TOOLS: ReadonlyArray<string> = [
   "Agent",
@@ -71,8 +76,8 @@ export const BUILTIN_TOOLS: ReadonlyArray<string> = [
 ]
 
 /**
- * Claude Code's own web tools, granted only to the Search specialists: web work is delegated to
- * them, so the root and every other role keep the tools out of their context and prompt cache.
+ * Claude Code's own web tools, granted only to the readers: web work is delegated to them, so the
+ * root and every writer keep the tools out of their context and prompt cache.
  */
 export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 
@@ -83,7 +88,7 @@ export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 const MCP_LOADER = "ToolSearch"
 
 /**
- * The MCP servers a visual reviewer inspects renders through, named whole because an allowlist
+ * The MCP servers a visual agent inspects renders through, named whole because an allowlist
  * excludes every MCP tool it does not list: T3's preview and device tools for web and mobile
  * targets, Claude's computer-use tools for a desktop GUI, and the browsers Claude drives (Claude in
  * Chrome and the desktop app's built-in browser) for a page in a real browser.
@@ -96,22 +101,7 @@ const VISUAL_MCP: ReadonlyArray<string> = [
 ]
 
 /**
- * The reviewers that get Bash for reading (git, search and checks that write only build output,
- * caches and temporary files), so that they can search on a host that builds Grep and Glob out.
- * Reviewer.visual judges captures and live pages and has no shell.
- */
-const READ_ONLY_SHELL: ReadonlySet<string> = new Set([
-  "Reviewer.code",
-  "Reviewer.artifact",
-  "Reviewer.audit",
-  "Reviewer.security",
-  "Reviewer.testing",
-])
-
-const WRITING = ["Write", "Edit", "Bash"]
-
-/**
- * How the Claude roles reach an owned skill: by its native name through the Skill tool, which the
+ * How the Claude agents reach an owned skill: by its native name through the Skill tool, which the
  * plugin's `skills/` folder lists under the plugin's namespace.
  */
 export const CLAUDE_SKILLS: SkillAccess = {
@@ -147,26 +137,6 @@ const ROOT_BUILTINS = [
 /** The `disallowedTools` value of an agent that is granted `granted`: every built-in tool left over. */
 const denylist = (granted: ReadonlyArray<string>): string =>
   BUILTIN_TOOLS.filter((tool) => tool !== MCP_LOADER && !granted.includes(tool)).join(", ")
-
-/** Roles that write or review code and take the mergeability bar with them. */
-const MERGE_READY: ReadonlySet<string> = new Set([
-  "Worker.mechanical",
-  "Worker.implementation",
-  "Worker.integration",
-  "Worker.debugging",
-  "Worker.visual",
-  "Reviewer.code",
-  "Reviewer.testing",
-])
-
-/**
- * Roles that get the code quality rules: the writers and reviewers of {@link MERGE_READY}, and
- * Reviewer.artifact, which reports duplicated instructions and artifacts.
- */
-const CODE_QUALITY: ReadonlySet<string> = new Set([...MERGE_READY, "Reviewer.artifact"])
-
-/** Roles that get the writing bar, for the instruction text they write or judge. */
-const WRITING_BAR: ReadonlySet<string> = new Set(["Worker.implementation", "Reviewer.artifact"])
 
 /**
  * The bullets on hooks, signing and history rewrites, a file of `shared/` as a path relative to
@@ -213,26 +183,35 @@ export const SPECIALIST_SECTIONS: ReadonlyArray<string> = [
 ]
 
 /**
- * The rules for changing files (ownership paths, edit tools, bugs met, the saved diff), a file of
- * `specialist/` that only the write-capable roles get, after the conduct. The read-only roles have
- * no use for them, so they stay out of those prompts.
+ * The rules for changing files (ownership paths, edit tools, bugs met, the saved diff, the method
+ * of a change), a file of `specialist/` that only the agents able to write get, after the conduct.
+ * The read-only agents have no use for them, so they stay out of those prompts.
  */
 export const WRITER_SECTION = "writers.md"
 
-/**
- * The writing bar, a file of `specialist/` that only the roles of {@link WRITING_BAR} get, after
- * the conduct.
- */
-export const WRITING_BAR_SECTION = "writing-bar.md"
-
-/** The mergeability bar, a file of `specialist/` that the roles of {@link MERGE_READY} get. */
+/** The mergeability bar, a file of `specialist/` that the agents which write or review code get. */
 export const MERGE_READY_SECTION = "merge-ready.md"
 
 /**
  * The code quality rules (no duplication, performance, readability), a file of `specialist/` that
- * the roles of {@link CODE_QUALITY} get, after the mergeability bar.
+ * the same agents get, after the mergeability bar.
  */
 export const CODE_QUALITY_SECTION = "code-quality.md"
+
+/**
+ * Roles that write or review code, or audit an artifact, and take the mergeability bar and the
+ * quality rules with them in the agents named after a role (Pi and Codex).
+ */
+const JUDGING_ROLES: ReadonlySet<string> = new Set([
+  "Worker.mechanical",
+  "Worker.implementation",
+  "Worker.integration",
+  "Worker.debugging",
+  "Worker.visual",
+  "Reviewer.code",
+  "Reviewer.testing",
+  "Reviewer.artifact",
+])
 
 /**
  * The one source of the materiality definition, relative to the repository root: the Claude
@@ -240,61 +219,50 @@ export const CODE_QUALITY_SECTION = "code-quality.md"
  */
 export const MATERIALITY_FILE = `${INSTRUCTIONS_DIRECTORY}/${MATERIALITY_PATH}`
 
-/** The interface inspection rules, a file of `specialist/` for the roles that inspect renders. */
+/** The interface inspection rules, a file of `specialist/` for the agents that inspect renders. */
 export const INSPECTION_SECTION = "interface-inspection.md"
 
 /**
- * The files of `specialist/` that only some roles need, in prompt order after the conduct, with the
- * roles that get each. Their text is fixed in those agents, so none of it is loaded as a skill.
+ * What an agent can do, which decides the sections of its prompt after the shared conduct: a base
+ * agent has the shape of its kind and tier, and a role-named agent (Pi and Codex) the shape of its
+ * route.
+ */
+export interface AgentShape {
+  /** The agent edits files, so its prompt carries the rules for changing them. */
+  readonly writes: boolean
+  /** The agent writes or reviews code, so its prompt carries the mergeability bar and quality rules. */
+  readonly judges: boolean
+  /** The agent inspects renders, so its prompt carries the interface inspection rules. */
+  readonly inspects: boolean
+}
+
+/**
+ * The files of `specialist/` that follow the shared conduct, in prompt order, with the shapes that
+ * get each. Their text is fixed in the agent, so none of it is loaded as a skill: the mergeability
+ * bar and the quality rules go to the agents that write or review code, which leaves the light
+ * readers (exploring, looking up, validating) without them.
  */
 export const CONDITIONAL_SECTIONS: ReadonlyArray<{
   readonly file: string
-  readonly applies: (route: Route) => boolean
+  readonly applies: (shape: AgentShape) => boolean
 }> = [
-  { file: WRITER_SECTION, applies: (route) => route.mutability === "ScopedWrite" },
-  {
-    file: "library-documentation.md",
-    applies: (route) => usesLibraryDocumentation(route.roleTask),
-  },
-  { file: WRITING_BAR_SECTION, applies: (route) => WRITING_BAR.has(route.roleTask) },
-  { file: MERGE_READY_SECTION, applies: (route) => MERGE_READY.has(route.roleTask) },
-  { file: CODE_QUALITY_SECTION, applies: (route) => CODE_QUALITY.has(route.roleTask) },
-  {
-    file: INSPECTION_SECTION,
-    applies: (route) => route.capabilities.includes("VisualInspection"),
-  },
+  { file: WRITER_SECTION, applies: ({ writes }) => writes },
+  { file: MERGE_READY_SECTION, applies: ({ judges }) => judges },
+  { file: CODE_QUALITY_SECTION, applies: ({ judges }) => judges },
+  { file: INSPECTION_SECTION, applies: ({ inspects }) => inspects },
 ]
 
-/**
- * The role section of the visual roles that sends them to the platform design skill named in their
- * criteria, which holds the design guidance.
- */
-export const DESIGN_SECTION = "design.md"
+const routeShape = (route: Route): AgentShape => ({
+  writes: route.mutability === "ScopedWrite",
+  judges: JUDGING_ROLES.has(route.roleTask),
+  inspects: route.capabilities.includes("VisualInspection"),
+})
 
-/**
- * The sections of each role, as files of {@link roleFolder} in prompt order. The first is the
- * purpose, whose first sentence describes the agent to the root.
- */
-export const ROLE_SECTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "explorer-lookup": ["purpose.md", "method.md"],
-  "explorer-map": ["purpose.md", "method.md"],
-  "explorer-trace": ["purpose.md", "method.md"],
-  "librarian-lookup": ["purpose.md", "method.md"],
-  "librarian-research": ["purpose.md", "method.md"],
-  "reviewer-artifact": ["purpose.md", "method.md", "instruction-text.md"],
-  "reviewer-audit": ["purpose.md", "method.md"],
-  "reviewer-code": ["purpose.md", "builtin-review.md", "range.md"],
-  "reviewer-security": ["purpose.md", "builtin-review.md", "trust-boundaries.md", "findings.md"],
-  "reviewer-testing": ["purpose.md", "method.md"],
-  "reviewer-visual": ["purpose.md", "captures.md", DESIGN_SECTION],
-  "worker-debugging": ["purpose.md", "phases.md", "escalation.md"],
-  "worker-implementation": ["purpose.md", "method.md", "refactor.md", "instruction-text.md"],
-  "worker-integration": ["purpose.md", "method.md"],
-  "worker-mechanical": ["purpose.md", "method.md", "refactor.md"],
-  "worker-operations": ["purpose.md", "method.md", "dev-server.md"],
-  "worker-validation": ["purpose.md", "method.md", "baseline.md"],
-  "worker-visual": ["purpose.md", "method.md", DESIGN_SECTION],
-}
+const baseShape = ({ kind, tier }: BaseAgent): AgentShape => ({
+  writes: kind !== "reader",
+  judges: kind !== "reader" || tier !== "light",
+  inspects: kind === "visual",
+})
 
 const readSections = async (
   directory: string,
@@ -305,73 +273,70 @@ const readSections = async (
   )
 
 /**
- * Roles that start with a built-in review of Claude Code, `/code-review` and `/security-review`.
- * Both are prompt commands that only the Skill tool can run, and neither needs more: the shell
- * reads of `/security-review` run through the host's own shell, whatever tools the agent lists.
+ * The built-in tools of a base agent: reading and searching for all, then what its kind calls for.
+ * A reader runs commands (git reads, search, and checks that write only build output, caches and
+ * temporary files) and uses the web, and has no edit tool. A writer edits files and runs commands.
+ * Every agent gets Skill, which loads the `methods` skill, and Monitor with Bash for its long
+ * commands. Every agent searches with the host's Grep and Glob, and one with Bash may also use the
+ * machine's rg, fd, grep or find.
  */
-const BUILTIN_REVIEW: ReadonlySet<string> = new Set(["Reviewer.code", "Reviewer.security"])
-
-const hasRoutedSkills = (roleTask: string): boolean =>
-  OWNED_SKILLS.some(({ roles }) => roles.includes(roleTask))
+const builtinsOf = (kind: AgentKind): ReadonlyArray<string> => [
+  "Read",
+  ...(kind === "reader" ? [] : ["Write", "Edit"]),
+  "Bash",
+  ...(kind === "reader" ? NATIVE_WEB_TOOLS : []),
+  "Skill",
+  "Monitor",
+  "Grep",
+  "Glob",
+]
 
 /**
- * The built-in tools of a specialist: reading for all, then what its capabilities call for. The
- * Search capability grants the native web tools. The reviewers of {@link READ_ONLY_SHELL} get Bash
- * without a Shell capability, since they read diffs with git and have no other search where the
- * host builds Grep and Glob out. The roles of {@link BUILTIN_REVIEW} and the roles an owned skill
- * is routed to get Skill, which loads the skills natively, and a role with Bash gets Monitor for
- * its long commands. Every role searches with the host's Grep and Glob, and one with Bash may also
- * use the machine's rg, fd, grep or find.
+ * The line of a base agent's frontmatter that fixes its tools. A reader lists its `tools` (an
+ * allowlist), so it carries no MCP tool: an agent with no `tools` line inherits every MCP tool of
+ * the session, and the schemas of a reader that needs none must stay out of its context (about 130k
+ * tokens each, measured). The allowlist excludes every MCP tool it does not name; Claude Code still
+ * gives a background subagent `SubagentHandback` whatever `tools` says (sub-agents and
+ * tools-reference documentation). A visual agent lists the browser and screen servers it inspects
+ * through beside ToolSearch, which loads them. A writer denies the built-ins it is not granted and
+ * keeps the session's MCP tools.
  */
-const builtinsOf = (route: Route): ReadonlyArray<string> => {
-  const shell = route.capabilities.includes("Shell") || READ_ONLY_SHELL.has(route.roleTask)
-  const granted = [
-    "Read",
-    ...(route.capabilities.includes("Write") ? WRITING : []),
-    ...(shell ? ["Bash"] : []),
-    ...(route.capabilities.includes("Search") ? NATIVE_WEB_TOOLS : []),
-    ...(BUILTIN_REVIEW.has(route.roleTask) || hasRoutedSkills(route.roleTask) ? ["Skill"] : []),
-  ]
-  const unique = [...new Set(granted)]
-  return [...unique, ...(unique.includes("Bash") ? ["Monitor"] : []), "Grep", "Glob"]
+const toolsLine = (kind: AgentKind): string =>
+  kind === "writer"
+    ? `disallowedTools: ${denylist(builtinsOf(kind))}`
+    : `tools: ${[
+        ...builtinsOf(kind),
+        ...(kind === "visual" ? [MCP_LOADER, ...VISUAL_MCP] : []),
+      ].join(", ")}`
+
+/** The work each tier fits, for the description the root reads to pick a base agent. */
+const TIER_FITS: Readonly<Record<Tier, string>> = {
+  light:
+    "bounded work whose result is easy to check: a lookup, a specified mechanical edit, a gate run, a build, a capture, a check against stated requirements",
+  default:
+    "ordinary work that needs judgment: implementation, integration, debugging, review, research across sources, visual work",
+  heavy:
+    "only work that really needs the strongest model: a design with trade-offs across components, a subtle cross-cutting bug, a review where a miss is costly",
 }
 
-/**
- * Whether the route's agent lists its `tools` (an allowlist) instead of denying built-ins: the
- * reviewers. An agent with no `tools` line inherits every MCP tool of the session, and a reviewer
- * that needs none must not carry their schemas (about 130k tokens each, measured). The allowlist
- * excludes every MCP tool it does not name; Claude Code still gives a background subagent
- * `SubagentHandback` whatever `tools` says (sub-agents and tools-reference documentation).
- */
-const isReviewer = (route: Route): boolean => route.role === "Reviewer"
-
-/**
- * The `tools` value of a reviewer: its built-ins, and for the visual reviewer ToolSearch with the
- * MCP servers it inspects through, since it is the only reviewer that needs MCP tools.
- */
-const allowlist = (route: Route): string =>
-  [
-    ...builtinsOf(route),
-    ...(route.roleTask === "Reviewer.visual" ? [MCP_LOADER, ...VISUAL_MCP] : []),
-  ].join(", ")
-
-/** The line of an agent's frontmatter that fixes its tools: an allowlist for reviewers. */
-const toolsLine = (route: Route): string =>
-  isReviewer(route)
-    ? `tools: ${allowlist(route)}`
-    : `disallowedTools: ${denylist(builtinsOf(route))}`
-
-const firstSentence = (text: string): string => {
-  const paragraph = text.trim().split("\n")[0] ?? ""
-  return /^.*?\.(?=\s|$)/.exec(paragraph)?.[0] ?? paragraph
+/** What the agent of a kind can do, for its description. */
+const KIND_CAN: Readonly<Record<AgentKind, string>> = {
+  reader: "Reads, searches, runs commands and uses the web; cannot edit files.",
+  writer: "Reads and edits files inside its ownership paths.",
+  visual:
+    "Edits files inside its ownership paths and drives a browser or the screen to inspect renders.",
 }
 
+/** What the root reads to pick a base agent: the work its tier fits, then what its kind can do. */
+const describeBase = (agent: BaseAgent): string =>
+  `Use for ${TIER_FITS[agent.tier]}. ${KIND_CAN[agent.kind]} Runs on ${agent.model}; the brief names the role.`
+
 /**
- * What the root reads to pick the specialist: its purpose first, then how it runs. `runtime` is the
- * host's trailing detail, such as the model and effort where the agent file fixes them.
+ * What the root reads to pick a role-named specialist: its purpose, then how it runs. `runtime` is
+ * the host's trailing detail, such as the model and effort where the agent file fixes them.
  */
-const describe = (route: Route, role: string, runtime: string): string =>
-  `Use for ${route.agent}: ${firstSentence(role)} ${route.mutability === "ReadOnly" ? "Read-only" : "Writes inside its ownership paths"}; independence ${route.independence}${runtime}.`
+const describe = (route: Route, runtime: string): string =>
+  `Use for ${route.agent}: ${ROLE_PURPOSES[route.roleTask]} ${route.mutability === "ReadOnly" ? "Read-only" : "Writes inside its ownership paths"}; independence ${route.independence}${runtime}.`
 
 /**
  * An agent file's head: the generated note for `note`, then `lines`, between the frontmatter
@@ -380,7 +345,7 @@ const describe = (route: Route, role: string, runtime: string): string =>
 export const frontmatter = (note: string, lines: ReadonlyArray<string>): string =>
   ["---", `# ${note}`, ...lines, "---"].join("\n")
 
-/** What the specialists of the roles share, read once for all of them. */
+/** What the specialists share, read once for all of them. */
 interface Shared {
   readonly conduct: ReadonlyArray<string>
   /** The text of each of {@link CONDITIONAL_SECTIONS}, by file. */
@@ -398,7 +363,7 @@ export interface SpecialistHost {
   readonly skills: SkillAccess
   /** The path of a route's agent file, relative to the repository root. */
   readonly path: (route: Route) => string
-  /** The head of a route's agent file, from the folder `source` of its role and its description. */
+  /** The head of a route's agent file, from the `source` folder of its text and its description. */
   readonly head: (route: Route, source: string, description: string) => string
   /** What the description says after the independence, for example the model; empty for none. */
   readonly runtime: (route: Route) => string
@@ -409,51 +374,79 @@ export interface SpecialistHost {
   readonly appendix?: (route: Route) => string
 }
 
-const specialist = async (
-  host: SpecialistHost,
-  route: Route,
-  shared: Shared,
-): Promise<GeneratedFile> => {
-  const source = `${host.instructions}/${roleFolder(route.agent)}`
-  const sections = ROLE_SECTIONS[route.agent] ?? []
-  const [role = "", ...rest] = await readSections(source, sections)
-  const head = host.head(route, source, describe(route, role, host.runtime(route)))
-  const body = [
-    `You are the ${PLUGIN_NAME} ${route.agent} specialist. Independence: ${route.independence}.`,
-    role,
-    ...rest,
-    ...shared.conduct,
-    ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(route)).map(
-      ({ file }) => shared.conditional[file] ?? "",
-    ),
-    ...[skillRouter(route.roleTask, host.skills)].filter(Boolean),
-    ...(host.appendix === undefined ? [] : [host.appendix(route)]),
-  ].join("\n\n")
-  return { path: host.path(route), content: `${head}\n\n${body}\n` }
-}
-
-/**
- * One agent file for each route, built from the host's instructions: the role sections, the shared
- * conduct and the conditional sections the role needs, with the maintainers' notes stripped. Every
- * host's specialist prompt is made here, so a change to it is made once.
- */
-export const specialistFiles = async (
-  host: SpecialistHost,
-): Promise<ReadonlyArray<GeneratedFile>> => {
-  const directory = `${host.instructions}/specialist`
+/** Reads the conduct and the conditional sections of a family once, with the materiality embedded. */
+const sharedOf = async (instructions: string): Promise<Shared> => {
+  const directory = `${instructions}/specialist`
   const files = CONDITIONAL_SECTIONS.map(({ file }) => file)
   const [conduct, texts, materiality] = await Promise.all([
     readSections(directory, SPECIALIST_SECTIONS),
     readSections(directory, files),
-    readSource(`${host.instructions}/${MATERIALITY_PATH}`).then(stripCitations),
+    readSource(`${instructions}/${MATERIALITY_PATH}`).then(stripCitations),
   ])
   const embedded = await Effect.runPromise(
     Effect.forEach(files, (file, at) =>
       embedMateriality(texts[at] ?? "", materiality, `${directory}/${file}`),
     ),
   )
-  const conditional = Object.fromEntries(files.map((file, at) => [file, embedded[at] ?? ""]))
-  return Promise.all(ROUTES.map((route) => specialist(host, route, { conduct, conditional })))
+  return {
+    conduct,
+    conditional: Object.fromEntries(files.map((file, at) => [file, embedded[at] ?? ""])),
+  }
+}
+
+/**
+ * The prompt of an agent: its lead lines, the shared conduct, the conditional sections of its
+ * shape, the router to the owned skills of `skillRole` and the host's appendix.
+ */
+const promptOf = (
+  lead: ReadonlyArray<string>,
+  shape: AgentShape,
+  skillRole: string,
+  skills: SkillAccess,
+  shared: Shared,
+  appendix: ReadonlyArray<string> = [],
+): string =>
+  [
+    ...lead,
+    ...shared.conduct,
+    ...CONDITIONAL_SECTIONS.filter(({ applies }) => applies(shape)).map(
+      ({ file }) => shared.conditional[file] ?? "",
+    ),
+    ...[skillRouter(skillRole, skills)].filter(Boolean),
+    ...appendix,
+  ].join("\n\n")
+
+const specialist = (host: SpecialistHost, route: Route, shared: Shared): GeneratedFile => {
+  const head = host.head(
+    route,
+    `${host.instructions}/specialist`,
+    describe(route, host.runtime(route)),
+  )
+  const body = promptOf(
+    [
+      `You are the ${PLUGIN_NAME} ${route.agent} specialist. Independence: ${route.independence}.`,
+      ROLE_PURPOSES[route.roleTask],
+    ],
+    routeShape(route),
+    route.roleTask,
+    host.skills,
+    shared,
+    host.appendix === undefined ? [] : [host.appendix(route)],
+  )
+  return { path: host.path(route), content: `${head}\n\n${body}\n` }
+}
+
+/**
+ * One agent file for each role, built from the host's instructions: the role's purpose, the shared
+ * conduct, the conditional sections its shape needs and its owned-skill router, with the
+ * maintainers' notes stripped. Pi and Codex launch these role-named agents; the method of each role
+ * is in the `methods` skill the router names.
+ */
+export const specialistFiles = async (
+  host: SpecialistHost,
+): Promise<ReadonlyArray<GeneratedFile>> => {
+  const shared = await sharedOf(host.instructions)
+  return ROUTES.map((route) => specialist(host, route, shared))
 }
 
 /**
@@ -487,27 +480,84 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   }
 }
 
-/** The specialist prompt's host for the Claude plugin. */
-const CLAUDE_HOST: SpecialistHost = {
-  instructions: INSTRUCTIONS_DIRECTORY,
-  skills: CLAUDE_SKILLS,
-  path: (route) => `${ROOT_PLUGIN_DIRECTORY}/agents/${route.agent}.md`,
-  head: (route, source, description) =>
-    frontmatter(generatedNote(source), [
-      `name: ${route.agent}`,
-      `description: ${JSON.stringify(description)}`,
-      `model: ${route.model}`,
-      `effort: ${route.effort}`,
-      "background: true",
-      toolsLine(route),
-      "experimental:",
-      "  cacheTtl: 1h",
+/**
+ * The effort a base agent runs at when the launch passes none: the root passes the effort of each
+ * launch by how open-ended the task is, so this is only the fallback.
+ */
+const BASE_EFFORT = "high"
+
+/**
+ * The head of a Claude agent file: a base agent's, or an alias's with its own name, model and
+ * effort.
+ */
+const agentHead = (
+  source: string,
+  name: string,
+  description: string,
+  model: string,
+  effort: string,
+  kind: AgentKind,
+): string =>
+  frontmatter(generatedNote(source), [
+    `name: ${name}`,
+    `description: ${JSON.stringify(description)}`,
+    `model: ${model}`,
+    `effort: ${effort}`,
+    "background: true",
+    toolsLine(kind),
+    "experimental:",
+    "  cacheTtl: 1h",
+  ])
+
+/**
+ * The agent files of the specialists: the eight base agents, then the eighteen old role names as
+ * aliases of the base agent of their kind and tier, kept for one version so a resumed workflow or
+ * Intent that names one still launches. An alias has the base agent's prompt and tools and runs on
+ * its tier's model at the role's own effort.
+ */
+const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
+  const shared = await sharedOf(INSTRUCTIONS_DIRECTORY)
+  const source = `${INSTRUCTIONS_DIRECTORY}/specialist`
+  const prompts = new Map(
+    BASE_AGENTS.map((agent) => [
+      agent.name,
+      promptOf(
+        [
+          `You are the ${PLUGIN_NAME} ${agent.name} specialist. Your brief names the role and the focus of the Assignment.`,
+        ],
+        baseShape(agent),
+        agent.kind,
+        CLAUDE_SKILLS,
+        shared,
+      ),
     ]),
-  runtime: (route) => `; ${route.model}, ${route.effort} effort`,
+  )
+  const prompt = (name: string): string => prompts.get(name) ?? ""
+  const folder = `${ROOT_PLUGIN_DIRECTORY}/agents`
+  return [
+    ...BASE_AGENTS.map((agent) => ({
+      path: `${folder}/${agent.name}.md`,
+      content: `${agentHead(source, agent.name, describeBase(agent), agent.model, BASE_EFFORT, agent.kind)}\n\n${prompt(agent.name)}\n`,
+    })),
+    ...ROUTES.map((route) => ({
+      path: `${folder}/${route.agent}.md`,
+      content: `${agentHead(
+        source,
+        route.agent,
+        `Alias of ${PLUGIN_NAME}:${route.baseAgent}, kept for one version.`,
+        route.model,
+        route.effort,
+        route.agentKind,
+      )}\n\n${prompt(route.baseAgent)}\n`,
+    })),
+  ]
 }
 
-/** The root agent and one agent for each route, with paths relative to the plugin folder. */
+/**
+ * The root agent, the eight base agents and the aliases of the old specialist names, below the
+ * plugin folder.
+ */
 export const agentFiles = async (): Promise<ReadonlyArray<GeneratedFile>> => [
   await rootAgent(),
-  ...(await specialistFiles(CLAUDE_HOST)),
+  ...(await specialistAgents()),
 ]

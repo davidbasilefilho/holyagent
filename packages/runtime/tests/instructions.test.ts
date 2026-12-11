@@ -4,8 +4,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { ROUTES } from "../src/domain/route.ts"
-import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
+import { FAMILIES, type Family } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 
@@ -128,24 +127,33 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
 describe.each(FAMILIES)("instruction sources of family %s", (family) => {
   const FAMILY = join(INSTRUCTIONS, family)
 
-  test("hold the root, the specialist conduct, a role per route, skills and requirements", () => {
+  test("hold the root, the specialist conduct, skills and requirements", () => {
     expect(FILES.length).toBeGreaterThan(0)
     for (const folder of ["root", "specialist"])
       expect(readdirSync(join(FAMILY, folder)).length).toBeGreaterThan(0)
-    for (const folder of ["root", "specialist", "roles", "skills"])
+    for (const folder of ["root", "specialist", "skills"])
       expect(readdirSync(join(INSTRUCTIONS, "requirements", folder)).length).toBeGreaterThan(0)
   })
 
-  test("have one roles/<role>/<specialist> folder for each route and no other", () => {
-    const folders = readdirSync(join(FAMILY, "roles"))
-      .flatMap((role) =>
-        readdirSync(join(FAMILY, "roles", role)).map((specialist) => `${role}-${specialist}`),
-      )
-      .toSorted()
-    expect(folders).toEqual(ROUTES.map((route) => route.agent).toSorted())
-    for (const agent of folders)
-      for (const section of readdirSync(join(FAMILY, roleFolder(agent))))
-        expect(read(join(FAMILY, roleFolder(agent), section)).trim()).not.toBe("")
+  test("keep the method of each kind of work in the methods skill, not in a roles folder", () => {
+    expect(readdirSync(FAMILY)).not.toContain("roles")
+    const references = readdirSync(join(FAMILY, "skills/methods/references")).toSorted()
+    expect(references).toEqual([
+      "changes.md",
+      "code-review.md",
+      "debugging.md",
+      "instruction-text.md",
+      "library-documentation.md",
+      "operations.md",
+      "research.md",
+      "security-review.md",
+      "visual.md",
+    ])
+    const skill = read(join(FAMILY, "skills/methods/SKILL.md"))
+    for (const reference of references) {
+      expect(read(join(FAMILY, "skills/methods/references", reference)).trim()).not.toBe("")
+      expect(skill).toContain(`(references/${reference})`)
+    }
   })
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {

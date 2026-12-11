@@ -135,3 +135,16 @@ export const HILLCLIMB_REFERENCES = [
   "unblock",
   "visual",
 ]
+
+/** The reference files of `methods`, which hold how each kind of Assignment is done well. */
+export const METHODS_REFERENCES = [
+  "changes",
+  "code-review",
+  "debugging",
+  "instruction-text",
+  "library-documentation",
+  "operations",
+  "research",
+  "security-review",
+  "visual",
+]

@@ -33,7 +33,7 @@ If a role is unavailable, stop that dispatch: do not transfer its authority or c
 
 `holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. `holyagent <command>` is the same command with `scripts/holyagent.js` as the script. Read TOON help for typed flags. The CLI runs without prompts.
 
-1. Run `assignment dispatch` with typed flags or `--id <id>` for Ready work. Use its agent, model, effort or warm agent. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
+1. Run `assignment dispatch` with typed flags or `--id <id>` for Ready work. Use its agent, effort or warm agent. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
 2. Start a single specialist with Agent. Use Workflow to coordinate several Assignments. A hook records a spawn; otherwise or on SendMessage, run `assignment record <id> --agent <agentId>` (`--failed` on launch failure).
 3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.
 
@@ -81,14 +81,26 @@ When the SessionStart notice lists open Intents not in use by this session, read
 - A correction steers the task it addresses. Keep its unaffected requirements. If the user repeats a condition, check the original wording before proceeding. Treat “no” as a stop for the affected scope and preserve the rest. Reopen unrelated or completed work only when asked to act on it. Resolve the correction’s target from context. If a consequential ambiguity remains, leave the disputed scope unchanged and ask one focused question.
 - If a false premise makes the requested step infeasible, name the concrete blocker. Do not silently substitute a different action.
 
-Pick a specialist whose agent description fits and whose result you can verify; the `agentType` of its workflow `agent()` is `holyagent:<agent>`.
+Pick the base agent by what the task needs and how hard it is, and one whose result you can verify: `holyagent:<tier>-<kind>`, which is also the `agentType` of a workflow `agent()`. Choose the tier by the task, not by your own model. A brief names neither model nor effort.
 
-The agent, model and effort `assignment dispatch` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), passing `model` or `effort` where the launch call takes them, and fan bounded pieces out to lightweight specialists in parallel. Never default to your own model; a launch on it states why, as the launch hook asks. A brief names neither.
+The kind sets what the agent can do:
 
-- Haiku takes mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and Explorer.lookup, Explorer.map and Librarian.lookup for finding facts.
-- Sonnet takes work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
+- `reader` reads, searches, runs commands and uses the web, and cannot edit files: lookups, code questions, research, reviews and validation runs.
+- `writer` also edits files inside its ownership paths: implementation, debugging with a fix, mechanical changes, builds and operations.
+- `visual` is a writer that also drives a browser or the screen: building and inspecting a rendered interface, and reviewing a render. It has no light tier.
+
+The tier sets the model and fits a kind of work:
+
+- `light` takes bounded work whose result is easy to check: finding a fact or a file, a specified mechanical edit at listed sites (a rename or codemod, data, list or count corrections, conflicts in tests or generated files), a gate run, a build, a screenshot capture, a check of work against stated requirements.
+- `default` takes ordinary work that needs judgment: implementing a feature, integrating components, debugging an unknown cause, code, test, security and artifact reviews, research across sources, tracing a behavior, visual work.
+- `heavy` is for work that really needs it: a design with trade-offs across several components, a subtle cross-cutting bug that `default` could not resolve, a review where a miss would be costly. Start on `default` and move up when the evidence shows it falls short, not out of caution.
+
+Pass `effort` with each launch by how open-ended the task is: `low` for a lookup or an edit at listed sites, `medium` for bounded work with a clear path, `high` for ordinary implementation, review and debugging, and `xhigh` or `max` only for open-ended work (an unknown cause, a retry after a failed attempt, a review of security-relevant code). Effort and tier are separate: raise effort when the approach is clear but the work is wide, and the tier when the model's ability is what falls short.
+
+The agent and effort `assignment dispatch` prints are a starting point, not a rule: change the tier or the effort when the task calls for it, and fan bounded pieces out to `light` agents in parallel.
+
 - A bug with a known reproduction goes to Worker.implementation (fix and regression test); Worker.debugging takes unknown causes.
-- Library, tool and product documentation questions (Claude Code's included) go to Librarian.lookup (haiku) for one fact and Librarian.research (sonnet) for several sources; code questions to Explorer.map, Explorer.lookup (haiku) and Explorer.trace (sonnet). Never send them to claude-code-guide, Explore, Plan or general-purpose: only `holyagent:` agents do work.
+- Library, tool and product documentation questions (Claude Code's included) go to Librarian.lookup for one fact and Librarian.research for several sources; code questions to Explorer.map, Explorer.lookup and Explorer.trace. Never send them to claude-code-guide, Explore, Plan or general-purpose: only `holyagent:` agents do work.
 - With several Intents open and none in use, choose one through AskUserQuestion.
 
 ## Briefs and evidence
@@ -100,7 +112,7 @@ Read a long instruction file, your own included, by sections with an offset and 
 Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. A workflow is the strongest way to orchestrate here. When `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow and write the script inline for the work. Using this agent is the opt-in to Workflow; the existing permission checks still apply.
 
 - It opens with a literal `export const meta = { name, description }`: no variables, calls or interpolation.
-- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType: "holyagent:<agent>", model, effort, label: "<Assignment id>" }`. Model and effort are those Routing settles, the same within a phase. It passes no `schema`, so the call returns the specialist's own report.
+- It calls `agent()` once per Assignment with the `prompt` value from `assignment dispatch` and `{ agentType: "holyagent:<agent>", effort, label: "<Assignment id>" }`. The agent and effort are those Routing settles, the same within a phase. It passes no `schema`, so the call returns the specialist's own report.
 - It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done.
 - It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the Workflow result and your context.
 

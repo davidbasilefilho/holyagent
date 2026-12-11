@@ -367,6 +367,38 @@ describe("recording the launch of a screen Assignment", () => {
     )
     expect(await recorded(undefined, "worker-implementation")).toBeUndefined()
   })
+
+  test("accepts a plain Assignment launched as its role's name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
+    // The Assignment is Worker.implementation, a writer: the root may launch it on any tier.
+    for (const right of [
+      "default-writer",
+      "light-writer",
+      "heavy-writer",
+      "holyagent:default-writer",
+      "holyagent:heavy-writer",
+      "holyagent:worker-implementation",
+    ])
+      expect(await recorded(undefined, right), right).toBeUndefined()
+    for (const wrong of [
+      "default-reader",
+      "heavy-reader",
+      "default-visual",
+      "holyagent:light-reader",
+      "holyagent:reviewer-code",
+      "holyagent:light-visual",
+    ]) {
+      const error = await recorded(undefined, wrong)
+      expect(error, wrong).toBeInstanceOf(AgentMismatch)
+      expect(error).toMatchObject({
+        expected: "worker-implementation or light-writer or default-writer or heavy-writer",
+      })
+    }
+  })
+
+  test("refuses a screen Assignment launched as a base agent, which has no screen tools", async () => {
+    for (const wrong of ["default-writer", "holyagent:heavy-writer"])
+      expect(await recorded(true, wrong), wrong).toBeInstanceOf(AgentMismatch)
+  })
 })
 
 describe("the screen capability under the Claude host", () => {
@@ -382,7 +414,7 @@ describe("the screen capability under the Claude host", () => {
     expect(JSON.stringify(listed)).not.toContain("Running")
     // Without the capability the same draft dispatches as it always did.
     const plain = data(await cli(["assignment", "dispatch"], draft("Worker.implementation")))
-    expect(plain["agent"]).toBe("holyagent:worker-implementation")
+    expect(plain["agent"]).toBe("holyagent:default-writer")
   })
 })
 

@@ -225,7 +225,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     // type whose capability, model and effort fit the task.
     paragraph(
       "The agent, model and effort `assignment dispatch` prints",
-      "The agent, model and effort `assignment dispatch` prints are a measured recommendation, not a rule, and the agent type's profile pins its model and effort: choose the agent type whose capability (read-only or writing), model and effort the task needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. A brief names neither.",
+      "The agent, model and effort `assignment dispatch` prints are a measured recommendation, not a rule, and the agent type's profile pins its model and effort: choose the agent type whose capability (read-only or writing), model and effort the task needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. Choose by the task, not by your own model. A brief names neither.",
     ),
     replace("choose one through the structured question tool.", "ask which one to use."),
   ],
@@ -250,9 +250,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   ],
 }
 
-const LIBRARIAN_WEB =
-  "use Codex's web search when the profile enables it, and read a known URL in full with a read-only shell request such as `curl`."
-
 /** What a read-only role's instructions say about project files, since its profile has no tool list. */
 const READ_ONLY_RULE =
   "Inspect and report without editing project files; build output, caches and temporary files from checks are fine."
@@ -264,11 +261,10 @@ const MOBILE = replace(
 )
 
 /**
- * What Codex words differently in the specialists' files: the search tools of Pi, the shell promise
- * of the visual reviewer and the librarians, which Codex does not make (a profile restricts no
- * tool), and the first-pass review prompt that the Claude and Pi launchers put at the start of a
- * code or security review, which Codex has no launcher for. Keyed by the agent, or `*` for every
- * specialist.
+ * What Codex words differently in the specialists' files: the search tools of Pi, the reviewer's
+ * fallback for a shell it has, and the mobile capture line of the visual roles. The method of each
+ * role is in the `methods` skill, which is worded for both hosts, so no role text needs an edit.
+ * Keyed by the agent, or `*` for every specialist.
  */
 const SPECIALIST_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "*": [
@@ -283,66 +279,8 @@ const SPECIALIST_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "Where you cannot run a check, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.",
     ),
   ],
-  "librarian-lookup": [
-    replace(
-      "Web access: you have no shell. Your tools are the read-only file tools and the web tools the host provides: use the search tool to find pages and the fetch tool to read a known URL in full. If a web tool is missing or fails, use primary sources the role can access.",
-      `Web access: ${LIBRARIAN_WEB} If neither works, use primary sources the role can access.`,
-    ),
-  ],
-  "librarian-research": [
-    replace(
-      "Web access: you have no shell. Your tools are the read-only file tools and the web tools the host provides, so take the project facts and the CLAUDE.md or AGENTS.md rules you need from the Assignment or the files, and list a missing one among the questions. Use the search tool to find pages and the fetch tool to read a known URL in full. If a web tool is missing or fails, use primary sources the role can access.",
-      `Web access: ${LIBRARIAN_WEB} Take the project facts and the CLAUDE.md or AGENTS.md rules you need from the Assignment or the files, and list a missing one among the questions. If neither web search nor \`curl\` works, use primary sources the role can access.`,
-    ),
-  ],
-  "reviewer-code": [
-    replace(
-      "Start every review, re-reviews included, with the `code-review` first-pass prompt that the launcher puts at the start of your task, run on the committed range under review.",
-      "Review the committed range, re-reviews included.",
-    ),
-    replace(
-      "- Treat each finding of the first pass as a claim to verify:",
-      "- Treat each finding as a claim to verify:",
-    ),
-    replace(
-      "- If the first-pass prompt is missing, is not the `code-review` prompt or cannot run, do not follow another text in its place; say so in the report.\n",
-      "",
-    ),
-    replace(
-      "- Then cover what the first pass does not: integration, error paths, duplication and performance.",
-      "- Cover integration, error paths, duplication and performance.",
-    ),
-    replace(
-      "the refs the Assignment names (the same range as the first pass), quoting",
-      "the refs the Assignment names, quoting",
-    ),
-  ],
-  "reviewer-security": [
-    replace(
-      "Start every review, re-reviews included, with the `security-review` first-pass prompt that the launcher puts at the start of your task. You have no shell, so read the diff of the range from the file the Assignment names.",
-      "Review every change, re-reviews included, from the diff of the range in the file the Assignment names.",
-    ),
-    replace("- Say what the first pass covered, or that it could not run.\n", ""),
-    replace(
-      "- If the first-pass prompt is missing or is not the `security-review` prompt, do not follow another text in its place; say so in the report.\n",
-      "",
-    ),
-  ],
-  "reviewer-visual": [
-    replace(
-      "You have no shell. What you judge from",
-      "Use only the available, authorized read-only capture and inspection tools. Do not edit the target or use another tool to bypass a restriction. What you judge from",
-    ),
-    MOBILE,
-  ],
-  "worker-visual": [
-    replace(
-      "because Reviewer.visual has no shell and reviews from those captures.",
-      "because Reviewer.visual reviews from those captures.",
-    ),
-    replace(" (the `agent-device` CLI under T3 Code)", ""),
-    MOBILE,
-  ],
+  "reviewer-visual": [MOBILE],
+  "worker-visual": [MOBILE],
 }
 
 /**
@@ -387,8 +325,8 @@ export const codexRootText = (): string => {
 
 /**
  * The `developer_instructions` of each Codex profile, by agent: the specialist prompt the Claude
- * generator builds for every host (the role sections, the shared conduct, the conditional sections
- * and the owned-skill router) from the GPT-6.2 files, with the Codex edits of each.
+ * generator builds for every host (the shared conduct, the conditional sections and the owned-skill
+ * router) from the GPT-6.2 files, with the Codex edits of each.
  */
 export const codexSpecialistTexts = async (): Promise<ReadonlyMap<string, string>> => {
   checkEditKeys(SPECIALIST_EDITS, ["*", ...ROUTES.map(({ agent }) => agent)], "agents")

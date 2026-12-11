@@ -157,7 +157,7 @@ const EXISTING_COVERAGE = {
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-ROUTE": {
       section: "root/routing.md",
-      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+      phrase: "Choose the tier by the task, not by your own model",
     },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-DISPATCH": { section: "root/dispatch.md", phrase: "A hook records a spawn" },
@@ -304,38 +304,47 @@ const EXISTING_COVERAGE = {
       section: "specialist/code-quality.md",
       phrase: "the occurrences enforce the same invariant and sharing makes the result simpler",
     },
-    "R-EL": { section: "roles/explorer/lookup/method.md", phrase: "Locate with Grep and Glob" },
-    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
+    "R-EL": {
+      section: "skills/methods/references/research.md",
+      phrase: "Locate with Grep and Glob",
+    },
+    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
+    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
+    "R-LL": {
+      section: "skills/methods/references/research.md",
+      phrase: "Look in the project first",
+    },
     "R-LR": {
-      section: "roles/librarian/research/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer/artifact/method.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer/artifact/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer/audit/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`/code-review`" },
-    "R-RS": { section: "roles/reviewer/security/findings.md", phrase: "Substantiate each finding" },
+    "R-RC": { section: "skills/methods/references/code-review.md", phrase: "`/code-review`" },
+    "R-RS": {
+      section: "skills/methods/references/security-review.md",
+      phrase: "Substantiate each finding",
+    },
     "R-RT": {
-      section: "roles/reviewer/testing/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer/visual/captures.md",
+      section: "skills/methods/references/visual.md",
       phrase: "Report the inspection as blocked when no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-INSPECT": {
@@ -346,33 +355,33 @@ const EXISTING_COVERAGE = {
       section: "shared/materiality.md",
       phrase: "A discrepancy is material, and starts a repair whatever its size",
     },
-    "R-WD": { section: "roles/worker/debugging/phases.md", phrase: "Reproduce" },
+    "R-WD": { section: "skills/methods/references/debugging.md", phrase: "Reproduce" },
     "R-WI": {
-      section: "roles/worker/implementation/method.md",
+      section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "writing bar",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
+    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
+    "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker/operations/dev-server.md",
+      section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker/visual/purpose.md",
+      section: "skills/methods/references/visual.md",
       phrase: "The Assignment names the repair round",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
 
@@ -740,76 +749,79 @@ const EXISTING_COVERAGE = {
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
     "R-EL": {
-      section: "roles/explorer/lookup/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Locate the fact with `tools.grep` and `tools.find`",
     },
-    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
+    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
+    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
+    "R-LL": {
+      section: "skills/methods/references/research.md",
+      phrase: "Look in the project first",
+    },
     "R-LR": {
-      section: "roles/librarian/research/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer/artifact/method.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer/artifact/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer/audit/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`code-review`" },
+    "R-RC": { section: "skills/methods/references/code-review.md", phrase: "`code-review`" },
     "R-RS": {
-      section: "roles/reviewer/security/findings.md",
+      section: "skills/methods/references/security-review.md",
       phrase: "Label validated vulnerabilities apart from suspicions",
     },
     "R-RT": {
-      section: "roles/reviewer/testing/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer/visual/captures.md",
+      section: "skills/methods/references/visual.md",
       phrase:
         "Report the inspection as blocked when no target record is named or no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-WD": {
-      section: "roles/worker/debugging/phases.md",
+      section: "skills/methods/references/debugging.md",
       phrase: "Reproduce: build a deterministic reproduction",
     },
     "R-WI": {
-      section: "roles/worker/implementation/method.md",
+      section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "meet the writing bar below",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
+    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
+    "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker/operations/dev-server.md",
+      section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker/visual/purpose.md",
+      section: "skills/methods/references/visual.md",
       phrase: "The Assignment names the repair round and its limit",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
     "R-STATE": {
@@ -1155,76 +1167,79 @@ const EXISTING_COVERAGE = {
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
     "R-EL": {
-      section: "roles/explorer/lookup/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Locate the fact with a search, then read the exact lines",
     },
-    "R-EM": { section: "roles/explorer/map/method.md", phrase: "Cite a path" },
-    "R-ET": { section: "roles/explorer/trace/method.md", phrase: "Begin at the trigger" },
-    "R-LL": { section: "roles/librarian/lookup/method.md", phrase: "Look in the project first" },
+    "R-EM": { section: "skills/methods/references/research.md", phrase: "Cite a path" },
+    "R-ET": { section: "skills/methods/references/research.md", phrase: "Begin at the trigger" },
+    "R-LL": {
+      section: "skills/methods/references/research.md",
+      phrase: "Look in the project first",
+    },
     "R-LR": {
-      section: "roles/librarian/research/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Prefer accessible official documentation",
     },
     "R-RA": {
-      section: "roles/reviewer/artifact/method.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "Give each acceptance criterion a verdict",
     },
     "R-RA-CONTEXT": {
-      section: "roles/reviewer/artifact/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "an existing file's departure from this is a finding only when the user asked",
     },
     "R-RAU": {
-      section: "roles/reviewer/audit/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "verified, discrepant or unverified",
     },
-    "R-RC": { section: "roles/reviewer/code/builtin-review.md", phrase: "`code-review`" },
+    "R-RC": { section: "skills/methods/references/code-review.md", phrase: "`code-review`" },
     "R-RS": {
-      section: "roles/reviewer/security/findings.md",
+      section: "skills/methods/references/security-review.md",
       phrase: "Label validated vulnerabilities apart from suspicions",
     },
     "R-RT": {
-      section: "roles/reviewer/testing/method.md",
+      section: "skills/methods/references/code-review.md",
       phrase: "Map each acceptance criterion",
     },
     "R-RV": {
-      section: "roles/reviewer/visual/captures.md",
+      section: "skills/methods/references/visual.md",
       phrase:
         "Report the inspection as blocked when no target record is named or no captures are supplied",
     },
     "R-RV-DESIGN": {
-      section: "roles/reviewer/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file and judge against its checklist",
     },
     "R-WD": {
-      section: "roles/worker/debugging/phases.md",
+      section: "skills/methods/references/debugging.md",
       phrase: "Reproduce: build a deterministic reproduction",
     },
     "R-WI": {
-      section: "roles/worker/implementation/method.md",
+      section: "specialist/writers.md",
       phrase: "smallest complete change",
     },
     "R-WI-TEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "meet the writing bar below",
     },
     "R-WI-CONTEXT": {
-      section: "roles/worker/implementation/instruction-text.md",
+      section: "skills/methods/references/instruction-text.md",
       phrase: "change an existing file that departs from this only when the user asks",
     },
-    "R-WIN": { section: "roles/worker/integration/method.md", phrase: "end to end" },
-    "R-WM": { section: "roles/worker/mechanical/method.md", phrase: "Find every site" },
-    "R-WO": { section: "roles/worker/operations/method.md", phrase: "documented workflow" },
+    "R-WIN": { section: "skills/methods/references/changes.md", phrase: "end to end" },
+    "R-WM": { section: "skills/methods/references/changes.md", phrase: "Find every site" },
+    "R-WO": { section: "skills/methods/references/operations.md", phrase: "documented workflow" },
     "R-WO-DEV": {
-      section: "roles/worker/operations/dev-server.md",
+      section: "skills/methods/references/operations.md",
       phrase: "Report the completed record and whether you started the target or reused it",
     },
-    "R-WV": { section: "roles/worker/validation/method.md", phrase: "choose the real check" },
+    "R-WV": { section: "skills/methods/references/operations.md", phrase: "choose the real check" },
     "R-WVI": {
-      section: "roles/worker/visual/purpose.md",
+      section: "skills/methods/references/visual.md",
       phrase: "The Assignment names the repair round and its limit",
     },
     "R-WVI-DESIGN": {
-      section: "roles/worker/visual/design.md",
+      section: "skills/methods/references/visual.md",
       phrase: "read that file first, then build and inspect against its checklist and capture list",
     },
     "R-STATE": {
@@ -1380,7 +1395,7 @@ const CONSOLIDATED = {
   },
   "R-CODEX-SPECIALIST": {
     carriedBy: "packages/integrations/codex/src/instructions.ts",
-    phrase: "Review the committed range, re-reviews included.",
+    phrase: '"reviewer-visual": [MOBILE],',
   },
   "R-HILLCLIMB-COORDINATE": {
     section: HILLCLIMB,
@@ -1407,7 +1422,7 @@ const CONSOLIDATED = {
     phrase: "When human-facing prose needs an independent read",
   },
   "R-DOCLOOKUP": {
-    section: "specialist/library-documentation.md",
+    section: "skills/methods/references/library-documentation.md",
     phrase: "run `holyagent doctor --fix` to install it, then continue",
   },
 } as const satisfies Record<string, Coverage>
@@ -1444,21 +1459,28 @@ const QUALITY_AXES_COVERAGE = {
 const LIBRARIAN_WEB = {
   "claude-5.5": {
     "R-LIBRARIAN-WEB": {
-      section: "roles/librarian/lookup/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "Search the web with `WebSearch` and read a known page with `WebFetch`",
     },
   },
   "kimi-k3.1": {
     "R-LIBRARIAN-WEB": {
-      section: "roles/librarian/lookup/method.md",
+      section: "skills/methods/references/research.md",
       phrase:
         "the search tool (`moonshot_search` with Moonshot's tools, or `web_search` with `pi-web-kit`)",
     },
   },
   "gpt-6": {
     "R-LIBRARIAN-WEB": {
-      section: "roles/librarian/lookup/method.md",
+      section: "skills/methods/references/research.md",
       phrase: "use the search tool to find pages and the fetch tool to read a known URL in full",
+    },
+  },
+  "gpt-6.2": {
+    "R-LIBRARIAN-WEB": {
+      section: "skills/methods/references/research.md",
+      phrase:
+        "use the host's search tool to find pages and its fetch tool to read a known URL in full",
     },
   },
 } as const satisfies Record<string, Record<string, Coverage>>
@@ -1469,10 +1491,40 @@ const LIBRARIAN_WEB = {
  */
 const LIBRARIAN_WEB_KIT = {
   "R-LIBRARIAN-WEB": {
-    section: "roles/librarian/lookup/method.md",
+    section: "skills/methods/references/research.md",
     phrase: "the search tool (`web_search` from `pi-web-kit`)",
   },
 } as const satisfies Record<string, Coverage>
+
+/**
+ * The requirements of the on-demand methods skill and of the routing by tier and effort. The Claude
+ * family names its tiers and passes effort on each launch; the other families' agent profiles pin
+ * both, so they route by the light and default routes of their own text.
+ */
+const methodsAndTiers = (family: Family): Record<string, Coverage> => ({
+  "R-METHODS": {
+    section: "skills/methods/SKILL.md",
+    phrase: "Each reference holds how one kind of Assignment is done well",
+  },
+  ...(family === "claude-5.5"
+    ? {
+        "R-TIERS": {
+          section: "root/routing.md",
+          phrase: "`heavy` is for work that really needs it",
+        },
+        "R-EFFORT": {
+          section: "root/routing.md",
+          phrase: "Pass `effort` with each launch by how open-ended the task is",
+        },
+      }
+    : {
+        "R-TIERS": {
+          section: "root/routing.md",
+          phrase: "Light routes take mechanical and read-only work",
+        },
+        "R-EFFORT": { section: "root/routing.md", phrase: "heavier for open-ended work" },
+      }),
+})
 
 /** The session reminder each family's hook adds at session start. */
 const reminder = (family: Family): Record<string, Coverage> => ({
@@ -1533,19 +1585,19 @@ const ORCHESTRATION_COVERAGE = {
   "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
   "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
   "R-RC-WHOLE": {
-    section: "roles/reviewer/code/range.md",
+    section: "skills/methods/references/code-review.md",
     phrase: "A whole-codebase review names an explicit range",
   },
   "R-RC-LIBRARY-CHECK": {
-    section: "roles/reviewer/code/range.md",
+    section: "skills/methods/references/code-review.md",
     phrase: "throwaway script under `/tmp`",
   },
   "R-RS-WHOLE": {
-    section: "roles/reviewer/security/builtin-review.md",
+    section: "skills/methods/references/security-review.md",
     phrase: "A whole-codebase review names an explicit range",
   },
   "R-RAU-WHOLE": {
-    section: "roles/reviewer/audit/method.md",
+    section: "skills/methods/references/code-review.md",
     phrase: "A whole-codebase audit names an explicit range",
   },
   "R-S-REVIEW-REPORT": {
@@ -1732,8 +1784,8 @@ const REVISED: Readonly<
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
-      section: "specialist/library-documentation.md",
-      phrase: "doctor --fix`) to install it, then continue",
+      section: "skills/methods/references/library-documentation.md",
+      phrase: "(the command form is in the skill file) to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
     "R-INTERPRET-REQUEST": {
@@ -1741,11 +1793,11 @@ const REVISED: Readonly<
       phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
-      section: "roles/librarian/lookup/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
     },
     "R-LR-PURPOSE": {
-      section: "roles/librarian/research/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "separate sourced facts from inference",
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
@@ -1864,7 +1916,7 @@ const REVISED: Readonly<
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
-      section: "specialist/library-documentation.md",
+      section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
@@ -1873,11 +1925,11 @@ const REVISED: Readonly<
       phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
-      section: "roles/librarian/lookup/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
     },
     "R-LR-PURPOSE": {
-      section: "roles/librarian/research/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "separate sourced facts from inference",
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
@@ -1987,7 +2039,7 @@ const REVISED: Readonly<
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
-      section: "specialist/library-documentation.md",
+      section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
@@ -1996,11 +2048,11 @@ const REVISED: Readonly<
       phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
-      section: "roles/librarian/lookup/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
     },
     "R-LR-PURPOSE": {
-      section: "roles/librarian/research/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "separate sourced facts from inference",
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
@@ -2110,7 +2162,7 @@ const REVISED: Readonly<
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
-      section: "specialist/library-documentation.md",
+      section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
@@ -2119,11 +2171,11 @@ const REVISED: Readonly<
       phrase: "A polite request phrased as a question can ask you to act",
     },
     "R-LL-PURPOSE": {
-      section: "roles/librarian/lookup/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
     },
     "R-LR-PURPOSE": {
-      section: "roles/librarian/research/purpose.md",
+      section: "skills/methods/references/research.md",
       phrase: "separate sourced facts from inference",
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
@@ -2244,6 +2296,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS_CARRIED,
     ...LIBRARIAN_WEB["claude-5.5"],
+    ...methodsAndTiers("claude-5.5"),
     ...reminder("claude-5.5"),
     ...REVISED["claude-5.5"],
   },
@@ -2259,6 +2312,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
+    ...methodsAndTiers("gpt-6"),
     ...reminder("gpt-6"),
     ...REVISED["gpt-6"],
   },
@@ -2273,7 +2327,8 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS,
-    ...LIBRARIAN_WEB["gpt-6"],
+    ...LIBRARIAN_WEB["gpt-6.2"],
+    ...methodsAndTiers("gpt-6.2"),
     ...reminder("gpt-6.2"),
     ...REVISED["gpt-6.2"],
   },
@@ -2294,6 +2349,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_TOOL_NAMES,
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["kimi-k3.1"],
+    ...methodsAndTiers("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
     ...REVISED["kimi-k3.1"],
   },
@@ -2301,6 +2357,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...KIMI_BASED,
     ...standaloneSkills("minimax-m4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
+    ...methodsAndTiers("minimax-m4"),
     ...reminder("minimax-m4"),
     ...REVISED["kimi-k3.1"],
   },
@@ -2308,6 +2365,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...KIMI_BASED,
     ...standaloneSkills("glm-5.4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
+    ...methodsAndTiers("glm-5.4"),
     ...reminder("glm-5.4"),
     ...REVISED["kimi-k3.1"],
   },
