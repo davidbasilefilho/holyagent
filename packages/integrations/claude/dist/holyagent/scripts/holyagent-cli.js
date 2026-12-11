@@ -1844,6 +1844,7 @@ var SIGNALS = [
   ["SIGTERM", 143],
   ["SIGHUP", 129]
 ];
+var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
 var inherited = (argv, call, lease) => callback((resume) => {
   const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
@@ -1858,7 +1859,8 @@ var inherited = (argv, call, lease) => callback((resume) => {
   const handlers = SIGNALS.map(([signal, code]) => {
     const handler = () => {
       stop();
-      releaseLeaseSync(lease);
+      if (lease !== undefined)
+        releaseLeaseSync(lease);
       process.exit(code);
     };
     process.once(signal, handler);
@@ -1884,7 +1886,8 @@ var leaseRun = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result"
+    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
   flags: {},
   stateless: true,
@@ -1902,13 +1905,17 @@ var leaseRun = {
       if (call.surface === "agent")
         waited.push(`${text}
 `);
-      else
-        process.stderr.write(`holyagent: ${text}
+      process.stderr.write(`holyagent: ${text}
 `);
     });
-    const env = definedEnv(call.env);
-    return yield* withLease(leaseDirectory(call.env, tmpdir()), (lease) => call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code))), { onWait });
+    const run = (lease) => {
+      const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
+      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
+    };
+    if ((call.env[HELD_LEASE_ENV] ?? "") !== "")
+      return yield* run(undefined);
+    return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait });
   })
 };
 var LEASE_COMMANDS = [leaseRun];
