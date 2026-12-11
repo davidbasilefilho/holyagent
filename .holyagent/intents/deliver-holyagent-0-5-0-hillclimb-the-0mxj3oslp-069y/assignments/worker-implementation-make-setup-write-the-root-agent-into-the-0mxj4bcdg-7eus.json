@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-setup-write-the-root-agent-into-the",
   "objective": "Make setup write the root agent into the user's settings (Claude Code deprecated a plugin setting it) and make a cloud session report when it runs on the model's default compaction window.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-fix-setup-agent-setting (branch fix/setup-agent-setting, based on dev). Setup settings and check: packages/core/src/setup (settings.ts, check.ts), packages/runtime/src/setup (check.ts and related), packages/runtime/src/cli/setup.ts help text, packages/integrations/claude/src/setup-skill.md, tests beside them, and docs/usage.md, docs/components.md, docs/decisions.md, docs/setup-surfaces.md."
   ],
@@ -78,5 +78,10 @@
     "c2",
     "c7"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T15:05:38.343Z"
+  },
   "createdAt": "2026-12-11T15:05:32.260Z"
 }
