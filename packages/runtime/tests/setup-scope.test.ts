@@ -168,7 +168,7 @@ describe("holyagent setup --scope", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
     )
-    expect(report.lines.at(-1)).toBe("added 11, replaced 1")
+    expect(report.lines.at(-1)).toBe("added 12, replaced 1")
     expect((await readJson(userFile()))["modelSettings"]).toEqual({
       "claude-opus-5-5": { effortLevel: "high" },
       "claude-fable-5-2": { effortLevel: "high" },
@@ -183,8 +183,61 @@ describe("holyagent setup --scope", () => {
     expect(report.lines).toContain(
       '~ modelSettings.claude-opus-5-5.effortLevel: replaced "xhigh" with "high"',
     )
-    expect(report.lines.at(-1)).toBe("dry run: would add 11, replace 1, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would add 12, replace 1, nothing written")
     expect(await Bun.file(userFile()).text()).toBe(before)
+  })
+
+  describe("the root agent", () => {
+    const ROOT = "holyagent:holyagent"
+
+    test.each(["user", "project", "local"] as const)(
+      "%s writes agent holyagent:holyagent where it is unset",
+      async (scope) => {
+        const report = await runSetup(scope)
+        expect(report.lines).toContain(`+ agent: added "${ROOT}"`)
+        expect((await readJson(fileOf(scope)))["agent"]).toBe(ROOT)
+      },
+    )
+
+    test.each(["my-agent", "holyagent", ROOT])(
+      "an agent the user set (%s) is kept, reported and never written over",
+      async (value) => {
+        await write(userFile(), { agent: value })
+        const report = await runSetup("user")
+        expect(report.lines.some((line) => line.startsWith("+ agent:"))).toBe(false)
+        expect(report.lines).toContain(
+          value === ROOT
+            ? `= agent: already "${ROOT}"`
+            : `~ agent: kept "${value}" (recommended "${ROOT}")`,
+        )
+        expect((await readJson(userFile()))["agent"]).toBe(value)
+      },
+    )
+
+    test("--undo removes it while it still holds that value", async () => {
+      await runSetup("user")
+      const report = await runSetup("user", { undo: true })
+      expect(report.lines).toContain(`- agent: removed "${ROOT}"`)
+      expect(await readJson(userFile())).not.toHaveProperty("agent")
+    })
+
+    test("--undo keeps an agent the user changed since", async () => {
+      await runSetup("user")
+      await write(userFile(), { ...(await readJson(userFile())), agent: "my-agent" })
+      const report = await runSetup("user", { undo: true })
+      expect(report.lines).toContain(`~ agent: kept "my-agent" (setup writes "${ROOT}")`)
+      expect((await readJson(userFile()))["agent"]).toBe("my-agent")
+    })
+
+    test("--undo keeps an agent the user set to the same value before setup ran", async () => {
+      await write(userFile(), { agent: ROOT })
+      await runSetup("user")
+      const report = await runSetup("user", { undo: true })
+      expect(report.lines).toContain(
+        `~ agent: kept "${ROOT}" (setup did not record adding it; remove it by hand if you want it gone)`,
+      )
+      expect((await readJson(userFile()))["agent"]).toBe(ROOT)
+    })
   })
 
   test("project settings never get the root's effort, whatever the file holds", async () => {
@@ -296,7 +349,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain("- includeGitInstructions: removed false")
     expect(report.lines).toContain('- permissions.deny: removed ["WebSearch","WebFetch"]')
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
-    expect(report.lines.at(-1)).toBe("removed 9")
+    expect(report.lines.at(-1)).toBe("removed 10")
     // Every parent setup filled is dropped; the user's own key stays.
     expect(await readJson(projectFile())).toEqual({ theme: "dark" })
     // The user scope still holds its keys.
@@ -394,7 +447,7 @@ describe("holyagent setup --undo", () => {
     expect(again.lines.at(-1)).toBe("no changes")
     expect(await readJson(projectFile())).toEqual({ includeGitInstructions: false })
     // The local record survived.
-    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 12")
+    expect((await runSetup("local", { undo: true })).lines.at(-1)).toBe("removed 13")
   })
 
   test("clears a recorded git answer with the rest of the record", async () => {
@@ -433,7 +486,7 @@ describe("holyagent setup --undo", () => {
     await runSetup("local")
     const before = await Bun.file(localFile()).text()
     const report = await runSetup("local", { undo: true, dryRun: true })
-    expect(report.lines.at(-1)).toBe("dry run: would remove 12, nothing written")
+    expect(report.lines.at(-1)).toBe("dry run: would remove 13, nothing written")
     expect(await Bun.file(localFile()).text()).toBe(before)
   })
 
@@ -456,7 +509,7 @@ describe("holyagent setup --undo", () => {
     expect(report.lines).toContain('- modelSettings.claude-opus-5-5.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-fable-5-2.effortLevel: removed "high"')
     expect(report.lines).toContain('- modelSettings.claude-sonnet-5-5.effortLevel: removed "xhigh"')
-    expect(report.lines.at(-1)).toBe("removed 12")
+    expect(report.lines.at(-1)).toBe("removed 13")
     expect(await readJson(userFile())).toEqual({})
   })
 
@@ -731,7 +784,7 @@ describe("--scope as a command flag", () => {
 
     const undone = await cli(["setup", "--scope", "project", "--undo"], nested())
     expect(undone.code).toBe(0)
-    expect(undone.stdout).toEndWith("removed 6\n")
+    expect(undone.stdout).toEndWith("removed 7\n")
     expect(await readJson(file)).toEqual({})
   })
 

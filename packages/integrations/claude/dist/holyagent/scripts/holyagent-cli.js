@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/g1sn2015.js";
+} from "./chunks/h9zzd17v.js";
 import {
   StateIo,
   hasCode,
@@ -105,16 +105,16 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/0d4sxtdm.js";
+} from "./chunks/1xv32ejz.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/5m1ck8k2.js";
+} from "./chunks/7v1frq9w.js";
 import {
   Usage
-} from "./chunks/30mxysyf.js";
+} from "./chunks/m9z9np8t.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -1439,7 +1439,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/rqshn2vj.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/mse5f549.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1814,7 +1814,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { join } from "path";
-var core = () => promise(() => import("./chunks/4n1nysw5.js"));
+var core = () => promise(() => import("./chunks/07zraekg.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -2265,7 +2265,7 @@ var STATE_COMMANDS = [
 ];
 
 var repository = () => promise(() => import("./chunks/zzf7ka89.js"));
-var settings = () => promise(() => import("./chunks/4n1nysw5.js"));
+var settings = () => promise(() => import("./chunks/07zraekg.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
@@ -2440,7 +2440,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/tyze1hvj.js")),
+  promise(() => import("./chunks/wx2w4hr8.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/x45th09f.js"));

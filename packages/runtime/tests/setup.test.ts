@@ -103,6 +103,7 @@ const SETTINGS_KEYS = [
   "attribution.commit",
   "attribution.pr",
   "attribution.sessionUrl",
+  "agent",
   "subagentPromptCacheTtl",
   "autoCompactWindow",
   "env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE",
@@ -128,6 +129,7 @@ describe("holyagent setup", () => {
     }
     const settings = await readJson(settingsFile())
     expect(settings).not.toHaveProperty(GIT_KEY)
+    expect(settings.agent).toBe("holyagent:holyagent")
     expect(settings.subagentPromptCacheTtl).toBe("1h")
     expect(settings.enabledPlugins).toEqual({ "holyagent@holyagent": true })
     expect(settings).not.toHaveProperty("permissions")
@@ -327,6 +329,30 @@ describe("holyagent setup", () => {
       "claude-sonnet-5-5": { effortLevel: "xhigh" },
     })
     expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual([])
+  })
+
+  test("a missing agent is a missing key that doctor names and --fix writes; an agent the user set is never missing and stays", async () => {
+    await writeCompleteSettings(claudeDirectory())
+    const { agent: _agent, ...without } = await readJson(settingsFile())
+    await writeFile(settingsFile(), JSON.stringify(without))
+    expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual(["agent"])
+    const shell = fakeShell({ commands: ["bun", "ctx7"] })
+    const before = await Effect.runPromise(
+      doctor(env(), { fix: false }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(before.ok).toBe(false)
+    expect(before.lines.find((line) => line.startsWith("FAIL settings"))).toContain("lacks agent;")
+    const fixed = await Effect.runPromise(
+      doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(fixed.ok).toBe(true)
+    expect(fixed.lines).toContain('+ agent: added "holyagent:holyagent"')
+    expect((await readJson(settingsFile())).agent).toBe("holyagent:holyagent")
+    // The user's own agent is no gap, and nothing writes over it.
+    await writeFile(settingsFile(), JSON.stringify({ ...without, agent: "my-agent" }))
+    expect(await Effect.runPromise(missingSettingKeys(settingsFile()))).toEqual([])
+    await Effect.runPromise(doctor(env(), { fix: true }).pipe(Effect.provide(shell.layer)))
+    expect((await readJson(settingsFile())).agent).toBe("my-agent")
   })
 
   test("after setup the model and the effort are the user's: a changed value or a cleared entry is never missing and nothing reverts it", async () => {
@@ -582,6 +608,7 @@ describe("holyagent setup", () => {
     expect(report.lines.filter((line) => line.startsWith("- "))).toEqual([])
     // claude.ai syncs the plugin itself, so no marketplace or plugin entry is written.
     expect(Object.keys(await readJson(settingsFile())).toSorted()).toEqual([
+      "agent",
       "attribution",
       "autoCompactWindow",
       "env",
@@ -598,9 +625,10 @@ describe("this repository's settings", () => {
     ).json()) as Record<string, unknown>
     const { merged } = applyDefaults({}, userSettingsDefaults("1h", {}))
     const install = ["extraKnownMarketplaces", "enabledPlugins"]
-    // The compaction defaults and the root's per-model effort reach this repository's sessions
-    // through each developer's user settings; setup writes neither into the shared project file.
-    const perDeveloper = ["autoCompactWindow", "env", "modelSettings"]
+    // The root agent, the compaction defaults and the root's per-model effort reach this
+    // repository's sessions through each developer's user settings: the project file installs no
+    // plugin, so an agent it named would point at one a developer may not have.
+    const perDeveloper = ["agent", "autoCompactWindow", "env", "modelSettings"]
     for (const key of Object.keys(merged))
       if (![...install, ...perDeveloper].includes(key)) expect(project[key]).toEqual(merged[key])
     // A plugin installed by the repository would shadow the one each developer installs.
