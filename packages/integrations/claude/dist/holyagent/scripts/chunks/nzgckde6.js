@@ -5,14 +5,16 @@ import {
   telemetryFlags2,
   telemetryEnabled2,
   telemetryAutosync2,
+  telemetryDecided2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./0hy1b1bg.js";
+} from "./8p231c41.js";
 import"./0n5acqf5.js";
 import"./sxdnw1pp.js";
 export {
   telemetryAutosync2 as telemetryAutosync,
   telemetryConfigProblem2 as telemetryConfigProblem,
+  telemetryDecided2 as telemetryDecided,
   telemetryEnabled2 as telemetryEnabled,
   telemetryFlags2 as telemetryFlags,
   telemetryMachineName2 as telemetryMachineName,

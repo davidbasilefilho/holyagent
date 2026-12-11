@@ -9180,4 +9180,19 @@ class Streamed {
   }
 }
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, runnerOf, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, killGroup, resolveState, branchesOf, pullsOf, updateState, schemas, create, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed };
+var settings = () => promise(() => import("./07zraekg.js"));
+var marker = () => promise(() => import("./ra7k3hd2.js"));
+var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
+  const core = yield* settings();
+  const sources = { env, root: undefined };
+  const view = yield* core.settingsView(sources, integration);
+  const overridden = view.rows.find(({ key }) => key.path === `telemetry.${name}`)?.overrides[integration] !== undefined;
+  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.${name}` : `telemetry.${name}`);
+  return (yield* core.setSetting(sources, "user", key, value)).changed;
+});
+var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env, harness, "enable", true).pipe(tap(() => marker().pipe(flatMap(({ clearMarker }) => clearMarker(folder)))), map3((changed) => ({ changed }))) : writeTelemetrySetting(env, harness, "enable", false).pipe(map3((changed) => ({ changed })), catch_((error) => marker().pipe(flatMap(({ writeMarker }) => writeMarker(folder)), as({
+  changed: true,
+  hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
+}))));
+
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, runnerOf, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, killGroup, resolveState, branchesOf, pullsOf, updateState, schemas, create, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording };

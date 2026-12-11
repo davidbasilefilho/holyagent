@@ -20,6 +20,7 @@ import {
   present,
   skipped,
   hint,
+  failed,
   pass,
   fail,
   GIT_ANSWERS,
@@ -77,8 +78,10 @@ import {
   booleanFlag,
   choiceFlag,
   shellLive,
-  Verbatim
-} from "./kvv3365e.js";
+  Verbatim,
+  writeTelemetrySetting,
+  setRecording
+} from "./0nmtrbpc.js";
 import"./4zetbyna.js";
 import {
   inCloudSession,
@@ -133,14 +136,25 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
 } from "./hnkgtzbr.js";
+import {
+  remoteProblem
+} from "./09sb4wjq.js";
+import {
+  telemetryDecided2
+} from "./8p231c41.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./xj8qh9c1.js";
 import {
   isNone,
   isSome,
   getOrElse,
   getOrUndefined,
+  Service,
   TaggedError,
   makeUnsafe,
   _await,
@@ -172,11 +186,13 @@ import {
   ignore,
   orElseSucceed,
   timeoutOption,
+  timeoutOrElse,
   sleep,
   raceFirst,
   filter,
   match2,
   provide,
+  serviceOption,
   provideService,
   scoped,
   acquireRelease,
@@ -902,7 +918,7 @@ var parseDevToolsActivePort = (text) => {
   const port = Number(line.trim());
   return Number.isInteger(port) && port > 0 && port <= 65535 ? port : undefined;
 };
-var failed = (reason) => new BrowserLaunchFailed({ reason });
+var failed2 = (reason) => new BrowserLaunchFailed({ reason });
 var SIGNALS = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -941,7 +957,7 @@ var liveHost = {
         stop: stopGroup(child)
       };
     },
-    catch: (cause) => failed(`cannot start ${spec.command}: ${reason(cause)}`)
+    catch: (cause) => failed2(`cannot start ${spec.command}: ${reason(cause)}`)
   }),
   devToolsPort: (profile) => tryPromise(() => Bun.file(join(profile, "DevToolsActivePort")).text()).pipe(map3(parseDevToolsActivePort), orElseSucceed(() => {
     return;
@@ -949,11 +965,11 @@ var liveHost = {
   answers: (url) => tryPromise(() => fetch(url, { signal: AbortSignal.timeout(1000) })).pipe(map3((response) => response.ok), orElseSucceed(() => false)),
   temporaryDirectory: (prefix) => tryPromise({
     try: () => mkdtemp(join(tmpdir(), prefix)),
-    catch: (cause) => failed(`cannot create a temporary directory: ${reason(cause)}`)
+    catch: (cause) => failed2(`cannot create a temporary directory: ${reason(cause)}`)
   }),
   makeDirectory: (path) => tryPromise({
     try: () => mkdir(path, { recursive: true }),
-    catch: (cause) => failed(`cannot create ${path}: ${reason(cause)}`)
+    catch: (cause) => failed2(`cannot create ${path}: ${reason(cause)}`)
   }).pipe(asVoid),
   removeDirectory: (path) => tryPromise(() => rm(path, { recursive: true, force: true, maxRetries: 5 })).pipe(ignore),
   signals: acquireRelease(sync3(() => {
@@ -2421,7 +2437,7 @@ var BrowserId = String2.check(isPattern(/^[a-z][a-z0-9-]{0,99}$/));
 var isBrowserId = is(BrowserId);
 var isKnownExtension = is(Literals(BROWSE_EXTENSION_IDS));
 var failure = (message) => new SetupFailure({ message });
-var failed2 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] });
+var failed3 = (detail) => ({ ok: false, lines: [`! ${NAME2}: ${detail}`] });
 var pending = (detail) => ({ ok: true, lines: [hint(`${NAME2}: ${detail}`)] });
 var terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release()) => {
   if (mode.dryRun)
@@ -2643,7 +2659,7 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
     }));
     const result = yield* configureBrowse(env, { ...plan, targets: [{ next: "pair", target: profile }] }, pair, notify);
     if (handoffFailure !== undefined)
-      return failed2(handoffFailure);
+      return failed3(handoffFailure);
     return result.ok ? {
       ...result,
       lines: [
@@ -2651,7 +2667,7 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
         hint(`${NAME2}: Browse confirms code redemption, not which local profile received it.`)
       ]
     } : result;
-  }).pipe(timeoutOption((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map3(getOrElse(() => failed2("handoff timed out; pairing was not confirmed"))), catchTag("SetupFailure", ({ message }) => succeed3(failed2(message))));
+  }).pipe(timeoutOption((WAIT_SECONDS + 55) * 1000 + (expected.next === "extension" ? wait.timeoutMs ?? INSTALL_WAIT_MS : 0)), map3(getOrElse(() => failed3("handoff timed out; pairing was not confirmed"))), catchTag("SetupFailure", ({ message }) => succeed3(failed3(message))));
   return report;
 });
 
@@ -4889,6 +4905,232 @@ var runInteractive = fn("runInteractive")(function* (options) {
 var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause)).trim().split(`
 `)[0] ?? "";
 
+import { createInterface } from "readline";
+var repository = () => promise(() => import("./1mcw6e85.js"));
+var REPOSITORY_NAME = "holyagent-telemetry";
+var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
+var GH_TIMEOUT = "60 seconds";
+var TIMED_OUT = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" };
+var gh = (env, args) => gen(function* () {
+  const shell = yield* Shell;
+  return yield* shell.run("gh", args, {
+    cwd: homeDirectory(env),
+    env: { GH_HOST: "github.com", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
+  });
+}).pipe(timeoutOrElse({ duration: GH_TIMEOUT, orElse: () => succeed3(TIMED_OUT) }));
+var LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+var TAKEN = /already exists|already taken|name already/i;
+var reason2 = (error) => error instanceof Error ? error.message : String(error);
+var createRepository = (env) => gen(function* () {
+  const shell = yield* Shell;
+  if (isNone(yield* shell.which("gh")))
+    return {
+      problem: "! telemetry: gh is not installed, so no private repository was made: install it from https://cli.github.com, run `gh auth login`, then run setup again with --telemetry-remote create (or give the URL of a repository you already have)"
+    };
+  const status = yield* gh(env, ["auth", "status", "--hostname", "github.com"]);
+  if (status.exitCode !== 0)
+    return {
+      problem: "! telemetry: gh is not signed in to github.com, so no private repository was made: run `gh auth login`, then run setup again with --telemetry-remote create"
+    };
+  const account = yield* gh(env, ["api", "--hostname", "github.com", "user", "--jq", ".login"]);
+  const login = account.stdout.trim();
+  if (account.exitCode !== 0 || !LOGIN.test(login))
+    return { problem: failed("telemetry: gh api user", account) };
+  const slug = `${login}/${REPOSITORY_NAME}`;
+  const url = `https://github.com/${slug}`;
+  const made = yield* gh(env, [
+    "repo",
+    "create",
+    slug,
+    "--private",
+    "--description",
+    "HolyAgent telemetry records"
+  ]);
+  if (made.exitCode === 0)
+    return { url, slug };
+  if (TAKEN.test(`${made.stderr}
+${made.stdout}`))
+    return {
+      problem: `! telemetry: ${slug} already exists, so nothing was made: to use it, make sure it is private and run setup again with --telemetry-remote ${url}`
+    };
+  return { problem: failed("telemetry: gh repo create", made) };
+});
+var recordingLines = (env, harness, folder, on, dryRun) => {
+  const word = on ? "on" : "off";
+  if (dryRun)
+    return succeed3([hint(`telemetry: would turn recording ${word}`)]);
+  return setRecording(env, harness, folder, on).pipe(map3(({ changed, hint: note }) => [
+    changed ? added(`telemetry: recording is ${word} (telemetry.enable ${on})`) : present(`telemetry: recording is already ${word}`),
+    ...note === undefined ? [] : [hint(`telemetry: ${note}`)]
+  ]), catch_((error) => succeed3([`! telemetry: could not turn recording ${word}: ${reason2(error)}`])));
+};
+var autosyncLines = (env, harness, on, dryRun) => {
+  const word = on ? "on" : "off";
+  if (dryRun)
+    return succeed3([hint(`telemetry: would turn the background sync ${word}`)]);
+  return writeTelemetrySetting(env, harness, "autosync", on).pipe(map3((changed) => [
+    changed ? added(`telemetry: background sync is ${word} (telemetry.autosync ${on})`) : present(`telemetry: background sync is already ${word}`)
+  ]), catch_((error) => succeed3([`! telemetry: could not turn the background sync ${word}: ${reason2(error)}`])));
+};
+var setUrl = (env, folder, url, made, dryRun) => gen(function* () {
+  const problem = remoteProblem(url);
+  if (problem !== undefined)
+    return [`! telemetry: not a usable remote: ${problem}`];
+  const { remoteOf, setRemote } = yield* repository();
+  const current = yield* remoteOf(folder, env);
+  if (current === url)
+    return [present(`telemetry: remote is already ${url}`)];
+  if (dryRun)
+    return [hint(`telemetry: would set the remote to ${url}`)];
+  yield* setRemote(folder, env, url);
+  return [
+    added(`telemetry: ${made === undefined ? "remote set to" : `created private repository ${made} and set the remote to`} ${url}${current === undefined ? "" : ` (was ${current})`}`)
+  ];
+}).pipe(catch_((error) => succeed3([`! telemetry: could not set the remote: ${reason2(error)}`])));
+var remoteLines = (env, folder, choice, dryRun) => {
+  if (choice.kind === "url")
+    return setUrl(env, folder, choice.url, undefined, dryRun);
+  if (choice.kind === "create") {
+    if (dryRun)
+      return succeed3([
+        hint(`telemetry: would make the private repository ${REPOSITORY_NAME} in your GitHub account with gh and use it as the remote`)
+      ]);
+    return createRepository(env).pipe(flatMap((created) => ("problem" in created) ? succeed3([created.problem]) : setUrl(env, folder, created.url, created.slug, false)));
+  }
+  return gen(function* () {
+    const { remoteOf, clearRemote } = yield* repository();
+    const current = yield* remoteOf(folder, env);
+    if (current === undefined)
+      return [present("telemetry: no remote is set")];
+    if (dryRun)
+      return [hint(`telemetry: would remove the remote ${current}`)];
+    yield* clearRemote(folder, env);
+    return [skipped(`telemetry: remote ${current} removed; the records stay on this machine`)];
+  }).pipe(catch_((error) => succeed3([`! telemetry: could not remove the remote: ${reason2(error)}`])));
+};
+var applyTelemetryChoices = fn("applyTelemetryChoices")(function* (env, harness, choices, dryRun) {
+  const folder = telemetryFolder(harness, env, Bun.main);
+  const lines = [];
+  if (choices.enable !== undefined)
+    lines.push(...yield* recordingLines(env, harness, folder, choices.enable, dryRun));
+  if (choices.remote !== undefined)
+    lines.push(...yield* remoteLines(env, folder, choices.remote, dryRun));
+  if (choices.autosync !== undefined)
+    lines.push(...yield* autosyncLines(env, harness, choices.autosync, dryRun));
+  return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
+});
+
+class TelemetryPrompt extends Service()("holyagent/TelemetryPrompt") {
+}
+var withTerminal = (use) => acquireUseRelease(sync3(() => {
+  const lines = createInterface({ input: process.stdin });
+  return { lines, next: lines[Symbol.asyncIterator]() };
+}), ({ next }) => use((question) => promise(() => {
+  process.stdout.write(question);
+  return next.next().then((line) => line.done === true ? undefined : line.value);
+})), ({ lines }) => sync3(() => lines.close()));
+var ATTEMPTS = 3;
+var choose = (ask, question, answers) => gen(function* () {
+  const menu = answers.map((answer, index) => `  ${index + 1}) ${answer}`).join(`
+`);
+  const range = answers.length === 2 ? "1 or 2" : `1 to ${answers.length}`;
+  for (let attempt = 0;attempt < ATTEMPTS; attempt += 1) {
+    const text = yield* ask(`${attempt === 0 ? "" : `Please answer ${range}.
+`}${question}
+${menu}
+Choose ${range} [1]: `);
+    if (text === undefined)
+      return;
+    const given = text.trim();
+    if (given === "")
+      return 0;
+    const index = /^\d+$/.test(given) ? Number(given) - 1 : -1;
+    if (index >= 0 && index < answers.length)
+      return index;
+  }
+  return;
+});
+var askUrl = (ask) => gen(function* () {
+  let problem;
+  for (let attempt = 0;attempt < ATTEMPTS; attempt += 1) {
+    const text = yield* ask(`${problem === undefined ? "" : `Not usable: ${problem}.
+`}Repository URL (https://host/path, ssh://host/path or user@host:path): `);
+    const url = text?.trim();
+    if (url === undefined || url === "")
+      return;
+    problem = remoteProblem(url);
+    if (problem === undefined)
+      return url;
+  }
+  return;
+});
+var INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, the HolyAgent version, the operating system and a random machine id; never arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.";
+var askTelemetryChoices = fn("askTelemetryChoices")(function* (env, harness) {
+  const service = yield* serviceOption(TelemetryPrompt);
+  if (isSome(service))
+    return yield* questions(env, harness, service.value.ask);
+  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
+    return { choices: {}, notes: [] };
+  return yield* withTerminal((ask) => questions(env, harness, ask));
+});
+var questions = fn("telemetryQuestions")(function* (env, harness, ask) {
+  const notes = [];
+  const unanswered = (what) => notes.push(hint(`telemetry: no answer about ${what}, so it is left as it was`));
+  const record = yield* choose(ask, `${INTRODUCTION}
+Record how HolyAgent runs on this machine?`, [
+    "Yes, record it (recommended)",
+    "No, record nothing"
+  ]);
+  if (record === undefined) {
+    unanswered("recording");
+    return { choices: {}, notes };
+  }
+  if (record === 1)
+    return { choices: { enable: false }, notes };
+  const { remoteOf } = yield* repository();
+  const current = yield* remoteOf(telemetryFolder(harness, env, Bun.main), env).pipe(orElseSucceed(() => {
+    return;
+  }));
+  let remote;
+  if (current === undefined) {
+    const where = yield* choose(ask, "Where should the records be shared?", [
+      "Nowhere: keep them on this machine (recommended)",
+      "A new private GitHub repository in your account, made with gh",
+      "A git repository you already have"
+    ]);
+    if (where === undefined)
+      unanswered("the remote");
+    else if (where === 1)
+      remote = { kind: "create" };
+    else if (where === 2) {
+      const url = yield* askUrl(ask);
+      if (url === undefined)
+        unanswered("the repository URL");
+      else
+        remote = { kind: "url", url };
+    }
+  }
+  let autosync;
+  if (remote !== undefined || current !== undefined) {
+    const sync = yield* choose(ask, "Share the records with the remote in the background (at most once an hour)?", [
+      "Yes, sync in the background (recommended)",
+      "No, only when I run `holyagent telemetry sync`"
+    ]);
+    if (sync === undefined)
+      unanswered("the background sync");
+    else
+      autosync = sync === 0;
+  }
+  return {
+    choices: {
+      enable: true,
+      ...remote === undefined ? {} : { remote },
+      ...autosync === undefined ? {} : { autosync }
+    },
+    notes
+  };
+});
+
 var CacheTtlFlag = Literals(CACHE_TTLS);
 var SwitchFlag = Literals(["on", "off"]);
 var ScopeFlag = Literals(SCOPES);
@@ -4918,11 +5160,22 @@ var resolveScope = fn("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
   return { scope, source: "flag" };
 });
 var CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]";
-var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
+var TELEMETRY_USAGE = " [--telemetry on|off] [--telemetry-remote create|<url>|none] [--telemetry-autosync on|off]";
+var TELEMETRY_FLAGS = {
+  telemetry: "string",
+  "telemetry-remote": "string",
+  "telemetry-autosync": "string"
+};
+var TELEMETRY_NOTES = [
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry on|off turns recording of HolyAgent's own runs on or off (telemetry.enable, on by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync on|off turns the background sync on or off (telemetry.autosync, off by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0"
+];
+var TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask";
+var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]" + TELEMETRY_USAGE;
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
-var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
+var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE;
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
-var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]";
+var CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
 var PublicManifest = Struct({ name: Literal("holyagent"), version: String2 });
 var installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed3(undefined) : tryPromise(() => Bun.file(join8(installedPackageRoot, "package.json")).json()).pipe(flatMap(decodeUnknownEffect(PublicManifest)), map3(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed(() => {
   return;
@@ -5006,6 +5259,8 @@ var codexCommand = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    ...TELEMETRY_NOTES,
+    TELEMETRY_ASK_NOTE,
     `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
   ],
   flags: {
@@ -5017,7 +5272,8 @@ var codexCommand = {
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
     "no-tui": "boolean",
-    cloud: "boolean"
+    cloud: "boolean",
+    ...TELEMETRY_FLAGS
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -5025,16 +5281,18 @@ var codexCommand = {
   run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen(function* () {
     const dryRun = booleanFlag(args, "dry-run");
     const form = yield* formOf(args, env, CODEX_USAGE);
-    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map3(printed));
+    const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
+    const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask });
+    const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap((report) => withTelemetryStep(report)), map3(printed));
     if (booleanFlag(args, "cloud")) {
       const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
-      return printed({
+      return printed(yield* withTelemetryStep({
         ...report,
         lines: [
           `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
           ...report.lines
         ]
-      }, "codex");
+      }), "codex");
     }
     if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
       return yield* direct();
@@ -5062,7 +5320,7 @@ var codexCommand = {
     if (interactive.kind === "done")
       return printed(interactive.report);
     if (interactive.kind === "applied")
-      return yield* saveSetupResult(interactive.report, false, env);
+      return yield* saveSetupResult(yield* withTelemetryStep(interactive.report, true), false, env);
     return yield* direct();
   }).pipe(provide(shellLive(env)))
 };
@@ -5093,6 +5351,46 @@ var capabilitySwitches = fn("capabilitySwitches")(function* (args, usage) {
   const choices = Object.fromEntries(entries.flat());
   return choices;
 });
+var telemetryChoices = fn("telemetryChoices")(function* (args, usage) {
+  const enable = yield* switchFlag(args, "telemetry", usage);
+  const autosync = yield* switchFlag(args, "telemetry-autosync", usage);
+  const given = stringFlag(args, "telemetry-remote");
+  const problem = given === undefined ? undefined : remoteProblem(given);
+  if (given !== undefined && given !== "create" && given !== "none" && problem !== undefined)
+    return yield* new Usage({
+      message: `Invalid value for --telemetry-remote: ${given}: ${problem}`,
+      hint: `Give create, none, or a git URL (https://host/path, ssh://host/path or user@host:path). Usage: holyagent ${usage}`
+    });
+  return {
+    ...enable === undefined ? {} : { enable },
+    ...given === undefined ? {} : {
+      remote: given === "create" || given === "none" ? { kind: given } : { kind: "url", url: given }
+    },
+    ...autosync === undefined ? {} : { autosync }
+  };
+});
+var SUMMARY = /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/;
+var beforeSummary = (lines, extra) => {
+  const last = lines.at(-1);
+  return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
+};
+var withTelemetry = fn("withTelemetry")(function* (report, options) {
+  const { env, harness, choices, dryRun } = options;
+  const open = !dryRun && !hasTelemetryChoices(choices) && (options.ask === true || options.remind === true) ? !(yield* telemetryDecided2(env)) : false;
+  const questions = open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined;
+  const applied = questions?.choices ?? choices;
+  const reminder = open && options.remind === true && report.ok ? [
+    hint("telemetry: not chosen yet; recording is on by default and nothing leaves this machine until a remote is set. Choose with --telemetry on|off, --telemetry-remote create|<url>|none and --telemetry-autosync on|off")
+  ] : [];
+  if (!hasTelemetryChoices(applied) && (questions?.notes.length ?? 0) === 0)
+    return reminder.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, reminder) };
+  const step = yield* applyTelemetryChoices(env, harness, applied, dryRun);
+  return {
+    ...report,
+    lines: beforeSummary(report.lines, [...questions?.notes ?? [], ...step.lines]),
+    ok: report.ok && step.ok
+  };
+});
 var formOf = fn("formOf")(function* (args, env, usage) {
   const flag = stringFlag(args, "form");
   return chooseForm(env, flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage));
@@ -5121,6 +5419,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
       "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
+      ...TELEMETRY_NOTES,
+      TELEMETRY_ASK_NOTE,
       "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
     ],
     flags: {
@@ -5135,7 +5435,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "device-access": "string",
       "no-tui": "boolean",
       form: "string",
-      ...CAPABILITY_FLAGS
+      ...CAPABILITY_FLAGS,
+      ...TELEMETRY_FLAGS
     },
     stateless: true,
     positionals: 0,
@@ -5158,6 +5459,21 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       }
       const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
       const claude = yield* claudeChoices(args, usage);
+      const telemetry = yield* telemetryChoices(args, usage);
+      if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
+        return yield* new Usage({
+          message: "--undo takes no telemetry flag",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf(env);
+      const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
+        env,
+        harness: telemetryHarness,
+        choices: telemetry,
+        dryRun: booleanFlag(args, "dry-run"),
+        ask,
+        remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
+      });
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -5253,7 +5569,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         };
       }).pipe(provide(shellLive(env)), catch_((error) => succeed3({ lines: [`! setup: ${error.message}`], ok: false })));
       if (target === "claude")
-        return finish(yield* apply(flagged, capabilities));
+        return finish(yield* withTelemetryStep(yield* apply(flagged, capabilities)));
       const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
       const browserExecutable = stringFlag(args, "browser-executable");
       const interactive = yield* runInteractive({
@@ -5312,8 +5628,10 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       });
       if (interactive.kind === "done")
         return finish(interactive.report);
-      if (interactive.kind === "applied")
-        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : finish(interactive.report);
+      if (interactive.kind === "applied") {
+        const applied = yield* withTelemetryStep(interactive.report, true);
+        return surface === "public" ? yield* saveSetupResult(applied, booleanFlag(args, "dry-run"), env) : finish(applied);
+      }
       if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined || booleanFlag(args, "force")))
         return printed({
           ok: false,
@@ -5345,10 +5663,10 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
             });
         }
       }
-      const report = yield* apply(flagged, capabilities, [
+      const report = yield* withTelemetryStep(yield* apply(flagged, capabilities, [
         ...interactive.notes,
         ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
-      ]);
+      ]));
       if (!report.ok || !openBrowse || browseUnavailable !== undefined)
         return finish(report);
       const handoff = yield* gen(function* () {
@@ -5461,7 +5779,8 @@ var PUBLIC_SETUP_COMMANDS = [
       "skip-ctx7": "boolean",
       cloud: "boolean",
       "no-tui": "boolean",
-      "non-interactive": "boolean"
+      "non-interactive": "boolean",
+      ...TELEMETRY_FLAGS
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
@@ -5472,6 +5791,8 @@ var PUBLIC_SETUP_COMMANDS = [
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
+      ...TELEMETRY_NOTES,
+      "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
     ]
   },

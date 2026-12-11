@@ -37521,618 +37521,6 @@ var init_session = __esm(() => {
   });
 });
 
-var exports_setup2 = {};
-__export(exports_setup2, {
-  PUBLIC_SETUP_COMMANDS: () => PUBLIC_SETUP_COMMANDS,
-  SETUP_COMMANDS: () => SETUP_COMMANDS,
-  codexPlan: () => codexPlan
-});
-import { join as join52 } from "path";
-var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
-  cwd,
-  env,
-  host: "claude",
-  execution: DEFAULT_CONFIG,
-  authorize: () => true
-}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed = (report, cloud) => {
-  const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
-  return new Verbatim(`${lines.join(`
-`)}
-`, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]", PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join52(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
-  return;
-})), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
-  const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
-  const current = defaultCodexHome(env, cwd);
-  const home = stringFlag(args, "codex-home") ?? current;
-  const version = yield* installedVersion2(installedPackageRoot);
-  const report = yield* setupCodex(env, {
-    home,
-    alternateProfile: home !== current,
-    ...rootInstructions === "replace" ? { replaceRootInstructions: true } : {},
-    ...delegation === "repair" ? { repairDelegation: true } : {},
-    ...booleanFlag(args, "force") ? { force: true } : {},
-    dryRun,
-    managedCloud,
-    ...catalog === undefined ? {} : { catalog },
-    ...version === undefined ? {} : { version },
-    ...expectedPlan === undefined ? {} : { expectedPlan },
-    ...managedInstructions === undefined ? {} : { managedInstructions }
-  });
-  const reviewed = delegation === "preserve" && stringFlag(args, "root-only-catalog") !== undefined ? {
-    ...report,
-    lines: [
-      "~ Kept the existing delegation policy instead of applying the requested root-only policy.",
-      ...report.lines
-    ]
-  } : report;
-  if (!reviewed.ok || skipSharedPrerequisites)
-    return reviewed;
-  if (booleanFlag(args, "skip-ctx7"))
-    return {
-      ...reviewed,
-      lines: [
-        ...reviewed.lines,
-        "~ ctx7: explicitly skipped; documentation readiness was not verified"
-      ]
-    };
-  if (dryRun)
-    return {
-      ...reviewed,
-      lines: [
-        ...reviewed.lines,
-        "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation"
-      ]
-    };
-  const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd));
-  return {
-    ...reviewed,
-    lines: [...reviewed.lines, ...ctx7],
-    ok: !ctx7.some((line) => line.startsWith("! "))
-  };
-}).pipe(provide4(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] }))), reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
-  let fingerprint;
-  let generation = 0;
-  return (dryRun, checkReviewedPlan = false, choices, skipSharedPrerequisites = false) => gen2(function* () {
-    const review = dryRun && !checkReviewedPlan;
-    const current = review ? ++generation : generation;
-    if ((!dryRun || checkReviewedPlan) && fingerprint === undefined)
-      return { ok: false, lines: ["! Review the Codex setup plan before applying."] };
-    const plan = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace", choices?.codexDelegation, choices?.codexRootInstructions, skipSharedPrerequisites);
-    if (review && current === generation)
-      fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
-    return plan;
-  });
-}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
-  return {
-    path: target === undefined ? ["setup"] : ["setup", target],
-    usage,
-    summary: target === "claude" ? "Configure HolyAgent for Claude Code, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
-    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed" + (usage.includes("--cloud") ? ", except in a cloud run (--cloud, or CLAUDE_CODE_REMOTE=true), which prints the `!` lines and a `~ cloud:` note and exits 0" : ""),
-    notes: [
-      "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
-      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
-      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
-      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
-      "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
-      "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
-      "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
-      "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
-      "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
-      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
-      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
-      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
-      "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
-      "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
-      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
-    ],
-    flags: {
-      scope: "string",
-      undo: "boolean",
-      "dry-run": "boolean",
-      "subagent-cache-ttl": "string",
-      ...CLAUDE_CHOICE_FLAGS,
-      "skip-ctx7": "boolean",
-      cloud: "boolean",
-      worktrees: "string",
-      "device-access": "string",
-      "no-tui": "boolean",
-      form: "string",
-      ...CAPABILITY_FLAGS
-    },
-    stateless: true,
-    positionals: 0,
-    run: ({
-      args,
-      env,
-      cwd,
-      emit,
-      terminal,
-      setupTui,
-      t3Workflow,
-      installedPackageRoot,
-      surface
-    }) => gen2(function* () {
-      const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => printed(report, cloudRun ? "claude" : undefined);
-      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-      if (resolved instanceof SetupFailure) {
-        return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
-      }
-      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
-      const claude = yield* claudeChoices(args, usage);
-      const flagged = {
-        worktrees: yield* switchFlag(args, "worktrees", usage),
-        deviceAccess: yield* switchFlag(args, "device-access", usage)
-      };
-      const capabilities = yield* capabilitySwitches(args, usage);
-      const form = yield* formOf(args, env, usage);
-      const skipBrowse = booleanFlag(args, "no-open-browse");
-      const browseBrowser = stringFlag(args, "browse-browser");
-      if (skipBrowse && !booleanFlag(args, "no-tui"))
-        return yield* new Usage({
-          message: "--no-open-browse requires --no-tui",
-          hint: `Usage: holyagent ${usage}`
-        });
-      if (skipBrowse && (booleanFlag(args, "open-browse") || browseBrowser !== undefined))
-        return yield* new Usage({
-          message: "--no-open-browse cannot be combined with --open-browse or --browse-browser",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const openBrowse = !skipBrowse && surface === "public" && target === "pi" && booleanFlag(args, "no-tui") && capabilities.browserUse === true;
-      if ((booleanFlag(args, "open-browse") || browseBrowser !== undefined) && !openBrowse)
-        return yield* new Usage({
-          message: "--browse-browser and --open-browse require --no-tui and --browser-use on",
-          hint: `Usage: holyagent ${usage}`
-        });
-      if (openBrowse && stringFlag(args, "browser-executable") !== undefined)
-        return yield* new Usage({
-          message: "Terminal Browse selects a detected browser by id, not --browser-executable",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const browseUnavailable = openBrowse ? terminalBrowseUnavailable(env, {
-        terminal,
-        form,
-        dryRun: booleanFlag(args, "dry-run"),
-        nonInteractive: booleanFlag(args, "non-interactive")
-      }) : undefined;
-      if (booleanFlag(args, "undo") && (Object.keys(capabilities).length > 0 || stringFlag(args, "form") !== undefined))
-        return yield* new Usage({
-          message: "--undo takes no capability flag and no --form",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip");
-      if (androidSdkArchive !== undefined && (androidSdkArchive.trim() === "" || surface !== "public" || target !== "pi" || process.platform !== "win32" || process.arch !== "x64" || resolved.scope !== "user" || flagged.deviceAccess !== true || terminal?.stdin !== true || !terminal.stdout || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined || booleanFlag(args, "undo") || booleanFlag(args, "non-interactive")))
-        return yield* new Usage({
-          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
-          hint: `Usage: holyagent ${usage}`
-        });
-      const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
-      let reviewedPiProfile;
-      let piReviewGeneration = 0;
-      const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
-        const selectedTarget = selected?.target ?? target;
-        const capture = selected?.reviewPiProfile === "capture";
-        const generation = capture ? ++piReviewGeneration : piReviewGeneration;
-        if (capture)
-          reviewedPiProfile = undefined;
-        const expectedT3PiProfile = capture ? (yield* configuredPiProfile())?.directory ?? "" : selected?.reviewPiProfile === "compare" ? reviewedPiProfile : undefined;
-        if (selected?.reviewPiProfile === "compare" && expectedT3PiProfile === undefined)
-          return { ok: false, lines: ["! Review the current T3 Pi profile before applying."] };
-        const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
-        const devicePreparation = !prepareDevices ? undefined : (selected?.dryRun ?? booleanFlag(args, "dry-run")) || booleanFlag(args, "non-interactive") || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined ? "preview" : choices.deviceAccess === true && (selected !== undefined || flagged.deviceAccess === true) ? "apply" : "inspect";
-        const report = yield* setup2(coreContext2(cwd, env), {
-          scope: resolved.scope,
-          ...selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget },
-          ...selectedTarget === "claude" || installedPackageRoot === undefined ? {} : { installedPackageRoot },
-          ...selectedTarget !== "claude" && selected?.replacePiRegistration === true ? { replacePiRegistration: true } : {},
-          ...expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile },
-          undo: booleanFlag(args, "undo"),
-          subagentCacheTtl,
-          ...Object.keys(claude).length === 0 ? {} : { claude },
-          ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "keep-effort") ? { keepEffort: true } : {},
-          ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "cloud") ? { cloud: true } : {},
-          dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
-          skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
-          verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
-          ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
-          ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
-          ...androidSdkArchive === undefined ? {} : { androidSdkArchive },
-          ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
-          capabilities: selectedTarget === "claude" ? {} : chosen,
-          ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
-          form
-        });
-        if (capture && generation === piReviewGeneration && report.ok)
-          reviewedPiProfile = expectedT3PiProfile;
-        return {
-          ...report,
-          lines: [
-            hint(`scope: ${describeScope(resolved)}`),
-            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-            ...notes,
-            ...report.lines
-          ]
-        };
-      }).pipe(provide4(shellLive(env)), catch_2((error) => succeed6({ lines: [`! setup: ${error.message}`], ok: false })));
-      if (target === "claude")
-        return finish(yield* apply(flagged, capabilities));
-      const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
-      const browserExecutable = stringFlag(args, "browser-executable");
-      const interactive = yield* runInteractive({
-        env,
-        cwd,
-        scope: resolved.scope,
-        undo: booleanFlag(args, "undo"),
-        dryRun: booleanFlag(args, "dry-run"),
-        terminal,
-        t3Workflow: t3Workflow || target === "pi",
-        ...surface === "public" && (target === "pi" || target === undefined) ? { prepareDevices: true } : {},
-        noTui: booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive"),
-        choiceFlag: flagged.worktrees !== undefined || flagged.deviceAccess !== undefined || Object.keys(capabilities).length > 0,
-        form,
-        ...surface === "public" ? {
-          browse: {
-            packageRoot: installedPackageRoot,
-            ...browserExecutable === undefined ? {} : { executable: browserExecutable }
-          }
-        } : {},
-        ...setupTui === undefined ? {} : { load: setupTui },
-        notify: emit,
-        apply: (choices, chosen, replacePiRegistration) => target === "pi" ? apply(choices, chosen, [], {
-          target: "pi",
-          dryRun: booleanFlag(args, "dry-run"),
-          skipSharedPrerequisites: false,
-          replacePiRegistration,
-          reviewPiProfile: "compare"
-        }) : apply(choices, chosen),
-        ...surface === "public" && target === "pi" ? {
-          previewPi: (choices, chosen, checkReviewedPlan) => apply(choices, chosen, [], {
-            target: "pi",
-            dryRun: true,
-            skipSharedPrerequisites: false,
-            replacePiRegistration: true,
-            reviewPiProfile: checkReviewedPlan === true ? "compare" : "capture"
-          })
-        } : {},
-        ...surface === "public" && target === undefined ? {
-          combined: {
-            codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map5((report) => ({
-              ...report,
-              lines: [hint("Setup harness: Codex"), ...report.lines]
-            }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
-              target: harness,
-              dryRun,
-              skipSharedPrerequisites,
-              replacePiRegistration,
-              ...harness === "pi" ? {
-                reviewPiProfile: dryRun && !checkReviewedPlan ? "capture" : "compare"
-              } : {}
-            })
-          }
-        } : {}
-      });
-      if (interactive.kind === "done")
-        return finish(interactive.report);
-      if (interactive.kind === "applied")
-        return surface === "public" ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env) : finish(interactive.report);
-      if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined || booleanFlag(args, "force")))
-        return printed({
-          ok: false,
-          lines: [
-            "! Choose Codex in a terminal, or use holyagent setup codex for unattended provisioning."
-          ]
-        });
-      if (surface === "public" && !booleanFlag(args, "undo") && (target === "pi" || target === undefined && t3Workflow) && (yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) {
-        const config = yield* loadPiConfigSource(env, cwd, resolved.scope).pipe(orElseSucceed2(() => {
-          return;
-        }));
-        const pi = config?.written.pi;
-        if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
-          const selectedProfile = yield* configuredPiProfile().pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-          if (selectedProfile instanceof SetupFailure)
-            return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
-          const piEnv = withT3PiProfile(env, selectedProfile);
-          const checked = yield* result2(verifyPiAgentDirectory(piEnv, cwd));
-          if (checked._tag === "Failure")
-            return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
-          const previous = yield* forEach2(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map5((sources) => sources.flat().some(isHolyagentSource)), catchTag2("SetupFailure", (error) => succeed6(error)));
-          if (previous instanceof SetupFailure || !previous)
-            return printed({
-              ok: false,
-              lines: [
-                ...interactive.notes,
-                previous instanceof SetupFailure ? `! pi packages: ${previous.message}` : "! Pi model providers: No providers are configured. Run interactive holyagent setup pi to enable one or set pi.providers in the HolyAgent config before unattended setup."
-              ]
-            });
-        }
-      }
-      const report = yield* apply(flagged, capabilities, [
-        ...interactive.notes,
-        ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
-      ]);
-      if (!report.ok || !openBrowse || browseUnavailable !== undefined)
-        return finish(report);
-      const handoff = yield* gen2(function* () {
-        const config = yield* loadPiConfig(env, cwd, resolved.scope);
-        if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) || !config.pi.enable || !config.pi.features.mcp || !config.pi.features.browserUse)
-          return yield* new SetupFailure({
-            message: "enable Pi, MCP and Browser Use before running the desktop handoff"
-          });
-        const plan = yield* planTerminalBrowse(env, cwd, browseBrowser);
-        return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
-`), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
-      }).pipe(catchTag2("SetupFailure", ({ message }) => succeed6({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide4(Shell.live(env)));
-      return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
-    }).pipe(provide4(shellLive(env)))
-  };
-}, SETUP_COMMANDS, publicPiSetup = (target) => {
-  const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
-  const {
-    "subagent-cache-ttl": _claudeOnly,
-    "git-instructions": _gitInstructions,
-    compaction: _compaction,
-    "keep-effort": _keepEffort,
-    cloud: _cloud,
-    ...flags
-  } = command.flags;
-  return {
-    ...command,
-    summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
-    ...target === undefined ? { shortFlags: { force: "f" } } : {},
-    flags: {
-      ...flags,
-      "non-interactive": "boolean",
-      "browser-executable": "string",
-      ...target === "pi" ? {
-        "open-browse": "boolean",
-        "no-open-browse": "boolean",
-        "browse-browser": "string",
-        "android-sdk-tools-zip": "string"
-      } : {},
-      ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string", force: "boolean" } : {}
-    },
-    notes: [
-      ...target === undefined ? [
-        "In a terminal, bare setup opens one review for selected Pi, Claude Code, and native Codex harnesses. Unattended bare setup still targets Pi. See holyagent setup codex --help for the dedicated native startup profile."
-      ] : [],
-      ...command.notes?.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)) ?? [],
-      "In graphical Pi setup, --browser-executable <absolute-path> adds a portable browser candidate without launching it. Only confirmed Browse-compatible profiles can be selected for automatic pairing.",
-      "--no-tui and --non-interactive use line-based setup. Neither reads stdin for answers. --non-interactive never opens a browser. Interactive setup remains the default in a terminal.",
-      ...target === "pi" ? [
-        "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
-        "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-        "Select T3 Device Simulator in local setup, or use --device-access on, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access on after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
-      ] : []
-    ]
-  };
-}, PUBLIC_SETUP_COMMANDS;
-var init_setup3 = __esm(() => {
-  init_src();
-  init_dist();
-  init_pi_host();
-  init_capabilities3();
-  init_directive2();
-  init_browse_handoff();
-  init_setup2();
-  init_errors8();
-  init_form2();
-  init_pi_check2();
-  init_record3();
-  init_report2();
-  init_scope2();
-  init_settings7();
-  init_settings7();
-  init_shell2();
-  init_steps2();
-  init_t3_settings2();
-  init_result_file();
-  init_session();
-  init_identity2();
-  init_args();
-  init_errors7();
-  CacheTtlFlag = Literals(CACHE_TTLS);
-  SwitchFlag = Literals(["on", "off"]);
-  ScopeFlag = Literals(SCOPES);
-  FormFlag = Literals(FORM_CHOICES);
-  CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
-  CLOUD_FAILURE_NOTES = {
-    claude: "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
-    codex: "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again"
-  };
-  resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
-    if (flag === undefined)
-      return t3Workflow ? { scope: "user", source: "default", notices: [] } : yield* installedScope(cwd);
-    const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
-    return { scope, source: "flag" };
-  });
-  SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]";
-  INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
-  CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]";
-  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
-  PublicManifest = Struct({ name: Literal2("holyagent"), version: String6 });
-  codexCommand = {
-    path: ["setup", "codex"],
-    usage: CODEX_USAGE,
-    summary: "Prepare the selected native Codex profile and install the HolyAgent plugin",
-    output: "The selected profile and the planned or applied setup steps for a new Codex session",
-    notes: [
-      "Profile selection is --codex-home (an absolute directory), then CODEX_HOME, then the native ~/.codex default.",
-      "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
-      "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
-      "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
-      "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
-      "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
-      "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
-      "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
-      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
-      `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
-    ],
-    flags: {
-      "codex-home": "string",
-      "root-only-catalog": "string",
-      force: "boolean",
-      form: "string",
-      "dry-run": "boolean",
-      "non-interactive": "boolean",
-      "skip-ctx7": "boolean",
-      "no-tui": "boolean",
-      cloud: "boolean"
-    },
-    shortFlags: { force: "f" },
-    stateless: true,
-    positionals: 0,
-    run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen2(function* () {
-      const dryRun = booleanFlag(args, "dry-run");
-      const form = yield* formOf(args, env, CODEX_USAGE);
-      const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(map5(printed));
-      if (booleanFlag(args, "cloud")) {
-        const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
-        return printed({
-          ...report,
-          lines: [
-            `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
-            ...report.lines
-          ]
-        }, "codex");
-      }
-      if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
-        return yield* direct();
-      const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
-      const interactive = yield* runInteractive({
-        env,
-        cwd,
-        scope: "user",
-        terminal,
-        undo: false,
-        dryRun: false,
-        t3Workflow: true,
-        noTui: false,
-        choiceFlag: false,
-        form,
-        ...setupTui === undefined ? {} : { load: setupTui },
-        notify: emit,
-        apply: () => plan(false),
-        combined: {
-          codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
-          onlyCodex: true,
-          run: (_target, choices, _capabilities, preview, _skipShared, _replacePi, check) => plan(preview, check, choices)
-        }
-      });
-      if (interactive.kind === "done")
-        return printed(interactive.report);
-      if (interactive.kind === "applied")
-        return yield* saveSetupResult(interactive.report, false, env);
-      return yield* direct();
-    }).pipe(provide4(shellLive(env)))
-  };
-  CAPABILITY_NAMES = CAPABILITIES.map((capability) => capability.name).join(", ");
-  switchFlag = fn2("switchFlag")(function* (args, name, usage) {
-    const value = stringFlag(args, name);
-    if (value === undefined)
-      return;
-    return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
-  });
-  CLAUDE_CHOICE_FLAGS = {
-    "git-instructions": "string",
-    compaction: "string",
-    "keep-effort": "boolean"
-  };
-  GitFlag = Literals(GIT_ANSWERS);
-  CompactionFlag = Literals(COMPACTION_ANSWERS);
-  claudeChoices = fn2("claudeChoices")(function* (args, usage) {
-    const git = stringFlag(args, "git-instructions");
-    const compaction = stringFlag(args, "compaction");
-    return {
-      ...git === undefined ? {} : { gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", git, usage) },
-      ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }
-    };
-  });
-  capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
-    const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map5((value) => value === undefined ? [] : [[capability.feature, value]])));
-    const choices = Object.fromEntries(entries.flat());
-    return choices;
-  });
-  formOf = fn2("formOf")(function* (args, env, usage) {
-    const flag = stringFlag(args, "form");
-    return chooseForm(env, flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage));
-  });
-  SETUP_COMMANDS = [
-    setupCommand(),
-    {
-      path: ["doctor"],
-      usage: DOCTOR_USAGE,
-      summary: "Check T3 Code readiness, Bun, the Pi backend and feature packages; exit 1 when a check fails",
-      output: "one line per check, `ok   <name>: \u2026` or `FAIL <name>: \u2026`; exit 1 when any check failed",
-      notes: [
-        "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
-        "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
-        "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
-        "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
-        "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
-      ],
-      flags: { scope: "string", fix: "boolean", form: "string" },
-      stateless: true,
-      positionals: 0,
-      run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
-        const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-        if (resolved instanceof SetupFailure) {
-          return printed({ lines: [fail9("scope", resolved.message)], ok: false });
-        }
-        const form = yield* formOf(args, env, DOCTOR_USAGE);
-        const report = yield* doctor2(coreContext2(cwd, env), {
-          fix: booleanFlag(args, "fix"),
-          t3Workflow,
-          scope: resolved.scope,
-          form
-        });
-        return printed({
-          ...report,
-          lines: [
-            pass("scope", describeScope(resolved)),
-            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-            ...report.lines
-          ]
-        });
-      }).pipe(provide4(shellLive(env)))
-    }
-  ];
-  PUBLIC_SETUP_COMMANDS = [
-    codexCommand,
-    publicPiSetup("pi"),
-    {
-      ...setupCommand("claude", CLAUDE_USAGE),
-      summary: "Configure HolyAgent for Claude Code, preserving your settings",
-      flags: {
-        scope: "string",
-        undo: "boolean",
-        "dry-run": "boolean",
-        "subagent-cache-ttl": "string",
-        ...CLAUDE_CHOICE_FLAGS,
-        "skip-ctx7": "boolean",
-        cloud: "boolean",
-        "no-tui": "boolean",
-        "non-interactive": "boolean"
-      },
-      notes: [
-        "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
-        "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
-        "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
-        "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
-        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
-        "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
-        "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
-        "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
-      ]
-    },
-    publicPiSetup()
-  ];
-});
-
 var FORMS = "give an https:// or ssh:// URL, or user@host:path", remoteProblem = (url) => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
     return "the URL has whitespace or control characters";
@@ -38179,6 +37567,21 @@ var init_remote = __esm(() => {
     new RegExp(`^ssh://(?:git@)?github\\.com(?::22)?/(${NAME3})/(${NAME3}?)(?:\\.git)?/?$`, "i"),
     new RegExp(`^[\\w.-]+@github\\.com:(${NAME3})/(${NAME3}?)(?:\\.git)?/?$`, "i")
   ];
+});
+
+var settings3 = () => promise2(() => Promise.resolve().then(() => (init_settings6(), exports_settings))), marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker))), writeTelemetrySetting = (env, integration, name, value) => gen2(function* () {
+  const core = yield* settings3();
+  const sources = { env, root: undefined };
+  const view = yield* core.settingsView(sources, integration);
+  const overridden = view.rows.find(({ key }) => key.path === `telemetry.${name}`)?.overrides[integration] !== undefined;
+  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.${name}` : `telemetry.${name}`);
+  return (yield* core.setSetting(sources, "user", key, value)).changed;
+}), setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env, harness, "enable", true).pipe(tap2(() => marker().pipe(flatMap2(({ clearMarker }) => clearMarker(folder)))), map5((changed) => ({ changed }))) : writeTelemetrySetting(env, harness, "enable", false).pipe(map5((changed) => ({ changed })), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folder)), as2({
+  changed: true,
+  hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
+}))));
+var init_switch = __esm(() => {
+  init_dist();
 });
 
 var MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_META_BYTES = 4096, MAX_LINE_CHARS = 4096, MAX_RUN_FILES = 20000, MAX_MACHINES = 1000, sizeOf = (path) => Bun.file(path).size, tooLarge = (name, size) => `${name} is ${size} bytes, over the limit of ${MAX_FILE_BYTES}, and was skipped`, tooMany = (left) => `${left} run files or machine folders beyond the limits (${MAX_RUN_FILES} files, ${MAX_MACHINES} machines) were skipped`, withinTotal = (files, size) => {
@@ -38238,13 +37641,13 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname19, join as join53 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join53(dirname19(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync2(file, "utf8")).pipe(map5((text) => {
+import { dirname as dirname19, join as join52 } from "path";
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join52(dirname19(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync2(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
   return;
-})), readMachineId = (folder, shared) => (shared === undefined ? succeed6(undefined) : readIdFile(shared)).pipe(flatMap2((common) => common === undefined ? readIdFile(join53(folder, MACHINE_FILE)) : succeed6(common))), newId2 = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), place2 = (file, id, replace) => {
+})), readMachineId = (folder, shared) => (shared === undefined ? succeed6(undefined) : readIdFile(shared)).pipe(flatMap2((common) => common === undefined ? readIdFile(join52(folder, MACHINE_FILE)) : succeed6(common))), newId2 = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12), place2 = (file, id, replace) => {
   const temporary = `${file}.${process.pid}.${newId2()}`;
   const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
   const put = replace ? try_2({
@@ -38265,14 +37668,14 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   }).pipe(andThen2(put), map5(() => id), ensuring2(try_2(() => rmSync2(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed6(known)))));
 }, moveRuns = (folder, from, to) => try_2(() => {
-  const source = join53(folder, EVENTS_FOLDER, from);
+  const source = join52(folder, EVENTS_FOLDER, from);
   if (!existsSync4(source))
     return [];
-  mkdirSync2(join53(folder, EVENTS_FOLDER, to), { recursive: true });
+  mkdirSync2(join52(folder, EVENTS_FOLDER, to), { recursive: true });
   return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join53(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
-  const file = join53(folder, EVENTS_FOLDER, from, name);
-  const into = join53(folder, EVENTS_FOLDER, to, name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join52(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
+  const file = join52(folder, EVENTS_FOLDER, from, name);
+  const into = join52(folder, EVENTS_FOLDER, to, name);
   if (name === MACHINE_META_FILE)
     return try_2(() => rmSync2(file, { force: true }));
   if (!name.endsWith(".jsonl"))
@@ -38281,7 +37684,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     return try_2(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
-  const claim = join53(folder, `.joining-${process.pid}-${newId2()}`);
+  const claim = join52(folder, `.joining-${process.pid}-${newId2()}`);
   return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
     const text = readFileSync2(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -38289,7 +37692,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
 `);
   }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync2(claim, { force: true })).pipe(ignore2)));
 }, ensureMachineId = (folder, shared, preferred) => gen2(function* () {
-  const local = join53(folder, MACHINE_FILE);
+  const local = join52(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place2(local, newId2(), existsSync4(local)) : succeed6(own);
   if (shared === undefined)
@@ -38309,16 +37712,16 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   }
   return stands;
 }), claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined) : gen2(function* () {
-  const plugins = join53(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join53(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
-  const named = try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join53(plugins, name, "telemetry"))));
+  const plugins = join52(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join52(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
+  const named = try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join52(plugins, name, "telemetry"))));
   const folders = [telemetryFolder("claude", env, ""), ...yield* named];
   const found = [];
   for (const candidate of folders) {
-    const id = yield* readIdFile(join53(candidate, MACHINE_FILE));
+    const id = yield* readIdFile(join52(candidate, MACHINE_FILE));
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync4(join53(candidate, ".git")) || existsSync4(join53(candidate, EVENTS_FOLDER))
+        used: existsSync4(join52(candidate, ".git")) || existsSync4(join52(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -38348,6 +37751,7 @@ var exports_setting = {};
 __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
   telemetryConfigProblem: () => telemetryConfigProblem,
+  telemetryDecided: () => telemetryDecided,
   telemetryEnabled: () => telemetryEnabled,
   telemetryFlags: () => telemetryFlags,
   telemetryMachineName: () => telemetryMachineName,
@@ -38360,7 +37764,11 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 }, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
   enable: resolved(config, integration, "enable") ?? true,
   autosync: resolved(config, integration, "autosync") ?? false
-})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryDecided = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
+  ...integration === undefined ? [] : [integration],
+  "telemetry",
+  "enable"
+]) !== undefined)), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
   return typeof value === "string" && isMachineName(value) ? value : undefined;
 }), orElseSucceed2(() => {
@@ -38395,7 +37803,7 @@ import {
   statSync as statSync2,
   writeFileSync as writeFileSync3
 } from "fs";
-import { join as join54 } from "path";
+import { join as join53 } from "path";
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE2 = "off", SYNCED_FILE = "synced", SYNC_INTERVAL_MS, SYNC_TRIGGER = "hook session-start", SYNC_COMMAND = "telemetry sync", startsSync = ({ harness, command }) => harness === "claude" ? command === SYNC_TRIGGER : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
   const [first] = words;
@@ -38406,7 +37814,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   const found = commands.filter(({ path }) => path.every((word, index) => words[index] === word)).toSorted((a, b) => b.path.length - a.path.length)[0];
   return found === undefined ? "unknown" : found.path.join(" ");
 }, day = (at) => at.slice(0, 10), syncSoon = (folder, context, script) => try_2(() => {
-  const marker = join54(folder, SYNCED_FILE);
+  const marker = join53(folder, SYNCED_FILE);
   if (existsSync5(marker)) {
     if (Date.now() - statSync2(marker).mtimeMs < SYNC_INTERVAL_MS)
       return false;
@@ -38429,12 +37837,12 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join54(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
+}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join53(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
   if (optedOut(context.env))
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync5(join54(folder, OFF_FILE2)))
+  if (existsSync5(join53(folder, OFF_FILE2)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append2(context, folder, script, autosync) : void_3));
 }, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
@@ -38449,8 +37857,8 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     os: process.platform,
     machine
   };
-  const directory = join54(folder, EVENTS_FOLDER, machine);
-  const file = join54(directory, `${day(at)}.jsonl`);
+  const directory = join53(folder, EVENTS_FOLDER, machine);
+  const file = join53(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
@@ -38472,6 +37880,7 @@ var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
   branchOf: () => branchOf,
+  clearRemote: () => clearRemote,
   neutralFolder: () => neutralFolder,
   nullDevice: () => nullDevice,
   recordingAllowed: () => recordingAllowed,
@@ -38491,7 +37900,7 @@ import {
   statSync as statSync3,
   writeFileSync as writeFileSync4
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname20, isAbsolute as isAbsolute16, join as join55, resolve as resolve17 } from "path";
+import { delimiter as delimiter3, dirname as dirname20, isAbsolute as isAbsolute16, join as join54, resolve as resolve17 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute16(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -38523,20 +37932,27 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
   try: () => {
-    const info = join55(folder, ".git", "info");
+    const info = join54(folder, ".git", "info");
     mkdirSync4(info, { recursive: true });
     for (const [name, body] of Object.entries(INFO_FILES)) {
-      const file = join55(info, name);
+      const file = join54(info, name);
       if (!existsSync6(file) || readFileSync4(file, "utf8") !== body)
         writeFileSync4(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync6(join55(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
+}), ensureRepository = (folder, env) => (existsSync6(join54(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
-  rmSync4(join55(folder, SYNCED_FILE), { force: true });
+  rmSync4(join54(folder, SYNCED_FILE), { force: true });
+}), clearRemote = (folder, env) => gen2(function* () {
+  if (!existsSync6(join54(folder, ".git")))
+    return false;
+  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
+    return false;
+  yield* gitOk("remote", folder, env, ["remote", "remove", "origin"]);
+  return true;
 }), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
@@ -38554,21 +37970,21 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     ],
     shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])]
   };
-}), remoteOf = (folder, env) => existsSync6(join55(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
-  const events = join55(folder, EVENTS_FOLDER);
+}), remoteOf = (folder, env) => existsSync6(join54(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
+  const events = join54(folder, EVENTS_FOLDER);
   if (!existsSync6(events))
     return { files: [], warnings: [] };
   const entries = readdirSync4(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
-    path: join55(events, entry.name)
+    path: join54(events, entry.name)
   }));
   const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
-  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync4(join55(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync4(join54(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
-    path: join55(events, entry.name, file.name)
+    path: join54(events, entry.name, file.name)
   })));
   const sorted = [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
   const kept = sorted.slice(0, MAX_RUN_FILES);
@@ -38583,12 +37999,12 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       ...small.warnings
     ]
   };
-}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome = (folder) => try_2(() => readFileSync4(join55(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome = (folder) => try_2(() => readFileSync4(join54(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome2(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync4(join55(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), countLines = (path) => {
+})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync4(join54(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), countLines = (path) => {
   let count = 0;
   let last = "";
   for (const line of readFileSync4(path, "utf8").split(`
@@ -38608,7 +38024,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const last = yield* try_2(() => JSON.parse(newest)).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync6(join55(folder, ".git"));
+  const repository = existsSync6(join54(folder, ".git"));
   const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
@@ -38627,20 +38043,20 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     warnings: [...problem === undefined ? [] : [problem], ...warnings]
   };
 }), DAY_FILE, ADOPTED_FILE = "holyagent-adopted", adoptFlatFiles = (folder, env, machine) => gen2(function* () {
-  const done = join55(folder, ".git", ADOPTED_FILE);
+  const done = join54(folder, ".git", ADOPTED_FILE);
   if (existsSync6(done))
     return;
-  const fetched = existsSync6(join55(folder, ".git", "FETCH_HEAD"));
+  const fetched = existsSync6(join54(folder, ".git", "FETCH_HEAD"));
   yield* try_2({
     try: () => {
-      const events = join55(folder, EVENTS_FOLDER);
-      const own = join55(events, machine);
-      if (!fetched && !existsSync6(join55(own, MACHINE_META_FILE)))
+      const events = join54(folder, EVENTS_FOLDER);
+      const own = join54(events, machine);
+      if (!fetched && !existsSync6(join54(own, MACHINE_META_FILE)))
         for (const entry of readdirSync4(events, { withFileTypes: true })) {
           if (!entry.isFile() || !DAY_FILE.test(entry.name))
             continue;
-          const source = join55(events, entry.name);
-          const target = join55(own, entry.name);
+          const source = join54(events, entry.name);
+          const target = join54(own, entry.name);
           if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES)
             continue;
           mkdirSync4(own, { recursive: true });
@@ -38656,7 +38072,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   });
 }), writeMeta = (folder, machine, name) => try_2({
   try: () => {
-    const file = join55(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
+    const file = join54(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
     if (existsSync6(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync4(file, "utf8") === body)
@@ -38713,7 +38129,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     const theirs = yield* blobAt(folder, env, path, `:3:${path}`);
     yield* try_2({
       try: () => {
-        const file = join55(folder, path);
+        const file = join54(folder, path);
         const appended = existsSync6(file) ? withoutMarkers(readFileSync4(file, "utf8")) : "";
         writeFileSync4(file, unionOfLines(ours, theirs, appended));
       },
@@ -38770,7 +38186,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
-    const file = join55(folder, path);
+    const file = join54(folder, path);
     if (!existsSync6(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     const known = new Set;
@@ -38797,7 +38213,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return rescued;
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
-    const file = join55(folder, path);
+    const file = join54(folder, path);
     mkdirSync4(dirname20(file), { recursive: true });
     const text = existsSync6(file) ? readFileSync4(file, "utf8") : "";
     const present = new Set(text.split(`
@@ -38878,16 +38294,16 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     for (const entry of readdirSync4(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (deep)
-          visit(join55(dir, entry.name), true);
+          visit(join54(dir, entry.name), true);
       } else if (entry.name.endsWith(".lock"))
-        found.push(join55(dir, entry.name));
+        found.push(join54(dir, entry.name));
     }
   };
   visit(gitDir, false);
-  visit(join55(gitDir, "refs"), true);
+  visit(join54(gitDir, "refs"), true);
   return found;
 }, clearStaleLocks = (folder) => gen2(function* () {
-  const locks = yield* try_2(() => lockFilesIn(join55(folder, ".git"))).pipe(orElseSucceed2(() => []));
+  const locks = yield* try_2(() => lockFilesIn(join54(folder, ".git"))).pipe(orElseSucceed2(() => []));
   for (const lock of locks)
     yield* try_2(() => {
       if (Date.now() - statSync3(lock).mtimeMs > STALE_LOCK_MS)
@@ -38906,7 +38322,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let dropped = 0;
   for (const entry of listed.split("\x00")) {
     const path = entry.replace(/^.{1,2} /, "");
-    const file = join55(folder, path);
+    const file = join54(folder, path);
     if (!RUN_PATH.test(path) || !existsSync6(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     dropped += yield* try_2({
@@ -39227,6 +38643,918 @@ var init_repository = __esm(() => {
   decodePull = decodeUnknownOption2(fromJsonString2(PullRequest));
   PULL_PAGE = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
   BEHIND = /non-fast-forward|fetch first|stale info/i;
+});
+
+import { createInterface } from "readline";
+var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository))), REPOSITORY_NAME = "holyagent-telemetry", hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined, GH_TIMEOUT = "60 seconds", TIMED_OUT2, gh3 = (env, args) => gen2(function* () {
+  const shell = yield* Shell;
+  return yield* shell.run("gh", args, {
+    cwd: homeDirectory2(env),
+    env: { GH_HOST: "github.com", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
+  });
+}).pipe(timeoutOrElse2({ duration: GH_TIMEOUT, orElse: () => succeed6(TIMED_OUT2) })), LOGIN, TAKEN, reason2 = (error) => error instanceof Error ? error.message : String(error), createRepository = (env) => gen2(function* () {
+  const shell = yield* Shell;
+  if (isNone2(yield* shell.which("gh")))
+    return {
+      problem: "! telemetry: gh is not installed, so no private repository was made: install it from https://cli.github.com, run `gh auth login`, then run setup again with --telemetry-remote create (or give the URL of a repository you already have)"
+    };
+  const status = yield* gh3(env, ["auth", "status", "--hostname", "github.com"]);
+  if (status.exitCode !== 0)
+    return {
+      problem: "! telemetry: gh is not signed in to github.com, so no private repository was made: run `gh auth login`, then run setup again with --telemetry-remote create"
+    };
+  const account = yield* gh3(env, ["api", "--hostname", "github.com", "user", "--jq", ".login"]);
+  const login = account.stdout.trim();
+  if (account.exitCode !== 0 || !LOGIN.test(login))
+    return { problem: failed2("telemetry: gh api user", account) };
+  const slug = `${login}/${REPOSITORY_NAME}`;
+  const url = `https://github.com/${slug}`;
+  const made = yield* gh3(env, [
+    "repo",
+    "create",
+    slug,
+    "--private",
+    "--description",
+    "HolyAgent telemetry records"
+  ]);
+  if (made.exitCode === 0)
+    return { url, slug };
+  if (TAKEN.test(`${made.stderr}
+${made.stdout}`))
+    return {
+      problem: `! telemetry: ${slug} already exists, so nothing was made: to use it, make sure it is private and run setup again with --telemetry-remote ${url}`
+    };
+  return { problem: failed2("telemetry: gh repo create", made) };
+}), recordingLines = (env, harness, folder, on, dryRun) => {
+  const word = on ? "on" : "off";
+  if (dryRun)
+    return succeed6([hint(`telemetry: would turn recording ${word}`)]);
+  return setRecording(env, harness, folder, on).pipe(map5(({ changed, hint: note }) => [
+    changed ? added(`telemetry: recording is ${word} (telemetry.enable ${on})`) : present(`telemetry: recording is already ${word}`),
+    ...note === undefined ? [] : [hint(`telemetry: ${note}`)]
+  ]), catch_2((error) => succeed6([`! telemetry: could not turn recording ${word}: ${reason2(error)}`])));
+}, autosyncLines = (env, harness, on, dryRun) => {
+  const word = on ? "on" : "off";
+  if (dryRun)
+    return succeed6([hint(`telemetry: would turn the background sync ${word}`)]);
+  return writeTelemetrySetting(env, harness, "autosync", on).pipe(map5((changed) => [
+    changed ? added(`telemetry: background sync is ${word} (telemetry.autosync ${on})`) : present(`telemetry: background sync is already ${word}`)
+  ]), catch_2((error) => succeed6([`! telemetry: could not turn the background sync ${word}: ${reason2(error)}`])));
+}, setUrl = (env, folder, url, made, dryRun) => gen2(function* () {
+  const problem = remoteProblem(url);
+  if (problem !== undefined)
+    return [`! telemetry: not a usable remote: ${problem}`];
+  const { remoteOf, setRemote } = yield* repository();
+  const current = yield* remoteOf(folder, env);
+  if (current === url)
+    return [present(`telemetry: remote is already ${url}`)];
+  if (dryRun)
+    return [hint(`telemetry: would set the remote to ${url}`)];
+  yield* setRemote(folder, env, url);
+  return [
+    added(`telemetry: ${made === undefined ? "remote set to" : `created private repository ${made} and set the remote to`} ${url}${current === undefined ? "" : ` (was ${current})`}`)
+  ];
+}).pipe(catch_2((error) => succeed6([`! telemetry: could not set the remote: ${reason2(error)}`]))), remoteLines = (env, folder, choice, dryRun) => {
+  if (choice.kind === "url")
+    return setUrl(env, folder, choice.url, undefined, dryRun);
+  if (choice.kind === "create") {
+    if (dryRun)
+      return succeed6([
+        hint(`telemetry: would make the private repository ${REPOSITORY_NAME} in your GitHub account with gh and use it as the remote`)
+      ]);
+    return createRepository(env).pipe(flatMap2((created) => ("problem" in created) ? succeed6([created.problem]) : setUrl(env, folder, created.url, created.slug, false)));
+  }
+  return gen2(function* () {
+    const { remoteOf, clearRemote } = yield* repository();
+    const current = yield* remoteOf(folder, env);
+    if (current === undefined)
+      return [present("telemetry: no remote is set")];
+    if (dryRun)
+      return [hint(`telemetry: would remove the remote ${current}`)];
+    yield* clearRemote(folder, env);
+    return [skipped(`telemetry: remote ${current} removed; the records stay on this machine`)];
+  }).pipe(catch_2((error) => succeed6([`! telemetry: could not remove the remote: ${reason2(error)}`])));
+}, applyTelemetryChoices, TelemetryPrompt, withTerminal = (use) => acquireUseRelease2(sync2(() => {
+  const lines = createInterface({ input: process.stdin });
+  return { lines, next: lines[Symbol.asyncIterator]() };
+}), ({ next }) => use((question) => promise2(() => {
+  process.stdout.write(question);
+  return next.next().then((line) => line.done === true ? undefined : line.value);
+})), ({ lines }) => sync2(() => lines.close())), ATTEMPTS2 = 3, choose = (ask, question, answers) => gen2(function* () {
+  const menu = answers.map((answer, index) => `  ${index + 1}) ${answer}`).join(`
+`);
+  const range = answers.length === 2 ? "1 or 2" : `1 to ${answers.length}`;
+  for (let attempt = 0;attempt < ATTEMPTS2; attempt += 1) {
+    const text = yield* ask(`${attempt === 0 ? "" : `Please answer ${range}.
+`}${question}
+${menu}
+Choose ${range} [1]: `);
+    if (text === undefined)
+      return;
+    const given = text.trim();
+    if (given === "")
+      return 0;
+    const index = /^\d+$/.test(given) ? Number(given) - 1 : -1;
+    if (index >= 0 && index < answers.length)
+      return index;
+  }
+  return;
+}), askUrl = (ask) => gen2(function* () {
+  let problem;
+  for (let attempt = 0;attempt < ATTEMPTS2; attempt += 1) {
+    const text = yield* ask(`${problem === undefined ? "" : `Not usable: ${problem}.
+`}Repository URL (https://host/path, ssh://host/path or user@host:path): `);
+    const url = text?.trim();
+    if (url === undefined || url === "")
+      return;
+    problem = remoteProblem(url);
+    if (problem === undefined)
+      return url;
+  }
+  return;
+}), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, the HolyAgent version, the operating system and a random machine id; never arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, questions;
+var init_choices = __esm(() => {
+  init_dist();
+  init_environment3();
+  init_report2();
+  init_shell2();
+  init_folder();
+  init_remote();
+  init_switch();
+  TIMED_OUT2 = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" };
+  LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+  TAKEN = /already exists|already taken|name already/i;
+  applyTelemetryChoices = fn2("applyTelemetryChoices")(function* (env, harness, choices, dryRun) {
+    const folder = telemetryFolder(harness, env, Bun.main);
+    const lines = [];
+    if (choices.enable !== undefined)
+      lines.push(...yield* recordingLines(env, harness, folder, choices.enable, dryRun));
+    if (choices.remote !== undefined)
+      lines.push(...yield* remoteLines(env, folder, choices.remote, dryRun));
+    if (choices.autosync !== undefined)
+      lines.push(...yield* autosyncLines(env, harness, choices.autosync, dryRun));
+    return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
+  });
+  TelemetryPrompt = class TelemetryPrompt extends Service()("holyagent/TelemetryPrompt") {
+  };
+  askTelemetryChoices = fn2("askTelemetryChoices")(function* (env, harness) {
+    const service = yield* serviceOption2(TelemetryPrompt);
+    if (isSome2(service))
+      return yield* questions(env, harness, service.value.ask);
+    if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
+      return { choices: {}, notes: [] };
+    return yield* withTerminal((ask) => questions(env, harness, ask));
+  });
+  questions = fn2("telemetryQuestions")(function* (env, harness, ask) {
+    const notes = [];
+    const unanswered = (what) => notes.push(hint(`telemetry: no answer about ${what}, so it is left as it was`));
+    const record = yield* choose(ask, `${INTRODUCTION}
+Record how HolyAgent runs on this machine?`, [
+      "Yes, record it (recommended)",
+      "No, record nothing"
+    ]);
+    if (record === undefined) {
+      unanswered("recording");
+      return { choices: {}, notes };
+    }
+    if (record === 1)
+      return { choices: { enable: false }, notes };
+    const { remoteOf } = yield* repository();
+    const current = yield* remoteOf(telemetryFolder(harness, env, Bun.main), env).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    let remote;
+    if (current === undefined) {
+      const where = yield* choose(ask, "Where should the records be shared?", [
+        "Nowhere: keep them on this machine (recommended)",
+        "A new private GitHub repository in your account, made with gh",
+        "A git repository you already have"
+      ]);
+      if (where === undefined)
+        unanswered("the remote");
+      else if (where === 1)
+        remote = { kind: "create" };
+      else if (where === 2) {
+        const url = yield* askUrl(ask);
+        if (url === undefined)
+          unanswered("the repository URL");
+        else
+          remote = { kind: "url", url };
+      }
+    }
+    let autosync;
+    if (remote !== undefined || current !== undefined) {
+      const sync = yield* choose(ask, "Share the records with the remote in the background (at most once an hour)?", [
+        "Yes, sync in the background (recommended)",
+        "No, only when I run `holyagent telemetry sync`"
+      ]);
+      if (sync === undefined)
+        unanswered("the background sync");
+      else
+        autosync = sync === 0;
+    }
+    return {
+      choices: {
+        enable: true,
+        ...remote === undefined ? {} : { remote },
+        ...autosync === undefined ? {} : { autosync }
+      },
+      notes
+    };
+  });
+});
+
+var exports_setup2 = {};
+__export(exports_setup2, {
+  PUBLIC_SETUP_COMMANDS: () => PUBLIC_SETUP_COMMANDS,
+  SETUP_COMMANDS: () => SETUP_COMMANDS,
+  codexPlan: () => codexPlan
+});
+import { join as join55 } from "path";
+var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
+  cwd,
+  env,
+  host: "claude",
+  execution: DEFAULT_CONFIG,
+  authorize: () => true
+}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed = (report, cloud) => {
+  const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
+  return new Verbatim(`${lines.join(`
+`)}
+`, "", report.ok || cloud !== undefined ? 0 : 1);
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry on|off] [--telemetry-remote create|<url>|none] [--telemetry-autosync on|off]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join55(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+  return;
+})), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
+  const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
+  const current = defaultCodexHome(env, cwd);
+  const home = stringFlag(args, "codex-home") ?? current;
+  const version = yield* installedVersion2(installedPackageRoot);
+  const report = yield* setupCodex(env, {
+    home,
+    alternateProfile: home !== current,
+    ...rootInstructions === "replace" ? { replaceRootInstructions: true } : {},
+    ...delegation === "repair" ? { repairDelegation: true } : {},
+    ...booleanFlag(args, "force") ? { force: true } : {},
+    dryRun,
+    managedCloud,
+    ...catalog === undefined ? {} : { catalog },
+    ...version === undefined ? {} : { version },
+    ...expectedPlan === undefined ? {} : { expectedPlan },
+    ...managedInstructions === undefined ? {} : { managedInstructions }
+  });
+  const reviewed = delegation === "preserve" && stringFlag(args, "root-only-catalog") !== undefined ? {
+    ...report,
+    lines: [
+      "~ Kept the existing delegation policy instead of applying the requested root-only policy.",
+      ...report.lines
+    ]
+  } : report;
+  if (!reviewed.ok || skipSharedPrerequisites)
+    return reviewed;
+  if (booleanFlag(args, "skip-ctx7"))
+    return {
+      ...reviewed,
+      lines: [
+        ...reviewed.lines,
+        "~ ctx7: explicitly skipped; documentation readiness was not verified"
+      ]
+    };
+  if (dryRun)
+    return {
+      ...reviewed,
+      lines: [
+        ...reviewed.lines,
+        "~ ctx7: apply will reuse or install the required CLI and check anonymous documentation"
+      ]
+    };
+  const ctx7 = yield* asStep("ctx7", installCtx7(env, false, true, cwd));
+  return {
+    ...reviewed,
+    lines: [...reviewed.lines, ...ctx7],
+    ok: !ctx7.some((line) => line.startsWith("! "))
+  };
+}).pipe(provide4(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] }))), reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
+  let fingerprint;
+  let generation = 0;
+  return (dryRun, checkReviewedPlan = false, choices, skipSharedPrerequisites = false) => gen2(function* () {
+    const review = dryRun && !checkReviewedPlan;
+    const current = review ? ++generation : generation;
+    if ((!dryRun || checkReviewedPlan) && fingerprint === undefined)
+      return { ok: false, lines: ["! Review the Codex setup plan before applying."] };
+    const plan = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, review ? undefined : fingerprint, dryRun ? "review" : "replace", choices?.codexDelegation, choices?.codexRootInstructions, skipSharedPrerequisites);
+    if (review && current === generation)
+      fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
+    return plan;
+  });
+}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, telemetryChoices, SUMMARY, beforeSummary = (lines, extra) => {
+  const last = lines.at(-1);
+  return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
+}, withTelemetry, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
+  return {
+    path: target === undefined ? ["setup"] : ["setup", target],
+    usage,
+    summary: target === "claude" ? "Configure HolyAgent for Claude Code, preserving your settings" : "Configure HolyAgent for T3 Code, skipping every step already done",
+    output: "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed" + (usage.includes("--cloud") ? ", except in a cloud run (--cloud, or CLAUDE_CODE_REMOTE=true), which prints the `!` lines and a `~ cloud:` note and exits 0" : ""),
+    notes: [
+      "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
+      "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
+      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
+      "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
+      "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
+      "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
+      "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
+      "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
+      "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
+      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
+      "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
+      "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
+      "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
+      "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
+      ...TELEMETRY_NOTES,
+      TELEMETRY_ASK_NOTE,
+      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
+    ],
+    flags: {
+      scope: "string",
+      undo: "boolean",
+      "dry-run": "boolean",
+      "subagent-cache-ttl": "string",
+      ...CLAUDE_CHOICE_FLAGS,
+      "skip-ctx7": "boolean",
+      cloud: "boolean",
+      worktrees: "string",
+      "device-access": "string",
+      "no-tui": "boolean",
+      form: "string",
+      ...CAPABILITY_FLAGS,
+      ...TELEMETRY_FLAGS
+    },
+    stateless: true,
+    positionals: 0,
+    run: ({
+      args,
+      env,
+      cwd,
+      emit,
+      terminal,
+      setupTui,
+      t3Workflow,
+      installedPackageRoot,
+      surface
+    }) => gen2(function* () {
+      const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
+      const finish = (report) => printed(report, cloudRun ? "claude" : undefined);
+      const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+      if (resolved instanceof SetupFailure) {
+        return finish({ lines: [`! scope: ${resolved.message}`], ok: false });
+      }
+      const subagentCacheTtl = yield* choiceFlag(CacheTtlFlag, "subagent-cache-ttl", stringFlag(args, "subagent-cache-ttl") ?? "1h", usage);
+      const claude = yield* claudeChoices(args, usage);
+      const telemetry = yield* telemetryChoices(args, usage);
+      if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
+        return yield* new Usage({
+          message: "--undo takes no telemetry flag",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf(env);
+      const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
+        env,
+        harness: telemetryHarness,
+        choices: telemetry,
+        dryRun: booleanFlag(args, "dry-run"),
+        ask,
+        remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
+      });
+      const flagged = {
+        worktrees: yield* switchFlag(args, "worktrees", usage),
+        deviceAccess: yield* switchFlag(args, "device-access", usage)
+      };
+      const capabilities = yield* capabilitySwitches(args, usage);
+      const form = yield* formOf(args, env, usage);
+      const skipBrowse = booleanFlag(args, "no-open-browse");
+      const browseBrowser = stringFlag(args, "browse-browser");
+      if (skipBrowse && !booleanFlag(args, "no-tui"))
+        return yield* new Usage({
+          message: "--no-open-browse requires --no-tui",
+          hint: `Usage: holyagent ${usage}`
+        });
+      if (skipBrowse && (booleanFlag(args, "open-browse") || browseBrowser !== undefined))
+        return yield* new Usage({
+          message: "--no-open-browse cannot be combined with --open-browse or --browse-browser",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const openBrowse = !skipBrowse && surface === "public" && target === "pi" && booleanFlag(args, "no-tui") && capabilities.browserUse === true;
+      if ((booleanFlag(args, "open-browse") || browseBrowser !== undefined) && !openBrowse)
+        return yield* new Usage({
+          message: "--browse-browser and --open-browse require --no-tui and --browser-use on",
+          hint: `Usage: holyagent ${usage}`
+        });
+      if (openBrowse && stringFlag(args, "browser-executable") !== undefined)
+        return yield* new Usage({
+          message: "Terminal Browse selects a detected browser by id, not --browser-executable",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const browseUnavailable = openBrowse ? terminalBrowseUnavailable(env, {
+        terminal,
+        form,
+        dryRun: booleanFlag(args, "dry-run"),
+        nonInteractive: booleanFlag(args, "non-interactive")
+      }) : undefined;
+      if (booleanFlag(args, "undo") && (Object.keys(capabilities).length > 0 || stringFlag(args, "form") !== undefined))
+        return yield* new Usage({
+          message: "--undo takes no capability flag and no --form",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip");
+      if (androidSdkArchive !== undefined && (androidSdkArchive.trim() === "" || surface !== "public" || target !== "pi" || process.platform !== "win32" || process.arch !== "x64" || resolved.scope !== "user" || flagged.deviceAccess !== true || terminal?.stdin !== true || !terminal.stdout || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined || booleanFlag(args, "undo") || booleanFlag(args, "non-interactive")))
+        return yield* new Usage({
+          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+          hint: `Usage: holyagent ${usage}`
+        });
+      const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
+      let reviewedPiProfile;
+      let piReviewGeneration = 0;
+      const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
+        const selectedTarget = selected?.target ?? target;
+        const capture = selected?.reviewPiProfile === "capture";
+        const generation = capture ? ++piReviewGeneration : piReviewGeneration;
+        if (capture)
+          reviewedPiProfile = undefined;
+        const expectedT3PiProfile = capture ? (yield* configuredPiProfile())?.directory ?? "" : selected?.reviewPiProfile === "compare" ? reviewedPiProfile : undefined;
+        if (selected?.reviewPiProfile === "compare" && expectedT3PiProfile === undefined)
+          return { ok: false, lines: ["! Review the current T3 Pi profile before applying."] };
+        const prepareDevices = surface === "public" && (selectedTarget === "pi" || selectedTarget === undefined && t3Workflow) && resolved.scope === "user" && choices.deviceAccess !== false && !booleanFlag(args, "undo");
+        const devicePreparation = !prepareDevices ? undefined : (selected?.dryRun ?? booleanFlag(args, "dry-run")) || booleanFlag(args, "non-interactive") || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined ? "preview" : choices.deviceAccess === true && (selected !== undefined || flagged.deviceAccess === true) ? "apply" : "inspect";
+        const report = yield* setup2(coreContext2(cwd, env), {
+          scope: resolved.scope,
+          ...selectedTarget === undefined ? { t3Workflow } : { target: selectedTarget },
+          ...selectedTarget === "claude" || installedPackageRoot === undefined ? {} : { installedPackageRoot },
+          ...selectedTarget !== "claude" && selected?.replacePiRegistration === true ? { replacePiRegistration: true } : {},
+          ...expectedT3PiProfile === undefined ? {} : { expectedT3PiProfile },
+          undo: booleanFlag(args, "undo"),
+          subagentCacheTtl,
+          ...Object.keys(claude).length === 0 ? {} : { claude },
+          ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "keep-effort") ? { keepEffort: true } : {},
+          ...(selectedTarget === "claude" || selectedTarget === undefined) && booleanFlag(args, "cloud") ? { cloud: true } : {},
+          dryRun: selected?.dryRun ?? booleanFlag(args, "dry-run"),
+          skipCtx7: selected?.skipSharedPrerequisites === true || booleanFlag(args, "skip-ctx7"),
+          verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
+          ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
+          ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
+          ...androidSdkArchive === undefined ? {} : { androidSdkArchive },
+          ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
+          capabilities: selectedTarget === "claude" ? {} : chosen,
+          ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
+          form
+        });
+        if (capture && generation === piReviewGeneration && report.ok)
+          reviewedPiProfile = expectedT3PiProfile;
+        return {
+          ...report,
+          lines: [
+            hint(`scope: ${describeScope(resolved)}`),
+            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
+            ...notes,
+            ...report.lines
+          ]
+        };
+      }).pipe(provide4(shellLive(env)), catch_2((error) => succeed6({ lines: [`! setup: ${error.message}`], ok: false })));
+      if (target === "claude")
+        return finish(yield* withTelemetryStep(yield* apply(flagged, capabilities)));
+      const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
+      const browserExecutable = stringFlag(args, "browser-executable");
+      const interactive = yield* runInteractive({
+        env,
+        cwd,
+        scope: resolved.scope,
+        undo: booleanFlag(args, "undo"),
+        dryRun: booleanFlag(args, "dry-run"),
+        terminal,
+        t3Workflow: t3Workflow || target === "pi",
+        ...surface === "public" && (target === "pi" || target === undefined) ? { prepareDevices: true } : {},
+        noTui: booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive"),
+        choiceFlag: flagged.worktrees !== undefined || flagged.deviceAccess !== undefined || Object.keys(capabilities).length > 0,
+        form,
+        ...surface === "public" ? {
+          browse: {
+            packageRoot: installedPackageRoot,
+            ...browserExecutable === undefined ? {} : { executable: browserExecutable }
+          }
+        } : {},
+        ...setupTui === undefined ? {} : { load: setupTui },
+        notify: emit,
+        apply: (choices, chosen, replacePiRegistration) => target === "pi" ? apply(choices, chosen, [], {
+          target: "pi",
+          dryRun: booleanFlag(args, "dry-run"),
+          skipSharedPrerequisites: false,
+          replacePiRegistration,
+          reviewPiProfile: "compare"
+        }) : apply(choices, chosen),
+        ...surface === "public" && target === "pi" ? {
+          previewPi: (choices, chosen, checkReviewedPlan) => apply(choices, chosen, [], {
+            target: "pi",
+            dryRun: true,
+            skipSharedPrerequisites: false,
+            replacePiRegistration: true,
+            reviewPiProfile: checkReviewedPlan === true ? "compare" : "capture"
+          })
+        } : {},
+        ...surface === "public" && target === undefined ? {
+          combined: {
+            codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+            run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map5((report) => ({
+              ...report,
+              lines: [hint("Setup harness: Codex"), ...report.lines]
+            }))) : apply(choices, chosen, [hint(`Setup harness: ${harness === "pi" ? "Pi" : "Claude Code"}`)], {
+              target: harness,
+              dryRun,
+              skipSharedPrerequisites,
+              replacePiRegistration,
+              ...harness === "pi" ? {
+                reviewPiProfile: dryRun && !checkReviewedPlan ? "capture" : "compare"
+              } : {}
+            })
+          }
+        } : {}
+      });
+      if (interactive.kind === "done")
+        return finish(interactive.report);
+      if (interactive.kind === "applied") {
+        const applied = yield* withTelemetryStep(interactive.report, true);
+        return surface === "public" ? yield* saveSetupResult(applied, booleanFlag(args, "dry-run"), env) : finish(applied);
+      }
+      if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined || booleanFlag(args, "force")))
+        return printed({
+          ok: false,
+          lines: [
+            "! Choose Codex in a terminal, or use holyagent setup codex for unattended provisioning."
+          ]
+        });
+      if (surface === "public" && !booleanFlag(args, "undo") && (target === "pi" || target === undefined && t3Workflow) && (yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) }))) {
+        const config = yield* loadPiConfigSource(env, cwd, resolved.scope).pipe(orElseSucceed2(() => {
+          return;
+        }));
+        const pi = config?.written.pi;
+        if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
+          const selectedProfile = yield* configuredPiProfile().pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+          if (selectedProfile instanceof SetupFailure)
+            return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
+          const piEnv = withT3PiProfile(env, selectedProfile);
+          const checked = yield* result2(verifyPiAgentDirectory(piEnv, cwd));
+          if (checked._tag === "Failure")
+            return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
+          const previous = yield* forEach2(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map5((sources) => sources.flat().some(isHolyagentSource)), catchTag2("SetupFailure", (error) => succeed6(error)));
+          if (previous instanceof SetupFailure || !previous)
+            return printed({
+              ok: false,
+              lines: [
+                ...interactive.notes,
+                previous instanceof SetupFailure ? `! pi packages: ${previous.message}` : "! Pi model providers: No providers are configured. Run interactive holyagent setup pi to enable one or set pi.providers in the HolyAgent config before unattended setup."
+              ]
+            });
+        }
+      }
+      const report = yield* withTelemetryStep(yield* apply(flagged, capabilities, [
+        ...interactive.notes,
+        ...browseUnavailable === undefined ? [] : [hint(`OpenCode Browse: ${browseUnavailable}`)]
+      ]));
+      if (!report.ok || !openBrowse || browseUnavailable !== undefined)
+        return finish(report);
+      const handoff = yield* gen2(function* () {
+        const config = yield* loadPiConfig(env, cwd, resolved.scope);
+        if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })) || !config.pi.enable || !config.pi.features.mcp || !config.pi.features.browserUse)
+          return yield* new SetupFailure({
+            message: "enable Pi, MCP and Browser Use before running the desktop handoff"
+          });
+        const plan = yield* planTerminalBrowse(env, cwd, browseBrowser);
+        return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
+`), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
+      }).pipe(catchTag2("SetupFailure", ({ message }) => succeed6({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide4(Shell.live(env)));
+      return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
+    }).pipe(provide4(shellLive(env)))
+  };
+}, SETUP_COMMANDS, publicPiSetup = (target) => {
+  const command = setupCommand(target, target === undefined ? "setup [pi|claude|codex] [options]" : PI_USAGE.replace(/^setup\b/, "setup pi"));
+  const {
+    "subagent-cache-ttl": _claudeOnly,
+    "git-instructions": _gitInstructions,
+    compaction: _compaction,
+    "keep-effort": _keepEffort,
+    cloud: _cloud,
+    ...flags
+  } = command.flags;
+  return {
+    ...command,
+    summary: target === undefined ? "Configure HolyAgent (alias: install)" : command.summary,
+    ...target === undefined ? { shortFlags: { force: "f" } } : {},
+    flags: {
+      ...flags,
+      "non-interactive": "boolean",
+      "browser-executable": "string",
+      ...target === "pi" ? {
+        "open-browse": "boolean",
+        "no-open-browse": "boolean",
+        "browse-browser": "string",
+        "android-sdk-tools-zip": "string"
+      } : {},
+      ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string", force: "boolean" } : {}
+    },
+    notes: [
+      ...target === undefined ? [
+        "In a terminal, bare setup opens one review for selected Pi, Claude Code, and native Codex harnesses. Unattended bare setup still targets Pi. See holyagent setup codex --help for the dedicated native startup profile."
+      ] : [],
+      ...command.notes?.filter((note) => !/internal Claude|claude\.ai cloud/.test(note)) ?? [],
+      "In graphical Pi setup, --browser-executable <absolute-path> adds a portable browser candidate without launching it. Only confirmed Browse-compatible profiles can be selected for automatic pairing.",
+      "--no-tui and --non-interactive use line-based setup. Neither reads stdin for answers. --non-interactive never opens a browser. Interactive setup remains the default in a terminal.",
+      ...target === "pi" ? [
+        "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
+        "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
+        "Select T3 Device Simulator in local setup, or use --device-access on, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access on after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
+      ] : []
+    ]
+  };
+}, PUBLIC_SETUP_COMMANDS;
+var init_setup3 = __esm(() => {
+  init_src();
+  init_dist();
+  init_pi_host();
+  init_capabilities3();
+  init_directive2();
+  init_browse_handoff();
+  init_setup2();
+  init_errors8();
+  init_form2();
+  init_pi_check2();
+  init_record3();
+  init_report2();
+  init_scope2();
+  init_settings7();
+  init_settings7();
+  init_shell2();
+  init_steps2();
+  init_t3_settings2();
+  init_result_file();
+  init_session();
+  init_choices();
+  init_folder();
+  init_remote();
+  init_setting();
+  init_identity2();
+  init_args();
+  init_errors7();
+  CacheTtlFlag = Literals(CACHE_TTLS);
+  SwitchFlag = Literals(["on", "off"]);
+  ScopeFlag = Literals(SCOPES);
+  FormFlag = Literals(FORM_CHOICES);
+  CAPABILITY_FLAGS = Object.fromEntries(CAPABILITIES.map((capability) => [capability.name, "string"]));
+  CLOUD_FAILURE_NOTES = {
+    claude: "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+    codex: "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again"
+  };
+  resolveScope = fn2("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
+    if (flag === undefined)
+      return t3Workflow ? { scope: "user", source: "default", notices: [] } : yield* installedScope(cwd);
+    const scope = yield* choiceFlag(ScopeFlag, "scope", flag, usage);
+    return { scope, source: "flag" };
+  });
+  TELEMETRY_FLAGS = {
+    telemetry: "string",
+    "telemetry-remote": "string",
+    "telemetry-autosync": "string"
+  };
+  TELEMETRY_NOTES = [
+    "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry on|off turns recording of HolyAgent's own runs on or off (telemetry.enable, on by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync on|off turns the background sync on or off (telemetry.autosync, off by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+    "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0"
+  ];
+  SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]" + TELEMETRY_USAGE;
+  INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
+  CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE;
+  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
+  CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
+  PublicManifest = Struct({ name: Literal2("holyagent"), version: String6 });
+  codexCommand = {
+    path: ["setup", "codex"],
+    usage: CODEX_USAGE,
+    summary: "Prepare the selected native Codex profile and install the HolyAgent plugin",
+    output: "The selected profile and the planned or applied setup steps for a new Codex session",
+    notes: [
+      "Profile selection is --codex-home (an absolute directory), then CODEX_HOME, then the native ~/.codex default.",
+      "Apply verifies the native marketplace and plugin commands in your installed Codex CLI. Preview does not require Codex. Setup never installs or updates Codex itself and never changes a running session.",
+      "If Codex is missing, install the official stable release with npm install -g @openai/codex@latest, then rerun setup. If it is installed but incompatible, update through your existing installer only when its stable release is newer.",
+      "This command configures only Codex. It does not require Pi, T3 Code or Claude Code.",
+      "Standard apply installs or reuses ctx7 and checks public documentation without signing in. --skip-ctx7 leaves that readiness unverified.",
+      "Ordinary setup uses Codex's native delegation settings and preserves explicit opt-outs. Pass the original Codex 0.172.0 catalog with --root-only-catalog to request audited V1 delegation at depth one.",
+      "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
+      "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
+      "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+      ...TELEMETRY_NOTES,
+      TELEMETRY_ASK_NOTE,
+      `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
+    ],
+    flags: {
+      "codex-home": "string",
+      "root-only-catalog": "string",
+      force: "boolean",
+      form: "string",
+      "dry-run": "boolean",
+      "non-interactive": "boolean",
+      "skip-ctx7": "boolean",
+      "no-tui": "boolean",
+      cloud: "boolean",
+      ...TELEMETRY_FLAGS
+    },
+    shortFlags: { force: "f" },
+    stateless: true,
+    positionals: 0,
+    run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen2(function* () {
+      const dryRun = booleanFlag(args, "dry-run");
+      const form = yield* formOf(args, env, CODEX_USAGE);
+      const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
+      const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask });
+      const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap2((report) => withTelemetryStep(report)), map5(printed));
+      if (booleanFlag(args, "cloud")) {
+        const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
+        return printed(yield* withTelemetryStep({
+          ...report,
+          lines: [
+            `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+            ...report.lines
+          ]
+        }), "codex");
+      }
+      if (dryRun || booleanFlag(args, "no-tui") || booleanFlag(args, "non-interactive") || form.form === "headless" && form.source === "flag")
+        return yield* direct();
+      const plan = reviewedCodexPlan(args, env, cwd, installedPackageRoot);
+      const interactive = yield* runInteractive({
+        env,
+        cwd,
+        scope: "user",
+        terminal,
+        undo: false,
+        dryRun: false,
+        t3Workflow: true,
+        noTui: false,
+        choiceFlag: false,
+        form,
+        ...setupTui === undefined ? {} : { load: setupTui },
+        notify: emit,
+        apply: () => plan(false),
+        combined: {
+          codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+          onlyCodex: true,
+          run: (_target, choices, _capabilities, preview, _skipShared, _replacePi, check) => plan(preview, check, choices)
+        }
+      });
+      if (interactive.kind === "done")
+        return printed(interactive.report);
+      if (interactive.kind === "applied")
+        return yield* saveSetupResult(yield* withTelemetryStep(interactive.report, true), false, env);
+      return yield* direct();
+    }).pipe(provide4(shellLive(env)))
+  };
+  CAPABILITY_NAMES = CAPABILITIES.map((capability) => capability.name).join(", ");
+  switchFlag = fn2("switchFlag")(function* (args, name, usage) {
+    const value = stringFlag(args, name);
+    if (value === undefined)
+      return;
+    return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
+  });
+  CLAUDE_CHOICE_FLAGS = {
+    "git-instructions": "string",
+    compaction: "string",
+    "keep-effort": "boolean"
+  };
+  GitFlag = Literals(GIT_ANSWERS);
+  CompactionFlag = Literals(COMPACTION_ANSWERS);
+  claudeChoices = fn2("claudeChoices")(function* (args, usage) {
+    const git = stringFlag(args, "git-instructions");
+    const compaction = stringFlag(args, "compaction");
+    return {
+      ...git === undefined ? {} : { gitInstructions: yield* choiceFlag(GitFlag, "git-instructions", git, usage) },
+      ...compaction === undefined ? {} : { compaction: yield* choiceFlag(CompactionFlag, "compaction", compaction, usage) }
+    };
+  });
+  capabilitySwitches = fn2("capabilitySwitches")(function* (args, usage) {
+    const entries = yield* forEach2(CAPABILITIES, (capability) => switchFlag(args, capability.name, usage).pipe(map5((value) => value === undefined ? [] : [[capability.feature, value]])));
+    const choices = Object.fromEntries(entries.flat());
+    return choices;
+  });
+  telemetryChoices = fn2("telemetryChoices")(function* (args, usage) {
+    const enable = yield* switchFlag(args, "telemetry", usage);
+    const autosync = yield* switchFlag(args, "telemetry-autosync", usage);
+    const given = stringFlag(args, "telemetry-remote");
+    const problem = given === undefined ? undefined : remoteProblem(given);
+    if (given !== undefined && given !== "create" && given !== "none" && problem !== undefined)
+      return yield* new Usage({
+        message: `Invalid value for --telemetry-remote: ${given}: ${problem}`,
+        hint: `Give create, none, or a git URL (https://host/path, ssh://host/path or user@host:path). Usage: holyagent ${usage}`
+      });
+    return {
+      ...enable === undefined ? {} : { enable },
+      ...given === undefined ? {} : {
+        remote: given === "create" || given === "none" ? { kind: given } : { kind: "url", url: given }
+      },
+      ...autosync === undefined ? {} : { autosync }
+    };
+  });
+  SUMMARY = /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/;
+  withTelemetry = fn2("withTelemetry")(function* (report, options) {
+    const { env, harness, choices, dryRun } = options;
+    const open = !dryRun && !hasTelemetryChoices(choices) && (options.ask === true || options.remind === true) ? !(yield* telemetryDecided(env)) : false;
+    const questions = open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined;
+    const applied = questions?.choices ?? choices;
+    const reminder = open && options.remind === true && report.ok ? [
+      hint("telemetry: not chosen yet; recording is on by default and nothing leaves this machine until a remote is set. Choose with --telemetry on|off, --telemetry-remote create|<url>|none and --telemetry-autosync on|off")
+    ] : [];
+    if (!hasTelemetryChoices(applied) && (questions?.notes.length ?? 0) === 0)
+      return reminder.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, reminder) };
+    const step = yield* applyTelemetryChoices(env, harness, applied, dryRun);
+    return {
+      ...report,
+      lines: beforeSummary(report.lines, [...questions?.notes ?? [], ...step.lines]),
+      ok: report.ok && step.ok
+    };
+  });
+  formOf = fn2("formOf")(function* (args, env, usage) {
+    const flag = stringFlag(args, "form");
+    return chooseForm(env, flag === undefined ? undefined : yield* choiceFlag(FormFlag, "form", flag, usage));
+  });
+  SETUP_COMMANDS = [
+    setupCommand(),
+    {
+      path: ["doctor"],
+      usage: DOCTOR_USAGE,
+      summary: "Check T3 Code readiness, Bun, the Pi backend and feature packages; exit 1 when a check fails",
+      output: "one line per check, `ok   <name>: \u2026` or `FAIL <name>: \u2026`; exit 1 when any check failed",
+      notes: [
+        "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
+        "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
+        "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
+        "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
+        "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
+      ],
+      flags: { scope: "string", fix: "boolean", form: "string" },
+      stateless: true,
+      positionals: 0,
+      run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
+        const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+        if (resolved instanceof SetupFailure) {
+          return printed({ lines: [fail9("scope", resolved.message)], ok: false });
+        }
+        const form = yield* formOf(args, env, DOCTOR_USAGE);
+        const report = yield* doctor2(coreContext2(cwd, env), {
+          fix: booleanFlag(args, "fix"),
+          t3Workflow,
+          scope: resolved.scope,
+          form
+        });
+        return printed({
+          ...report,
+          lines: [
+            pass("scope", describeScope(resolved)),
+            ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
+            ...report.lines
+          ]
+        });
+      }).pipe(provide4(shellLive(env)))
+    }
+  ];
+  PUBLIC_SETUP_COMMANDS = [
+    codexCommand,
+    publicPiSetup("pi"),
+    {
+      ...setupCommand("claude", CLAUDE_USAGE),
+      summary: "Configure HolyAgent for Claude Code, preserving your settings",
+      flags: {
+        scope: "string",
+        undo: "boolean",
+        "dry-run": "boolean",
+        "subagent-cache-ttl": "string",
+        ...CLAUDE_CHOICE_FLAGS,
+        "skip-ctx7": "boolean",
+        cloud: "boolean",
+        "no-tui": "boolean",
+        "non-interactive": "boolean",
+        ...TELEMETRY_FLAGS
+      },
+      notes: [
+        "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
+        "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
+        "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
+        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
+        "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
+        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
+        "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
+        "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
+        ...TELEMETRY_NOTES,
+        "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
+        "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
+      ]
+    },
+    publicPiSetup()
+  ];
 });
 
 var init_credential2 = __esm(() => {
@@ -51805,12 +52133,11 @@ var STATE_COMMANDS = [
 init_dist();
 init_folder();
 init_remote();
+init_switch();
 init_args();
 init_errors7();
-var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
-var settings3 = () => promise2(() => Promise.resolve().then(() => (init_settings6(), exports_settings)));
+var repository2 = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
 var folderOf2 = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
-var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker)));
 var reporting = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load4(), exports_load))),
   promise2(() => Promise.resolve().then(() => (init_report3(), exports_report)))
@@ -51827,15 +52154,6 @@ var topOf = (call) => gen2(function* () {
       hint: "Usage: telemetry report [--json] [--top N] [--machine <id|name>]"
     });
   return top;
-});
-var writeEnable = (call, on) => gen2(function* () {
-  const core = yield* settings3();
-  const integration = harnessOf(call.env);
-  const sources = { env: call.env, root: undefined };
-  const view = yield* core.settingsView(sources, integration);
-  const overridden = view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !== undefined;
-  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.enable` : "telemetry.enable");
-  yield* core.setSetting(sources, "user", key, on);
 });
 var outcome = (last) => {
   if (last.error !== undefined)
@@ -51859,7 +52177,7 @@ var show4 = (status) => ({
   ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) },
   ...status.warnings.length === 0 ? {} : { warnings: status.warnings }
 });
-var status2 = (call) => repository().pipe(flatMap2(({ statusOf }) => statusOf(folderOf2(call), call.env)), map5(show4));
+var status2 = (call) => repository2().pipe(flatMap2(({ statusOf }) => statusOf(folderOf2(call), call.env)), map5(show4));
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -51921,7 +52239,7 @@ var TELEMETRY_SUBCOMMANDS = [
           message: `Not a usable remote: ${problem}`,
           hint: "Give an https or ssh git URL without credentials, or user@host:path."
         });
-      const { setRemote } = yield* repository();
+      const { setRemote } = yield* repository2();
       yield* setRemote(folderOf2(call), call.env, url);
       const shown = yield* status2(call);
       return shown.autosync === "on" ? shown : {
@@ -51937,7 +52255,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(as2(undefined), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folderOf2(call))), as2(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen2((hint) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf2(call), false).pipe(flatMap2(({ hint }) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
@@ -51946,7 +52264,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, true).pipe(andThen2(marker()), flatMap2(({ clearMarker }) => clearMarker(folderOf2(call))), andThen2(() => status2(call)))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf2(call), true).pipe(andThen2(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],
@@ -51959,7 +52277,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap2(({ sync }) => sync(folderOf2(call), call.env)), flatMap2((result) => status2(call).pipe(map5((shown) => ({ ...result, ...shown })))))
+    run: (call) => repository2().pipe(flatMap2(({ sync }) => sync(folderOf2(call), call.env)), flatMap2((result) => status2(call).pipe(map5((shown) => ({ ...result, ...shown })))))
   }
 ];
 var TELEMETRY_STATUS = {
