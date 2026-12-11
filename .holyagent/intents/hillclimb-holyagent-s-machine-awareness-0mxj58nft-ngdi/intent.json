@@ -7,7 +7,8 @@
     "Starting observation (2026-12-11, this cloud container, 4 cores, 15 GiB): with 2 writers admitted the one-minute load sat at 14 to 17 while one heavy check held the lease, and a read-mostly Worker.operations extraction was refused a slot."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "PR #279 merged into dev (871d5fe8): CPU-sample admission; makespan 368s->257s (-30%), dispatch-to-report -16% against the recorded baseline; c3 partly met (gate load per core rises with the extra admitted work, peak 1.44/core vs 3.5-4.3 in the incident; lease-priority trial dropped for slowing the gate); c4 fallbacks tested; c5 verify passed",
   "goal": {
     "criteria": [
       {
