@@ -1,0 +1,83 @@
+{
+  "id": "assignment-0mxj5o7kv-nuz3",
+  "intentId": "intent-0mxj58nft-ngdi",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-writer-admission-and-the-heavy",
+  "objective": "Make writer admission and the heavy-check lease follow what the machine is actually doing, so parallel work is admitted when there is headroom and held back when there is not.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-machine-aware (branch feat/machine-aware-admission, based on dev). Code: packages/core/src/domain/budget.ts, packages/core/src/lease/lease.ts (readMachine, withLease), packages/runtime/src/cli/lease.ts, packages/core/src/api/assignment.ts where the reading is taken, their tests (packages/runtime/tests/budget.test.ts, packages/core/tests/lease.test.ts), docs/development.md and any doc that states the budget rule. Read the trace first: /home/user/holyagent-work/reports2/trace-s8q1.md (file:line evidence and hypotheses H1-H7)."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'faça um hillclimb pra melhorar machine-aware holyagent'. Locked criteria of the Intent: c1 that sentence; c2 [metric] wall time from dispatch to report for a fixed set of parallel Assignments on this machine falls against the recorded baseline; c3 [metric] gate wall time of a writer while another writer works falls or holds, and load per core during it falls; c4 guardrail: admission stays adaptive and general, no new required setting, Windows (no load average) and machines of other sizes keep a sane budget, Claude Code, Pi and Codex behave the same; c5 guardrail: mise run verify passes and budget and lease tests keep passing or are updated with a reason. Baseline: /home/user/holyagent-work/baseline-machine.txt (load 14-17 on 4 cores with 2 writers; a light extraction refused at 'load 14.1'; a third dispatch refused at load 7.3 with only one writer Running, minutes after another finished).",
+    "Hillclimb loop (load the hillclimb skill): small reversible trials, each judged with the same measurement on this machine; keep only what the evidence supports and undo the rest. Start with H1 (replace the lagging one-minute load average in the load term with a measured busy-cores reading, e.g. two os.cpus() samples a short interval apart, or Linux PSI where present, keeping load average as a fallback and Windows sane), H2 (admit by measured headroom with a short ramp reserve per freshly started writer instead of a flat cores/2 count, so a light task is not refused on a mostly idle machine), H6 (do not count the root's direct work as a writer) and H3 (run lease-held commands at below-normal priority so writers' interactive commands win the CPU). Measure with a script you write under /home/user/holyagent-work/machine-aware/ that samples /proc/loadavg, /proc/stat and /proc/pressure at 1 Hz while you run a fixed workload (for example two concurrent 'bunx --no-install mise run test:run' in separate worktrees, or one verify plus one build), and compare admission decisions and gate wall times before and after. Another writer may be running on this machine while you measure; record what else ran, and repeat a measurement when the comparison is unfair.",
+    "Follow AGENTS.md: Effect, tagged errors, Effect Schema at boundaries, Bun APIs, JSDoc on exports. Add no new required setting; HOLYAGENT_WRITER_BUDGET stays the operator override. Running mise run build regenerates the integrations' dist; that generated output is expected and the root commits it. If a file outside the ownership paths must change, report it."
+  ],
+  "criteria": [
+    {
+      "text": "Admission reads current CPU use rather than only the one-minute load average, falls back sanely where a reading is missing (Windows, no PSI), and admits a writer when measured headroom allows it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root's direct work no longer counts as a Running writer, and lease-held commands run at lower priority than the writers' own commands",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A before-and-after measurement on this machine, with the workload, what else ran and the numbers, shows admission decisions and gate wall time against the baseline; changes the evidence does not support are undone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests that fail without the change cover the new reading and its fallbacks, the headroom rule with the ramp reserve, the direct-work exclusion and the priority call",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and docs state the new admission rule",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only admission, the lease, their tests, the measurement script and docs change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "measurement"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/domain/budget.ts",
+    "packages/core/src/lease",
+    "packages/runtime/src/cli/lease.ts",
+    "packages/core/src/api/assignment.ts",
+    "packages/runtime/tests/budget.test.ts",
+    "packages/core/tests/lease.test.ts",
+    "docs/development.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-machine-aware"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/machine-aware"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5"
+  ],
+  "createdAt": "2026-12-11T15:43:32.191Z"
+}
