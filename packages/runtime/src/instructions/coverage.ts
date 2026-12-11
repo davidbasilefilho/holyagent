@@ -45,7 +45,7 @@ const EXISTING_COVERAGE = {
       phrase: "Create one only when the brief or the project's conventions ask for it",
     },
     "R-SKILLS": {
-      section: "root/skills.md",
+      section: "skills/dev-server/SKILL.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
@@ -106,11 +106,14 @@ const EXISTING_COVERAGE = {
       section: "root/stack-plan.md",
       phrase: "gets a review of that head before any push",
     },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
+    "R-NAMED": {
+      section: "root/user-messages.md",
+      phrase: "without asking again for the same approval",
+    },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase: "Continue as requested if feasible and authorized",
+      phrase: "continue as requested if feasible and authorized",
     },
     "R-DECIDE": {
       section: "root/task-list.md",
@@ -198,8 +201,8 @@ const EXISTING_COVERAGE = {
       phrase: "name it in that specialist's brief",
     },
     "R-DEVSERVER": {
-      section: "root/skills.md",
-      phrase: "start the one target per platform that the visual specialists share",
+      section: "skills/dev-server/SKILL.md",
+      phrase: "one target per platform serves the whole piece of",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -441,7 +444,7 @@ const EXISTING_COVERAGE = {
       phrase: "Create one only when the brief or the project's conventions ask for it",
     },
     "R-SKILLS": {
-      section: "root/skills.md",
+      section: "skills/dev-server/SKILL.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
@@ -592,8 +595,8 @@ const EXISTING_COVERAGE = {
       phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
-      section: "root/skills.md",
-      phrase: "start one render target for visual work",
+      section: "skills/dev-server/SKILL.md",
+      phrase: "one target per platform serves the whole piece of",
     },
     "R-STACK": {
       section: "root/stack-plan.md",
@@ -621,11 +624,14 @@ const EXISTING_COVERAGE = {
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
+    "R-NAMED": {
+      section: "root/user-messages.md",
+      phrase: "without asking again for the same approval",
+    },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase: "Continue as requested if feasible and authorized",
+      phrase: "continue as requested if feasible and authorized",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -853,7 +859,7 @@ const EXISTING_COVERAGE = {
       phrase: "Create one only when the brief or the project's conventions ask for it",
     },
     "R-SKILLS": {
-      section: "root/skills.md",
+      section: "skills/dev-server/SKILL.md",
       phrase:
         "complete and accept baseline collection before dispatching any task source-writing Assignment",
     },
@@ -1004,8 +1010,8 @@ const EXISTING_COVERAGE = {
       phrase: "name its file in that specialist's brief",
     },
     "R-DEVSERVER": {
-      section: "root/skills.md",
-      phrase: "start one render target for visual work",
+      section: "skills/dev-server/SKILL.md",
+      phrase: "one target per platform serves the whole piece of",
     },
     "R-STACK": {
       section: "root/stack-plan.md",
@@ -1033,11 +1039,14 @@ const EXISTING_COVERAGE = {
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
-    "R-NAMED": { section: "root/user-messages.md", phrase: "Mention is not authorization" },
+    "R-NAMED": {
+      section: "root/user-messages.md",
+      phrase: "without asking again for the same approval",
+    },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
       section: "root/user-messages.md",
-      phrase: "Continue as requested if feasible and authorized",
+      phrase: "continue as requested if feasible and authorized",
     },
     "R-VCS": {
       section: "root/version-control.md",
@@ -1389,7 +1398,10 @@ const CONSOLIDATED = {
     section: HILLCLIMB_REFERENCE("visual"),
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
   },
-  "R-VISUAL": { section: "root/skills.md", phrase: "Your final pass decides visual acceptance" },
+  "R-VISUAL": {
+    section: "skills/dev-server/SKILL.md",
+    phrase: "Your final pass decides visual acceptance",
+  },
   "R-EVIDENCE": {
     section: "root/evidence-arbitration.md",
     phrase: "When human-facing prose needs an independent read",
@@ -1542,7 +1554,7 @@ const ORCHESTRATION_COVERAGE = {
   },
   "R-REVIEW-BRIEF": {
     section: "root/assignments.md",
-    phrase: "names the reviewer's working directory (cwd)",
+    phrase: "names the path of the diff file",
   },
   "R-CTX-SECTIONS": {
     section: "root/context.md",
@@ -1553,7 +1565,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "to a file and read a summary of it",
   },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
-  "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "take the route it recommends" },
+  "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "start from the route it recommends" },
   "R-ADAPT-FLOW": {
     section: "root/assignments.md",
     phrase: "only where a stage needs all of them",
@@ -1594,7 +1606,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "verified by running something",
   },
   "R-VISUAL-AVOID": {
-    section: "root/skills.md",
+    section: "skills/dev-server/SKILL.md",
     phrase: "concrete list of patterns to avoid in each of those briefs",
   },
   "R-DESIGN-AVOID": {
@@ -1620,6 +1632,14 @@ const ORCHESTRATION_COVERAGE = {
   "R-INSTRUCTION-AUDIT": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "Audit text a model reads, from any harness or project",
+  },
+  "R-RELAYED": {
+    section: "root/asking.md",
+    phrase: "reach you through another agent",
+  },
+  "R-BRIEF-RELAYED": {
+    section: "skills/instruction-writing/SKILL.md",
+    phrase: "which reach it through another agent",
   },
 } as const satisfies Record<string, Coverage>
 
@@ -1708,7 +1728,7 @@ const REVISED: Readonly<
     },
     "R-DIRECT-EVIDENCE": {
       section: "root/evidence-and-steering.md",
-      phrase: "in the final message of that turn",
+      phrase: "comparison question in that turn",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1754,7 +1774,7 @@ const REVISED: Readonly<
     },
     "R-REMIND": {
       section: "root/version-control.md",
-      phrase: "Never snooze or park without the user's answer",
+      phrase: "only with the user's own words as `--user-answer`",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/claude-5.5/session-reminder.md",
@@ -1840,7 +1860,7 @@ const REVISED: Readonly<
     },
     "R-DIRECT-EVIDENCE": {
       section: "root/evidence-and-steering.md",
-      phrase: "in the final message of that turn",
+      phrase: "comparison question in that turn",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -1886,7 +1906,7 @@ const REVISED: Readonly<
     },
     "R-REMIND": {
       section: "root/version-control.md",
-      phrase: "Never snooze or park without the user's answer",
+      phrase: "only with the user's own words as `--user-answer`",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/kimi-k3.1/session-reminder.md",
@@ -1963,7 +1983,7 @@ const REVISED: Readonly<
     },
     "R-DIRECT-EVIDENCE": {
       section: "root/evidence-and-steering.md",
-      phrase: "in the final message of that turn",
+      phrase: "comparison question in that turn",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2009,7 +2029,7 @@ const REVISED: Readonly<
     },
     "R-REMIND": {
       section: "root/version-control.md",
-      phrase: "Never snooze or park without the user's answer",
+      phrase: "only with the user's own words as `--user-answer`",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6/session-reminder.md",
@@ -2086,7 +2106,7 @@ const REVISED: Readonly<
     },
     "R-DIRECT-EVIDENCE": {
       section: "root/evidence-and-steering.md",
-      phrase: "in the final message of that turn",
+      phrase: "comparison question in that turn",
     },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
@@ -2132,7 +2152,7 @@ const REVISED: Readonly<
     },
     "R-REMIND": {
       section: "root/version-control.md",
-      phrase: "Never snooze or park without the user's answer",
+      phrase: "only with the user's own words as `--user-answer`",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6.2/session-reminder.md",
