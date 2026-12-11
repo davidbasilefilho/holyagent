@@ -43,6 +43,15 @@ import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive } from "../setup/tui/session.ts"
 import type { Choices } from "../setup/tui/types.ts"
+import {
+  applyTelemetryChoices,
+  askTelemetryChoices,
+  hasTelemetryChoices,
+  type TelemetryChoices,
+} from "../telemetry/choices.ts"
+import { type Harness, harnessOf } from "../telemetry/folder.ts"
+import { remoteProblem } from "../telemetry/remote.ts"
+import { telemetryDecided } from "../telemetry/setting.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
@@ -113,10 +122,34 @@ const resolveScope = Effect.fn("resolveScope")(function* (
 const CLAUDE_CHOICE_USAGE =
   " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]"
 
+const TELEMETRY_USAGE =
+  " [--telemetry on|off] [--telemetry-remote create|<url>|none] [--telemetry-autosync on|off]"
+
+/**
+ * The flags that carry the telemetry choices, so that an unattended run (a cloud environment's
+ * setup script) can pass what the interactive setup asks.
+ */
+const TELEMETRY_FLAGS = {
+  telemetry: "string",
+  "telemetry-remote": "string",
+  "telemetry-autosync": "string",
+} as const
+
+/** The help lines that describe the telemetry flags on every setup command. */
+const TELEMETRY_NOTES = [
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry on|off turns recording of HolyAgent's own runs on or off (telemetry.enable, on by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync on|off turns the background sync on or off (telemetry.autosync, off by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
+] as const
+
+/** Says when the terminal setup asks the telemetry questions; the Claude Code skill asks its own. */
+const TELEMETRY_ASK_NOTE =
+  "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask"
+
 const SETUP_USAGE =
   "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
-  " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]"
+  " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]" +
+  TELEMETRY_USAGE
 
 // The internal Claude entry (`/holyagent:setup`) also takes --cloud; the public bare and Pi forms do
 // not, since a cloud session is Claude Code's.
@@ -125,7 +158,8 @@ const INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--
 const CLAUDE_USAGE =
   "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
   CLAUDE_CHOICE_USAGE +
-  " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]"
+  " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" +
+  TELEMETRY_USAGE
 const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   .replace(CLAUDE_CHOICE_USAGE, "")
   .replace(
@@ -134,7 +168,8 @@ const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   )
 
 const CODEX_USAGE =
-  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]"
+  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" +
+  TELEMETRY_USAGE
 const PublicManifest = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
@@ -281,6 +316,8 @@ const codexCommand: Command = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    ...TELEMETRY_NOTES,
+    TELEMETRY_ASK_NOTE,
     `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`,
   ],
   flags: {
@@ -293,6 +330,7 @@ const codexCommand: Command = {
     "skip-ctx7": "boolean",
     "no-tui": "boolean",
     cloud: "boolean",
+    ...TELEMETRY_FLAGS,
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -301,8 +339,14 @@ const codexCommand: Command = {
     Effect.gen(function* () {
       const dryRun = booleanFlag(args, "dry-run")
       const form = yield* formOf(args, env, CODEX_USAGE)
+      const telemetry = yield* telemetryChoices(args, CODEX_USAGE)
+      const withTelemetryStep = (report: Report, ask = false) =>
+        withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask })
       const direct = () =>
-        codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(Effect.map(printed))
+        codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(
+          Effect.flatMap((report) => withTelemetryStep(report)),
+          Effect.map(printed),
+        )
       if (booleanFlag(args, "cloud")) {
         // Questions cannot be answered from an environment's setup script, so --cloud never opens
         // the screen, whatever other flags come with it. It reuses the managed-profile apply that
@@ -322,13 +366,13 @@ const codexCommand: Command = {
           true,
         )
         return printed(
-          {
+          yield* withTelemetryStep({
             ...report,
             lines: [
               `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
               ...report.lines,
             ],
-          },
+          }),
           "codex",
         )
       }
@@ -363,7 +407,12 @@ const codexCommand: Command = {
       })
       if (interactive.kind === "done") return printed(interactive.report)
       if (interactive.kind === "applied")
-        return yield* saveSetupResult(interactive.report, false, env)
+        // The screen has closed and its setup was applied: the questions go here, on the terminal.
+        return yield* saveSetupResult(
+          yield* withTelemetryStep(interactive.report, true),
+          false,
+          env,
+        )
       return yield* direct()
     }).pipe(Effect.provide(shellLive(env))),
 }
@@ -433,6 +482,97 @@ const capabilitySwitches = Effect.fn("capabilitySwitches")(function* (
   return choices
 })
 
+/**
+ * The telemetry choices the command line gives: `--telemetry on|off`, `--telemetry-autosync on|off`
+ * and `--telemetry-remote create|none|<url>`. A flag not given adds none, so it changes nothing
+ * that is already set. A URL must pass the rule of `telemetry remote`, and the run stops with the
+ * usage before anything is written when it does not.
+ */
+const telemetryChoices = Effect.fn("telemetryChoices")(function* (
+  args: Parameters<typeof stringFlag>[0],
+  usage: string,
+) {
+  const enable = yield* switchFlag(args, "telemetry", usage)
+  const autosync = yield* switchFlag(args, "telemetry-autosync", usage)
+  const given = stringFlag(args, "telemetry-remote")
+  const problem = given === undefined ? undefined : remoteProblem(given)
+  if (given !== undefined && given !== "create" && given !== "none" && problem !== undefined)
+    return yield* new Usage({
+      message: `Invalid value for --telemetry-remote: ${given}: ${problem}`,
+      hint: `Give create, none, or a git URL (https://host/path, ssh://host/path or user@host:path). Usage: holyagent ${usage}`,
+    })
+  return {
+    ...(enable === undefined ? {} : { enable }),
+    ...(given === undefined
+      ? {}
+      : {
+          remote:
+            given === "create" || given === "none" ? { kind: given } : { kind: "url", url: given },
+        }),
+    ...(autosync === undefined ? {} : { autosync }),
+  } satisfies TelemetryChoices
+})
+
+/** The closing line of a settings report: `no changes`, `added 12` or `dry run: would add 3, ...`. */
+const SUMMARY =
+  /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/
+
+/** The lines of a report with `extra` before its closing summary line, which stays last. */
+const beforeSummary = (lines: ReadonlyArray<string>, extra: ReadonlyArray<string>) => {
+  const last = lines.at(-1)
+  return last !== undefined && SUMMARY.test(last)
+    ? [...lines.slice(0, -1), ...extra, last]
+    : [...lines, ...extra]
+}
+
+/**
+ * Adds the telemetry step to the report of a setup run: the choices the flags gave, or, when the
+ * run is interactive (`ask`), the answers to the three questions, put once while the user config
+ * holds no choice about recording yet and no telemetry flag was given. A run with neither changes
+ * nothing, so setup stays silent about telemetry; only the run the Claude Code skill makes
+ * (`remind`) says in one `~` line that the choices are still open, which is the skill's cue to ask.
+ * A failed step turns the report not ok, as for any step; a cloud run still exits 0 (see
+ * `printed`).
+ */
+const withTelemetry = Effect.fn("withTelemetry")(function* (
+  report: Report,
+  options: {
+    readonly env: Env
+    readonly harness: Harness
+    readonly choices: TelemetryChoices
+    readonly dryRun: boolean
+    readonly ask?: boolean
+    readonly remind?: boolean
+  },
+) {
+  const { env, harness, choices, dryRun } = options
+  const open =
+    !dryRun && !hasTelemetryChoices(choices) && (options.ask === true || options.remind === true)
+      ? !(yield* telemetryDecided(env))
+      : false
+  const questions =
+    open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined
+  const applied = questions?.choices ?? choices
+  const reminder =
+    open && options.remind === true && report.ok
+      ? [
+          hint(
+            "telemetry: not chosen yet; recording is on by default and nothing leaves this machine until a remote is set. Choose with --telemetry on|off, --telemetry-remote create|<url>|none and --telemetry-autosync on|off",
+          ),
+        ]
+      : []
+  if (!hasTelemetryChoices(applied) && (questions?.notes.length ?? 0) === 0)
+    return reminder.length === 0
+      ? report
+      : { ...report, lines: beforeSummary(report.lines, reminder) }
+  const step = yield* applyTelemetryChoices(env, harness, applied, dryRun)
+  return {
+    ...report,
+    lines: beforeSummary(report.lines, [...(questions?.notes ?? []), ...step.lines]),
+    ok: report.ok && step.ok,
+  }
+})
+
 /** The form `--form` names, or the one detected from the machine. */
 const formOf = Effect.fn("formOf")(function* (
   args: Parameters<typeof stringFlag>[0],
@@ -477,6 +617,8 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
       "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
+      ...TELEMETRY_NOTES,
+      TELEMETRY_ASK_NOTE,
       "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults",
     ],
     flags: {
@@ -492,6 +634,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       "no-tui": "boolean",
       form: "string",
       ...CAPABILITY_FLAGS,
+      ...TELEMETRY_FLAGS,
     },
     stateless: true,
     positionals: 0,
@@ -528,6 +671,28 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           usage,
         )
         const claude = yield* claudeChoices(args, usage)
+        const telemetry = yield* telemetryChoices(args, usage)
+        if (booleanFlag(args, "undo") && hasTelemetryChoices(telemetry))
+          return yield* new Usage({
+            message: "--undo takes no telemetry flag",
+            hint: `Usage: holyagent ${usage}`,
+          })
+        const telemetryHarness: Harness =
+          target === "claude" || target === "pi" ? target : harnessOf(env)
+        const withTelemetryStep = (report: Report, ask = false) =>
+          withTelemetry(report, {
+            env,
+            harness: telemetryHarness,
+            choices: telemetry,
+            dryRun: booleanFlag(args, "dry-run"),
+            ask,
+            // The Claude Code skill asks through the ask tool and takes its cue from this line.
+            remind:
+              telemetryHarness === "claude" &&
+              !t3Workflow &&
+              !cloudRun &&
+              !booleanFlag(args, "undo"),
+          })
         const flagged = {
           worktrees: yield* switchFlag(args, "worktrees", usage),
           deviceAccess: yield* switchFlag(args, "device-access", usage),
@@ -708,7 +873,8 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               Effect.succeed({ lines: [`! setup: ${error.message}`], ok: false }),
             ),
           )
-        if (target === "claude") return finish(yield* apply(flagged, capabilities))
+        if (target === "claude")
+          return finish(yield* withTelemetryStep(yield* apply(flagged, capabilities)))
         const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot)
         const browserExecutable = stringFlag(args, "browser-executable")
         const interactive = yield* runInteractive({
@@ -807,10 +973,13 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
             : {}),
         })
         if (interactive.kind === "done") return finish(interactive.report)
-        if (interactive.kind === "applied")
+        if (interactive.kind === "applied") {
+          // The screen has closed and its setup was applied: the questions go here, on the terminal.
+          const applied = yield* withTelemetryStep(interactive.report, true)
           return surface === "public"
-            ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env)
-            : finish(interactive.report)
+            ? yield* saveSetupResult(applied, booleanFlag(args, "dry-run"), env)
+            : finish(applied)
+        }
         if (
           surface === "public" &&
           target === undefined &&
@@ -868,12 +1037,14 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               })
           }
         }
-        const report = yield* apply(flagged, capabilities, [
-          ...interactive.notes,
-          ...(browseUnavailable === undefined
-            ? []
-            : [hint(`OpenCode Browse: ${browseUnavailable}`)]),
-        ])
+        const report = yield* withTelemetryStep(
+          yield* apply(flagged, capabilities, [
+            ...interactive.notes,
+            ...(browseUnavailable === undefined
+              ? []
+              : [hint(`OpenCode Browse: ${browseUnavailable}`)]),
+          ]),
+        )
         if (!report.ok || !openBrowse || browseUnavailable !== undefined) return finish(report)
         const handoff = yield* Effect.gen(function* () {
           const config = yield* loadPiConfig(env, cwd, resolved.scope)
@@ -1030,6 +1201,7 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
       cloud: "boolean",
       "no-tui": "boolean",
       "non-interactive": "boolean",
+      ...TELEMETRY_FLAGS,
     },
     notes: [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
@@ -1040,6 +1212,8 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
+      ...TELEMETRY_NOTES,
+      "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
     ],
   },

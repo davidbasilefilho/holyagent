@@ -13442,6 +13442,7 @@ var exports_setting = {};
 __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
   telemetryConfigProblem: () => telemetryConfigProblem,
+  telemetryDecided: () => telemetryDecided,
   telemetryEnabled: () => telemetryEnabled,
   telemetryFlags: () => telemetryFlags,
   telemetryMachineName: () => telemetryMachineName,
@@ -13454,7 +13455,11 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 }, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
   enable: resolved(config, integration, "enable") ?? true,
   autosync: resolved(config, integration, "autosync") ?? false
-})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryDecided = (env) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
+  ...integration === undefined ? [] : [integration],
+  "telemetry",
+  "enable"
+]) !== undefined)), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
   return typeof value === "string" && isMachineName(value) ? value : undefined;
 }), orElseSucceed2(() => {
@@ -13610,6 +13615,339 @@ var init_remote = __esm(() => {
   ];
 });
 
+var exports_settings = {};
+__export(exports_settings, {
+  COLLAPSED_PREFIXES: () => COLLAPSED_PREFIXES,
+  INTEGRATIONS: () => INTEGRATIONS,
+  SETTINGS: () => SETTINGS,
+  SETTING_GROUPS: () => SETTING_GROUPS,
+  integrationOf: () => integrationOf,
+  parseSettingValue: () => parseSettingValue,
+  refuseIgnored: () => refuseIgnored,
+  requireSetting: () => requireSetting,
+  setSetting: () => setSetting,
+  settingNamed: () => settingNamed,
+  settingsUnder: () => settingsUnder,
+  settingsView: () => settingsView,
+  unsetSetting: () => unsetSetting
+});
+import { join as join42 } from "path";
+var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
+  switch (ast._tag) {
+    case "Boolean":
+      return { kind: "boolean" };
+    case "String":
+      return { kind: "string" };
+    case "Number": {
+      const payloads = (ast.checks ?? []).flatMap((check) => {
+        const payload = check.annotations?.["representation"];
+        return payload === undefined ? [] : [payload];
+      });
+      const bounds = payloads.find(({ id }) => id === "effect/schema/isBetween")?.payload;
+      return {
+        kind: "number",
+        integer: payloads.some(({ id }) => id === "effect/schema/isInt"),
+        ...bounds === undefined ? {} : { min: bounds.minimum, max: bounds.maximum }
+      };
+    }
+    case "Literal":
+      return { kind: "enum", values: [String(ast.literal)] };
+    case "Union":
+      return ast.types.every((member) => member._tag === "Literal") ? { kind: "enum", values: ast.types.map((member) => String(member.literal)) } : { kind: "json" };
+    case "Arrays": {
+      const item = ast.rest[0] ?? ast.elements[0];
+      if (item?._tag === "String")
+        return { kind: "list" };
+      const items = item === undefined ? undefined : typeOf(item);
+      return items?.kind === "enum" ? { kind: "list", values: items.values } : { kind: "json" };
+    }
+    default:
+      return { kind: "json" };
+  }
+}, walk = (ast, prefix) => {
+  const path = prefix.join(".");
+  if (HIDDEN.has(path))
+    return [];
+  if (ast._tag === "Objects" && ast.indexSignatures.length === 0 && !OPAQUE.has(path))
+    return ast.propertySignatures.flatMap((signature) => typeof signature.name === "string" ? walk(signature.type, [...prefix, signature.name]) : []);
+  return [
+    {
+      path,
+      segments: prefix,
+      group: prefix.length === 1 ? "general" : prefix[0] ?? "general",
+      type: typeOf(ast),
+      description: "",
+      userOnly: isUserOnly(prefix)
+    }
+  ];
+}, DESCRIPTIONS, matches = (pattern, segments) => {
+  const words = pattern.split(".");
+  return words.length === segments.length && words.every((word, at) => word === "*" || word === segments[at]);
+}, describe4 = (segments) => {
+  if (segments[0] === "pi" && segments[1] === "features") {
+    const capability = CAPABILITIES.find(({ feature }) => feature === segments[2]);
+    if (capability !== undefined)
+      return `${capability.description} (capability switch)`;
+  }
+  return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? "";
+}, derived, sharedPaths, SETTINGS, settingNamed = (path) => SETTINGS.find((key) => key.path === path), settingsUnder = (prefix) => SETTINGS.filter(({ path }) => path === prefix || path.startsWith(`${prefix}.`)), COLLAPSED_PREFIXES, projectDirectories = ({ root }) => root === undefined ? [] : [stateDirectory(root)], sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b), settingsView = (sources, integration) => gen2(function* () {
+  const layers = yield* readConfigLayers({
+    projectDirectories: projectDirectories(sources),
+    env: sources.env
+  });
+  const { config, written } = yield* mergeConfigLayers(layers);
+  const defaults = yield* defaultConfig;
+  const project = withoutUserOnly(layers.project);
+  const layerOf = (segments) => {
+    const fromProject = valueAt(project, segments);
+    if (fromProject !== undefined && sameValue(fromProject, valueAt(written, segments)))
+      return "project";
+    return valueAt(layers.user, segments) === undefined ? "default" : "user";
+  };
+  const rows = SETTINGS.map((key) => {
+    const overrides = Object.fromEntries(INTEGRATIONS.flatMap((name) => {
+      const value = valueAt(written, [name, ...key.segments]);
+      return key.overrides === undefined && sharedPaths.has(`${name}.${key.path}`) && value !== undefined ? [[name, value]] : [];
+    }));
+    const own = integration === undefined ? undefined : overrides[integration];
+    return {
+      key,
+      value: own === undefined ? valueAt(config, key.segments) : own,
+      default: valueAt(defaults, key.segments),
+      source: own === undefined ? { layer: layerOf(key.segments) } : {
+        layer: layerOf([integration, ...key.segments]),
+        via: `${integration}.${key.path}`
+      },
+      overrides
+    };
+  });
+  return {
+    rows,
+    userPath: layers.userPath,
+    projectPath: layers.projectPath,
+    integration
+  };
+}), BOOLEANS, bad = (key, text, expected) => new Usage({
+  message: `${JSON.stringify(text)} is not a valid value for ${key.path}`,
+  hint: `${key.path} takes ${expected}. Run \`holyagent settings help\` for every setting.`
+}), parseSettingValue = (key, text) => {
+  const { type } = key;
+  switch (type.kind) {
+    case "boolean": {
+      const value = BOOLEANS[text.trim().toLowerCase()];
+      return value === undefined ? fail5(bad(key, text, "true, false, on or off")) : succeed6(value);
+    }
+    case "number": {
+      const value = text.trim() === "" ? Number.NaN : Number(text);
+      const within = Number.isFinite(value) && (!type.integer || Number.isInteger(value)) && (type.min === undefined || value >= type.min) && (type.max === undefined || value <= type.max);
+      return within ? succeed6(value) : fail5(bad(key, text, `${type.integer ? "a whole number" : "a number"}${type.min === undefined ? "" : ` from ${type.min} to ${type.max}`}`));
+    }
+    case "enum":
+      return type.values.includes(text) ? succeed6(text) : fail5(bad(key, text, `one of ${type.values.join(", ")}`));
+    case "string":
+      return succeed6(text);
+    case "list": {
+      const trimmed = text.trim();
+      const items = trimmed.startsWith("[") ? try_2({
+        try: () => JSON.parse(trimmed),
+        catch: () => bad(key, text, "a comma-separated list or a JSON array of text")
+      }) : succeed6(trimmed === "" ? [] : trimmed.split(",").map((item) => item.trim()));
+      return items.pipe(filterOrFail2((list) => Array.isArray(list) && list.every((item) => typeof item === "string" && (type.values === undefined || type.values.includes(item))), () => bad(key, text, type.values === undefined ? "a comma-separated list or a JSON array of text" : `a comma-separated list of ${type.values.join(", ")}`)));
+    }
+    case "json":
+      return try_2({
+        try: () => JSON.parse(text),
+        catch: () => bad(key, text, "JSON")
+      });
+  }
+}, near = (word) => {
+  const last = word.split(".").at(-1) ?? word;
+  return SETTINGS.filter(({ path }) => path.startsWith(`${word.split(".")[0]}.`) || path.endsWith(`.${last}`)).slice(0, 5).map(({ path }) => path);
+}, requireSetting = (path) => {
+  const key = settingNamed(path);
+  if (key !== undefined)
+    return succeed6(key);
+  const children = settingsUnder(path);
+  return fail5(children.length > 0 ? new Usage({
+    message: `${path} is a group of settings, not one setting`,
+    hint: `Run \`holyagent settings list ${path}\` to see its keys, such as ${children[0]?.path}.`
+  }) : new Usage({
+    message: `Unknown setting ${path}`,
+    hint: (() => {
+      const similar = near(path);
+      return similar.length > 0 ? `Did you mean ${similar.join(", ")}? Run \`holyagent settings list\` for every setting.` : "Run `holyagent settings list` for every setting.";
+    })()
+  }));
+}, refuseIgnored = (key, scope, value, user, userPath) => {
+  if (scope === "user")
+    return void_3;
+  if (key.userOnly)
+    return fail5(new SettingRefused({
+      message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
+      hint: "Leave out --project to change it in your own config file."
+    }));
+  const locked = lockedOffValue(key.segments);
+  if (locked !== undefined && userLocksOff(user, key.segments) && !equals(value, locked.off))
+    return fail5(new SettingRefused({
+      message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
+      hint: "Change it in your own config file (leave out --project), or set the off value here."
+    }));
+  return void_3;
+}, setIn = (node, segments, leaf) => {
+  const [head, ...rest] = segments;
+  if (head === undefined)
+    return node;
+  const child = node[head];
+  return {
+    ...node,
+    [head]: rest.length === 0 ? leaf : setIn(isJsonObject2(child) ? child : {}, rest, leaf)
+  };
+}, removeIn = (node, segments) => {
+  const [head, ...rest] = segments;
+  if (head === undefined || !Object.hasOwn(node, head))
+    return node;
+  const child = node[head];
+  if (rest.length > 0) {
+    if (!isJsonObject2(child))
+      return node;
+    const next = removeIn(child, rest);
+    if (next === child)
+      return node;
+    if (Object.keys(next).length > 0)
+      return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, name === head ? next : value]));
+  }
+  return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head));
+}, WRITE_ATTEMPTS = 3, fileOf = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join42(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
+  const { root } = sources;
+  if (scope === "project" && root === undefined)
+    return yield* new Usage({
+      message: "There is no project to write to",
+      hint: "Run the command inside the project, or leave out --project."
+    });
+  const layers = yield* readConfigLayers({
+    projectDirectories: projectDirectories(sources),
+    env: sources.env
+  });
+  yield* refuseIgnored(key, scope, value, layers.user, layers.userPath);
+  const file = fileOf(layers, root ?? "", scope);
+  if (root !== undefined)
+    yield* refuseLinks(root, scope, file, "write");
+  for (let attempt = 1;attempt <= WRITE_ATTEMPTS; attempt += 1) {
+    const { value: before, text } = yield* readJsonObjectSnapshot(file);
+    const after = change(before);
+    if (sameValue(before, after))
+      return { key, scope, file, value, changed: false };
+    const decoded = yield* decodeConfigFile(file, after).pipe(mapError2((error) => new Usage({
+      message: `${key.path} cannot take that value: ${error.reason}`,
+      hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`
+    })));
+    yield* mergeConfigLayers(scope === "user" ? { ...layers, user: decoded } : { ...layers, project: decoded, projectPath: file });
+    if (yield* writeJsonObjectIfUnchanged(file, after, text))
+      return { key, scope, file, value, changed: true };
+  }
+  return yield* new Usage({
+    message: `${file} kept changing while the setting was written`,
+    hint: "Nothing was written. Run the command again."
+  });
+}), setSetting = (sources, scope, key, value) => apply(sources, scope, key, (raw) => setIn(raw, key.segments, value), value), unsetSetting = (sources, scope, key) => apply(sources, scope, key, (raw) => removeIn(raw, key.segments), undefined);
+var init_settings3 = __esm(() => {
+  init_dist();
+  init_usage();
+  init_json_file();
+  init_scope();
+  init_layout();
+  init_capabilities();
+  init_errors2();
+  init_load();
+  init_schema();
+  INTEGRATIONS = ["claude", "pi", "codex"];
+  SETTING_GROUPS = [
+    { name: "general", title: "General settings shared by every integration" },
+    { name: "telemetry", title: "Telemetry, shared by every integration" },
+    { name: "claude", title: "Claude Code: overrides of shared settings" },
+    {
+      name: "pi",
+      title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings"
+    },
+    { name: "codex", title: "Codex: overrides of shared settings" },
+    { name: "vcs", title: "Version control: commit and state settings" },
+    { name: "routing", title: "Routing evidence and the declared model candidates" }
+  ];
+  HIDDEN = new Set(["vcs.api"]);
+  OPAQUE = new Set(["routing.evidence"]);
+  DESCRIPTIONS = [
+    [
+      "telemetry.enable",
+      "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository"
+    ],
+    [
+      "telemetry.autosync",
+      "Sync the recorded runs with the telemetry remote in the background; off until you opt in"
+    ],
+    [
+      "telemetry.machineName",
+      "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)"
+    ],
+    [
+      "*.telemetry.enable",
+      "This integration's own value of telemetry.enable; unset inherits the shared one"
+    ],
+    [
+      "*.telemetry.autosync",
+      "This integration's own value of telemetry.autosync; unset inherits the shared one"
+    ],
+    ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
+    ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
+    ["vcs.stateBranch", "The state branch's name, used in branch mode"],
+    ["pi.enable", "Whether the Pi integration is on"],
+    ["pi.provider", "The default Pi model provider"],
+    ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
+    ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
+    ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
+    ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
+    ["pi.routes.*.thinking", "The reasoning level of this route; unset uses the provider's table"],
+    ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit or off"],
+    ["pi.codemode.mode", "Whether codemode sits beside other tools (on) or replaces them (only)"],
+    ["pi.codemode.maxWorkers", "The most codemode workers that run at once"],
+    [
+      "pi.t3.scope",
+      "Where setup writes T3 Code settings: for every project or as overrides of this one"
+    ],
+    ["pi.t3.worktrees", "Whether T3 Code starts new threads in worktrees"],
+    ["pi.t3.deviceAccess", "Whether setup prepares devices for T3 Code threads"],
+    ["pi.autoReview.policy", "Policy text that replaces the Codex auto-review's default policy"],
+    ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"],
+    ["routing.version", "The version of the routing settings format"],
+    ["routing.evidence", "The routing evidence dataset: benchmark and price observations (JSON)"],
+    ["routing.candidates", "The declared model candidates for routing (JSON list)"],
+    [
+      "routing.benchmarks",
+      "The benchmark and capabilities each role and harness is judged by (JSON list)"
+    ],
+    ["routing.maxAgeDays", "The days after which routing evidence counts as stale"]
+  ];
+  derived = walk(ConfigFile.ast, []);
+  sharedPaths = new Set(derived.map(({ path }) => path));
+  SETTINGS = derived.map((key) => {
+    const [first, ...rest] = key.segments;
+    const shared = rest.join(".");
+    return {
+      ...key,
+      description: describe4(key.segments),
+      ...integrationOf(first) !== undefined && sharedPaths.has(shared) ? { overrides: shared } : {}
+    };
+  });
+  COLLAPSED_PREFIXES = ["pi.routes"];
+  BOOLEANS = {
+    true: true,
+    on: true,
+    yes: true,
+    false: false,
+    off: false,
+    no: false
+  };
+});
+
 var exports_marker = {};
 __export(exports_marker, {
   MarkerFailed: () => MarkerFailed,
@@ -13619,15 +13957,15 @@ __export(exports_marker, {
   writeMarker: () => writeMarker
 });
 import { existsSync as existsSync5, mkdirSync as mkdirSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "fs";
-import { join as join42 } from "path";
-var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync5(join42(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
+import { join as join43 } from "path";
+var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync5(join43(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
   try: () => {
     mkdirSync3(folder, { recursive: true });
-    writeFileSync3(join42(folder, OFF_FILE2), "");
+    writeFileSync3(join43(folder, OFF_FILE2), "");
   },
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 }), clearMarker = (folder) => try_2({
-  try: () => rmSync3(join42(folder, OFF_FILE2), { force: true }),
+  try: () => rmSync3(join43(folder, OFF_FILE2), { force: true }),
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 });
 var init_marker = __esm(() => {
@@ -13643,6 +13981,7 @@ var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
   branchOf: () => branchOf,
+  clearRemote: () => clearRemote,
   neutralFolder: () => neutralFolder,
   nullDevice: () => nullDevice,
   recordingAllowed: () => recordingAllowed,
@@ -13662,7 +14001,7 @@ import {
   statSync as statSync3,
   writeFileSync as writeFileSync4
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname15, isAbsolute as isAbsolute13, join as join43, resolve as resolve16 } from "path";
+import { delimiter as delimiter3, dirname as dirname15, isAbsolute as isAbsolute13, join as join44, resolve as resolve16 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute13(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -13694,20 +14033,27 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
   try: () => {
-    const info = join43(folder, ".git", "info");
+    const info = join44(folder, ".git", "info");
     mkdirSync4(info, { recursive: true });
     for (const [name, body] of Object.entries(INFO_FILES)) {
-      const file = join43(info, name);
+      const file = join44(info, name);
       if (!existsSync6(file) || readFileSync3(file, "utf8") !== body)
         writeFileSync4(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync6(join43(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
+}), ensureRepository = (folder, env) => (existsSync6(join44(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
-  rmSync4(join43(folder, SYNCED_FILE), { force: true });
+  rmSync4(join44(folder, SYNCED_FILE), { force: true });
+}), clearRemote = (folder, env) => gen2(function* () {
+  if (!existsSync6(join44(folder, ".git")))
+    return false;
+  if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
+    return false;
+  yield* gitOk("remote", folder, env, ["remote", "remove", "origin"]);
+  return true;
 }), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
@@ -13725,21 +14071,21 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     ],
     shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])]
   };
-}), remoteOf = (folder, env) => existsSync6(join43(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
-  const events = join43(folder, EVENTS_FOLDER);
+}), remoteOf = (folder, env) => existsSync6(join44(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
+  const events = join44(folder, EVENTS_FOLDER);
   if (!existsSync6(events))
     return { files: [], warnings: [] };
   const entries = readdirSync4(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
-    path: join43(events, entry.name)
+    path: join44(events, entry.name)
   }));
   const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
-  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync4(join43(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync4(join44(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
-    path: join43(events, entry.name, file.name)
+    path: join44(events, entry.name, file.name)
   })));
   const sorted = [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
   const kept = sorted.slice(0, MAX_RUN_FILES);
@@ -13754,12 +14100,12 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       ...small.warnings
     ]
   };
-}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome, readOutcome = (folder) => try_2(() => readFileSync3(join43(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome, readOutcome = (folder) => try_2(() => readFileSync3(join44(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync4(join43(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), countLines = (path) => {
+})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync4(join44(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), countLines = (path) => {
   let count = 0;
   let last = "";
   for (const line of readFileSync3(path, "utf8").split(`
@@ -13779,7 +14125,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const last = yield* try_2(() => JSON.parse(newest)).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync6(join43(folder, ".git"));
+  const repository = existsSync6(join44(folder, ".git"));
   const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
@@ -13798,20 +14144,20 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     warnings: [...problem === undefined ? [] : [problem], ...warnings]
   };
 }), DAY_FILE, ADOPTED_FILE = "holyagent-adopted", adoptFlatFiles = (folder, env, machine) => gen2(function* () {
-  const done = join43(folder, ".git", ADOPTED_FILE);
+  const done = join44(folder, ".git", ADOPTED_FILE);
   if (existsSync6(done))
     return;
-  const fetched = existsSync6(join43(folder, ".git", "FETCH_HEAD"));
+  const fetched = existsSync6(join44(folder, ".git", "FETCH_HEAD"));
   yield* try_2({
     try: () => {
-      const events = join43(folder, EVENTS_FOLDER);
-      const own = join43(events, machine);
-      if (!fetched && !existsSync6(join43(own, MACHINE_META_FILE)))
+      const events = join44(folder, EVENTS_FOLDER);
+      const own = join44(events, machine);
+      if (!fetched && !existsSync6(join44(own, MACHINE_META_FILE)))
         for (const entry of readdirSync4(events, { withFileTypes: true })) {
           if (!entry.isFile() || !DAY_FILE.test(entry.name))
             continue;
-          const source = join43(events, entry.name);
-          const target = join43(own, entry.name);
+          const source = join44(events, entry.name);
+          const target = join44(own, entry.name);
           if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES)
             continue;
           mkdirSync4(own, { recursive: true });
@@ -13827,7 +14173,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   });
 }), writeMeta = (folder, machine, name) => try_2({
   try: () => {
-    const file = join43(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
+    const file = join44(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
     if (existsSync6(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync3(file, "utf8") === body)
@@ -13884,7 +14230,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     const theirs = yield* blobAt(folder, env, path, `:3:${path}`);
     yield* try_2({
       try: () => {
-        const file = join43(folder, path);
+        const file = join44(folder, path);
         const appended = existsSync6(file) ? withoutMarkers(readFileSync3(file, "utf8")) : "";
         writeFileSync4(file, unionOfLines(ours, theirs, appended));
       },
@@ -13941,7 +14287,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
-    const file = join43(folder, path);
+    const file = join44(folder, path);
     if (!existsSync6(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     const known = new Set;
@@ -13968,7 +14314,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return rescued;
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
-    const file = join43(folder, path);
+    const file = join44(folder, path);
     mkdirSync4(dirname15(file), { recursive: true });
     const text = existsSync6(file) ? readFileSync3(file, "utf8") : "";
     const present = new Set(text.split(`
@@ -14049,16 +14395,16 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     for (const entry of readdirSync4(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (deep)
-          visit(join43(dir, entry.name), true);
+          visit(join44(dir, entry.name), true);
       } else if (entry.name.endsWith(".lock"))
-        found.push(join43(dir, entry.name));
+        found.push(join44(dir, entry.name));
     }
   };
   visit(gitDir, false);
-  visit(join43(gitDir, "refs"), true);
+  visit(join44(gitDir, "refs"), true);
   return found;
 }, clearStaleLocks = (folder) => gen2(function* () {
-  const locks = yield* try_2(() => lockFilesIn(join43(folder, ".git"))).pipe(orElseSucceed2(() => []));
+  const locks = yield* try_2(() => lockFilesIn(join44(folder, ".git"))).pipe(orElseSucceed2(() => []));
   for (const lock of locks)
     yield* try_2(() => {
       if (Date.now() - statSync3(lock).mtimeMs > STALE_LOCK_MS)
@@ -14077,7 +14423,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let dropped = 0;
   for (const entry of listed.split("\x00")) {
     const path = entry.replace(/^.{1,2} /, "");
-    const file = join43(folder, path);
+    const file = join44(folder, path);
     if (!RUN_PATH.test(path) || !existsSync6(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     dropped += yield* try_2({
@@ -14398,339 +14744,6 @@ var init_repository = __esm(() => {
   decodePull = decodeUnknownOption2(fromJsonString2(PullRequest));
   PULL_PAGE = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
   BEHIND = /non-fast-forward|fetch first|stale info/i;
-});
-
-var exports_settings = {};
-__export(exports_settings, {
-  COLLAPSED_PREFIXES: () => COLLAPSED_PREFIXES,
-  INTEGRATIONS: () => INTEGRATIONS,
-  SETTINGS: () => SETTINGS,
-  SETTING_GROUPS: () => SETTING_GROUPS,
-  integrationOf: () => integrationOf,
-  parseSettingValue: () => parseSettingValue,
-  refuseIgnored: () => refuseIgnored,
-  requireSetting: () => requireSetting,
-  setSetting: () => setSetting,
-  settingNamed: () => settingNamed,
-  settingsUnder: () => settingsUnder,
-  settingsView: () => settingsView,
-  unsetSetting: () => unsetSetting
-});
-import { join as join44 } from "path";
-var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
-  switch (ast._tag) {
-    case "Boolean":
-      return { kind: "boolean" };
-    case "String":
-      return { kind: "string" };
-    case "Number": {
-      const payloads = (ast.checks ?? []).flatMap((check) => {
-        const payload = check.annotations?.["representation"];
-        return payload === undefined ? [] : [payload];
-      });
-      const bounds = payloads.find(({ id }) => id === "effect/schema/isBetween")?.payload;
-      return {
-        kind: "number",
-        integer: payloads.some(({ id }) => id === "effect/schema/isInt"),
-        ...bounds === undefined ? {} : { min: bounds.minimum, max: bounds.maximum }
-      };
-    }
-    case "Literal":
-      return { kind: "enum", values: [String(ast.literal)] };
-    case "Union":
-      return ast.types.every((member) => member._tag === "Literal") ? { kind: "enum", values: ast.types.map((member) => String(member.literal)) } : { kind: "json" };
-    case "Arrays": {
-      const item = ast.rest[0] ?? ast.elements[0];
-      if (item?._tag === "String")
-        return { kind: "list" };
-      const items = item === undefined ? undefined : typeOf(item);
-      return items?.kind === "enum" ? { kind: "list", values: items.values } : { kind: "json" };
-    }
-    default:
-      return { kind: "json" };
-  }
-}, walk = (ast, prefix) => {
-  const path = prefix.join(".");
-  if (HIDDEN.has(path))
-    return [];
-  if (ast._tag === "Objects" && ast.indexSignatures.length === 0 && !OPAQUE.has(path))
-    return ast.propertySignatures.flatMap((signature) => typeof signature.name === "string" ? walk(signature.type, [...prefix, signature.name]) : []);
-  return [
-    {
-      path,
-      segments: prefix,
-      group: prefix.length === 1 ? "general" : prefix[0] ?? "general",
-      type: typeOf(ast),
-      description: "",
-      userOnly: isUserOnly(prefix)
-    }
-  ];
-}, DESCRIPTIONS, matches = (pattern, segments) => {
-  const words = pattern.split(".");
-  return words.length === segments.length && words.every((word, at) => word === "*" || word === segments[at]);
-}, describe4 = (segments) => {
-  if (segments[0] === "pi" && segments[1] === "features") {
-    const capability = CAPABILITIES.find(({ feature }) => feature === segments[2]);
-    if (capability !== undefined)
-      return `${capability.description} (capability switch)`;
-  }
-  return DESCRIPTIONS.find(([pattern]) => matches(pattern, segments))?.[1] ?? "";
-}, derived, sharedPaths, SETTINGS, settingNamed = (path) => SETTINGS.find((key) => key.path === path), settingsUnder = (prefix) => SETTINGS.filter(({ path }) => path === prefix || path.startsWith(`${prefix}.`)), COLLAPSED_PREFIXES, projectDirectories = ({ root }) => root === undefined ? [] : [stateDirectory(root)], sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b), settingsView = (sources, integration) => gen2(function* () {
-  const layers = yield* readConfigLayers({
-    projectDirectories: projectDirectories(sources),
-    env: sources.env
-  });
-  const { config, written } = yield* mergeConfigLayers(layers);
-  const defaults = yield* defaultConfig;
-  const project = withoutUserOnly(layers.project);
-  const layerOf = (segments) => {
-    const fromProject = valueAt(project, segments);
-    if (fromProject !== undefined && sameValue(fromProject, valueAt(written, segments)))
-      return "project";
-    return valueAt(layers.user, segments) === undefined ? "default" : "user";
-  };
-  const rows = SETTINGS.map((key) => {
-    const overrides = Object.fromEntries(INTEGRATIONS.flatMap((name) => {
-      const value = valueAt(written, [name, ...key.segments]);
-      return key.overrides === undefined && sharedPaths.has(`${name}.${key.path}`) && value !== undefined ? [[name, value]] : [];
-    }));
-    const own = integration === undefined ? undefined : overrides[integration];
-    return {
-      key,
-      value: own === undefined ? valueAt(config, key.segments) : own,
-      default: valueAt(defaults, key.segments),
-      source: own === undefined ? { layer: layerOf(key.segments) } : {
-        layer: layerOf([integration, ...key.segments]),
-        via: `${integration}.${key.path}`
-      },
-      overrides
-    };
-  });
-  return {
-    rows,
-    userPath: layers.userPath,
-    projectPath: layers.projectPath,
-    integration
-  };
-}), BOOLEANS, bad = (key, text, expected) => new Usage({
-  message: `${JSON.stringify(text)} is not a valid value for ${key.path}`,
-  hint: `${key.path} takes ${expected}. Run \`holyagent settings help\` for every setting.`
-}), parseSettingValue = (key, text) => {
-  const { type } = key;
-  switch (type.kind) {
-    case "boolean": {
-      const value = BOOLEANS[text.trim().toLowerCase()];
-      return value === undefined ? fail5(bad(key, text, "true, false, on or off")) : succeed6(value);
-    }
-    case "number": {
-      const value = text.trim() === "" ? Number.NaN : Number(text);
-      const within = Number.isFinite(value) && (!type.integer || Number.isInteger(value)) && (type.min === undefined || value >= type.min) && (type.max === undefined || value <= type.max);
-      return within ? succeed6(value) : fail5(bad(key, text, `${type.integer ? "a whole number" : "a number"}${type.min === undefined ? "" : ` from ${type.min} to ${type.max}`}`));
-    }
-    case "enum":
-      return type.values.includes(text) ? succeed6(text) : fail5(bad(key, text, `one of ${type.values.join(", ")}`));
-    case "string":
-      return succeed6(text);
-    case "list": {
-      const trimmed = text.trim();
-      const items = trimmed.startsWith("[") ? try_2({
-        try: () => JSON.parse(trimmed),
-        catch: () => bad(key, text, "a comma-separated list or a JSON array of text")
-      }) : succeed6(trimmed === "" ? [] : trimmed.split(",").map((item) => item.trim()));
-      return items.pipe(filterOrFail2((list) => Array.isArray(list) && list.every((item) => typeof item === "string" && (type.values === undefined || type.values.includes(item))), () => bad(key, text, type.values === undefined ? "a comma-separated list or a JSON array of text" : `a comma-separated list of ${type.values.join(", ")}`)));
-    }
-    case "json":
-      return try_2({
-        try: () => JSON.parse(text),
-        catch: () => bad(key, text, "JSON")
-      });
-  }
-}, near = (word) => {
-  const last = word.split(".").at(-1) ?? word;
-  return SETTINGS.filter(({ path }) => path.startsWith(`${word.split(".")[0]}.`) || path.endsWith(`.${last}`)).slice(0, 5).map(({ path }) => path);
-}, requireSetting = (path) => {
-  const key = settingNamed(path);
-  if (key !== undefined)
-    return succeed6(key);
-  const children = settingsUnder(path);
-  return fail5(children.length > 0 ? new Usage({
-    message: `${path} is a group of settings, not one setting`,
-    hint: `Run \`holyagent settings list ${path}\` to see its keys, such as ${children[0]?.path}.`
-  }) : new Usage({
-    message: `Unknown setting ${path}`,
-    hint: (() => {
-      const similar = near(path);
-      return similar.length > 0 ? `Did you mean ${similar.join(", ")}? Run \`holyagent settings list\` for every setting.` : "Run `holyagent settings list` for every setting.";
-    })()
-  }));
-}, refuseIgnored = (key, scope, value, user, userPath) => {
-  if (scope === "user")
-    return void_3;
-  if (key.userOnly)
-    return fail5(new SettingRefused({
-      message: `${key.path} is read from the user's config alone, so a value in the project file would be ignored`,
-      hint: "Leave out --project to change it in your own config file."
-    }));
-  const locked = lockedOffValue(key.segments);
-  if (locked !== undefined && userLocksOff(user, key.segments) && !equals(value, locked.off))
-    return fail5(new SettingRefused({
-      message: `${key.path} is switched off for good in ${userPath}, so the project file cannot turn it on`,
-      hint: "Change it in your own config file (leave out --project), or set the off value here."
-    }));
-  return void_3;
-}, setIn = (node, segments, leaf) => {
-  const [head, ...rest] = segments;
-  if (head === undefined)
-    return node;
-  const child = node[head];
-  return {
-    ...node,
-    [head]: rest.length === 0 ? leaf : setIn(isJsonObject2(child) ? child : {}, rest, leaf)
-  };
-}, removeIn = (node, segments) => {
-  const [head, ...rest] = segments;
-  if (head === undefined || !Object.hasOwn(node, head))
-    return node;
-  const child = node[head];
-  if (rest.length > 0) {
-    if (!isJsonObject2(child))
-      return node;
-    const next = removeIn(child, rest);
-    if (next === child)
-      return node;
-    if (Object.keys(next).length > 0)
-      return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, name === head ? next : value]));
-  }
-  return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head));
-}, WRITE_ATTEMPTS = 3, fileOf = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join44(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
-  const { root } = sources;
-  if (scope === "project" && root === undefined)
-    return yield* new Usage({
-      message: "There is no project to write to",
-      hint: "Run the command inside the project, or leave out --project."
-    });
-  const layers = yield* readConfigLayers({
-    projectDirectories: projectDirectories(sources),
-    env: sources.env
-  });
-  yield* refuseIgnored(key, scope, value, layers.user, layers.userPath);
-  const file = fileOf(layers, root ?? "", scope);
-  if (root !== undefined)
-    yield* refuseLinks(root, scope, file, "write");
-  for (let attempt = 1;attempt <= WRITE_ATTEMPTS; attempt += 1) {
-    const { value: before, text } = yield* readJsonObjectSnapshot(file);
-    const after = change(before);
-    if (sameValue(before, after))
-      return { key, scope, file, value, changed: false };
-    const decoded = yield* decodeConfigFile(file, after).pipe(mapError2((error) => new Usage({
-      message: `${key.path} cannot take that value: ${error.reason}`,
-      hint: `Nothing was written. Run \`holyagent settings help\` for the values each setting takes.`
-    })));
-    yield* mergeConfigLayers(scope === "user" ? { ...layers, user: decoded } : { ...layers, project: decoded, projectPath: file });
-    if (yield* writeJsonObjectIfUnchanged(file, after, text))
-      return { key, scope, file, value, changed: true };
-  }
-  return yield* new Usage({
-    message: `${file} kept changing while the setting was written`,
-    hint: "Nothing was written. Run the command again."
-  });
-}), setSetting = (sources, scope, key, value) => apply(sources, scope, key, (raw) => setIn(raw, key.segments, value), value), unsetSetting = (sources, scope, key) => apply(sources, scope, key, (raw) => removeIn(raw, key.segments), undefined);
-var init_settings3 = __esm(() => {
-  init_dist();
-  init_usage();
-  init_json_file();
-  init_scope();
-  init_layout();
-  init_capabilities();
-  init_errors2();
-  init_load();
-  init_schema();
-  INTEGRATIONS = ["claude", "pi", "codex"];
-  SETTING_GROUPS = [
-    { name: "general", title: "General settings shared by every integration" },
-    { name: "telemetry", title: "Telemetry, shared by every integration" },
-    { name: "claude", title: "Claude Code: overrides of shared settings" },
-    {
-      name: "pi",
-      title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings"
-    },
-    { name: "codex", title: "Codex: overrides of shared settings" },
-    { name: "vcs", title: "Version control: commit and state settings" },
-    { name: "routing", title: "Routing evidence and the declared model candidates" }
-  ];
-  HIDDEN = new Set(["vcs.api"]);
-  OPAQUE = new Set(["routing.evidence"]);
-  DESCRIPTIONS = [
-    [
-      "telemetry.enable",
-      "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository"
-    ],
-    [
-      "telemetry.autosync",
-      "Sync the recorded runs with the telemetry remote in the background; off until you opt in"
-    ],
-    [
-      "telemetry.machineName",
-      "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)"
-    ],
-    [
-      "*.telemetry.enable",
-      "This integration's own value of telemetry.enable; unset inherits the shared one"
-    ],
-    [
-      "*.telemetry.autosync",
-      "This integration's own value of telemetry.autosync; unset inherits the shared one"
-    ],
-    ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
-    ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
-    ["vcs.stateBranch", "The state branch's name, used in branch mode"],
-    ["pi.enable", "Whether the Pi integration is on"],
-    ["pi.provider", "The default Pi model provider"],
-    ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
-    ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
-    ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
-    ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
-    ["pi.routes.*.thinking", "The reasoning level of this route; unset uses the provider's table"],
-    ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit or off"],
-    ["pi.codemode.mode", "Whether codemode sits beside other tools (on) or replaces them (only)"],
-    ["pi.codemode.maxWorkers", "The most codemode workers that run at once"],
-    [
-      "pi.t3.scope",
-      "Where setup writes T3 Code settings: for every project or as overrides of this one"
-    ],
-    ["pi.t3.worktrees", "Whether T3 Code starts new threads in worktrees"],
-    ["pi.t3.deviceAccess", "Whether setup prepares devices for T3 Code threads"],
-    ["pi.autoReview.policy", "Policy text that replaces the Codex auto-review's default policy"],
-    ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"],
-    ["routing.version", "The version of the routing settings format"],
-    ["routing.evidence", "The routing evidence dataset: benchmark and price observations (JSON)"],
-    ["routing.candidates", "The declared model candidates for routing (JSON list)"],
-    [
-      "routing.benchmarks",
-      "The benchmark and capabilities each role and harness is judged by (JSON list)"
-    ],
-    ["routing.maxAgeDays", "The days after which routing evidence counts as stale"]
-  ];
-  derived = walk(ConfigFile.ast, []);
-  sharedPaths = new Set(derived.map(({ path }) => path));
-  SETTINGS = derived.map((key) => {
-    const [first, ...rest] = key.segments;
-    const shared = rest.join(".");
-    return {
-      ...key,
-      description: describe4(key.segments),
-      ...integrationOf(first) !== undefined && sharedPaths.has(shared) ? { overrides: shared } : {}
-    };
-  });
-  COLLAPSED_PREFIXES = ["pi.routes"];
-  BOOLEANS = {
-    true: true,
-    on: true,
-    yes: true,
-    false: false,
-    off: false,
-    no: false
-  };
 });
 
 var init_credential2 = __esm(() => {
@@ -15331,6 +15344,65 @@ init_dist();
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 
 init_dist();
+var Position = Int.check(isGreaterThanOrEqualTo2(1));
+var ItemRef = Union2([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+});
+var size = (count) => count === 1 ? "1 item" : `${count} items`;
+var applyListEdit = (what, current, edit, keyOf) => gen2(function* () {
+  const refuse = (message) => new InvalidDraft({ message: `${what}: ${message}` });
+  const place = (at) => at <= current.length ? succeed6(at - 1) : fail5(refuse(current.length === 0 ? `position ${at} is outside the list, which is empty` : `position ${at} is outside the list, which has ${size(current.length)}`));
+  const removed = [];
+  for (const ref of edit.remove ?? []) {
+    if (typeof ref === "number") {
+      removed.push(yield* place(ref));
+      continue;
+    }
+    const matches = current.flatMap((item, index) => keyOf(item) === ref ? [index] : []);
+    if (matches.length === 0)
+      return yield* refuse(`no item reads "${ref}"`);
+    if (matches.length > 1)
+      return yield* refuse(`"${ref}" matches ${matches.length} items (positions ${matches.map((index) => index + 1).join(", ")}); remove them by position`);
+    removed.push(matches[0] ?? 0);
+  }
+  const replaced = new Map;
+  for (const { at, with: next } of edit.replace ?? []) {
+    const index = yield* place(at);
+    if (replaced.has(index))
+      return yield* refuse(`item ${at} is replaced more than once`);
+    replaced.set(index, { item: next });
+  }
+  const repeated = removed.find((index, order) => removed.indexOf(index) !== order);
+  if (repeated !== undefined)
+    return yield* refuse(`item ${repeated + 1} is removed more than once`);
+  const both = removed.find((index) => replaced.has(index));
+  if (both !== undefined)
+    return yield* refuse(`item ${both + 1} is both replaced and removed in one edit`);
+  const result = [
+    ...current.flatMap((item, index) => {
+      if (removed.includes(index))
+        return [];
+      const swap = replaced.get(index);
+      return [swap === undefined ? item : swap.item];
+    }),
+    ...edit.add ?? []
+  ];
+  if (JSON.stringify(result) === JSON.stringify(current))
+    return yield* refuse("the edit changes nothing");
+  return result;
+});
+var refuseImmutable = (given, reasons) => {
+  const touched = Object.keys(reasons).filter((key) => given[key] !== undefined);
+  return touched.length === 0 ? void_3 : fail5(new InvalidDraft({
+    message: touched.map((key) => `${key} cannot be edited: ${reasons[key]}`).join("; ")
+  }));
+};
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+
+init_dist();
 import { sep } from "path";
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
 var pathProblem = (path) => {
@@ -15631,6 +15703,42 @@ var relatedIds = (assignment) => [
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
 ];
 var Creation = Struct({ id: AssignmentId, now: Timestamp });
+var requireCoherent = (project, intentId, heldGoal, shape) => gen2(function* () {
+  if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
+    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+  for (const path of shape.ownershipPaths) {
+    const reason = ownershipProblem(path);
+    if (reason !== undefined)
+      return yield* new InvalidPath({ path, reason });
+  }
+  for (const resource of shape.operationalResources ?? []) {
+    if (!isAbsolute(resource.target))
+      return yield* new InvalidPath({
+        path: resource.target,
+        reason: "operational target must be absolute"
+      });
+  }
+  for (const [what, labels] of [
+    ["criterion", shape.criteria.map((criterion) => criterion.text)],
+    ["evidence label", shape.evidence]
+  ]) {
+    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
+    if (repeated !== undefined)
+      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
+  }
+  const served = shape.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const missing = served.filter((id) => !heldGoal.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+  const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
+  const unknown = relatedIds(shape).find((id) => !siblings.has(id));
+  if (unknown !== undefined)
+    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+});
+var goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
 var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
   const draft = yield* decodeInput(AssignmentDraft, rawDraft);
   const creation = yield* decodeInput(Creation, rawCreation);
@@ -15639,40 +15747,8 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
   const intent = yield* findIntent(project, draft.intentId);
   yield* requireOpen(intent);
   yield* requireLive(intent, draft.intentRevision);
-  if (isWriter(draft.roleTask) && draft.ownershipPaths.length === 0 && !draft.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: draft.roleTask });
-  for (const path of draft.ownershipPaths) {
-    const reason = ownershipProblem(path);
-    if (reason !== undefined)
-      return yield* new InvalidPath({ path, reason });
-  }
-  for (const resource of draft.operationalResources ?? []) {
-    if (!isAbsolute(resource.target))
-      return yield* new InvalidPath({
-        path: resource.target,
-        reason: "operational target must be absolute"
-      });
-  }
-  for (const [what, labels] of [
-    ["criterion", draft.criteria.map((criterion) => criterion.text)],
-    ["evidence label", draft.evidence]
-  ]) {
-    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
-    if (repeated !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
-  }
+  yield* requireCoherent(project, intent.id, goalIds(intent), draft);
   const served = draft.serves ?? [];
-  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
-  if (repeatedServed !== undefined)
-    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
-  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
-  const missing = served.filter((id) => !held.includes(id));
-  if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
-  const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
-  const unknown = relatedIds(draft).find((id) => !siblings.has(id));
-  if (unknown !== undefined)
-    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
   const assignment = {
     id: creation.id,
     intentId: draft.intentId,
@@ -15695,6 +15771,139 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     createdAt: creation.now
   };
   return { assignment, assignments: [assignment] };
+});
+var IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  createdAt: "the creation time is a record of history"
+};
+var AssignmentEdit = Struct({
+  objective: optionalKey2(Text),
+  scope: optionalKey2(listEdit(Text)),
+  constraints: optionalKey2(listEdit(Text)),
+  criteria: optionalKey2(listEdit(Criterion)),
+  evidence: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(Text)),
+  operationalResources: optionalKey2(listEdit(OperationalResource)),
+  dependencies: optionalKey2(listEdit(AssignmentId)),
+  independentFrom: optionalKey2(listEdit(AssignmentId)),
+  serves: optionalKey2(listEdit(CriterionId)),
+  followUpOf: optionalKey2(NullOr(AssignmentId)),
+  screen: optionalKey2(Boolean3),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+});
+var dependsOn = (project, from, target) => {
+  const seen = new Set;
+  const pending = [...from.dependencies];
+  for (let id = pending.pop();id !== undefined; id = pending.pop()) {
+    if (id === target)
+      return true;
+    if (seen.has(id))
+      continue;
+    seen.add(id);
+    pending.push(...project.assignments.find((row) => row.id === id)?.dependencies ?? []);
+  }
+  return false;
+};
+var frozen = (assignment, why) => new InvalidTransition({
+  id: assignment.id,
+  state: `${assignment.state} (${why})`,
+  action: "edit"
+});
+var editAssignment = (project, assignmentId, rawInput) => gen2(function* () {
+  const input = yield* decodeInput(AssignmentEdit, rawInput);
+  yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const editable = [
+    input.objective,
+    input.scope,
+    input.constraints,
+    input.criteria,
+    input.evidence,
+    input.ownershipPaths,
+    input.operationalResources,
+    input.dependencies,
+    input.independentFrom,
+    input.serves,
+    input.followUpOf,
+    input.screen
+  ];
+  if (editable.every((field) => field === undefined))
+    return yield* new InvalidDraft({
+      message: "Nothing to edit: give at least one field to change"
+    });
+  const current = yield* findAssignment(project, assignmentId);
+  if (current.state === "Running")
+    return yield* frozen(current, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf");
+  if (current.state !== "Ready")
+    return yield* frozen(current, "it records what was dispatched and what came back; plan a follow-up with followUpOf instead");
+  const intent = yield* findIntent(project, current.intentId);
+  yield* requireOpen(intent);
+  if (intent.revision !== current.intentRevision)
+    return yield* new InvalidTransition({
+      id: current.id,
+      state: `stale (planned against revision ${current.intentRevision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)`,
+      action: "edit"
+    });
+  const same = (item) => item;
+  const scope = input.scope === undefined ? current.scope : yield* applyListEdit("scope", current.scope, input.scope, same);
+  const constraints = input.constraints === undefined ? current.constraints : yield* applyListEdit("constraints", current.constraints, input.constraints, same);
+  const criteria = input.criteria === undefined ? current.criteria : yield* applyListEdit("criteria", current.criteria, input.criteria, (criterion) => criterion.text);
+  const [firstCriterion, ...otherCriteria] = criteria;
+  if (firstCriterion === undefined)
+    return yield* new InvalidDraft({
+      message: "criteria: an Assignment needs at least one criterion"
+    });
+  const evidence = input.evidence === undefined ? current.evidence : yield* applyListEdit("evidence", current.evidence, input.evidence, same);
+  const ownershipPaths = input.ownershipPaths === undefined ? current.ownershipPaths : yield* applyListEdit("ownershipPaths", current.ownershipPaths, input.ownershipPaths, same);
+  const resources = input.operationalResources === undefined ? current.operationalResources ?? [] : yield* applyListEdit("operationalResources", current.operationalResources ?? [], input.operationalResources, ({ target }) => target);
+  const dependencies = input.dependencies === undefined ? current.dependencies : yield* applyListEdit("dependencies", current.dependencies, input.dependencies, same);
+  const independentFrom = input.independentFrom === undefined ? current.independentFrom : yield* applyListEdit("independentFrom", current.independentFrom, input.independentFrom, same);
+  const served = input.serves === undefined ? current.serves ?? [] : yield* applyListEdit("serves", current.serves ?? [], input.serves, same);
+  const followUpOf = input.followUpOf === undefined ? current.followUpOf : input.followUpOf === null ? undefined : input.followUpOf;
+  const screen = input.screen === undefined ? current.screen === true : input.screen;
+  const {
+    operationalResources: _resources,
+    serves: _served,
+    followUpOf: _followUpOf,
+    screen: _screen,
+    ...kept
+  } = current;
+  const edited = {
+    ...kept,
+    objective: input.objective ?? current.objective,
+    scope,
+    constraints,
+    criteria: [firstCriterion, ...otherCriteria],
+    evidence,
+    ownershipPaths,
+    ...resources.length === 0 ? {} : { operationalResources: resources },
+    dependencies,
+    independentFrom,
+    ...followUpOf === undefined ? {} : { followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
+    ...screen ? { screen: true } : {}
+  };
+  yield* requireCoherent(project, intent.id, goalIds(intent), edited);
+  if (relatedIds(edited).includes(edited.id))
+    return yield* new InvalidDraft({
+      message: `${edited.id} cannot name itself as a dependency, an independentFrom or a followUpOf`
+    });
+  const circular = edited.dependencies.find((id) => {
+    const other = project.assignments.find((row) => row.id === id);
+    return other !== undefined && dependsOn(project, other, edited.id);
+  });
+  if (circular !== undefined)
+    return yield* new InvalidDraft({
+      message: `dependencies: ${circular} already depends on ${edited.id}, directly or through others, so neither could start`
+    });
+  return { assignment: edited, assignments: [edited] };
 });
 var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 var settle = (assignment, outcome, result, now) => ({
@@ -16032,22 +16241,50 @@ var createIntent = (project, input) => gen2(function* () {
   };
   return { intent, intents: [intent] };
 });
+var IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline"
+};
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   requirements: optionalKey2(TextList),
+  editRequirements: optionalKey2(listEdit(Text)),
   ...GoalUpdateFields,
+  editAssumptions: optionalKey2(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
   material: Boolean3
 });
 var updateIntent = (project, intentId, input) => gen2(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
-  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
   const { goal: _goal, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    requirements: update.requirements ?? current.requirements,
+    requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
   };
@@ -21237,6 +21474,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS
@@ -21273,6 +21511,7 @@ var HINTS = {
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
@@ -22532,6 +22771,7 @@ var Draft = Struct({
 var Reference2 = Struct({ id: AssignmentId });
 var schemas = {
   create: Draft,
+  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
   dispatch: Union2([Reference2, Draft]),
   start: Reference2,
   record: Union2([
@@ -22585,6 +22825,15 @@ var create3 = (context, input) => gen2(function* () {
     const draft = yield* complete(snapshot, request);
     yield* validateResources(context, root, draft);
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
+  })).pipe(map5(({ assignment }) => assignment)));
+});
+var edit = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode4(schemas.edit, input);
+  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    const change = yield* editAssignment(snapshot.project, id, request);
+    if (request.operationalResources !== undefined)
+      yield* validateResources(context, root, change.assignment);
+    return change;
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var dispatch2 = (context, input) => gen2(function* () {
@@ -27196,8 +27445,8 @@ init_dist();
 init_load();
 
 init_route();
-var dependsOn = (a, b) => a.dependencies.includes(b.id);
-var independent = (a, b) => !dependsOn(a, b) && !dependsOn(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
+var dependsOn2 = (a, b) => a.dependencies.includes(b.id);
+var independent = (a, b) => !dependsOn2(a, b) && !dependsOn2(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
 var parallelSet = (ready, kind) => ready.filter(kind).reduce((chosen, next) => chosen.every((other) => independent(other, next)) ? [...chosen, next] : chosen, []);
 var awaited = (project, review) => isReviewer(review.roleTask) ? review.independentFrom.filter((id) => {
   const state = project.assignments.find((row) => row.id === id)?.state;
@@ -29207,9 +29456,9 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit = yield* call.input(Struct(fields));
+      const edit2 = yield* call.input(Struct(fields));
       return intentView(yield* update2(context, {
-        ...edit,
+        ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       }));
@@ -29239,6 +29488,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "assignment create": {
       const made = yield* create3(context, yield* call.input(schemas.create));
       return { id: made.id, state: made.state };
+    }
+    case "assignment edit": {
+      const { id: _id, ...fields } = schemas.edit.fields;
+      const edit2 = yield* call.input(Struct(fields));
+      return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
       const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -29438,6 +29692,7 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES = [
   "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
@@ -29477,10 +29732,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       ...GOAL_NOTES
     ],
     flags: { input: "string", material: "boolean" },
@@ -30029,12 +30286,12 @@ function codePointToString(code) {
   return String.fromCharCode((code >> 10) + 55296, (code & 1023) + 56320);
 }
 var loneSurrogate2 = /(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF])/;
-var Position = function Position(line, col) {
+var Position2 = function Position(line, col) {
   this.line = line;
   this.column = col;
 };
-Position.prototype.offset = function offset(n) {
-  return new Position(this.line, this.column + n);
+Position2.prototype.offset = function offset(n) {
+  return new Position2(this.line, this.column + n);
 };
 var SourceLocation = function SourceLocation(p, start, end) {
   this.start = start;
@@ -30047,7 +30304,7 @@ function getLineInfo(input, offset) {
   for (var line = 1, cur = 0;; ) {
     var nextBreak = nextLineBreak(input, cur, offset);
     if (nextBreak < 0) {
-      return new Position(line, offset - cur);
+      return new Position2(line, offset - cur);
     }
     ++line;
     cur = nextBreak;
@@ -33072,7 +33329,7 @@ pp$4.raise = function(pos, message) {
 pp$4.raiseRecoverable = pp$4.raise;
 pp$4.curPosition = function() {
   if (this.options.locations) {
-    return new Position(this.curLine, this.pos - this.lineStart);
+    return new Position2(this.curLine, this.pos - this.lineStart);
   }
 };
 var pp$3 = Parser.prototype;
@@ -35168,7 +35425,7 @@ Parser.acorn = {
   Parser,
   version: version2,
   defaultOptions,
-  Position,
+  Position: Position2,
   SourceLocation,
   getLineInfo,
   Node,
@@ -37184,10 +37441,25 @@ ${cleanedBelow}
 init_dist();
 init_folder();
 init_remote();
-var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
+
+init_dist();
 var settings2 = () => promise2(() => Promise.resolve().then(() => (init_settings3(), exports_settings)));
-var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker)));
+var writeTelemetrySetting = (env, integration, name, value) => gen2(function* () {
+  const core = yield* settings2();
+  const sources = { env, root: undefined };
+  const view = yield* core.settingsView(sources, integration);
+  const overridden = view.rows.find(({ key }) => key.path === `telemetry.${name}`)?.overrides[integration] !== undefined;
+  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.${name}` : `telemetry.${name}`);
+  return (yield* core.setSetting(sources, "user", key, value)).changed;
+});
+var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env, harness, "enable", true).pipe(tap2(() => marker().pipe(flatMap2(({ clearMarker }) => clearMarker(folder)))), map5((changed) => ({ changed }))) : writeTelemetrySetting(env, harness, "enable", false).pipe(map5((changed) => ({ changed })), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folder)), as2({
+  changed: true,
+  hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
+}))));
+
+var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
+var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load2(), exports_load))),
   promise2(() => Promise.resolve().then(() => (init_report(), exports_report)))
@@ -37204,15 +37476,6 @@ var topOf = (call) => gen2(function* () {
       hint: "Usage: telemetry report [--json] [--top N] [--machine <id|name>]"
     });
   return top;
-});
-var writeEnable = (call, on) => gen2(function* () {
-  const core = yield* settings2();
-  const integration = harnessOf(call.env);
-  const sources = { env: call.env, root: undefined };
-  const view = yield* core.settingsView(sources, integration);
-  const overridden = view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !== undefined;
-  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.enable` : "telemetry.enable");
-  yield* core.setSetting(sources, "user", key, on);
 });
 var outcome = (last) => {
   if (last.error !== undefined)
@@ -37314,7 +37577,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(as2(undefined), catch_2((error) => marker().pipe(flatMap2(({ writeMarker }) => writeMarker(folderOf(call))), as2(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen2((hint) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(flatMap2(({ hint }) => status2(call).pipe(map5((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
@@ -37323,7 +37586,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, true).pipe(andThen2(marker()), flatMap2(({ clearMarker }) => clearMarker(folderOf(call))), andThen2(() => status2(call)))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(andThen2(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],

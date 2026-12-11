@@ -1,0 +1,345 @@
+import { stat } from "node:fs/promises"
+import { dirname } from "node:path"
+
+import { Data, Effect } from "effect"
+
+import { StateIo } from "./errors.ts"
+import { hasCode, io } from "./files.ts"
+import { withStateLock } from "./lock.ts"
+import type { StateMode } from "./mode.ts"
+import {
+  BOOKKEEPING,
+  commitState,
+  committing,
+  type Environment,
+  fetchEnvironment,
+  fetchRemoteBranch,
+  git,
+  type Ran,
+  resolveState,
+  type StateTree,
+} from "./tree.ts"
+
+/** The state branch cannot be carried to or from its remote as it is; nothing was forced or lost. */
+export class StateSyncRefused extends Data.TaggedError("StateSyncRefused")<{
+  readonly reason: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `The state branch was not synced: ${this.reason}`
+  }
+}
+
+/** What a state sync moved, and where the state branch stands after it. */
+export interface StateSyncResult {
+  /** The state mode of the clone; only `branch` has a branch to carry. */
+  readonly mode: StateMode
+  /** The state branch, in `branch` mode. */
+  readonly branch?: string
+  /** The remote the branch was carried to and from, in `branch` mode. */
+  readonly remote?: string
+  /** The commits taken from the remote. */
+  readonly pulled: number
+  /** The commits sent to the remote. */
+  readonly pushed: number
+  /** How the remote commits came in: a fast-forward, a merge, or the first checkout of the branch. */
+  readonly how?: "fast-forward" | "merge" | "checkout"
+  /** The short id of the state branch head after the sync. */
+  readonly head?: string
+  /** One line saying what moved, or why nothing did. */
+  readonly note: string
+}
+
+/** The remote the state branch travels to and from, as the fetch that makes the state worktree does. */
+const REMOTE = "origin"
+
+/** How long the fetch and the checkout of a remote branch may take, in milliseconds. */
+const PULL_TIMEOUT_MS = 30_000
+
+/** How long the push may take, in milliseconds. */
+const PUSH_TIMEOUT_MS = 60_000
+
+/** The last lines git wrote, with the credentials of a remote address left out. */
+const said = (ran: Ran) =>
+  `${ran.stderr}\n${ran.stdout}`
+    .replace(/\/\/[^/@\s]+@/g, "//")
+    .trim()
+    .split("\n")
+    .slice(-6)
+    .join("\n")
+
+const refuse = (reason: string) => new StateSyncRefused({ reason })
+
+/** Runs git for its output and fails with StateIo when it exits with an error. */
+const gitOut = (worktree: string, env: Environment, args: ReadonlyArray<string>) =>
+  git(worktree, env, args).pipe(
+    Effect.flatMap((ran) =>
+      ran.code === 0
+        ? Effect.succeed(ran.stdout.trim())
+        : Effect.fail(
+            new StateIo({
+              path: worktree,
+              cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`,
+            }),
+          ),
+    ),
+  )
+
+/**
+ * Runs a git command that talks to the remote: it never prompts, keeps the ssh command and
+ * credential helpers the user configured, skips the repository's hooks and is stopped after
+ * `timeout` milliseconds, which is a StateIo error.
+ */
+const overNetwork = (
+  worktree: string,
+  env: Environment,
+  args: ReadonlyArray<string>,
+  timeout: number,
+) =>
+  git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(
+    Effect.flatMap((configured) =>
+      git(
+        worktree,
+        fetchEnvironment(
+          env,
+          configured.code === 0 && configured.stdout.trim() !== ""
+            ? configured.stdout.trim()
+            : undefined,
+        ),
+        ["-c", "core.askPass=", ...BOOKKEEPING, ...args],
+      ).pipe(Effect.timeoutOption(timeout)),
+    ),
+    Effect.flatMap((done) =>
+      done._tag === "Some"
+        ? Effect.succeed(done.value)
+        : Effect.fail(
+            new StateIo({
+              path: worktree,
+              cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1_000} seconds`,
+            }),
+          ),
+    ),
+  )
+
+/** The state worktree of a resolved tree when it exists and has the state branch checked out. */
+const stateWorktree = (tree: StateTree, env: Environment, branch: string) =>
+  Effect.gen(function* () {
+    const worktree = dirname(tree.directory)
+    const present = yield* io(worktree, () => stat(worktree)).pipe(
+      Effect.map((info) => info.isDirectory()),
+      Effect.catchIf(
+        (error) => hasCode(error.cause, "ENOENT"),
+        () => Effect.succeed(false),
+      ),
+    )
+    if (!present) return undefined
+    const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"])
+    return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined
+  })
+
+/** How many commits of `HEAD` the remote lacks and how many of the remote's `HEAD` lacks. */
+const divergence = (worktree: string, env: Environment, tracking: string) =>
+  gitOut(worktree, env, ["rev-list", "--left-right", "--count", `HEAD...${tracking}`]).pipe(
+    Effect.map((counts) => {
+      const [ahead = "0", behind = "0"] = counts.split(/\s+/)
+      return { ahead: Number(ahead), behind: Number(behind) }
+    }),
+  )
+
+/** What a sync of a mode without a state branch says. */
+const nothingToCarry = (mode: "work" | "local", note: string): StateSyncResult => ({
+  mode,
+  pulled: 0,
+  pushed: 0,
+  note,
+})
+
+/** The one line that says what moved. */
+const summary = (pulled: number, pushed: number, how: string | undefined) => {
+  const commits = (count: number) => `${count} commit${count === 1 ? "" : "s"}`
+  const taken = pulled > 0 ? `pulled ${commits(pulled)}${how === undefined ? "" : ` (${how})`}` : ""
+  const sent = pushed > 0 ? `pushed ${commits(pushed)}` : ""
+  return taken === "" && sent === ""
+    ? "already in sync with the remote"
+    : [taken, sent].filter((part) => part !== "").join(", ")
+}
+
+/**
+ * Carries the state branch to and from its remote: fetches it, brings the remote's commits in (a
+ * fast-forward, else a merge) and pushes what the remote lacks. The state worktree is the only
+ * place that is touched, under the state lock, and nothing is ever forced: a rejected push, a merge
+ * that conflicts, unrelated histories, a missing remote or a worktree with uncommitted records is a
+ * StateSyncRefused that names the cause, and a merge that fails is aborted so the branch stays as
+ * it was. In `work` and `local` mode no branch carries the state, so nothing moves and the result
+ * says so. A clone that has no state branch locally gets it from the remote when the remote has
+ * one. Network failures are StateIo.
+ */
+export const syncState = (cwd: string, env: Environment) =>
+  Effect.gen(function* () {
+    const found = yield* resolveState(cwd, env, "ifPresent")
+    const resolved = found.resolved
+    if (resolved === undefined)
+      return nothingToCarry(
+        "local",
+        "nothing to carry: outside a git repository the state stays in its folder",
+      )
+    if (resolved.mode !== "branch")
+      return nothingToCarry(
+        resolved.mode,
+        resolved.mode === "work"
+          ? "nothing to carry: in work mode the state is committed with the work, so push the work branch"
+          : "nothing to carry: in local mode the state is kept out of git and stays on this machine",
+      )
+    const branch = resolved.branch
+    const tracking = `refs/remotes/${REMOTE}/${branch}`
+    let tree: StateTree = found
+    let worktree = yield* stateWorktree(tree, env, branch)
+    let checkedOut = false
+    if (
+      worktree === undefined &&
+      (yield* fetchRemoteBranch(found.root, env, branch, PULL_TIMEOUT_MS))
+    ) {
+      // A fresh clone: the remote has the state branch, so the worktree is made from it.
+      tree = yield* resolveState(cwd, env, "create")
+      worktree = yield* stateWorktree(tree, env, branch)
+      checkedOut = worktree !== undefined
+    }
+    if (worktree === undefined)
+      return {
+        mode: "branch",
+        branch,
+        remote: REMOTE,
+        pulled: 0,
+        pushed: 0,
+        note: `nothing to carry: the state branch ${branch} does not exist here or on ${REMOTE} yet; the first Intent creates it`,
+      } satisfies StateSyncResult
+    const where = worktree
+    return yield* withStateLock(
+      tree.directory,
+      Effect.gen(function* () {
+        const origin = yield* git(where, env, ["config", "--get", `remote.${REMOTE}.url`])
+        if (origin.code !== 0 || origin.stdout.trim() === "")
+          return yield* refuse(
+            `this clone has no remote named ${REMOTE}, so there is nowhere to carry ${branch}`,
+          )
+        yield* commitState(
+          tree.directory,
+          env,
+          "chore(state): record pending changes before sync",
+          [],
+          resolved,
+        )
+        const dirty = yield* gitOut(where, env, ["status", "--porcelain", "--untracked-files=no"])
+        if (dirty !== "")
+          return yield* refuse(
+            `${where} has uncommitted changes outside the state records:\n${dirty}\nCommit or discard them there, then run state sync again`,
+          )
+        const fetched = yield* overNetwork(
+          where,
+          env,
+          ["fetch", "-q", "--no-tags", REMOTE, `+refs/heads/${branch}:${tracking}`],
+          PULL_TIMEOUT_MS,
+        )
+        const remoteHas = fetched.code === 0
+        if (!remoteHas) {
+          if (!/couldn't find remote ref/i.test(fetched.stderr))
+            return yield* new StateIo({
+              path: where,
+              cause: `git fetch ${REMOTE} exited ${fetched.code}: ${said(fetched)}`,
+            })
+          // The remote has no such branch (or no longer has it): its stale copy here is dropped.
+          yield* git(where, env, ["update-ref", "-d", tracking])
+        }
+        let pulled = 0
+        let how: StateSyncResult["how"]
+        if (checkedOut) {
+          pulled = Number(yield* gitOut(where, env, ["rev-list", "--count", "HEAD"]))
+          how = "checkout"
+        } else if (remoteHas) {
+          const { ahead, behind } = yield* divergence(where, env, tracking)
+          if (behind > 0 && ahead === 0) {
+            yield* gitOut(where, env, [...BOOKKEEPING, "merge", "--ff-only", "-q", tracking])
+            pulled = behind
+            how = "fast-forward"
+          } else if (behind > 0) {
+            const identity = yield* committing(where, env)
+            const merged = yield* git(where, identity, [
+              ...BOOKKEEPING,
+              "merge",
+              "--no-edit",
+              "-q",
+              "-m",
+              `chore(state): merge ${REMOTE}/${branch}`,
+              tracking,
+            ])
+            if (merged.code !== 0) {
+              const conflicted = (yield* gitOut(where, env, [
+                "diff",
+                "--name-only",
+                "--diff-filter=U",
+              ]))
+                .split("\n")
+                .filter((file) => file !== "")
+              yield* git(where, env, ["merge", "--abort"])
+              if (/unrelated histories/i.test(merged.stderr))
+                return yield* refuse(
+                  `${branch} here and on ${REMOTE} share no history, so they are not merged. Nothing was changed; compare them by hand in ${where}`,
+                )
+              if (conflicted.length > 0)
+                return yield* refuse(
+                  `${branch} here and on ${REMOTE} diverged and the merge conflicts in ${conflicted.join(", ")}. The merge was aborted and nothing was pushed or forced; merge ${REMOTE}/${branch} by hand in ${where}, then run state sync again`,
+                )
+              return yield* new StateIo({
+                path: where,
+                cause: `git merge ${tracking} exited ${merged.code}: ${said(merged)}`,
+              })
+            }
+            pulled = behind
+            how = "merge"
+          }
+        }
+        const pushed = Number(
+          yield* gitOut(
+            where,
+            env,
+            remoteHas
+              ? ["rev-list", "--count", `${tracking}..HEAD`]
+              : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`],
+          ),
+        )
+        if (pushed > 0) {
+          const pushedRef = yield* overNetwork(
+            where,
+            env,
+            ["push", "-q", REMOTE, `refs/heads/${branch}:refs/heads/${branch}`],
+            PUSH_TIMEOUT_MS,
+          )
+          if (pushedRef.code !== 0) {
+            if (
+              /rejected|failed to push some refs|protected branch|denied|declined/i.test(
+                pushedRef.stderr,
+              )
+            )
+              return yield* refuse(
+                `${REMOTE} rejected the push of ${branch}: ${said(pushedRef)}\nNothing was forced and the remote is unchanged; fix what it names or run state sync again if it moved`,
+              )
+            return yield* new StateIo({
+              path: where,
+              cause: `git push ${REMOTE} exited ${pushedRef.code}: ${said(pushedRef)}`,
+            })
+          }
+        }
+        const head = yield* gitOut(where, env, ["rev-parse", "--short", "HEAD"])
+        return {
+          mode: "branch",
+          branch,
+          remote: REMOTE,
+          pulled,
+          pushed,
+          ...(how === undefined ? {} : { how }),
+          head,
+          note: summary(pulled, pushed, how),
+        } satisfies StateSyncResult
+      }),
+    )
+  })

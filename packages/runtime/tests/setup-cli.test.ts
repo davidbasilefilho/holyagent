@@ -497,6 +497,8 @@ describe("holyagent setup and doctor as commands", () => {
     expect(changes).toEqual([
       "~ scope: user (default)",
       "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
+      // The telemetry choices stay open until one is given; see setup-telemetry.test.ts.
+      expect.stringMatching(/^~ telemetry: not chosen yet; /),
     ])
     expect(second.stdout).toEndWith("no changes\n")
   })

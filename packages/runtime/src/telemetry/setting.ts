@@ -78,6 +78,27 @@ export const telemetryAutosync = (env: Env, integration: string): Effect.Effect<
   telemetrySetting(env, integration, "autosync", false)
 
 /**
+ * Whether the user config already holds the person's choice about recording: `telemetry.enable`, or
+ * an integration's own `telemetry.enable`, is a boolean there. Setup's telemetry questions are put
+ * once, while this is false, and the answers write `telemetry.enable`, so a later setup does not
+ * ask again. A missing, unreadable or invalid file reads as undecided.
+ */
+export const telemetryDecided = (env: Env): Effect.Effect<boolean> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) =>
+      [undefined, "claude", "pi", "codex"].some(
+        (integration) =>
+          flagAt(config, [
+            ...(integration === undefined ? [] : [integration]),
+            "telemetry",
+            "enable",
+          ]) !== undefined,
+      ),
+    ),
+    Effect.orElseSucceed(() => false),
+  )
+
+/**
  * The machine name the person set in `telemetry.machineName` (user-level config, read like the
  * flags above), or undefined when it is unset, unreadable or not a plain name (see
  * {@link isMachineName}): the machine is then known by its id.

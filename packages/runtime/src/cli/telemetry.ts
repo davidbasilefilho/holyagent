@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { remoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
+import { setRecording } from "../telemetry/switch.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
@@ -11,13 +12,7 @@ import { type Call, type Command, Verbatim } from "./types.ts"
 // the bundle of a hook that only records a run never loads it.
 const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
-// The settings module carries the config schema, so only `telemetry on` and `off` load it.
-const settings = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
-
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
-
-// The marker functions are small and need no git, so they load apart from the repository.
-const marker = () => Effect.promise(() => import("../telemetry/marker.ts"))
 
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
 // command carries them.
@@ -41,26 +36,6 @@ const topOf = (call: Call) =>
         hint: "Usage: telemetry report [--json] [--top N] [--machine <id|name>]",
       })
     return top
-  })
-
-/**
- * Writes `telemetry.enable` in the user's config: the current integration's own override when the
- * file sets one (it would win over the shared value), else the shared setting. A project file is
- * not read: it never decides telemetry.
- */
-const writeEnable = (call: Call, on: boolean) =>
-  Effect.gen(function* () {
-    const core = yield* settings()
-    const integration = harnessOf(call.env)
-    const sources = { env: call.env, root: undefined }
-    const view = yield* core.settingsView(sources, integration)
-    const overridden =
-      view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !==
-      undefined
-    const key = yield* core.requireSetting(
-      overridden ? `${integration}.telemetry.enable` : "telemetry.enable",
-    )
-    yield* core.setSetting(sources, "user", key, on)
   })
 
 const outcome = (last: NonNullable<TelemetryStatus["lastSync"]>): string => {
@@ -206,19 +181,8 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     stateless: true,
     positionals: 0,
     run: (call) =>
-      writeEnable(call, false).pipe(
-        Effect.as(undefined),
-        // A config that cannot take the setting (a key this version does not know, a file that is
-        // not JSON) must not keep recording on: the marker stops it, and `telemetry on` removes it.
-        Effect.catch((error) =>
-          marker().pipe(
-            Effect.flatMap(({ writeMarker }) => writeMarker(folderOf(call))),
-            Effect.as(
-              `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
-            ),
-          ),
-        ),
-        Effect.andThen((hint) =>
+      setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(
+        Effect.flatMap(({ hint }) =>
           status(call).pipe(
             Effect.map((shown) => (hint === undefined ? shown : { ...shown, hint })),
           ),
@@ -234,11 +198,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     stateless: true,
     positionals: 0,
     run: (call) =>
-      // The marker goes only once the setting is written, so a refused write leaves recording as
-      // it was.
-      writeEnable(call, true).pipe(
-        Effect.andThen(marker()),
-        Effect.flatMap(({ clearMarker }) => clearMarker(folderOf(call))),
+      setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(
         Effect.andThen(() => status(call)),
       ),
   },

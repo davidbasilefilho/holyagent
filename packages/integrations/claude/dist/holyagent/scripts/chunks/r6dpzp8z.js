@@ -35,6 +35,11 @@ var telemetryFlags2 = (env, integration) => try_(() => JSON.parse(readFileSync(u
 })), orElseSucceed(() => ({ enable: true, autosync: false })));
 var telemetryEnabled2 = (env, integration) => telemetrySetting2(env, integration, "enable", true);
 var telemetryAutosync2 = (env, integration) => telemetrySetting2(env, integration, "autosync", false);
+var telemetryDecided2 = (env) => try_(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map3((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
+  ...integration === undefined ? [] : [integration],
+  "telemetry",
+  "enable"
+]) !== undefined)), orElseSucceed(() => false));
 var telemetryMachineName2 = (env) => try_(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map3((config) => {
   const value = objectAt(objectAt(config, "telemetry"), "machineName");
   return typeof value === "string" && isMachineName(value) ? value : undefined;
@@ -57,4 +62,4 @@ var telemetryConfigProblem2 = (env) => {
   }), catch_((cause) => succeed3(cause.code === "ENOENT" ? undefined : `${file} cannot be read (${cause.code ?? "error"}), so telemetry uses its default settings`)));
 };
 
-export { telemetrySetting2, telemetryFlags2, telemetryEnabled2, telemetryAutosync2, telemetryMachineName2, telemetryConfigProblem2 };
+export { telemetrySetting2, telemetryFlags2, telemetryEnabled2, telemetryAutosync2, telemetryDecided2, telemetryMachineName2, telemetryConfigProblem2 };

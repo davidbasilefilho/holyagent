@@ -12,6 +12,11 @@ import {
   userConfigFile
 } from "./jm82fz12.js";
 import {
+  EVENTS_FOLDER,
+  harnessOf,
+  telemetryFolder
+} from "./xj8qh9c1.js";
+import {
   TaggedError,
   forEach,
   succeed3,
@@ -29,36 +34,6 @@ import {
   ensuring
 } from "./2yc1n5w2.js";
 
-import { homedir } from "os";
-import { isAbsolute, join, resolve } from "path";
-var EVENTS_FOLDER = "events";
-var set = (value) => {
-  const trimmed = value?.trim();
-  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
-};
-var harnessOf = (env) => {
-  const host = set(env.HOLYAGENT_HOST);
-  return host === "pi" || host === "codex" ? host : "claude";
-};
-var claudeData = (env, script) => {
-  const given = set(env.CLAUDE_PLUGIN_DATA);
-  if (given !== undefined && isAbsolute(given))
-    return given;
-  const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
-  if (cached?.claude !== undefined)
-    return join(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
-  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join(set(env.HOME) ?? homedir(), ".claude");
-  return join(claude, "plugins", "data", "holyagent");
-};
-var telemetryFolder = (harness, env, script) => {
-  if (harness === "claude")
-    return join(claudeData(env, script), "telemetry");
-  const home = set(env.HOME) ?? homedir();
-  const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
-  const folder = given !== undefined ? resolve(given) : harness === "codex" ? join(home, ".codex") : join(home, ".pi", "agent");
-  return join(folder, "holyagent", "telemetry");
-};
-
 import {
   appendFileSync,
   existsSync,
@@ -71,8 +46,8 @@ import {
   rmSync,
   writeFileSync
 } from "fs";
-import { homedir as homedir2 } from "os";
-import { dirname, join as join2 } from "path";
+import { homedir } from "os";
+import { dirname, join } from "path";
 
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
@@ -129,14 +104,14 @@ var MachineFile = Struct({
 var decodeFile = decodeUnknownOption(fromJsonString(MachineFile), {
   onExcessProperty: "error"
 });
-var sharedMachineFile2 = (env) => firstNonEmpty2(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join2(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE2);
+var sharedMachineFile2 = (env) => firstNonEmpty2(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE2);
 var readIdFile = (file) => try_(() => readFileSync(file, "utf8")).pipe(map3((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed(() => {
   return;
 }));
-var readMachineId2 = (folder, shared) => (shared === undefined ? succeed3(undefined) : readIdFile(shared)).pipe(flatMap((common) => common === undefined ? readIdFile(join2(folder, MACHINE_FILE2)) : succeed3(common)));
+var readMachineId2 = (folder, shared) => (shared === undefined ? succeed3(undefined) : readIdFile(shared)).pipe(flatMap((common) => common === undefined ? readIdFile(join(folder, MACHINE_FILE2)) : succeed3(common)));
 var newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 var place = (file, id, replace) => {
   const temporary = `${file}.${process.pid}.${newId()}`;
@@ -160,15 +135,15 @@ var place = (file, id, replace) => {
   }).pipe(andThen(put), map3(() => id), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)), catch_((failure) => readIdFile(file).pipe(flatMap((known) => known === undefined ? fail3(failure) : succeed3(known)))));
 };
 var moveRuns = (folder, from, to) => try_(() => {
-  const source = join2(folder, EVENTS_FOLDER, from);
+  const source = join(folder, EVENTS_FOLDER, from);
   if (!existsSync(source))
     return [];
-  mkdirSync(join2(folder, EVENTS_FOLDER, to), { recursive: true });
+  mkdirSync(join(folder, EVENTS_FOLDER, to), { recursive: true });
   return readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap((names) => forEach(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen(try_(() => rmdirSync(join2(folder, EVENTS_FOLDER, from))).pipe(ignore)));
+}).pipe(flatMap((names) => forEach(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen(try_(() => rmdirSync(join(folder, EVENTS_FOLDER, from))).pipe(ignore)));
 var moveRun = (folder, from, to, name) => {
-  const file = join2(folder, EVENTS_FOLDER, from, name);
-  const into = join2(folder, EVENTS_FOLDER, to, name);
+  const file = join(folder, EVENTS_FOLDER, from, name);
+  const into = join(folder, EVENTS_FOLDER, to, name);
   if (name === MACHINE_META_FILE2)
     return try_(() => rmSync(file, { force: true }));
   if (!name.endsWith(".jsonl"))
@@ -177,7 +152,7 @@ var moveRun = (folder, from, to, name) => {
     return try_(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_;
-  const claim = join2(folder, `.joining-${process.pid}-${newId()}`);
+  const claim = join(folder, `.joining-${process.pid}-${newId()}`);
   return try_(() => renameSync(file, claim)).pipe(andThen(try_(() => {
     const text = readFileSync(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -186,7 +161,7 @@ var moveRun = (folder, from, to, name) => {
   }).pipe(tapError(() => try_(() => renameSync(claim, file)).pipe(ignore)))), andThen(try_(() => rmSync(claim, { force: true })).pipe(ignore)));
 };
 var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {
-  const local = join2(folder, MACHINE_FILE2);
+  const local = join(folder, MACHINE_FILE2);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place(local, newId(), existsSync(local)) : succeed3(own);
   if (shared === undefined)
@@ -207,20 +182,20 @@ var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {
   return stands;
 });
 var claudeMachineId2 = (env) => harnessOf(env) === "claude" ? succeed3(undefined) : gen(function* () {
-  const plugins = join2(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join2(firstNonEmpty2(env["HOME"]) ?? homedir2(), ".claude"), "plugins", "data");
-  const named = try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name, "telemetry"))));
+  const plugins = join(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join(firstNonEmpty2(env["HOME"]) ?? homedir(), ".claude"), "plugins", "data");
+  const named = try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join(plugins, name, "telemetry"))));
   const folders = [telemetryFolder("claude", env, ""), ...yield* named];
   const found = [];
   for (const candidate of folders) {
-    const id = yield* readIdFile(join2(candidate, MACHINE_FILE2));
+    const id = yield* readIdFile(join(candidate, MACHINE_FILE2));
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync(join2(candidate, ".git")) || existsSync(join2(candidate, EVENTS_FOLDER))
+        used: existsSync(join(candidate, ".git")) || existsSync(join(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
 });
 var MACHINE_META_FILE2 = "meta.json";
 
-export { EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };
+export { MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };

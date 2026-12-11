@@ -120,7 +120,8 @@ const REPOSITORY_VARIABLES: ReadonlySet<string> = new Set([
 export const gitEnvironment = (env: Environment): Record<string, string> =>
   definedEnv({ ...process.env, ...env }, REPOSITORY_VARIABLES)
 
-interface Ran {
+/** How a git process ended: its exit code and the text it wrote. */
+export interface Ran {
   readonly code: number
   readonly stdout: string
   readonly stderr: string
@@ -131,7 +132,7 @@ interface Ran {
  * `input`, git reads it from its standard input, which is how a list that grows with the state
  * reaches it without a command line that can outgrow the system's limit.
  */
-const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
+export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
   spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
     cwd,
     env: gitEnvironment(env),
@@ -167,7 +168,7 @@ const gitSucceeds = (cwd: string, env: Environment, args: ReadonlyArray<string>)
  * State commits are bookkeeping: they skip the repository's hooks (which build, lint and check
  * messages for work commits) and signing, which would prompt or fail without a person.
  */
-const BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"] as const
+export const BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"] as const
 
 const NOT_A_REPOSITORY = /not a git repository|command not found/i
 
@@ -463,7 +464,7 @@ const NEUTRAL_IDENTITY = {
  * The environment for a state commit: the one given, with a neutral identity on top when git knows
  * no identity for the repository or the one it knows is an agent's, which never authors a commit.
  */
-const committing = (cwd: string, env: Environment) =>
+export const committing = (cwd: string, env: Environment) =>
   git(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(
     Effect.map((ran): Environment => {
       const ident = /^(.*) <(.*)> \d+ [+-]\d{4}$/.exec(ran.stdout.trim())

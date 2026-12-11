@@ -9,8 +9,10 @@ import { accept as acceptDomain } from "../domain/acceptance.ts"
 import {
   type Assignment,
   AssignmentDraft,
+  AssignmentEdit,
   AssignmentState,
   createAssignment,
+  editAssignment,
 } from "../domain/assignment.ts"
 import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
@@ -64,6 +66,7 @@ const Reference = Schema.Struct({ id: AssignmentId })
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
+  edit: Schema.Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
   dispatch: Schema.Union([Reference, Draft]),
   start: Reference,
   record: Schema.Union([
@@ -140,6 +143,25 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
           const draft = yield* complete(snapshot, request)
           yield* validateResources(context, root, draft)
           return yield* createAssignment(snapshot.project, draft, { id, now: at })
+        }),
+      ).pipe(Effect.map(({ assignment }) => assignment)),
+    )
+  })
+
+/**
+ * Edits a Ready Assignment field by field (see {@link editAssignment}). Operational resources the
+ * edit adds are checked against the clone's work trees as a new Assignment's are.
+ */
+export const edit = (context: Context, input: typeof schemas.edit.Encoded) =>
+  Effect.gen(function* () {
+    const { id, ...request } = yield* decode(schemas.edit, input)
+    return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) =>
+      update((snapshot) =>
+        Effect.gen(function* () {
+          const change = yield* editAssignment(snapshot.project, id, request)
+          if (request.operationalResources !== undefined)
+            yield* validateResources(context, root, change.assignment)
+          return change
         }),
       ).pipe(Effect.map(({ assignment }) => assignment)),
     )

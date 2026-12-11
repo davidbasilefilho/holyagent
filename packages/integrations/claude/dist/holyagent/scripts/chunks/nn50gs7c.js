@@ -7,19 +7,22 @@ import {
   nullDevice2,
   recordingAllowed2,
   setRemote2,
+  clearRemote2,
   remoteOf2,
   statusOf2,
   sync2
-} from "./h39k8akr.js";
-import"./sx2bjf8t.js";
-import"./2ag1evax.js";
+} from "./mgqndvtk.js";
+import"./yjaqn5s6.js";
 import"./bd27m906.js";
-import"./nb063bx8.js";
+import"./09sb4wjq.js";
+import"./r6dpzp8z.js";
+import"./hhcegtcv.js";
 import"./jm82fz12.js";
 import"./bz3gdwsy.js";
 export {
   TelemetryFailed2 as TelemetryFailed,
   branchOf2 as branchOf,
+  clearRemote2 as clearRemote,
   neutralFolder2 as neutralFolder,
   nullDevice2 as nullDevice,
   recordingAllowed2 as recordingAllowed,
