@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxidgsq5-lpxq",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-open-merge-recovery-on-fix",
+  "objective": "Repair the open-merge recovery on fix/telemetry-open-merge (PR #276) so no abort or failed commit loses a run or leaves every later sync failing.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge at 40529922. Review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxicjv9w-57fh.md; scripts x1..x5.sh and env.sh under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix B1, B2, G1, G2 and O2; also O1 and the stale settleConflicts/integrate JSDoc (O5) if cheap; O3 and O4 are optional."
+  ],
+  "constraints": [
+    "Make no version-control writes; report changed paths. Run targeted tests and mise run build; the root runs the full verify.",
+    "Never commit conflict-marker lines and never drop a run: rescue the appended lines of every run file that differs from HEAD before any abort or reset, and re-append them after."
+  ],
+  "criteria": [
+    {
+      "text": "a merge that git merge --abort cannot abort no longer leaves every later sync failing; the next sync recovers and pushes, every run kept (x1.sh head passes), and the failure shows in telemetry status",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a settle that succeeded followed by a failed commit loses no run and the sync does not report success over a loss (x2.sh head keeps the after-kill runs)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "unmerged index entries without MERGE_HEAD count as an open merge, so marker lines are not committed (x4.sh)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tests that fail on 40529922 cover B1, B2, O2, the settled-then-commit branch (G1, fails under the mut1 mutation) and the neither-committed-nor-aborted path (G2)",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "reproduction script results before and after",
+    "diff of the changed paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxibttw6-fm8n",
+  "createdAt": "2026-12-11T02:33:57.101Z"
+}
