@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "give-holyagent-cli-what-a-root-needs-to",
   "objective": "Give holyagent-cli what a root needs to keep Intents and HolyAgent state current without reading or writing the state files or running git on the state branch: add and remove single requirements, and carry the state branch to and from the remote.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-state-cli (branch feat/state-cli, based on dev 871d5fe8; bun install is done). Read packages/runtime/src/cli/intent.ts, packages/runtime/src/cli/agent-input.ts (intent update parsing), packages/core/src/api/intent.ts, packages/runtime/src/cli/state.ts, packages/core/src/state/mode.ts and docs/state.md first. Today 'intent update --requirement' replaces the whole list, so adding one requirement means reading the list back and resending it; and in branch mode the CLI commits to the holyagent/state worktree but never pushes or pulls it, so roots push it with plain git. Add (1) to intent update: a repeatable flag that appends one requirement, and one that removes a requirement by its 1-based position (or exact text), alongside the existing replace and clear, with clear usage errors when combined wrongly; (2) a state command that carries the state branch to and from its remote (fetch and fast-forward or merge, then push), reports what moved, does nothing in work or local mode beyond saying so, and never force-pushes; a rejected push or diverged history is reported with a clear line and a non-zero exit. Choose the names that fit the existing command vocabulary. The same commands serve Claude Code, Pi and Codex (one CLI)."
   ],
@@ -65,5 +65,6 @@
     "c3",
     "c4"
   ],
+  "result": "stopped: Superseded before dispatch: the maintainer widened the scope to editing every field of Intents and Assignments individually.\n",
   "createdAt": "2026-12-11T18:22:59.314Z"
 }
