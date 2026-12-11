@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-a-telemetry-sync-that-finds-a-merge",
   "objective": "Make a telemetry sync that finds a merge left open by a killed sync settle or abort it before committing, so no run file is committed with conflict-marker lines.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge from dev 16e0d3dd. Finding F1 with its reproduction (e6.sh under /tmp/claude-0/s/668644498738/scratchpad/rr/) and nits F6, F7 are in /home/user/holyagent-work/reports2/assignment-0mxianh1z-wh8t.md."
   ],
@@ -47,5 +47,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T01:48:09.970Z"
+  },
   "createdAt": "2026-12-11T01:48:05.911Z"
 }
