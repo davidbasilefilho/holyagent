@@ -1,0 +1,92 @@
+{
+  "id": "assignment-0mxjfrstn-w9uk",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "replace-claude-code-s-18-fixed",
+  "objective": "Replace Claude Code's 18 fixed specialist roles with eight tiered base agents shaped per task (reader, writer and visual capability, each in light, default and heavy tiers, no light visual), give the root natural guidance for choosing tier and effort, and remove the same-model launch guard.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-soft-specialists (branch feat/soft-specialists from dev; bun install is done). Read first: packages/core/src/domain/route.ts (route table), packages/integrations/claude/src/agents.ts and generate.ts (agent files), packages/runtime/src/instructions/requirements/specialist and claude-5.5/roles and specialist text, the root routing text in requirements/root/routing.md and claude-5.5/root/routing.md, packages/runtime/src/cli/model-guard.ts, the model-guard hook wiring (hook.ts, the plugin hooks file) and Pi's refuseSameModelLaunch, docs/routing.md and docs/hooks.md. (1) Claude Code gets eight agents named by tier and capability: light-reader, default-reader, heavy-reader, light-writer, default-writer, heavy-writer, default-visual, heavy-visual (holyagent:<name>). Tier fixes the model (light: Haiku, default: Sonnet, heavy: Opus, read from the existing model data, not hard-coded twice); the root passes effort per launch. Capability fixes the tools: reader reads, searches, runs commands and uses the web and never edits; writer edits within its ownership paths; visual is writer plus the browser and screen tools today's visual roles have. One shared specialist text per capability carries the rules every specialist keeps (report format, evidence, no version-control writes, ownership, stopping); the role and focus of each launch come from the brief. (2) The knowledge in today's role methods (debugging phases, security trust boundaries and findings, visual captures and design, code-review range, testing method, artifact and instruction-text review, refactor and mechanical method, research and lookup method) stays reachable on demand: move it into skills or references the specialist loads when its brief enters that situation, or that the root names in a brief, so nothing useful is lost and nothing loads by default. (3) The old agent names (worker-implementation, reviewer-code, explorer-lookup, ...) keep working for one version as aliases that launch the matching base agent (same capability, the tier today's route uses), so resumed Intents and workflows naming them do not break; the CLI's dispatch keeps printing a launchable agent for each existing role task, now a base agent. (4) The root guidance (requirements and every family's root routing text, Claude first) explains the tiers and effort as a guide, naturally and generically by kind of work, with no numbers: light for bounded lookups, mechanical edits and quick checks; default for ordinary implementation, debugging, review and research; heavy only for work that really needs it (hard design, subtle cross-cutting bugs, high-risk review); effort low to high within a tier by how open-ended the task is. Model the wording on what today's routing data says, without quoting benchmark figures. (5) Remove the same-model launch guard: the model-guard hook (PreToolUse on Agent and the PostModelSwitch entry), the decideLaunch code and its tests, Pi's refuseSameModelLaunch, the 'Same model because:' exception text and docs; the session-start recording of the model stays only if something else still uses it. 0.5.0 focuses on Claude Code: Pi and Codex keep working and get the alias mapping where their agent names come from the route table, but their own tiers come later."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'sim, light-specialists = soft-specialists. foi isso que quis dizer com base no tweet do theo, sem roles estritas'; 'agent:light - tier haiku / agent:default - tier sonnet / agent:heavy - tier opus'; 'pode tirar essa trava, o agent:heavy só realmente deve ser usado para tarefas que precisam dele mesmo'; 'os níveis default, light e heavy são exatamente esse tipo de guia + um guia de reasoning effort para cada um desses agentes'; 'o 0.5.0 é com foco no claude code, depois a gente faz o resto'; on the guidance: 'em vez de falar especificamente os números para o root, fala para qual tipo de coisa usar cada nível de agente e reasoning effort'; approving 3 capabilities x 3 tiers: 'the recommended option with good tasteful guidance for root'. Not everyone can pay for more than one subscription: do not present multi-subscription or multi-provider loops as defaults.",
+    "Follow AGENTS.md and the repository's requirements skill: a requirement that moves or is removed changes requirements/, every family's text and the coverage table together. Load the instruction-writing skill for every text a model reads. Keep every approval, safety and evidence rule. Nothing may make agents track usage, tokens or word limits. Recording the role an Assignment's agent had, in structured form, is a separate change that follows; do not change the Assignment domain or the assignment CLI here. Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. If a file outside the ownership paths must change, report it instead of editing it."
+  ],
+  "criteria": [
+    {
+      "text": "Claude Code ships the eight base agents (light, default and heavy reader and writer; default and heavy visual) with the tier's model and the capability's tools, the reader cannot edit, and the root passes effort per launch",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each old specialist name still launches the matching base agent for one version, and assignment dispatch prints a launchable base agent for every existing role task",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root text explains the tiers and effort as natural, generic guidance by kind of work with no benchmark numbers, says heavy is only for work that really needs it, and the per-role method knowledge stays reachable on demand through skills or references rather than loading by default",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The same-model launch guard is gone from Claude Code and Pi (hook, code, tests, exception text, docs) and nothing still refers to it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the eight agent files (model, tools, no edit tools for readers), the alias mapping, dispatch output and the guard removal, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and the requirement coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "The Assignment domain and assignment CLI are unchanged; Pi and Codex keep working with the alias mapping and get no tiers of their own yet",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "agent-list"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/domain/route.ts",
+    "packages/core/src/routing",
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi/src/specialists.ts",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/integrations/pi/src/generate.ts",
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/tests",
+    "packages/integrations/codex/src",
+    "packages/integrations/codex/tests",
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/cli/model-guard.ts",
+    "packages/runtime/src/cli/hook.ts",
+    "packages/runtime/tests",
+    "packages/runtime/src/setup/codex",
+    "scripts",
+    "docs/routing.md",
+    "docs/hooks.md",
+    "docs/components.md",
+    "docs/requirements.md",
+    "docs/decisions.md",
+    "docs/owned-skills.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c3",
+    "c6",
+    "c8"
+  ],
+  "createdAt": "2026-12-11T20:26:15.851Z"
+}
