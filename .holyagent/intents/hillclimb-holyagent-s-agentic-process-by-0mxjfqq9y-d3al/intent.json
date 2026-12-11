@@ -38,7 +38,13 @@
       }
     ],
     "issued": 4,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "Round 1 (n=1 per cell, claude -p, Opus 5.5): extra steps 0.4.5 T1 6, T2 2, T3 13 (21); 0.5.0 T1 17, T2 0, T3 16 (33). T3-050 stuck 43 min on a nested lease run deadlock (CLI, same text in both). Main causes: lease run not re-entrant; worktree created after reading files (9 failed Edits); vcs commit syntax not in root; PR and branch-convention probes. c4 not exercised.",
+      "evidence": "/home/user/holyagent-work/eval/results.tsv",
+      "revision": 1,
+      "at": "2026-12-11T22:55:34.476Z"
+    }
   },
   "createdAt": "2026-12-11T20:25:25.895Z"
 }
