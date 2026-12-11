@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "audit-holyagent-s-root-and-specialist",
   "objective": "Audit HolyAgent's root and specialist instructions for restrictions and ceremony that a capable model no longer needs, and propose the cuts and rewrites that make the agentic process more efficient and precise while adaptive and less restrictive.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd, detached at dev 2cdbc797). Sources: packages/runtime/src/instructions/requirements (behavior requirements tree), claude-5.5/root, claude-5.5/specialist, claude-5.5/roles, claude-5.5/shared and the generated Claude root agent packages/integrations/claude/dist/holyagent/agents/holyagent.md (52,410 bytes); routing in packages/core/src/routing and the dispatch text. Baseline sizes: /home/user/holyagent-work/baseline-050.txt. Load the instruction-writing skill and audit against it."
   ],
@@ -36,5 +36,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T14:52:59.726Z"
+  },
   "createdAt": "2026-12-11T14:52:59.028Z"
 }
