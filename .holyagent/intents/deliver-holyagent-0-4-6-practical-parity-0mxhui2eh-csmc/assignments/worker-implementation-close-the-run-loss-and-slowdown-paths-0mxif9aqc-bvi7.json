@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-run-loss-and-slowdown-paths",
   "objective": "Close the run-loss and slowdown paths the re-review found in the open-merge rescue on fix/telemetry-open-merge (PR #276).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch at c1cef2a5. Re-review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxiec72y-wt3g.md; scripts x6, x6b, x7, x8, x9, x10 under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix N1, N2, P1 and T1; also N3 and N6; N7 (a stale .git/index.lock from a killed git fails every later sync) only with a guard that never removes a lock a live git holds, for example only when no sync of this folder is running and the lock is older than a threshold. N4, N5, O3, O4, O5 optional."
   ],
@@ -54,5 +54,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxidgsq5-lpxq",
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T03:24:10.650Z"
+  },
   "createdAt": "2026-12-11T03:24:06.420Z"
 }
