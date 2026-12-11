@@ -1,0 +1,84 @@
+{
+  "id": "intent-0mxj3oslp-069y",
+  "slug": "deliver-holyagent-0-5-0-hillclimb-the",
+  "objective": "Deliver HolyAgent 0.5.0: hillclimb the agentic process to be more efficient and precise while adaptive and less restrictive, on top of Claude Code, Pi and Codex, and ship the 0.4.6 work inside it.",
+  "requirements": [
+    "Maintainer (2026-12-11, verbatim): '0.4.6 should become 0.5.0 and adjust those things'; 'the ongoing session should hillclimb these things, as well as trying to make the agentic process more efficient and precise while being adaptive and less restrictive'; 'agents are getting much better at writing subagent prompts / we just gotta force them to not default to using the same model as themselves, especially if we can block that'; 'disagree with the claude code compaction because it's a new better default that I don't think is being enforced by claude code enough. verify please. also if we can enforce that as a session start hook.'; 'intents and assigents aren't memory systems, they're systems for enabling cross-system resumability and collaboration of agents. it only stores things based on the task and project.'; 'the practical parity should also include codex. holyagent already wasn't a harness, but rather a system on top of already existing harnesses, it should stay this way'.",
+    "Open decisions for the maintainer: the #265 merge commit before any release to main; whether to drop the fixed specialist roles and the runtime effort routing (proposed by another session, not answered). Nothing that depends on them ships before an answer.",
+    "Standing rules carried from 0.4.6: Portuguese to the maintainer, English artifacts; merge PRs into dev when merge-ready; merging into main and publishing wait for the maintainer's yes; effort capped at xhigh; no friction or mandatory ceremony that worsens results; nothing in agent context that makes agents track usage, tokens or word limits; the maintainer's global MCP configuration is not changed."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "force them to not default to using the same model as themselves, especially if we can block that",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "verify [that Claude Code's new compaction default is enforced]; also if we can enforce that as a session start hook",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "make the agentic process more efficient and precise while being adaptive and less restrictive",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "the practical parity should also include codex",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "0.4.6 should become 0.5.0",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "A subagent launch that names no model or the root's own model is refused with the reason and a way to pass a justified exception, on every host that can enforce it, with a test that fails without it",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "The compaction default actually in effect is verified against the installed Claude Code CLI and documented, and a SessionStart check or setup step enforces or reports it, with a test",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "observation"
+      },
+      {
+        "id": "c8",
+        "text": "Always-loaded root and specialist instruction size and the count of mandatory steps fall, measured per family against the 0.4.6 baseline, with no requirement losing coverage",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c9",
+        "text": "mise run verify passes and the requirement coverage table stays complete",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "Intents and Assignments stay available for cross-session resumability and collaboration",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 10,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-11T14:48:00.206Z"
+}
