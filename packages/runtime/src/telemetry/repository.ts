@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
@@ -820,48 +821,105 @@ const mergeRecorded = (folder: string, env: Env) =>
 /**
  * Concludes the merge in progress with the commit its message already holds. Git records the merge
  * (`MERGE_HEAD`) a moment after it writes the unmerged index entries, so a merge a kill cut short
- * there has none, and its commit takes a message of its own.
+ * there has none, and its commit takes a message of its own, unless the settled index is HEAD's
+ * (the remote held a subset of this repository's lines): there is nothing to commit then, and git
+ * would refuse.
  */
 const commitMerge = (folder: string, env: Env) =>
-  mergeRecorded(folder, env).pipe(
-    Effect.flatMap((merging) =>
-      gitOk("merge", folder, env, [
-        "commit",
-        "-q",
-        "--no-verify",
-        ...(merging ? ["--no-edit"] : ["-m", "telemetry: settle an interrupted merge"]),
-      ]),
-    ),
-  )
+  Effect.gen(function* () {
+    if (yield* mergeRecorded(folder, env))
+      return yield* gitOk("merge", folder, env, ["commit", "-q", "--no-verify", "--no-edit"])
+    const unchanged = yield* git(folder, env, ["diff", "--cached", "--quiet", "HEAD"])
+    if (unchanged.code === 0) return ""
+    return yield* gitOk("merge", folder, env, [
+      "commit",
+      "-q",
+      "--no-verify",
+      "-m",
+      "telemetry: settle an interrupted merge",
+    ])
+  })
 
 /** The runs {@link rescueRuns} keeps: the lines to add to each run file once it is restored. */
 type RescuedRuns = ReadonlyArray<{ readonly path: string; readonly lines: ReadonlyArray<string> }>
 
+/** The run files named in the NUL-separated output of a git command that lists paths. */
+const runPathsIn = (listed: string): ReadonlyArray<string> =>
+  listed.split("\0").filter((path) => RUN_PATH.test(path))
+
+/**
+ * The commits the open merge brings in: `MERGE_HEAD` when git records the merge, else the tips of
+ * the remote branches this repository fetched, which a merge cut short before git recorded it was
+ * merging.
+ */
+const incomingTips = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const recorded = yield* git(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+    if (recorded.code === 0) return [recorded.stdout]
+    const fetched = yield* gitOk("merge", folder, env, [
+      "for-each-ref",
+      "--format=%(objectname)",
+      "refs/remotes/origin",
+    ])
+    return fetched.split("\n").filter((tip) => tip !== "")
+  })
+
 /**
  * The runs a command appended to run files since the merge began, which a reset or an abort would
  * drop: of every run file that differs from HEAD (a conflicted one, one the merge staged, one that
- * only gained lines), the lines that are in neither side of the merge, HEAD's and the remote's. The
- * lines of the two conflict sides git wrote into the file, and its marker lines, are not runs of
- * the appended kind. A file over the size of a run file is not read: the report leaves it out too.
- * Fails, so that nothing is reset, when a file cannot be listed or read.
+ * only gained lines), the lines that are in none of the sides of the merge, HEAD's and the remote's
+ * (the commits {@link incomingTips} names, and the stages of a conflicted file). The lines of the
+ * two conflict sides git wrote into the file, and its marker lines, are not runs of the appended
+ * kind. A file the merge brought in whole (it equals an incoming side's file) holds no appended
+ * line, so it is not read: a few git processes list the files, whatever the number the merge
+ * touched cleanly, and only the files that differ from every side are read, with git processes of
+ * their own. A file over the size of a run file is not read: the report leaves it out too. Fails,
+ * so that nothing is reset, when a file cannot be listed or read.
  */
 const rescueRuns = (folder: string, env: Env) =>
   Effect.gen(function* () {
-    const differing = yield* gitOk("merge", folder, env, [
-      "diff",
-      "--name-only",
-      "-z",
-      "HEAD",
-      "--",
-      EVENTS_FOLDER,
-    ])
-    const paths = new Set([...differing.split("\0"), ...(yield* unmergedPaths(folder, env))])
+    const tips = yield* incomingTips(folder, env)
+    const conflicted = new Set(
+      (yield* unmergedPaths(folder, env)).filter((path) => RUN_PATH.test(path)),
+    )
+    let candidates = new Set(
+      runPathsIn(
+        yield* gitOk("merge", folder, env, [
+          "diff",
+          "--name-only",
+          "-z",
+          "HEAD",
+          "--",
+          EVENTS_FOLDER,
+        ]),
+      ),
+    )
+    for (const tip of tips) {
+      const apart = new Set(
+        runPathsIn(
+          yield* gitOk("merge", folder, env, [
+            "diff",
+            "--name-only",
+            "-z",
+            tip,
+            "--",
+            EVENTS_FOLDER,
+          ]),
+        ),
+      )
+      candidates = new Set([...candidates].filter((path) => apart.has(path)))
+    }
     const rescued: Array<{ readonly path: string; readonly lines: ReadonlyArray<string> }> = []
-    for (const path of paths) {
+    for (const path of new Set([...candidates, ...conflicted])) {
       const file = join(folder, path)
-      if (!RUN_PATH.test(path) || !existsSync(file) || sizeOf(file) > MAX_FILE_BYTES) continue
+      if (!existsSync(file) || sizeOf(file) > MAX_FILE_BYTES) continue
       const known = new Set<string>()
-      for (const ref of [`HEAD:${path}`, `MERGE_HEAD:${path}`, `:2:${path}`, `:3:${path}`]) {
+      const refs = [
+        `HEAD:${path}`,
+        ...tips.map((tip) => `${tip}:${path}`),
+        ...(conflicted.has(path) ? [`:2:${path}`, `:3:${path}`] : []),
+      ]
+      for (const ref of refs) {
         // A side that cannot be read (too large) holds nothing known: more lines are kept, never fewer.
         const side = yield* blobAt(folder, env, path, ref).pipe(Effect.orElseSucceed(() => ""))
         for (const line of side.split("\n")) known.add(line)
@@ -876,12 +934,17 @@ const rescueRuns = (folder: string, env: Env) =>
     return rescued
   })
 
-/** Adds the rescued runs ({@link rescueRuns}) to the restored files, each line once. */
+/**
+ * Adds the rescued runs ({@link rescueRuns}) to the restored files, each line once, in a folder a
+ * reset removed too. Every file is tried, whatever one that fails; the failures are then reported
+ * together.
+ */
 const restoreRuns = (folder: string, rescued: RescuedRuns) =>
   Effect.forEach(rescued, ({ path, lines }) =>
     Effect.try({
       try: () => {
         const file = join(folder, path)
+        mkdirSync(dirname(file), { recursive: true })
         const text = existsSync(file) ? readFileSync(file, "utf8") : ""
         const present = new Set(text.split("\n"))
         const missing = [...new Set(lines)].filter((line) => !present.has(line))
@@ -891,7 +954,22 @@ const restoreRuns = (folder: string, rescued: RescuedRuns) =>
             `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
           )
       },
-      catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) }),
+      catch: (cause) => new TelemetryFailed({ step: "merge", detail: `${path}: ${String(cause)}` }),
+    }).pipe(
+      Effect.map(() => undefined),
+      Effect.catch((failure) => Effect.succeed(failure)),
+    ),
+  ).pipe(
+    Effect.flatMap((outcomes) => {
+      const failures = outcomes.filter((outcome) => outcome !== undefined)
+      return failures.length === 0
+        ? Effect.void
+        : Effect.fail(
+            new TelemetryFailed({
+              step: "merge",
+              detail: failures.map((failure) => failure.detail).join("; "),
+            }),
+          )
     }),
   )
 
@@ -900,8 +978,9 @@ const restoreRuns = (folder: string, rescued: RescuedRuns) =>
  * runs appended since are rescued first and added again after ({@link rescueRuns}). `merge --abort`
  * refuses when a file the merge staged cleanly has gained a run since, and when no merge is
  * recorded (a kill cut it short): then `reset --hard HEAD` does the same, after the rescue is
- * repeated for the runs that landed while git refused. Fails, with the repository as git left it
- * and no run dropped, when neither works.
+ * repeated for the runs that landed while git refused. A reset that fails may have changed files
+ * before it did, so the rescued runs are added again then too, before the sync fails with git's
+ * reason: no run is dropped, and the repository stays as git left it.
  */
 const abortMerge = (folder: string, env: Env) =>
   Effect.gen(function* () {
@@ -909,8 +988,17 @@ const abortMerge = (folder: string, env: Env) =>
     const aborted = yield* git(folder, env, ["merge", "--abort"])
     if (aborted.code === 0) return yield* restoreRuns(folder, rescued)
     const again = yield* rescueRuns(folder, env)
-    yield* gitOk("merge", folder, env, ["reset", "--hard", "HEAD"])
-    yield* restoreRuns(folder, [...rescued, ...again])
+    const reset = yield* git(folder, env, ["reset", "--hard", "HEAD"])
+    const restoring = restoreRuns(folder, [...rescued, ...again])
+    if (reset.code === 0) return yield* restoring
+    const unrestored = yield* restoring.pipe(
+      Effect.map(() => ""),
+      Effect.catch((failure) => Effect.succeed(`; ${failure.detail}`)),
+    )
+    return yield* new TelemetryFailed({
+      step: "merge",
+      detail: `${reset.stderr || `exit ${reset.code}`}${unrestored}`,
+    })
   })
 
 /**
@@ -940,20 +1028,25 @@ const UNFINISHED = "a merge an earlier sync left open could be neither committed
  * Whether the index of the open merge holds every run line the remote's side holds in a run file
  * that differs between the two sides. It does not after a kill cut an abort short: git writes the
  * index back to HEAD's, and removes `MERGE_HEAD` a moment later, so committing that state would
- * record a merge that dropped the remote's runs. Anything that cannot be checked counts as no.
+ * record a merge that dropped the remote's runs. Only the files the index does not hold as
+ * `MERGE_HEAD` does are read (a file the merge brought in whole holds its runs), so the cost does
+ * not grow with the number of files the merge touched cleanly, and the first file that lacks a run
+ * decides. Anything that cannot be checked counts as no.
  */
 const holdsTheirRuns = (folder: string, env: Env) =>
   Effect.gen(function* () {
     const differing = yield* gitOk("merge", folder, env, [
       "diff",
+      "--cached",
+      "--no-renames",
       "--name-only",
+      "--diff-filter=MDT",
       "-z",
-      "HEAD",
       "MERGE_HEAD",
       "--",
       EVENTS_FOLDER,
     ])
-    for (const path of differing.split("\0").filter((name) => RUN_PATH.test(name))) {
+    for (const path of runPathsIn(differing)) {
       const theirs = yield* blobAt(folder, env, path, `MERGE_HEAD:${path}`)
       const staged = new Set((yield* blobAt(folder, env, path, `:0:${path}`)).split("\n"))
       if (theirs.split("\n").some((line) => line.trim() !== "" && !staged.has(line))) return false
@@ -984,12 +1077,29 @@ const finishOpenMerge = (folder: string, env: Env, machine: string) =>
         : concludeMerge(folder, env, machine).pipe(Effect.asVoid)
     yield* concluding.pipe(
       Effect.mapError(
-        (error) => new TelemetryFailed({ step: "merge", detail: `${UNFINISHED}: ${error.detail}` }),
+        (error) =>
+          new TelemetryFailed({ step: "merge", detail: `${UNFINISHED}: ${clean(error.detail)}` }),
       ),
     )
     if ((yield* mergeRecorded(folder, env)) || (yield* unmergedPaths(folder, env)).length > 0)
       return yield* new TelemetryFailed({ step: "merge", detail: UNFINISHED })
   })
+
+/** How old the repository's `index.lock` must be to count as one a killed git left behind. */
+const STALE_LOCK_MS = 60 * 60 * 1000
+
+/**
+ * Removes the `index.lock` a killed git left in the repository: while it is there, every later `git
+ * add`, `commit` and `merge` fails with "File exists", and so does every sync. A git of a sync
+ * (this one's, or one that runs at the same time) holds the lock for seconds, so only a lock older
+ * than {@link STALE_LOCK_MS} is taken for a dead git's, and a lock a live git holds is never
+ * touched. Nothing happens when there is no lock or it cannot be removed.
+ */
+const clearStaleLock = (folder: string) =>
+  Effect.try(() => {
+    const lock = join(folder, ".git", "index.lock")
+    if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { force: true })
+  }).pipe(Effect.ignore)
 
 /**
  * Commits the run lines and `meta.json` files that are not committed yet, and says whether it made
@@ -1266,6 +1376,7 @@ export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
+    yield* clearStaleLock(folder)
     yield* ensureRepository(folder, env)
     // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
     const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>

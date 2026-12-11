@@ -21,6 +21,7 @@ import {
   rename,
   rm,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -1381,28 +1382,31 @@ describe("a command that records while the sync is fetching", () => {
  * A stand-in `git` for the path of a sync that appends `line` to `file` just before the first run
  * of the git command `before` (before every run when `always`), the moment a command that records a
  * run can land in the middle of a sync, which no real command can be made to hit the same way
- * twice. `@N@` in `line` is the number of the append. It then runs the real git. Gives the options
- * that put it first on the path.
+ * twice. `@N@` in `line` is the number of the append. The first `skip` runs of the command pass
+ * without one, to reach a later run of a command the sync starts more than once. It then runs the
+ * real git. Gives the options that put it first on the path.
  */
 const gitThatRecords = async (recording: {
   readonly before: string
   readonly file: string
   readonly line: string
   readonly always?: boolean
+  readonly skip?: number
 }): Promise<Options> => {
   const dir = join(root, `recording-git-${recording.before}`)
   await mkdir(dir, { recursive: true })
-  const [line, count, done] = ["line", "count", "done"].map((name) => join(dir, name)) as [
-    string,
-    string,
-    string,
-  ]
+  const [line, count, done, seen] = ["line", "count", "done", "seen"].map((name) =>
+    join(dir, name),
+  ) as [string, string, string, string]
   await writeFile(line, `${recording.line}\n`)
   await writeFile(
     join(dir, "git"),
     `#!/bin/sh
 for a; do
   if [ "$a" = "${recording.before}" ]${recording.always === true ? "" : ` && [ ! -e "${done}" ]`}; then
+    passed=$(( $(cat "${seen}" 2>/dev/null || echo 0) + 1 ))
+    echo "$passed" > "${seen}"
+    [ "$passed" -le ${recording.skip ?? 0} ] && continue
     touch "${done}"
     n=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))
     echo "$n" > "${count}"
@@ -1469,6 +1473,26 @@ for a; do
   fi
 done
 exec "${(await $`which git`.text()).trim()}" "$@"
+`,
+  )
+  await chmod(join(dir, "git"), 0o755)
+  return { env: { PATH: `${dir}:${process.env.PATH ?? ""}` } }
+}
+
+/**
+ * A stand-in `git` for the path of a sync that runs the shell `script` first, for every run of git,
+ * with the arguments in `"$@"` and the real git in `"$REAL"`; the real git runs after it, unless
+ * the script exits. Gives the options that put it first on the path.
+ */
+const gitThatRuns = async (name: string, script: string): Promise<Options> => {
+  const dir = join(root, `scripted-git-${name}`)
+  await mkdir(dir, { recursive: true })
+  await writeFile(
+    join(dir, "git"),
+    `#!/bin/sh
+REAL="${(await $`which git`.text()).trim()}"
+${script}
+exec "$REAL" "$@"
 `,
   )
   await chmod(join(dir, "git"), 0o755)
@@ -1660,6 +1684,36 @@ describe("a command that records while the sync merges", () => {
       await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
     }
 
+    /**
+     * The remote also holds many run files of other machines, in folders this machine lacks, which
+     * a merge brings in cleanly. Gives the names of the folders.
+     */
+    const crowded = async (count: number) => {
+      const crowd = join(root, "clone")
+      if (!existsSync(crowd)) await $`git clone -q -b main ${remote} ${crowd}`.quiet()
+      const folders = ["000000000001", "000000000002", "000000000003", "000000000004"]
+      for (let index = 0; index < count; index += 1) {
+        const folder = join(crowd, "events", folders[index % folders.length] ?? "")
+        await mkdir(folder, { recursive: true })
+        const day = String(1 + Math.floor(index / folders.length)).padStart(2, "0")
+        await writeFile(join(folder, `2025-01-${day}.jsonl`), `${recordAt(index % 60, "crowd")}\n`)
+      }
+      await git(crowd, "add", ".")
+      await git(crowd, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "crowd")
+      await git(crowd, "push", "-q", remote, "HEAD:refs/heads/main")
+      expect(await git(remote, "rev-parse", "main")).toBe(await git(crowd, "rev-parse", "HEAD"))
+      return folders
+    }
+
+    /** The number of git processes a sync started, from a stand-in that logs each. */
+    const spawned = async (name: string) => {
+      const log = join(root, `${name}.log`)
+      return {
+        options: await gitThatRuns(name, `echo "$*" >> "${log}"`),
+        count: async () => (await readFile(log, "utf8")).split("\n").filter(Boolean).length,
+      }
+    }
+
     test("the next sync aborts a merge it cannot settle, and the runs recorded since stay in the file", async () => {
       const desk = await machine("desk")
       const { file, theirs } = await clashing(desk)
@@ -1684,9 +1738,11 @@ describe("a command that records while the sync merges", () => {
     test("an abort keeps the run that landed in a conflicted file after the merge stopped", async () => {
       const desk = await machine("desk")
       const { file } = await clashing(desk)
-      // The first `git diff` after the merge stops lists its unmerged paths, before the abort.
+      // The sync's first `git diff` looks for an open merge (there is none); the second lists the
+      // unmerged paths of the merge that just stopped, before the abort rescues the file's runs.
       const recording = await gitThatRecords({
         before: "diff",
+        skip: 1,
         file,
         line: recordAt(30, "abort-@N@"),
       })
@@ -1826,6 +1882,197 @@ describe("a command that records while the sync merges", () => {
       expect(synced.stderr).toContain("conflicted and was aborted")
       expect(await git(desk.folder, "rev-list", "--merges", "--count", "HEAD")).toBe("0")
       expect(await git(remote, "rev-parse", "main")).toBe(theirs)
+    })
+
+    test("a merge cut short before git recorded it is aborted with the run kept, though the remote holds a file in a folder this machine lacks", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await clashing(desk)
+      const [other = ""] = await crowded(1)
+      expect((await sync(desk, await gitThatDies("--abort"))).code).not.toBe(0)
+      for (const name of ["MERGE_HEAD", "MERGE_MSG", "MERGE_MODE"])
+        await rm(join(desk.folder, ".git", name), { force: true })
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      // The reset takes the other machine's folder away with the file the merge brought in.
+      const aborted = await sync(desk)
+      expect(aborted.code).toBe(4)
+      expect(aborted.stderr).toContain("conflicted and was aborted")
+      expect(await readFile(file, "utf8")).toContain("after-kill")
+      expect(existsSync(mergeHead(desk.folder))).toBe(false)
+      // Once the remote can be merged, both the run and the other machine's file reach it.
+      await lifted(id)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(await withCommand(remote, "main", id, "after-kill")).toHaveLength(1)
+      expect(await runsOf(remote, "main", other)).toHaveLength(1)
+    })
+
+    /**
+     * A stand-in `git` that appends a run to the file the merge brought in cleanly (which makes
+     * `git merge --abort` refuse) and one to the conflicted day file, just before the abort, and
+     * then runs `after` once the real `git reset` has run.
+     */
+    const abortRefused = async (file: string, clean: string, after: string) => {
+      const done = join(root, "abort-refused")
+      return gitThatRuns(
+        "abort-refused",
+        `for a; do
+  if [ "$a" = "--abort" ] && [ ! -e "${done}" ]; then
+    touch "${done}"
+    echo '${recordAt(30, "kept-clean")}' >> "${clean}"
+    echo '${recordAt(31, "kept-day")}' >> "${file}"
+  fi
+  if [ "$a" = "reset" ]; then
+    "$REAL" "$@"
+    ${after}
+  fi
+done`,
+      )
+    }
+
+    test("a reset that fails after it changed files still gives the runs back, and the next sync pushes them", async () => {
+      const desk = await machine("desk")
+      const { id, file, clean } = await clashing(desk)
+      const failing = await abortRefused(
+        file,
+        clean,
+        `echo "error: unable to unlink old file (simulated)" >&2
+    exit 1`,
+      )
+      const refused = await sync(desk, failing)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("simulated")
+      expect(existsSync(mergeHead(desk.folder))).toBe(false)
+      expect(await readFile(clean, "utf8")).toContain("kept-clean")
+      expect(await readFile(file, "utf8")).toContain("kept-day")
+      await lifted(id)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      for (const command of ["kept-clean", "kept-day"])
+        expect(await withCommand(remote, "main", id, command)).toHaveLength(1)
+    })
+
+    test("every rescued file is restored when one of them cannot be, and the sync fails naming it", async () => {
+      const desk = await machine("desk")
+      const { file, clean } = await clashing(desk)
+      // The reset leaves a folder where the cleanly merged file was, so that file cannot be written;
+      // it is the first the restore tries.
+      const failing = await abortRefused(
+        file,
+        clean,
+        `mkdir -p "${clean}"
+    exit 0`,
+      )
+      const refused = await sync(desk, failing)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("1999-01-01.jsonl")
+      expect(await readFile(file, "utf8")).toContain("kept-day")
+    })
+
+    test("a sync whose settled merge equals this repository's files commits nothing and succeeds, when no merge was recorded", async () => {
+      const desk = await machine("desk")
+      await connect(desk, 4)
+      expect((await sync(desk)).code).toBe(0)
+      const id = await idOf(desk)
+      const [name = ""] = await runFiles(desk.folder)
+      const file = join(desk.folder, "events", name)
+      // The file is sorted and committed, and the remote holds one line of it: the settled union is
+      // the file as it is.
+      const lines = (await readFile(file, "utf8")).split("\n").filter(Boolean).toSorted()
+      expect(lines.length).toBeGreaterThan(1)
+      await writeFile(file, `${lines.join("\n")}\n`)
+      await git(desk.folder, "add", "events")
+      await git(desk.folder, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "s")
+      const clone = join(root, "clone")
+      await $`git init -q -b main ${clone}`.quiet()
+      await mkdir(join(clone, "events", id), { recursive: true })
+      await writeFile(join(clone, "events", name), `${lines[0] ?? ""}\n`)
+      await git(clone, "add", ".")
+      await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "subset")
+      await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+      expect((await sync(desk, await gitThatDies("cat-file"))).code).not.toBe(0)
+      for (const kept of ["MERGE_HEAD", "MERGE_MSG", "MERGE_MODE"])
+        await rm(join(desk.folder, ".git", kept), { force: true })
+      expect(await git(desk.folder, "diff", "--name-only", "--diff-filter=U")).not.toBe("")
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(await git(desk.folder, "diff", "--name-only", "--diff-filter=U")).toBe("")
+      const text = await readFile(file, "utf8")
+      expect(text).not.toMatch(MARKER_LINE)
+      for (const line of lines) expect(text).toContain(line)
+      const onRemote = (await runsOf(remote, "main", id)).map((record) => JSON.stringify(record))
+      for (const line of lines) expect(onRemote).toContain(JSON.stringify(JSON.parse(line)))
+    })
+
+    test("what a merge that cannot be concluded fails with is plain text of a bounded length, whatever git said", async () => {
+      const desk = await machine("desk")
+      const { file } = await clashing(desk)
+      expect((await sync(desk, await gitThatDies("--abort"))).code).not.toBe(0)
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      const noisy = await gitThatRuns(
+        "noisy",
+        `for a; do
+  if [ "$a" = "--abort" ] || [ "$a" = "reset" ]; then
+    printf 'fatal: \\033[31mred\\033[0m\\a %s\\n' "$(printf 'x%.0s' $(seq 1 600))" >&2
+    exit 128
+  fi
+done`,
+      )
+      const stuck = await sync(desk, noisy)
+      expect(stuck.code).toBe(4)
+      const kept = JSON.parse(await readFile(join(desk.folder, "push.json"), "utf8")) as {
+        error: string
+      }
+      expect(kept.error).toContain("could be neither committed nor aborted: fatal:")
+      expect(kept.error).not.toMatch(/\p{Cc}/u)
+      expect(kept.error.length).toBeLessThan(500)
+      expect(stuck.stderr.includes("\u001b")).toBe(false)
+    })
+
+    test("an abort starts a number of git processes that does not grow with the files the merge brought in cleanly", async () => {
+      const desk = await machine("desk")
+      await clashing(desk)
+      await crowded(60)
+      const log = await spawned("abort-spawns")
+      const refused = await sync(desk, log.options)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("conflicted and was aborted")
+      // Reading each of the 60 files would take several processes each.
+      expect(await log.count()).toBeLessThan(60)
+    })
+
+    test("a settled merge is committed by the next sync with a number of git processes that does not grow with the files the merge brought in cleanly", async () => {
+      const desk = await machine("desk")
+      const { id } = await claudePushedFirst(desk)
+      await crowded(60)
+      const dying = await gitThatDies("commit", mergeHead(piFolder(desk)))
+      expect((await sync(desk, { env: { ...piOf(desk), ...dying.env } })).code).not.toBe(0)
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(true)
+      const log = await spawned("commit-spawns")
+      const synced = await sync(desk, { env: { ...piOf(desk), ...log.options.env } })
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(false)
+      expect(await runsOf(remote, "main", "000000000001")).toHaveLength(15)
+      expect(await runsOf(remote, "main", id)).not.toHaveLength(0)
+      expect(await log.count()).toBeLessThan(60)
+    })
+
+    test("an index.lock a killed git left makes every sync fail until it is old enough to be taken for a dead git's, and then it is removed", async () => {
+      const desk = await machine("desk")
+      await connect(desk)
+      expect((await sync(desk)).code).toBe(0)
+      const lock = join(desk.folder, ".git", "index.lock")
+      await writeFile(lock, "")
+      // A lock just made may be a live git's: the sync leaves it and fails.
+      const refused = await sync(desk)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("index.lock")
+      expect(existsSync(lock)).toBe(true)
+      // Two hours old, no git of a sync holds it.
+      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+      await utimes(lock, old, old)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(existsSync(lock)).toBe(false)
     })
   })
 })

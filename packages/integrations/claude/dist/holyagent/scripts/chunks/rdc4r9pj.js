@@ -10,7 +10,7 @@ import {
   remoteOf2,
   statusOf2,
   sync2
-} from "./rh1dqsg1.js";
+} from "./ftz56g41.js";
 import"./9mmhds7y.js";
 import"./0hy1b1bg.js";
 import"./bd27m906.js";
