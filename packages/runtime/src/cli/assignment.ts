@@ -23,7 +23,7 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
 
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
 
 // A host without a workflow tool (Codex) launches every specialist straight through its agent tool.

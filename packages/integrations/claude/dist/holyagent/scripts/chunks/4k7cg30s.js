@@ -8,7 +8,7 @@ import {
 } from "./rmnb21s6.js";
 import {
   version
-} from "./d1r95qg4.js";
+} from "./zkea5x6j.js";
 import {
   TaggedError
 } from "./2yc1n5w2.js";

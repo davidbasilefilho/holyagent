@@ -6849,7 +6849,7 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { join as join4 } from "path";
-var version = "0.4.6";
+var version = "0.5.0";
 
 import { homedir } from "os";
 import { isAbsolute, join, resolve as resolve3 } from "path";
@@ -7771,7 +7771,9 @@ var Payload = Struct({
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),
-  session_crons: optionalKey2(Unknown2)
+  session_crons: optionalKey2(Unknown2),
+  model: optionalKey2(Unknown2),
+  to_model: optionalKey2(Unknown2)
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({

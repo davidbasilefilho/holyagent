@@ -60,6 +60,7 @@ import {
   refuseExcludedTool,
   refuseNonSpecialist,
   refuseNonSpecialistWorkflow,
+  refuseSameModelLaunch,
   requirementsOf,
   ROLE_FLAG,
   runtimeArgs,
@@ -4958,6 +4959,155 @@ describe("profile routing host gate", () => {
     expect(await api.emit("tool_call", call("Agent", "kimi-coding/gpt-6.1-sol"))).toEqual([
       expect.objectContaining({ block: true }),
     ])
+  })
+})
+
+describe("the same-model launch gate", () => {
+  const own = { provider: "openai-codex", id: "gpt-6.1-sol" }
+  const OWN = "openai-codex/gpt-6.1-sol"
+  const launch = (input: Record<string, unknown> = {}, toolName = "Agent") => ({
+    toolName,
+    input: { subagent_type: "reviewer-code", prompt: "Review the change.", ...input },
+  })
+  const reasonOf = (results: ReadonlyArray<unknown>): string => {
+    const [result] = results as [{ block?: boolean; reason?: string } | undefined]
+    expect(result?.block).toBe(true)
+    return result?.reason ?? ""
+  }
+  /** A fresh folder with no profile routing, as the profile gates' own legacy test uses. */
+  const inProject = async (
+    use: (cwd: string, env: { HOME: string }) => Promise<void>,
+    config?: string,
+  ) => {
+    const cwd = await mkdtemp(join(tmpdir(), "holyagent-same-model-"))
+    try {
+      expect(spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
+      if (config !== undefined) {
+        await mkdir(join(cwd, ".holyagent"))
+        await writeFile(join(cwd, ".holyagent", "config.json"), config)
+      }
+      await use(cwd, { HOME: cwd })
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  }
+
+  test("refuses a specialist launch with no model, which would inherit the root's", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      for (const toolName of ["Agent", "agent"]) {
+        const reason = reasonOf(await api.emit("tool_call", launch({}, toolName)))
+        expect(reason).toContain(
+          `This launch names no model, so it would run on your own model (${OWN})`,
+        )
+        expect(reason).toContain("Pass `model` as another provider/model")
+        expect(reason).toContain('add a line starting "Same model because:" followed by the reason')
+      }
+    })
+  })
+
+  test("refuses the root's own model, however it is written", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      for (const model of [OWN, `  ${OWN.toUpperCase()} `])
+        expect(reasonOf(await api.emit("tool_call", launch({ model })))).toContain(
+          `The model ${model.trim()} is your own.`,
+        )
+    })
+  })
+
+  test("lets another model through, whatever the route table says", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      for (const model of ["kimi-coding/kimi-for-coding", "openai-codex/gpt-6.2-sol", "anything"])
+        expect(await api.emit("tool_call", launch({ model }))).toEqual([undefined])
+    })
+  })
+
+  test("lets a launch through that gives the exception line", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      const prompt = "Review the change.\nSame model because: it needs the root's whole context."
+      expect(await api.emit("tool_call", launch({ prompt }))).toEqual([undefined])
+      expect(await api.emit("tool_call", launch({ prompt, model: OWN }))).toEqual([undefined])
+      // A line with no reason is no exception.
+      const bare = "Review the change.\nSame model because:"
+      expect(reasonOf(await api.emit("tool_call", launch({ prompt: bare })))).toContain(
+        "Same model because:",
+      )
+    })
+  })
+
+  test("with the root's model unknown, refuses only the launch that names no model", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env })
+      expect(reasonOf(await api.emit("tool_call", launch()))).toContain(
+        "This launch names no model, so it would run on your own model.",
+      )
+      expect(await api.emit("tool_call", launch({ model: OWN }))).toEqual([undefined])
+    })
+  })
+
+  test("leaves a resumed agent and a type outside the specialists to their own gates", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      expect(await api.emit("tool_call", launch({ resume: "agent-1" }))).toEqual([undefined])
+      expect(
+        reasonOf(await api.emit("tool_call", launch({ subagent_type: "general-purpose" }))),
+      ).toContain("is not a HolyAgent specialist")
+    })
+  })
+
+  test("with profile routing active the existing gates answer, as before", async () => {
+    const profiled = JSON.stringify({ ...DEFAULTS, pi: { ...DEFAULTS.pi, profile: "fast" } })
+    const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
+    const { api } = await run(healthy("/missing", { config: { stdout: `${profiled}\n` } }), {
+      model: own,
+      members: { modelRegistry: registry },
+    })
+    const blocked = reasonOf(await api.emit("tool_call", launch()))
+    expect(blocked).toContain("Profile routing requires the exact provider/model")
+    expect(blocked).not.toContain("Same model because")
+    const named = reasonOf(await api.emit("tool_call", launch({ model: OWN })))
+    expect(named).toBe("The Agent prompt does not identify a dispatched Assignment. Redispatch it.")
+    // The exception line is no way round a profile's gates.
+    const prompt = "Review it.\nSame model because: it fits."
+    expect(reasonOf(await api.emit("tool_call", launch({ prompt })))).toContain(
+      "Profile routing requires the exact provider/model",
+    )
+  })
+
+  test("with pi.enable off the launch is not checked", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing", { config: { stdout: `${DISABLED}\n` } }), {
+        cwd,
+        env,
+        model: own,
+      })
+      expect(await api.emit("tool_call", launch())).toEqual([undefined])
+      expect(await api.emit("tool_call", launch({ model: OWN }))).toEqual([undefined])
+    }, DISABLED)
+  })
+
+  test("is the pure check the handler runs", () => {
+    const input = { subagent_type: "worker-implementation", prompt: "Build it." }
+    expect(refuseSameModelLaunch({ toolName: "Agent", input }, false, own)?.block).toBe(true)
+    expect(refuseSameModelLaunch({ toolName: "Agent", input }, true, own)).toBeUndefined()
+    expect(refuseSameModelLaunch({ toolName: "bash", input }, false, own)).toBeUndefined()
+    expect(
+      refuseSameModelLaunch(
+        { toolName: "Agent", input: { ...input, model: "other/model" } },
+        false,
+        own,
+      ),
+    ).toBeUndefined()
+    expect(
+      refuseSameModelLaunch(
+        { toolName: "Agent", input: { ...input, subagent_type: "worker-implementation-screen" } },
+        false,
+        own,
+      )?.block,
+    ).toBe(true)
   })
 })
 

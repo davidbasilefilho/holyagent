@@ -362,7 +362,7 @@ describe("hooks", () => {
     ...extra,
   })
 
-  test("are exactly the session, rules, workflow, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
+  test("are exactly the session, rules, workflow, model-guard, launch, cloud-child and stop-reminder hooks, in exec form that runs bun on the bundle, with no shell", () => {
     expect(hooks).toEqual({
       SessionStart: [
         { matcher: "startup|resume|clear|compact", hooks: [command("session-start")] },
@@ -373,18 +373,33 @@ describe("hooks", () => {
           matcher: "Workflow",
           hooks: [command("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
+        { matcher: "Agent", hooks: [command("model-guard")] },
         {
           matcher:
             "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
           hooks: [command("root-rules", {}, "cloud-gate.js")],
         },
       ],
+      PostModelSwitch: [{ hooks: [command("model-guard")] }],
       PostToolUse: [
         { matcher: "Agent", hooks: [command("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [command("cloud-child")] },
       ],
       Stop: [{ hooks: [command("stop-reminder")] }],
     })
+  })
+
+  test("the model guard runs before the Agent tool and after a model switch, and adds nothing to the context at start", () => {
+    const guard = [...(hooks.PreToolUse ?? []), ...(hooks.PostModelSwitch ?? [])].filter((group) =>
+      group.hooks.some((hook) => (hook.args as Array<string>).at(-1) === "model-guard"),
+    )
+    expect(guard.map((group) => group.matcher)).toEqual(["Agent", undefined])
+    // A failure of the guard lets the launch through; it is not one of the hooks that block.
+    for (const hook of guard.flatMap((group) => group.hooks))
+      expect(hook).not.toHaveProperty("onFailure")
+    // The model is recorded by the session hook, so no second process starts at the session's start.
+    const starting = (hooks.SessionStart ?? []).flatMap((group) => group.hooks)
+    expect(starting.map((hook) => (hook.args as Array<string>).at(-1))).toEqual(["session-start"])
   })
 
   test("the launch hooks run only for the Agent tool and the cloud-session tools, and never block", () => {

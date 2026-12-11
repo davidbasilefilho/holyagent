@@ -95,6 +95,7 @@ const CLOUD_ARGS = ["setup", "claude", "--cloud", "--non-interactive", "--skip-c
 const COMPACTION = { autoCompactWindow: 400000, env: { CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "97" } }
 const BASE = {
   attribution: { commit: "", pr: "", sessionUrl: false },
+  agent: "holyagent:holyagent",
   subagentPromptCacheTtl: "1h",
   modelSettings: {
     "claude-opus-5-5": { effortLevel: "high" },

@@ -8,7 +8,7 @@ import {
   skillRouter,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./c9755yzw.js";
+} from "./4k7cg30s.js";
 import {
   Unknown,
   String2,

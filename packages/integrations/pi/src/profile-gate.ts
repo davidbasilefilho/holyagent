@@ -27,6 +27,7 @@ import {
 } from "@holyagent/core/state/quota.ts"
 import { Effect } from "effect"
 
+import { hasExceptionLine, sameModelRefusal } from "../../../runtime/src/cli/model-guard.ts"
 import { AGENT_TYPES } from "./specialists.ts"
 
 /** Matches the names Pi resolves after trimming and case folding. */
@@ -94,6 +95,40 @@ export const refuseProfileLaunch = (
       reason: `Exact model ${model} is not available with configured authentication. Check the provider, model and login; entitlement remains unverified.`,
     }
   return undefined
+}
+
+/**
+ * Refuses a specialist launch that would run on the root's own model, while profile routing is
+ * inactive: with it active, the routed model of every launch is checked by the gates above, and a
+ * route that lands on the root's model is the route's choice. The agent files carry no model, so a
+ * launch that names none inherits the root's, and one that names the root's model (`provider/id`,
+ * compared without case) runs on it too. Any other model is the root's to choose, and the route
+ * table is not enforced. A launch whose prompt holds a line starting `Same model because:` with a
+ * reason, a `resume` and a type outside the 18 specialists (the `Agent` gate refuses it) are not
+ * checked. With the root's model unknown, a launch that names a model is let through.
+ */
+export const refuseSameModelLaunch = (
+  event: { readonly toolName: string; readonly input: Readonly<Record<string, unknown>> },
+  active: boolean,
+  own: { readonly provider: string; readonly id: string } | undefined,
+): ToolCallEventResult | undefined => {
+  if (active || (event.toolName !== "Agent" && event.toolName !== "agent")) return undefined
+  const { resume, subagent_type: type, model, prompt } = event.input
+  if ((typeof resume === "string" && resume !== "") || !isManagedProfileAgent(type))
+    return undefined
+  if (hasExceptionLine(prompt)) return undefined
+  const named = typeof model === "string" ? model.trim() : ""
+  const ownName = own === undefined ? undefined : `${own.provider}/${own.id}`
+  if (named !== "" && named.toLowerCase() !== ownName?.toLowerCase()) return undefined
+  return {
+    block: true,
+    reason: sameModelRefusal(
+      named === ""
+        ? `This launch names no model, so it would run on your own${ownName === undefined ? " model" : ` model (${ownName})`}.`
+        : `The model ${named} is your own.`,
+      "Pass `model` as another provider/model: the one `assignment dispatch` printed for the Assignment, or any other model you have.",
+    ),
+  }
 }
 
 /** Reads the user's current enable flag without consulting a project's configuration. */

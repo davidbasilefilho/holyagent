@@ -42,7 +42,7 @@ import {
   githubRepository,
   optedOut,
   SYNCED_FILE
-} from "./9mmhds7y.js";
+} from "./pw7fck7m.js";
 import {
   spawn
 } from "./40xk4zkv.js";

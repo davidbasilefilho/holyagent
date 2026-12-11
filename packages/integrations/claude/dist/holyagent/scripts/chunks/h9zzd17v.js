@@ -56,7 +56,7 @@ import {
 } from "./3naf2wy7.js";
 import {
   package_default
-} from "./d1r95qg4.js";
+} from "./zkea5x6j.js";
 import {
   equals,
   getOrElse,
@@ -64,6 +64,7 @@ import {
   Service,
   TaggedError,
   succeed2,
+  all,
   tryPromise,
   succeed3,
   sync3,
@@ -1730,6 +1731,7 @@ var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
+var ROOT_AGENT = "holyagent:holyagent";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
 var ROOT_EFFORTS = {
   "claude-opus-5-5": "high",
@@ -1757,6 +1759,7 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
+  { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
@@ -1976,6 +1979,17 @@ var compactionOverride = fn("compactionOverride")(function* (file) {
     return;
   const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
+});
+var CLOUD_WINDOW_NOTE = `holyagent: no compaction window is set, so this cloud session compacts at the model's default window, not HolyAgent's ${COMPACT_WINDOW} tokens. Tell the user once: running holyagent setup in the claude.ai environment's setup script fixes it from the next new session.`;
+var namesWindow = (settings) => {
+  const models = valueAt2(settings, ["modelSettings"]);
+  return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject(models) && Object.values(models).some((entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
+};
+var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, file, others = []) {
+  if (tokens(env[COMPACT_WINDOW_VARIABLE]) !== undefined || namesWindow(yield* readJsonObject(file)))
+    return false;
+  const named = yield* all(others.map((other) => readJsonObject(other).pipe(map3(namesWindow), orElseSucceed(() => false))));
+  return !named.some(Boolean);
 });
 
 export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };

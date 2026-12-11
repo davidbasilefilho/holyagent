@@ -4680,6 +4680,7 @@ var orElseSucceed2 = orElseSucceed;
 var timeout2 = timeout;
 var timeoutOption2 = timeoutOption;
 var timeoutOrElse2 = timeoutOrElse;
+var sleep2 = sleep;
 var filter2 = filter;
 var filterOrFail2 = filterOrFail;
 var match4 = match3;
@@ -11615,12 +11616,19 @@ var settle = (assignment, outcome, result, now) => ({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var WRITER_CORES = 1;
+var RAMP_MS = 60000;
+var RAMP_CORES = 0.5;
 var writerBudget = (reading) => {
   const cores = Math.max(1, Math.floor(reading.cores));
-  const limits = [
+  const memory = Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES);
+  const limits = reading.busyCores === undefined ? [
     ["cores", Math.floor(Math.max(1, cores - reading.heavyChecks) / 2)],
-    ["memory", Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES)],
+    ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
+  ] : [
+    ["cores", cores],
+    ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
   return { writers: Math.max(1, writers), limit, reading };
@@ -11634,32 +11642,53 @@ var pinnedBudget = (value) => {
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
 };
-var describe = (budget) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading);
-var describeReading = ({
-  cores,
-  freeMemoryBytes,
-  loadAverage,
-  heavyChecks
-}) => `${cores} cores, ${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory, load ${loadAverage.toFixed(1)}, ${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`;
+var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping);
+var describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
+  `${cores} cores`,
+  `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
+  `load ${loadAverage.toFixed(1)}`,
+  ...busyCores === undefined ? [] : [`${busyCores.toFixed(1)} cores busy`],
+  ...ramping === 0 ? [] : [
+    `${ramping} ${ramping === 1 ? "writer" : "writers"} started in the last minute holding ${(ramping * RAMP_CORES).toFixed(1)} cores`
+  ],
+  `${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`
+].join(", ");
 var WAIT_FOR = {
   pinned: () => "a Running writer to close",
   cores: ({ reading }) => reading.heavyChecks > 0 ? "a heavy check to finish or a Running writer to close" : "a Running writer to close",
   memory: () => "memory to free up or a Running writer to close",
-  load: ({ reading }) => `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close`
+  load: ({ reading }) => reading.busyCores === undefined ? `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close` : "a core to free up or a Running writer to close"
 };
+var justStarted = (row, takenAt) => takenAt !== undefined && takenAt - Date.parse(row.specialist?.startedAt ?? "") < RAMP_MS;
 var budgetBlock = (project, assignment, budget) => {
   if (!isWriter(assignment.roleTask))
     return;
-  const running = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined).length;
-  if (running === 0 || running < budget.writers)
+  const writers = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined && row.specialist.direct !== true);
+  const running = writers.length;
+  if (running === 0)
+    return;
+  if (running >= budget.writers)
+    return new OverBudget({
+      id: assignment.id,
+      running,
+      writers: budget.writers,
+      limit: budget.limit,
+      detail: describe(budget),
+      waitFor: WAIT_FOR[budget.limit](budget)
+    });
+  const { reading } = budget;
+  if (budget.limit === "pinned" || reading.busyCores === undefined)
+    return;
+  const ramping = writers.filter((row) => justStarted(row, reading.takenAt)).length;
+  if (reading.cores - reading.busyCores - ramping * RAMP_CORES >= WRITER_CORES)
     return;
   return new OverBudget({
     id: assignment.id,
     running,
-    writers: budget.writers,
-    limit: budget.limit,
-    detail: describe(budget),
-    waitFor: WAIT_FOR[budget.limit](budget)
+    writers: running,
+    limit: "load",
+    detail: describe(budget, ramping),
+    waitFor: WAIT_FOR.load(budget)
   });
 };
 
@@ -12092,7 +12121,7 @@ import {
   utimes,
   writeFile as writeFile3
 } from "node:fs/promises";
-import { availableParallelism, freemem, loadavg } from "node:os";
+import { availableParallelism, cpus, freemem, loadavg } from "node:os";
 import { join as join5 } from "node:path";
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {
@@ -12121,12 +12150,47 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
 }).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
 var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
 var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join5(directory, name)))), map4((states) => states.filter((state) => state === "live").length));
-var readMachine = (directory) => liveLeases(directory).pipe(orElseSucceed2(() => 0), map4((heavyChecks) => ({
-  cores: availableParallelism(),
-  freeMemoryBytes: freemem(),
-  loadAverage: loadavg()[0] ?? 0,
-  heavyChecks
-})));
+var systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+};
+var busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+};
+var CPU_SAMPLE_MS = 250;
+var readMachine = (directory, options = {}) => gen2(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
+  if (before !== undefined)
+    yield* sleep2(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+});
 
 import { spawn as spawnChild } from "node:child_process";
 import { win32 } from "node:path";
@@ -17153,7 +17217,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join28, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.6",
+  version: "0.5.0",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
@@ -19074,6 +19138,7 @@ var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
 var COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW";
 var COMPACT_PERCENT = "97";
+var ROOT_AGENT = "holyagent:holyagent";
 var LEGACY_ROOT_MODEL = "claude-opus-5-5";
 var ROOT_EFFORTS = {
   "claude-opus-5-5": "high",
@@ -19101,6 +19166,7 @@ var userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, share
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
+  { path: ["agent"], value: ROOT_AGENT },
   ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
@@ -19320,6 +19386,17 @@ var compactionOverride = fn2("compactionOverride")(function* (file) {
     return;
   const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
+});
+var CLOUD_WINDOW_NOTE = `holyagent: no compaction window is set, so this cloud session compacts at the model's default window, not HolyAgent's ${COMPACT_WINDOW} tokens. Tell the user once: running holyagent setup in the claude.ai environment's setup script fixes it from the next new session.`;
+var namesWindow = (settings) => {
+  const models = valueAt2(settings, ["modelSettings"]);
+  return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject(models) && Object.values(models).some((entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
+};
+var compactionWindowDefaulted = fn2("compactionWindowDefaulted")(function* (env, file, others = []) {
+  if (tokens(env[COMPACT_WINDOW_VARIABLE]) !== undefined || namesWindow(yield* readJsonObject(file)))
+    return false;
+  const named = yield* all2(others.map((other) => readJsonObject(other).pipe(map4(namesWindow), orElseSucceed2(() => false))));
+  return !named.some(Boolean);
 });
 
 var T3_STORAGE_CLEANUP = {
@@ -36107,7 +36184,8 @@ var CAPABILITIES2 = {
   "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
-  "hook workflow": hook
+  "hook workflow": hook,
+  "hook model-guard": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
@@ -36217,6 +36295,19 @@ var FIRST_PASS = {
 };
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
+var EXCEPTION_LINE = "Same model because:";
+var EXCEPTION_NOTE = `If the same model is the right choice here, add a line starting "${EXCEPTION_LINE}" followed by the reason to the prompt, and launch again.`;
+var EXCEPTION = new RegExp(`^[ \\t]*${EXCEPTION_LINE}[ \\t]*\\S`, "m");
+var hasExceptionLine = (prompt) => typeof prompt === "string" && EXCEPTION.test(prompt);
+var sameModelRefusal = (subject, instead) => `${subject} ${instead} ${EXCEPTION_NOTE}`;
+var BUILT_IN_TYPES = new Set([
+  "general-purpose",
+  "explore",
+  "plan",
+  "claude",
+  "web-fetch"
+]);
+var FALLBACK_IGNORED = new Set(["explore", "plan"]);
 
 var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
 var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
@@ -36267,6 +36358,23 @@ var refuseProfileLaunch = (event, active, registry) => {
       reason: `Exact model ${model} is not available with configured authentication. Check the provider, model and login; entitlement remains unverified.`
     };
   return;
+};
+var refuseSameModelLaunch = (event, active, own) => {
+  if (active || event.toolName !== "Agent" && event.toolName !== "agent")
+    return;
+  const { resume, subagent_type: type, model, prompt } = event.input;
+  if (typeof resume === "string" && resume !== "" || !isManagedProfileAgent(type))
+    return;
+  if (hasExceptionLine(prompt))
+    return;
+  const named = typeof model === "string" ? model.trim() : "";
+  const ownName = own === undefined ? undefined : `${own.provider}/${own.id}`;
+  if (named !== "" && named.toLowerCase() !== ownName?.toLowerCase())
+    return;
+  return {
+    block: true,
+    reason: sameModelRefusal(named === "" ? `This launch names no model, so it would run on your own${ownName === undefined ? " model" : ` model (${ownName})`}.` : `The model ${named} is your own.`, "Pass `model` as another provider/model: the one `assignment dispatch` printed for the Assignment, or any other model you have.")
+  };
 };
 var currentUserDisabled = (env) => loadConfigWithSource({ projectDirectories: [], env }).pipe(map4(({ config }) => !config.pi.enable), catch_2(() => succeed6(undefined)));
 var currentProfileRouting = (cwd, env) => gen2(function* () {
@@ -37860,6 +37968,9 @@ ${note}`;
       const refusal = refuseProfileLaunch(event, active, registry);
       if (refusal !== undefined)
         return refusal;
+      const sameModel = refuseSameModelLaunch(event, active, ctx.model);
+      if (sameModel !== undefined)
+        return sameModel;
       if (active && managed) {
         const reason = yield* checkProfileLaunch(event.input, ctx.cwd, env, authenticatedPiModels(() => registry));
         if (reason !== undefined)
@@ -37933,6 +38044,7 @@ export {
   refuseNonSpecialistWorkflow,
   refusePrematureWebFallback,
   refuseProfileLaunch,
+  refuseSameModelLaunch,
   refuseUnassignedWebTool,
   registerReminder,
   requirementsOf,

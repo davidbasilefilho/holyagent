@@ -2429,6 +2429,76 @@ describe("the hooks as the host runs them", () => {
     // CLI): about 12 s alone, and more than twice that while the heavier test files share the runner.
   }, 90_000)
 
+  test("the model guard, started as the host starts it, refuses a launch on the root's model and follows a switch", async () => {
+    const entry = (await entries()).find((candidate) => candidate.name === "model-guard")
+    if (entry === undefined) throw new Error("no model-guard hook in hooks.json")
+    const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-model-markers-"))
+    const env = { CLAUDE_PLUGIN_ROOT: "/opt/plugin", TMPDIR: markers, TEMP: markers, TMP: markers }
+    const launch = (input: Record<string, unknown>) => ({
+      hook_event_name: "PreToolUse",
+      session_id: "model-1",
+      tool_name: "Agent",
+      tool_input: { prompt: "Look at the parser.", ...input },
+    })
+    const deny = (reason: string) => ({
+      stdout: preToolUse("deny", reason),
+      stderr: "",
+      code: 0,
+    })
+    try {
+      // The session hook records the model and says nothing about it.
+      const started = await hook(
+        "session-start",
+        { hook_event_name: "SessionStart", session_id: "model-1", model: "claude-opus-5-5" },
+        project,
+        env,
+      )
+      expect(started.stdout).not.toContain("claude-opus-5-5")
+      const plain = launch({ subagent_type: "general-purpose" })
+      const refused = await spawnLikeHost(entry, await freshPlugin, plain, env)
+      expect(refused.code).toBe(0)
+      expect(refused.stderr).toBe("")
+      expect(JSON.parse(refused.stdout)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: expect.stringContaining('another family ("sonnet" or "haiku")'),
+        },
+      })
+      // The same refusal comes from the full CLI.
+      const full = await hook("model-guard", plain, project, env)
+      expect(full).toEqual(
+        deny(JSON.parse(refused.stdout).hookSpecificOutput.permissionDecisionReason),
+      )
+      // Another model, a specialist's own and the exception line go through without a word.
+      for (const input of [
+        { subagent_type: "general-purpose", model: "sonnet" },
+        { subagent_type: "holyagent:worker-implementation" },
+        { subagent_type: "general-purpose", prompt: "Same model because: it needs my context." },
+      ])
+        expect(await spawnLikeHost(entry, await freshPlugin, launch(input), env)).toEqual(nothing)
+      // The switch is recorded through the same entry; the model that was fine is now the root's.
+      const sonnet = launch({ subagent_type: "general-purpose", model: "sonnet" })
+      expect(
+        await spawnLikeHost(
+          entry,
+          await freshPlugin,
+          {
+            hook_event_name: "PostModelSwitch",
+            session_id: "model-1",
+            to_model: "claude-sonnet-5-5",
+          },
+          env,
+        ),
+      ).toEqual(nothing)
+      expect((await spawnLikeHost(entry, await freshPlugin, sonnet, env)).stdout).toContain(
+        '"permissionDecision":"deny"',
+      )
+    } finally {
+      await rm(markers, { recursive: true, force: true })
+    }
+  }, 60_000)
+
   test("the PreToolUse rules hook exits before loading anything outside a cloud session, and answers from its own small entry in one", async () => {
     const entry = (await entries()).find((candidate) =>
       candidate.args.some((arg) => arg.endsWith("cloud-gate.js")),
