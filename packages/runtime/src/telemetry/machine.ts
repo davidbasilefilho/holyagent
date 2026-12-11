@@ -258,8 +258,10 @@ export const ensureMachineId = (
  * looks: it reads the folder Claude Code would use (`CLAUDE_PLUGIN_DATA`, else its default) and the
  * plugin data folders of Claude Code's config folder that are named for HolyAgent, as the host
  * names them `<plugin>-<marketplace>`; of the ids found, the one in a folder that holds a
- * repository or run files wins. Undefined for Claude Code itself, and when none is found, then the
- * caller's own id is used and a branch collision is settled by the sync (see `proposeBranch`).
+ * repository or run files wins, and when several do, the first in that order (the folder Claude
+ * Code would use, then the named ones). Undefined for Claude Code itself, and when none is found,
+ * then the caller's own id is used and a branch collision is settled by the sync (see
+ * `proposeBranch`).
  */
 export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
   harnessOf(env) === "claude"
