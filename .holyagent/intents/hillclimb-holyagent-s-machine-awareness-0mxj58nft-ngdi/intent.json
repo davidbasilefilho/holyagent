@@ -1,0 +1,52 @@
+{
+  "id": "intent-0mxj58nft-ngdi",
+  "slug": "hillclimb-holyagent-s-machine-awareness",
+  "objective": "Hillclimb HolyAgent's machine awareness (writer admission, the heavy-check lease and what parallel work costs) so parallel work finishes sooner without oversubscribing the machine.",
+  "requirements": [
+    "Maintainer (2026-12-11, verbatim): 'não quero que abra outra sessão pra isso. mas quero que faça um hillclimb pra melhorar machine-aware holyagent'. Earlier the same day: run more independent tracks in parallel; no extra hillclimb rounds or independent reviews just to spend budget. Standing: no friction or mandatory ceremony that worsens results; generalization is essential; HolyAgent stays a system on top of existing harnesses (Claude Code, Pi, Codex).",
+    "Starting observation (2026-12-11, this cloud container, 4 cores, 15 GiB): with 2 writers admitted the one-minute load sat at 14 to 17 while one heavy check held the lease, and a read-mostly Worker.operations extraction was refused a slot."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "faça um hillclimb pra melhorar machine-aware holyagent",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Wall time from dispatch to report for a fixed set of parallel Assignments on this machine falls against the recorded baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c3",
+        "text": "Gate wall time (mise run verify) of a writer while another writer works falls or holds, and load per core during it falls",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c4",
+        "text": "Admission stays adaptive and general: no new setting is required, Windows (no load average) and machines of other sizes keep a sane budget, and Claude Code, Pi and Codex behave the same",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "mise run verify passes and existing budget and lease tests keep passing or are updated to the new rule with a reason",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 5,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-11T15:31:26.249Z"
+}
