@@ -78,7 +78,11 @@
       }
     ],
     "issued": 10,
-    "assumptions": [],
+    "assumptions": [
+      "Verified 2026-12-11 on Claude Code 2.1.345: without HolyAgent's settings 'claude -p /autocompact' reports 1m (default for this model) for Opus 5.5, so Claude Code does not apply the 400K default here; HolyAgent's settings give 400k (from settings) and this session compacted at 366,825-370,260 tokens; a settings edit mid-session leaves the live window unchanged, so setup before the session is the enforcement and SessionStart can only report.",
+      "Codex: role files pin model and effort, and every Codex route but two runs on the root's own model (Sol) at a lower effort, so a same-model guard has nothing to block there; HolyAgent registers no Codex hook (trust review per hook), and untyped spawns are covered by the instruction to pass agent_type.",
+      "Claude Code deprecated a plugin's settings.json setting the session agent (warning printed every run); setup writing agent holyagent:holyagent into the user's settings removes the warning, verified with --settings."
+    ],
     "baseline": {
       "summary": "dev 2cdbc797: Claude root agent 52,410 B (97 imperative markers), specialists 8-19 KB; Codex root 51,179 B; Pi root families 49-58 KB of source; hook static context claude 8,393/8,400, gpt-6.2 on pi 3,667 over; no model-default guard; compaction: setup writes autoCompactWindow 400000 and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 in user/local scopes and SessionStart reports an override",
       "evidence": "/home/user/holyagent-work/baseline-050.txt",
