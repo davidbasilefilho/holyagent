@@ -1,0 +1,77 @@
+{
+  "id": "assignment-0mxj5iuqp-6zrr",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "rework-the-branch-reconcile-of-pr-267-so",
+  "objective": "Rework the branch reconcile of PR #267 so it never merges a pull request with a merge commit: after each squash into main, authorized automation pushes the tree-preserving reconcile merge straight to dev, and dev is merged into open PR branches as before.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-ci-auto-reconcile (branch ci/auto-reconcile, PR #267, open against dev). First merge origin/dev into it (git merge --no-edit origin/dev; resolve conflicts, rebuild generated files with mise run build). Files: .github/workflows/reconcile.yml, scripts/reconcile-branches.ts, scripts/reconcile-git.ts, scripts/reconcile-github.ts and their tests, scripts/workflows.test.ts, docs/development.md, docs/npm-publishing.md if it mentions the reconcile."
+  ],
+  "constraints": [
+    "Maintainer requirement (relayed with his Allow, 2026-12-11): 'David must never again have to toggle merge-commit settings by hand. Merge commits may stay enabled in the repo and the dev ruleset if the reconcile needs them, but every PR must still be merged by squash. So after each squash to main, the reconcile must bring dev and all open PR branches back to conflict-free on its own (for example a reconcile merge pushed by authorized automation, or rebuilding dev from main), never by merging a PR with a merge commit. Fold this into the plan, and name any repo or ruleset setting change it needs so David can approve it once.'",
+    "Design decided by the root from GitHub docs (report at /home/user/holyagent-work/reports2/bypass-1yx3.md): the writer is a GitHub App installed on this repository only, with Contents read and write (and Pull requests write only if the PR-branch comments need it). The workflow mints its installation token with actions/create-github-app-token pinned to a full commit SHA with a '# vX.Y.Z' comment (resolve the current release SHA from the action's GitHub releases; if you cannot reach the network, leave a clearly marked TODO and say so in your report), from secrets RECONCILE_APP_ID and RECONCILE_APP_PRIVATE_KEY in the existing 'reconcile' environment. The dev ruleset gets that App as its only bypass actor (actor_type Integration, bypass_mode always). The App pushes the 'git merge -s ours main' commit straight to dev after the existing merge-tree check proves dev's tree is unchanged; no reconcile PR and no merge-commit PR merge remain. GitHub docs say events made with GITHUB_TOKEN start no workflow runs and that an App token starts pull_request workflows; that a push by the App starts dev's push workflows is inference, so the workflow must not depend on it for correctness. Keep every security hardening #267 already has (tree check before push, credential only on fetch and push, capped comments, forks and holyagent/state skipped, no force push). Remove RECONCILE_TOKEN and the reconcile/** PR path.",
+    "Follow AGENTS.md: pin every external action to a full commit SHA with a version comment, give contents: write only to jobs that need it (here the App token carries the write, so the job can keep contents: read), Effect and Effect Schema where the scripts already use them, JSDoc on exports. Make no change to repository settings or rulesets yourself: list in the report, as an exact checklist, every one-time setting the maintainer must approve (App creation and its permissions, installation on this repository only, the two secrets, the ruleset bypass entry with its REST shape, and whether 'Allow merge commits' can be turned off again)."
+  ],
+  "criteria": [
+    {
+      "text": "After a squash into main the workflow pushes the tree-preserving reconcile merge of main straight to dev with the App's installation token, only after the merge-tree check shows dev's tree unchanged, and opens or merges no pull request for it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "After a squash into dev, open same-repository PR branches still get dev merged in when clean and one conflict comment otherwise, with no force push",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No code path merges a pull request with the merge method 'merge', and RECONCILE_TOKEN is gone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests that fail without the change cover the direct push to dev, the refusal when the tree would change, the absence of any merge-commit PR merge, and the workflow's pinned App-token action and permissions",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and docs/development.md describes the App, the one-time setup and the trade-offs",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the reconcile workflow, its scripts, tests and docs change, and the report lists the exact one-time settings for the maintainer",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "settings-checklist"
+  ],
+  "ownershipPaths": [
+    ".github/workflows/reconcile.yml",
+    "scripts/reconcile-branches.ts",
+    "scripts/reconcile-branches.test.ts",
+    "scripts/reconcile-git.ts",
+    "scripts/reconcile-github.ts",
+    "scripts/reconcile-github.test.ts",
+    "scripts/workflows.test.ts",
+    "docs/development.md",
+    "docs/npm-publishing.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-ci-auto-reconcile"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3"
+  ],
+  "createdAt": "2026-12-11T15:39:22.273Z"
+}
