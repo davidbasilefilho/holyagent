@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mxjjl3vu-a017",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "independently-review-pr-283-tiered-base",
+  "objective": "Independently review PR #283 (tiered base agents replacing fixed specialist roles, same-model guard removed) for correctness, regressions and instruction quality before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "cwd: /home/user/holyagent-feat-soft-specialists (branch feat/soft-specialists, head 04b4f6bc). Range under review: 144cade04c30945733b9ef0a0f9829416a5c7dff...04b4f6bc (dev at merge base up to head). Diff file without generated output: /home/user/holyagent-work/soft-283.diff; the generated agent files are in packages/integrations/claude/dist/holyagent/agents/. Check in particular: (1) each Claude base agent's model and tools match its tier and capability (readers cannot write or edit files by any tool, writers cannot spawn agents or run workflows, visual agents have what today's visual work needs); (2) the 18 aliases launch the matching base agent and every place that names an agent (workflow-check, launchedAgent in host.ts, dispatch output, hooks that record spawns, Pi and Codex agent generation) accepts the new names and still works for the old; (3) the same-model guard is fully removed with nothing dangling (hooks.json, hook payload, catalog, profile-gate, docs) and no other feature depended on what was removed (session model recording, PostModelSwitch); (4) the role method knowledge moved into the methods skill is complete (compare against the deleted roles/ files) and reachable: the root's routing and briefs and the specialists' text tell a specialist when to load which reference; (5) the root's tier and effort guidance is coherent with the rest of the root text (no contradiction with the route table, the dispatch output or the workflow permission-free shape) and carries no numbers; (6) the requirement coverage stays honest (R-MERGE, R-ROUTE, R-TIERS, R-EFFORT). Load the instruction-writing skill for the text a model reads. Run whatever targeted tests help; the full verify passed (5741 pass, 0 fail)."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'sim, light-specialists = soft-specialists ... sem roles estritas'; 'agent:light - tier haiku / agent:default - tier sonnet / agent:heavy - tier opus'; 'pode tirar essa trava, o agent:heavy só realmente deve ser usado para tarefas que precisam dele mesmo'; 'em vez de falar especificamente os números para o root, fala para qual tipo de coisa usar cada nível de agente e reasoning effort'. Approved shape: 3 capabilities (reader, writer, visual) x 3 tiers, no light visual. Known and accepted: Reviewer.visual maps to default-visual (write tools); mean Claude specialist prompt per launch +6.9%. Report findings with severity and evidence; do not edit files."
+  ],
+  "criteria": [
+    {
+      "text": "Every agent the plugin ships has the model and tools its tier and capability promise, and readers have no file-writing tool",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Old agent names, workflow checks, spawn recording, dispatch output and Pi and Codex generation keep working, and nothing depended on the removed guard",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The role method knowledge is complete in the methods skill and the instructions say when to load it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root tier and effort guidance is coherent with the rest of the root text and follows the instruction-writing rules",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxjfrstn-w9uk"
+  ],
+  "createdAt": "2026-12-11T22:13:02.059Z"
+}
