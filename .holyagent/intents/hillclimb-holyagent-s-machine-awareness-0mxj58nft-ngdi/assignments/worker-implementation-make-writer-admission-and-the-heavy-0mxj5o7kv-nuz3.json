@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-writer-admission-and-the-heavy",
   "objective": "Make writer admission and the heavy-check lease follow what the machine is actually doing, so parallel work is admitted when there is headroom and held back when there is not.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-machine-aware (branch feat/machine-aware-admission, based on dev). Code: packages/core/src/domain/budget.ts, packages/core/src/lease/lease.ts (readMachine, withLease), packages/runtime/src/cli/lease.ts, packages/core/src/api/assignment.ts where the reading is taken, their tests (packages/runtime/tests/budget.test.ts, packages/core/tests/lease.test.ts), docs/development.md and any doc that states the budget rule. Read the trace first: /home/user/holyagent-work/reports2/trace-s8q1.md (file:line evidence and hypotheses H1-H7)."
   ],
@@ -79,5 +79,10 @@
     "c4",
     "c5"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T15:46:35.328Z"
+  },
   "createdAt": "2026-12-11T15:43:32.191Z"
 }
