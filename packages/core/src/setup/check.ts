@@ -8,10 +8,12 @@ import { type Env, userFiles } from "./environment.ts"
 import { projectSettingsFiles } from "./scope.ts"
 import {
   CLOUD_FIX,
+  CLOUD_WINDOW_NOTE,
   COMPACTION_KEYS,
   compactionAnswered,
   compactionKept,
   compactionOverride,
+  compactionWindowDefaulted,
   missingSettingKeys,
 } from "./settings.ts"
 import { findCommand } from "./shell.ts"
@@ -35,7 +37,11 @@ import { findCommand } from "./shell.ts"
  * see {@link compactionOverride}), one more sentence suggests `/autocompact auto all` and offers
  * `--compaction keep`, alone when setup is otherwise complete; a window that holds adds nothing,
  * and neither does an override once a `keep` answer is recorded for the user settings or the local
- * settings of the session folder.
+ * settings of the session folder. The root `agent` counts like every other key: a user settings
+ * file without it is incomplete (a value the user set is never reported). In a cloud session whose
+ * settings and process environment set no compaction window (see
+ * {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the line; with a window set
+ * the cloud check says nothing more than before.
  */
 export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | undefined> => {
   const cloud = inCloudSession(env)
@@ -77,22 +83,36 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
       : compactionOverride(userFiles(env).settings).pipe(Effect.orElseSucceed(() => undefined)),
   )
   const gapsFound = missing.pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
-  return Effect.all([gapsFound, override]).pipe(
-    Effect.map(([keys, overridden]) => {
+  // A cloud session reads its settings once, when it starts, so the line only reports the window
+  // that session compacts at; the environment's setup script is what sets it. A user file that
+  // cannot be read says nothing, like the keys.
+  const windowless = cloud
+    ? Effect.gen(function* () {
+        const others = cwd === undefined ? [] : yield* projectSettingsFiles(cwd)
+        return yield* compactionWindowDefaulted(env, userFiles(env).settings, others)
+      }).pipe(Effect.orElseSucceed(() => false))
+    : Effect.succeed(false)
+  return Effect.all([gapsFound, override, windowless]).pipe(
+    Effect.map(([keys, overridden, defaulted]) => {
       const lacks = [
         ...(Option.isNone(ctx7) ? ["ctx7"] : []),
         ...(keys.length === 0 ? [] : ["user settings keys"]),
       ]
+      const skill = "Load the holyagent:setup skill before the user's task."
+      const incomplete =
+        lacks.length === 0
+          ? undefined
+          : cloud
+            ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}`
+            : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`
       const note =
         overridden === undefined
           ? undefined
           : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`
-      if (lacks.length === 0) return note
-      const skill = "Load the holyagent:setup skill before the user's task."
-      const incomplete = cloud
-        ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}`
-        : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`
-      return note === undefined ? incomplete : `${incomplete} ${note}`
+      const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter(
+        (line) => line !== undefined,
+      )
+      return lines.length === 0 ? undefined : lines.join(" ")
     }),
   )
 }

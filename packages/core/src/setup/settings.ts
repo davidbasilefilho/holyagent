@@ -83,6 +83,14 @@ const COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 export const COMPACT_PERCENT = "97"
 
 /**
+ * The root agent setup writes as the top-level `agent`, in the plugin-qualified form Claude Code
+ * resolves (`plugin:agent`). The plugin's own `settings.json` still sets `agent: "holyagent"`, but
+ * Claude Code deprecated a plugin setting the session's agent and prints a warning on every run, so
+ * the user's own settings carry it instead.
+ */
+export const ROOT_AGENT = "holyagent:holyagent"
+
+/**
  * The model Claude Code keyed the `modelSettings` entry of the root by, `claude-opus-5-5`. Earlier
  * versions of setup wrote a 450000 `autoCompactWindow` there; setup no longer writes it (the window
  * is now the top-level {@link COMPACT_WINDOW}) and only takes back what its record shows it added.
@@ -164,8 +172,9 @@ const COMPACTION_DEFAULTS: ReadonlyArray<Default> = [
 
 /**
  * The user settings `holyagent setup` makes sure exist: the keys a plugin cannot set itself, the
- * compaction defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's
- * window in every session and never replace a value the user set), the root's per-model effort
+ * root agent ({@link ROOT_AGENT}, which stays the user's when they set another), the compaction
+ * defaults ({@link COMPACT_WINDOW} and {@link COMPACT_PERCENT}, which hold HolyAgent's window in
+ * every session and never replace a value the user set), the root's per-model effort
  * ({@link ROOT_EFFORTS}, the one default setup applies again on each run over a different value;
  * not in the project's shared settings, where it would set every collaborator's level), plus
  * `includeGitInstructions: false` once the user chose to apply it. In a claude.ai cloud session
@@ -183,6 +192,7 @@ export const userSettingsDefaults = (
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
+  { path: ["agent"], value: ROOT_AGENT },
   ...(choices.gitInstructions === "apply"
     ? [{ path: ["includeGitInstructions"], value: false } satisfies Default]
     : []),
@@ -666,4 +676,54 @@ export const compactionOverride = Effect.fn("compactionOverride")(function* (fil
       ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it`
       : ""
   return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`
+})
+
+/**
+ * The line a SessionStart hook adds in a claude.ai cloud session that has no compaction window set:
+ * the session compacts at the model's default window, which a hook cannot change once the session
+ * runs (Claude Code reads the window at start), so only the environment's setup script, which runs
+ * before it starts, fixes it. One line, so it joins a notice as it is.
+ */
+export const CLOUD_WINDOW_NOTE = `holyagent: no compaction window is set, so this cloud session compacts at the model's default window, not HolyAgent's ${COMPACT_WINDOW} tokens. Tell the user once: running holyagent setup in the claude.ai environment's setup script fixes it from the next new session.`
+
+/** Whether the settings object sets a compaction window: top level, per model or in `env`. */
+const namesWindow = (settings: JsonObject): boolean => {
+  const models = valueAt(settings, ["modelSettings"])
+  return (
+    tokens(settings["autoCompactWindow"]) !== undefined ||
+    tokens(valueAt(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined ||
+    (isJsonObject(models) &&
+      Object.values(models).some(
+        (entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined,
+      ))
+  )
+}
+
+/**
+ * Whether nothing sets a compaction window, so a session compacts at the model's default window: no
+ * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the process environment `env`, and no top-level or per-model
+ * `autoCompactWindow` and no `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the `env` of the user settings
+ * `file` or of any of the `others` (the project and local settings of the session's folder). An
+ * `other` that cannot be read as a JSON object adds nothing, as for the keys; fails with
+ * SetupFailure when `file` cannot, since setup cannot repair it.
+ */
+export const compactionWindowDefaulted = Effect.fn("compactionWindowDefaulted")(function* (
+  env: Env,
+  file: string,
+  others: ReadonlyArray<string> = [],
+) {
+  if (
+    tokens(env[COMPACT_WINDOW_VARIABLE]) !== undefined ||
+    namesWindow(yield* readJsonObject(file))
+  )
+    return false
+  const named = yield* Effect.all(
+    others.map((other) =>
+      readJsonObject(other).pipe(
+        Effect.map(namesWindow),
+        Effect.orElseSucceed(() => false),
+      ),
+    ),
+  )
+  return !named.some(Boolean)
 })

@@ -48,6 +48,30 @@ describe("the setup check of the SessionStart hook", () => {
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
   })
 
+  test("a missing root agent counts like any other missing key, a value the user set does not, and the project settings can hold it", async () => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"))
+    const { agent: _agent, ...rest } = (await Bun.file(file).json()) as Record<string, unknown>
+    await writeFile(file, JSON.stringify(rest))
+    const notice = await Effect.runPromise(setupNotice(env()))
+    expect(notice).toContain("(missing user settings keys)")
+    expect(notice).toContain("holyagent:setup skill before the user's task")
+    // The same in a cloud session, which names the environment's setup script.
+    expect(await Effect.runPromise(setupNotice(env({ CLAUDE_CODE_REMOTE: "true" })))).toContain(
+      "(missing user settings keys)",
+    )
+    // The project settings of the session folder hold it, as they hold the other keys.
+    await mkdir(join(project, ".claude"), { recursive: true })
+    await writeFile(join(project, ".claude", "settings.json"), JSON.stringify({ agent: "x" }))
+    expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+    await Bun.write(join(project, ".claude", "settings.json"), "{}")
+    // An agent of the user's own is no gap, whatever its value.
+    for (const agent of ["my-agent", "holyagent"]) {
+      await writeFile(file, JSON.stringify({ ...rest, agent }))
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    }
+  })
+
   describe("Claude Code's git instructions, which stay in force by default", () => {
     const userFile = () => join(home, ".claude", "settings.json")
 
@@ -142,7 +166,8 @@ describe("the setup check of the SessionStart hook", () => {
   })
 
   describe("in a claude.ai cloud session", () => {
-    const cloud = () => env({ CLAUDE_CODE_REMOTE: "true" })
+    const cloud = (extra: Record<string, string> = {}) =>
+      env({ CLAUDE_CODE_REMOTE: "true", ...extra })
     const SCRIPT = CLOUD_SETUP_COMMAND
 
     test("reports incomplete setup and names the environment setup script, effective from the next new session", async () => {
@@ -176,6 +201,103 @@ describe("the setup check of the SessionStart hook", () => {
       >
       await writeFile(file, JSON.stringify(rest))
       expect(await Effect.runPromise(setupNotice(cloud()))).toContain("user settings keys")
+    })
+
+    describe("the default compaction window", () => {
+      const userFile = () => join(home, ".claude", "settings.json")
+      const DEFAULT_LINE = "compacts at the model's default window"
+      /** The complete cloud settings with the top-level window taken out, plus `extra` keys. */
+      const withoutWindow = async (extra: Record<string, unknown> = {}) => {
+        await installPrograms(home)
+        const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+        const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+          string,
+          unknown
+        >
+        await writeFile(file, JSON.stringify({ ...rest, ...extra }))
+      }
+
+      test("with no window set, one line says so and names the environment setup script as the fix", async () => {
+        await withoutWindow()
+        const notice = await Effect.runPromise(setupNotice(cloud()))
+        expect(notice).toContain("holyagent: no compaction window is set")
+        expect(notice).toContain(DEFAULT_LINE)
+        expect(notice).toContain(
+          "running holyagent setup in the claude.ai environment's setup script fixes it from the next new session",
+        )
+        expect(notice).not.toContain("\n")
+      })
+
+      test("stands alone when only the window is unset, not joined to an incomplete setup", async () => {
+        await withoutWindow()
+        await Effect.runPromise(recordCompactionAnswer(cloud(), userFile(), "keep"))
+        const notice = await Effect.runPromise(setupNotice(cloud()))
+        expect(notice).toStartWith("holyagent: no compaction window is set")
+        expect(notice).not.toContain("setup is incomplete")
+      })
+
+      test("is silent with the window set at the top level, as before", async () => {
+        await installPrograms(home)
+        await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+        expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      })
+
+      const SETS: ReadonlyArray<readonly [string, () => Promise<void>, Record<string, string>]> = [
+        [
+          "a per-model autoCompactWindow",
+          () =>
+            withoutWindow({
+              modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } },
+            }),
+          {},
+        ],
+        [
+          "CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env",
+          () => withoutWindow({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" } }),
+          {},
+        ],
+        [
+          "CLAUDE_CODE_AUTO_COMPACT_WINDOW in the process environment",
+          () => withoutWindow(),
+          { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" },
+        ],
+      ]
+      test.each(SETS)(
+        "adds no default-window line when %s sets one",
+        async (_name, prepare, extra) => {
+          await prepare()
+          const notice = await Effect.runPromise(setupNotice(cloud(extra)))
+          expect(notice ?? "").not.toContain(DEFAULT_LINE)
+        },
+      )
+
+      test("a window in the project settings of the session folder counts", async () => {
+        await withoutWindow()
+        await mkdir(join(project, ".claude"), { recursive: true })
+        await writeFile(
+          join(project, ".claude", "settings.json"),
+          JSON.stringify({ autoCompactWindow: 400000 }),
+        )
+        expect(await Effect.runPromise(setupNotice(cloud(), project))).toBeUndefined()
+        // Without the folder only the user settings count.
+        expect(await Effect.runPromise(setupNotice(cloud()))).toContain(DEFAULT_LINE)
+      })
+
+      test("is a cloud line: a local session with no window gets the incomplete setup line alone", async () => {
+        await installPrograms(home)
+        await mkdir(join(home, ".claude"), { recursive: true })
+        await writeFile(userFile(), "{}")
+        const notice = await Effect.runPromise(setupNotice(env()))
+        expect(notice).toContain("setup is incomplete")
+        expect(notice).not.toContain(DEFAULT_LINE)
+      })
+
+      test("says nothing when the user settings cannot be read", async () => {
+        await installPrograms(home)
+        await mkdir(join(home, ".claude"), { recursive: true })
+        await writeFile(userFile(), "[1]")
+        expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      })
     })
   })
 
@@ -270,6 +392,27 @@ describe("hook session-start with the setup check", () => {
     // What the environment script writes (no plugin entries) completes setup there.
     await installPrograms(home)
     await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    })
+  })
+
+  test("in a cloud session with no compaction window adds the default-window line once, and nothing once a window is set", async () => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+      string,
+      unknown
+    >
+    await writeFile(file, JSON.stringify(rest))
+    const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
+    expect(text.split("compacts at the model's default window")).toHaveLength(2)
+    expect(text.split("\n")).toHaveLength(1)
+    // The same session folder and settings outside a cloud session: the incomplete line only.
+    expect(context((await sessionStart({})).stdout)).not.toContain("default window")
+    await writeFile(file, JSON.stringify({ ...rest, autoCompactWindow: 400000 }))
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
       stderr: "",
