@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxjfr9a4-54m6",
+  "intentId": "intent-0mxjfqq9y-d3al",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "build-a-small-headless-evaluation",
+  "objective": "Build a small headless evaluation harness and run round 1: the same three medium tasks with HolyAgent 0.4.5 and with dev's 0.5.0 as the root, then report, per run, every step a correct first attempt would not need and the outcome.",
+  "state": "Ready",
+  "scope": [
+    "Everything lives under /home/user/holyagent-work/eval (an operational folder outside every worktree); never touch /home/user/holyagent or any holyagent-* worktree, and never push anywhere. Plugins: 0.4.5 is the installed copy at /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent; 0.5.0 is dev's generated plugin: make a fresh clone of dev at 263608de (git clone --local /home/user/holyagent then checkout that commit, bun install --frozen-lockfile, bunx --no-install mise run build) and use its packages/integrations/claude/dist/holyagent. Runs: claude -p (Claude Code 2.1.345 is on PATH) with --plugin-dir <plugin>, --agent holyagent:holyagent, --output-format stream-json --verbose, a permission mode that runs unattended, in a fresh local clone of dev per run whose origin is a local bare repository (so no push can leave the machine). Isolate each run so only that plugin loads: a separate CLAUDE_CONFIG_DIR per version holding only what authentication needs (find what this container's Claude Code uses to authenticate and copy just that), no synced plugin, and an environment without this session's CLAUDE_CODE_* session variables (start from env -i with HOME, PATH, the proxy variables and the CA bundle variables). First prove the isolation with a one-line prompt per version that reports which HolyAgent version and agent it runs as. Tasks (identical prompt for both versions, each ending with: 'The user is away: proceed on sensible defaults and report at the end.'): (T1) a bug fix with a test, built from history: in the run's clone, revert the source part of commit 2cdbc797 (keep nothing of its fix or test) and ask, in user words, to fix telemetry sync failing after a killed sync left a merge open, with a regression test; judge against the real commit. (T2) a code question: 'How does HolyAgent decide whether a writer can be dispatched right now, and what does it measure? Answer with file and function references.'; judge against packages/core/src/domain/budget.ts and packages/core/src/lease/lease.ts on dev. (T3) a small change with review: 'Add a --json flag to holyagent-cli intent list that prints the same data as JSON, with a test.'; judge by its tests and the gates it ran. Cap each run with a generous turn limit and a wall-clock timeout so a stuck run ends; record a stuck run as such. Per run record: wall time, number of tool calls by kind, subagents launched (type, model), questions attempted, retries and failed commands, total cost from the result event (recorded, not a goal), and whether the outcome is correct. Then read every transcript and list each extra step against the shortest correct path, classified as misunderstanding, error and retry, unneeded ceremony or question, inefficient default, or wrong tool or route, with the transcript line that shows it; and group findings into: only 0.4.5, only 0.5.0, both. For each finding, name the instruction text, hook or CLI behavior that caused it, if one did, by file and quote."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'agentic process being more efficient não necessariamente significa token efficiency'; 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'tarefas não muito simples mas não muito complexas para não gastar completamente meu uso mas ter uma visão boa'. Run each task once per version in this round (6 runs plus the 2 isolation probes); do not repeat runs to average. Do not edit HolyAgent's source; fixes are the root's next step. If authentication cannot be isolated without copying secrets into a place that leaves the machine, stop and report."
+  ],
+  "criteria": [
+    {
+      "text": "Both versions run in isolation (the probe shows only the intended HolyAgent version and agent loaded) and all six task runs complete or are recorded as stuck with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A results table gives, per run, wall time, tool calls by kind, subagents, questions, retries and failed commands, cost and outcome correctness, judged against the stated references",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A findings list names each extra step with its class, the transcript evidence and the instruction, hook or CLI behavior that caused it, grouped as only 0.4.5, only 0.5.0 and both",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Nothing outside /home/user/holyagent-work/eval changes and nothing is pushed",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "results-table",
+    "findings",
+    "transcripts"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/eval"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "createdAt": "2026-12-11T20:25:50.524Z"
+}
