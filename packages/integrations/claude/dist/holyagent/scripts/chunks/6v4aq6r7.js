@@ -5,16 +5,22 @@ import {
   LEGACY_MACHINE2,
   isMachineId2,
   MachineFailed2,
+  sharedMachineFile2,
   readMachineId2,
   ensureMachineId2,
+  claudeMachineId2,
   MACHINE_META_FILE2
-} from "./bhr5s6nr.js";
+} from "./wg6pm0c0.js";
+import"./0n5acqf5.js";
+import"./sxdnw1pp.js";
 export {
   LEGACY_MACHINE2 as LEGACY_MACHINE,
   MACHINE_FILE2 as MACHINE_FILE,
   MACHINE_META_FILE2 as MACHINE_META_FILE,
   MachineFailed2 as MachineFailed,
+  claudeMachineId2 as claudeMachineId,
   ensureMachineId2 as ensureMachineId,
   isMachineId2 as isMachineId,
-  readMachineId2 as readMachineId
+  readMachineId2 as readMachineId,
+  sharedMachineFile2 as sharedMachineFile
 };

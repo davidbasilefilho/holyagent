@@ -27,8 +27,13 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Effect } from "effect"
 
-import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
-import { sync as syncFolder } from "../src/telemetry/repository.ts"
+import { MAX_FILE_BYTES, MAX_TOTAL_BYTES } from "../src/telemetry/limits.ts"
+import {
+  branchOf,
+  neutralFolder,
+  nullDevice,
+  sync as syncFolder,
+} from "../src/telemetry/repository.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
@@ -68,16 +73,31 @@ const configure = async (on: Machine, config: unknown) => {
  * An ssh stand-in that runs the remote command on this machine, so the tests fetch and push over
  * the one transport `telemetry remote` accepts without a server. When the file `side-push` holds a
  * command, it runs once just before the first push reaches the remote: another machine pushing in
- * between. (git is started with a short list of environment variables, so the stand-ins keep what
- * they need in files, not in variables.)
+ * between. When the file `hold-fetch` exists, the first fetch that reaches the remote after it
+ * stops before it reads anything, says so with the file `fetch-held` and waits for the file
+ * `release-fetch` (at most 30 s): the time a fetch spends on a slow network, during which the test
+ * makes other things happen. (git is started with a short list of environment variables, so the
+ * stand-ins keep what they need in files, not in variables.) The script is written once: a sync
+ * that waits in it is still reading it when another command would start.
  */
 const fakeSsh = async () => {
   const path = join(root, "ssh")
+  if (existsSync(path)) return path
   await writeFile(
     path,
     `#!/bin/sh
 for last; do :; done
 case "$last" in
+  git-upload-pack*)
+    if [ -e "${join(root, "hold-fetch")}" ] && mkdir "${join(root, "hold-claimed")}" 2>/dev/null; then
+      touch "${join(root, "fetch-held")}"
+      waited=0
+      while [ ! -e "${join(root, "release-fetch")}" ] && [ "$waited" -lt 600 ]; do
+        sleep 0.05
+        waited=$((waited + 1))
+      done
+    fi
+    ;;
   git-receive-pack*)
     if [ -e "${join(root, "side-push")}" ] && [ ! -e "${join(root, "side-done")}" ]; then
       touch "${join(root, "side-done")}"
@@ -206,6 +226,9 @@ const connect = async (on: Machine, runs = 2) => {
 const idOf = async (on: Machine): Promise<string> =>
   (JSON.parse(await readFile(join(on.folder, "machine.json"), "utf8")) as { id: string }).id
 
+/** The file that holds the id every harness of a machine agrees on. */
+const sharedFile = (on: Machine) => join(on.home, ".holyagent", "telemetry", "machine.json")
+
 const filesAt = async (folder: string, ref: string) =>
   (await git(folder, "ls-tree", "-r", "--name-only", ref)).split("\n").filter(Boolean)
 
@@ -277,13 +300,30 @@ describe("machine identity", () => {
     expect((await cli(laptop, ["telemetry"])).stdout).toMatch(new RegExp(`machine: "?${id}"?\n`))
   })
 
-  test("a damaged machine file is replaced by a new id, and runs go on being recorded", async () => {
+  // The id is kept twice: in the telemetry folder and in the shared file every harness of the
+  // machine agrees on. One damaged copy is put right from the other, so the machine keeps its id;
+  // only when no copy can be read is a new id made.
+  test("a machine file that cannot be read anywhere is replaced by a new id, and runs go on being recorded", async () => {
     const laptop = await machine("laptop")
     await cli(laptop, ["telemetry"])
     await writeFile(join(laptop.folder, "machine.json"), "{not json")
+    await writeFile(sharedFile(laptop), "{not json")
     await cli(laptop, ["telemetry"])
     expect(await idOf(laptop)).toMatch(/^[0-9a-f]{12}$/)
     expect((await runFiles(laptop.folder)).length).toBe(2)
+  })
+
+  test("a damaged copy of the id is put right from the other, and the machine keeps its id", async () => {
+    const laptop = await machine("laptop")
+    await cli(laptop, ["telemetry"])
+    const id = await idOf(laptop)
+    await writeFile(join(laptop.folder, "machine.json"), "{not json")
+    await cli(laptop, ["telemetry"])
+    expect(await idOf(laptop)).toBe(id)
+    await writeFile(sharedFile(laptop), "{not json")
+    await cli(laptop, ["telemetry"])
+    expect(await idOf(laptop)).toBe(id)
+    expect(await runFiles(laptop.folder)).toEqual([expect.stringMatching(new RegExp(`^${id}/`))])
   })
 })
 
@@ -1188,5 +1228,649 @@ describe("what a remote can make the sync read or move", () => {
     const entries = (seen ?? "").slice("PATH=".length).split(":")
     expect(entries.length).toBeGreaterThan(0)
     for (const entry of entries) expect(entry.startsWith("/")).toBe(true)
+  })
+})
+
+/** The host variables that make the CLI run as Pi, with Pi's own folder below the machine's home. */
+const piOf = (on: Machine, extra: Record<string, string> = {}) => ({
+  HOLYAGENT_HOST: "pi",
+  PI_CODING_AGENT_DIR: join(on.home, "pi-agent"),
+  ...extra,
+})
+const piFolder = (on: Machine) => join(on.home, "pi-agent", "holyagent", "telemetry")
+/** The same for Codex, with its own folder below the machine's home. */
+const codexOf = (on: Machine, extra: Record<string, string> = {}) => ({
+  HOLYAGENT_HOST: "codex",
+  CODEX_HOME: join(on.home, "codex-home"),
+  ...extra,
+})
+const codexFolder = (on: Machine) => join(on.home, "codex-home", "holyagent", "telemetry")
+
+describe("one machine id across harnesses that share a remote", () => {
+  test("Pi's earlier id, already pushed, is replaced by the shared one, and Claude Code's and Pi's records share one folder on the remote", async () => {
+    const desk = await machine("desk")
+    // Before the shared id, Pi had an id of its own: a user-level folder apart stands for that time.
+    const earlier = { env: piOf(desk, { HOLYAGENT_HOME: join(root, "before") }) }
+    expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], earlier)).code).toBe(0)
+    await cli(desk, ["telemetry"], earlier)
+    expect((await sync(desk, earlier)).code).toBe(0)
+    const [old = ""] = await readdir(join(piFolder(desk), "events"))
+    expect(old).toMatch(/^[0-9a-f]{12}$/)
+    const piLines = (
+      await Promise.all(
+        (await readdir(join(piFolder(desk), "events", old)))
+          .filter((name) => name.endsWith(".jsonl"))
+          .map((name) => readFile(join(piFolder(desk), "events", old, name), "utf8")),
+      )
+    )
+      .flatMap((text) => text.split("\n").filter(Boolean))
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(piLines.length).toBeGreaterThanOrEqual(2)
+    expect((await filesAt(remote, "main")).some((name) => name.startsWith(`events/${old}/`))).toBe(
+      true,
+    )
+
+    // Claude Code makes the shared id, and Pi's next run replaces its own.
+    await connect(desk)
+    const id = await idOf(desk)
+    expect(id).not.toBe(old)
+    await cli(desk, ["telemetry"], { env: piOf(desk) })
+    expect(await readdir(join(piFolder(desk), "events"))).toEqual([id])
+    expect((await sync(desk, { env: piOf(desk) })).code).toBe(0)
+    const claudeSync = await sync(desk)
+    expect([claudeSync.code, claudeSync.stderr]).toEqual([0, ""])
+
+    expect((await filesAt(remote, "main")).some((name) => name.startsWith(`events/${old}/`))).toBe(
+      false,
+    )
+    const onRemote = await runsOf(remote, "main", id)
+    expect(new Set(onRemote.map(({ harness }) => harness))).toEqual(new Set(["claude", "pi"]))
+    for (const record of piLines) expect(onRemote).toContainEqual(record)
+  })
+
+  test("with a protected main, each harness's repository pushes a branch of its own, and neither is refused", async () => {
+    await protect()
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await cli(desk, ["telemetry"], { env: piOf(desk) })
+    await writeFile(
+      join(desk.home, ".gitconfig"),
+      `[url "ssh://localhost${remote}"]\n\tinsteadOf = git@github.com:acme/telemetry.git\n`,
+    )
+    const url = "git@github.com:acme/telemetry.git"
+    await cli(desk, ["telemetry", "remote", url])
+    await cli(desk, ["telemetry", "remote", url], { env: piOf(desk) })
+    const id = await idOf(desk)
+    const claudeSync = await sync(desk, { gh: "signed-in" })
+    const piSync = await sync(desk, { gh: "signed-in", env: piOf(desk) })
+    expect([claudeSync.code, claudeSync.stderr, piSync.code, piSync.stderr]).toEqual([0, "", 0, ""])
+    expect((await git(remote, "branch", "--list")).split("\n").map((name) => name.trim())).toEqual([
+      `machines/${id}`,
+      `machines/${id}-pi`,
+    ])
+    expect(piSync.stdout).toContain(`machines/${id}-pi`)
+  })
+})
+
+/** Every record in the run files of a telemetry folder, as parsed lines. */
+const recordsIn = async (folder: string) =>
+  (
+    await Promise.all(
+      (await runFiles(folder)).map((name) => readFile(join(folder, "events", name), "utf8")),
+    )
+  )
+    .flatMap((text) => text.split("\n").filter(Boolean))
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+
+/** Waits for a file the test's stand-ins create, for 30 s at most. */
+const appears = async (file: string) => {
+  for (let waited = 0; !existsSync(file); waited += 50) {
+    if (waited > 30_000) throw new Error(`${file} did not appear`)
+    await Bun.sleep(50)
+  }
+}
+
+describe("a command that records while the sync is fetching", () => {
+  test("is committed before the merge, so a day file another harness pushed meanwhile merges and both records reach the remote", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    expect(
+      (await cli(desk, ["telemetry", "remote", sshUrl(remote)], { env: piOf(desk) })).code,
+    ).toBe(0)
+    const id = await idOf(desk)
+
+    // Claude Code's sync is held in its fetch, the time a slow network takes ...
+    await writeFile(join(root, "hold-fetch"), "")
+    const held = sync(desk)
+    await appears(join(root, "fetch-held"))
+    // ... Pi records and pushes into the same day file of the shared id ...
+    await cli(desk, ["telemetry"], { env: piOf(desk) })
+    const piSync = await sync(desk, { env: piOf(desk) })
+    expect([piSync.code, piSync.stderr]).toEqual([0, ""])
+    const pushedByPi = (await runsOf(remote, "main", id)).filter(({ harness }) => harness === "pi")
+    expect(pushedByPi.length).toBeGreaterThan(0)
+    // ... and a command of Claude Code records a run, which is not committed.
+    await cli(desk, ["telemetry", "report"])
+    const meanwhile = (await recordsIn(desk.folder)).filter(
+      ({ command }) => command === "telemetry report",
+    )
+    expect(meanwhile.length).toBe(1)
+    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toBe("")
+
+    await writeFile(join(root, "release-fetch"), "")
+    const synced = await held
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(synced.stdout).toContain("pushed: true")
+
+    // Both records are on the remote, each once.
+    const onRemote = await runsOf(remote, "main", id)
+    expect(onRemote).toContainEqual(meanwhile[0])
+    for (const record of pushedByPi) expect(onRemote).toContainEqual(record)
+    const lines = onRemote.map((record) => JSON.stringify(record))
+    expect(new Set(lines).size).toBe(lines.length)
+    expect(await git(remote, "rev-parse", "main")).toBe(await git(desk.folder, "rev-parse", "HEAD"))
+    expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toContain("UU")
+    expect((await cli(desk, ["telemetry"])).stdout).toMatch(/lastSync: "?ok at/)
+  })
+})
+
+/**
+ * A stand-in `git` for the path of a sync that appends `line` to `file` just before the first run
+ * of the git command `before` (before every run when `always`), the moment a command that records a
+ * run can land in the middle of a sync, which no real command can be made to hit the same way
+ * twice. `@N@` in `line` is the number of the append. It then runs the real git. Gives the options
+ * that put it first on the path.
+ */
+const gitThatRecords = async (recording: {
+  readonly before: string
+  readonly file: string
+  readonly line: string
+  readonly always?: boolean
+}): Promise<Options> => {
+  const dir = join(root, `recording-git-${recording.before}`)
+  await mkdir(dir, { recursive: true })
+  const [line, count, done] = ["line", "count", "done"].map((name) => join(dir, name)) as [
+    string,
+    string,
+    string,
+  ]
+  await writeFile(line, `${recording.line}\n`)
+  await writeFile(
+    join(dir, "git"),
+    `#!/bin/sh
+for a; do
+  if [ "$a" = "${recording.before}" ]${recording.always === true ? "" : ` && [ ! -e "${done}" ]`}; then
+    touch "${done}"
+    n=$(( $(cat "${count}" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "${count}"
+    sed "s/@N@/$n/" "${line}" >> "${recording.file}"
+  fi
+done
+exec "${(await $`which git`.text()).trim()}" "$@"
+`,
+  )
+  await chmod(join(dir, "git"), 0o755)
+  return { env: { PATH: `${dir}:${process.env.PATH ?? ""}` } }
+}
+
+/** Whether the stand-in of {@link gitThatRecords} for a command appended anything. */
+const appended = (before: string) => existsSync(join(root, `recording-git-${before}`, "done"))
+
+/** The records of a ref with this command, as the parsed lines. */
+const withCommand = async (folder: string, ref: string, id: string, prefix: string) =>
+  (await runsOf(folder, ref, id)).filter(({ command }) => String(command).startsWith(prefix))
+
+describe("a command that records while the sync merges", () => {
+  /**
+   * Claude Code and Pi share one id and one day file, and Claude Code has pushed: Pi's sync meets
+   * its first merge with an add/add conflict on that file. Gives Pi's copy of the file.
+   */
+  const claudePushedFirst = async (desk: Machine) => {
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    expect(
+      (await cli(desk, ["telemetry", "remote", sshUrl(remote)], { env: piOf(desk) })).code,
+    ).toBe(0)
+    await cli(desk, ["telemetry"], { env: piOf(desk) })
+    const [day = ""] = (await readdir(join(piFolder(desk), "events", id))).filter((name) =>
+      name.endsWith(".jsonl"),
+    )
+    return { id, file: join(piFolder(desk), "events", id, day) }
+  }
+
+  /** The same, then Pi has pushed and Claude Code has pushed a line Pi's repository lacks. */
+  const mainMovedOn = async (desk: Machine) => {
+    const found = await claudePushedFirst(desk)
+    expect((await sync(desk, { env: piOf(desk) })).code).toBe(0)
+    await cli(desk, ["telemetry"])
+    expect((await sync(desk)).code).toBe(0)
+    return found
+  }
+
+  const probe = (name: string) => recordAt(30, `${name}-@N@`)
+
+  test("a run appended while a conflicted day file is settled is kept in it and reaches the remote", async () => {
+    const desk = await machine("desk")
+    const { id, file } = await claudePushedFirst(desk)
+    const recording = await gitThatRecords({ before: "cat-file", file, line: probe("settle") })
+    const synced = await sync(desk, { env: { ...piOf(desk), ...recording.env } })
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    // The append landed after git wrote its conflict markers and before the file was replaced.
+    expect(appended("cat-file")).toBe(true)
+    const onRemote = await runsOf(remote, "main", id)
+    expect(onRemote.filter(({ command }) => command === "settle-1")).toHaveLength(1)
+    expect(await readFile(file, "utf8")).toContain("settle-1")
+    expect(await readFile(file, "utf8")).not.toMatch(/^(<{7}|={7}|>{7})/m)
+    // Each record of both harnesses is on the remote once.
+    const lines = onRemote.map((record) => JSON.stringify(record))
+    expect(new Set(lines).size).toBe(lines.length)
+    expect(new Set(onRemote.map(({ harness }) => harness))).toEqual(new Set(["claude", "pi"]))
+  })
+
+  test("a run that lands between the commit and the merge is committed and the merge tried again", async () => {
+    const desk = await machine("desk")
+    const { id, file } = await mainMovedOn(desk)
+    const recording = await gitThatRecords({ before: "merge", file, line: probe("retry") })
+    const synced = await sync(desk, { env: { ...piOf(desk), ...recording.env } })
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(appended("merge")).toBe(true)
+    expect(await withCommand(remote, "main", id, "retry-")).toHaveLength(1)
+  })
+
+  test("when runs keep arriving, the sync says so, keeps them, and the next sync pushes them", async () => {
+    const desk = await machine("desk")
+    const { id, file } = await mainMovedOn(desk)
+    const recording = await gitThatRecords({
+      before: "merge",
+      file,
+      line: probe("busy"),
+      always: true,
+    })
+    const refused = await sync(desk, { env: { ...piOf(desk), ...recording.env } })
+    expect(refused.code).toBe(4)
+    expect(refused.stderr).toContain(
+      "runs kept arriving while origin/main was merged; the next sync tries again",
+    )
+    expect(refused.stderr).not.toContain("conflicted")
+    expect(await withCommand(remote, "main", id, "busy-")).toEqual([])
+    // Nothing was lost: the lines are in the folder, and the next sync commits and pushes them.
+    const arrived = Number(await readFile(join(root, "recording-git-merge", "count"), "utf8"))
+    expect(arrived).toBeGreaterThan(1)
+    const next = await sync(desk, { env: piOf(desk) })
+    expect([next.code, next.stderr]).toEqual([0, ""])
+    const pushed = (await withCommand(remote, "main", id, "busy-")).map(({ command }) =>
+      String(command),
+    )
+    expect(pushed.toSorted((a, b) => a.localeCompare(b))).toEqual(
+      Array.from({ length: arrived }, (_, index) => `busy-${index + 1}`),
+    )
+  })
+})
+
+describe("a machine branch that moved ahead of this repository", () => {
+  const harnesses = [
+    {
+      name: "Claude Code",
+      options: (_on: Machine): Options => ({}),
+      branch: (id: string) => `machines/${id}`,
+      folder: (on: Machine) => on.folder,
+      data: (on: Machine) => join(on.home, "data"),
+    },
+    {
+      name: "Pi",
+      options: (on: Machine): Options => ({ env: piOf(on) }),
+      branch: (id: string) => `machines/${id}-pi`,
+      folder: piFolder,
+      data: (on: Machine) => join(on.home, "pi-agent"),
+    },
+    {
+      name: "Codex",
+      options: (on: Machine): Options => ({ env: codexOf(on) }),
+      branch: (id: string) => `machines/${id}-codex`,
+      folder: codexFolder,
+      data: (on: Machine) => join(on.home, "codex-home"),
+    },
+  ]
+
+  const branches = async () =>
+    (await git(remote, "branch", "--list", "machines/*"))
+      .split("\n")
+      .map((name) => name.trim())
+      .filter(Boolean)
+
+  /** A harness of a machine whose `main` is protected, synced once: its branch holds its records. */
+  const synced = async (harness: (typeof harnesses)[number]) => {
+    await protect()
+    const desk = await machine("desk")
+    const options = harness.options(desk)
+    await cli(desk, ["telemetry"], options)
+    expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], options)).code).toBe(0)
+    const first = await sync(desk, options)
+    expect([first.code, first.stderr]).toEqual([0, ""])
+    const id = (JSON.parse(await readFile(sharedFile(desk), "utf8")) as { id: string }).id
+    expect(first.stdout).toContain(`branch: ${harness.branch(id)}`)
+    return { desk, options, id, branch: harness.branch(id) }
+  }
+
+  for (const harness of harnesses) {
+    test(`${harness.name}: a branch another history advanced is fetched, merged and pushed again, on every later sync too`, async () => {
+      const { desk, options, id, branch } = await synced(harness)
+      // The host advances the branch (GitHub's "Update branch" adds a commit to it).
+      const clone = join(root, "clone")
+      await $`git clone -q -b ${branch} ${remote} ${clone}`.quiet()
+      await mkdir(join(clone, "events", id), { recursive: true })
+      await writeFile(join(clone, "events", id, "2026-01-01.jsonl"), `${recordAt(1, "host")}\n`)
+      await git(clone, "add", ".")
+      await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "update")
+      await git(clone, "push", "-q", "origin", `HEAD:refs/heads/${branch}`)
+
+      for (const round of [1, 2]) {
+        await cli(desk, ["telemetry"], options)
+        const again = await sync(desk, options)
+        expect([round, again.code, again.stderr]).toEqual([round, 0, ""])
+        expect(again.stdout).toContain(`branch: ${branch}`)
+      }
+      const onBranch = await runsOf(remote, branch, id)
+      expect(onBranch.some(({ command }) => command === "host")).toBe(true)
+      // What the repository committed is on the branch (the last run, of the sync itself, is not).
+      for (const record of await runsOf(harness.folder(desk), "HEAD", id))
+        expect(onBranch).toContainEqual(record)
+      const lines = onBranch.map((record) => JSON.stringify(record))
+      expect(new Set(lines).size).toBe(lines.length)
+      expect(await branches()).toEqual([branch])
+    })
+
+    test(`${harness.name}: a data folder made again under the same id merges the branch it finds, every time`, async () => {
+      const { desk, options, id, branch } = await synced(harness)
+      let kept = await runsOf(harness.folder(desk), "HEAD", id)
+      expect(kept.length).toBeGreaterThan(0)
+      for (const install of [2, 3]) {
+        // A reinstall: the harness's data folder goes and its history with it, the user's id file stays.
+        await rm(harness.data(desk), { recursive: true, force: true })
+        await cli(desk, ["telemetry"], options)
+        expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], options)).code).toBe(0)
+        const again = await sync(desk, options)
+        expect([install, again.code, again.stderr]).toEqual([install, 0, ""])
+        expect(again.stdout).toContain(`branch: ${branch}`)
+        kept = [...kept, ...(await runsOf(harness.folder(desk), "HEAD", id))]
+      }
+      // Every install's records are on the branch, each once, and no other name was needed.
+      const onBranch = await runsOf(remote, branch, id)
+      for (const record of kept) expect(onBranch).toContainEqual(record)
+      const lines = onBranch.map((record) => JSON.stringify(record))
+      expect(new Set(lines).size).toBe(lines.length)
+      expect(await branches()).toEqual([branch])
+    })
+  }
+})
+
+describe("a machine that had an id before Claude Code and Pi shared one", () => {
+  /**
+   * What an earlier version left on a machine with a protected `main`: Claude Code with an id of
+   * its own on `machines/<id>`, and Pi with another, pushed under the name `machines/<id>` that
+   * Claude Code's branch has now. Each harness had its own user-level folder then (a throwaway home
+   * stands for that time), so no shared id existed.
+   */
+  const earlierVersions = async (desk: Machine) => {
+    await protect()
+    const claude = { env: { HOLYAGENT_HOME: join(root, "before-claude") } }
+    // Pi did not look for Claude Code's id then, and now it cannot find it.
+    const pi = {
+      env: piOf(desk, {
+        HOLYAGENT_HOME: join(root, "before-pi"),
+        CLAUDE_PLUGIN_DATA: join(root, "nowhere"),
+      }),
+    }
+    for (const options of [claude, pi]) {
+      expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], options)).code).toBe(0)
+      await cli(desk, ["telemetry"], options)
+      const synced = await sync(desk, options)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+    }
+    const [claudeId, piId] = [await idOf(desk), await idIn(piFolder(desk))]
+    expect(claudeId).not.toBe(piId)
+    const old = await $`git -C ${piFolder(desk)} push -q origin HEAD:refs/heads/machines/${piId}`
+      .env({
+        ...process.env,
+        GIT_SSH_COMMAND: await fakeSsh(),
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+      })
+      .quiet()
+      .nothrow()
+    expect(old.exitCode).toBe(0)
+    return { claudeId, piId }
+  }
+
+  const idIn = async (folder: string) =>
+    (JSON.parse(await readFile(join(folder, "machine.json"), "utf8")) as { id: string }).id
+
+  const branches = async () =>
+    (await git(remote, "branch", "--list", "machines/*"))
+      .split("\n")
+      .map((name) => name.trim())
+      .filter(Boolean)
+
+  test("keeps its id as the shared one when Pi runs first, and its branch and history are as they were", async () => {
+    const desk = await machine("desk")
+    const { claudeId, piId } = await earlierVersions(desk)
+    const before = await git(remote, "rev-parse", `machines/${claudeId}`)
+
+    // The upgrade: Pi runs first and makes the shared id.
+    await cli(desk, ["telemetry"], { env: piOf(desk) })
+    expect(JSON.parse(await readFile(sharedFile(desk), "utf8")).id).toBe(claudeId)
+    const claudeSync = await sync(desk)
+    expect([claudeSync.code, claudeSync.stderr]).toEqual([0, ""])
+    expect(claudeSync.stdout).toContain(`branch: machines/${claudeId}`)
+    expect(await idOf(desk)).toBe(claudeId)
+    expect(await readdir(join(desk.folder, "events"))).toEqual([claudeId])
+
+    // Claude Code's branch only grew, and nothing went to a branch named for another id.
+    const ancestor =
+      await $`git -C ${remote} merge-base --is-ancestor ${before} machines/${claudeId}`
+        .quiet()
+        .nothrow()
+    expect(ancestor.exitCode).toBe(0)
+    expect(await branches()).not.toContain(`machines/${claudeId}-claude`)
+
+    // Pi moves under the shared id and has a branch of its own.
+    const piSync = await sync(desk, { env: piOf(desk) })
+    expect([piSync.code, piSync.stderr]).toEqual([0, ""])
+    expect(await idIn(piFolder(desk))).toBe(claudeId)
+    expect(await branches()).toEqual(
+      [
+        `machines/${claudeId}`,
+        `machines/${claudeId}-pi`,
+        `machines/${piId}`,
+        `machines/${piId}-pi`,
+      ].toSorted(),
+    )
+  })
+
+  test("merges Pi's history of machines/<id> into Claude Code's when Pi's id became the shared one, and keeps pushing that branch", async () => {
+    const desk = await machine("desk")
+    const { piId } = await earlierVersions(desk)
+
+    // Pi runs first and cannot find Claude Code's folder, so its own id is the shared one.
+    const lost = { CLAUDE_PLUGIN_DATA: join(root, "nowhere") }
+    await cli(desk, ["telemetry"], { env: piOf(desk, lost) })
+    expect(JSON.parse(await readFile(sharedFile(desk), "utf8")).id).toBe(piId)
+
+    // Claude Code takes it, and `machines/<id>` is Pi's: it is refused as behind, so the branch is
+    // fetched and merged, and the push that follows goes through.
+    const first = await sync(desk)
+    expect([first.code, first.stderr]).toEqual([0, ""])
+    expect(first.stdout).toContain(`branch: machines/${piId}\n`)
+    const onBranch = await runsOf(remote, `machines/${piId}`, piId)
+    expect(new Set(onBranch.map(({ harness }) => harness))).toEqual(new Set(["claude", "pi"]))
+    expect(await branches()).not.toContain(`machines/${piId}-claude`)
+    // Every later sync keeps working, on the same branch.
+    await cli(desk, ["telemetry"])
+    const second = await sync(desk)
+    expect([second.code, second.stderr]).toEqual([0, ""])
+    expect(second.stdout).toContain(`branch: machines/${piId}\n`)
+    expect((await cli(desk, ["telemetry"])).stdout).toContain(`on machines/${piId}`)
+  })
+})
+
+describe("the flat files of older versions that other machines pushed", () => {
+  test("a machine that lost its id files on a version that had fetched them does not take them for its own", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events"), { recursive: true })
+    await writeFile(join(clone, "events", "2026-01-02.jsonl"), `${recordAt(1)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    expect((await sync(desk)).code).toBe(0)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+
+    // That version kept no record of the pass, and the machine lost both copies of its id.
+    await rm(join(desk.folder, ".git", "holyagent-adopted"))
+    await rm(join(desk.folder, "machine.json"))
+    await rm(sharedFile(desk))
+    await cli(desk, ["telemetry"])
+    const id = await idOf(desk)
+    expect((await sync(desk)).code).toBe(0)
+
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
+  })
+
+  test("a repository that only ever pushed adopts its own flat files, though the push made its remote-tracking branch", async () => {
+    const desk = await machine("desk")
+    // A version that pushed and never fetched: flat files, a commit and a push, and no machine id.
+    await mkdir(join(desk.folder, "events"), { recursive: true })
+    await writeFile(join(desk.folder, "events", "2026-01-02.jsonl"), `${recordAt(1)}\n`)
+    await git(desk.folder, "init", "-q", "-b", "main")
+    await git(desk.folder, "add", ".")
+    await git(
+      desk.folder,
+      "-c",
+      "user.name=x",
+      "-c",
+      "user.email=x@x",
+      "commit",
+      "-q",
+      "-m",
+      "flat",
+    )
+    await git(desk.folder, "remote", "add", "origin", sshUrl(remote))
+    const pushed = await $`git -C ${desk.folder} push -q origin HEAD:refs/heads/main`
+      .env({
+        ...process.env,
+        GIT_SSH_COMMAND: await fakeSsh(),
+        GIT_CONFIG_GLOBAL: "/dev/null",
+        GIT_CONFIG_NOSYSTEM: "1",
+      })
+      .quiet()
+      .nothrow()
+    expect(pushed.exitCode).toBe(0)
+    expect(await git(desk.folder, "rev-parse", "--verify", "refs/remotes/origin/main")).not.toBe("")
+    expect(existsSync(join(desk.folder, ".git", "FETCH_HEAD"))).toBe(false)
+
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    const id = await idOf(desk)
+    expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(true)
+    expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(false)
+    expect(await runsOf(remote, "main", id)).toContainEqual(JSON.parse(recordAt(1)))
+  })
+})
+
+describe("what the sync adds to the index", () => {
+  test("a conflicted run file named like a pattern is added by its own name alone, and the files beside it keep their records", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    expect((await sync(desk)).code).toBe(0)
+    const id = await idOf(desk)
+    // `*.jsonl` is a pattern for every run file of the folder, unless it is taken literally.
+    const names = { pattern: "*.jsonl", day: "2026-01-05.jsonl" }
+    const mine = join(desk.folder, "events", id)
+    await writeFile(join(mine, names.pattern), `${recordAt(1)}\n${recordAt(3)}\n`)
+    await writeFile(join(mine, names.day), `${recordAt(11)}\n${recordAt(13)}\n`)
+    expect((await sync(desk)).code).toBe(0)
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await mkdir(join(clone, "events", id), { recursive: true })
+    await writeFile(join(clone, "events", id, names.pattern), `${recordAt(2)}\n`)
+    await writeFile(join(clone, "events", id, names.day), `${recordAt(12)}\n`)
+    await git(clone, "add", ".")
+    await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "both")
+    await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    expect(await readFile(join(mine, names.pattern), "utf8")).toBe(
+      [1, 2, 3].map((second) => recordAt(second)).join("\n") + "\n",
+    )
+    expect(await readFile(join(mine, names.day), "utf8")).toBe(
+      [11, 12, 13].map((second) => recordAt(second)).join("\n") + "\n",
+    )
+  })
+})
+
+describe("the total of bytes a remote may hold", () => {
+  test("a remote whose events folder passes it is not merged, though no file is over the per-file limit", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    const id = "0123456789ab"
+    const count = Math.floor(MAX_TOTAL_BYTES / MAX_FILE_BYTES) + 1
+    // One blob of the largest size a file may have, listed under more files than the total allows.
+    // Git stores it once, so the remote is small while its tree holds more bytes than the limit.
+    const lines = ["blob", "mark :1", `data ${MAX_FILE_BYTES}`].join("\n")
+    const commit = [
+      "",
+      "commit refs/heads/main",
+      "committer x <x@x> 1700000000 +0000",
+      "data 1",
+      "x",
+      ...Array.from(
+        { length: count },
+        (_, index) =>
+          `M 100644 :1 events/${id}/2026-01-${String(index + 1).padStart(2, "0")}.jsonl`,
+      ),
+      "",
+    ].join("\n")
+    const stream = Buffer.concat([
+      Buffer.from(`${lines}\n`),
+      Buffer.alloc(MAX_FILE_BYTES),
+      Buffer.from(commit),
+    ])
+    const clone = join(root, "clone")
+    await $`git init -q -b main ${clone}`.quiet()
+    await $`git -C ${clone} fast-import --quiet < ${new Response(stream)}`
+      .env({ ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" })
+      .quiet()
+    await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
+    const synced = await sync(desk)
+    expect(synced.code).toBe(4)
+    expect(synced.stderr).toContain("was not merged")
+    expect(synced.stderr).toContain(`over the limit of ${MAX_TOTAL_BYTES}`)
+    expect(await readdir(join(desk.folder, "events"))).not.toContain(id)
+  })
+})
+
+describe("what the sync decides by platform, checked on any platform", () => {
+  test("git is told to read its hooks from the null device of the platform", () => {
+    expect(nullDevice("win32")).toBe("NUL")
+    expect(nullDevice("linux")).toBe("/dev/null")
+    expect(nullDevice("darwin")).toBe("/dev/null")
+  })
+
+  test("git and gh start in the system folder on Windows, never in a folder of the project, and in the root elsewhere", () => {
+    expect(neutralFolder("win32", { SystemRoot: "D:\\Windows" })).toBe("D:\\Windows")
+    expect(neutralFolder("win32", {})).toBe("C:\\Windows")
+    expect(neutralFolder("linux", { SystemRoot: "D:\\Windows" })).toBe("/")
+    expect(neutralFolder("darwin", {})).toBe("/")
+  })
+
+  test("a harness's branch is its machine's alone: Claude Code keeps the machine's own name, the others add theirs", () => {
+    expect(branchOf("0123456789ab", "claude")).toBe("machines/0123456789ab")
+    expect(branchOf("0123456789ab", "pi")).toBe("machines/0123456789ab-pi")
+    expect(branchOf("0123456789ab", "codex")).toBe("machines/0123456789ab-codex")
   })
 })

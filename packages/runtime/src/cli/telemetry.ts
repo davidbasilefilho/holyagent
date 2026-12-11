@@ -123,11 +123,13 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
         const top = yield* topOf(call)
         const [{ loadRecords }, report] = yield* reporting()
         const folder = folderOf(call)
-        const { readMachineId } = yield* Effect.promise(() => import("../telemetry/machine.ts"))
+        const { readMachineId, sharedMachineFile } = yield* Effect.promise(
+          () => import("../telemetry/machine.ts"),
+        )
         const { telemetryMachineName } = yield* Effect.promise(
           () => import("../telemetry/setting.ts"),
         )
-        const id = yield* readMachineId(folder)
+        const id = yield* readMachineId(folder, sharedMachineFile(call.env))
         const self =
           id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id }
         const loaded = yield* loadRecords(folder, self)
@@ -169,8 +171,8 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now",
     ],
     flags: {},
     stateless: true,
@@ -191,7 +193,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
           ? shown
           : {
               ...shown,
-              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`,
+              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`,
             }
       }),
   },
@@ -247,7 +249,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour",
+      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour",
     ],
     flags: {},
     stateless: true,
