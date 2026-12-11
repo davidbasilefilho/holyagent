@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "cut-duplicated-obsolete-and-procedural",
   "objective": "Cut duplicated, obsolete and procedural text from the root instructions of every family, and turn the strict route table into guidance the root applies per task.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-lean-root (branch feat/lean-root, based on dev). Implement audit items 1 (text part only: replace 'the route table, not the brief, sets model and effort' with short guidance - the CLI's printed model and effort are a measured recommendation to start from; step lighter for a bounded task, heavier for an open-ended one such as an unknown cause or a security review; never the root's own model by default; keep one copy of 'run no agent outside the specialists'; encourage light-specialist fan-out and dynamic workflows where the host has them, and on Codex orchestration through spawned agent types without workflows), 3a (R-REMIND rewritten to what the Stop hook does, keeping 'snooze or park only with the user's own words'), 3b (the brief rules for non-specialist agents), 3c root and docs parts, 5 (Visual work and Shared render target become a short pointer; their content moves into the dev-server skill, as the Codex family already does), 7 (skill-routing list cut to load-by-description, name an applicable skill in briefs, hillclimb baseline first; drop the exact duplicates), 8 (exact duplicates only: false premise, final message, mention is not approval, doctor), 9, 10, 12 and 15. Leave items 6, 11 and 13 and the steering ids R-CONDITIONAL-ACTION, R-REQUEST-STEERING, R-CORRECTION-TARGET unchanged."
   ],
@@ -92,5 +92,10 @@
     "c3",
     "c8"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T17:59:03.355Z"
+  },
   "createdAt": "2026-12-11T16:17:56.566Z"
 }
