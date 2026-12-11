@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0mxi8ajwe-8i9l",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-review-findings-on-feat-codex",
+  "objective": "Repair the review findings on feat/codex-instruction-parity (PR #275): restore the read-only rule for Codex read-only roles and word the Codex questions, resume, closing and spawn controls as Codex 0.172.0 has them.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-feat-codex-instructions (branch feat/codex-instruction-parity, head 33602a18). Review report: /home/user/holyagent-work/reports2/assignment-0mxi7jupn-03j0.md (B1 blocking, O1-O10 optional), with Codex sources it cites; earlier fetched Codex sources are in /tmp/claude-0/s/668644498738/scratchpad/cx/.",
+    "Fix B1 and O1 (request_user_input is Plan-mode only; Default mode asks in plain text, no 'defect' sentence for Codex), O2 (resume_agent in V1), O3 (close a finished specialist unless it will be continued, since completed agents count toward agents.max_threads), O4 (spawn without a forked history: fork_turns none in V2, no fork_context in V1), O5 (lead line exempts any thread that is not the user-facing root), O6 (stale startup-note wording), O7 (agent-device and 'without a shell' leftovers, add agent-device to OTHER_HOST_CONTROLS), O8 (ship the visual sections once), O9 (meaningful size assertions; fail on unused edit keys). O10 at your judgement."
+  ],
+  "constraints": [
+    "Keep Claude and Pi generated outputs unchanged. Word every Codex control as 0.172.0 has it and cover V1 and V2 where they differ without asking the model to know its version.",
+    "No text that makes agents track usage, tokens or word limits. Load the holyagent:instruction-writing skill for the text. No git commits, checkouts or edits under .git/ or .holyagent/; report changed paths. Run bunx --no-install mise run build and the targeted tests; the root runs the full verify."
+  ],
+  "criteria": [
+    {
+      "text": "every Codex read-only role's developer_instructions says it inspects and reports without editing project files, covered by a test over all ReadOnly routes that fails without it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the Codex root text names the Codex question, resume, close and spawn controls as Codex 0.172.0 has them, for V1 and V2",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Claude and Pi generated outputs stay byte-identical and the generated Codex texts stay fresh",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "the optional findings named in scope are fixed or reported with the reason they were left",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "size of the root text after the change"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/setup/codex",
+    "packages/integrations/codex",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "packages/runtime/src/pi/root-prompt.ts",
+    "docs/hooks.md",
+    "docs/development.md",
+    "docs/instruction-audit.md",
+    "docs/owned-skills.md",
+    "packages/runtime/scripts/codex-repository-skills.ts"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-instructions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxi4ryia-h4gq",
+  "createdAt": "2026-12-11T00:09:07.646Z"
+}
