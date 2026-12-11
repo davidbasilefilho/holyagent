@@ -17153,7 +17153,7 @@ var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set b
 import { join as join28, resolve as resolve10 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.4.6",
+  version: "0.5.0",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
@@ -36178,7 +36178,8 @@ var CAPABILITIES2 = {
   "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
-  "hook workflow": hook
+  "hook workflow": hook,
+  "hook model-guard": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
@@ -36288,6 +36289,19 @@ var FIRST_PASS = {
 };
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
+var EXCEPTION_LINE = "Same model because:";
+var EXCEPTION_NOTE = `If the same model is the right choice here, add a line starting "${EXCEPTION_LINE}" followed by the reason to the prompt, and launch again.`;
+var EXCEPTION = new RegExp(`^[ \\t]*${EXCEPTION_LINE}[ \\t]*\\S`, "m");
+var hasExceptionLine = (prompt) => typeof prompt === "string" && EXCEPTION.test(prompt);
+var sameModelRefusal = (subject, instead) => `${subject} ${instead} ${EXCEPTION_NOTE}`;
+var BUILT_IN_TYPES = new Set([
+  "general-purpose",
+  "explore",
+  "plan",
+  "claude",
+  "web-fetch"
+]);
+var FALLBACK_IGNORED = new Set(["explore", "plan"]);
 
 var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
 var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
@@ -36338,6 +36352,23 @@ var refuseProfileLaunch = (event, active, registry) => {
       reason: `Exact model ${model} is not available with configured authentication. Check the provider, model and login; entitlement remains unverified.`
     };
   return;
+};
+var refuseSameModelLaunch = (event, active, own) => {
+  if (active || event.toolName !== "Agent" && event.toolName !== "agent")
+    return;
+  const { resume, subagent_type: type, model, prompt } = event.input;
+  if (typeof resume === "string" && resume !== "" || !isManagedProfileAgent(type))
+    return;
+  if (hasExceptionLine(prompt))
+    return;
+  const named = typeof model === "string" ? model.trim() : "";
+  const ownName = own === undefined ? undefined : `${own.provider}/${own.id}`;
+  if (named !== "" && named.toLowerCase() !== ownName?.toLowerCase())
+    return;
+  return {
+    block: true,
+    reason: sameModelRefusal(named === "" ? `This launch names no model, so it would run on your own${ownName === undefined ? " model" : ` model (${ownName})`}.` : `The model ${named} is your own.`, "Pass `model` as another provider/model: the one `assignment dispatch` printed for the Assignment, or any other model you have.")
+  };
 };
 var currentUserDisabled = (env) => loadConfigWithSource({ projectDirectories: [], env }).pipe(map4(({ config }) => !config.pi.enable), catch_2(() => succeed6(undefined)));
 var currentProfileRouting = (cwd, env) => gen2(function* () {
@@ -37931,6 +37962,9 @@ ${note}`;
       const refusal = refuseProfileLaunch(event, active, registry);
       if (refusal !== undefined)
         return refusal;
+      const sameModel = refuseSameModelLaunch(event, active, ctx.model);
+      if (sameModel !== undefined)
+        return sameModel;
       if (active && managed) {
         const reason = yield* checkProfileLaunch(event.input, ctx.cwd, env, authenticatedPiModels(() => registry));
         if (reason !== undefined)
@@ -38004,6 +38038,7 @@ export {
   refuseNonSpecialistWorkflow,
   refusePrematureWebFallback,
   refuseProfileLaunch,
+  refuseSameModelLaunch,
   refuseUnassignedWebTool,
   registerReminder,
   requirementsOf,
