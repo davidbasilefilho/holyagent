@@ -412,14 +412,10 @@ var CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
 var withoutMarkers = (text) => text.split(`
 `).filter((line) => !CONFLICT_MARKER.test(line)).join(`
 `);
+var unmergedPaths = (folder, env) => gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(map3((listed) => listed.split("\x00").filter((path) => path !== "")));
+var sideOf = (folder, env, path, number) => git(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(flatMap((size) => size.code !== 0 ? succeed3("") : Number(size.stdout) > MAX_FILE_BYTES ? fail3(new TelemetryFailed2({ step: "merge", detail: tooLarge(path, Number(size.stdout)) })) : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(map3((shownFile) => shownFile.stdout))));
 var settleConflicts = (folder, env, machine) => gen(function* () {
-  const listed = yield* gitOk("merge", folder, env, [
-    "diff",
-    "--name-only",
-    "--diff-filter=U",
-    "-z"
-  ]);
-  const paths = listed.split("\x00").filter((path) => path !== "");
+  const paths = yield* unmergedPaths(folder, env);
   const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path));
   if (paths.length === 0 || unsettled.length > 0)
     return false;
@@ -435,12 +431,8 @@ var settleConflicts = (folder, env, machine) => gen(function* () {
       yield* gitOk("merge", folder, env, ["add", "--", path]);
       continue;
     }
-    const stage = (number) => git(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(flatMap((size) => size.code !== 0 ? succeed3("") : Number(size.stdout) > MAX_FILE_BYTES ? fail3(new TelemetryFailed2({
-      step: "merge",
-      detail: tooLarge(path, Number(size.stdout))
-    })) : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(map3((shownFile) => shownFile.stdout))));
-    const ours = yield* stage(2);
-    const theirs = yield* stage(3);
+    const ours = yield* sideOf(folder, env, path, 2);
+    const theirs = yield* sideOf(folder, env, path, 3);
     yield* try_({
       try: () => {
         const file = join(folder, path);
@@ -452,6 +444,59 @@ var settleConflicts = (folder, env, machine) => gen(function* () {
     yield* gitOk("merge", folder, env, ["add", "--", path]);
   }
   return true;
+});
+var commitMerge = (folder, env) => gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]);
+var abortMerge = (folder, env) => gen(function* () {
+  const appended = yield* unmergedPaths(folder, env).pipe(flatMap((paths) => forEach(paths.filter((path) => RUN_PATH.test(path)), (path) => gen(function* () {
+    const held = new Set(`${yield* sideOf(folder, env, path, 2)}
+${yield* sideOf(folder, env, path, 3)}`.split(`
+`));
+    const file = join(folder, path);
+    const working = yield* try_(() => sizeOf(file) > MAX_FILE_BYTES ? "" : withoutMarkers(readFileSync(file, "utf8")));
+    return {
+      path,
+      lines: working.split(`
+`).filter((line) => line.trim() !== "" && !held.has(line))
+    };
+  }).pipe(orElseSucceed(() => ({ path, lines: [] }))))), orElseSucceed(() => []));
+  yield* git(folder, env, ["merge", "--abort"]);
+  for (const { path, lines } of appended) {
+    if (lines.length === 0)
+      continue;
+    yield* try_(() => {
+      const file = join(folder, path);
+      const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const present = new Set(text.split(`
+`));
+      const missing = lines.filter((line) => !present.has(line));
+      if (missing.length > 0)
+        appendFileSync(file, `${text === "" || text.endsWith(`
+`) ? "" : `
+`}${missing.join(`
+`)}
+`);
+    }).pipe(ignore);
+  }
+});
+var concludeMerge = (folder, env, machine) => gen(function* () {
+  const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap((ok) => ok ? commitMerge(folder, env).pipe(as(true)) : succeed3(false)), catch_(() => succeed3(false)));
+  if (!settled)
+    yield* abortMerge(folder, env);
+  return settled;
+});
+var mergeOpen = (folder, env) => git(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(map3((result) => result.code === 0));
+var finishOpenMerge = (folder, env, machine) => gen(function* () {
+  if (!(yield* mergeOpen(folder, env)))
+    return;
+  if ((yield* unmergedPaths(folder, env)).length === 0)
+    yield* commitMerge(folder, env);
+  else
+    yield* concludeMerge(folder, env, machine);
+  if (yield* mergeOpen(folder, env))
+    return yield* new TelemetryFailed2({
+      step: "merge",
+      detail: "a merge an earlier sync left open could be neither committed nor aborted"
+    });
 });
 var commitRuns = (folder, env) => gen(function* () {
   yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
@@ -521,10 +566,8 @@ var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
       step: "merge",
       detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`
     });
-  const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as(true)) : succeed3(false)), catch_(() => succeed3(false)));
-  if (settled)
+  if (yield* concludeMerge(folder, env, machine))
     return;
-  yield* git(folder, env, ["merge", "--abort"]);
   return yield* new TelemetryFailed2({
     step: "merge",
     detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
@@ -630,6 +673,7 @@ var sync2 = (folder, env) => gen(function* () {
   if (!(yield* recordingAllowed2(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
   yield* ensureRepository(folder, env);
+  yield* finishOpenMerge(folder, env, (yield* readMachineId2(folder, sharedMachineFile2(env))) ?? "");
   const machine = yield* ensureMachineId2(folder, sharedMachineFile2(env), claudeMachineId2(env)).pipe(mapError((error) => new TelemetryFailed2({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName2(env)) ?? machine;
   yield* adoptFlatFiles(folder, env, machine);

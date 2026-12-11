@@ -11,6 +11,7 @@ import {
 import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
 import {
+  appendFile,
   chmod,
   lstat,
   mkdir,
@@ -1421,6 +1422,33 @@ const appended = (before: string) => existsSync(join(root, `recording-git-${befo
 const withCommand = async (folder: string, ref: string, id: string, prefix: string) =>
   (await runsOf(folder, ref, id)).filter(({ command }) => String(command).startsWith(prefix))
 
+/**
+ * A stand-in `git` for the path of a sync that kills the sync, with no chance to clean up, just
+ * before the first run of the git command `before` (while the file `when` exists, if one is given):
+ * a process killed, or a machine that lost power, in the middle of a sync. Gives the options that
+ * put it first on the path.
+ */
+const gitThatDies = async (before: string, when?: string): Promise<Options> => {
+  const dir = join(root, `dying-git-${before}`)
+  await mkdir(dir, { recursive: true })
+  const done = join(dir, "done")
+  await writeFile(
+    join(dir, "git"),
+    `#!/bin/sh
+for a; do
+  if [ "$a" = "${before}" ] && [ ! -e "${done}" ]${when === undefined ? "" : ` && [ -e "${when}" ]`}; then
+    touch "${done}"
+    kill -9 $PPID
+    exit 1
+  fi
+done
+exec "${(await $`which git`.text()).trim()}" "$@"
+`,
+  )
+  await chmod(join(dir, "git"), 0o755)
+  return { env: { PATH: `${dir}:${process.env.PATH ?? ""}` } }
+}
+
 describe("a command that records while the sync merges", () => {
   /**
    * Claude Code and Pi share one id and one day file, and Claude Code has pushed: Pi's sync meets
@@ -1506,6 +1534,131 @@ describe("a command that records while the sync merges", () => {
     expect(pushed.toSorted((a, b) => a.localeCompare(b))).toEqual(
       Array.from({ length: arrived }, (_, index) => `busy-${index + 1}`),
     )
+  })
+
+  describe("and the sync is killed while the merge is stopped", () => {
+    const MARKER_LINE = /^(<{7}|={7}|>{7})/m
+    const mergeHead = (folder: string) => join(folder, ".git", "MERGE_HEAD")
+
+    /** The text of every file below `events` that main holds on the remote. */
+    const eventsOnMain = async () =>
+      Promise.all(
+        (await filesAt(remote, "main"))
+          .filter((name) => name.startsWith("events/"))
+          .map((name) => git(remote, "show", `main:${name}`)),
+      )
+
+    test("the next sync settles the conflicted run file, and every run of both sides reaches the remote without a marker line", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await claudePushedFirst(desk)
+      const dying = await gitThatDies("cat-file")
+      const killed = await sync(desk, { env: { ...piOf(desk), ...dying.env } })
+      expect(killed.code).not.toBe(0)
+      // The merge stopped with git's markers in the file, and nothing settled it.
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(true)
+      expect(await readFile(file, "utf8")).toMatch(MARKER_LINE)
+      // A command records a run into the file before the next sync.
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      const expected = (await readFile(file, "utf8"))
+        .split("\n")
+        .filter((line) => line !== "" && !MARKER_LINE.test(line))
+        .map((line) => JSON.stringify(JSON.parse(line)))
+      const synced = await sync(desk, { env: piOf(desk) })
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(false)
+      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
+      const onRemote = (await runsOf(remote, "main", id)).map((record) => JSON.stringify(record))
+      expect(new Set(onRemote)).toEqual(new Set(expected))
+      expect(onRemote).toHaveLength(new Set(onRemote).size)
+      expect(new Set((await runsOf(remote, "main", id)).map(({ harness }) => harness))).toEqual(
+        new Set(["claude", "pi"]),
+      )
+      expect(onRemote.some((line) => line.includes("after-kill"))).toBe(true)
+    })
+
+    test("the next sync commits a merge whose conflicts were all settled before the kill", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await claudePushedFirst(desk)
+      // Killed at the commit that concludes the merge, once the settled file is added.
+      const dying = await gitThatDies("commit", mergeHead(piFolder(desk)))
+      const killed = await sync(desk, { env: { ...piOf(desk), ...dying.env } })
+      expect(killed.code).not.toBe(0)
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(true)
+      expect(await git(piFolder(desk), "diff", "--name-only", "--diff-filter=U")).toBe("")
+      const synced = await sync(desk, { env: piOf(desk) })
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(existsSync(mergeHead(piFolder(desk)))).toBe(false)
+      expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
+      expect(new Set((await runsOf(remote, "main", id)).map(({ harness }) => harness))).toEqual(
+        new Set(["claude", "pi"]),
+      )
+    })
+
+    /**
+     * This machine and the remote hold unrelated histories that each have the same day file and a
+     * file named like a Windows device, so the merge conflicts on both and the sync, which never
+     * settles the device-named one, aborts it. Gives the day file and what the remote's main is.
+     */
+    const clashing = async (desk: Machine) => {
+      await connect(desk)
+      expect((await sync(desk)).code).toBe(0)
+      const id = await idOf(desk)
+      const [name = ""] = await runFiles(desk.folder)
+      await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
+      expect((await sync(desk)).code).toBe(0)
+      const clone = join(root, "clone")
+      await $`git init -q -b main ${clone}`.quiet()
+      await mkdir(join(clone, "events", id), { recursive: true })
+      await writeFile(join(clone, "events", name), `${recordAt(2, "theirs")}\n`)
+      await writeFile(join(clone, "events", id, "NUL.jsonl"), `${recordAt(3)}\n`)
+      await git(clone, "add", ".")
+      await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "clash")
+      await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
+      return {
+        file: join(desk.folder, "events", name),
+        theirs: await git(remote, "rev-parse", "main"),
+      }
+    }
+
+    test("the next sync aborts a merge it cannot settle, and the runs recorded since stay in the file", async () => {
+      const desk = await machine("desk")
+      const { file, theirs } = await clashing(desk)
+      const dying = await gitThatDies("--abort")
+      const killed = await sync(desk, dying)
+      expect(killed.code).not.toBe(0)
+      expect(existsSync(mergeHead(desk.folder))).toBe(true)
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      const synced = await sync(desk)
+      expect(synced.code).toBe(4)
+      expect(synced.stderr).toContain("conflicted and was aborted")
+      expect(existsSync(mergeHead(desk.folder))).toBe(false)
+      expect(await git(desk.folder, "status", "--porcelain", "--", "events")).not.toMatch(
+        /^(U.|.U|AA|DD)/m,
+      )
+      const text = await readFile(file, "utf8")
+      expect(text).not.toMatch(MARKER_LINE)
+      expect(text).toContain("after-kill")
+      expect(await git(remote, "rev-parse", "main")).toBe(theirs)
+    })
+
+    test("an abort keeps the run that landed in a conflicted file after the merge stopped", async () => {
+      const desk = await machine("desk")
+      const { file } = await clashing(desk)
+      // The first `git diff` after the merge stops lists its unmerged paths, before the abort.
+      const recording = await gitThatRecords({
+        before: "diff",
+        file,
+        line: recordAt(30, "abort-@N@"),
+      })
+      const refused = await sync(desk, recording)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("conflicted and was aborted")
+      expect(appended("diff")).toBe(true)
+      const text = await readFile(file, "utf8")
+      expect(text).toContain("abort-1")
+      expect(text).not.toMatch(MARKER_LINE)
+    })
   })
 })
 
