@@ -1,0 +1,88 @@
+{
+  "id": "assignment-0mxj4ich5-pu1g",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "cut-the-specialist-instruction-files",
+  "objective": "Cut the specialist instruction files that no role needs: tailor the shared specialist block by each role's tools and independence, and fold the Worker.mechanical conflicts and the duplicated writing bar.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-lean-specialists (branch feat/lean-specialists, based on dev). Implement audit items 2 (shared specialist block by capability: state-changes only for roles with Bash, working bullets only for tools the role has, the reviewer tail of Report only for reviewers, Scope naming only the role's own independence), 4 (Worker.mechanical: resolve the script-versus-Edit and test conflicts by stating the outcome, drop Merge-ready and Code quality from that role), 14 (drop the Writing bar section from worker-implementation and reviewer-artifact where the instruction-writing skill owns it) and the specialist part of 3c (R-S-VCS and the HISTORY_RULES_FILE comment claiming a PreToolUse reminder that docs/hooks.md says does not exist). Apply to every family the requirement covers; on Codex keep the state-changes and tool bullets, since a Codex profile restricts no tool."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'the ongoing session should hillclimb these things, as well as trying to make the agentic process more efficient and precise while being adaptive and less restrictive'; 'we should still encourage the light-specialist orchestration, and dynamic workflow usage / also, codex doesn't have dynamic workflows, whereas claude code does and our pi integration does. but it is awesome for actual orchestration'; 'intents and assigents aren't memory systems, they're systems for enabling cross-system resumability and collaboration of agents'; 'if we can guide the root to make a better decision instead of strictly using the reasoning effort data, it's better'. Standing rules: no friction or mandatory ceremony that worsens results; nothing in agent context may make agents track usage, tokens or word limits.",
+    "An independent audit at /home/user/holyagent-work/reports2/audit-9qo5.md (measured on dev 2cdbc797) ranks the cuts; read it first. Its section D lists the rules that guard approvals, safety, correctness and evidence: keep every one of them (one copy each). Load the instruction-writing skill and the repository's requirements skill before editing: a requirement that moves or is removed changes requirements/, every family's text and the coverage table together, and the coverage table must stay complete.",
+    "Running mise run build regenerates the integrations' dist; that generated output is expected and the root commits it. If a file outside the ownership paths must change, report it instead of editing it."
+  ],
+  "criteria": [
+    {
+      "text": "Each specialist file keeps only the shared rules its role can act on (state-changes where it has Bash, tool bullets for tools it has, the reviewer report tail for reviewers, its own independence definition), and every rule of the audit's section D stays for the roles it applies to",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Worker.mechanical's instructions no longer conflict: a reviewable mechanical change may be made by script or codemod and shown by its saved diff, and a behavior change or bug fix still gets a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The generated specialist files of every family shrink against dev 2cdbc797, reported per file in bytes before and after",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin the per-role tailoring (a role without Bash gets no state-changes section, a non-reviewer gets no reviewer tail) and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and the requirement coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the specialist instruction text, its generator and tests change; the root text is another writer's",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "size-table"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude/src/agents.ts",
+    "packages/integrations/claude/tests",
+    "packages/runtime/src/instructions/requirements/specialist",
+    "packages/runtime/src/instructions/claude-5.5/specialist",
+    "packages/runtime/src/instructions/claude-5.5/roles",
+    "packages/runtime/src/instructions/glm-5.4/specialist",
+    "packages/runtime/src/instructions/glm-5.4/roles",
+    "packages/runtime/src/instructions/gpt-6/specialist",
+    "packages/runtime/src/instructions/gpt-6/roles",
+    "packages/runtime/src/instructions/gpt-6.2/specialist",
+    "packages/runtime/src/instructions/gpt-6.2/roles",
+    "packages/runtime/src/instructions/kimi-k3.1/specialist",
+    "packages/runtime/src/instructions/kimi-k3.1/roles",
+    "packages/runtime/src/instructions/minimax-m4/specialist",
+    "packages/runtime/src/instructions/minimax-m4/roles",
+    "packages/runtime/tests/instructions",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/integrations/codex/src/instructions.ts",
+    "packages/integrations/codex/tests"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-lean-specialists"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c8"
+  ],
+  "createdAt": "2026-12-11T15:10:58.985Z"
+}
