@@ -93,6 +93,7 @@
     "c8"
   ],
   "specialist": {
+    "agentId": "aa22d3c021670f393",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-11T17:59:03.355Z"
