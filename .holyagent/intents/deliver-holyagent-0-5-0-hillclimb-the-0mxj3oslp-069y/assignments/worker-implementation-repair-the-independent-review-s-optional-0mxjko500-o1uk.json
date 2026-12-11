@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxjko500-o1uk",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-independent-review-s-optional",
+  "objective": "Repair the independent review's optional findings on PR #283 so the tiered base agents keep the capabilities the old roles had and their text and docs are accurate.",
+  "state": "Ready",
+  "scope": [
+    "Work only in /home/user/holyagent-feat-soft-specialists (branch feat/soft-specialists, head 04b4f6bc, already committed; your changes stay uncommitted for the root). The review report is /home/user/holyagent-work/reports2/review-a017.md; fix these findings from it: O2 for the visual kind only: default-visual and heavy-visual go back to a denylist like the old worker-visual (inherit the session's MCP servers, deny agent spawning, workflows, messaging and the other tools the writers deny), so a project inspecting through Playwright or DevTools MCP keeps it; readers keep their allowlist. O4: the root's dispatch text says to use the printed agent or warm agent and to set effort as the routing text says, so it no longer conflicts with the per-kind effort guidance; make the alias files' fallback effort consistent with their base agent unless a test or doc shows xhigh is intended. O5: docs/hooks.md (eighteen route agents -> the base agents plus aliases), docs/cache-and-workflows.md (agent() options and entries as workflows.md now says), packages/integrations/codex/README.md byte figures. O6: docs/decisions.md's reason for removing the Pi gate (the maintainer asked for the guard's removal; Pi agent files pin no model). O7: 'the writing bar below' -> where it really is, in every family that has it; decisions.md's claim about the brief pointing to the skill; add the role names to the methods SKILL.md index lines in every family so a brief's role maps to its reference. O8: a reader reports a missing ctx7 instead of installing it (the install step stays for writers). O9: per-kind descriptions so a reader's description does not list edits it cannot make, fix 'Use for only work that', route the dev-server skill to the writer and visual kinds and hillclimb to readers where the old validator reached it, narrow scripts/model-guard-removal.test.ts to hooks.json, the removed files and the exception text (not every mention of PostModelSwitch) with a decoded type instead of a bare cast, and fix the two stale JSDoc comments named. Keep the requirement coverage complete."
+  ],
+  "constraints": [
+    "Do not change the reader tool set (Bash plus web together) or the recorded model and effort of a launch: the first waits on the maintainer's decision and the second belongs to the next change. Load the instruction-writing skill for text a model reads. Run mise run build and mise run verify at the end. Make no version-control writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Visual agents inherit the session's MCP servers again while still unable to spawn agents, run workflows or message, and readers keep their allowlist unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Findings O4 to O9 of the review report are each fixed or answered with a reason, in every family the text exists in",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and the requirement coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/tests",
+    "packages/integrations/codex",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/integrations/pi/tests",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/core/src/domain/route.ts",
+    "scripts/model-guard-removal.test.ts",
+    "docs/hooks.md",
+    "docs/cache-and-workflows.md",
+    "docs/decisions.md",
+    "docs/components.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxjfrstn-w9uk",
+  "createdAt": "2026-12-11T22:43:23.089Z"
+}
