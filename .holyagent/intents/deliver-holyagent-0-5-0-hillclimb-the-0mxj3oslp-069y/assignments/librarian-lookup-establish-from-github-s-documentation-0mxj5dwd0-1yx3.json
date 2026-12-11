@@ -1,0 +1,27 @@
+{
+  "id": "assignment-0mxj5dwd0-1yx3",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Librarian.lookup",
+  "slug": "establish-from-github-s-documentation",
+  "objective": "Establish from GitHub's documentation whether a repository ruleset can let only a deploy key (or a GitHub App) push a merge commit straight to a protected branch, and whether such a push starts GitHub Actions workflows.",
+  "state": "Ready",
+  "scope": [
+    "GitHub docs (docs.github.com): repository rulesets bypass list actor types (DeployKey, Integration/GitHub App, roles), what a bypass skips (pull request requirement, required status checks), the REST shape of bypass_actors for PUT /repos/{owner}/{repo}/rulesets/{id}; whether pushes made with a deploy key or a GitHub App installation token trigger workflow runs (unlike GITHUB_TOKEN); whether a deploy key can be limited to one repository with write access. Also whether a fine-grained personal access token can be a bypass actor on its own (it cannot be distinguished from its owner's role, as far as known)."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each answer cites the docs.github.com page and quotes the sentence it rests on, and marks anything inferred as inference",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-11T15:35:31.092Z"
+}
