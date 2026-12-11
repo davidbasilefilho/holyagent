@@ -5,7 +5,7 @@
   "roleTask": "Librarian.research",
   "slug": "establish-from-primary-sources-whether",
   "objective": "Establish from primary sources whether each host can refuse a subagent launch that names no model or the root's own model.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Hosts: Claude Code (Agent tool, PreToolUse hooks; HolyAgent's hooks live in packages/runtime/src/cli/hook.ts and workflow-hook.ts in /home/user/holyagent-fix-telemetry-open-merge), Pi (HolyAgent's own subagent tool in packages/integrations/pi and packages/runtime/src/pi), Codex 0.172.0 (spawn_agent with agent_type; roles in agents/holyagent-<agent>.toml; hooks need trust approval)."
   ],
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T14:48:59.685Z"
+  },
   "createdAt": "2026-12-11T14:48:48.336Z"
 }
