@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "give-holyagent-cli-what-a-root-needs-to",
   "objective": "Give holyagent-cli what a root needs to keep Intents, Assignments and HolyAgent state current without reading or writing the state files or running git on the state branch: edit each field of an Intent or Assignment individually (single list items included), and carry the state branch to and from the remote.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-state-cli (branch feat/state-cli, based on dev 871d5fe8; bun install is done). Read packages/runtime/src/cli/intent.ts, packages/runtime/src/cli/agent-input.ts (intent update parsing), packages/core/src/api/intent.ts, packages/runtime/src/cli/state.ts, packages/core/src/state/mode.ts and docs/state.md first. Today 'intent update --requirement' replaces the whole list, so adding one requirement means reading the list back and resending it; and in branch mode the CLI commits to the holyagent/state worktree but never pushes or pulls it, so roots push it with plain git. Add (1) individual edits of every field a root sets on an Intent or an Assignment, without resending the record or a whole list: for Intents at least the objective, each requirement (append, remove by 1-based position or exact text, replace one), each assumption; for Assignments at least objective, scope, each constraint, each criterion, each ownership path, operational paths, serves and evidence labels, through a new assignment edit (or update) command. Keep the domain rules: an edit that the lifecycle forbids (changing what a Running or terminal Assignment was dispatched with, a criterion edit that must be material, ids, state, acceptance, recorded reports) is refused with a clear message, and state changes stay with their own commands; an Assignment edit after dispatch, if allowed at all, must not silently change the brief a running agent holds. Read packages/runtime/src/cli/assignment.ts, packages/core/src/api/assignment.ts, packages/core/src/domain/assignment.ts and lifecycle.ts too. Keep intent update's existing replace and clear behavior; refuse ambiguous combinations with a usage error; (2) a state command that carries the state branch to and from its remote (fetch and fast-forward or merge, then push), reports what moved, does nothing in work or local mode beyond saying so, and never force-pushes; a rejected push or diverged history is reported with a clear line and a non-zero exit. Choose the names that fit the existing command vocabulary. The same commands serve Claude Code, Pi and Codex (one CLI)."
   ],
@@ -73,5 +73,6 @@
     "c4",
     "c10"
   ],
+  "result": "stopped: Superseded before dispatch: the maintainer added several fields per call and immutable fields refused with a reason.\n",
   "createdAt": "2026-12-11T18:27:27.272Z"
 }
