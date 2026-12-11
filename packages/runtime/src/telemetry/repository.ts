@@ -345,6 +345,19 @@ export const setRemote = (
   })
 
 /**
+ * Removes the `origin` remote, so that no later sync sends anything; the records stay. Does nothing
+ * when the folder is not a repository yet or has no remote, and resolves to whether one was
+ * removed.
+ */
+export const clearRemote = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
+  Effect.gen(function* () {
+    if (!existsSync(join(folder, ".git"))) return false
+    if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code !== 0) return false
+    yield* gitOk("remote", folder, env, ["remote", "remove", "origin"])
+    return true
+  })
+
+/**
  * A remote URL without the credentials it may carry (the text before the last `@` of the
  * authority).
  */

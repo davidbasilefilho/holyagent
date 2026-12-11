@@ -115,8 +115,9 @@ import {
   WithTrailer,
   Verbatim,
   Presented,
-  Streamed
-} from "./chunks/pwxpmb37.js";
+  Streamed,
+  setRecording
+} from "./chunks/zry0sepz.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
@@ -132,15 +133,14 @@ import {
   clearMarker2
 } from "./chunks/bd27m906.js";
 import {
-  remoteProblem,
+  remoteProblem
+} from "./chunks/09sb4wjq.js";
+import"./chunks/z354kvtg.js";
+import"./chunks/8p231c41.js";
+import {
   commandName,
   recordRun
-} from "./chunks/pw7fck7m.js";
-import {
-  harnessOf,
-  telemetryFolder
-} from "./chunks/wg6pm0c0.js";
-import"./chunks/0hy1b1bg.js";
+} from "./chunks/mfhn6hwq.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -152,6 +152,10 @@ import {
 import {
   version
 } from "./chunks/zkea5x6j.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/xj8qh9c1.js";
 import {
   isNone,
   isSome,
@@ -174,7 +178,6 @@ import {
   flatMap,
   andThen,
   map3,
-  as,
   catch_,
   catchTag,
   catchCause,
@@ -1600,7 +1603,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/5yzf8vby.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/86mkqjcc.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2607,13 +2610,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/zzf7ka89.js"));
-var settings = () => promise(() => import("./chunks/07zraekg.js"));
+var repository = () => promise(() => import("./chunks/1mcw6e85.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
-var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/5vkgrr0a.js")),
-  promise(() => import("./chunks/8s2vsnea.js"))
+  promise(() => import("./chunks/14ycyk0r.js")),
+  promise(() => import("./chunks/6cn8pnnk.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2627,15 +2628,6 @@ var topOf = (call) => gen(function* () {
       hint: "Usage: telemetry report [--json] [--top N] [--machine <id|name>]"
     });
   return top;
-});
-var writeEnable = (call, on) => gen(function* () {
-  const core = yield* settings();
-  const integration = harnessOf(call.env);
-  const sources = { env: call.env, root: undefined };
-  const view = yield* core.settingsView(sources, integration);
-  const overridden = view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !== undefined;
-  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.enable` : "telemetry.enable");
-  yield* core.setSetting(sources, "user", key, on);
 });
 var outcome = (last) => {
   if (last.error !== undefined)
@@ -2678,8 +2670,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6v4aq6r7.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/41601fn6.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/ntjfa5h1.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/nzgckde6.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2737,7 +2729,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(as(undefined), catch_((error) => marker().pipe(flatMap(({ writeMarker }) => writeMarker(folderOf(call))), as(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen((hint) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(flatMap(({ hint }) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
@@ -2746,7 +2738,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, true).pipe(andThen(marker()), flatMap(({ clearMarker }) => clearMarker(folderOf(call))), andThen(() => status2(call)))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(andThen(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],

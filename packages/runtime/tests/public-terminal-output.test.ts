@@ -263,6 +263,9 @@ test.skipIf(!posix)(
       ["Configure Claude Code", "\r\x1b[F\r"],
       ["❯ Apply", "\r"],
       ["Close (Enter or q)", "q"],
+      // After the screen closes, setup asks the telemetry questions once; take the recommended answers.
+      ["Record how HolyAgent runs on this machine?", "\r"],
+      ["Where should the records be shared?", "\r"],
     ] as const
     let stage = 0
     let offset = 0

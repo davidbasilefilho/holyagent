@@ -3,7 +3,7 @@
 import {
   MAX_LINE_CHARS,
   LEGACY_MACHINE2
-} from "./wg6pm0c0.js";
+} from "./z354kvtg.js";
 import {
   decodeUnknownOption,
   String2,
