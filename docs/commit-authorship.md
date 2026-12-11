@@ -14,7 +14,7 @@ An earlier design also detected how to commit and then committed through GitHub'
 holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>
 ```
 
-- Refuses exactly the agent's identity with `AgentIdentity`: the email `noreply@anthropic.com`, or the name `Claude` or `Claude Code` in any letter case. A person whose name only contains Claude passes. Set the user's own with `git config user.name <name>` and `git config user.email <email>` in the repository. In a claude.ai cloud session it checks the author instead (below).
+- Refuses exactly the agent's identity with `AgentIdentity`: the email `noreply@anthropic.com` (Claude Code) or `noreply@openai.com` (Codex), or the name `Claude`, `Claude Code` or `Codex` in any letter case. A person whose name only contains one of them (`Claude Dupont`, `Codex Dupont`) passes, and so does another `openai.com` or `anthropic.com` address. Set the user's own with `git config user.name <name>` and `git config user.email <email>` in the repository. In a claude.ai cloud session it checks the author instead (below).
 - Stages exactly the named paths and, in the `branch` and `local` state modes (a project that chose none is in `local`), refuses any path under `.holyagent/` except `config.json`, the project's settings, which may be named in every mode and is added even where `local` excludes the folder: Intent state is committed on the state branch by the holyagent commands, or by nothing, never on a work branch. In the `work` mode it stages the changed state files (`.holyagent/local/` excepted, which git ignores) with the named paths. If something else is already staged the command refuses (`StagedOutsideScope`), and with nothing changed it refuses (`NothingToCommit`).
 - Cleans and checks the message (below), then runs `git commit`, so the repository's own hooks run, a `commit-msg` hook included.
 
@@ -36,8 +36,10 @@ The no-attribution rule covers the author and the commit text; the Claude commit
 `vcs commit`, the title and body of `vcs pr`, and the `commit-msg` hook first remove:
 
 - `Claude-Session:` trailers and claude.ai links,
-- the "Generated with … Claude Code" footer line,
-- `Co-authored-by:` trailers that name the agent (the name `Claude` or `Claude Code`, or an `anthropic.com` address); human co-authors stay.
+- the "Generated with … Claude Code" footer line, and Codex's `Generated with [Codex](https://openai.com/codex/).` line when it stands alone,
+- `Co-authored-by:` trailers that name the agent (the name `Claude`, `Claude Code` or `Codex`, an `anthropic.com` address, or exactly `noreply@openai.com`); human co-authors stay, an `openai.com` colleague included.
+
+Codex's forms come from its git attribution extension (`codex-rs/ext/git-attribution/src/world_state.rs` in [openai/codex](https://github.com/openai/codex)), which a user turns on in Codex's settings (off by default) and which tells the model to end a commit message with `Co-authored-by: Codex <noreply@openai.com>` and to put `Generated with [Codex](https://openai.com/codex/).` in a PR body. Codex adds no committer or author identity of its own, so the author check above covers a `git config` that names Codex and the trailers cover the text. `vcs identity` is for claude.ai cloud sessions and stays unavailable under Codex.
 
 If the cleaned text still contains one of these phrases as whole words, case-insensitively, the command refuses with `MessageRefused` (exit 3): `the user`, `user asked`, `as requested`, `the assistant`, `this session`, `subagent`, `Claude Code`, `Claude Opus`, `Claude Sonnet`, `Claude Haiku`, `Claude Fable`. A project whose domain uses a phrase legitimately lists it in `.holyagent/config.json`:
 
@@ -66,7 +68,7 @@ A raw `git commit` still runs: the Claude Code rule that commits go through `hol
 
 ## Settings that `holyagent setup` writes
 
-`attribution.commit` and `attribution.pr` as empty strings and `attribution.sessionUrl` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link. Setup also recommends `includeGitInstructions` as `false`, which removes Claude Code's built-in commit and PR instructions from the context, and writes it only after you answer the question once (`--git-instructions apply`; `keep` leaves them in force). They apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
+`attribution.commit` and `attribution.pr` as empty strings and `attribution.sessionUrl` as `false`, in your user settings (see [usage.md](usage.md#user-settings)). They stop Claude Code adding its trailer, its PR line and the session link. Claude Code's built-in commit and PR instructions stay in force, and the empty `attribution` keys already keep their trailer and PR line out; setup writes `includeGitInstructions: false` only when you pass `--git-instructions apply` ([usage.md](usage.md#opinionated-by-design) says where the root's rules govern instead). The `attribution` keys apply to commits made by Claude Code itself; `vcs commit` and the hook clean the text either way.
 
 ## What the plugin cannot remove
 

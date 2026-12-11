@@ -245,7 +245,7 @@ export const recommend = (
       assignmentIds,
       reason: config.workflowsAvailable
         ? "dispatch directly and continue any warm specialists without a workflow"
-        : `the ${words.workflowTool} tool is disabled or unavailable`,
+        : words.workflowsUnavailable,
     }
   const [first] = chosen
   if (first === undefined) return undefined

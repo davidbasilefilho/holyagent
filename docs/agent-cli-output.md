@@ -42,9 +42,21 @@ Every invocation writes one TOON document to stdout. This includes help, errors 
 
 The bundled host entry handles hook JSON and browser server MCP messages for the integrations.
 
+## Host
+
+The CLI words its help, plan and dispatch output for the host that runs it, which `HOLYAGENT_HOST` names: `claude` (the default), `pi` or `codex`. Any other value is a usage error. The agent CLI each integration ships sets the variable itself: Claude's always answers as `claude`, and the one Pi and Codex share answers as `codex` when the variable is exactly `codex` and as `pi` otherwise. Under `codex`:
+
+- `assignment dispatch` prints the profile name `holyagent-<agent>`, such as `holyagent-worker-implementation`, to pass as `spawn_agent`'s `agent_type`, and no model or effort: the profile that `setup codex` writes as `agents/<name>.toml` in the Codex home pins both. The prompt has the specialist read its brief with the shell.
+- A warm specialist continues with `send_input` or `followup_task`, and `reconcile` confirms an agent is gone with `wait_agent` or its transcript.
+- Codex has no workflow tool, so workflows are never available (`HOLYAGENT_WORKFLOWS` and Claude's settings do not change that) and `plan` launches direct subagents. `HOLYAGENT_ROUTING_PROFILE` selects nothing, because the profile pins the model. `assignment record` takes the id `spawn_agent` returns as it is and refuses the workflow forms, and `assignment reports`, `vcs identity` and Claude's hooks are not listed.
+
+`setup codex` makes the commands Codex runs see `HOLYAGENT_HOST=codex` ([the host variable](../packages/integrations/codex/README.md#the-host-variable)).
+
 HolyCodex v0.16.12 is the precedent for shipping separate executables and validating options before running an agent operation. HolyAgent applies that separation with typed flags, TOON results and its existing JSON state schemas. [HolyCodex bin manifest](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/cli/package.json#L9-L12), [HolyCodex option validation](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/agent/src/index.ts#L364)
 
 ## Managed Codex Cloud setup
+
+The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a pinned line in the environment's Install script ([the line](install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
 
 Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
 

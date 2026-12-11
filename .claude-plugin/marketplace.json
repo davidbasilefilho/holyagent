@@ -9,31 +9,31 @@
       "name": "holyagent",
       "source": "./packages/integrations/claude/dist/holyagent",
       "description": "A root agent that plans work as Intents and Assignments and eighteen specialists it dispatches, with a CLI that keeps their state.",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     {
       "name": "design",
       "source": "./packages/integrations/claude/dist/design",
       "description": "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     {
       "name": "iteration",
       "source": "./packages/integrations/claude/dist/iteration",
       "description": "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     {
       "name": "delivery",
       "source": "./packages/integrations/claude/dist/delivery",
       "description": "Deliver a change and work while the user is away: take a finished change through its pull request, CI and review to a verified merge (babysit), and keep authorized work moving without questions when the user is busy (user-busy).",
-      "version": "0.4.5"
+      "version": "0.4.6"
     },
     {
       "name": "prompting",
       "source": "./packages/integrations/claude/dist/prompting",
       "description": "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the model family it targets.",
-      "version": "0.4.5"
+      "version": "0.4.6"
     }
   ]
 }

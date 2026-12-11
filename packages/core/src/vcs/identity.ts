@@ -1,17 +1,21 @@
-/** The email the agent runtime configures for its commits. */
-const AGENT_EMAIL = "noreply@anthropic.com"
+/**
+ * The emails the agent runtimes configure for their commits: Claude Code's, and the one Codex puts
+ * in its `Co-authored-by` trailer (`codex-rs/ext/git-attribution/src/world_state.rs`).
+ */
+const AGENT_EMAILS: ReadonlyArray<string> = ["noreply@anthropic.com", "noreply@openai.com"]
 
-/** The names the agent runtime configures; a person whose name merely contains one is not it. */
-const AGENT_NAMES: ReadonlyArray<string> = ["claude", "claude code"]
+/** The names the agent runtimes configure; a person whose name merely contains one is not one. */
+const AGENT_NAMES: ReadonlyArray<string> = ["claude", "claude code", "codex"]
 
 /**
  * True for exactly the identity an agent runtime configures, which never belongs to the user: the
- * email `noreply@anthropic.com`, or the name "Claude" or "Claude Code" (any letter case, any run of
- * spaces, tabs or non-breaking spaces between the words counting as one space). A person whose name
- * only contains Claude, such as "Claude Dupont", is not an agent.
+ * emails `noreply@anthropic.com` and `noreply@openai.com`, or the name "Claude", "Claude Code" or
+ * "Codex" (any letter case, any run of spaces, tabs or non-breaking spaces between the words
+ * counting as one space). A person whose name only contains one, such as "Claude Dupont", is not an
+ * agent.
  */
 export const looksLikeAgent = (identity: { readonly name: string; readonly email: string }) =>
-  identity.email.trim().toLowerCase() === AGENT_EMAIL ||
+  AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) ||
   AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase())
 
 /**

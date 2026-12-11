@@ -524,17 +524,17 @@ describe("the setup skill", () => {
     expect(description).toMatch(/review or undo/)
   })
 
-  test("it repairs an incomplete setup without a dry run or confirmation, asks only the git question, reports briefly and returns to the task", () => {
+  test("it repairs an incomplete setup without a dry run or confirmation, never asks about the git instructions, reports briefly and returns to the task", () => {
     expect(text).toContain("no `--dry-run`, preview or confirmation")
-    expect(text).toContain("AskUserQuestion")
-    expect(text).toContain("`Apply (recommended)` first")
-    expect(text).toContain("HolyAgent's root carries its own git rules")
+    expect(text).toContain("Do not ask about Claude Code's built-in git instructions")
+    expect(text).not.toContain("Drop Claude Code's built-in git instructions?")
+    expect(text).not.toContain("`Apply (recommended)` first")
     expect(text).toContain("--git-instructions apply")
     expect(text).toContain("report in one or two lines what changed")
     expect(text).toContain("go back to the user's task")
   })
 
-  test("its argument hint offers the git answer and none of the removed opt-in flags", () => {
+  test("its argument hint still accepts the git answer and none of the removed opt-in flags", () => {
     const hint = field(text, "argument-hint") ?? ""
     expect(hint).toContain("--git-instructions apply|keep")
     for (const removed of ["--deny-native-web", "--omit-git-instructions", "--opus-high-effort"])

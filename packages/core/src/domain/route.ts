@@ -63,7 +63,7 @@ export type Effort = typeof Effort.Type
 
 /** A planned profile launch; this records intent, not the model observed by the host. */
 export const IntendedLaunch = Schema.Struct({
-  host: Schema.Literals(["pi", "claude"]),
+  host: Schema.Literals(["pi", "claude", "codex"]),
   provider: Schema.String,
   model: Schema.String,
   effort: Schema.String,

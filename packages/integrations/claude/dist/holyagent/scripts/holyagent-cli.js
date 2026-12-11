@@ -4,20 +4,30 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/swgpy8br.js";
+} from "./chunks/mw6xrxvz.js";
 import {
   StateIo,
   hasCode,
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/25y7bt7d.js";
+} from "./chunks/hnmw4bp0.js";
 import {
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  Literal,
+  Unknown,
+  String2,
+  Struct,
+  Literals,
+  isPattern,
+  fromJsonString,
   RoleTask
-} from "./chunks/2cj7q1bb.js";
+} from "./chunks/sxdnw1pp.js";
 import {
   stateDirectory
-} from "./chunks/ftjs0c31.js";
+} from "./chunks/0n5acqf5.js";
+import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -95,52 +105,42 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/mgme4zfd.js";
-import"./chunks/zg88h5jg.js";
+} from "./chunks/w2vajnn2.js";
+import"./chunks/4zetbyna.js";
 import {
-  providerEnv,
   inCloudSession,
+  providerEnv,
   detectForm
-} from "./chunks/mt734bm3.js";
+} from "./chunks/waevc14e.js";
 import {
   Usage
-} from "./chunks/fqmzxryc.js";
+} from "./chunks/7sz6vvdw.js";
 import {
   OFF_FILE2,
   markerSet2,
   clearMarker2
 } from "./chunks/bd27m906.js";
 import {
-  harnessOf,
-  telemetryFolder,
   remoteProblem,
   commandName,
   recordRun
-} from "./chunks/8wmhm57f.js";
-import"./chunks/bhr5s6nr.js";
-import"./chunks/b8k59341.js";
+} from "./chunks/9mmhds7y.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/wg6pm0c0.js";
+import"./chunks/0hy1b1bg.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/953g7sb1.js";
+} from "./chunks/jgjgv158.js";
 import"./chunks/6wm1b8am.js";
 import {
   spawn
 } from "./chunks/40xk4zkv.js";
 import {
   version
-} from "./chunks/e9sjzrvw.js";
-import {
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  Literal,
-  Unknown,
-  String2,
-  Struct,
-  Literals,
-  isPattern,
-  fromJsonString
-} from "./chunks/xr9xmykb.js";
+} from "./chunks/d1r95qg4.js";
 import {
   isNone,
   isSome,
@@ -180,10 +180,11 @@ import {
 } from "./chunks/2yc1n5w2.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
+var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
   return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
-    message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
+    message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
 };
@@ -357,7 +358,7 @@ var VCS_COMMANDS = [
     notes: [
       "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
-      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
+      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured"
     ],
     flags: {},
@@ -391,7 +392,7 @@ var VCS_COMMANDS = [
     summary: "Set the commit author of this clone in its local git config (author.name and author.email), so a commit has the user as author and keeps the committer",
     notes: [
       "for a claude.ai cloud session: take the name, id and login from the GitHub connector's get_me, and pass the email as <id>+<login>@users.noreply.github.com",
-      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code)"
+      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex)"
     ],
     flags: {},
     raw: true,
@@ -1149,7 +1150,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         parallel: result.assignmentIds.length > 1 ? true : undefined,
         fallback: result.action === "workflow" ? present2({
           action: "subagent",
-          when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
+          when: `only if ${wordsFor(host).workflowsUnavailable}`,
           assignments: result.fallback.assignmentIds,
           parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
           afterwards: result.fallback.afterwards
@@ -1232,11 +1233,12 @@ var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
+var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
 var dispatchOutput = (words) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
+  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
 });
 var recordHelp = (words) => ({
-  summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
+  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
     words.recordNote,
@@ -1246,11 +1248,13 @@ var recordHelp = (words) => ({
 var closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
-  "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object"
+  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
 ];
-var reportsSummary = (words) => `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
-var reportsNotes = (words) => [
+var createSummary = (words) => `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`;
+var closeInput = (words) => `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`;
+var reportsSummary = (words) => words.journal === undefined ? "Not available under this host, which has no workflow journal: pass each report to assignment close" : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
+var reportsNotes = (words) => words.journal === undefined ? [] : [
   "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
   "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
@@ -1264,7 +1268,8 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "create"],
     usage: "assignment create [--input <json>]",
-    summary: "Plan an Assignment as Ready without starting it (for plan and workflows)",
+    summary: createSummary(CLAUDE_WORDS),
+    forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
     notes: ["the draft rules are under assignment dispatch"],
     flags: { input: "string" },
@@ -1316,9 +1321,9 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "close"],
     usage: CLOSE_USAGE,
     summary: "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input: "the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with `evidence:` and one `<criterion or evidence label>: <support>` line per blocking criterion and required label. With --report-json it is a JSON report object returned by an agent() that was given a schema ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)",
+    input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: closeNotes(words) }),
+    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
     flags: { outcome: "string", accept: "string", "report-json": "boolean" },
     positionals: 1,
     core: true,
@@ -1340,6 +1345,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "reports"],
+    hosts: ["claude", "pi"],
     usage: REPORTS_USAGE,
     summary: reportsSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),
@@ -1410,7 +1416,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/n9zkdy9v.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/gpwzcc2p.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1421,8 +1427,9 @@ var CODEX_CLOUD_SETUP = {
         cloudActivation: "unverified",
         steps: [
           "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-          "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
-          "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+          `Either add the one pinned line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+          "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+          "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
           "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
         ]
       };
@@ -1432,7 +1439,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/177f8taw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/zbpjs0wq.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1763,18 +1770,24 @@ var MIGRATE_COMMANDS = [
     run: coreCommand("migrate")
   }
 ];
-var planNotes = (words) => [
+
+var planNotes = (words) => words.workflowTool === undefined ? [
+  "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
+  ...words.launchNote === undefined ? [] : [words.launchNote],
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message}`
+] : [
   "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
   ...words.launchNote === undefined ? [] : [words.launchNote],
-  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where the ${words.workflowTool} tool is disabled or unavailable: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
 ];
+var planSummary = (words) => `Choose ${words.workflowTool === undefined ? "direct agents or warm continuations" : "direct agents, warm continuations or a workflow"} for the Ready Assignments of the Intent in use`;
 var OVERVIEW_COMMANDS = [
   {
     path: ["plan"],
     usage: "plan",
-    summary: "Choose direct agents, warm continuations or a workflow for the Ready Assignments of the Intent in use",
+    summary: planSummary(CLAUDE_WORDS),
     notes: planNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: planNotes(words) }),
+    forHost: (words) => ({ summary: planSummary(words), notes: planNotes(words) }),
     flags: {},
     positionals: 0,
     core: true,
@@ -1801,10 +1814,10 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { join } from "path";
-var core = () => promise(() => import("./chunks/r1mmky09.js"));
+var core = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var INTEGRATION_HINT = "Choose claude or pi.";
+var INTEGRATION_HINT = "Choose claude, pi or codex.";
 var integrationOf = (call) => gen(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* core();
   const given = stringFlag(call.args, "integration");
@@ -1830,7 +1843,7 @@ var withMarker = (call, result, integration) => {
 };
 var clearMarkers = (call, key) => {
   const [first] = key.segments;
-  const named = first === "claude" || first === "pi" ? [first] : ["claude", "pi"];
+  const named = first === "claude" || first === "pi" || first === "codex" ? [first] : ["claude", "pi", "codex"];
   return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, Bun.main)));
 };
 var view = (call) => gen(function* () {
@@ -1956,7 +1969,7 @@ var usageLines = (call) => {
 var ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
+  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
 ];
@@ -2152,7 +2165,7 @@ var SETTINGS_COMMANDS = [
     summary: word === "list" ? "List the settings by group with their effective value, source and a one-line description" : "List the settings (alias of `settings list`)",
     output: "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, codex, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown"
     ],
     flags: { integration: "string", ...PLAIN },
@@ -2193,7 +2206,7 @@ var SETTINGS_COMMANDS = [
     output: "the groups of settings with their key counts and the commands",
     notes: [
       ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
+      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
       SETTINGS_PERMISSION
     ],
     flags: { ...PLAIN },
@@ -2251,13 +2264,13 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/ynrxnm0s.js"));
-var settings = () => promise(() => import("./chunks/r1mmky09.js"));
+var repository = () => promise(() => import("./chunks/t6rtwwxy.js"));
+var settings = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/xx42f6hy.js")),
-  promise(() => import("./chunks/1mscwba0.js"))
+  promise(() => import("./chunks/vt361n6y.js")),
+  promise(() => import("./chunks/8s2vsnea.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2322,9 +2335,9 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId } = yield* promise(() => import("./chunks/85cdr3my.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/ggvgc6hn.js"));
-      const id = yield* readMachineId(folder);
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6v4aq6r7.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/41601fn6.js"));
+      const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
       const wanted = stringFlag(call.args, "machine");
@@ -2351,8 +2364,8 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now"
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
     flags: {},
     stateless: true,
@@ -2370,7 +2383,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync === "on" ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
     })
   },
@@ -2398,7 +2411,7 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour"
+      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
     ],
     flags: {},
     stateless: true,
@@ -2427,10 +2440,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/q2k2jzv6.js")),
-  promise(() => import("./chunks/bzv7fkt0.js"))
+  promise(() => import("./chunks/zm197x5j.js")),
+  promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/mg73eh6p.js"));
+var meterModule = () => promise(() => import("./chunks/30fbwm8h.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2895,6 +2908,7 @@ hint: ${hint}
 `, code };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
 for (const stream of [process.stdout, process.stderr])
   stream.on("error", (error) => {

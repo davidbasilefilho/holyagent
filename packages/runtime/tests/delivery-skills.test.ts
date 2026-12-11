@@ -7,7 +7,7 @@ import { FAMILIES } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { BABYSIT_SKILL, OWNED_SKILLS, skillFiles, skillRouter } from "../src/instructions/skills.ts"
 import { piSkillAccess } from "../src/pi/skills.ts"
-import { CODEX_STARTUP_NOTE, codexSkillFiles } from "../src/setup/codex/assets.ts"
+import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 
 const read = (path: string) => Bun.file(new URL("../../../" + path, import.meta.url)).text()
 const codex = (name: string) =>
@@ -72,8 +72,10 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(discovery).toContain("only when the user's words authorize it")
   expect(discovery).toContain("confirms that the merge produced what was expected")
   expect(discovery).not.toMatch(/\bCI\b|\bSHA\b|\bCLI\b|babysit/i)
-  expect(CODEX_STARTUP_NOTE).toContain("Use it after every relevant push or merge")
-  expect(CODEX_STARTUP_NOTE).toContain("verify the expected outputs after any authorized merge")
+  expect(CODEX_ROOT_TEXT).toContain("After every relevant push or merge, follow delivery")
+  expect(CODEX_ROOT_TEXT).toContain(
+    "An authorized merge does not finish expected post-merge CI or delivery",
+  )
 })
 
 test("synthetic PR with four releases stays open after merge and green CI until every authorized release is verified", () => {

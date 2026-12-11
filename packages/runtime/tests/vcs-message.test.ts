@@ -121,6 +121,38 @@ describe("cleaning", () => {
     expect(cleanMessage(text)).toBe(text)
   })
 
+  // Codex's git attribution extension (codex-rs/ext/git-attribution/src/world_state.rs, enabled by
+  // the user) tells the model to end a commit with `Co-authored-by: Codex <noreply@openai.com>` and
+  // to put `Generated with [Codex](https://openai.com/codex/).` in a PR body.
+  test("Codex's co-author trailer and generated-with footer are removed", () => {
+    const dirty = [
+      "Fix the parser",
+      "",
+      "Handle nested input.",
+      "",
+      "Generated with [Codex](https://openai.com/codex/).",
+      "🤖 Generated with Codex",
+      "[Generated with Codex]",
+      "Co-authored-by: Codex <noreply@openai.com>",
+      "Co-Authored-By: GPT <noreply@openai.com>",
+      "Co-authored-by: Codex <codex@example.com>",
+    ].join("\n")
+    expect(cleanMessage(dirty)).toBe("Fix the parser\n\nHandle nested input.")
+  })
+
+  test("what only resembles Codex's attribution stays", () => {
+    const text = [
+      "Fix it",
+      "",
+      "Generated with Codex to refactor the parser",
+      "Generated with a Codex style guide",
+      "See https://openai.com/codex/ for the tool",
+      "Co-authored-by: Dana <dana@openai.com>",
+      "Co-authored-by: Codex Dupont <dupont@example.com>",
+    ].join("\n")
+    expect(cleanMessage(text)).toBe(text)
+  })
+
   test("ordinary trailers survive", () => {
     expect(cleanMessage("Fix it\n\nSigned-off-by: A <a@b.c>")).toContain("Signed-off-by")
   })

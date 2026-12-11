@@ -12,38 +12,30 @@ import {
   compactionAnswered,
   compactionKept,
   compactionOverride,
-  gitInstructionsPending,
   missingSettingKeys,
 } from "./settings.ts"
 import { findCommand } from "./shell.ts"
 
-/** What one settings file lacks: required keys, and whether the git recommendation is open. */
-interface Gaps {
-  readonly keys: ReadonlyArray<string>
-  readonly git: boolean
-}
-
 /**
  * The one line a SessionStart hook adds when HolyAgent's setup is incomplete, or undefined when it
  * is complete. Incomplete means `ctx7` is not found (on the search path, in Bun's global bin
- * directory or in HolyAgent's tool directory), a required key of the user settings is missing, or
- * the `includeGitInstructions` recommendation is still unanswered: the key is unset and the setup
- * record holds no answer. The project and local settings of the session's folder (`cwd`) count
- * towards the keys and the answer too, so the line stops once `setup --scope project|local` has run
- * there. The line tells the root to load the setup skill before the user's task. It reads files and
- * looks commands up and nothing more: no process is spawned, nothing is installed and nothing is
- * written. In a claude.ai cloud session the plugin entries are not required (claude.ai installs the
- * plugin) and the git recommendation is left out, since the environment's setup script cannot ask
- * it; the line then also names the fix, adding {@link CLOUD_FIX}'s environment setup script, which
- * takes effect from the next new session. A file that is not a JSON object, or a record that cannot
- * be read, is not reported, since setup cannot repair it. A project file whose compaction question
- * was answered (the keys written, or kept out of the shared settings) counts as holding the
- * compaction keys. When the user settings override HolyAgent's compaction window (a larger
- * per-model `autoCompactWindow`, `autoCompactEnabled: false` or a larger
- * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`, see {@link compactionOverride}), one
- * more sentence suggests `/autocompact auto all` and offers `--compaction keep`, alone when setup
- * is otherwise complete; a window that holds adds nothing, and neither does an override once a
- * `keep` answer is recorded for the user settings or the local settings of the session folder.
+ * directory or in HolyAgent's tool directory) or a required key of the user settings is missing;
+ * `includeGitInstructions` is no required key, so it is never named. The project and local settings
+ * of the session's folder (`cwd`) count towards the keys too, so the line stops once `setup --scope
+ * project|local` has run there. The line tells the root to load the setup skill before the user's
+ * task. It reads files and looks commands up and nothing more: no process is spawned, nothing is
+ * installed and nothing is written. In a claude.ai cloud session the plugin entries are not
+ * required (claude.ai installs the plugin); the line then also names the fix, adding
+ * {@link CLOUD_FIX}'s environment setup script, which takes effect from the next new session. A
+ * file that is not a JSON object, or a record that cannot be read, is not reported, since setup
+ * cannot repair it. A project file whose compaction question was answered (the keys written, or
+ * kept out of the shared settings) counts as holding the compaction keys. When the user settings
+ * override HolyAgent's compaction window (a larger per-model `autoCompactWindow`,
+ * `autoCompactEnabled: false` or a larger `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`,
+ * see {@link compactionOverride}), one more sentence suggests `/autocompact auto all` and offers
+ * `--compaction keep`, alone when setup is otherwise complete; a window that holds adds nothing,
+ * and neither does an override once a `keep` answer is recorded for the user settings or the local
+ * settings of the session folder.
  */
 export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | undefined> => {
   const cloud = inCloudSession(env)
@@ -52,32 +44,22 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
   )
   const gaps = Effect.fn("gaps")(function* (file: string) {
     const answered = yield* compactionAnswered(env, file).pipe(Effect.orElseSucceed(() => false))
-    return {
-      keys: (yield* missingSettingKeys(file, cloud)).filter(
-        (key) => !answered || !COMPACTION_KEYS.includes(key),
-      ),
-      git: cloud
-        ? false
-        : yield* gitInstructionsPending(env, file).pipe(Effect.orElseSucceed(() => false)),
-    } satisfies Gaps
+    return (yield* missingSettingKeys(file, cloud)).filter(
+      (key) => !answered || !COMPACTION_KEYS.includes(key),
+    )
   })
   // A project or local file that cannot be read (or is no JSON object) adds nothing, so it never
   // hides a gap; the user file that cannot be read silences the check, as before.
   const lacking = (file: string) =>
     gaps(file).pipe(
-      Effect.map((found): Gaps | undefined => found),
+      Effect.map((found): ReadonlyArray<string> | undefined => found),
       Effect.orElseSucceed(() => undefined),
     )
   const missing = Effect.gen(function* () {
     const user = yield* gaps(userFiles(env).settings)
-    if (cwd === undefined || (user.keys.length === 0 && !user.git)) return user
+    if (cwd === undefined || user.length === 0) return user
     const others = yield* Effect.all((yield* projectSettingsFiles(cwd)).map(lacking))
-    return {
-      keys: user.keys.filter((key) =>
-        others.every((found) => found === undefined || found.keys.includes(key)),
-      ),
-      git: user.git && others.every((found) => found === undefined || found.git),
-    } satisfies Gaps
+    return user.filter((key) => others.every((found) => found === undefined || found.includes(key)))
   })
   // A `keep` recorded for the user settings or the session's local settings means the larger window
   // is deliberate, so the line it would add every session stays out.
@@ -94,13 +76,12 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
       ? Effect.succeed(undefined)
       : compactionOverride(userFiles(env).settings).pipe(Effect.orElseSucceed(() => undefined)),
   )
-  const gapsFound = missing.pipe(Effect.orElseSucceed((): Gaps => ({ keys: [], git: false })))
+  const gapsFound = missing.pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))
   return Effect.all([gapsFound, override]).pipe(
-    Effect.map(([{ keys, git }, overridden]) => {
+    Effect.map(([keys, overridden]) => {
       const lacks = [
         ...(Option.isNone(ctx7) ? ["ctx7"] : []),
         ...(keys.length === 0 ? [] : ["user settings keys"]),
-        ...(git ? ["an answer on includeGitInstructions"] : []),
       ]
       const note =
         overridden === undefined

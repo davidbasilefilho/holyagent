@@ -96,14 +96,14 @@ const KIMI_SPECIALIST = "kimi-for-coding"
 const kimi = (model: string, thinking: Thinking): RouteChoice => ({ model, thinking })
 
 /**
- * The default route table, the Kimi table of `docs/pi/providers.md`: the root on `k3.1-pro` at
- * high; the specialists that write or judge code on `kimi-for-coding` at max, the mechanical,
- * checking and lookup ones at high; the two visual and the two writing specialists (research and
- * artifact review) on `k3.1-pro`, the maintainer's pick for writing, at high or max. No row runs
- * below high: neither Kimi model has a medium level, and no Pi route runs at low.
+ * The default route table, the Kimi table of `docs/pi/providers.md`: the root, the two visual and
+ * the two writing specialists (research and artifact review) on `k3.1-pro`, the maintainer's pick
+ * for writing; every other specialist on `kimi-for-coding`. Every row runs at high: neither Kimi
+ * model has a medium level, Pi maps only high and max for them, and no route runs at low or above
+ * `xhigh` (the maintainer's standing ceiling), so high is the only level a row can take.
  */
 export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
-  // plans, decides and makes the final pass; max is selectable
+  // plans, decides and makes the final pass
   root: kimi(KIMI_ROOT, "high"),
   // reads and reports the layout
   "Explorer.map": kimi(KIMI_SPECIALIST, "high"),
@@ -118,29 +118,29 @@ export const KIMI_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // bounded edits with a known recipe
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
   // writes the change that gets merged
-  "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
   // spans several systems and contracts
-  "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
   // runs commands along a documented procedure
   "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
   // runs the gates and reports their output
   "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-  // root-cause work needs the deepest reasoning
-  "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+  // root-cause work
+  "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
   // the root makes the final visual pass
   "Worker.visual": kimi(KIMI_ROOT, "high"),
   // the root makes the final visual pass
   "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-  // a missed defect costs more than the tokens
-  "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
+  // finds defects in the change
+  "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
   // judges whether the tests prove the behavior
-  "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
   // checks records against evidence
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
   // judges trust boundaries
-  "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
   // judges instruction text against its requirements: writing goes to Kimi K3.1 Pro first
-  "Reviewer.artifact": kimi(KIMI_ROOT, "max"),
+  "Reviewer.artifact": kimi(KIMI_ROOT, "high"),
 }
 
 /**
@@ -419,15 +419,23 @@ export type RoutingSettings = typeof RoutingSettings.Type
 const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
 
 /**
+ * The `codex` section: read only by the Codex integration. Like Claude's it holds its overrides of
+ * shared settings, so a Codex run is recorded under its own harness and reads its own telemetry
+ * settings.
+ */
+const CodexSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
+
+/**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
  * default. Decode a merged config file with it. Settings common to every integration sit outside
- * the `pi` and `claude` sections, and each of those sections may override them.
+ * the `pi`, `claude` and `codex` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: Schema.optionalKey(RoutingSettings),
 })
 /** The HolyAgent config with every default filled in. */

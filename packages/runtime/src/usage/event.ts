@@ -1,7 +1,11 @@
 import { looksLikeCredential } from "../telemetry/credential.ts"
 
-/** The host whose session files a usage event was read from. */
-export type UsageSource = "claude" | "pi"
+/**
+ * The host whose session files a usage event was read from. No reader produces `codex` events yet,
+ * so a Codex session's tokens are not counted until one does; the source is named here so the
+ * report and its readers carry it.
+ */
+export type UsageSource = "claude" | "pi" | "codex"
 
 /** Tokens split the way the hosts bill them. The four parts never overlap. */
 export interface TokenCounts {

@@ -69,6 +69,8 @@ export const workflowAvailability = (
       return yield* new InvalidDraft({
         message: `HOLYAGENT_WORKFLOWS must be 1 or 0, not ${JSON.stringify(workflowSetting)}`,
       })
+    // Codex has no workflow tool, so no setting makes one available there.
+    if (host === "codex") return false
     if (workflowSetting !== undefined) return workflowSetting === "1"
     if (options.workflowsAvailable !== undefined) return options.workflowsAvailable
     if (host === "pi" || env.CLAUDE_CODE_DISABLE_WORKFLOWS === "1") return false
@@ -114,8 +116,9 @@ export const executionConfig = (options: ContextOptions, root: string) =>
       return yield* new InvalidDraft({
         message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast",
       })
+    // A Codex profile pins its own model and effort, so a routing profile has nothing to select.
     const profileRouting =
-      pi?.enable === false
+      host === "codex" || pi?.enable === false
         ? false
         : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
     return {

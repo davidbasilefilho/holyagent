@@ -1,0 +1,158 @@
+import { Effect } from "effect"
+
+import { InvalidTransition } from "../domain/errors.ts"
+import { record } from "../domain/lifecycle.ts"
+import { findAssignment } from "../domain/project.ts"
+import { agentsFor, routeFor } from "../domain/route.ts"
+import { hasStateFolder } from "../hooks/state-folder.ts"
+import { writeLaunchNote } from "../state/launches.ts"
+import { readOpenState, type Snapshot } from "../state/store.ts"
+import { resolveState } from "../state/tree.ts"
+import { AgentIdMissing, AgentMismatch, describeFailure, StateFolderMissing } from "./errors.ts"
+import { dispatchedAssignment } from "./report.ts"
+
+/** The plugin namespace the host knows the specialists under. */
+export const PLUGIN_NAMESPACE = "holyagent"
+
+const withoutNamespace = (type: string | undefined): string | undefined =>
+  type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
+
+/**
+ * The transition that records the launch of a Running Assignment: binds the agent id, or with none
+ * returns the Assignment to Ready because the launch failed. The `record` command and the launch
+ * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
+ * type that was launched must be the one the Assignment's route names.
+ */
+export const launchTransition = (
+  snapshot: Snapshot,
+  id: string,
+  agentId: string | undefined,
+  launchedAs?: { readonly type: string | undefined },
+) =>
+  Effect.gen(function* () {
+    const assignment = yield* findAssignment(snapshot.project, id)
+    const route = routeFor(assignment.roleTask)
+    const { model, effort } = route
+    // A screen Assignment may be launched as the agent file of either form; the one a machine
+    // uses is decided at dispatch, and a plain agent never carries the screen tools.
+    const agents = agentsFor(route, assignment.screen)
+    const launched = withoutNamespace(launchedAs?.type)
+    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
+      return yield* new AgentMismatch({
+        expected: agents.join(" or "),
+        launched: launchedAs.type,
+      })
+    return yield* record(
+      snapshot.project,
+      snapshot.specialists,
+      id,
+      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
+    )
+  })
+
+/** Ids the host makes are short words; anything else is not echoed into a command to run. */
+const SAFE_ID = /^[\w.:-]{1,80}$/
+
+/**
+ * The id as it may be recorded and echoed into a command; nothing for a value that is not a short
+ * word.
+ */
+export const safeAgentId = (value: unknown): string | undefined =>
+  typeof value === "string" && SAFE_ID.test(value) ? value : undefined
+
+/**
+ * What the root does about a launch that could not be recorded, for the failures where recording by
+ * hand cannot succeed; any other failure may pass on a retry, so it gets the record command.
+ */
+const HAND_BACK: Readonly<Record<string, string>> = {
+  AgentMismatch:
+    "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
+  StateFolderMissing: "Run the command from the project that holds the Assignment.",
+  InvalidTransition:
+    "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
+  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`.",
+}
+
+/** One launch of a specialist, as a host reports it after the call returned. */
+export interface LaunchedAgent {
+  /** The `prompt` of the launch call: only one whose first line is the dispatch marker is recorded. */
+  readonly prompt: unknown
+  /** The `subagent_type` of the launch call, checked against the Assignment's route. */
+  readonly type: unknown
+  /**
+   * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
+   * none.
+   */
+  readonly agentId: string | undefined
+  /** The working directory the launch ran in. */
+  readonly cwd: string
+  /** The environment the state is found with. */
+  readonly env: Readonly<Record<string, string | undefined>>
+  /**
+   * The text that stands for the agent id in the record command of a hand-back when the result
+   * named none; `<agentId>` when not given.
+   */
+  readonly placeholder?: string
+  /** A bound on the recording in milliseconds; a host that ends the hook itself does not set one. */
+  readonly waitMs?: number
+}
+
+/**
+ * Records the launch of a dispatched Assignment's specialist and returns the line to add to the
+ * root's context: that the agent was recorded, or why it was not and what the root does about it.
+ * The Claude hook and the Pi launcher both come through here, so the marker test, the checks and
+ * the hand-back texts cannot differ. A launch whose prompt does not start with the dispatch marker
+ * gives `undefined` and records nothing. Recording is bookkeeping and authorizes nothing, so every
+ * failure only hands the step back; the effect itself never fails.
+ */
+export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | undefined> => {
+  const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined
+  if (id === undefined) return Effect.succeed(undefined)
+  const { agentId } = launch
+  const attempt = Effect.gen(function* () {
+    if (agentId === undefined) return yield* new AgentIdMissing()
+    // Peek: nothing is made and no lock is taken, since launches run in parallel and the host
+    // ends the hook after ten seconds. The state worktree exists, as `assignment dispatch` made it.
+    const { directory } = yield* resolveState(launch.cwd, launch.env, "peek", false)
+    // The state folder is not made here: a project without one has no Assignment to record.
+    if (!(yield* hasStateFolder(directory))) return yield* new StateFolderMissing()
+    const type = launch.type
+    // The checks of `assignment record` on a read of the state, then a note that every read
+    // lays over the Assignment and the next state transition writes into its record.
+    const { assignment } = yield* readOpenState(directory).pipe(
+      Effect.flatMap((snapshot) =>
+        launchTransition(snapshot, id, agentId, {
+          type: typeof type === "string" ? type : undefined,
+        }),
+      ),
+    )
+    const { specialist } = assignment
+    if (specialist === undefined)
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: assignment.state,
+        action: "record the launch of",
+      })
+    yield* writeLaunchNote(directory, {
+      assignmentId: assignment.id,
+      agentId,
+      model: specialist.model,
+      effort: specialist.effort,
+    })
+    return `holyagent: recorded agent ${agentId} for ${id}.`
+  })
+  return (launch.waitMs === undefined ? attempt : attempt.pipe(Effect.timeout(launch.waitMs))).pipe(
+    Effect.catch((error) => {
+      const { tag } = describeFailure(error)
+      const next =
+        HAND_BACK[tag] ??
+        `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` yourself.` +
+          // A result with no agent id can be a launch that failed without an error (Pi's subagent
+          // package reports an unresolved model that way), and no agent exists to record then.
+          (tag === "AgentIdMissing"
+            ? ` If the launch failed, run \`holyagent-cli assignment record ${id} --failed\` instead.`
+            : "")
+      return Effect.succeed(`holyagent: could not record the launch of ${id} (${tag}). ${next}`)
+    }),
+  )
+}

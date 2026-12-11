@@ -35,7 +35,7 @@ import {
   scopeNotices,
   SCOPES,
 } from "../setup/scope.ts"
-import { CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
+import { CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND } from "../setup/settings.ts"
 import { CACHE_TTLS, type ClaudeChoices } from "../setup/settings.ts"
 import { Shell, shellLive } from "../setup/shell.ts"
 import { asStep, installCtx7, type SetupTarget } from "../setup/steps.ts"
@@ -43,6 +43,7 @@ import { t3SettingsFile } from "../setup/t3-settings.ts"
 import { saveSetupResult } from "../setup/tui/result-file.ts"
 import { runInteractive } from "../setup/tui/session.ts"
 import type { Choices } from "../setup/tui/types.ts"
+import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
@@ -65,9 +66,31 @@ const CAPABILITY_FLAGS = Object.fromEntries(
   CAPABILITIES.map((capability) => [capability.name, "string" as const]),
 )
 
-/** A report as the text of stdout, one line each, and exit 1 when any step failed. */
-const printed = (report: Report) =>
-  new Verbatim(`${report.lines.join("\n")}\n`, "", report.ok ? 0 : 1)
+/**
+ * The `~` note that explains a cloud run exiting 0 beside a failed step's `!` line, by the cloud
+ * the run prepares. `holyagent doctor` checks the Claude Code settings and ctx7, not a Codex
+ * profile, so only the Claude note sends the reader to it.
+ */
+const CLOUD_FAILURE_NOTES = {
+  claude:
+    "cloud: a failed step above does not fail this run (exit 0), so the session still starts; `holyagent doctor` reports what is still missing",
+  codex:
+    "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again",
+} as const
+
+/**
+ * A report as the text of stdout, one line each, and exit 1 when any step failed. A `cloud` run
+ * exits 0 instead and keeps the `!` lines: an environment's setup script stops the session or task
+ * from starting on a non-zero exit, and the step (ctx7 while the public quota is spent, say) can be
+ * repaired afterwards.
+ */
+const printed = (report: Report, cloud?: keyof typeof CLOUD_FAILURE_NOTES) => {
+  const lines =
+    cloud !== undefined && !report.ok
+      ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])]
+      : report.lines
+  return new Verbatim(`${lines.join("\n")}\n`, "", report.ok || cloud !== undefined ? 0 : 1)
+}
 
 /**
  * The scope to work on: the `--scope` value when given, else `local` when the user's own untracked
@@ -111,7 +134,7 @@ const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   )
 
 const CODEX_USAGE =
-  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7]"
+  "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]"
 const PublicManifest = Schema.Struct({ name: Schema.Literal("holyagent"), version: Schema.String })
 const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
@@ -258,6 +281,7 @@ const codexCommand: Command = {
     "In a local terminal with a detected ChatGPT desktop app, Codex setup offers a separate optional handoff to the official browser extension store.",
     "--force (-f) opts into replacing conflicting AGENTS.md with a backup and repairing verified legacy HolyAgent delegation keys. Other profile settings are kept.",
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`,
   ],
   flags: {
     "codex-home": "string",
@@ -268,6 +292,7 @@ const codexCommand: Command = {
     "non-interactive": "boolean",
     "skip-ctx7": "boolean",
     "no-tui": "boolean",
+    cloud: "boolean",
   },
   shortFlags: { force: "f" },
   stateless: true,
@@ -278,6 +303,35 @@ const codexCommand: Command = {
       const form = yield* formOf(args, env, CODEX_USAGE)
       const direct = () =>
         codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(Effect.map(printed))
+      if (booleanFlag(args, "cloud")) {
+        // Questions cannot be answered from an environment's setup script, so --cloud never opens
+        // the screen, whatever other flags come with it. It reuses the managed-profile apply that
+        // `setup codex cloud --apply` runs, and like a Claude cloud run it exits 0 beside a failed
+        // step so that the environment still starts.
+        const report = yield* codexPlan(
+          args,
+          env,
+          cwd,
+          installedPackageRoot,
+          dryRun,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          true,
+        )
+        return printed(
+          {
+            ...report,
+            lines: [
+              `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
+              ...report.lines,
+            ],
+          },
+          "codex",
+        )
+      }
       if (
         dryRun ||
         booleanFlag(args, "no-tui") ||
@@ -329,8 +383,9 @@ const switchFlag = Effect.fn("switchFlag")(function* (
 
 /**
  * The Claude Code answer flags: `--git-instructions apply|keep` and `--compaction apply|keep`; an
- * absent flag leaves its recommendation open. `--keep-effort` is no answer: it makes the run keep
- * the root's effort that the settings already hold.
+ * absent flag leaves the compaction question open and keeps Claude Code's git instructions, which
+ * setup never asks about. `--keep-effort` is no answer: it makes the run keep the root's effort
+ * that the settings already hold.
  */
 const CLAUDE_CHOICE_FLAGS = {
   "git-instructions": "string",
@@ -401,19 +456,22 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         ? "Configure HolyAgent for Claude Code, preserving your settings"
         : "Configure HolyAgent for T3 Code, skipping every step already done",
     output:
-      "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed",
+      "report lines: `+` added, `=` already in place, `-` skipped (with --undo: removed), `~` kept or needs you, `!` failed; exit 1 when any step failed" +
+      (usage.includes("--cloud")
+        ? ", except in a cloud run (--cloud, or CLAUDE_CODE_REMOTE=true), which prints the `!` lines and a `~ cloud:` note and exits 0"
+        : ""),
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
       "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
-      "internal Claude entry only: includeGitInstructions false is a recommendation, because HolyAgent's root carries its own git rules and Claude Code's add co-author lines and a second set; while the key is unset and unanswered, setup prints a `~` note and treats nothing as missing; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer, --git-instructions keep leaves Claude Code's instructions in force and records the answer; once the answer is recorded for the settings file, or the key holds any value, nothing asks again",
+      "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one)",
+      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -449,6 +507,11 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       surface,
     }) =>
       Effect.gen(function* () {
+        // The Claude entries are the ones that take --cloud, which a claude.ai cloud session implies.
+        const cloudRun =
+          (target === "claude" || target === undefined) &&
+          (booleanFlag(args, "cloud") || inCloudSession(env))
+        const finish = (report: Report) => printed(report, cloudRun ? "claude" : undefined)
         const resolved = yield* resolveScope(
           stringFlag(args, "scope"),
           usage,
@@ -456,7 +519,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           target === "pi" || (target === undefined && t3Workflow),
         ).pipe(Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)))
         if (resolved instanceof SetupFailure) {
-          return printed({ lines: [`! scope: ${resolved.message}`], ok: false })
+          return finish({ lines: [`! scope: ${resolved.message}`], ok: false })
         }
         const subagentCacheTtl = yield* choiceFlag(
           CacheTtlFlag,
@@ -645,7 +708,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               Effect.succeed({ lines: [`! setup: ${error.message}`], ok: false }),
             ),
           )
-        if (target === "claude") return printed(yield* apply(flagged, capabilities))
+        if (target === "claude") return finish(yield* apply(flagged, capabilities))
         const reviewedCodex = reviewedCodexPlan(args, env, cwd, installedPackageRoot)
         const browserExecutable = stringFlag(args, "browser-executable")
         const interactive = yield* runInteractive({
@@ -743,11 +806,11 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
               }
             : {}),
         })
-        if (interactive.kind === "done") return printed(interactive.report)
+        if (interactive.kind === "done") return finish(interactive.report)
         if (interactive.kind === "applied")
           return surface === "public"
             ? yield* saveSetupResult(interactive.report, booleanFlag(args, "dry-run"), env)
-            : printed(interactive.report)
+            : finish(interactive.report)
         if (
           surface === "public" &&
           target === undefined &&
@@ -811,7 +874,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
             ? []
             : [hint(`OpenCode Browse: ${browseUnavailable}`)]),
         ])
-        if (!report.ok || !openBrowse || browseUnavailable !== undefined) return printed(report)
+        if (!report.ok || !openBrowse || browseUnavailable !== undefined) return finish(report)
         const handoff = yield* Effect.gen(function* () {
           const config = yield* loadPiConfig(env, cwd, resolved.scope)
           if (
@@ -972,8 +1035,8 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
       "setup also writes HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
       "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not.`,
-      "includeGitInstructions false is a recommendation, asked once: --git-instructions apply writes it where unset and --git-instructions keep leaves Claude Code's git instructions in force. Either answer is recorded, and an unanswered recommendation is a note, never a missing setting.",
+      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
+      "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
