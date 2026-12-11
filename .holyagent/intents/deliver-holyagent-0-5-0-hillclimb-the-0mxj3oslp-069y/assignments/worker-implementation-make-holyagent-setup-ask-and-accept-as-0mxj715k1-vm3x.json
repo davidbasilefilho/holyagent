@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0mxj715k1-vm3x",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-holyagent-setup-ask-and-accept-as",
+  "objective": "Make HolyAgent setup ask, and accept as non-interactive flags, whether to record telemetry, whether to create a private git repository for it with gh and use it as the telemetry remote, and whether to turn on autosync.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-setup-telemetry (branch feat/setup-telemetry, based on dev f9840958; bun install is done). Read docs/telemetry.md, packages/runtime/src/telemetry/ (setting.ts, remote.ts, repository.ts) and packages/runtime/src/cli/telemetry.ts and setup.ts first: telemetry.enable (on by default), telemetry.autosync (off by default) and telemetry.remote already exist, with 'holyagent-cli telemetry remote <url>' validating a remote. Add to setup for Claude Code, Pi and Codex the same three choices: telemetry on or off; a remote (create a private repository in the signed-in account with gh, give an existing URL, or none); autosync on or off. Non-interactive flags carry each choice so a cloud environment's setup script can pass them; an omitted flag changes nothing that is already set and keeps today's defaults. Where setup already asks the person (the interactive line setup, and the Claude setup skill, which asks through the ask tool), it asks these too, once, with the recommended answer first. Creating the repository runs gh only when that choice is made, through the Bun Shell, checks that gh is signed in and reports a clear line when it is not or when the name is taken, and never makes a public repository."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'ah e se puder colocar no prompt de install se o usuário vai querer telemetria e se vai querer criar um git repo privado da telemetria dele e se vai querer autosync'.",
+    "Follow AGENTS.md: Effect for effects and tagged errors, Effect Schema at data boundaries, Bun Shell for processes, JSDoc on exports. Keep the setup check and SessionStart quiet about telemetry: none of the three is a required key, since recording is on by default and the remote and autosync are the person's choice. A cloud setup run must still exit 0 when gh is missing or not signed in (a failing setup script stops the session). Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. If a file outside the ownership paths must change, report it instead of editing it."
+  ],
+  "criteria": [
+    {
+      "text": "Setup for Claude Code, Pi and Codex takes non-interactive flags that turn telemetry recording on or off, set the remote to a newly created private repository, an existing URL or none, and turn autosync on or off; an omitted flag leaves the current setting and today's defaults",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Where setup already asks questions (interactive line setup and the Claude setup skill through the ask tool) it asks the three telemetry choices once, recommended answer first, and applies the answers",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Creating the repository makes a private repository in the signed-in gh account only when chosen, sets it as the telemetry remote through the existing remote validation, and reports a clear line (no crash) when gh is missing, not signed in or the name is taken; a cloud run still exits 0",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover each flag, the omitted-flag case, the private-only repository creation with gh stubbed, and the gh failure lines, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and docs/telemetry.md and the setup docs describe the flags and questions",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only setup's telemetry choices, their tests and docs change; the setup check stays silent about telemetry",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/telemetry",
+    "packages/core/src/setup/steps.ts",
+    "packages/core/src/setup/form.ts",
+    "packages/core/src/setup/report.ts",
+    "packages/runtime/src/setup/codex",
+    "packages/integrations/claude/src/setup-skill.md",
+    "packages/runtime/tests/setup.test.ts",
+    "packages/runtime/tests/setup-cli.test.ts",
+    "packages/runtime/tests/setup-cloud.test.ts",
+    "packages/runtime/tests/setup-telemetry.test.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "docs/telemetry.md",
+    "docs/usage.md",
+    "docs/install",
+    "docs/setup-surfaces.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c9"
+  ],
+  "createdAt": "2026-12-11T16:21:35.713Z"
+}
