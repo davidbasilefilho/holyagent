@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxibttw6-fm8n",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "make-a-telemetry-sync-that-finds-a-merge",
+  "objective": "Make a telemetry sync that finds a merge left open by a killed sync settle or abort it before committing, so no run file is committed with conflict-marker lines.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge from dev 16e0d3dd. Finding F1 with its reproduction (e6.sh under /tmp/claude-0/s/668644498738/scratchpad/rr/) and nits F6, F7 are in /home/user/holyagent-work/reports2/assignment-0mxianh1z-wh8t.md."
+  ],
+  "constraints": [
+    "Make no version-control writes; report changed paths. Run targeted tests and mise run build; the root runs the full verify.",
+    "Keep every run: when an open merge (MERGE_HEAD present) is found, settle conflicted run files the way settleConflicts does (union without marker lines) or abort without dropping appended lines; never commit marker lines."
+  ],
+  "criteria": [
+    {
+      "text": "a sync killed after a stopped merge leaves no conflict-marker line on the remote after the next sync, and every run of both sides reaches the remote",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a test that kills or simulates the kill between the stopped merge and the settle fails without the fix and passes with it",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "the branchOf JSDoc no longer says two repositories must not push to one branch (F6), and the docs state the shared-id tie-break when both Claude folders hold history (F7)",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "diff of the changed paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-11T01:48:05.911Z"
+}
