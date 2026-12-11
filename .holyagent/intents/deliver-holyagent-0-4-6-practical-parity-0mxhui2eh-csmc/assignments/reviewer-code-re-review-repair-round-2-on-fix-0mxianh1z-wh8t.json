@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "re-review-repair-round-2-on-fix",
   "objective": "Re-review repair round 2 on fix/telemetry-gaps (PR #274), range 9d38db75..ee3f5137, against the second review's ledger.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-gaps (cwd), branch fix/telemetry-gaps, range 9d38db75..ee3f5137. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-r3.diff. Prior review report with the findings ledger (N1-N5, R4-R12): /home/user/holyagent-work/reports2/assignment-0mxi849ia-rir2.md. Writer report: /home/user/holyagent-work/reports2/assignment-0mxi9jhhh-lq7b.md."
   ],
@@ -45,5 +45,11 @@
     "assignment-0mxi9jhhh-lq7b"
   ],
   "followUpOf": "assignment-0mxi849ia-rir2",
+  "specialist": {
+    "agentId": "aa32afe8362f3f1e2",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T01:15:13.247Z"
+  },
   "createdAt": "2026-12-11T01:15:09.720Z"
 }
