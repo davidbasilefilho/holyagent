@@ -1,0 +1,44 @@
+{
+  "id": "intent-0mxjfqq9y-d3al",
+  "slug": "hillclimb-holyagent-s-agentic-process-by",
+  "objective": "Hillclimb HolyAgent's agentic process by comparing 0.4.5 and 0.5.0 on the same medium tasks in headless runs, fixing what makes either take steps a correct first attempt would not need.",
+  "requirements": [
+    "Maintainer (2026-12-11, verbatim): 'agentic process being more efficient não necessariamente significa token efficiency ... etapas adicionais desnecessárias, ou etapas que o agente faria por padrão que são ineficientes mas podem ser refinadas é algo muito mais importante hoje'; 'se ela puder fazer uma sessão ou outra teste para testar o agentic process do holyagent 0.4.5 e 0.5.0, além de ver o que deu errado em uma e o que deu errado em outra, e o que deu errado nas duas para arrumar e testar. tarefas não muito simples mas não muito complexas para não gastar completamente meu uso mas ter uma visão boa'; 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'isso é um hillclimb ... se conseguir melhorar a questão do hillclimb implícito, o que falei ali implicitamente devia ter virado um hillclimb, e feito isso iterativamente'. Approved in this session through the ask tool: run claude -p headless in this container with plugin 0.4.5 and dev's 0.5.0 on 3 medium tasks, compare, fix and repeat while there is a gain; no cloud session, main repository untouched."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Steps beyond what a correct first attempt needs (extra tool calls, retries, wrong turns, unneeded questions or ceremony) per task fall for 0.5.0 against the 0.4.5 baseline and against the previous round",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c3",
+        "text": "Each task's outcome stays correct (the fix passes its test, the answer matches the source, the change passes review and gates)",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "A request that implies iterating against a baseline without naming hillclimb loads the hillclimb skill on its own",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 4,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-11T20:25:25.895Z"
+}
