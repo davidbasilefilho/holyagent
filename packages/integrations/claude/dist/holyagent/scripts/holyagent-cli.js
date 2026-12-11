@@ -7,6 +7,7 @@ import {
 } from "./chunks/h9zzd17v.js";
 import {
   StateIo,
+  io,
   hasCode,
   nativeEnvValue,
   definedEnv,
@@ -43,6 +44,7 @@ import {
   Criterion,
   AssignmentState,
   runnerOf,
+  IMMUTABLE_ASSIGNMENT_FIELDS,
   DEFAULT_CONFIG,
   AGENT_HOSTS,
   CLAUDE_WORDS,
@@ -52,12 +54,21 @@ import {
   signalGroup,
   withLease,
   WorkTree,
+  withStateLock,
+  git,
+  BOOKKEEPING,
+  committing,
+  fetchEnvironment,
+  fetchRemoteBranch,
+  commitState,
   resolveState,
+  IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
   updateState,
   schemas,
   create,
+  edit,
   dispatch,
   start,
   record,
@@ -105,7 +116,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/kvv3365e.js";
+} from "./chunks/pwxpmb37.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
@@ -168,9 +179,11 @@ import {
   catchTag,
   catchCause,
   catchDefect,
+  catchIf,
   mapError,
   ignore,
   orElseSucceed,
+  timeoutOption,
   timeoutOrElse,
   filterOrFail,
   provide,
@@ -465,11 +478,22 @@ var usages = {
     notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+    usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES
+    ]
+  },
+  "assignment edit": {
+    usage: "assignment edit <id> [--objective <text>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+    notes: [
+      "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
+      "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
+      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at."
     ]
   },
   "intent baseline": {
@@ -549,6 +573,47 @@ var goalFields = (args, usage) => gen(function* () {
     ...assumptions === undefined ? {} : { assumptions }
   };
 });
+var POSITION = /^[1-9]\d*$/;
+var REPLACEMENT = /^([1-9]\d*)=([\s\S]*)$/;
+var itemFlags = (name, withAdd = true) => ({
+  ...withAdd ? { [`add-${name}`]: many } : {},
+  [`remove-${name}`]: many,
+  [`remove-${name}-at`]: many,
+  [`replace-${name}`]: many
+});
+var itemEdit = (args, usage, name, options = {}) => gen(function* () {
+  const read = options.item ?? ((raw) => succeed3(raw));
+  const given = (flag) => (args.values[flag] ?? []).flatMap((raw) => options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw]);
+  const added = yield* forEach(given(`add-${name}`), read);
+  const byPosition = args.values[`remove-${name}-at`] ?? [];
+  if (byPosition.some((position) => !POSITION.test(position)))
+    return yield* invalid(usage, `--remove-${name}-at expects a position counted from 1, such as 2`);
+  const replaced = [];
+  for (const raw of args.values[`replace-${name}`] ?? []) {
+    const parts = REPLACEMENT.exec(raw);
+    if (parts === null)
+      return yield* invalid(usage, `--replace-${name} expects <position>=<new item>, such as 2=new text`);
+    replaced.push({ at: Number(parts[1]), with: yield* read(parts[2] ?? "") });
+  }
+  const removed = [...given(`remove-${name}`), ...byPosition.map(Number)];
+  return added.length + removed.length + replaced.length === 0 ? undefined : {
+    ...added.length === 0 ? {} : { add: added },
+    ...removed.length === 0 ? {} : { remove: removed },
+    ...replaced.length === 0 ? {} : { replace: replaced }
+  };
+});
+var flagOf = (field) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+var ID_REASON = "the id names the record to edit and never changes; give it as the first argument to choose which";
+var fixedFlags = (reasons) => ({
+  ...Object.fromEntries(Object.keys(reasons).map((field) => [flagOf(field), one])),
+  id: one
+});
+var refuseFixed = (args, usage, reasons) => {
+  const reason = (flag) => flag === "id" ? ID_REASON : reasons[flag];
+  const fields = ["id", ...Object.keys(reasons)];
+  const tried = fields.find((field) => args.values[flagOf(field)] !== undefined);
+  return tried === undefined ? void_ : fail3(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
+};
 var optionalIntentId = (args, usage) => gen(function* () {
   const [id, ...extra] = args.positionals;
   if (extra.length > 0)
@@ -579,11 +644,16 @@ var intentInput = (command, argv, usage) => gen(function* () {
       material: toggle,
       "clear-requirements": toggle,
       "edit-criterion": many,
-      "remove-criterion": many
+      "remove-criterion": many,
+      ...itemFlags("requirement"),
+      ...itemFlags("assumption", false),
+      ...fixedFlags(IMMUTABLE_INTENT_FIELDS)
     }
   }, usage);
   if (create)
     yield* withoutPositionals(args, usage);
+  else
+    yield* refuseFixed(args, usage, IMMUTABLE_INTENT_FIELDS);
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value(args, "objective");
   const requested = args.values["requirement"];
@@ -594,12 +664,18 @@ var intentInput = (command, argv, usage) => gen(function* () {
   if (clear && requested !== undefined)
     return yield* invalid(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
+  const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption");
+  if (requirementEdit !== undefined && requirements !== undefined)
+    return yield* invalid(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && requirements === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material");
+  if (objective === undefined && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid(usage, "Supply --objective, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...requirements === undefined ? {} : { requirements },
+    ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
+    ...assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit },
     ...goal
   };
   if (create)
@@ -684,6 +760,65 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   };
   return { argv: [], input: yield* decode(schemas.create, draft, usage) };
 });
+var EDIT_LISTS = [
+  { flag: "scope", field: "scope" },
+  { flag: "constraint", field: "constraints" },
+  { flag: "criterion", field: "criteria", options: { item: (raw) => decodeCriterionFlag(raw) } },
+  { flag: "evidence", field: "evidence" },
+  { flag: "ownership-path", field: "ownershipPaths" },
+  {
+    flag: "operational-path",
+    field: "operationalResources",
+    options: { item: (target) => succeed3({ kind: "local-path", target }) }
+  },
+  { flag: "dependency", field: "dependencies" },
+  { flag: "independent-from", field: "independentFrom" },
+  { flag: "serves", field: "serves", options: { commas: true } }
+];
+var decodeCriterionFlag = (raw) => {
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
+  return parts === null ? fail3(invalid("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] });
+};
+var assignmentEditInput = (argv, usage) => gen(function* () {
+  const args = yield* readAgentFlags(argv, {
+    objective: one,
+    "follow-up-of": one,
+    "clear-follow-up-of": toggle,
+    screen: toggle,
+    "no-screen": toggle,
+    ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
+    ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS)
+  }, usage);
+  yield* refuseFixed(args, usage, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const [rawId, ...extra] = args.positionals;
+  if (rawId === undefined || extra.length > 0)
+    return yield* invalid(usage, "Supply exactly one Assignment id");
+  const id = yield* decode(AssignmentId, rawId, usage);
+  const followUp = value(args, "follow-up-of");
+  if (followUp !== undefined && args.switches.has("clear-follow-up-of"))
+    return yield* invalid(usage, "Use either --follow-up-of or --clear-follow-up-of");
+  if (args.switches.has("screen") && args.switches.has("no-screen"))
+    return yield* invalid(usage, "Use either --screen or --no-screen");
+  const objective = value(args, "objective");
+  const lists = {};
+  for (const { flag, field, options } of EDIT_LISTS) {
+    const edit = yield* itemEdit(args, usage, flag, options);
+    if (edit !== undefined)
+      lists[field] = edit;
+  }
+  const fields = {
+    ...objective === undefined ? {} : { objective },
+    ...lists,
+    ...followUp === undefined ? {} : { followUpOf: followUp },
+    ...args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {},
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...args.switches.has("no-screen") ? { screen: false } : {}
+  };
+  if (Object.keys(fields).length === 0)
+    return yield* invalid(usage, "Supply at least one field to change: --objective, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
+  yield* decode(schemas.edit, { ...fields, id }, usage);
+  return { argv: [id], input: fields };
+});
 var reportInput = (command, argv, usage) => gen(function* () {
   const close = command === "assignment close";
   const args = yield* readAgentFlags(argv, close ? { outcome: one, accept: one, "report-file": one, "report-json": toggle } : { rationale: one, "report-file": one, "carry-forward": toggle }, usage);
@@ -738,6 +873,8 @@ var adaptAgentInput = (path, argv) => {
     return baselineInput(argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
+  if (command === "assignment edit")
+    return assignmentEditInput(argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
@@ -1023,9 +1160,9 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit = yield* call.input(Struct(fields));
+      const edit2 = yield* call.input(Struct(fields));
       return intentView(yield* update(context, {
-        ...edit,
+        ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       }));
@@ -1055,6 +1192,11 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "assignment create": {
       const made = yield* create(context, yield* call.input(schemas.create));
       return { id: made.id, state: made.state };
+    }
+    case "assignment edit": {
+      const { id: _id, ...fields } = schemas.edit.fields;
+      const edit2 = yield* call.input(Struct(fields));
+      return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
       const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -1229,6 +1371,14 @@ var DRAFT_NOTES2 = [
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];
+var LIST_FIELDS = "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves";
+var EDIT_SHAPE = `{objective?, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`;
+var EDIT_NOTES = [
+  "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
+  "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
+  "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
+];
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
@@ -1276,6 +1426,17 @@ var ASSIGNMENT_COMMANDS = [
     positionals: 0,
     core: true,
     run: coreCommand("assignment create")
+  },
+  {
+    path: ["assignment", "edit"],
+    usage: "assignment edit <id> [--input <json>]",
+    summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
+    input: EDIT_SHAPE,
+    notes: EDIT_NOTES,
+    flags: { input: "string" },
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment edit")
   },
   {
     path: ["assignment", "dispatch"],
@@ -1439,7 +1600,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/vm44dj4p.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/5yzf8vby.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1492,6 +1653,7 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES2 = [
   "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
@@ -1531,10 +1693,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       ...GOAL_NOTES2
     ],
     flags: { input: "string", material: "boolean" },
@@ -2229,6 +2393,170 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
+import { stat } from "fs/promises";
+import { dirname } from "path";
+class StateSyncRefused extends TaggedError("StateSyncRefused") {
+  get message() {
+    return `The state branch was not synced: ${this.reason}`;
+  }
+}
+var REMOTE = "origin";
+var PULL_TIMEOUT_MS = 30000;
+var PUSH_TIMEOUT_MS = 60000;
+var said = (ran) => `${ran.stderr}
+${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
+`).slice(-6).join(`
+`);
+var refuse = (reason) => new StateSyncRefused({ reason });
+var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(new StateIo({
+  path: worktree,
+  cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
+}))));
+var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed3(done.value) : fail3(new StateIo({
+  path: worktree,
+  cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
+}))));
+var stateWorktree = (tree, env, branch) => gen(function* () {
+  const worktree = dirname(tree.directory);
+  const present = yield* io(worktree, () => stat(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+  if (!present)
+    return;
+  const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined;
+});
+var divergence = (worktree, env, tracking) => gitOut(worktree, env, ["rev-list", "--left-right", "--count", `HEAD...${tracking}`]).pipe(map3((counts) => {
+  const [ahead = "0", behind = "0"] = counts.split(/\s+/);
+  return { ahead: Number(ahead), behind: Number(behind) };
+}));
+var nothingToCarry = (mode, note) => ({
+  mode,
+  pulled: 0,
+  pushed: 0,
+  note
+});
+var summary = (pulled, pushed, how) => {
+  const commits = (count) => `${count} commit${count === 1 ? "" : "s"}`;
+  const taken = pulled > 0 ? `pulled ${commits(pulled)}${how === undefined ? "" : ` (${how})`}` : "";
+  const sent = pushed > 0 ? `pushed ${commits(pushed)}` : "";
+  return taken === "" && sent === "" ? "already in sync with the remote" : [taken, sent].filter((part) => part !== "").join(", ");
+};
+var syncState = (cwd, env) => gen(function* () {
+  const found = yield* resolveState(cwd, env, "ifPresent");
+  const resolved = found.resolved;
+  if (resolved === undefined)
+    return nothingToCarry("local", "nothing to carry: outside a git repository the state stays in its folder");
+  if (resolved.mode !== "branch")
+    return nothingToCarry(resolved.mode, resolved.mode === "work" ? "nothing to carry: in work mode the state is committed with the work, so push the work branch" : "nothing to carry: in local mode the state is kept out of git and stays on this machine");
+  const branch = resolved.branch;
+  const tracking = `refs/remotes/${REMOTE}/${branch}`;
+  let tree = found;
+  let worktree = yield* stateWorktree(tree, env, branch);
+  let checkedOut = false;
+  if (worktree === undefined && (yield* fetchRemoteBranch(found.root, env, branch, PULL_TIMEOUT_MS))) {
+    tree = yield* resolveState(cwd, env, "create");
+    worktree = yield* stateWorktree(tree, env, branch);
+    checkedOut = worktree !== undefined;
+  }
+  if (worktree === undefined)
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled: 0,
+      pushed: 0,
+      note: `nothing to carry: the state branch ${branch} does not exist here or on ${REMOTE} yet; the first Intent creates it`
+    };
+  const where = worktree;
+  return yield* withStateLock(tree.directory, gen(function* () {
+    const origin = yield* git(where, env, ["config", "--get", `remote.${REMOTE}.url`]);
+    if (origin.code !== 0 || origin.stdout.trim() === "")
+      return yield* refuse(`this clone has no remote named ${REMOTE}, so there is nowhere to carry ${branch}`);
+    yield* commitState(tree.directory, env, "chore(state): record pending changes before sync", [], resolved);
+    const dirty = yield* gitOut(where, env, ["status", "--porcelain", "--untracked-files=no"]);
+    if (dirty !== "")
+      return yield* refuse(`${where} has uncommitted changes outside the state records:
+${dirty}
+Commit or discard them there, then run state sync again`);
+    const fetched = yield* overNetwork(where, env, ["fetch", "-q", "--no-tags", REMOTE, `+refs/heads/${branch}:${tracking}`], PULL_TIMEOUT_MS);
+    const remoteHas = fetched.code === 0;
+    if (!remoteHas) {
+      if (!/couldn't find remote ref/i.test(fetched.stderr))
+        return yield* new StateIo({
+          path: where,
+          cause: `git fetch ${REMOTE} exited ${fetched.code}: ${said(fetched)}`
+        });
+      yield* git(where, env, ["update-ref", "-d", tracking]);
+    }
+    let pulled = 0;
+    let how;
+    if (checkedOut) {
+      pulled = Number(yield* gitOut(where, env, ["rev-list", "--count", "HEAD"]));
+      how = "checkout";
+    } else if (remoteHas) {
+      const { ahead, behind } = yield* divergence(where, env, tracking);
+      if (behind > 0 && ahead === 0) {
+        yield* gitOut(where, env, [...BOOKKEEPING, "merge", "--ff-only", "-q", tracking]);
+        pulled = behind;
+        how = "fast-forward";
+      } else if (behind > 0) {
+        const identity = yield* committing(where, env);
+        const merged = yield* git(where, identity, [
+          ...BOOKKEEPING,
+          "merge",
+          "--no-edit",
+          "-q",
+          "-m",
+          `chore(state): merge ${REMOTE}/${branch}`,
+          tracking
+        ]);
+        if (merged.code !== 0) {
+          const conflicted = (yield* gitOut(where, env, [
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ])).split(`
+`).filter((file) => file !== "");
+          yield* git(where, env, ["merge", "--abort"]);
+          if (/unrelated histories/i.test(merged.stderr))
+            return yield* refuse(`${branch} here and on ${REMOTE} share no history, so they are not merged. Nothing was changed; compare them by hand in ${where}`);
+          if (conflicted.length > 0)
+            return yield* refuse(`${branch} here and on ${REMOTE} diverged and the merge conflicts in ${conflicted.join(", ")}. The merge was aborted and nothing was pushed or forced; merge ${REMOTE}/${branch} by hand in ${where}, then run state sync again`);
+          return yield* new StateIo({
+            path: where,
+            cause: `git merge ${tracking} exited ${merged.code}: ${said(merged)}`
+          });
+        }
+        pulled = behind;
+        how = "merge";
+      }
+    }
+    const pushed = Number(yield* gitOut(where, env, remoteHas ? ["rev-list", "--count", `${tracking}..HEAD`] : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`]));
+    if (pushed > 0) {
+      const pushedRef = yield* overNetwork(where, env, ["push", "-q", REMOTE, `refs/heads/${branch}:refs/heads/${branch}`], PUSH_TIMEOUT_MS);
+      if (pushedRef.code !== 0) {
+        if (/rejected|failed to push some refs|protected branch|denied|declined/i.test(pushedRef.stderr))
+          return yield* refuse(`${REMOTE} rejected the push of ${branch}: ${said(pushedRef)}
+Nothing was forced and the remote is unchanged; fix what it names or run state sync again if it moved`);
+        return yield* new StateIo({
+          path: where,
+          cause: `git push ${REMOTE} exited ${pushedRef.code}: ${said(pushedRef)}`
+        });
+      }
+    }
+    const head = yield* gitOut(where, env, ["rev-parse", "--short", "HEAD"]);
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled,
+      pushed,
+      ...how === undefined ? {} : { how },
+      head,
+      note: summary(pulled, pushed, how)
+    };
+  }));
+});
+
 var STATE_COMMANDS = [
   {
     path: ["state", "mode"],
@@ -2237,7 +2565,7 @@ var STATE_COMMANDS = [
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
       "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
-      "branch: every transition is committed on the state branch in one shared worktree, and the root pushes that branch; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
+      "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
     flags: { clone: "boolean" },
@@ -2261,6 +2589,21 @@ var STATE_COMMANDS = [
     optional: true,
     core: true,
     run: coreCommand("state branch")
+  },
+  {
+    path: ["state", "sync"],
+    usage: "state sync",
+    summary: "Carry the state branch to and from its remote: fetch it, bring the remote's commits in (fast-forward, else merge), then push what the remote lacks, and report what moved",
+    notes: [
+      "branch mode only: work mode commits the state with the work (push the work branch) and local mode keeps it out of git, so there the output says nothing is carried and the exit code is 0",
+      "never forces: a rejected push, histories that cannot be merged, a missing origin or uncommitted changes outside the state records are refused with exit code 3 and a line that names the cause; a merge that conflicts is aborted, so the branch stays as it was",
+      "a clone that has no state branch yet gets it from origin when origin has one; with neither, nothing is carried",
+      "output: mode, branch, remote, pulled and pushed (commit counts), how (fast-forward, merge or checkout), head and a note saying what moved"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => syncState(call.cwd, call.env).pipe(map3((result) => present2({ ...result })))
   }
 ];
 
@@ -2437,7 +2780,7 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname, join as join2 } from "path";
+import { dirname as dirname2, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
   promise(() => import("./chunks/wx2w4hr8.js")),
@@ -2451,13 +2794,13 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => Bun.file(manifest).exists());
-  return present ? dirname(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname2(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname(dirname(Bun.main));
+  const root = dirname2(dirname2(Bun.main));
   const present = yield* promise(() => Bun.file(join2(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
@@ -2527,7 +2870,7 @@ var AGENT_PROFILE = {
 };
 
 import { constants, fstatSync } from "fs";
-import { open, stat } from "fs/promises";
+import { open, stat as stat2 } from "fs/promises";
 import { resolve } from "path";
 
 var PI_PROJECT_FLAG = "--project";
@@ -2673,7 +3016,7 @@ var aliasesStdin = (file) => try_({ try: () => fstatSync(0), catch: () => {
 } }).pipe(map3((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
 var readAgentReport = (path) => gen(function* () {
   const fail = () => agentReportError(path);
-  const file = yield* tryPromise({ try: () => stat(path), catch: fail });
+  const file = yield* tryPromise({ try: () => stat2(path), catch: fail });
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease(tryPromise({
@@ -2753,7 +3096,7 @@ var projectContext = (given, host, surface) => gen(function* () {
     });
   const cwd = resolve(host.cwd, directory);
   const location = yield* tryPromise({
-    try: () => stat(cwd),
+    try: () => stat2(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
   });
   if (!location.isDirectory())
@@ -2844,7 +3187,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
     const path = resolve(host.cwd, args.positionals[0] ?? "");
-    const source = yield* tryPromise(() => stat(path)).pipe(orElseSucceed(() => {
+    const source = yield* tryPromise(() => stat2(path)).pipe(orElseSucceed(() => {
       return;
     }));
     if (source !== undefined && (yield* aliasesStdin(source)))
