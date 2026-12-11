@@ -22,12 +22,12 @@ The strongest relevance wins, then the most recently finished. If a stage emptie
 
 ## Workflows
 
-A workflow runs one or more Assignments in one call. The plugin ships no workflow script: the point of a workflow is a script composed for the work at hand, so the root writes each one on the spot, inline, as the `script` of the `Workflow` call. `plan` reads the Ready Assignments and says how to run them: the Assignments to launch together, and for a writer with a review that names it in `independentFrom`, the writer and its review in turn. An `entry` is `{id, agent, model, effort, prompt}`, exactly what `assignment dispatch` printed.
+A workflow runs one or more Assignments in one call. The plugin ships no workflow script: the point of a workflow is a script composed for the work at hand, so the root writes each one on the spot, inline, as the `script` of the `Workflow` call. `plan` reads the Ready Assignments and says how to run them: the Assignments to launch together, and for a writer with a review that names it in `independentFrom`, the writer and its review in turn. An `entry` is `{id, agent, model, effort, prompt}`, exactly what `assignment dispatch` printed; the script passes the agent and the effort, since the agent file pins the model.
 
 The script is plain JavaScript with these parts:
 
 - a literal `export const meta = { name, description }` first;
-- one `agent(prompt, { agentType: "holyagent:<agent>", model, effort, label })` per Assignment, with the dispatched prompt, model and effort and `label` set to the Assignment id, identical within a phase so the prompt prefix is shared, and no `schema`, so the call returns the specialist's own report;
+- one `agent(prompt, { agentType: "holyagent:<agent>", effort, label })` per Assignment, with the dispatched prompt, the effort the root chose and `label` set to the Assignment id, identical within a phase so the prompt prefix is shared, and no `schema`, so the call returns the specialist's own report;
 - `pipeline()` over the Assignments, a writer and its review as one item of two stages so the review starts when its writer ends, and `parallel()` only for a stage that needs every earlier agent done;
 - a returned object `{ done: [ids] }` of the Assignments whose agent returned a report; the reports stay out of the Workflow result, and so out of the root's context.
 

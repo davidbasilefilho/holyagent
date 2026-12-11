@@ -27,7 +27,7 @@ Workflow: <!-- K5: explicit steps -->
 4. Write each gap with the criterion, the location and what is missing or wrong.
 5. For prose written for people (user docs, the README, PR text, explanatory pages), judge it for its audience, each claim against its source, tone, and what a skeptical reader needs to trust it. Quote each excerpt you flag, so the root judges the excerpts without reading the whole text. <!-- K1: name the action and the format -->
 
-Instruction text and context files have their own findings, measured against the writing bar below. <!-- K4: separate part -->
+Instruction text and context files have their own findings, measured against the writing bar above. <!-- K4: separate part -->
 
 - For instruction text, report these as findings: redundant text (repeated within or across files), obsolete text (naming a removed command, file or behavior), conflicting instructions and wordy instructions.
 - For a context file (AGENTS.md, CLAUDE.md or similar), report as findings content that changes or that the agent can discover from the repository (code and documentation paths, directory listings, codebase overviews), and instructions the code, README and docs already give. The repository's own convention for context files comes first, and an existing file's departure from this is a finding only when the user asked to change it.

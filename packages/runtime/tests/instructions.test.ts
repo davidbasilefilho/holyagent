@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { ROUTES } from "../src/domain/route.ts"
 import { FAMILIES, type Family } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
@@ -154,6 +155,49 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(read(join(FAMILY, "skills/methods/references", reference)).trim()).not.toBe("")
       expect(skill).toContain(`(references/${reference})`)
     }
+  })
+
+  test("name in the methods index the roles each reference serves, so the role of a brief maps to its reference", () => {
+    const skill = read(join(FAMILY, "skills/methods/SKILL.md"))
+    const serves: Record<string, ReadonlyArray<string>> = {
+      debugging: ["Worker.debugging"],
+      "code-review": ["Reviewer.code", "Reviewer.testing", "Reviewer.audit"],
+      "security-review": ["Reviewer.security"],
+      changes: ["Worker.mechanical", "Worker.integration", "Worker.implementation"],
+      operations: ["Worker.operations", "Worker.validation"],
+      research: [
+        "Librarian.lookup",
+        "Librarian.research",
+        "Explorer.lookup",
+        "Explorer.map",
+        "Explorer.trace",
+      ],
+      visual: ["Worker.visual", "Reviewer.visual"],
+      "instruction-text": ["Worker.implementation", "Reviewer.artifact"],
+    }
+    for (const [reference, roles] of Object.entries(serves)) {
+      const line = skill.split("\n").find((entry) => entry.includes(`(references/${reference}.md)`))
+      for (const role of roles)
+        expect({ reference, role, named: line?.includes(role) }).toEqual({
+          reference,
+          role,
+          named: true,
+        })
+    }
+    // Every role has a reference, library documentation aside, which any role may need.
+    for (const route of ROUTES)
+      expect({ role: route.roleTask, named: skill.includes(route.roleTask) }).toEqual({
+        role: route.roleTask,
+        named: true,
+      })
+  })
+
+  test("have a role that cannot edit files report a missing ctx7 instead of installing it", () => {
+    const text = read(join(FAMILY, "skills/methods/references/library-documentation.md"))
+    expect(text).toContain("`holyagent doctor --fix`")
+    expect(text).toContain(
+      "A role that cannot edit files reports the missing `ctx7` instead of installing it",
+    )
   })
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {

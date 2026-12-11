@@ -88,19 +88,6 @@ export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
 const MCP_LOADER = "ToolSearch"
 
 /**
- * The MCP servers a visual agent inspects renders through, named whole because an allowlist
- * excludes every MCP tool it does not list: T3's preview and device tools for web and mobile
- * targets, Claude's computer-use tools for a desktop GUI, and the browsers Claude drives (Claude in
- * Chrome and the desktop app's built-in browser) for a page in a real browser.
- */
-const VISUAL_MCP: ReadonlyArray<string> = [
-  "mcp__t3-code__*",
-  "mcp__computer-use__*",
-  "mcp__claude-in-chrome__*",
-  "mcp__Claude_Browser__*",
-]
-
-/**
  * How the Claude agents reach an owned skill: by its native name through the Skill tool, which the
  * plugin's `skills/` folder lists under the plugin's namespace.
  */
@@ -297,26 +284,41 @@ const builtinsOf = (kind: AgentKind): ReadonlyArray<string> => [
  * the session, and the schemas of a reader that needs none must stay out of its context (about 130k
  * tokens each, measured). The allowlist excludes every MCP tool it does not name; Claude Code still
  * gives a background subagent `SubagentHandback` whatever `tools` says (sub-agents and
- * tools-reference documentation). A visual agent lists the browser and screen servers it inspects
- * through beside ToolSearch, which loads them. A writer denies the built-ins it is not granted and
- * keeps the session's MCP tools.
+ * tools-reference documentation). A writer and a visual agent deny the built-ins they are not
+ * granted and keep the session's MCP tools, which a visual agent inspects through (T3 preview, a
+ * project's Playwright or DevTools server, computer use, the browsers Claude drives).
  */
 const toolsLine = (kind: AgentKind): string =>
-  kind === "writer"
-    ? `disallowedTools: ${denylist(builtinsOf(kind))}`
-    : `tools: ${[
-        ...builtinsOf(kind),
-        ...(kind === "visual" ? [MCP_LOADER, ...VISUAL_MCP] : []),
-      ].join(", ")}`
+  kind === "reader"
+    ? `tools: ${builtinsOf(kind).join(", ")}`
+    : `disallowedTools: ${denylist(builtinsOf(kind))}`
 
-/** The work each tier fits, for the description the root reads to pick a base agent. */
-const TIER_FITS: Readonly<Record<Tier, string>> = {
-  light:
-    "bounded work whose result is easy to check: a lookup, a specified mechanical edit, a gate run, a build, a capture, a check against stated requirements",
-  default:
-    "ordinary work that needs judgment: implementation, integration, debugging, review, research across sources, visual work",
-  heavy:
-    "only work that really needs the strongest model: a design with trade-offs across components, a subtle cross-cutting bug, a review where a miss is costly",
+/**
+ * The work each tier of each kind fits, for the description the root reads to pick a base agent. It
+ * names only work its kind can do: a reader's description lists no edit.
+ */
+const FITS: Readonly<Record<AgentKind, Partial<Record<Tier, string>>>> = {
+  reader: {
+    light:
+      "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements.",
+    default:
+      "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test, security or artifact review.",
+    heavy:
+      "Use only for reading that really needs the strongest model: a review where a miss is costly, or research or a trace with trade-offs across components.",
+  },
+  writer: {
+    light:
+      "Use for bounded work whose result is easy to check: a specified mechanical edit, a gate run, a build or an operational task.",
+    default: "Use for ordinary work that needs judgment: implementation, integration, debugging.",
+    heavy:
+      "Use only for work that really needs the strongest model: a design with trade-offs across components, or a subtle cross-cutting bug.",
+  },
+  visual: {
+    default:
+      "Use for ordinary visual work: building or reshaping an interface, and judging a render.",
+    heavy:
+      "Use only for visual work that really needs the strongest model: hard trade-offs across many screens or states.",
+  },
 }
 
 /** What the agent of a kind can do, for its description. */
@@ -329,7 +331,7 @@ const KIND_CAN: Readonly<Record<AgentKind, string>> = {
 
 /** What the root reads to pick a base agent: the work its tier fits, then what its kind can do. */
 const describeBase = (agent: BaseAgent): string =>
-  `Use for ${TIER_FITS[agent.tier]}. ${KIND_CAN[agent.kind]} Runs on ${agent.model}; the brief names the role.`
+  `${FITS[agent.kind][agent.tier] ?? ""} ${KIND_CAN[agent.kind]} Runs on ${agent.model}; the brief names the role.`
 
 /**
  * What the root reads to pick a role-named specialist: its purpose, then how it runs. `runtime` is
@@ -481,8 +483,9 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 }
 
 /**
- * The effort a base agent runs at when the launch passes none: the root passes the effort of each
- * launch by how open-ended the task is, so this is only the fallback.
+ * The effort a base agent, and the alias of an old role name, runs at when the launch passes none:
+ * the root passes the effort of each launch by how open-ended the task is, so this is only the
+ * fallback.
  */
 const BASE_EFFORT = "high"
 
@@ -546,7 +549,7 @@ const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
         route.agent,
         `Alias of ${PLUGIN_NAME}:${route.baseAgent}, kept for one version.`,
         route.model,
-        route.effort,
+        BASE_EFFORT,
         route.agentKind,
       )}\n\n${prompt(route.baseAgent)}\n`,
     })),

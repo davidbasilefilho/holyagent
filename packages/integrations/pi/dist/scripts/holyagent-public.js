@@ -27101,7 +27101,7 @@ If a role is unavailable, stop that dispatch: do not transfer its authority or c
 `;
 var init_delegating = () => {};
 
-var dispatch_default = '`holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. `holyagent <command>` is the same command with `scripts/holyagent.js` as the script. Read TOON help for typed flags. The CLI runs without prompts.\n\n1. Run `assignment dispatch` with typed flags or `--id <id>` for Ready work. Use its agent, effort or warm agent. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.\n2. Start a single specialist with Agent. Use Workflow to coordinate several Assignments. A hook records a spawn; otherwise or on SendMessage, run `assignment record <id> --agent <agentId>` (`--failed` on launch failure).\n3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.\n\nSend gaps via SendMessage and close again; workflow agents need a draft with `--follow-up-of`.\n\nHonor cancellation or loss of authorization promptly with TaskStop. Stop or redirect conflicting work only. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter resume or compaction, use `reconcile`. A session that ended, an unreachable agent or a report with no live agent confirms it gone: close the Assignment as `interrupted` in that turn; never leave one Running with no live agent.\n';
+var dispatch_default = '`holyagent-cli <command>` means `bun --no-env-file --config="${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml" "${CLAUDE_PLUGIN_ROOT}/scripts/holyagent-cli.js" <command>`. `holyagent <command>` is the same command with `scripts/holyagent.js` as the script. Read TOON help for typed flags. The CLI runs without prompts.\n\n1. Run `assignment dispatch` with typed flags or `--id <id>` for Ready work. Use its agent or warm agent; pass `effort` as routing says. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.\n2. Start a single specialist with Agent. Use Workflow to coordinate several Assignments. A hook records a spawn; otherwise or on SendMessage, run `assignment record <id> --agent <agentId>` (`--failed` on launch failure).\n3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.\n\nSend gaps via SendMessage and close again; workflow agents need a draft with `--follow-up-of`.\n\nHonor cancellation or loss of authorization promptly with TaskStop. Stop or redirect conflicting work only. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter resume or compaction, use `reconcile`. A session that ended, an unreachable agent or a report with no live agent confirms it gone: close the Assignment as `interrupted` in that turn; never leave one Running with no live agent.\n';
 var init_dispatch = () => {};
 
 var identity_default = `# HolyAgent root
@@ -30188,7 +30188,7 @@ var init_skills = __esm(() => {
       name: "dev-server",
       standalone: "design",
       when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-      roles: ["root", "Worker.operations"]
+      roles: ["root", "Worker.operations", "writer", "visual"]
     },
     {
       name: "hillclimb",
@@ -30202,6 +30202,7 @@ var init_skills = __esm(() => {
         "Worker.operations",
         "Worker.validation",
         "Worker.visual",
+        "reader",
         "writer",
         "visual"
       ]
@@ -30910,7 +30911,7 @@ Give each acceptance criterion a verdict (met, gap or unverified) with the locat
 
 For prose written for people (user docs, the README, PR text, explanatory pages), judge it for its audience, each claim against its source, tone, and what a skeptical reader needs to trust it. Quote each excerpt you flag, so the root judges the excerpts without reading the whole text.
 
-Instruction text and context files have their own findings, measured against the writing bar below.
+Instruction text and context files have their own findings, measured against the writing bar above.
 
 - For instruction text, report these as findings: redundant text (repeated within or across files), obsolete text (naming a removed command, file or behavior), conflicting instructions and wordy instructions. Conflicts matter most, since conflicting guidance makes the model pause.
 - For a context file (AGENTS.md, CLAUDE.md or similar), report as findings content that changes or that the agent can discover from the repository (code and documentation paths, directory listings, codebase overviews), and instructions the code, README and docs already give. Report also an "always test" line, a demand to read named documents before every edit. The repository's own convention for context files comes first, and an existing file's departure from this is a finding only when the user asked to change it.
@@ -30928,7 +30929,7 @@ Use read-only unauthenticated lookup. It needs no account, API key, login or set
 
 Run the verified executable in a disposable HOME, USERPROFILE and XDG context without inherited Context7 auth or endpoint overrides. If the host cannot isolate the lookup, use primary sources and mark Context7 unverified.
 
-If \`ctx7\` is missing and the role has shell access, run \`holyagent doctor --fix\` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by \`holyagent doctor\` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
+If \`ctx7\` is missing and the role has shell access and can edit files, run \`holyagent doctor --fix\` to install it, then continue. A role that cannot edit files reports the missing \`ctx7\` instead of installing it, since an install writes to the machine, and uses primary documentation, source or release notes. If it is installed but not on PATH, use the trusted absolute launcher reported by \`holyagent doctor\` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
 `
     },
     {
@@ -31102,15 +31103,15 @@ description: "Use when an Assignment needs the method of its kind of work: debug
 
 Each reference holds how one kind of Assignment is done well. Your brief and your Assignment name the kind of work; read the reference that matches it before you act, and none otherwise. Work that fits no reference needs only the conduct in your prompt.
 
-- [debugging](references/debugging.md): a failure whose cause is unknown, diagnosed from evidence and then repaired.
-- [code-review](references/code-review.md): reviewing a change's code, its tests, or a change against its stated requirements.
-- [security-review](references/security-review.md): reviewing a change for security vulnerabilities.
-- [changes](references/changes.md): a specified mechanical transformation, a refactor, or connecting components across a named seam.
-- [operations](references/operations.md): a local build or operational task, a render target for visual work, or a validation run of stated criteria.
-- [research](references/research.md): a documentation question, research across sources, or locating, mapping or tracing code.
-- [library-documentation](references/library-documentation.md): a library fact that may have changed (an API, flag, default or version) and decides the work.
-- [visual](references/visual.md): building or reshaping a rendered interface, or reviewing a render.
-- [instruction-text](references/instruction-text.md): writing instruction text or a context file, or reviewing an artifact.
+- [debugging](references/debugging.md): a failure whose cause is unknown, diagnosed from evidence and then repaired (Worker.debugging).
+- [code-review](references/code-review.md): reviewing a change's code, its tests, or a change against its stated requirements (Reviewer.code, Reviewer.testing, Reviewer.audit).
+- [security-review](references/security-review.md): reviewing a change for security vulnerabilities (Reviewer.security).
+- [changes](references/changes.md): a specified mechanical transformation, a refactor, or connecting components across a named seam (Worker.mechanical, Worker.integration, a refactor by Worker.implementation).
+- [operations](references/operations.md): a local build or operational task, a render target for visual work, or a validation run of stated criteria (Worker.operations, Worker.validation).
+- [research](references/research.md): a documentation question, research across sources, or locating, mapping or tracing code (Librarian.lookup, Librarian.research, Explorer.lookup, Explorer.map, Explorer.trace).
+- [library-documentation](references/library-documentation.md): a library fact that may have changed (an API, flag, default or version) and decides the work (any role; Librarian, Worker.implementation, Worker.integration and Worker.debugging meet it most).
+- [visual](references/visual.md): building or reshaping a rendered interface, or reviewing a render (Worker.visual, Reviewer.visual).
+- [instruction-text](references/instruction-text.md): writing instruction text or a context file, or reviewing an artifact (Worker.implementation for instruction text, Reviewer.artifact).
 `
     },
     {

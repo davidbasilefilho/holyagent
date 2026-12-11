@@ -386,8 +386,8 @@ export const agentFor = (
  * screen form (the Pi package's, since only Pi has the capability); otherwise the route's own name
  * and every Claude Code base agent of the route's kind. The root picks the tier per launch, so the
  * route's own tier ({@link Route.baseAgent}) is a recommendation and a launch on another tier of
- * the same kind is valid; a launch of another kind is not, since it would give a reviewer write
- * tools or a writer none.
+ * the same kind is valid; a launch of another kind is not, since the kind fixes the tools (a reader
+ * cannot edit files, a writer and a visual agent can).
  */
 export const agentsFor = (route: Route, screen: boolean | undefined): ReadonlyArray<string> =>
   screen === true
@@ -416,7 +416,8 @@ export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromE
 
 /**
  * What each role does, in one sentence: the root reads it in the description of the role's agent
- * file (Pi's per-role agents and Claude Code's aliases) to pick the specialist.
+ * file (the per-role agents of Pi and Codex), which opens its prompt with it too. Claude Code's
+ * aliases carry a fixed description instead.
  */
 export const ROLE_PURPOSES: Readonly<Record<RoleTask, string>> = {
   "Explorer.map":

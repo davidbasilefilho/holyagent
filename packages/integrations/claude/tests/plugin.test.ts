@@ -1108,7 +1108,7 @@ describe("agents", () => {
     }
   })
 
-  test("a reader and a visual agent list their tools, so they inherit no MCP tool schemas; a writer denies built-ins and inherits MCP tools; only the readers keep the native web tools", () => {
+  test("a reader lists its tools, so it inherits no MCP tool schemas; a writer and a visual agent deny built-ins and inherit MCP tools; only the readers keep the native web tools", () => {
     for (const name of SPECIALISTS) {
       const path = `agents/${name}.md`
       const kind = kindOfAgent(name)
@@ -1116,11 +1116,11 @@ describe("agents", () => {
       expect(head).not.toMatch(/Agent\(/)
       expect({ name, allowlist: /^tools:/m.test(head) }).toEqual({
         name,
-        allowlist: kind !== "writer",
+        allowlist: kind === "reader",
       })
       expect({ name, denylist: /^disallowedTools:/m.test(head) }).toEqual({
         name,
-        denylist: kind === "writer",
+        denylist: kind !== "reader",
       })
       for (const web of NATIVE_WEB_TOOLS)
         expect({ name, web, withheld: withholds(path, web) }).toEqual({
@@ -1134,7 +1134,7 @@ describe("agents", () => {
     }
   })
 
-  test("each capability has exactly its tools: a reader cannot edit, a writer edits and runs commands, a visual agent adds the MCP servers it inspects through", () => {
+  test("each capability has exactly its tools: a reader cannot edit, a writer and a visual agent edit and run commands and inherit the session's MCP servers, and none can spawn agents, run workflows or message", () => {
     const reading = ["Read", "Bash", "WebSearch", "WebFetch", "Skill", "Monitor", "Grep", "Glob"]
     const writing = ["Read", "Write", "Edit", "Bash", "Skill", "Monitor", "Grep", "Glob"]
     for (const name of ["light-reader", "default-reader", "heavy-reader"]) {
@@ -1150,28 +1150,35 @@ describe("agents", () => {
           withheld: true,
         })
     }
-    for (const name of ["light-writer", "default-writer", "heavy-writer"]) {
+    for (const name of [
+      "light-writer",
+      "default-writer",
+      "heavy-writer",
+      "default-visual",
+      "heavy-visual",
+    ]) {
       const effective = BUILTIN_TOOLS.filter(
         (tool) => !deniedTools(`agents/${name}.md`).includes(tool),
       )
-      // ToolSearch loads deferred MCP tools, so a writer keeps it beside its built-ins.
+      // ToolSearch loads deferred MCP tools, so a writer or visual agent keeps it beside its built-ins.
       expect({ name, effective: effective.toSorted() }).toEqual({
         name,
         effective: [...writing, "ToolSearch"].toSorted(),
       })
     }
-    for (const name of ["default-visual", "heavy-visual"])
-      expect({ name, tools: allowedTools(`agents/${name}.md`).toSorted() }).toEqual({
-        name,
-        tools: [
-          ...writing,
-          "ToolSearch",
-          "mcp__t3-code__*",
-          "mcp__computer-use__*",
-          "mcp__claude-in-chrome__*",
-          "mcp__Claude_Browser__*",
-        ].toSorted(),
-      })
+    for (const name of [
+      "light-writer",
+      "default-writer",
+      "heavy-writer",
+      "default-visual",
+      "heavy-visual",
+    ])
+      for (const tool of ["Agent", "Workflow", "SendMessage"])
+        expect({ name, tool, withheld: withholds(`agents/${name}.md`, tool) }).toEqual({
+          name,
+          tool,
+          withheld: true,
+        })
     // An alias has the tools of the base agent it names.
     for (const route of ROUTES)
       for (const key of ["tools", "disallowedTools"] as const)
@@ -1257,11 +1264,13 @@ describe("agents", () => {
     expect(research).toContain("`WebFetch`")
   })
 
-  test("the root declares high effort, a base agent declares it as the fallback for a launch that passes none, and an alias keeps its route's effort", () => {
+  test("the root declares high effort, and a base agent and an alias of its role declare it as the fallback for a launch that passes none", () => {
     expect(field(agent("holyagent")?.content ?? "", "effort")).toBe("high")
-    for (const name of BASE_NAMES) expect(field(agent(name)?.content ?? "", "effort")).toBe("high")
-    for (const route of ROUTES)
-      expect(field(agent(route.agent)?.content ?? "", "effort")).toBe(route.effort)
+    for (const name of SPECIALISTS)
+      expect({ name, effort: field(agent(name)?.content ?? "", "effort") }).toEqual({
+        name,
+        effort: "high",
+      })
   })
 
   test("the root can act directly, avoids polling and uses the specialist routes when needed", () => {
@@ -1544,6 +1553,45 @@ describe("agents", () => {
         agent: name,
         points: /\b(below|above)\b/.test(field(agent(name)?.content ?? "", "description") ?? ""),
       }).toEqual({ agent: name, points: false })
+  })
+
+  test("each base agent description names only work its kind can do, and the heavy ones say they are for work that needs them", () => {
+    const edits = /implementation|integration|debugging|mechanical edit|build or an operational/i
+    for (const base of BASE_AGENTS) {
+      const description = field(agent(base.name)?.content ?? "", "description") ?? ""
+      expect({ name: base.name, starts: /^Use (only )?for /.test(description) }).toEqual({
+        name: base.name,
+        starts: true,
+      })
+      expect({ name: base.name, tier: description.startsWith("Use only for") }).toEqual({
+        name: base.name,
+        tier: base.tier === "heavy",
+      })
+      expect(description).not.toContain("Use for only")
+      expect(description).toContain(`Runs on ${base.model}`)
+      if (base.kind === "reader")
+        expect({ name: base.name, edits: edits.test(description) }).toEqual({
+          name: base.name,
+          edits: false,
+        })
+    }
+  })
+
+  test("the writers and visual agents are routed the dev-server skill, every agent but the root's own routes hillclimb to readers too, and the root's dispatch step leaves effort to the routing text", () => {
+    for (const base of BASE_AGENTS) {
+      const text = agent(base.name)?.content ?? ""
+      expect({ name: base.name, devServer: text.includes("`holyagent:dev-server`") }).toEqual({
+        name: base.name,
+        devServer: base.kind !== "reader",
+      })
+      expect({ name: base.name, hillclimb: text.includes("`holyagent:hillclimb`") }).toEqual({
+        name: base.name,
+        hillclimb: true,
+      })
+    }
+    const dispatch = read(`${CLAUDE}/root`, "dispatch.md")
+    expect(dispatch).toContain("Use its agent or warm agent; pass `effort` as routing says")
+    expect(dispatch).not.toContain("its agent, effort")
   })
 
   test("the dev-server skill explains its render-target trigger and covers platforms, blockers and owner-only stop", () => {

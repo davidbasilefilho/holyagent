@@ -6,4 +6,4 @@ Use unauthenticated read-only lookup, with no account, API key, login or setup. 
 
 For the Context7 commands, use a disposable HOME, USERPROFILE and XDG configuration with no inherited Context7 auth or endpoint override. If isolated lookup is unavailable, use the approved primary source and mark Context7 unverified.
 
-If `ctx7` is missing and the role has shell access, run `holyagent doctor --fix` to install it, then continue. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.
+If `ctx7` is missing and the role has shell access and can edit files, run `holyagent doctor --fix` to install it, then continue. A role that cannot edit files reports the missing `ctx7` instead of installing it, since an install writes to the machine, and uses primary documentation, source or release notes. If it is installed but not on PATH, use the trusted absolute launcher reported by `holyagent doctor` or the install receipt before switching to the disposable home. Do not search the checkout for a replacement.

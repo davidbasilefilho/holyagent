@@ -380,7 +380,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations"],
+    roles: ["root", "Worker.operations", "writer", "visual"],
   },
   {
     name: "hillclimb",
@@ -394,6 +394,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
+      "reader",
       "writer",
       "visual",
     ],
