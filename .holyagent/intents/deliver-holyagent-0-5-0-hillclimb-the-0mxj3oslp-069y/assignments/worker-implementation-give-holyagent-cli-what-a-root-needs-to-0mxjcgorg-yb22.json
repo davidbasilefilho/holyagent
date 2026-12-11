@@ -1,0 +1,77 @@
+{
+  "id": "assignment-0mxjcgorg-yb22",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "give-holyagent-cli-what-a-root-needs-to",
+  "objective": "Give holyagent-cli what a root needs to keep Intents, Assignments and HolyAgent state current without reading or writing the state files or running git on the state branch: edit each field of an Intent or Assignment individually (single list items included), and carry the state branch to and from the remote.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-state-cli (branch feat/state-cli, based on dev 871d5fe8; bun install is done). Read packages/runtime/src/cli/intent.ts, packages/runtime/src/cli/agent-input.ts (intent update parsing), packages/core/src/api/intent.ts, packages/runtime/src/cli/state.ts, packages/core/src/state/mode.ts and docs/state.md first. Today 'intent update --requirement' replaces the whole list, so adding one requirement means reading the list back and resending it; and in branch mode the CLI commits to the holyagent/state worktree but never pushes or pulls it, so roots push it with plain git. Add (1) individual edits of every field a root sets on an Intent or an Assignment, without resending the record or a whole list: for Intents at least the objective, each requirement (append, remove by 1-based position or exact text, replace one), each assumption; for Assignments at least objective, scope, each constraint, each criterion, each ownership path, operational paths, serves and evidence labels, through a new assignment edit (or update) command. Several fields and list items can be edited in one call, applied together or not at all. Fields that must stay immutable (for example ids, creation and dispatch records, revisions, recorded reports and acceptance; decide the full set from the domain) stay immutable, and an attempt to change one is refused with a message that says why. Keep the domain rules: an edit that the lifecycle forbids (changing what a Running or terminal Assignment was dispatched with, a criterion edit that must be material, ids, state, acceptance, recorded reports) is refused with a clear message, and state changes stay with their own commands; an Assignment edit after dispatch, if allowed at all, must not silently change the brief a running agent holds. Read packages/runtime/src/cli/assignment.ts, packages/core/src/api/assignment.ts, packages/core/src/domain/assignment.ts and lifecycle.ts too. Keep intent update's existing replace and clear behavior; refuse ambiguous combinations with a usage error; (2) a state command that carries the state branch to and from its remote (fetch and fast-forward or merge, then push), reports what moved, does nothing in work or local mode beyond saying so, and never force-pushes; a rejected push or diverged history is reported with a clear line and a non-zero exit. Choose the names that fit the existing command vocabulary. The same commands serve Claude Code, Pi and Codex (one CLI)."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11 18:26Z, answering the plan to add or remove one requirement at a time): 'isso, deve poder editar cada coisa/key/value'. Then (18:27Z): 'pode ser mais de um por vez' (several fields in one call) and (18:29Z): 'editar qualquer campo que não seja estático, não sei tem campos que devem ser imutáveis, nesse caso eles devem continuar sendo imutáveis e caso o agente tente alterar eles a cli fala o motivo'. Earlier (18:21Z): 'o root não deve se preocupar em escrever os arquivos toon/json sla do holyagent nem ler eles. deve fazer isso pela cli interna do holyagent'.",
+    "Follow AGENTS.md: Effect for effects and tagged errors, Effect Schema at data boundaries, Bun Shell for git, JSDoc on exports. No force push; the state branch keeps its history. Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. Root and specialist instruction text is not in this scope (another change owns it); if a file outside the ownership paths must change, report it instead of editing it."
+  ],
+  "criteria": [
+    {
+      "text": "Each field a root sets on an Intent or an Assignment can be edited on its own through the CLI, single list items included (append, remove, replace one), without resending the record or the list, several in one call applied atomically; immutable fields are refused with a message saying why; intent update keeps its replace and clear behavior; edits the lifecycle forbids and ambiguous combinations are refused with a clear message",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A state command carries the state branch to and from its remote in branch mode (integrates remote changes without force, pushes, reports what moved), says there is nothing to carry in work or local mode, and exits non-zero with a clear line on a rejected push or diverged history",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover single-field, single-item and multi-field edits, the immutable-field refusals and their reasons, removing by position and text, the lifecycle refusals, the refused combinations, and the state command against a local bare remote (push, pull of a remote change, rejected push, work and local mode), and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and docs/state.md and the CLI help describe the new flags and command",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the Intent and Assignment field edits, the state command, their tests and docs change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/intent.ts",
+    "packages/runtime/src/cli/agent-input.ts",
+    "packages/runtime/src/cli/state.ts",
+    "packages/core/src/api/intent.ts",
+    "packages/core/src/state/mode.ts",
+    "packages/core/src/state/sync.ts",
+    "packages/core/src/domain/intent.ts",
+    "packages/runtime/src/cli/assignment.ts",
+    "packages/core/src/api/assignment.ts",
+    "packages/core/src/domain/assignment.ts",
+    "packages/core/src/domain/lifecycle.ts",
+    "packages/runtime/tests/assignment-cli.test.ts",
+    "packages/runtime/tests/assignment-edit.test.ts",
+    "packages/core/tests/assignment.test.ts",
+    "packages/runtime/tests/intent-cli.test.ts",
+    "packages/runtime/tests/state-cli.test.ts",
+    "packages/runtime/tests/state-sync.test.ts",
+    "packages/core/tests/intent.test.ts",
+    "docs/state.md",
+    "docs/agent-cli-output.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c4",
+    "c10"
+  ],
+  "createdAt": "2026-12-11T18:53:38.524Z"
+}
