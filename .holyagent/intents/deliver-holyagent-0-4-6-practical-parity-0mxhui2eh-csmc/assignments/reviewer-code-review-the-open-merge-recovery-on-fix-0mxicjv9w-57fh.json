@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxicjv9w-57fh",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-open-merge-recovery-on-fix",
+  "objective": "Review the open-merge recovery on fix/telemetry-open-merge (PR #276), range 16e0d3dd..40529922.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge, range 16e0d3dd..40529922. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-f1.diff. Finding F1 it fixes and its reproduction e6.sh: /home/user/holyagent-work/reports2/assignment-0mxianh1z-wh8t.md and /tmp/claude-0/s/668644498738/scratchpad/rr/. Writer report: /home/user/holyagent-work/reports2/assignment-0mxibttw6-fm8n.md."
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Run targeted tests; the full suite passed at 40529922 (5494 pass, 0 fail)."
+  ],
+  "criteria": [
+    {
+      "text": "no path of the new open-merge recovery or the changed abort commits a conflict-marker line, loses a run of either side, duplicates a run, or leaves every later sync failing; each such path is reported with a reproduction",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "each behavior change has a test that fails without it, or the gap is reported",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "findings with severity, scope and evidence; blocking findings separated from optional ones"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxibttw6-fm8n"
+  ],
+  "createdAt": "2026-12-11T02:08:20.756Z"
+}
