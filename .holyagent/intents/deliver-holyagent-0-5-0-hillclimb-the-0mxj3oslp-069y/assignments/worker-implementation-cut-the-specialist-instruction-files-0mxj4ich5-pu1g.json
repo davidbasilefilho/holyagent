@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "cut-the-specialist-instruction-files",
   "objective": "Cut the specialist instruction files that no role needs: tailor the shared specialist block by each role's tools and independence, and fold the Worker.mechanical conflicts and the duplicated writing bar.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-lean-specialists (branch feat/lean-specialists, based on dev). Implement audit items 2 (shared specialist block by capability: state-changes only for roles with Bash, working bullets only for tools the role has, the reviewer tail of Report only for reviewers, Scope naming only the role's own independence), 4 (Worker.mechanical: resolve the script-versus-Edit and test conflicts by stating the outcome, drop Merge-ready and Code quality from that role), 14 (drop the Writing bar section from worker-implementation and reviewer-artifact where the instruction-writing skill owns it) and the specialist part of 3c (R-S-VCS and the HISTORY_RULES_FILE comment claiming a PreToolUse reminder that docs/hooks.md says does not exist). Apply to every family the requirement covers; on Codex keep the state-changes and tool bullets, since a Codex profile restricts no tool."
   ],
@@ -84,5 +84,6 @@
     "c3",
     "c8"
   ],
+  "result": "stopped: Superseded before dispatch: the maintainer replaced the fixed specialist roles with tiered base agents (light, default, heavy) shaped per task; the specialist text is redesigned in that change instead of trimmed here.\n",
   "createdAt": "2026-12-11T15:10:58.985Z"
 }
