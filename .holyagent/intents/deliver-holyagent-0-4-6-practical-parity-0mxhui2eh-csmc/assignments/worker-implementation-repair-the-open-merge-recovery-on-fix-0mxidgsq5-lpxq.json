@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-open-merge-recovery-on-fix",
   "objective": "Repair the open-merge recovery on fix/telemetry-open-merge (PR #276) so no abort or failed commit loses a run or leaves every later sync failing.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge at 40529922. Review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxicjv9w-57fh.md; scripts x1..x5.sh and env.sh under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix B1, B2, G1, G2 and O2; also O1 and the stale settleConflicts/integrate JSDoc (O5) if cheap; O3 and O4 are optional."
   ],
@@ -54,5 +54,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxibttw6-fm8n",
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T02:34:00.483Z"
+  },
   "createdAt": "2026-12-11T02:33:57.101Z"
 }
