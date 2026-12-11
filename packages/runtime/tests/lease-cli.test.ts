@@ -18,13 +18,17 @@ beforeEach(async () => {
 })
 afterEach(() => rm(base, { recursive: true, force: true, maxRetries: 5 }))
 
-const lease = (argv: ReadonlyArray<string>, surface: "host" | "agent" = "host") =>
+const lease = (
+  argv: ReadonlyArray<string>,
+  surface: "host" | "agent" = "host",
+  extra: Record<string, string> = {},
+) =>
   Effect.runPromise(
     run(
       ["lease", "run", ...argv],
       {
         cwd: base,
-        env: { HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+        env: { HOME: base, TMPDIR: base, TEMP: base, TMP: base, ...extra },
         stdin: Effect.fail(new StdinMissing({ reason: "none" })),
       },
       surface,
@@ -94,6 +98,30 @@ describe("lease run", () => {
     expect(result.stderr).toContain("waiting for a heavy-check slot")
   })
 
+  test("tells the command the path of the lease it runs under", async () => {
+    const result = await agent(bun("console.log(process.env.HOLYAGENT_LEASE_HELD)"))
+    expect(result).toMatchObject({ code: 0, stdout: `${join(leases, "heavy-0.lease")}\n` })
+  })
+
+  test("runs inside an outer lease at once instead of waiting for a second slot", async () => {
+    await mkdir(leases, { recursive: true })
+    // Every slot held, as an outer `lease run` on a one-slot machine holds the only one.
+    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
+    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
+    const started = Date.now()
+    const result = decode(
+      (
+        await lease(bun('console.log("ran")'), "agent", {
+          HOLYAGENT_LEASE_HELD: held[0] ?? "",
+        })
+      ).stdout,
+    ) as { stdout: string; stderr: string; exitCode: number }
+    expect(result).toMatchObject({ exitCode: 0, stdout: "ran\n" })
+    expect(result.stderr).not.toContain("waiting")
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect((await readdir(leases)).length).toBe(64)
+  })
+
   test("needs a command, and documents itself", async () => {
     const missing = await lease([])
     expect(missing.code).toBe(2)
@@ -161,7 +189,16 @@ describe("lease run when a signal ends it", () => {
       ],
       {
         cwd: base,
-        env: { ...process.env, HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+        // The suite itself runs under `lease run` (mise's test task), so the inherited marker of the
+        // outer lease is dropped: this process must take a lease of its own.
+        env: {
+          ...process.env,
+          HOLYAGENT_LEASE_HELD: "",
+          HOME: base,
+          TMPDIR: base,
+          TEMP: base,
+          TMP: base,
+        },
         stdout: "ignore",
         stderr: "ignore",
       },
