@@ -1285,7 +1285,7 @@ const CONSOLIDATED = {
   },
   "R-WAIT-CODEX": {
     carriedBy: "packages/integrations/codex/src/instructions.ts",
-    phrase: "timeout_ms: 1200000",
+    phrase: "with a timeout of minutes where it takes",
   },
   "R-SPECIALIST-SKILLS": {
     carriedBy: "packages/runtime/src/instructions/skills.ts",

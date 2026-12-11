@@ -28,6 +28,10 @@ export const STATUS_HEADROOM = 1000
 export interface MeterPart {
   /** `root core`, `takeover`, `cloud identity`, `session reminder` or `root text`. */
   readonly part: string
+  /**
+   * The size in the unit of the row's `unit`: the name stays `chars` because the machine-readable
+   * output of `telemetry context` carries it, and read `unit` before comparing it across rows.
+   */
   readonly chars: number
 }
 

@@ -34,6 +34,7 @@ import {
 } from "../src/assets.ts"
 import {
   CODEX_SPECIALIST_LEAD,
+  checkEditKeys,
   codexInstructionFiles,
   codexRootText,
   codexSpecialistTexts,
@@ -93,7 +94,7 @@ test("the local marketplace ships the family skills as native skills, not startu
 
 /** The words of the controls the other hosts have and Codex lacks, which no Codex text may offer. */
 const OTHER_HOST_CONTROLS =
-  /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass/
+  /Workflow|subagent_workflow|SendMessage|Agent tool|holyagent_|codemode|\bFFF\b|\bPi\b|\bT3\b|SessionStart|Stop reminder|PreToolUse|HOLYAGENT_PI_ROOT|wait_for_agents|get_subagent_result|TaskCreate|TodoWrite|AskUserQuestion|CLAUDE_PLUGIN_ROOT|\bagent\(|\bpipeline\(|first-pass|agent-device|reviewer without a shell|Without a shell, review/
 
 const headings = (text: string): ReadonlyArray<string> =>
   text.split("\n").filter((line) => /^#{1,4} /.test(line))
@@ -113,31 +114,63 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   }
   // Same sections as Pi's GPT-6.2 root, in its order; only the sections that name a Pi control differ.
   const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
-  const dropped = new Set(["## Workflows", "## Native tools", "### The screen capability"])
+  // The two visual sections ship once, in the on-demand `dev-server` skill.
+  const visual = ["## Visual work", "## Shared render target"]
+  const dropped = new Set([
+    "## Workflows",
+    "## Native tools",
+    "### The screen capability",
+    ...visual,
+  ])
   expect(headings(CODEX_ROOT_TEXT)).toEqual(
     pi.flatMap((heading) =>
       heading === "## Workflows" ? ["## Launching"] : dropped.has(heading) ? [] : [heading],
     ),
   )
+  const devServer = (
+    await Effect.runPromise(skillFiles("gpt-6.2", () => "", undefined, { host: "codex" }))
+  ).find(({ path }) => path === "dev-server/SKILL.md")?.content
+  for (const heading of visual) expect(devServer, heading).toContain(heading)
   for (const rule of [
     "## Evidence arbitration",
     "## Version control",
     "## Asking",
-    "## Visual work",
     "names the work to be independent from (`independentFrom`)",
-    "Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`",
     "Recheck head, approvals, checks and protections before merging",
   ])
     expect(CODEX_ROOT_TEXT, rule).toContain(rule)
-  // Codex's own controls stand in for the other hosts'.
-  expect(CODEX_ROOT_TEXT).toContain("`spawn_agent`")
-  expect(CODEX_ROOT_TEXT).toContain("`wait_agent`")
-  expect(CODEX_ROOT_TEXT).toContain("timeout_ms: 1200000")
-  expect(CODEX_ROOT_TEXT).toContain("`send_input` or `followup_task`")
-  expect(CODEX_ROOT_TEXT).toContain("`close_agent` or `interrupt_agent`")
+  expect(CODEX_ROOT_TEXT).not.toContain("Your final pass decides visual acceptance")
   expect(CODEX_ROOT_TEXT).toContain("At the start of a session, run `holyagent-cli status`")
   expect(CODEX_ROOT_TEXT).not.toContain("Use `AGENTS.md` as the canonical file")
   expect(CODEX_ROOT_TEXT).not.toMatch(OTHER_HOST_CONTROLS)
+})
+
+test("the root text names the Codex controls as Codex 0.172.0 has them, for V1 and V2", () => {
+  const text = CODEX_ROOT_TEXT.replace(/\s+/g, " ")
+  for (const control of [
+    // Launching: both versions, with the history left out (V2 forks the whole history by default).
+    "Launch each specialist with `spawn_agent`",
+    'pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out',
+    // Messaging and waiting: V1 `send_input` and V2 `followup_task`; `wait_agent` in both.
+    "Steer a running specialist with `send_input` or `followup_task`",
+    "call `wait_agent` for the running specialists, with a timeout of minutes where it takes `timeout_ms`",
+    // Resuming and closing: only V1 has `resume_agent` and `close_agent`; V2 has `interrupt_agent`.
+    "(`resume_agent` first if it was closed)",
+    "Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`, whichever the session lists",
+    "A closed agent takes no message until `resume_agent` reopens it, where the session lists it",
+    "Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed",
+    "shut the specialist down with `close_agent` unless you expect to continue it",
+    // Questions: `request_user_input` is listed in Plan mode; Default mode asks in plain text.
+    "through `request_user_input` when the session lists it (Codex lists it in Plan mode)",
+    "ask one concise question in plain text, as the last thing in the message",
+    "no multiple-choice list",
+  ])
+    expect(text, control).toContain(control)
+  // No version is pinned, since the model cannot tell V1 from V2, and no text calls a plain question a defect.
+  expect(text).not.toMatch(/0\.172|timeout_ms: \d|\bV1\b|\bV2\b/)
+  expect(text).not.toMatch(/question tool|question control|a question in prose is a defect/)
+  // Codex's lead covers every thread of the profile that is not the user-facing root.
+  expect(CODEX_SPECIALIST_LEAD).toContain("not the user-facing root thread")
 })
 
 test("the root text loads skills proactively and routes multi-step work to hillclimb", () => {
@@ -152,13 +185,21 @@ test("the root text loads skills proactively and routes multi-step work to hillc
   expect(codexSpecialistInstructions("worker-implementation")).toContain(SPECIALIST_SKILL_TIMING)
 })
 
-test("the root text stays within the Pi GPT-6.2 root it mirrors", () => {
-  const size = bytes(CODEX_ROOT_TEXT)
+test("the root text does not outgrow the Pi GPT-6.2 root it mirrors", () => {
   // Codex 0.172.0 warns at session start above project_doc_max_bytes (32 KiB) and cuts nothing from
-  // the profile's own AGENTS.md, so the text may exceed it; it may not outgrow the Pi root it mirrors.
+  // the profile's own AGENTS.md, so the text may exceed it; it may not outgrow the Pi root it
+  // mirrors. The heading test above holds its structure, so no lower bound is needed here.
   expect(CODEX_PROJECT_DOC_BYTES).toBe(32 * 1024)
-  expect(size).toBeLessThanOrEqual(bytes(PI_ROOT_PROMPTS["gpt-6.2"]))
-  expect(size).toBeGreaterThan(bytes(PI_ROOT_PROMPTS["gpt-6.2"]) * 0.8)
+  expect(bytes(CODEX_ROOT_TEXT)).toBeLessThanOrEqual(bytes(PI_ROOT_PROMPTS["gpt-6.2"]))
+})
+
+test("an edit table that names a file or agent no longer in the sources fails the build", () => {
+  expect(() =>
+    checkEditKeys({ "dispatch.md": [] }, ["dispatch.md", "search.md"], "root files"),
+  ).not.toThrow()
+  expect(() =>
+    checkEditKeys({ "gone.md": [], "dispatch.md": [] }, ["dispatch.md"], "root files"),
+  ).toThrow("the edits name root files that no longer exist (gone.md)")
 })
 
 test("the native role files carry the specialist text the Pi specialist of the same role gets", async () => {
@@ -242,6 +283,32 @@ test("Codex words what its profile cannot promise: roles keep their shell, and r
   expect(instructions("worker-implementation")).toContain(
     "Search through the shell with `rg` and `fd`",
   )
+})
+
+test("every read-only role's developer_instructions says it inspects and reports without editing project files", () => {
+  // A Codex profile restricts no tool, so the role's own text is the only thing that keeps a read-only
+  // role from editing the tree it shares with a running writer.
+  const rule = "Inspect and report without editing project files."
+  const instructions = new Map(
+    codexRoleFiles().map(({ path, content }) => [
+      path,
+      (Bun.TOML.parse(content) as Record<string, string>).developer_instructions ?? "",
+    ]),
+  )
+  const readOnly = ROUTES.filter(({ mutability }) => mutability === "ReadOnly")
+  expect(readOnly.length).toBeGreaterThan(0)
+  for (const { agent, independence } of readOnly) {
+    const text = instructions.get(`agents/holyagent-${agent}.toml`) ?? ""
+    expect(
+      text.startsWith(
+        `You are the holyagent ${agent} specialist. Independence: ${independence}. ${rule}`,
+      ),
+      agent,
+    ).toBe(true)
+  }
+  // A writer edits inside its ownership paths, so the rule is not its.
+  for (const { agent } of ROUTES.filter(({ mutability }) => mutability !== "ReadOnly"))
+    expect(instructions.get(`agents/holyagent-${agent}.toml`), agent).not.toContain(rule)
 })
 
 test("every role's text is a file of the generated folder, and nothing else is generated there", async () => {
@@ -442,7 +509,7 @@ test("the local marketplace lists a standalone plugin for each category beside t
       if (skills.includes(path.split("/")[0] ?? ""))
         expect(files.get(`plugins/${name}/skills/${path}`), path).toBe(content)
   }
-  // Nothing of HolyAgent comes along: no startup note, agents or CLI in a standalone plugin.
+  // Nothing of HolyAgent comes along: no root text, agents or CLI in a standalone plugin.
   for (const path of files.keys())
     if (SKILL_CATEGORIES.some(({ name }) => path.startsWith(`plugins/${name}/`)))
       expect(path).toMatch(

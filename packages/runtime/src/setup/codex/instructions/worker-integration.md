@@ -32,7 +32,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 - Your role line names an independence rule. Follow the one it names:
   - DisjointWrites: no running writer overlaps your ownership paths. A read-only specialist runs beside anything; if a running writer owns paths you read, say the code may have been changing.
   - DependenciesTerminal: every dependency is accepted; build on its evidence and report any contradiction you find.
-  - IndependentReview: you judge work you took no part in; if earlier work of yours overlaps, say so and stop. Say the evidence is from a moving tree when files change during the review. Without a shell, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.
+  - IndependentReview: you judge work you took no part in; if earlier work of yours overlaps, say so and stop. Say the evidence is from a moving tree when files change during the review. Where you cannot run a check, review from the diff file the Assignment names and say where reading rather than running limits a conclusion.
 
 ## Leave state changes to the root
 
@@ -105,7 +105,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the host's patch or edit tool, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
-- End by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer without a shell can read the change.
+- End by saving `git diff -- <ownership paths>` to a file in the system temp area, appending `git diff --no-index -- /dev/null <file>` for each new file (exit 1 is expected), so a reviewer can read the change from that file.
 
 ## Library documentation
 
