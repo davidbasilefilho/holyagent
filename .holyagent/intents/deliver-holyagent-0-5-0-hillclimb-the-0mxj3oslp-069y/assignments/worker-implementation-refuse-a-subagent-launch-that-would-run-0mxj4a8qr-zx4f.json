@@ -1,0 +1,86 @@
+{
+  "id": "assignment-0mxj4a8qr-zx4f",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "refuse-a-subagent-launch-that-would-run",
+  "objective": "Refuse a subagent launch that would run on the root's own model by default, on Claude Code and Pi, with a stated way to pass a justified exception.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-subagent-model-guard (branch feat/subagent-model-guard, based on dev with a 0.5.0 bump commit already made). Claude Code: a PreToolUse hook on the Agent tool (hook sources under packages/runtime/src/cli and the hooks.json generator in packages/integrations/claude/src/generate.ts), plus recording the root session's model from SessionStart 'model' and PostModelSwitch 'to_model'. Pi: the tool_call gate in packages/integrations/pi/src (extension.ts, profile-gate.ts). Docs: docs/hooks.md and the Pi docs under docs/pi that describe launch gates (orchestration.md or extensions.md)."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'agents are getting much better at writing subagent prompts / we just gotta force them to not default to using the same model as themselves, especially if we can block that'. Also: 'make the agentic process more efficient and precise while being adaptive and less restrictive' - so the guard blocks only the same-model default and never enforces the route table: the root may pick any other model.",
+    "Research already done (sources: code.claude.com/docs/en/hooks and /sub-agents, read 2026-12-11): Claude Code's Agent tool_input has prompt, description, subagent_type and optional model (an alias: sonnet, opus, haiku, fable). The PreToolUse payload carries no session model; SessionStart carries an optional 'model' (may be missing after /clear or recovery) and PostModelSwitch carries from_model/to_model (2.1.251+). Model resolution: per-call model, then the agent definition's frontmatter model, then CLAUDE_CODE_SUBAGENT_MODEL, then the main conversation's model. HolyAgent specialists pin their model in frontmatter (dist/holyagent/agents/*.md), so a holyagent:<specialist> launch with no model runs on its routed model; a built-in type (general-purpose, Explore, Plan, claude, web-fetch, ...) with no model inherits the root's. Deny with hookSpecificOutput permissionDecision 'deny' and a permissionDecisionReason, which the model sees. Pi: generated agent files carry no model, so with profile routing inactive a launch with no model inherits the parent's; refuseProfileLaunch only acts while profile routing is active; tool_call returns {block, reason}; ctx.model is the root's model.",
+    "Hooks follow AGENTS.md: Effect and tagged errors, Effect Schema at the payload boundary, no try/catch or Promise statics in runtime source, JSDoc on exports, Bun APIs. The guard spawns no process, makes no network call and adds no always-loaded context (no SessionStart text, no root instruction text): the deny reason itself teaches the exception."
+  ],
+  "criteria": [
+    {
+      "text": "On Claude Code a PreToolUse hook on the Agent tool denies a launch whose resolved model is the root session's model, unless that model is the routed frontmatter model of the holyagent specialist being launched; a built-in subagent_type with no model counts as the root's model even when the root's model is unknown; the reason names the model family to pass instead and the exception line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A launch whose prompt holds a line starting with 'Same model because:' followed by a non-empty reason is allowed on both hosts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root's model is recorded per session from SessionStart model and kept current from PostModelSwitch to_model; with the model unknown, an explicit model on a launch is allowed (fail open)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "On Pi with profile routing inactive, a specialist launch with no model or with a model equal to ctx.model is blocked with the same reason and exception; with profile routing active the existing gates behave as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests that fail without the change cover denial of a built-in type with no model, denial of an explicit root model on a specialist routed elsewhere, allowance of a specialist without model, of a model equal to the routed one, of the exception line, the unknown-model case, the model-switch update and the Pi cases",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The Workflow, rules-gate and agent-launch hooks and the Pi profile gates behave as before, and the new hook adds no always-loaded context",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, with the generated dists rebuilt and docs/hooks.md and the Pi docs describing the guard",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the guard, its model record, tests and docs change; no route-table enforcement",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/dist",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi",
+    "packages/runtime/tests",
+    "docs/hooks.md",
+    "docs/pi"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-subagent-model-guard"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c6"
+  ],
+  "createdAt": "2026-12-11T15:04:40.899Z"
+}
