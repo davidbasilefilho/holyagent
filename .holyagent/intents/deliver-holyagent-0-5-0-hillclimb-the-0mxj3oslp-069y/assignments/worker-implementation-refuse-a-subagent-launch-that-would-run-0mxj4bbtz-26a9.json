@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "refuse-a-subagent-launch-that-would-run",
   "objective": "Refuse a subagent launch that would run on the root's own model by default, on Claude Code and Pi, with a stated way to pass a justified exception.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-subagent-model-guard (branch feat/subagent-model-guard, based on dev with a 0.5.0 bump commit already made). Claude Code: a PreToolUse hook on the Agent tool (hook sources under packages/runtime/src/cli and the hooks.json generator in packages/integrations/claude/src/generate.ts), plus recording the root session's model from SessionStart 'model' and PostModelSwitch 'to_model'. Pi: the tool_call gate in packages/integrations/pi/src (extension.ts, profile-gate.ts). Docs: docs/hooks.md and the Pi docs under docs/pi that describe launch gates (orchestration.md or extensions.md)."
   ],
@@ -86,5 +86,10 @@
     "c1",
     "c6"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T15:05:37.496Z"
+  },
   "createdAt": "2026-12-11T15:05:31.559Z"
 }
