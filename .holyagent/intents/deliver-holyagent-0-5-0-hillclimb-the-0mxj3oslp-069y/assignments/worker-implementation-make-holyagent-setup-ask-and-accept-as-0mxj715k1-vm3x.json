@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-holyagent-setup-ask-and-accept-as",
   "objective": "Make HolyAgent setup ask, and accept as non-interactive flags, whether to record telemetry, whether to create a private git repository for it with gh and use it as the telemetry remote, and whether to turn on autosync.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-setup-telemetry (branch feat/setup-telemetry, based on dev f9840958; bun install is done). Read docs/telemetry.md, packages/runtime/src/telemetry/ (setting.ts, remote.ts, repository.ts) and packages/runtime/src/cli/telemetry.ts and setup.ts first: telemetry.enable (on by default), telemetry.autosync (off by default) and telemetry.remote already exist, with 'holyagent-cli telemetry remote <url>' validating a remote. Add to setup for Claude Code, Pi and Codex the same three choices: telemetry on or off; a remote (create a private repository in the signed-in account with gh, give an existing URL, or none); autosync on or off. Non-interactive flags carry each choice so a cloud environment's setup script can pass them; an omitted flag changes nothing that is already set and keeps today's defaults. Where setup already asks the person (the interactive line setup, and the Claude setup skill, which asks through the ask tool), it asks these too, once, with the recommended answer first. Creating the repository runs gh only when that choice is made, through the Bun Shell, checks that gh is signed in and reports a clear line when it is not or when the name is taken, and never makes a public repository."
   ],
@@ -74,5 +74,10 @@
   "serves": [
     "c9"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T18:07:09.640Z"
+  },
   "createdAt": "2026-12-11T16:21:35.713Z"
 }
