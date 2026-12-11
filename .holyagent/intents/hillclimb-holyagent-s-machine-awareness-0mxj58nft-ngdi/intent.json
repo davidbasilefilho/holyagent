@@ -46,7 +46,13 @@
       }
     ],
     "issued": 5,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "Observed load 14-17 on 4 cores with 2 writers and one lease holder; a light extraction refused for load; gate wall times not yet measured",
+      "evidence": "/home/user/holyagent-work/baseline-machine.txt",
+      "revision": 1,
+      "at": "2026-12-11T15:32:17.069Z"
+    }
   },
   "createdAt": "2026-12-11T15:31:26.249Z"
 }
