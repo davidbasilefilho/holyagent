@@ -2264,12 +2264,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/6t5vw8ka.js"));
+var repository = () => promise(() => import("./chunks/47bae87m.js"));
 var settings = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/khez2sje.js")),
+  promise(() => import("./chunks/w2gp7wt2.js")),
   promise(() => import("./chunks/8s2vsnea.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";

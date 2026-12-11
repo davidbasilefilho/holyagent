@@ -18,6 +18,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -1449,6 +1450,31 @@ exec "${(await $`which git`.text()).trim()}" "$@"
   return { env: { PATH: `${dir}:${process.env.PATH ?? ""}` } }
 }
 
+/**
+ * A stand-in `git` for the path of a sync that fails, as git does when it cannot do what it is
+ * asked, every run of a command that has one of `words` among its arguments (while the file `when`
+ * exists, if one is given). Gives the options that put it first on the path.
+ */
+const gitThatFails = async (words: ReadonlyArray<string>, when?: string): Promise<Options> => {
+  const dir = join(root, `failing-git-${words.join("-")}`)
+  await mkdir(dir, { recursive: true })
+  const asked = words.map((word) => `[ "$a" = "${word}" ]`).join(" || ")
+  await writeFile(
+    join(dir, "git"),
+    `#!/bin/sh
+for a; do
+  if { ${asked}; }${when === undefined ? "" : ` && [ -e "${when}" ]`}; then
+    echo "fatal: simulated failure" >&2
+    exit 128
+  fi
+done
+exec "${(await $`which git`.text()).trim()}" "$@"
+`,
+  )
+  await chmod(join(dir, "git"), 0o755)
+  return { env: { PATH: `${dir}:${process.env.PATH ?? ""}` } }
+}
+
 describe("a command that records while the sync merges", () => {
   /**
    * Claude Code and Pi share one id and one day file, and Claude Code has pushed: Pi's sync meets
@@ -1598,7 +1624,9 @@ describe("a command that records while the sync merges", () => {
     /**
      * This machine and the remote hold unrelated histories that each have the same day file and a
      * file named like a Windows device, so the merge conflicts on both and the sync, which never
-     * settles the device-named one, aborts it. Gives the day file and what the remote's main is.
+     * settles the device-named one, aborts it; the remote also holds a file this machine lacks,
+     * which the merge brings in cleanly. Gives the machine's id, its day file, the file that merges
+     * cleanly and what the remote's main is.
      */
     const clashing = async (desk: Machine) => {
       await connect(desk)
@@ -1612,13 +1640,24 @@ describe("a command that records while the sync merges", () => {
       await mkdir(join(clone, "events", id), { recursive: true })
       await writeFile(join(clone, "events", name), `${recordAt(2, "theirs")}\n`)
       await writeFile(join(clone, "events", id, "NUL.jsonl"), `${recordAt(3)}\n`)
+      await writeFile(join(clone, "events", id, "1999-01-01.jsonl"), `${recordAt(4, "clean")}\n`)
       await git(clone, "add", ".")
       await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "clash")
       await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
       return {
+        id,
         file: join(desk.folder, "events", name),
+        clean: join(desk.folder, "events", id, "1999-01-01.jsonl"),
         theirs: await git(remote, "rev-parse", "main"),
       }
+    }
+
+    /** The remote drops the device-named file, so what it holds can be merged. */
+    const lifted = async (id: string) => {
+      const clone = join(root, "clone")
+      await git(clone, "rm", "-q", `events/${id}/NUL.jsonl`)
+      await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "lift")
+      await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
     }
 
     test("the next sync aborts a merge it cannot settle, and the runs recorded since stay in the file", async () => {
@@ -1658,6 +1697,135 @@ describe("a command that records while the sync merges", () => {
       const text = await readFile(file, "utf8")
       expect(text).toContain("abort-1")
       expect(text).not.toMatch(MARKER_LINE)
+    })
+
+    test("a merge that git cannot abort is reset with the runs kept, and the next sync pushes once the remote can be merged", async () => {
+      const desk = await machine("desk")
+      const { id, clean } = await clashing(desk)
+      // A run lands in the file the merge brought in cleanly, which makes `git merge --abort` refuse.
+      const recording = await gitThatRecords({
+        before: "--abort",
+        file: clean,
+        line: recordAt(30, "kept-@N@"),
+      })
+      const refused = await sync(desk, recording)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("conflicted and was aborted")
+      expect(appended("--abort")).toBe(true)
+      expect(existsSync(mergeHead(desk.folder))).toBe(false)
+      expect(await git(desk.folder, "diff", "--name-only", "--diff-filter=U")).toBe("")
+      expect(await readFile(clean, "utf8")).toContain("kept-1")
+      await lifted(id)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      const onRemote = await runsOf(remote, "main", id)
+      expect(onRemote.filter(({ command }) => command === "kept-1")).toHaveLength(1)
+      expect(onRemote.some(({ command }) => command === "theirs")).toBe(true)
+      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+    })
+
+    test("a merge that can be neither committed nor aborted fails the sync before anything is committed, and telemetry shows why", async () => {
+      const desk = await machine("desk")
+      const { file, theirs } = await clashing(desk)
+      const dying = await gitThatDies("--abort")
+      expect((await sync(desk, dying)).code).not.toBe(0)
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      const head = await git(desk.folder, "rev-parse", "HEAD")
+      const stuck = await sync(desk, await gitThatFails(["--abort", "reset"]))
+      expect(stuck.code).toBe(4)
+      expect(stuck.stderr).toContain("could be neither committed nor aborted")
+      // Nothing was committed or pushed, and the run is where it was.
+      expect(existsSync(mergeHead(desk.folder))).toBe(true)
+      expect(await git(desk.folder, "rev-parse", "HEAD")).toBe(head)
+      expect(await git(remote, "rev-parse", "main")).toBe(theirs)
+      expect(await readFile(file, "utf8")).toContain("after-kill")
+      const shown = await cli(desk, ["telemetry"])
+      expect(shown.stdout).toContain('lastSync: "failed at')
+      expect(shown.stdout).toContain("neither committed nor aborted")
+      // The next sync, with git working again, finishes it.
+      const next = await sync(desk)
+      expect(next.stderr).toContain("conflicted and was aborted")
+      expect(existsSync(mergeHead(desk.folder))).toBe(false)
+      expect(await readFile(file, "utf8")).toContain("after-kill")
+    })
+
+    test("runs recorded since the kill are kept when the commit of the settled merge fails, and the next sync pushes them", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await claudePushedFirst(desk)
+      const dying = await gitThatDies("cat-file")
+      expect((await sync(desk, { env: { ...piOf(desk), ...dying.env } })).code).not.toBe(0)
+      for (const number of [1, 2, 3])
+        await appendFile(file, `${recordAt(40 + number, `after-kill-${number}`)}\n`)
+      const failing = await gitThatFails(["commit"], mergeHead(piFolder(desk)))
+      const refused = await sync(desk, { env: { ...piOf(desk), ...failing.env } })
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("could be neither committed nor aborted")
+      const text = await readFile(file, "utf8")
+      for (const number of [1, 2, 3]) expect(text).toContain(`after-kill-${number}`)
+      expect(text).not.toMatch(MARKER_LINE)
+      expect(await withCommand(remote, "main", id, "after-kill")).toEqual([])
+      const next = await sync(desk, { env: piOf(desk) })
+      expect([next.code, next.stderr]).toEqual([0, ""])
+      expect(await withCommand(remote, "main", id, "after-kill-")).toHaveLength(3)
+      for (const onMain of await eventsOnMain()) expect(onMain).not.toMatch(MARKER_LINE)
+    })
+
+    test("a merge a kill cut short before git recorded it is concluded too, and no marker line reaches the remote", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await claudePushedFirst(desk)
+      const dying = await gitThatDies("cat-file")
+      expect((await sync(desk, { env: { ...piOf(desk), ...dying.env } })).code).not.toBe(0)
+      // Git writes the unmerged files a moment before it records the merge: take the record away,
+      // as a kill in between leaves it.
+      for (const name of ["MERGE_HEAD", "MERGE_MSG", "MERGE_MODE"])
+        await rm(join(piFolder(desk), ".git", name), { force: true })
+      expect(await git(piFolder(desk), "diff", "--name-only", "--diff-filter=U")).not.toBe("")
+      expect(await readFile(file, "utf8")).toMatch(MARKER_LINE)
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      const synced = await sync(desk, { env: piOf(desk) })
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
+      const onRemote = await runsOf(remote, "main", id)
+      expect(new Set(onRemote.map(({ harness }) => harness))).toEqual(new Set(["claude", "pi"]))
+      expect(onRemote.filter(({ command }) => command === "after-kill")).toHaveLength(1)
+    })
+
+    test("a merge settled before the kill is committed by the next sync even when the remote cannot be reached, with the runs recorded since", async () => {
+      const desk = await machine("desk")
+      const { id, file } = await claudePushedFirst(desk)
+      const dying = await gitThatDies("commit", mergeHead(piFolder(desk)))
+      expect((await sync(desk, { env: { ...piOf(desk), ...dying.env } })).code).not.toBe(0)
+      await appendFile(file, `${recordAt(40, "after-kill")}\n`)
+      await rename(remote, `${remote}.away`)
+      const offline = await sync(desk, { env: piOf(desk) })
+      expect(offline.code).toBe(4)
+      // The recovery committed the merge before the fetch failed: its history holds the remote's.
+      expect(await git(piFolder(desk), "rev-list", "--merges", "--count", "HEAD")).toBe("1")
+      const day = file.slice(file.lastIndexOf("/") + 1)
+      expect(await git(piFolder(desk), "show", `HEAD:events/${id}/${day}`)).toContain("after-kill")
+      await rename(`${remote}.away`, remote)
+      const next = await sync(desk, { env: piOf(desk) })
+      expect([next.code, next.stderr]).toEqual([0, ""])
+      expect(await withCommand(remote, "main", id, "after-kill")).toHaveLength(1)
+    })
+
+    test("a merge whose abort a kill cut short is aborted, not committed as a merge that drops the remote's runs", async () => {
+      const desk = await machine("desk")
+      const { theirs } = await clashing(desk)
+      expect((await sync(desk, await gitThatDies("--abort"))).code).not.toBe(0)
+      // Git's abort writes the index back, then removes the record of the merge: finish the first
+      // and keep the second, as a kill between them leaves it.
+      const gitDir = join(desk.folder, ".git")
+      await git(desk.folder, "merge", "--abort")
+      await writeFile(join(gitDir, "MERGE_HEAD"), `${await git(remote, "rev-parse", "main")}\n`)
+      await writeFile(join(gitDir, "MERGE_MSG"), "telemetry: merge origin/main\n")
+      await writeFile(join(gitDir, "MERGE_MODE"), "")
+      const synced = await sync(desk)
+      expect(synced.code).toBe(4)
+      expect(synced.stderr).toContain("conflicted and was aborted")
+      expect(await git(desk.folder, "rev-list", "--merges", "--count", "HEAD")).toBe("0")
+      expect(await git(remote, "rev-parse", "main")).toBe(theirs)
     })
   })
 })
