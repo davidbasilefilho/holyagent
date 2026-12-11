@@ -5,7 +5,7 @@
   "roleTask": "Explorer.trace",
   "slug": "trace-how-holyagent-decides-how-much",
   "objective": "Trace how HolyAgent decides how much parallel work a machine takes (writer admission, the heavy-check lease, the readings behind them) and list testable hypotheses for making it fit real load better.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read /home/user/holyagent at its checkout (dev-equivalent source): packages/core/src/domain/budget.ts, packages/core/src/lease/lease.ts, packages/runtime/src/cli/lease.ts and assignment.ts (where the reading is taken and admission refused), packages/core/src/domain/route.ts (isWriter), packages/core/src/domain/plan.ts, the root instruction text about budgets and leases (packages/runtime/src/instructions/claude-5.5/root/assignments.md), mise.toml (how this repository puts check, lint and test under the lease and leaves build outside it), and the tests of budget and lease. Also note how Pi and Codex reach the same code."
   ],
@@ -33,5 +33,10 @@
   "serves": [
     "c1"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T15:31:58.667Z"
+  },
   "createdAt": "2026-12-11T15:31:52.562Z"
 }
