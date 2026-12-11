@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "re-review-repair-round-2-on-fix",
   "objective": "Re-review repair round 2 on fix/telemetry-open-merge (PR #276), range c1cef2a5..7f8269a5, against the second review's ledger.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), range c1cef2a5..7f8269a5. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-f1c.diff. Your previous report with ledger N1-N7, P1, T1, O3-O5: /home/user/holyagent-work/reports2/assignment-0mxiec72y-wt3g.md; scripts under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Writer report: /home/user/holyagent-work/reports2/assignment-0mxif9aqc-bvi7.md. Judge the new stale index.lock removal (older than one hour) as a risk to a live git."
   ],
@@ -39,5 +39,11 @@
     "assignment-0mxif9aqc-bvi7"
   ],
   "followUpOf": "assignment-0mxiec72y-wt3g",
+  "specialist": {
+    "agentId": "ace1bcb266141028b",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T04:03:03.382Z"
+  },
   "createdAt": "2026-12-11T04:03:02.688Z"
 }
