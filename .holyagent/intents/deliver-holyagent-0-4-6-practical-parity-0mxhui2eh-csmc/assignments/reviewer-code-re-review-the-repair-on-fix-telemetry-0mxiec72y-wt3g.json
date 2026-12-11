@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxiec72y-wt3g",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "re-review-the-repair-on-fix-telemetry",
+  "objective": "Re-review the repair on fix/telemetry-open-merge (PR #276), range 40529922..c1cef2a5, against the first review's ledger.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), range 40529922..c1cef2a5. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-f1b.diff. First review with ledger B1, B2, O1-O5, G1, G2: /home/user/holyagent-work/reports2/assignment-0mxicjv9w-57fh.md; your scripts under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Writer report: /home/user/holyagent-work/reports2/assignment-0mxidgsq5-lpxq.md."
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Run targeted tests; the full suite passed at c1cef2a5 (5500 pass, 0 fail)."
+  ],
+  "criteria": [
+    {
+      "text": "states for each ledger item whether it is fixed, open or rejected, with a reproduction or source trace, and reports any new path of the reset fallback or the rescue that commits a marker line, loses or duplicates a run, or leaves every later sync failing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "each fix has a test that fails without it, or the gap is reported",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "findings with severity, scope and evidence; blocking findings separated from optional ones"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxidgsq5-lpxq"
+  ],
+  "followUpOf": "assignment-0mxicjv9w-57fh",
+  "createdAt": "2026-12-11T02:58:22.042Z"
+}
