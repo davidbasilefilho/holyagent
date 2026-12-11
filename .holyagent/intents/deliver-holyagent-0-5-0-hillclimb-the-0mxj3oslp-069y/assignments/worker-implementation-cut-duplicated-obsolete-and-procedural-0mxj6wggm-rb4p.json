@@ -1,0 +1,96 @@
+{
+  "id": "assignment-0mxj6wggm-rb4p",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "cut-duplicated-obsolete-and-procedural",
+  "objective": "Cut duplicated, obsolete and procedural text from the root instructions of every family, and turn the strict route table into guidance the root applies per task.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-lean-root (branch feat/lean-root, based on dev). Implement audit items 1 (text part only: replace 'the route table, not the brief, sets model and effort' with short guidance - the CLI's printed model and effort are a measured recommendation to start from; step lighter for a bounded task, heavier for an open-ended one such as an unknown cause or a security review; never the root's own model by default; keep one copy of 'run no agent outside the specialists'; encourage light-specialist fan-out and dynamic workflows where the host has them, and on Codex orchestration through spawned agent types without workflows), 3a (R-REMIND rewritten to what the Stop hook does, keeping 'snooze or park only with the user's own words'), 3b (the brief rules for non-specialist agents), 3c root and docs parts, 5 (Visual work and Shared render target become a short pointer; their content moves into the dev-server skill, as the Codex family already does), 7 (skill-routing list cut to load-by-description, name an applicable skill in briefs, hillclimb baseline first; drop the exact duplicates), 8 (exact duplicates only: false premise, final message, mention is not approval, doctor), 9, 10, 12 and 15. Leave items 6, 11 and 13 and the steering ids R-CONDITIONAL-ACTION, R-REQUEST-STEERING, R-CORRECTION-TARGET unchanged."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'the ongoing session should hillclimb these things, as well as trying to make the agentic process more efficient and precise while being adaptive and less restrictive'; 'we should still encourage the light-specialist orchestration, and dynamic workflow usage / also, codex doesn't have dynamic workflows, whereas claude code does and our pi integration does. but it is awesome for actual orchestration'; 'intents and assigents aren't memory systems, they're systems for enabling cross-system resumability and collaboration of agents'; 'if we can guide the root to make a better decision instead of strictly using the reasoning effort data, it's better'. Standing rules: no friction or mandatory ceremony that worsens results; nothing in agent context may make agents track usage, tokens or word limits.",
+    "An independent audit at /home/user/holyagent-work/reports2/audit-9qo5.md (measured on dev 2cdbc797) ranks the cuts; read it first. Its section D lists the rules that guard approvals, safety, correctness and evidence: keep every one of them (one copy each). Load the instruction-writing skill and the repository's requirements skill before editing: a requirement that moves or is removed changes requirements/, every family's text and the coverage table together, and the coverage table must stay complete.",
+    "A parallel writer adds a PreToolUse hook that denies a subagent launch on the root's own model unless the prompt carries a line 'Same model because: <reason>'; the route guidance may mention that the exception exists, in one clause, and nothing more. Running mise run build regenerates the integrations' dist; that generated output is expected and the root commits it. If a file outside the ownership paths must change, report it instead of editing it.",
+    "Maintainer's words (verbatim, 2026-12-11, relayed as his own attached messages): 'é que o holyagent não deve ter nada específico do claude duet ou holydot ou sla' and, approving the proposal below, 'Manda pra sessão'. The approved proposal: for information that reaches a session through another agent rather than directly from the user (an orchestrator, the delegating session, an Intent resumed in another harness), facts and answers the user already gave are used and the final report says what was applied and where it came from, without stopping to re-ask; approval (merge to the base or main, publishing, third-party messages, destructive or security steps) still requires the user's own words or their answer through the ask tool (AskUserQuestion), unchanged (refined by the maintainer, verbatim: 'palavras/aprovação pela ask tool', 'e aprovação pela ask tool é o correto'); ask only when the relayed information contradicts what the session read itself or the step is irreversible. Trigger: a session stopped to ask the maintainer to re-confirm answers he had already given because they reached it relayed. Keep it fully generic: name no product."
+  ],
+  "criteria": [
+    {
+      "text": "The root text of every family states model and effort as a measured recommendation the root adapts per task (lighter for bounded work, heavier for open-ended work, never its own model by default), and encourages light-specialist orchestration and dynamic workflows where the host has them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The listed duplicate and obsolete passages are gone and the Stop-reminder text matches what the hook does, while every rule of the audit's section D keeps one copy",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The always-loaded root instruction size of every family falls against dev 2cdbc797, reported per family in bytes before and after, and the count of mandatory-step markers falls",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests that pinned removed text are updated to the new requirement text rather than deleted, and the instruction tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and the requirement coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the root instruction text, the dev-server skill, the coverage table, their tests and docs/routing.md change; specialist text is another writer's",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The root text of every family and the instruction-writing skill say that facts and answers the user already gave, reaching the session through another agent (an orchestrator, the delegating session, an Intent resumed in another harness), are used without re-asking and named with their source in the final report, that approval still needs the user's own words or their answer through the ask tool, and that a question is warranted only when the relayed information contradicts what the session read or the step is irreversible; the line about trusting only user messages or authenticated replies covers approval only, no approval gate loosens, and no product is named",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "size-table"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions/requirements/root",
+    "packages/runtime/src/instructions/claude-5.5/root",
+    "packages/runtime/src/instructions/claude-5.5/shared",
+    "packages/runtime/src/instructions/claude-5.5/skills",
+    "packages/runtime/src/instructions/glm-5.4/root",
+    "packages/runtime/src/instructions/gpt-6/root",
+    "packages/runtime/src/instructions/gpt-6.2/root",
+    "packages/runtime/src/instructions/kimi-k3.1/root",
+    "packages/runtime/src/instructions/minimax-m4/root",
+    "packages/runtime/src/instructions/requirements/skills",
+    "packages/runtime/src/instructions/coverage.ts",
+    "packages/runtime/src/instructions/skills.ts",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/runtime/tests/instruction-behavior.test.ts",
+    "packages/integrations/codex/src/instructions.ts",
+    "docs/routing.md",
+    "packages/runtime/src/instructions/glm-5.4/skills/instruction-writing",
+    "packages/runtime/src/instructions/gpt-6/skills/instruction-writing",
+    "packages/runtime/src/instructions/gpt-6.2/skills/instruction-writing",
+    "packages/runtime/src/instructions/kimi-k3.1/skills/instruction-writing",
+    "packages/runtime/src/instructions/minimax-m4/skills/instruction-writing"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-lean-root"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c8"
+  ],
+  "createdAt": "2026-12-11T16:17:56.566Z"
+}
