@@ -13281,6 +13281,7 @@ __export(exports_machine, {
   MACHINE_FILE: () => MACHINE_FILE,
   MACHINE_META_FILE: () => MACHINE_META_FILE,
   MachineFailed: () => MachineFailed,
+  claudeMachineId: () => claudeMachineId,
   ensureMachineId: () => ensureMachineId,
   isMachineId: () => isMachineId,
   readMachineId: () => readMachineId,
@@ -13298,6 +13299,7 @@ import {
   rmSync,
   writeFileSync
 } from "fs";
+import { homedir as homedir4 } from "os";
 import { dirname as dirname14, join as join39 } from "path";
 var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join39(dirname14(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
@@ -13326,30 +13328,29 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   }).pipe(andThen2(put), map5(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed6(known)))));
 }, moveRuns = (folder, from, to) => try_2(() => {
   const source = join39(folder, EVENTS_FOLDER, from);
-  const target = join39(folder, EVENTS_FOLDER, to);
   if (!existsSync3(source))
-    return;
-  mkdirSync(target, { recursive: true });
-  for (const entry of readdirSync3(source, { withFileTypes: true })) {
-    if (!entry.isFile())
-      continue;
-    const file = join39(source, entry.name);
-    const into = join39(target, entry.name);
-    if (entry.name === MACHINE_META_FILE)
-      rmSync(file);
-    else if (!entry.name.endsWith(".jsonl"))
-      continue;
-    else if (!existsSync3(into))
-      renameSync(file, into);
-    else if (sizeOf(file) + sizeOf(into) <= MAX_FILE_BYTES) {
-      const text = readFileSync(file, "utf8");
-      appendFileSync(into, text.endsWith(`
+    return [];
+  mkdirSync(join39(folder, EVENTS_FOLDER, to), { recursive: true });
+  return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join39(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
+  const file = join39(folder, EVENTS_FOLDER, from, name);
+  const into = join39(folder, EVENTS_FOLDER, to, name);
+  if (name === MACHINE_META_FILE)
+    return try_2(() => rmSync(file, { force: true }));
+  if (!name.endsWith(".jsonl"))
+    return void_3;
+  if (!existsSync3(into))
+    return try_2(() => renameSync(file, into));
+  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
+    return void_3;
+  const claim = join39(folder, `.joining-${process.pid}-${newId2()}-${name}`);
+  return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
+    const text = readFileSync(claim, "utf8");
+    appendFileSync(into, text.endsWith(`
 `) ? text : `${text}
 `);
-      rmSync(file);
-    }
-  }
-}).pipe(andThen2(try_2(() => rmdirSync(join39(folder, EVENTS_FOLDER, from))).pipe(ignore2))), ensureMachineId = (folder, shared) => gen2(function* () {
+  }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync(claim, { force: true })).pipe(ignore2)));
+}, ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   const local = join39(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place2(local, newId2(), existsSync3(local)) : succeed6(own);
@@ -13358,7 +13359,8 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
-  const stands = common ?? (yield* place2(shared, own ?? newId2(), existsSync3(shared)).pipe(orElseSucceed2(() => {
+  const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
+  const stands = common ?? (yield* place2(shared, seed ?? own ?? newId2(), existsSync3(shared)).pipe(orElseSucceed2(() => {
     return;
   })));
   if (stands === undefined)
@@ -13368,6 +13370,16 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     yield* moved.pipe(andThen2(place2(local, stands, existsSync3(local))), ignore2);
   }
   return stands;
+}), claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined) : gen2(function* () {
+  const plugins = join39(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join39(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
+  const named = try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join39(plugins, name, "telemetry"))));
+  const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  for (const candidate of folders) {
+    const id = yield* readIdFile(join39(candidate, MACHINE_FILE));
+    if (id !== undefined)
+      return id;
+  }
+  return;
 }), MACHINE_META_FILE = "meta.json";
 var init_machine = __esm(() => {
   init_environment();
@@ -13432,7 +13444,15 @@ var init_setting = __esm(() => {
   decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 });
 
-import { appendFileSync as appendFileSync2, existsSync as existsSync4, mkdirSync as mkdirSync2, statSync as statSync2, writeFileSync as writeFileSync2 } from "fs";
+import {
+  appendFileSync as appendFileSync2,
+  existsSync as existsSync4,
+  mkdirSync as mkdirSync2,
+  renameSync as renameSync2,
+  rmSync as rmSync2,
+  statSync as statSync2,
+  writeFileSync as writeFileSync2
+} from "fs";
 import { join as join40 } from "path";
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SYNC_INTERVAL_MS, SYNC_TRIGGER = "hook session-start", SYNC_COMMAND = "telemetry sync", startsSync = ({ harness, command }) => harness === "claude" ? command === SYNC_TRIGGER : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
@@ -13445,18 +13465,23 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   return found === undefined ? "unknown" : found.path.join(" ");
 }, day = (at) => at.slice(0, 10), syncSoon = (folder, context, script) => try_2(() => {
   const marker = join40(folder, SYNCED_FILE);
-  if (existsSync4(marker) && Date.now() - statSync2(marker).mtimeMs < SYNC_INTERVAL_MS)
-    return;
-  writeFileSync2(marker, "");
-  Bun.spawn({
-    cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
-    detached: true
-  }).unref();
-}).pipe(ignore2), recordRun = (context) => {
+  if (existsSync4(marker)) {
+    if (Date.now() - statSync2(marker).mtimeMs < SYNC_INTERVAL_MS)
+      return false;
+    const stale = `${marker}.${process.pid}`;
+    renameSync2(marker, stale);
+    rmSync2(stale, { force: true });
+  }
+  writeFileSync2(marker, "", { flag: "wx" });
+  return true;
+}).pipe(orElseSucceed2(() => false), flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+  cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
+  env: { ...context.env, HOLYAGENT_HOST: context.harness },
+  stdin: "ignore",
+  stdout: "ignore",
+  stderr: "ignore",
+  detached: true
+}).unref()).pipe(tapError2(() => try_2(() => rmSync2(join40(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
   if (optedOut(context.env))
     return void_3;
   const script = context.script ?? Bun.main;
@@ -13464,7 +13489,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   if (existsSync4(join40(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append2(context, folder, script, autosync) : void_3));
-}, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env)).pipe(flatMap2((machine) => {
+}, append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
   const at = new Date().toISOString();
   const record = {
     at,
@@ -13551,7 +13576,7 @@ __export(exports_marker, {
   markerSet: () => markerSet,
   writeMarker: () => writeMarker
 });
-import { existsSync as existsSync5, mkdirSync as mkdirSync3, rmSync as rmSync2, writeFileSync as writeFileSync3 } from "fs";
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "fs";
 import { join as join42 } from "path";
 var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync5(join42(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
   try: () => {
@@ -13560,7 +13585,7 @@ var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync5(join42(
   },
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 }), clearMarker = (folder) => try_2({
-  try: () => rmSync2(join42(folder, OFF_FILE2), { force: true }),
+  try: () => rmSync3(join42(folder, OFF_FILE2), { force: true }),
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 });
 var init_marker = __esm(() => {
@@ -13590,8 +13615,8 @@ import {
   mkdirSync as mkdirSync4,
   readdirSync as readdirSync4,
   readFileSync as readFileSync3,
-  renameSync as renameSync2,
-  rmSync as rmSync3,
+  renameSync as renameSync3,
+  rmSync as rmSync4,
   writeFileSync as writeFileSync4
 } from "fs";
 import { delimiter as delimiter3, dirname as dirname15, isAbsolute as isAbsolute13, join as join43, resolve as resolve16 } from "path";
@@ -13639,7 +13664,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   yield* ensureRepository(folder, env);
   const known = (yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0;
   yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
-  rmSync3(join43(folder, SYNCED_FILE), { force: true });
+  rmSync4(join43(folder, SYNCED_FILE), { force: true });
 }), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
@@ -13733,7 +13758,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const done = join43(folder, ".git", ADOPTED_FILE);
   if (existsSync6(done))
     return;
-  const fetched = (yield* git5(folder, env, ["rev-parse", "--verify", "--quiet", TRACKING])).code === 0;
+  const fetched = existsSync6(join43(folder, ".git", "FETCH_HEAD"));
   yield* try_2({
     try: () => {
       const events = join43(folder, EVENTS_FOLDER);
@@ -13749,9 +13774,9 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
           mkdirSync4(own, { recursive: true });
           if (existsSync6(target)) {
             appendFileSync3(target, readFileSync3(source));
-            rmSync3(source);
+            rmSync4(source);
           } else
-            renameSync2(source, target);
+            renameSync3(source, target);
         }
       writeFileSync4(done, "");
     },
@@ -13829,7 +13854,19 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     yield* gitOk("merge", folder, env, ["add", "--", path]);
   }
   return true;
-}), integrate = (folder, env, machine) => gen2(function* () {
+}), commitRuns = (folder, env) => gen2(function* () {
+  yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
+  const changed = (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== "";
+  if (changed)
+    yield* gitOk("commit", folder, env, [
+      "commit",
+      "-q",
+      "--no-verify",
+      "-m",
+      `telemetry: runs up to ${new Date().toISOString()}`
+    ]);
+  return changed;
+}), WOULD_OVERWRITE, MERGE_ATTEMPTS = 3, integrate = (folder, env, machine) => gen2(function* () {
   const fetched = yield* remoteGit(folder, env, [
     "fetch",
     "-q",
@@ -13858,18 +13895,24 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       step: "merge",
       detail: `the remote's ${BRANCH} was not merged: ${tooBig}`
     });
-  const merged = yield* git5(folder, env, [
-    "merge",
-    "-q",
-    "--no-edit",
-    "--no-verify",
-    "--allow-unrelated-histories",
-    "-m",
-    `telemetry: merge origin/${BRANCH}`,
-    TRACKING
-  ]);
-  if (merged.code === 0)
-    return;
+  let merged = { code: 0, stdout: "", stderr: "" };
+  for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
+    yield* commitRuns(folder, env);
+    merged = yield* git5(folder, env, [
+      "merge",
+      "-q",
+      "--no-edit",
+      "--no-verify",
+      "--allow-unrelated-histories",
+      "-m",
+      `telemetry: merge origin/${BRANCH}`,
+      TRACKING
+    ]);
+    if (merged.code === 0)
+      return;
+    if (!WOULD_OVERWRITE.test(merged.stderr))
+      break;
+  }
   const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap2((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as2(true)) : succeed6(false)), catch_2(() => succeed6(false)));
   if (settled)
     return;
@@ -13911,7 +13954,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     "-f",
     `base=${BRANCH}`,
     "-f",
-    "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Each machine writes only its own folder below events/, so this merges without conflicts."
+    "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date."
   ]);
   const page = created.code === 0 ? getOrUndefined(decodePull(created.stdout)) : undefined;
   if (page !== undefined && PULL_PAGE.test(page.html_url))
@@ -13919,15 +13962,22 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return {
     note: `no pull request opened: ${clean(created.stderr || created.stdout || "GitHub gave no pull request")}`
   };
-}), proposeBranch = (folder, env, remote, machine, label, refusal) => gen2(function* () {
-  const branch = branchOf(machine, harnessOf(env));
+}), BEHIND, branchChoices = (machine, harness, last) => {
+  const first = branchOf(machine, harness);
+  const names = harness === "claude" ? [first, `${first}-claude`] : [first];
+  return last !== undefined && names.includes(last) ? [last, ...names.filter((name) => name !== last)] : names;
+}, proposeBranch = (folder, env, remote, machine, label, refusal) => gen2(function* () {
+  const harness = harnessOf(env);
   const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`;
-  const pushed = yield* remoteGit(folder, env, [
-    "push",
-    "-q",
-    "origin",
-    `HEAD:refs/heads/${branch}`
-  ]);
+  const choices = branchChoices(machine, harness, (yield* readOutcome(folder))?.branch);
+  let branch = branchOf(machine, harness);
+  let pushed = { code: 1, stdout: "", stderr: "" };
+  for (const [index, choice] of choices.entries()) {
+    branch = choice;
+    pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
+    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || index === choices.length - 1)
+      break;
+  }
   if (pushed.code !== 0)
     return yield* new TelemetryFailed({
       step: "push",
@@ -13942,7 +13992,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const proposed = yield* pullRequest2(folder, env, repository, branch, label);
   const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason;
   return { branch, ...proposed, note };
-}), BEHIND, ATTEMPTS = 3, publish = (folder, env, machine, label) => gen2(function* () {
+}), ATTEMPTS = 3, publish = (folder, env, machine, label) => gen2(function* () {
   const remote = yield* checkedRemote(folder, env);
   for (let left = ATTEMPTS;left > 0; left -= 1) {
     yield* integrate(folder, env, machine);
@@ -13967,20 +14017,11 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
   yield* ensureRepository(folder, env);
-  const machine = yield* ensureMachineId(folder, sharedMachineFile(env)).pipe(mapError2((error) => new TelemetryFailed({ step: "machine", detail: error.detail })));
+  const machine = yield* ensureMachineId(folder, sharedMachineFile(env), claudeMachineId(env)).pipe(mapError2((error) => new TelemetryFailed({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName(env)) ?? machine;
   yield* adoptFlatFiles(folder, env, machine);
   yield* writeMeta(folder, machine, name);
-  yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
-  const changed = (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== "";
-  if (changed)
-    yield* gitOk("commit", folder, env, [
-      "commit",
-      "-q",
-      "--no-verify",
-      "-m",
-      `telemetry: runs up to ${new Date().toISOString()}`
-    ]);
+  const changed = yield* commitRuns(folder, env);
   if ((yield* remoteOf(folder, env)) === undefined)
     return { committed: changed, pushed: false };
   const harness = harnessOf(env);
@@ -14099,6 +14140,7 @@ var init_repository = __esm(() => {
   TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" };
   RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i;
   META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
+  WOULD_OVERWRITE = /would be overwritten/i;
   PullRequest = Struct({ html_url: String6 });
   decodePulls = decodeUnknownOption2(fromJsonString2(ArraySchema(PullRequest)));
   decodePull = decodeUnknownOption2(fromJsonString2(PullRequest));
@@ -36923,7 +36965,7 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-claude` when that name holds another history, `machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
     flags: {},
@@ -36942,7 +36984,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync === "on" ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
     })
   },

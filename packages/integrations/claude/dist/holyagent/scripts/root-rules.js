@@ -1660,6 +1660,7 @@ var match = /* @__PURE__ */ dual(2, (self, {
 }) => isFailure2(self) ? onFailure(self.failure) : onSuccess(self.success));
 
 var Array2 = globalThis.Array;
+var fromIterable = (collection) => Array2.isArray(collection) ? collection : Array2.from(collection);
 var isArray = Array2.isArray;
 var isArrayNonEmpty2 = isArrayNonEmpty;
 var isReadonlyArrayNonEmpty = isArrayNonEmpty;
@@ -2980,6 +2981,14 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUn
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
+var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUnary(self, (cause) => {
+  const result = filter(cause);
+  if (isFailure2(result)) {
+    return failCause(cause);
+  }
+  return andThen(f(result.success, cause), failCause(cause));
+}));
+var tapError = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findError, (e) => f(e)));
 var catchIf = /* @__PURE__ */ dual((args) => isEffect(args[0]), (self, predicate, f, orElse) => catchCauseUnary(self, (cause) => {
   const error = findRecoverableError(cause);
   if (isFailure2(error))
@@ -3124,7 +3133,61 @@ var whileLoop = /* @__PURE__ */ makePrimitive({
     return exitVoid;
   }
 });
+var forEach = /* @__PURE__ */ dual((args) => typeof args[1] === "function", (iterable, f, options) => suspend(() => {
+  const concurrency = resolveConcurrency(options?.concurrency);
+  if (concurrency === 1) {
+    return forEachSequential(iterable, f, options);
+  }
+  const items = fromIterable(iterable);
+  let length = items.length;
+  if (length === 0) {
+    return options?.discard ? void_ : succeed3([]);
+  }
+  const out = options?.discard ? undefined : new Array(length);
+  const eff = forEachConcurrent({
+    f,
+    out
+  }, items, {
+    concurrency
+  });
+  return eff ? as(eff, out) : succeed3(out);
+}));
 var arrayValues = Array.prototype[Symbol.iterator];
+var noArgs = [];
+var forEachSequential = (iterable, f, options) => {
+  const out = options?.discard ? undefined : [];
+  const iterate = iterable[Symbol.iterator];
+  let index = 0;
+  let loop;
+  if (iterate === arrayValues && Array.isArray(iterable)) {
+    const items = iterable;
+    let length = Math.trunc(items.length);
+    if (!(length > 0))
+      return out ? succeed3(out) : void_;
+    loop = whileLoop({
+      while: () => index < length,
+      body: () => f(items[index], index++),
+      step: (b) => {
+        if (out)
+          out.push(b);
+        length = Math.trunc(items.length);
+      }
+    });
+  } else {
+    const iterator = Reflect.apply(iterate, iterable, noArgs);
+    let state = iterator.next();
+    loop = whileLoop({
+      while: () => !state.done,
+      body: () => f(state.value, index++),
+      step: (b) => {
+        if (out)
+          out.push(b);
+        state = iterator.next();
+      }
+    });
+  }
+  return out ? as(loop, out) : loop;
+};
 var resolveConcurrency = (concurrency) => concurrency === "unbounded" ? Number.POSITIVE_INFINITY : Math.max(1, concurrency ?? 1);
 var iterateEager = () => (options) => {
   const onItem = options.onItem;
@@ -3260,6 +3323,18 @@ var iterateConcurrentImpl = (options) => {
   };
 };
 var iterateConcurrent = () => (options) => iterateConcurrentImpl(options);
+var forEachConcurrent = /* @__PURE__ */ iterateConcurrentImpl({
+  onItem(state, item, index) {
+    return state.f(item, index);
+  },
+  step(state, _, exit, index) {
+    if (exit._tag === "Failure")
+      return exit;
+    else if (state.out) {
+      state.out[index] = exit.value;
+    }
+  }
+});
 var filterOrElse = /* @__PURE__ */ dual(3, (self, predicate, orElse) => flatMap(self, (a) => predicate(a) ? succeed3(a) : orElse(a)));
 var forkUnsafe = (parent, effect, immediate = false, daemon = false, uninterruptible = false) => {
   const parentRuntime = parent;
@@ -3595,6 +3670,7 @@ var String2 = globalThis.String;
 var loneSurrogate = /[\uD800-\uDFFF]/u;
 var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
 
+var forEach2 = forEach;
 var tryPromise2 = tryPromise;
 var succeed5 = succeed3;
 var suspend2 = suspend;
@@ -3613,6 +3689,7 @@ var as2 = as;
 var catch_2 = catch_;
 var catchCause2 = catchCause;
 var catchIf2 = catchIf;
+var tapError2 = tapError;
 var ignore2 = ignore;
 var orElseSucceed2 = orElseSucceed;
 var filterOrFail2 = filterOrFail;
@@ -6762,7 +6839,15 @@ var arbitraryMinimumZonedDateTimeTimestamp = arbitraryMinimumDateTimestamp + 14 
 var arbitraryMaximumZonedDateTimeTimestamp = arbitraryMaximumDateTimestamp - 14 * 60 * 60 * 1000;
 var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
-import { appendFileSync as appendFileSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, statSync, writeFileSync as writeFileSync2 } from "fs";
+import {
+  appendFileSync as appendFileSync2,
+  existsSync as existsSync2,
+  mkdirSync as mkdirSync2,
+  renameSync as renameSync2,
+  rmSync as rmSync2,
+  statSync,
+  writeFileSync as writeFileSync2
+} from "fs";
 import { join as join4 } from "path";
 var version = "0.4.6";
 
@@ -6772,6 +6857,10 @@ var EVENTS_FOLDER = "events";
 var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
+};
+var harnessOf = (env) => {
+  const host = set(env.HOLYAGENT_HOST);
+  return host === "pi" || host === "codex" ? host : "claude";
 };
 var claudeData = (env, script) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
@@ -6804,6 +6893,7 @@ import {
   rmSync,
   writeFileSync
 } from "fs";
+import { homedir as homedir3 } from "os";
 import { dirname, join as join3 } from "path";
 
 import { homedir as homedir2 } from "os";
@@ -6964,31 +7054,31 @@ var place = (file, id, replace) => {
 };
 var moveRuns = (folder, from, to) => try_2(() => {
   const source = join3(folder, EVENTS_FOLDER, from);
-  const target = join3(folder, EVENTS_FOLDER, to);
   if (!existsSync(source))
-    return;
-  mkdirSync(target, { recursive: true });
-  for (const entry of readdirSync(source, { withFileTypes: true })) {
-    if (!entry.isFile())
-      continue;
-    const file = join3(source, entry.name);
-    const into = join3(target, entry.name);
-    if (entry.name === MACHINE_META_FILE)
-      rmSync(file);
-    else if (!entry.name.endsWith(".jsonl"))
-      continue;
-    else if (!existsSync(into))
-      renameSync(file, into);
-    else if (sizeOf(file) + sizeOf(into) <= MAX_FILE_BYTES) {
-      const text = readFileSync(file, "utf8");
-      appendFileSync(into, text.endsWith(`
+    return [];
+  mkdirSync(join3(folder, EVENTS_FOLDER, to), { recursive: true });
+  return readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join3(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
+var moveRun = (folder, from, to, name) => {
+  const file = join3(folder, EVENTS_FOLDER, from, name);
+  const into = join3(folder, EVENTS_FOLDER, to, name);
+  if (name === MACHINE_META_FILE)
+    return try_2(() => rmSync(file, { force: true }));
+  if (!name.endsWith(".jsonl"))
+    return void_3;
+  if (!existsSync(into))
+    return try_2(() => renameSync(file, into));
+  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
+    return void_3;
+  const claim = join3(folder, `.joining-${process.pid}-${newId()}-${name}`);
+  return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
+    const text = readFileSync(claim, "utf8");
+    appendFileSync(into, text.endsWith(`
 `) ? text : `${text}
 `);
-      rmSync(file);
-    }
-  }
-}).pipe(andThen2(try_2(() => rmdirSync(join3(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
-var ensureMachineId = (folder, shared) => gen2(function* () {
+  }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync(claim, { force: true })).pipe(ignore2)));
+};
+var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   const local = join3(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place(local, newId(), existsSync(local)) : succeed5(own);
@@ -6997,7 +7087,8 @@ var ensureMachineId = (folder, shared) => gen2(function* () {
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
-  const stands = common ?? (yield* place(shared, own ?? newId(), existsSync(shared)).pipe(orElseSucceed2(() => {
+  const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
+  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(orElseSucceed2(() => {
     return;
   })));
   if (stands === undefined)
@@ -7007,6 +7098,17 @@ var ensureMachineId = (folder, shared) => gen2(function* () {
     yield* moved.pipe(andThen2(place(local, stands, existsSync(local))), ignore2);
   }
   return stands;
+});
+var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed5(undefined) : gen2(function* () {
+  const plugins = join3(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join3(firstNonEmpty(env["HOME"]) ?? homedir3(), ".claude"), "plugins", "data");
+  const named = try_2(() => readdirSync(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name, "telemetry"))));
+  const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  for (const candidate of folders) {
+    const id = yield* readIdFile(join3(candidate, MACHINE_FILE));
+    if (id !== undefined)
+      return id;
+  }
+  return;
 });
 var MACHINE_META_FILE = "meta.json";
 
@@ -7035,18 +7137,23 @@ var startsSync = ({ harness, command }) => harness === "claude" ? command === SY
 var day = (at) => at.slice(0, 10);
 var syncSoon = (folder, context, script) => try_2(() => {
   const marker = join4(folder, SYNCED_FILE);
-  if (existsSync2(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
-    return;
-  writeFileSync2(marker, "");
-  Bun.spawn({
-    cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
-    detached: true
-  }).unref();
-}).pipe(ignore2);
+  if (existsSync2(marker)) {
+    if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
+      return false;
+    const stale = `${marker}.${process.pid}`;
+    renameSync2(marker, stale);
+    rmSync2(stale, { force: true });
+  }
+  writeFileSync2(marker, "", { flag: "wx" });
+  return true;
+}).pipe(orElseSucceed2(() => false), flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+  cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
+  env: { ...context.env, HOLYAGENT_HOST: context.harness },
+  stdin: "ignore",
+  stdout: "ignore",
+  stderr: "ignore",
+  detached: true
+}).unref()).pipe(tapError2(() => try_2(() => rmSync2(join4(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
 var recordRun = (context) => {
   if (optedOut(context.env))
     return void_3;
@@ -7056,7 +7163,7 @@ var recordRun = (context) => {
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };
-var append = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env)).pipe(flatMap2((machine) => {
+var append = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
   const at = new Date().toISOString();
   const record = {
     at,

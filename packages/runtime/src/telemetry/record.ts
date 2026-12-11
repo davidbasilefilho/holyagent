@@ -1,11 +1,19 @@
-import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs"
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
 import { EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
-import { ensureMachineId, sharedMachineFile } from "./machine.ts"
+import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryFlags } from "./setting.ts"
 
 export { EVENTS_FOLDER } from "./folder.ts"
@@ -95,22 +103,47 @@ const day = (at: string) => at.slice(0, 10)
 /**
  * Starts the sync in a process of its own, so a slow or failing git and a push to a remote can
  * neither delay nor fail the run: the new process is detached, reads and writes nothing of this
- * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}.
+ * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}, also when
+ * several runs begin at once: the marker is claimed atomically (created exclusively, after a stale
+ * one is renamed away, which only one run can do) before the process starts, and given up again
+ * when the process cannot be started, so the next run tries.
  */
 const syncSoon = (folder: string, context: RunContext, script: string) =>
   Effect.try(() => {
     const marker = join(folder, SYNCED_FILE)
-    if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS) return
-    writeFileSync(marker, "")
-    Bun.spawn({
-      cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
-      env: { ...context.env, HOLYAGENT_HOST: context.harness },
-      stdin: "ignore",
-      stdout: "ignore",
-      stderr: "ignore",
-      detached: true,
-    }).unref()
-  }).pipe(Effect.ignore)
+    if (existsSync(marker)) {
+      if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS) return false
+      const stale = `${marker}.${process.pid}`
+      renameSync(marker, stale)
+      rmSync(stale, { force: true })
+    }
+    writeFileSync(marker, "", { flag: "wx" })
+    return true
+  }).pipe(
+    // A run that lost the claim (the marker went or came back under it) starts nothing.
+    Effect.orElseSucceed(() => false),
+    Effect.flatMap((claimed) =>
+      claimed
+        ? Effect.try(() =>
+            Bun.spawn({
+              cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
+              env: { ...context.env, HOLYAGENT_HOST: context.harness },
+              stdin: "ignore",
+              stdout: "ignore",
+              stderr: "ignore",
+              detached: true,
+            }).unref(),
+          ).pipe(
+            Effect.tapError(() =>
+              Effect.try(() => rmSync(join(folder, SYNCED_FILE), { force: true })).pipe(
+                Effect.ignore,
+              ),
+            ),
+          )
+        : Effect.void,
+    ),
+    Effect.ignore,
+  )
 
 /**
  * Appends one run to the telemetry repository's working files, `events/<machine id>/<UTC
@@ -143,7 +176,7 @@ const append = (
   script: string,
   autosync: boolean,
 ): Effect.Effect<void> =>
-  ensureMachineId(folder, sharedMachineFile(context.env)).pipe(
+  ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(
     Effect.flatMap((machine) => {
       const at = new Date().toISOString()
       const record: RunRecord = {

@@ -4,8 +4,9 @@ import {
   EVENTS_FOLDER,
   telemetryFolder,
   sharedMachineFile2,
-  ensureMachineId2
-} from "./n9rrnh2r.js";
+  ensureMachineId2,
+  claudeMachineId2
+} from "./4gvrer6z.js";
 import {
   telemetryFlags2
 } from "./0hy1b1bg.js";
@@ -17,7 +18,9 @@ import {
   try_,
   flatMap,
   catch_,
-  ignore
+  tapError,
+  ignore,
+  orElseSucceed
 } from "./2yc1n5w2.js";
 
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
@@ -69,7 +72,15 @@ var githubRepository = (url) => {
   return;
 };
 
-import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "fs";
 import { join } from "path";
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";
@@ -92,18 +103,23 @@ var commandName = (argv, commands) => {
 var day = (at) => at.slice(0, 10);
 var syncSoon = (folder, context, script) => try_(() => {
   const marker = join(folder, SYNCED_FILE);
-  if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
-    return;
-  writeFileSync(marker, "");
-  Bun.spawn({
-    cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
-    detached: true
-  }).unref();
-}).pipe(ignore);
+  if (existsSync(marker)) {
+    if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
+      return false;
+    const stale = `${marker}.${process.pid}`;
+    renameSync(marker, stale);
+    rmSync(stale, { force: true });
+  }
+  writeFileSync(marker, "", { flag: "wx" });
+  return true;
+}).pipe(orElseSucceed(() => false), flatMap((claimed) => claimed ? try_(() => Bun.spawn({
+  cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
+  env: { ...context.env, HOLYAGENT_HOST: context.harness },
+  stdin: "ignore",
+  stdout: "ignore",
+  stderr: "ignore",
+  detached: true
+}).unref()).pipe(tapError(() => try_(() => rmSync(join(folder, SYNCED_FILE), { force: true })).pipe(ignore))) : void_), ignore);
 var recordRun = (context) => {
   if (optedOut(context.env))
     return void_;
@@ -113,7 +129,7 @@ var recordRun = (context) => {
     return void_;
   return telemetryFlags2(context.env, context.harness).pipe(flatMap(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_));
 };
-var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env)).pipe(flatMap((machine) => {
+var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => {
   const at = new Date().toISOString();
   const record = {
     at,

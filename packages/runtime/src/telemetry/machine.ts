@@ -10,13 +10,14 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs"
+import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
 import { userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Data, Effect, Schema } from "effect"
 
-import { EVENTS_FOLDER } from "./folder.ts"
+import { EVENTS_FOLDER, harnessOf, telemetryFolder } from "./folder.ts"
 import { MAX_FILE_BYTES, sizeOf } from "./limits.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -156,28 +157,51 @@ const place = (
 const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void, unknown> =>
   Effect.try(() => {
     const source = join(folder, EVENTS_FOLDER, from)
-    const target = join(folder, EVENTS_FOLDER, to)
-    if (!existsSync(source)) return
-    mkdirSync(target, { recursive: true })
-    for (const entry of readdirSync(source, { withFileTypes: true })) {
-      if (!entry.isFile()) continue
-      const file = join(source, entry.name)
-      const into = join(target, entry.name)
-      if (entry.name === MACHINE_META_FILE) rmSync(file)
-      else if (!entry.name.endsWith(".jsonl")) continue
-      else if (!existsSync(into)) renameSync(file, into)
-      else if (sizeOf(file) + sizeOf(into) <= MAX_FILE_BYTES) {
-        const text = readFileSync(file, "utf8")
-        appendFileSync(into, text.endsWith("\n") ? text : `${text}\n`)
-        rmSync(file)
-      }
-    }
+    if (!existsSync(source)) return []
+    mkdirSync(join(folder, EVENTS_FOLDER, to), { recursive: true })
+    return readdirSync(source, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
   }).pipe(
+    Effect.flatMap((names) =>
+      Effect.forEach(names, (name) => moveRun(folder, from, to, name), { discard: true }),
+    ),
     // Removed only when empty: a file left behind keeps its folder.
     Effect.andThen(
       Effect.try(() => rmdirSync(join(folder, EVENTS_FOLDER, from))).pipe(Effect.ignore),
     ),
   )
+
+/**
+ * Moves one file of {@link moveRuns}. A file joined into another is first claimed by renaming it out
+ * of the events folder (a folder the sync never commits), so a failure to delete it afterwards
+ * cannot leave its lines to be appended a second time on the next run: a claim that cannot be
+ * joined goes back where it was, and one that is joined and cannot be deleted is only a stray copy
+ * outside the records.
+ */
+const moveRun = (
+  folder: string,
+  from: string,
+  to: string,
+  name: string,
+): Effect.Effect<void, unknown> => {
+  const file = join(folder, EVENTS_FOLDER, from, name)
+  const into = join(folder, EVENTS_FOLDER, to, name)
+  if (name === MACHINE_META_FILE) return Effect.try(() => rmSync(file, { force: true }))
+  if (!name.endsWith(".jsonl")) return Effect.void
+  if (!existsSync(into)) return Effect.try(() => renameSync(file, into))
+  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES) return Effect.void
+  const claim = join(folder, `.joining-${process.pid}-${newId()}-${name}`)
+  return Effect.try(() => renameSync(file, claim)).pipe(
+    Effect.andThen(
+      Effect.try(() => {
+        const text = readFileSync(claim, "utf8")
+        appendFileSync(into, text.endsWith("\n") ? text : `${text}\n`)
+      }).pipe(Effect.tapError(() => Effect.try(() => renameSync(claim, file)).pipe(Effect.ignore))),
+    ),
+    Effect.andThen(Effect.try(() => rmSync(claim, { force: true })).pipe(Effect.ignore)),
+  )
+}
 
 /**
  * This machine's id: a stable random one, made the first time. It is twelve hex digits from a
@@ -188,8 +212,10 @@ const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void,
  * - The shared id stands once there is one. A folder whose copy is missing, damaged or another id
  *   takes it, and the run files it wrote under that other id move into the shared id's folder, so
  *   no record is lost (see {@link moveRuns}).
- * - Without a shared file, the first harness to run makes it from its own id, so a machine that has
- *   only used one harness keeps its id, or from a new one when there is none.
+ * - Without a shared file, the first harness to run makes it, from `preferred` when that finds an id
+ *   (Pi and Codex pass Claude Code's, see {@link claudeMachineId}, so the harness that has the
+ *   longest history and a `machines/<id>` branch keeps its id), else from its own id, so a machine
+ *   that has only used one harness keeps its id, or from a new one when there is none.
  * - Without `shared`, or when it cannot be written, the telemetry folder's own id is used alone: a
  *   file that cannot be read as an id is replaced by a new one.
  *
@@ -198,6 +224,7 @@ const moveRuns = (folder: string, from: string, to: string): Effect.Effect<void,
 export const ensureMachineId = (
   folder: string,
   shared?: string,
+  preferred?: Effect.Effect<string | undefined>,
 ): Effect.Effect<string, MachineFailed> =>
   Effect.gen(function* () {
     const local = join(folder, MACHINE_FILE)
@@ -207,9 +234,11 @@ export const ensureMachineId = (
     if (shared === undefined) return yield* alone()
     const common = yield* readIdFile(shared)
     if (own !== undefined && own === common) return own
+    // The preferred id is looked for only when the shared file has to be made.
+    const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined
     const stands =
       common ??
-      (yield* place(shared, own ?? newId(), existsSync(shared)).pipe(
+      (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(
         Effect.orElseSucceed((): string | undefined => undefined),
       ))
     if (stands === undefined) return yield* alone()
@@ -220,6 +249,43 @@ export const ensureMachineId = (
     }
     return stands
   })
+
+/**
+ * The id Claude Code's telemetry folder holds, for Pi and Codex to make the shared id from when
+ * they run before Claude Code does: Claude Code's folder is the one that may have a long history on
+ * the remote and a `machines/<id>` branch, which a different id would break. Only another harness
+ * looks: it reads the folder Claude Code would use (`CLAUDE_PLUGIN_DATA`, else its default) and the
+ * plugin data folders of Claude Code's config folder that are named for HolyAgent, as the host
+ * names them `<plugin>-<marketplace>`. Undefined for Claude Code itself, and when none is found,
+ * then the caller's own id is used and a branch collision is settled by the sync (see
+ * `proposeBranch`).
+ */
+export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
+  harnessOf(env) === "claude"
+    ? Effect.succeed(undefined)
+    : Effect.gen(function* () {
+        const plugins = join(
+          firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ??
+            join(firstNonEmpty(env["HOME"]) ?? homedir(), ".claude"),
+          "plugins",
+          "data",
+        )
+        const named = Effect.try(() => readdirSync(plugins)).pipe(
+          Effect.orElseSucceed((): string[] => []),
+          Effect.map((names) =>
+            names
+              .filter((name) => name === "holyagent" || name.startsWith("holyagent-"))
+              .toSorted()
+              .map((name) => join(plugins, name, "telemetry")),
+          ),
+        )
+        const folders = [telemetryFolder("claude", env, ""), ...(yield* named)]
+        for (const candidate of folders) {
+          const id = yield* readIdFile(join(candidate, MACHINE_FILE))
+          if (id !== undefined) return id
+        }
+        return undefined
+      })
 
 /**
  * The file in a machine's folder below `events` that names the machine (`{"id", "name"}`); the sync

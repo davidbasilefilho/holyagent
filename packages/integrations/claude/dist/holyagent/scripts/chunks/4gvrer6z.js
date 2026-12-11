@@ -13,6 +13,7 @@ import {
 } from "./0n5acqf5.js";
 import {
   TaggedError,
+  forEach,
   succeed3,
   void_,
   gen,
@@ -22,6 +23,7 @@ import {
   andThen,
   map3,
   catch_,
+  tapError,
   ignore,
   orElseSucceed,
   ensuring
@@ -69,6 +71,7 @@ import {
   rmSync,
   writeFileSync
 } from "fs";
+import { homedir as homedir2 } from "os";
 import { dirname, join as join2 } from "path";
 
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -158,31 +161,31 @@ var place = (file, id, replace) => {
 };
 var moveRuns = (folder, from, to) => try_(() => {
   const source = join2(folder, EVENTS_FOLDER, from);
-  const target = join2(folder, EVENTS_FOLDER, to);
   if (!existsSync(source))
-    return;
-  mkdirSync(target, { recursive: true });
-  for (const entry of readdirSync(source, { withFileTypes: true })) {
-    if (!entry.isFile())
-      continue;
-    const file = join2(source, entry.name);
-    const into = join2(target, entry.name);
-    if (entry.name === MACHINE_META_FILE2)
-      rmSync(file);
-    else if (!entry.name.endsWith(".jsonl"))
-      continue;
-    else if (!existsSync(into))
-      renameSync(file, into);
-    else if (sizeOf(file) + sizeOf(into) <= MAX_FILE_BYTES) {
-      const text = readFileSync(file, "utf8");
-      appendFileSync(into, text.endsWith(`
+    return [];
+  mkdirSync(join2(folder, EVENTS_FOLDER, to), { recursive: true });
+  return readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+}).pipe(flatMap((names) => forEach(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen(try_(() => rmdirSync(join2(folder, EVENTS_FOLDER, from))).pipe(ignore)));
+var moveRun = (folder, from, to, name) => {
+  const file = join2(folder, EVENTS_FOLDER, from, name);
+  const into = join2(folder, EVENTS_FOLDER, to, name);
+  if (name === MACHINE_META_FILE2)
+    return try_(() => rmSync(file, { force: true }));
+  if (!name.endsWith(".jsonl"))
+    return void_;
+  if (!existsSync(into))
+    return try_(() => renameSync(file, into));
+  if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
+    return void_;
+  const claim = join2(folder, `.joining-${process.pid}-${newId()}-${name}`);
+  return try_(() => renameSync(file, claim)).pipe(andThen(try_(() => {
+    const text = readFileSync(claim, "utf8");
+    appendFileSync(into, text.endsWith(`
 `) ? text : `${text}
 `);
-      rmSync(file);
-    }
-  }
-}).pipe(andThen(try_(() => rmdirSync(join2(folder, EVENTS_FOLDER, from))).pipe(ignore)));
-var ensureMachineId2 = (folder, shared) => gen(function* () {
+  }).pipe(tapError(() => try_(() => renameSync(claim, file)).pipe(ignore)))), andThen(try_(() => rmSync(claim, { force: true })).pipe(ignore)));
+};
+var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {
   const local = join2(folder, MACHINE_FILE2);
   const own = yield* readIdFile(local);
   const alone = () => own === undefined ? place(local, newId(), existsSync(local)) : succeed3(own);
@@ -191,7 +194,8 @@ var ensureMachineId2 = (folder, shared) => gen(function* () {
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
-  const stands = common ?? (yield* place(shared, own ?? newId(), existsSync(shared)).pipe(orElseSucceed(() => {
+  const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
+  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(orElseSucceed(() => {
     return;
   })));
   if (stands === undefined)
@@ -202,6 +206,17 @@ var ensureMachineId2 = (folder, shared) => gen(function* () {
   }
   return stands;
 });
+var claudeMachineId2 = (env) => harnessOf(env) === "claude" ? succeed3(undefined) : gen(function* () {
+  const plugins = join2(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join2(firstNonEmpty2(env["HOME"]) ?? homedir2(), ".claude"), "plugins", "data");
+  const named = try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name, "telemetry"))));
+  const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  for (const candidate of folders) {
+    const id = yield* readIdFile(join2(candidate, MACHINE_FILE2));
+    if (id !== undefined)
+      return id;
+  }
+  return;
+});
 var MACHINE_META_FILE2 = "meta.json";
 
-export { EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, MACHINE_META_FILE2 };
+export { EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };

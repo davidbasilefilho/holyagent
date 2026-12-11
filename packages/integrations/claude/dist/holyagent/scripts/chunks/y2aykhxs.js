@@ -8,8 +8,9 @@ import {
   sharedMachineFile2,
   readMachineId2,
   ensureMachineId2,
+  claudeMachineId2,
   MACHINE_META_FILE2
-} from "./n9rrnh2r.js";
+} from "./4gvrer6z.js";
 import"./0n5acqf5.js";
 import"./sxdnw1pp.js";
 export {
@@ -17,6 +18,7 @@ export {
   MACHINE_FILE2 as MACHINE_FILE,
   MACHINE_META_FILE2 as MACHINE_META_FILE,
   MachineFailed2 as MachineFailed,
+  claudeMachineId2 as claudeMachineId,
   ensureMachineId2 as ensureMachineId,
   isMachineId2 as isMachineId,
   readMachineId2 as readMachineId,

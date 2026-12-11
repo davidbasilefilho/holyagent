@@ -26,6 +26,7 @@ import {
   withinTotal,
 } from "./limits.ts"
 import {
+  claudeMachineId,
   ensureMachineId,
   isMachineId,
   LEGACY_MACHINE,
@@ -590,11 +591,12 @@ const ADOPTED_FILE = "holyagent-adopted"
  * Moves the flat `events/<day>.jsonl` files this machine wrote before run files had a folder for
  * each machine into its own folder, once: at the first sync of a version that has machine folders.
  * Older versions never fetched, so a repository that has not fetched its remote holds only this
- * machine's flat files, and those move. One that has (its remote-tracking `main` exists) may hold
- * flat files other machines pushed, and nothing tells them from this machine's own, so none move:
- * they read as the {@link LEGACY_MACHINE}'s, which is where a machine that lost its `machine.json`
- * on a version that fetched would otherwise have taken them for its own. The first pass is recorded
- * in `.git/holyagent-adopted`, so a later one never runs: a remote that deletes this machine's
+ * machine's flat files, and those move, also when it pushed them. One that has (git left a
+ * `FETCH_HEAD`; a push leaves none, though it creates the remote-tracking `main`) may hold flat
+ * files other machines pushed, and nothing tells them from this machine's own, so none move: they
+ * read as the {@link LEGACY_MACHINE}'s, which is where a machine that lost its `machine.json` on a
+ * version that fetched would otherwise have taken them for its own. The first pass is recorded in
+ * `.git/holyagent-adopted`, so a later one never runs: a remote that deletes this machine's
  * `meta.json`, or a lost `machine.json`, cannot make the flat files that arrive from a remote count
  * as this machine's. An existing `meta.json` also means the pass is done. Files that arrive from a
  * remote later stay flat and read as the `legacy` machine's. The old file and the new one are
@@ -606,8 +608,10 @@ const adoptFlatFiles = (folder: string, env: Env, machine: string) =>
   Effect.gen(function* () {
     const done = join(folder, ".git", ADOPTED_FILE)
     if (existsSync(done)) return
-    const fetched =
-      (yield* git(folder, env, ["rev-parse", "--verify", "--quiet", TRACKING])).code === 0
+    // `git fetch` always writes `FETCH_HEAD`, and a push never does. The remote-tracking ref is no
+    // sign of a fetch: a push creates it too, and a repository that only ever pushed holds nothing
+    // but its own flat files.
+    const fetched = existsSync(join(folder, ".git", "FETCH_HEAD"))
     yield* Effect.try({
       try: () => {
         const events = join(folder, EVENTS_FOLDER)
@@ -782,16 +786,49 @@ const settleConflicts = (folder: string, env: Env, machine: string) =>
   })
 
 /**
+ * Commits the run lines and `meta.json` files that are not committed yet, and says whether it made
+ * a commit. A command that records a run appends to a file of this repository at any time, with no
+ * lock, so the sync commits again right before it merges (see {@link integrate}).
+ */
+const commitRuns = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
+    const changed =
+      (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
+    if (changed)
+      yield* gitOk("commit", folder, env, [
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        `telemetry: runs up to ${new Date().toISOString()}`,
+      ])
+    return changed
+  })
+
+/** What git says when a merge would overwrite a file that has changes not committed yet. */
+const WOULD_OVERWRITE = /would be overwritten/i
+
+/** How many times the merge is tried again when a run is recorded between its commit and the merge. */
+const MERGE_ATTEMPTS = 3
+
+/**
  * Brings the remote's `main` into this repository: fetches it and merges it. Machines write
  * different files, so the merge is a plain one, and unrelated histories (two machines that each
  * made their own repository, or a machine whose branch the remote squashed into `main`) are joined.
- * Conflicts that can only be two copies of one append-only file are settled ({@link
- * settleConflicts}); any other conflict aborts the merge, so the folder stays as it was, and the
- * sync fails with the reason. A remote without a `main` yet has nothing to bring. Only the events
- * folder of the remote is ever written to the working tree (see {@link IDENTITY}): its other
- * top-level files stay in git's objects, whatever their names. Links are never made in the working
- * tree (`core.symlinks=false`), so a link a remote holds becomes a plain file that no reader
- * follows.
+ * The fetch takes a network round trip, during which a command may record a run into a day file the
+ * remote also changed (another harness of this machine pushed that day). Git refuses to merge over
+ * a file with uncommitted lines, so the runs are committed again right before the merge, and the
+ * merge is tried again (at most {@link MERGE_ATTEMPTS} times) when a run lands in the instant
+ * between that commit and the merge. The merge is refused before it changes anything, so no record
+ * is lost or doubled by the retry. Conflicts that can only be two copies of one append-only file
+ * are settled ({@link
+ * settleConflicts}); any other conflict aborts the merge, so the folder stays
+ * as it was, and the sync fails with the reason. A remote without a `main` yet has nothing to
+ * bring. Only the events folder of the remote is ever written to the working tree (see
+ * {@link IDENTITY}): its other top-level files stay in git's objects, whatever their names. Links
+ * are never made in the working tree (`core.symlinks=false`), so a link a remote holds becomes a
+ * plain file that no reader follows.
  */
 const integrate = (folder: string, env: Env, machine: string) =>
   Effect.gen(function* () {
@@ -823,17 +860,22 @@ const integrate = (folder: string, env: Env, machine: string) =>
         step: "merge",
         detail: `the remote's ${BRANCH} was not merged: ${tooBig}`,
       })
-    const merged = yield* git(folder, env, [
-      "merge",
-      "-q",
-      "--no-edit",
-      "--no-verify",
-      "--allow-unrelated-histories",
-      "-m",
-      `telemetry: merge origin/${BRANCH}`,
-      TRACKING,
-    ])
-    if (merged.code === 0) return
+    let merged = { code: 0, stdout: "", stderr: "" }
+    for (let left = MERGE_ATTEMPTS; left > 0; left -= 1) {
+      yield* commitRuns(folder, env)
+      merged = yield* git(folder, env, [
+        "merge",
+        "-q",
+        "--no-edit",
+        "--no-verify",
+        "--allow-unrelated-histories",
+        "-m",
+        `telemetry: merge origin/${BRANCH}`,
+        TRACKING,
+      ])
+      if (merged.code === 0) return
+      if (!WOULD_OVERWRITE.test(merged.stderr)) break
+    }
     const settled = yield* settleConflicts(folder, env, machine).pipe(
       Effect.flatMap((ok) =>
         ok
@@ -914,7 +956,7 @@ const pullRequest = (
       "-f",
       `base=${BRANCH}`,
       "-f",
-      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Each machine writes only its own folder below events/, so this merges without conflicts.",
+      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
     ])
     const page = created.code === 0 ? Option.getOrUndefined(decodePull(created.stdout)) : undefined
     if (page !== undefined && PULL_PAGE.test(page.html_url)) return { pullRequest: page.html_url }
@@ -923,11 +965,31 @@ const pullRequest = (
     }
   })
 
+/** A push `main` refused only because the remote moved on since the fetch. */
+const BEHIND = /non-fast-forward|fetch first|stale info/i
+
+/**
+ * The branches a harness may push its records to, best first. Claude Code's is `machines/<id>`;
+ * when the remote already holds a branch of that name with a history this repository did not grow
+ * from (Pi or Codex pushed it under an older version, when each harness had an id of its own that
+ * may be the one the machine shares now), the push is refused as behind for good, so
+ * `machines/<id>-claude` stands in. The branch an earlier sync ended on goes first, so a refusal
+ * that will repeat is not asked for on every sync.
+ */
+const branchChoices = (machine: string, harness: Harness, last: string | undefined) => {
+  const first = branchOf(machine, harness)
+  const names = harness === "claude" ? [first, `${first}-claude`] : [first]
+  return last !== undefined && names.includes(last)
+    ? [last, ...names.filter((name) => name !== last)]
+    : names
+}
+
 /**
  * Puts the records on the machine's own branch, `machines/<id>`, when `main` refused a direct push
  * for a reason other than being behind (a protected branch, no permission), and proposes them by
  * pull request when the remote is on github.com. The branch is never forced: it only grows, because
- * every sync starts from the last one.
+ * every sync starts from the last one. A branch the remote refuses as behind falls through to the
+ * next of {@link branchChoices}, so a name another history took does not fail every later sync.
  */
 const proposeBranch = (
   folder: string,
@@ -938,14 +1000,16 @@ const proposeBranch = (
   refusal: string,
 ) =>
   Effect.gen(function* () {
-    const branch = branchOf(machine, harnessOf(env))
+    const harness = harnessOf(env)
     const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`
-    const pushed = yield* remoteGit(folder, env, [
-      "push",
-      "-q",
-      "origin",
-      `HEAD:refs/heads/${branch}`,
-    ])
+    const choices = branchChoices(machine, harness, (yield* readOutcome(folder))?.branch)
+    let branch = branchOf(machine, harness)
+    let pushed = { code: 1, stdout: "", stderr: "" }
+    for (const [index, choice] of choices.entries()) {
+      branch = choice
+      pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`])
+      if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || index === choices.length - 1) break
+    }
     if (pushed.code !== 0)
       return yield* new TelemetryFailed({
         step: "push",
@@ -961,9 +1025,6 @@ const proposeBranch = (
     const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason
     return { branch, ...proposed, note } satisfies Published
   })
-
-/** A push `main` refused only because the remote moved on since the fetch. */
-const BEHIND = /non-fast-forward|fetch first|stale info/i
 
 /** How many times a sync fetches again when the remote moves between its fetch and its push. */
 const ATTEMPTS = 3
@@ -1012,23 +1073,17 @@ export const sync = (folder: string, env: Env) =>
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
     yield* ensureRepository(folder, env)
-    const machine = yield* ensureMachineId(folder, sharedMachineFile(env)).pipe(
+    const machine = yield* ensureMachineId(
+      folder,
+      sharedMachineFile(env),
+      claudeMachineId(env),
+    ).pipe(
       Effect.mapError((error) => new TelemetryFailed({ step: "machine", detail: error.detail })),
     )
     const name = (yield* telemetryMachineName(env)) ?? machine
     yield* adoptFlatFiles(folder, env, machine)
     yield* writeMeta(folder, machine, name)
-    yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
-    const changed =
-      (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
-    if (changed)
-      yield* gitOk("commit", folder, env, [
-        "commit",
-        "-q",
-        "--no-verify",
-        "-m",
-        `telemetry: runs up to ${new Date().toISOString()}`,
-      ])
+    const changed = yield* commitRuns(folder, env)
     if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
     const harness = harnessOf(env)
     const who = name === machine ? machine : `${name} (${machine})`

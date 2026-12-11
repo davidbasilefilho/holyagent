@@ -17,8 +17,9 @@ import {
   sharedMachineFile2,
   readMachineId2,
   ensureMachineId2,
+  claudeMachineId2,
   MACHINE_META_FILE2
-} from "./n9rrnh2r.js";
+} from "./4gvrer6z.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -41,7 +42,7 @@ import {
   githubRepository,
   optedOut,
   SYNCED_FILE
-} from "./2cd51d1g.js";
+} from "./848zanwx.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -337,7 +338,7 @@ var adoptFlatFiles = (folder, env, machine) => gen(function* () {
   const done = join(folder, ".git", ADOPTED_FILE);
   if (existsSync(done))
     return;
-  const fetched = (yield* git(folder, env, ["rev-parse", "--verify", "--quiet", TRACKING])).code === 0;
+  const fetched = existsSync(join(folder, ".git", "FETCH_HEAD"));
   yield* try_({
     try: () => {
       const events = join(folder, EVENTS_FOLDER);
@@ -444,6 +445,21 @@ var settleConflicts = (folder, env, machine) => gen(function* () {
   }
   return true;
 });
+var commitRuns = (folder, env) => gen(function* () {
+  yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
+  const changed = (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== "";
+  if (changed)
+    yield* gitOk("commit", folder, env, [
+      "commit",
+      "-q",
+      "--no-verify",
+      "-m",
+      `telemetry: runs up to ${new Date().toISOString()}`
+    ]);
+  return changed;
+});
+var WOULD_OVERWRITE = /would be overwritten/i;
+var MERGE_ATTEMPTS = 3;
 var integrate = (folder, env, machine) => gen(function* () {
   const fetched = yield* remoteGit(folder, env, [
     "fetch",
@@ -473,18 +489,24 @@ var integrate = (folder, env, machine) => gen(function* () {
       step: "merge",
       detail: `the remote's ${BRANCH} was not merged: ${tooBig}`
     });
-  const merged = yield* git(folder, env, [
-    "merge",
-    "-q",
-    "--no-edit",
-    "--no-verify",
-    "--allow-unrelated-histories",
-    "-m",
-    `telemetry: merge origin/${BRANCH}`,
-    TRACKING
-  ]);
-  if (merged.code === 0)
-    return;
+  let merged = { code: 0, stdout: "", stderr: "" };
+  for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
+    yield* commitRuns(folder, env);
+    merged = yield* git(folder, env, [
+      "merge",
+      "-q",
+      "--no-edit",
+      "--no-verify",
+      "--allow-unrelated-histories",
+      "-m",
+      `telemetry: merge origin/${BRANCH}`,
+      TRACKING
+    ]);
+    if (merged.code === 0)
+      return;
+    if (!WOULD_OVERWRITE.test(merged.stderr))
+      break;
+  }
   const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as(true)) : succeed3(false)), catch_(() => succeed3(false)));
   if (settled)
     return;
@@ -532,7 +554,7 @@ var pullRequest = (folder, env, repository, branch, label) => gen(function* () {
     "-f",
     `base=${BRANCH}`,
     "-f",
-    "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Each machine writes only its own folder below events/, so this merges without conflicts."
+    "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date."
   ]);
   const page = created.code === 0 ? getOrUndefined(decodePull(created.stdout)) : undefined;
   if (page !== undefined && PULL_PAGE.test(page.html_url))
@@ -541,15 +563,24 @@ var pullRequest = (folder, env, repository, branch, label) => gen(function* () {
     note: `no pull request opened: ${clean(created.stderr || created.stdout || "GitHub gave no pull request")}`
   };
 });
+var BEHIND = /non-fast-forward|fetch first|stale info/i;
+var branchChoices = (machine, harness, last) => {
+  const first = branchOf2(machine, harness);
+  const names = harness === "claude" ? [first, `${first}-claude`] : [first];
+  return last !== undefined && names.includes(last) ? [last, ...names.filter((name) => name !== last)] : names;
+};
 var proposeBranch = (folder, env, remote, machine, label, refusal) => gen(function* () {
-  const branch = branchOf2(machine, harnessOf(env));
+  const harness = harnessOf(env);
   const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`;
-  const pushed = yield* remoteGit(folder, env, [
-    "push",
-    "-q",
-    "origin",
-    `HEAD:refs/heads/${branch}`
-  ]);
+  const choices = branchChoices(machine, harness, (yield* readOutcome(folder))?.branch);
+  let branch = branchOf2(machine, harness);
+  let pushed = { code: 1, stdout: "", stderr: "" };
+  for (const [index, choice] of choices.entries()) {
+    branch = choice;
+    pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
+    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || index === choices.length - 1)
+      break;
+  }
   if (pushed.code !== 0)
     return yield* new TelemetryFailed2({
       step: "push",
@@ -565,7 +596,6 @@ var proposeBranch = (folder, env, remote, machine, label, refusal) => gen(functi
   const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason;
   return { branch, ...proposed, note };
 });
-var BEHIND = /non-fast-forward|fetch first|stale info/i;
 var ATTEMPTS = 3;
 var publish = (folder, env, machine, label) => gen(function* () {
   const remote = yield* checkedRemote(folder, env);
@@ -593,20 +623,11 @@ var sync2 = (folder, env) => gen(function* () {
   if (!(yield* recordingAllowed2(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
   yield* ensureRepository(folder, env);
-  const machine = yield* ensureMachineId2(folder, sharedMachineFile2(env)).pipe(mapError((error) => new TelemetryFailed2({ step: "machine", detail: error.detail })));
+  const machine = yield* ensureMachineId2(folder, sharedMachineFile2(env), claudeMachineId2(env)).pipe(mapError((error) => new TelemetryFailed2({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName2(env)) ?? machine;
   yield* adoptFlatFiles(folder, env, machine);
   yield* writeMeta(folder, machine, name);
-  yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
-  const changed = (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== "";
-  if (changed)
-    yield* gitOk("commit", folder, env, [
-      "commit",
-      "-q",
-      "--no-verify",
-      "-m",
-      `telemetry: runs up to ${new Date().toISOString()}`
-    ]);
+  const changed = yield* commitRuns(folder, env);
   if ((yield* remoteOf2(folder, env)) === undefined)
     return { committed: changed, pushed: false };
   const harness = harnessOf(env);

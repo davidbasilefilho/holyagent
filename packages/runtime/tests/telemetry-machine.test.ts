@@ -5,8 +5,10 @@ import {
   describe,
   expect,
   setDefaultTimeout,
+  spyOn,
   test,
 } from "bun:test"
+import * as nodeFs from "node:fs"
 import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -17,6 +19,7 @@ import { Effect } from "effect"
 
 import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import {
+  claudeMachineId,
   ensureMachineId,
   MACHINE_FILE,
   readMachineId,
@@ -274,7 +277,7 @@ describe("Claude Code, Pi and Codex on one machine", () => {
     expect(await idIn(join(claude, MACHINE_FILE))).toBe(shared)
   })
 
-  test("whichever harness runs first after an upgrade fixes the id the others move to", async () => {
+  test("Pi running first after an upgrade makes the shared id from Claude Code's, which keeps its id and its records", async () => {
     const { claude, pi } = folders()
     // Both folders have an id of their own from earlier versions, and no shared file yet.
     await writeId(join(claude, MACHINE_FILE), OLD)
@@ -283,12 +286,122 @@ describe("Claude Code, Pi and Codex on one machine", () => {
     await writeRuns(pi, NEW, "pi run\n")
 
     await cli("pi")
-    expect(await idIn(sharedFile())).toBe(NEW)
+    expect(await idIn(sharedFile())).toBe(OLD)
     await cli("claude")
 
-    expect(await idIn(join(claude, MACHINE_FILE))).toBe(NEW)
-    expect(await readdir(join(claude, "events"))).toEqual([NEW])
-    expect(await runs(claude, NEW)).toContain("claude run\n")
-    expect(await runs(pi, NEW)).toContain("pi run\n")
+    // Claude Code's id, its folder under events and so its branch on a remote are unchanged.
+    expect(await idIn(join(claude, MACHINE_FILE))).toBe(OLD)
+    expect(await readdir(join(claude, "events"))).toEqual([OLD])
+    expect(await runs(claude, OLD)).toContain("claude run\n")
+    // Pi's records move under it.
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
+    expect(await readdir(join(pi, "events"))).toEqual([OLD])
+    expect(await runs(pi, OLD)).toContain("pi run\n")
+  })
+})
+
+describe("the id Pi and Codex make the shared id from", () => {
+  const piEnv = (extra: Record<string, string> = {}) => ({
+    HOME: root,
+    HOLYAGENT_HOST: "pi",
+    PI_CODING_AGENT_DIR: piAgent(),
+    ...extra,
+  })
+
+  test("is Claude Code's, found in its plugin data folder, or by name below the plugin data of its config folder", async () => {
+    const { claude } = folders()
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    expect(
+      await Effect.runPromise(claudeMachineId(piEnv({ CLAUDE_PLUGIN_DATA: claudeData() }))),
+    ).toBe(OLD)
+
+    // No variable names it: the host's own folder name, `<plugin>-<marketplace>`, is found, and a
+    // folder that is not HolyAgent's is not.
+    const plugins = join(root, ".claude", "plugins", "data")
+    await writeId(join(plugins, "other-plugin-market", "telemetry", MACHINE_FILE), NEW)
+    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBeUndefined()
+    await writeId(join(plugins, "holyagent-holyagent-market", "telemetry", MACHINE_FILE), OLD)
+    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(OLD)
+    // A config folder the host moved is followed.
+    await writeId(join(root, "cfg", "plugins", "data", "holyagent", "telemetry", MACHINE_FILE), NEW)
+    expect(
+      await Effect.runPromise(claudeMachineId(piEnv({ CLAUDE_CONFIG_DIR: join(root, "cfg") }))),
+    ).toBe(NEW)
+  })
+
+  test("is nothing for Claude Code itself, and when no Claude Code folder holds an id", async () => {
+    const { claude } = folders()
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    expect(
+      await Effect.runPromise(claudeMachineId({ HOME: root, CLAUDE_PLUGIN_DATA: claudeData() })),
+    ).toBeUndefined()
+    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBeUndefined()
+    await writeFile(join(claude, MACHINE_FILE), "{not json")
+    expect(
+      await Effect.runPromise(claudeMachineId(piEnv({ CLAUDE_PLUGIN_DATA: claudeData() }))),
+    ).toBeUndefined()
+  })
+
+  test("seeds the shared id only when there is none: an id that stands is not replaced, and the harness's own id is the fallback", async () => {
+    const { claude, pi, codex } = folders()
+    await writeId(join(claude, MACHINE_FILE), OLD)
+    await writeId(join(pi, MACHINE_FILE), NEW)
+    await writeRuns(pi, NEW, "pi run\n")
+    const found = claudeMachineId(piEnv({ CLAUDE_PLUGIN_DATA: claudeData() }))
+    // A shared id that stands wins over the preferred one.
+    await writeId(sharedFile(), "cccccccccccc")
+    expect(await Effect.runPromise(ensureMachineId(pi, sharedFile(), found))).toBe("cccccccccccc")
+    await rm(sharedFile())
+    await rm(join(pi, "events"), { recursive: true })
+    await writeId(join(pi, MACHINE_FILE), NEW)
+    // None found: Pi's own id seeds it, as before.
+    expect(
+      await Effect.runPromise(ensureMachineId(pi, sharedFile(), Effect.succeed(undefined))),
+    ).toBe(NEW)
+    expect(await idIn(sharedFile())).toBe(NEW)
+    // One found, a new Codex folder takes the id that already stands.
+    expect(await Effect.runPromise(ensureMachineId(codex, sharedFile(), found))).toBe(NEW)
+  })
+
+  test("a join whose old file cannot be deleted is not appended again on the next run", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    await writeRuns(pi, OLD, "from the old id\n")
+    await writeRuns(pi, NEW, "from the shared id\n")
+    // Deleting the file that was just joined fails, as it can on Windows while another process
+    // holds it open.
+    const real = nodeFs.rmSync
+    const remove = spyOn(nodeFs, "rmSync").mockImplementation(((
+      path: nodeFs.PathLike,
+      options?: nodeFs.RmOptions,
+    ) => {
+      const name = String(path)
+      if (name === join(pi, "events", OLD, DAY) || name.includes(".joining-"))
+        throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" })
+      return real(path, options)
+    }) as typeof nodeFs.rmSync)
+    try {
+      await ensure(pi)
+      await ensure(pi)
+      await ensure(pi)
+    } finally {
+      remove.mockRestore()
+    }
+    expect(await runs(pi, NEW)).toBe("from the shared id\nfrom the old id\n")
+  })
+
+  test("a join that cannot append puts the old file back where it was", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    await writeRuns(pi, OLD, "from the old id\n")
+    // A directory where the shared id's run file should be: nothing can be appended to it.
+    await mkdir(join(pi, "events", NEW, DAY), { recursive: true })
+    await ensure(pi)
+    expect(await runs(pi, OLD)).toBe("from the old id\n")
+    expect((await readdir(pi)).filter((name) => name.startsWith(".joining-"))).toEqual([])
+    // The copy is still the old id's, so the next run tries again.
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
   })
 })

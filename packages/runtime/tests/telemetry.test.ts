@@ -93,6 +93,25 @@ const records = async (): Promise<ReadonlyArray<RunRecord>> => {
     .map((line) => JSON.parse(line) as RunRecord)
 }
 
+/**
+ * Waits until `count` detached syncs have ended in a telemetry folder. The last thing a sync does
+ * is record its own run, so a test that started one waits for that before it ends: a sync still
+ * writing while the test removes its folder is a race.
+ */
+const syncsEnded = async (folder: string, count = 1) => {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    const files = await runFiles(folder)
+    const texts = await Promise.all(
+      files.map((name) => readFile(join(folder, "events", name), "utf8")),
+    )
+    const ended = texts.join("").split('"command":"telemetry sync"').length - 1
+    if (ended >= count) return
+    await Bun.sleep(100)
+  }
+  throw new Error(`the ${count} detached sync(s) in ${folder} did not end in time`)
+}
+
 const git = async (folder: string, ...args: ReadonlyArray<string>) =>
   (
     await $`git -C ${folder} ${args}`
@@ -482,6 +501,7 @@ describe("the session-start hook", () => {
       if (pushed === "") await Bun.sleep(100)
     }
     expect(pushed).toStartWith("telemetry: runs up to")
+    await syncsEnded(telemetry())
   })
 
   test("is not delayed or failed by a remote that cannot be reached", async () => {
@@ -490,6 +510,7 @@ describe("the session-start hook", () => {
     await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
     const result = await cli(["hook", "session-start"], payload, ssh)
     expect(result).toMatchObject({ stderr: "", code: 0 })
+    await syncsEnded(telemetry())
   })
 })
 
@@ -551,6 +572,7 @@ describe("the background sync under Pi and Codex", () => {
         if (pushed === "") await Bun.sleep(100)
       }
       expect(pushed).toStartWith("telemetry: runs up to")
+      await syncsEnded(host.folder())
     })
 
     test(`starts nothing under ${harness} while it is off`, async () => {
@@ -577,8 +599,60 @@ describe("the background sync under Pi and Codex", () => {
       const stale = statSync(marker).mtimeMs
       await cli(["telemetry"], "", host.env())
       expect(statSync(marker).mtimeMs).toBeGreaterThan(stale + 60_000)
+      // The first and the third run each started a sync; both end before the test's folder goes.
+      await syncsEnded(host.folder(), 2)
     })
   }
+
+  test("a start that fails gives the marker up so the next run tries, and one start follows each claim of the marker", async () => {
+    await autosync(true)
+    const env = {
+      HOME: root,
+      USERPROFILE: root,
+      HOLYAGENT_HOST: "pi",
+      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_TELEMETRY: "on",
+    }
+    const run = () =>
+      Effect.runPromise(
+        recordRun({
+          command: "telemetry",
+          durationMs: 1,
+          exitCode: 0,
+          harness: "pi",
+          env,
+          script: join(root, "holyagent-cli.js"),
+        }),
+      )
+    const marker = join(hosts.pi.folder(), "synced")
+    const spawn = spyOn(Bun, "spawn").mockImplementation(() => {
+      throw new Error("cannot start a process")
+    })
+    try {
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(1)
+      // Nothing started, so the marker does not hold the next hour back.
+      expect(existsSync(marker)).toBe(false)
+      spawn.mockImplementation(
+        () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+      )
+      await run()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(2)
+      expect(existsSync(marker)).toBe(true)
+      // A stale marker is replaced by one claim, and nothing is left of the old one.
+      const old = new Date(Date.now() - 61 * 60_000)
+      utimesSync(marker, old, old)
+      await run()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(3)
+      expect(
+        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
+      ).toEqual(["synced"])
+    } finally {
+      spawn.mockRestore()
+    }
+  })
 
   test("the run of the sync itself starts no other, and Claude Code starts it only from its session-start hook", async () => {
     await autosync(true)

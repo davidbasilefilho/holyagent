@@ -124,11 +124,11 @@ import {
   remoteProblem,
   commandName,
   recordRun
-} from "./chunks/2cd51d1g.js";
+} from "./chunks/848zanwx.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/n9rrnh2r.js";
+} from "./chunks/4gvrer6z.js";
 import"./chunks/0hy1b1bg.js";
 import {
   PI_ROOT_PLACEHOLDER,
@@ -2264,13 +2264,13 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/5wv10egx.js"));
+var repository = () => promise(() => import("./chunks/60ws1pnv.js"));
 var settings = () => promise(() => import("./chunks/2k4kdbq0.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/aac1fsj2.js")),
-  promise(() => import("./chunks/h6kv7ntc.js"))
+  promise(() => import("./chunks/4erz4rqn.js")),
+  promise(() => import("./chunks/azrzntge.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2335,7 +2335,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/r6t8j68f.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/y2aykhxs.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/41601fn6.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -2364,7 +2364,7 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-claude` when that name holds another history, `machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
     flags: {},
@@ -2383,7 +2383,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync === "on" ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
     })
   },
