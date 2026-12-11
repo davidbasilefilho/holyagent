@@ -27,6 +27,7 @@ import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cl
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { intentInUse, resolveIntent } from "./intent.ts"
+import { modelGuardReply, recordSessionModel } from "./model-guard.ts"
 import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -167,7 +168,7 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; before any of that it records the session's `model` for `model-guard`, and says nothing about it",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -257,7 +258,8 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         )
       // A main thread that is not the root is sent to the root file by the takeover line, and that
       // file opens with the core, so the core is added only where the file cannot be read.
-      return rootFileReadable(call.env).pipe(
+      return recordSessionModel(payload).pipe(
+        Effect.andThen(rootFileReadable(call.env)),
         Effect.flatMap((readable) => start(rootCore(payload, call.env, !readable))),
       )
     },
@@ -385,6 +387,15 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         return NOTHING
       }),
   },
+  hook(
+    "model-guard",
+    "PreToolUse for Agent: refuse a launch that would run on the root's own model (a built-in type with no model, `model` inherit, or a model of the root's family, unless it is the model the launched holyagent specialist's agent file pins), naming the families to pass instead and the prompt line that justifies the same model, \"Same model because: <reason>\"; PostModelSwitch: record the session's new model; nothing otherwise. It never allows a launch itself, never enforces the route table, and lets an explicit model through while the root's model is unknown",
+    (payload, call) =>
+      modelGuardReply(payload, call.env).pipe(
+        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
+      ),
+    true,
+  ),
   hook(
     "workflow",
     "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise",

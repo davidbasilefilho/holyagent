@@ -1,6 +1,6 @@
 {
   "name": "prompting",
-  "version": "0.4.6",
+  "version": "0.5.0",
   "description": "Write, change and review text a model reads: prompts, skills, agent instructions, AGENTS.md files and briefs for other agents, with the prompting guidance of the model family it targets.",
   "author": {
     "name": "davidbasilefilho"

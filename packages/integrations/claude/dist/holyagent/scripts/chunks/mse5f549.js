@@ -27,7 +27,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./rsm7b556.js";
+} from "./h9zzd17v.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -78,7 +78,7 @@ import {
   choiceFlag,
   shellLive,
   Verbatim
-} from "./e3aw8mhv.js";
+} from "./1xv32ejz.js";
 import"./4zetbyna.js";
 import {
   inCloudSession,
@@ -113,14 +113,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./63am1pbm.js";
+} from "./7v1frq9w.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./9k7j4et6.js";
+} from "./m9z9np8t.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -132,7 +132,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./a0f2ha2z.js";
+} from "./hnkgtzbr.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
