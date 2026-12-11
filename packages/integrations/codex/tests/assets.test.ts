@@ -46,7 +46,7 @@ test("the local marketplace ships the family skills as native skills, not startu
   const plugin = "plugins/holyagent"
   const builder = "packages/runtime/scripts/codex-repository-skills.ts"
   const canonical = await Effect.runPromise(
-    skillFiles("gpt-6.2", (path) => generatedNote(builder, path), undefined, { host: "codex" }),
+    skillFiles("gpt-6.2", (path) => generatedNote(builder, path)),
   )
   const note = (path: string) => generatedNote(builder, path)
   const standalone = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", note))
@@ -73,7 +73,7 @@ test("the local marketplace ships the family skills as native skills, not startu
   expect(files.has(`${plugin}/skills/holyagent-workflow/SKILL.md`)).toBe(false)
   const devServer = files.get(`${plugin}/skills/dev-server/SKILL.md`)
   expect(devServer).toContain("## Visual work")
-  expect(devServer).toContain("## Shared render target")
+  expect(devServer).toContain("## Target record")
   expect(devServer).not.toMatch(/openai-codex\/|AskUserQuestion|wait_agent/)
   const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-catalog-"))
   try {
@@ -114,24 +114,18 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   }
   // Same sections as Pi's GPT-6.2 root, in its order; only the sections that name a Pi control differ.
   const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
-  // The two visual sections ship once, in the on-demand `dev-server` skill; the root keeps a short
+  // The visual rules ship once, in the on-demand `dev-server` skill; the root keeps a short
   // `## Visual work` that says which work is visual and loads that skill.
-  const visual = ["## Visual work", "## Shared render target"]
-  const dropped = new Set([
-    "## Workflows",
-    "## Native tools",
-    "### The screen capability",
-    visual[1],
-  ])
+  const dropped = new Set(["## Workflows", "## Native tools", "### The screen capability"])
   expect(headings(CODEX_ROOT_TEXT)).toEqual(
     pi.flatMap((heading) =>
       heading === "## Workflows" ? ["## Launching"] : dropped.has(heading) ? [] : [heading],
     ),
   )
-  const devServer = (
-    await Effect.runPromise(skillFiles("gpt-6.2", () => "", undefined, { host: "codex" }))
-  ).find(({ path }) => path === "dev-server/SKILL.md")?.content
-  for (const heading of visual) expect(devServer, heading).toContain(heading)
+  const devServer = (await Effect.runPromise(skillFiles("gpt-6.2", () => ""))).find(
+    ({ path }) => path === "dev-server/SKILL.md",
+  )?.content
+  expect(devServer).toContain("## Visual work")
   // A bounded fix to what renders still reaches the skill that holds the visual rules.
   expect(CODEX_ROOT_TEXT).toContain(
     "a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill",
@@ -185,10 +179,8 @@ test("the root text loads skills proactively and routes multi-step work to hillc
   expect(CODEX_ROOT_TEXT).toContain("without waiting for the user to name it")
   expect(CODEX_ROOT_TEXT).toContain("name it in that specialist's brief")
   expect(CODEX_ROOT_TEXT).toContain("judged against a baseline over several trials")
-  expect(CODEX_ROOT_TEXT).toContain("the HolyAgent `hillclimb` skill")
-  expect(CODEX_ROOT_TEXT).toContain(
-    "ordinary building, fixing, writing and a single change and check stay direct",
-  )
+  expect(CODEX_ROOT_TEXT).toContain("load `hillclimb` when the work is judged against a baseline")
+  expect(CODEX_ROOT_TEXT).toContain("a single change and check and a single question stay direct")
   // A specialist loads a skill itself, by the same timing rule the other hosts give it.
   expect(codexSpecialistInstructions("worker-implementation")).toContain(SPECIALIST_SKILL_TIMING)
 })
