@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxi849ia-rir2",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "re-review-the-repair-round-on-fix",
+  "objective": "Re-review the repair round on fix/telemetry-gaps (PR #274): the B1 fix and the optional findings, against the first review's ledger.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-fix-telemetry-gaps. Range: 8989983d..f9d4d9e. Diff file without generated dist: /home/user/holyagent-work/tg-rereview.diff. Findings ledger: the first review /home/user/holyagent-work/reports2/assignment-0mxi5zicb-rkum.md (B1 blocking; O1-O13 optional) and the repair report /home/user/holyagent-work/reports2/assignment-0mxi75ih1-0yw1.md (B1, O1-O6, O8-O10, O12 fixed; O7, O11, O13 left). Reproduction scripts in /tmp/claude-0/s/668644498738/scratchpad/exp/.",
+    "Check each ledger item as fixed, still open or rejected, and look for regressions the repair introduced: the pre-merge commit and retry in integrate, the Claude id lookup from Pi and Codex (CLAUDE_PLUGIN_DATA, CLAUDE_CONFIG_DIR, ~/.claude), the machines/<id>-claude fallback, the FETCH_HEAD adoption rule, the atomic marker and the .joining claim file."
+  ],
+  "constraints": [
+    "Read-only: no edits, no git writes, no edits under .git/ or .holyagent/; scratch files only under /tmp/claude-0/s/668644498738/scratchpad. Do not rebuild dist in the worktree."
+  ],
+  "criteria": [
+    {
+      "text": "each finding has a reproduction or source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "states for each ledger item whether it is fixed, open or rejected, and whether any migration or sync path can lose or duplicate a record",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-gaps"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi75ih1-0yw1"
+  ],
+  "createdAt": "2026-12-11T00:04:14.243Z"
+}
