@@ -5,7 +5,14 @@ Use `assignment create`, then `plan`, and start from the route it recommends: it
 - It runs the Assignments through `pipeline()`, one item per entry: a writer and its review, as `plan` pairs them, are one item with two stages, `pipeline(entries, writer, (report, entry) => review)`, so the review starts when its writer ends and no other item holds it up. Use `parallel()` only for a stage that needs every earlier agent done.
 - It returns only `{ done: [ids] }`, the Assignments whose agent returned a report; the reports stay out of the Workflow result and your context.
 
-An inline script runs without a permission prompt when it stays in the shape the hook checks: every `agent()` has a string-literal `agentType` of a holyagent specialist and only the options `agentType`, `model`, `effort`, `label` and `phase`; the call carries only `script` and `args`; and the code is plain, with no regular expression, class, `new`, `this`, recursion, `while` or `do` loop, uncounted `for` loop or computed member access beyond `x[0]`. Anything else (another or computed agent type, `workflow()`, `scriptPath`, `name`, a resume, a script outside that shape) asks the user instead of failing.
+An inline script runs without a permission prompt only when all of these hold:
+
+- every `agent()` passes a string-literal `agentType` of a holyagent specialist;
+- the call carries only `script` and `args`;
+- the options are only `agentType`, `model`, `effort`, `label` and `phase`;
+- the script stays plain (workflow globals, declared names, ordinary built-ins) and uses none of: computed member access beyond `x[0]`, a regular expression, a class, `new`, `this`, a shadowing declaration, a `while` or `do` loop, a `for` loop that is not counted over literal bounds, recursion, a function used as a value, an array given a length or a sparse index, a value used twice to build a bigger one, a `for…of` loop that adds to the array it walks, passes over data nested deep, `repeat`, `padStart` or `padEnd` on anything but a short literal, `Promise.race`.
+
+Anything else (another or computed agent type, no `agentType`, `workflow()`, `scriptPath`, `name`, a resume) asks the user.
 
 Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
 
