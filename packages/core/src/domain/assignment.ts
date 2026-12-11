@@ -6,6 +6,7 @@ import {
   DuplicateRecord,
   InvalidDraft,
   InvalidPath,
+  InvalidTransition,
   MissingOwnership,
   UnknownCriterion,
   UnknownRecord,
@@ -13,9 +14,17 @@ import {
 import { CriterionId } from "./goal.ts"
 import { AgentId, AssignmentId, IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
+import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./list-edit.ts"
 import { OwnershipPath, ownershipProblem } from "./paths.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
-import { type Change, findIntent, type Project, requireLive, requireOpen } from "./project.ts"
+import {
+  type Change,
+  findAssignment,
+  findIntent,
+  type Project,
+  requireLive,
+  requireOpen,
+} from "./project.ts"
 import { Snooze } from "./reminder.ts"
 import { Effort, IntendedLaunch, isWriter, Model, RoleTask } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
@@ -183,7 +192,9 @@ export const runnerOf = (assignment: Assignment): string | null =>
   assignment.specialist?.agentId ?? (assignment.specialist?.direct === true ? "direct" : null)
 
 /** The Assignments whose work this one builds on or must be judged apart from. */
-export const relatedIds = (assignment: Assignment | AssignmentDraft): ReadonlyArray<string> => [
+export const relatedIds = (
+  assignment: Pick<Assignment, "dependencies" | "independentFrom" | "followUpOf">,
+): ReadonlyArray<string> => [
   ...assignment.dependencies,
   ...assignment.independentFrom,
   ...(assignment.followUpOf === undefined ? [] : [assignment.followUpOf]),
@@ -195,11 +206,78 @@ export const Creation = Schema.Struct({ id: AssignmentId, now: Timestamp })
 export type Creation = typeof Creation.Type
 
 /**
+ * The rules an Assignment keeps from its creation to its last edit: a writing route needs at least
+ * one ownership path or operational resource; paths must be portable and operational targets
+ * absolute; criteria and evidence labels must be unique; every goal criterion it serves must be one
+ * the Intent holds (`heldGoal`, empty for an Intent without a goal); and every Assignment it names
+ * must belong to the Intent.
+ */
+const requireCoherent = (
+  project: Project,
+  intentId: string,
+  heldGoal: ReadonlyArray<string>,
+  shape: Pick<
+    Assignment,
+    | "roleTask"
+    | "ownershipPaths"
+    | "operationalResources"
+    | "criteria"
+    | "evidence"
+    | "serves"
+    | "dependencies"
+    | "independentFrom"
+    | "followUpOf"
+  >,
+) =>
+  Effect.gen(function* () {
+    if (
+      isWriter(shape.roleTask) &&
+      shape.ownershipPaths.length === 0 &&
+      !shape.operationalResources?.length
+    )
+      return yield* new MissingOwnership({ roleTask: shape.roleTask })
+    for (const path of shape.ownershipPaths) {
+      const reason = ownershipProblem(path)
+      if (reason !== undefined) return yield* new InvalidPath({ path, reason })
+    }
+    for (const resource of shape.operationalResources ?? []) {
+      if (!isAbsolute(resource.target))
+        return yield* new InvalidPath({
+          path: resource.target,
+          reason: "operational target must be absolute",
+        })
+    }
+    for (const [what, labels] of [
+      ["criterion", shape.criteria.map((criterion) => criterion.text)],
+      ["evidence label", shape.evidence],
+    ] as const) {
+      const repeated = labels.find((label, index) => labels.indexOf(label) !== index)
+      if (repeated !== undefined)
+        return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` })
+    }
+    const served = shape.serves ?? []
+    const repeatedServed = served.find((id, index) => served.indexOf(id) !== index)
+    if (repeatedServed !== undefined)
+      return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` })
+    const missing = served.filter((id) => !heldGoal.includes(id))
+    if (missing.length > 0)
+      return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal })
+    const siblings = new Set(
+      project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id),
+    )
+    const unknown = relatedIds(shape).find((id) => !siblings.has(id))
+    if (unknown !== undefined) return yield* new UnknownRecord({ kind: "assignment", id: unknown })
+  })
+
+/** The ids of the goal criteria an Intent holds; an Intent without a goal holds none. */
+const goalIds = (intent: {
+  readonly goal?: { readonly criteria: ReadonlyArray<{ readonly id: string }> }
+}) => intent.goal?.criteria.map((criterion) => criterion.id) ?? []
+
+/**
  * Plans an Assignment as Ready. The inputs must match their schemas and the id must not be in use.
- * The Intent must be open and the draft written against its live revision; a writing route needs at
- * least one ownership path or operational resource; paths must be portable; criteria and evidence
- * labels must be unique; every Assignment it names must belong to the Intent; and every goal
- * criterion it serves must be one the Intent holds (an Intent without a goal holds none).
+ * The Intent must be open and the draft written against its live revision, and the draft must keep
+ * the rules every Assignment keeps (see {@link requireCoherent}).
  */
 export const createAssignment = (
   project: Project,
@@ -214,44 +292,8 @@ export const createAssignment = (
     const intent = yield* findIntent(project, draft.intentId)
     yield* requireOpen(intent)
     yield* requireLive(intent, draft.intentRevision)
-    if (
-      isWriter(draft.roleTask) &&
-      draft.ownershipPaths.length === 0 &&
-      !draft.operationalResources?.length
-    )
-      return yield* new MissingOwnership({ roleTask: draft.roleTask })
-    for (const path of draft.ownershipPaths) {
-      const reason = ownershipProblem(path)
-      if (reason !== undefined) return yield* new InvalidPath({ path, reason })
-    }
-    for (const resource of draft.operationalResources ?? []) {
-      if (!isAbsolute(resource.target))
-        return yield* new InvalidPath({
-          path: resource.target,
-          reason: "operational target must be absolute",
-        })
-    }
-    for (const [what, labels] of [
-      ["criterion", draft.criteria.map((criterion) => criterion.text)],
-      ["evidence label", draft.evidence],
-    ] as const) {
-      const repeated = labels.find((label, index) => labels.indexOf(label) !== index)
-      if (repeated !== undefined)
-        return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` })
-    }
+    yield* requireCoherent(project, intent.id, goalIds(intent), draft)
     const served = draft.serves ?? []
-    const repeatedServed = served.find((id, index) => served.indexOf(id) !== index)
-    if (repeatedServed !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` })
-    const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? []
-    const missing = served.filter((id) => !held.includes(id))
-    if (missing.length > 0)
-      return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held })
-    const siblings = new Set(
-      project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id),
-    )
-    const unknown = relatedIds(draft).find((id) => !siblings.has(id))
-    if (unknown !== undefined) return yield* new UnknownRecord({ kind: "assignment", id: unknown })
     const assignment: Assignment = {
       id: creation.id,
       intentId: draft.intentId,
@@ -277,6 +319,231 @@ export const createAssignment = (
       createdAt: creation.now,
     }
     return { assignment, assignments: [assignment] } satisfies Change & { assignment: Assignment }
+  })
+
+/**
+ * The fields of an Assignment that never change through an edit, with why. An input that carries
+ * one is refused with its reason (the id is not here: it only names the Assignment to edit).
+ */
+export const IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask:
+    "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId:
+    "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision:
+    "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state:
+    "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  createdAt: "the creation time is a record of history",
+} as const
+
+/**
+ * A change to a Ready Assignment, one field at a time. A list field (`scope`, `constraints`,
+ * `criteria`, `evidence`, `ownershipPaths`, `operationalResources`, `dependencies`,
+ * `independentFrom`, `serves`) takes the edits of {@link ListEdit}: items added, and items removed
+ * or replaced by position or exact text, without resending the list. `followUpOf` takes the id of
+ * the Assignment it follows up, or null to clear it, and `screen` turns the capability on or off.
+ * The fields in {@link IMMUTABLE_ASSIGNMENT_FIELDS} are accepted only to be refused with their
+ * reason.
+ */
+export const AssignmentEdit = Schema.Struct({
+  objective: Schema.optionalKey(Text),
+  scope: Schema.optionalKey(listEdit(Text)),
+  constraints: Schema.optionalKey(listEdit(Text)),
+  criteria: Schema.optionalKey(listEdit(Criterion)),
+  evidence: Schema.optionalKey(listEdit(Text)),
+  ownershipPaths: Schema.optionalKey(listEdit(Text)),
+  operationalResources: Schema.optionalKey(listEdit(OperationalResource)),
+  dependencies: Schema.optionalKey(listEdit(AssignmentId)),
+  independentFrom: Schema.optionalKey(listEdit(AssignmentId)),
+  serves: Schema.optionalKey(listEdit(CriterionId)),
+  followUpOf: Schema.optionalKey(Schema.NullOr(AssignmentId)),
+  screen: Schema.optionalKey(Schema.Boolean),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS),
+})
+/** A decoded Assignment edit. */
+export type AssignmentEdit = typeof AssignmentEdit.Type
+
+/** Whether `from` depends on `target`, directly or through the dependencies of others. */
+const dependsOn = (project: Project, from: Assignment, target: string): boolean => {
+  const seen = new Set<string>()
+  const pending = [...from.dependencies]
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    if (id === target) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    pending.push(...(project.assignments.find((row) => row.id === id)?.dependencies ?? []))
+  }
+  return false
+}
+
+/** The refusal of an edit to an Assignment that is past planning, with what to do instead. */
+const frozen = (assignment: Assignment, why: string) =>
+  new InvalidTransition({
+    id: assignment.id,
+    state: `${assignment.state} (${why})`,
+    action: "edit",
+  })
+
+/**
+ * Edits a Ready Assignment of an open Intent, at the Intent's live revision, field by field, as a
+ * whole or not at all. What it was planned with is all it can change: once dispatched, an
+ * Assignment is what its agent was briefed with and what its acceptance is judged against, so a
+ * Running or finished one is refused (stop it and plan a follow-up instead), and so is one planned
+ * against an older revision, which can no longer be dispatched. The edited record keeps every rule
+ * a new one does (see {@link requireCoherent}), an Assignment cannot depend on itself or on one
+ * that depends on it, and the id, role task, Intent, revision, state and what dispatch and close
+ * record never change (see {@link IMMUTABLE_ASSIGNMENT_FIELDS}). The name of its file does not
+ * change.
+ */
+export const editAssignment = (project: Project, assignmentId: string, rawInput: AssignmentEdit) =>
+  Effect.gen(function* () {
+    const input = yield* decodeInput(AssignmentEdit, rawInput)
+    yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS)
+    const editable = [
+      input.objective,
+      input.scope,
+      input.constraints,
+      input.criteria,
+      input.evidence,
+      input.ownershipPaths,
+      input.operationalResources,
+      input.dependencies,
+      input.independentFrom,
+      input.serves,
+      input.followUpOf,
+      input.screen,
+    ]
+    if (editable.every((field) => field === undefined))
+      return yield* new InvalidDraft({
+        message: "Nothing to edit: give at least one field to change",
+      })
+    const current = yield* findAssignment(project, assignmentId)
+    if (current.state === "Running")
+      return yield* frozen(
+        current,
+        "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf",
+      )
+    if (current.state !== "Ready")
+      return yield* frozen(
+        current,
+        "it records what was dispatched and what came back; plan a follow-up with followUpOf instead",
+      )
+    const intent = yield* findIntent(project, current.intentId)
+    yield* requireOpen(intent)
+    if (intent.revision !== current.intentRevision)
+      return yield* new InvalidTransition({
+        id: current.id,
+        state: `stale (planned against revision ${current.intentRevision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)`,
+        action: "edit",
+      })
+    const same = (item: string) => item
+    const scope =
+      input.scope === undefined
+        ? current.scope
+        : yield* applyListEdit("scope", current.scope, input.scope, same)
+    const constraints =
+      input.constraints === undefined
+        ? current.constraints
+        : yield* applyListEdit("constraints", current.constraints, input.constraints, same)
+    const criteria =
+      input.criteria === undefined
+        ? current.criteria
+        : yield* applyListEdit(
+            "criteria",
+            current.criteria,
+            input.criteria,
+            (criterion) => criterion.text,
+          )
+    const [firstCriterion, ...otherCriteria] = criteria
+    if (firstCriterion === undefined)
+      return yield* new InvalidDraft({
+        message: "criteria: an Assignment needs at least one criterion",
+      })
+    const evidence =
+      input.evidence === undefined
+        ? current.evidence
+        : yield* applyListEdit("evidence", current.evidence, input.evidence, same)
+    const ownershipPaths =
+      input.ownershipPaths === undefined
+        ? current.ownershipPaths
+        : yield* applyListEdit("ownershipPaths", current.ownershipPaths, input.ownershipPaths, same)
+    const resources =
+      input.operationalResources === undefined
+        ? (current.operationalResources ?? [])
+        : yield* applyListEdit(
+            "operationalResources",
+            current.operationalResources ?? [],
+            input.operationalResources,
+            ({ target }) => target,
+          )
+    const dependencies =
+      input.dependencies === undefined
+        ? current.dependencies
+        : yield* applyListEdit("dependencies", current.dependencies, input.dependencies, same)
+    const independentFrom =
+      input.independentFrom === undefined
+        ? current.independentFrom
+        : yield* applyListEdit(
+            "independentFrom",
+            current.independentFrom,
+            input.independentFrom,
+            same,
+          )
+    const served =
+      input.serves === undefined
+        ? (current.serves ?? [])
+        : yield* applyListEdit("serves", current.serves ?? [], input.serves, same)
+    const followUpOf =
+      input.followUpOf === undefined
+        ? current.followUpOf
+        : input.followUpOf === null
+          ? undefined
+          : input.followUpOf
+    const screen = input.screen === undefined ? current.screen === true : input.screen
+    const {
+      operationalResources: _resources,
+      serves: _served,
+      followUpOf: _followUpOf,
+      screen: _screen,
+      ...kept
+    } = current
+    const edited: Assignment = {
+      ...kept,
+      objective: input.objective ?? current.objective,
+      scope,
+      constraints,
+      criteria: [firstCriterion, ...otherCriteria],
+      evidence,
+      ownershipPaths,
+      ...(resources.length === 0 ? {} : { operationalResources: resources }),
+      dependencies,
+      independentFrom,
+      ...(followUpOf === undefined ? {} : { followUpOf }),
+      ...(served.length === 0 ? {} : { serves: served }),
+      ...(screen ? { screen: true } : {}),
+    }
+    yield* requireCoherent(project, intent.id, goalIds(intent), edited)
+    if (relatedIds(edited).includes(edited.id))
+      return yield* new InvalidDraft({
+        message: `${edited.id} cannot name itself as a dependency, an independentFrom or a followUpOf`,
+      })
+    const circular = edited.dependencies.find((id) => {
+      const other = project.assignments.find((row) => row.id === id)
+      return other !== undefined && dependsOn(project, other, edited.id)
+    })
+    if (circular !== undefined)
+      return yield* new InvalidDraft({
+        message: `dependencies: ${circular} already depends on ${edited.id}, directly or through others, so neither could start`,
+      })
+    return { assignment: edited, assignments: [edited] } satisfies Change & {
+      assignment: Assignment
+    }
   })
 
 /** How an Assignment ends. */

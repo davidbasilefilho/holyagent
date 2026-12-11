@@ -4391,6 +4391,16 @@ var Declaration = class extends ASTNodeImpl {
     return "<Declaration>";
   }
 };
+var Null = class extends ASTNodeImpl {
+  _tag = "Null";
+  getParser() {
+    return fromConst(this, null);
+  }
+  getExpected() {
+    return "null";
+  }
+};
+var null_ = /* @__PURE__ */ new Null;
 var Unknown = class extends ASTNodeImpl {
   _tag = "Unknown";
   getParser() {
@@ -5898,6 +5908,16 @@ function reverseBody(body, edge) {
   reprojected.add(out);
   return out;
 }
+function fromConst(ast, value) {
+  const succeed = value === 0 ? sameExit : succeed6(value);
+  return (input, options) => {
+    if (input === missing)
+      return missingExit;
+    if (input === value)
+      return succeed;
+    return fail5(new InvalidType(ast, input, options));
+  };
+}
 var refinements = /* @__PURE__ */ new WeakMap;
 function fromRefinement(ast, refinement) {
   const parser = (input, options) => {
@@ -6501,6 +6521,7 @@ function Literal2(literal) {
   return out;
 }
 var Unknown2 = /* @__PURE__ */ make6(unknown);
+var Null2 = /* @__PURE__ */ make6(null_);
 var String5 = /* @__PURE__ */ make6(string2);
 var Number5 = /* @__PURE__ */ make6(number2);
 var Boolean3 = /* @__PURE__ */ make6(boolean);
@@ -6556,6 +6577,7 @@ function Literals(literals) {
     }
   });
 }
+var NullOr = /* @__PURE__ */ lambda((self) => Union2([self, Null2]));
 function decodeTo2(to, transformation) {
   return (from) => {
     return make6(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough2()), {
@@ -7410,6 +7432,15 @@ var BranchId = identifier2("branch");
 var PullId = identifier2("pull");
 var AgentId = String5.check(isPattern2(/\S/));
 
+var Position = Int.check(isGreaterThanOrEqualTo2(1));
+var ItemRef = Union2([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+});
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
 var pathProblem = (path) => {
   if (path.startsWith("/"))
@@ -7544,6 +7575,33 @@ var coherenceProblem = (row) => {
 };
 var Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
 var Creation = Struct({ id: AssignmentId, now: Timestamp });
+var IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  createdAt: "the creation time is a record of history"
+};
+var AssignmentEdit = Struct({
+  objective: optionalKey2(Text),
+  scope: optionalKey2(listEdit(Text)),
+  constraints: optionalKey2(listEdit(Text)),
+  criteria: optionalKey2(listEdit(Criterion)),
+  evidence: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(Text)),
+  operationalResources: optionalKey2(listEdit(OperationalResource)),
+  dependencies: optionalKey2(listEdit(AssignmentId)),
+  independentFrom: optionalKey2(listEdit(AssignmentId)),
+  serves: optionalKey2(listEdit(CriterionId)),
+  followUpOf: optionalKey2(NullOr(AssignmentId)),
+  screen: optionalKey2(Boolean3),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+});
 var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 
 var WORKFLOW_AGENT_PREFIX = "workflow:";
@@ -7696,6 +7754,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS
@@ -7732,6 +7791,7 @@ var HINTS = {
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",

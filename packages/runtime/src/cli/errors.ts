@@ -95,6 +95,7 @@ const REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS,
@@ -158,6 +159,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:
     "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused:
+    "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo:

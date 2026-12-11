@@ -15311,6 +15311,65 @@ init_dist();
 var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error" })(input).pipe(mapError2((error) => new InvalidDraft({ message: error.message })));
 
 init_dist();
+var Position = Int.check(isGreaterThanOrEqualTo2(1));
+var ItemRef = Union2([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+});
+var size = (count) => count === 1 ? "1 item" : `${count} items`;
+var applyListEdit = (what, current, edit, keyOf) => gen2(function* () {
+  const refuse = (message) => new InvalidDraft({ message: `${what}: ${message}` });
+  const place = (at) => at <= current.length ? succeed6(at - 1) : fail5(refuse(current.length === 0 ? `position ${at} is outside the list, which is empty` : `position ${at} is outside the list, which has ${size(current.length)}`));
+  const removed = [];
+  for (const ref of edit.remove ?? []) {
+    if (typeof ref === "number") {
+      removed.push(yield* place(ref));
+      continue;
+    }
+    const matches = current.flatMap((item, index) => keyOf(item) === ref ? [index] : []);
+    if (matches.length === 0)
+      return yield* refuse(`no item reads "${ref}"`);
+    if (matches.length > 1)
+      return yield* refuse(`"${ref}" matches ${matches.length} items (positions ${matches.map((index) => index + 1).join(", ")}); remove them by position`);
+    removed.push(matches[0] ?? 0);
+  }
+  const replaced = new Map;
+  for (const { at, with: next } of edit.replace ?? []) {
+    const index = yield* place(at);
+    if (replaced.has(index))
+      return yield* refuse(`item ${at} is replaced more than once`);
+    replaced.set(index, { item: next });
+  }
+  const repeated = removed.find((index, order) => removed.indexOf(index) !== order);
+  if (repeated !== undefined)
+    return yield* refuse(`item ${repeated + 1} is removed more than once`);
+  const both = removed.find((index) => replaced.has(index));
+  if (both !== undefined)
+    return yield* refuse(`item ${both + 1} is both replaced and removed in one edit`);
+  const result = [
+    ...current.flatMap((item, index) => {
+      if (removed.includes(index))
+        return [];
+      const swap = replaced.get(index);
+      return [swap === undefined ? item : swap.item];
+    }),
+    ...edit.add ?? []
+  ];
+  if (JSON.stringify(result) === JSON.stringify(current))
+    return yield* refuse("the edit changes nothing");
+  return result;
+});
+var refuseImmutable = (given, reasons) => {
+  const touched = Object.keys(reasons).filter((key) => given[key] !== undefined);
+  return touched.length === 0 ? void_3 : fail5(new InvalidDraft({
+    message: touched.map((key) => `${key} cannot be edited: ${reasons[key]}`).join("; ")
+  }));
+};
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+
+init_dist();
 import { sep } from "path";
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
 var pathProblem = (path) => {
@@ -15611,6 +15670,42 @@ var relatedIds = (assignment) => [
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
 ];
 var Creation = Struct({ id: AssignmentId, now: Timestamp });
+var requireCoherent = (project, intentId, heldGoal, shape) => gen2(function* () {
+  if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
+    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+  for (const path of shape.ownershipPaths) {
+    const reason = ownershipProblem(path);
+    if (reason !== undefined)
+      return yield* new InvalidPath({ path, reason });
+  }
+  for (const resource of shape.operationalResources ?? []) {
+    if (!isAbsolute(resource.target))
+      return yield* new InvalidPath({
+        path: resource.target,
+        reason: "operational target must be absolute"
+      });
+  }
+  for (const [what, labels] of [
+    ["criterion", shape.criteria.map((criterion) => criterion.text)],
+    ["evidence label", shape.evidence]
+  ]) {
+    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
+    if (repeated !== undefined)
+      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
+  }
+  const served = shape.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const missing = served.filter((id) => !heldGoal.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+  const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
+  const unknown = relatedIds(shape).find((id) => !siblings.has(id));
+  if (unknown !== undefined)
+    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+});
+var goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
 var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
   const draft = yield* decodeInput(AssignmentDraft, rawDraft);
   const creation = yield* decodeInput(Creation, rawCreation);
@@ -15619,40 +15714,8 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
   const intent = yield* findIntent(project, draft.intentId);
   yield* requireOpen(intent);
   yield* requireLive(intent, draft.intentRevision);
-  if (isWriter(draft.roleTask) && draft.ownershipPaths.length === 0 && !draft.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: draft.roleTask });
-  for (const path of draft.ownershipPaths) {
-    const reason = ownershipProblem(path);
-    if (reason !== undefined)
-      return yield* new InvalidPath({ path, reason });
-  }
-  for (const resource of draft.operationalResources ?? []) {
-    if (!isAbsolute(resource.target))
-      return yield* new InvalidPath({
-        path: resource.target,
-        reason: "operational target must be absolute"
-      });
-  }
-  for (const [what, labels] of [
-    ["criterion", draft.criteria.map((criterion) => criterion.text)],
-    ["evidence label", draft.evidence]
-  ]) {
-    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
-    if (repeated !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
-  }
+  yield* requireCoherent(project, intent.id, goalIds(intent), draft);
   const served = draft.serves ?? [];
-  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
-  if (repeatedServed !== undefined)
-    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
-  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
-  const missing = served.filter((id) => !held.includes(id));
-  if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
-  const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
-  const unknown = relatedIds(draft).find((id) => !siblings.has(id));
-  if (unknown !== undefined)
-    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
   const assignment = {
     id: creation.id,
     intentId: draft.intentId,
@@ -15675,6 +15738,139 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     createdAt: creation.now
   };
   return { assignment, assignments: [assignment] };
+});
+var IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  createdAt: "the creation time is a record of history"
+};
+var AssignmentEdit = Struct({
+  objective: optionalKey2(Text),
+  scope: optionalKey2(listEdit(Text)),
+  constraints: optionalKey2(listEdit(Text)),
+  criteria: optionalKey2(listEdit(Criterion)),
+  evidence: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(Text)),
+  operationalResources: optionalKey2(listEdit(OperationalResource)),
+  dependencies: optionalKey2(listEdit(AssignmentId)),
+  independentFrom: optionalKey2(listEdit(AssignmentId)),
+  serves: optionalKey2(listEdit(CriterionId)),
+  followUpOf: optionalKey2(NullOr(AssignmentId)),
+  screen: optionalKey2(Boolean3),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+});
+var dependsOn = (project, from, target) => {
+  const seen = new Set;
+  const pending = [...from.dependencies];
+  for (let id = pending.pop();id !== undefined; id = pending.pop()) {
+    if (id === target)
+      return true;
+    if (seen.has(id))
+      continue;
+    seen.add(id);
+    pending.push(...project.assignments.find((row) => row.id === id)?.dependencies ?? []);
+  }
+  return false;
+};
+var frozen = (assignment, why) => new InvalidTransition({
+  id: assignment.id,
+  state: `${assignment.state} (${why})`,
+  action: "edit"
+});
+var editAssignment = (project, assignmentId, rawInput) => gen2(function* () {
+  const input = yield* decodeInput(AssignmentEdit, rawInput);
+  yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const editable = [
+    input.objective,
+    input.scope,
+    input.constraints,
+    input.criteria,
+    input.evidence,
+    input.ownershipPaths,
+    input.operationalResources,
+    input.dependencies,
+    input.independentFrom,
+    input.serves,
+    input.followUpOf,
+    input.screen
+  ];
+  if (editable.every((field) => field === undefined))
+    return yield* new InvalidDraft({
+      message: "Nothing to edit: give at least one field to change"
+    });
+  const current = yield* findAssignment(project, assignmentId);
+  if (current.state === "Running")
+    return yield* frozen(current, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf");
+  if (current.state !== "Ready")
+    return yield* frozen(current, "it records what was dispatched and what came back; plan a follow-up with followUpOf instead");
+  const intent = yield* findIntent(project, current.intentId);
+  yield* requireOpen(intent);
+  if (intent.revision !== current.intentRevision)
+    return yield* new InvalidTransition({
+      id: current.id,
+      state: `stale (planned against revision ${current.intentRevision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)`,
+      action: "edit"
+    });
+  const same = (item) => item;
+  const scope = input.scope === undefined ? current.scope : yield* applyListEdit("scope", current.scope, input.scope, same);
+  const constraints = input.constraints === undefined ? current.constraints : yield* applyListEdit("constraints", current.constraints, input.constraints, same);
+  const criteria = input.criteria === undefined ? current.criteria : yield* applyListEdit("criteria", current.criteria, input.criteria, (criterion) => criterion.text);
+  const [firstCriterion, ...otherCriteria] = criteria;
+  if (firstCriterion === undefined)
+    return yield* new InvalidDraft({
+      message: "criteria: an Assignment needs at least one criterion"
+    });
+  const evidence = input.evidence === undefined ? current.evidence : yield* applyListEdit("evidence", current.evidence, input.evidence, same);
+  const ownershipPaths = input.ownershipPaths === undefined ? current.ownershipPaths : yield* applyListEdit("ownershipPaths", current.ownershipPaths, input.ownershipPaths, same);
+  const resources = input.operationalResources === undefined ? current.operationalResources ?? [] : yield* applyListEdit("operationalResources", current.operationalResources ?? [], input.operationalResources, ({ target }) => target);
+  const dependencies = input.dependencies === undefined ? current.dependencies : yield* applyListEdit("dependencies", current.dependencies, input.dependencies, same);
+  const independentFrom = input.independentFrom === undefined ? current.independentFrom : yield* applyListEdit("independentFrom", current.independentFrom, input.independentFrom, same);
+  const served = input.serves === undefined ? current.serves ?? [] : yield* applyListEdit("serves", current.serves ?? [], input.serves, same);
+  const followUpOf = input.followUpOf === undefined ? current.followUpOf : input.followUpOf === null ? undefined : input.followUpOf;
+  const screen = input.screen === undefined ? current.screen === true : input.screen;
+  const {
+    operationalResources: _resources,
+    serves: _served,
+    followUpOf: _followUpOf,
+    screen: _screen,
+    ...kept
+  } = current;
+  const edited = {
+    ...kept,
+    objective: input.objective ?? current.objective,
+    scope,
+    constraints,
+    criteria: [firstCriterion, ...otherCriteria],
+    evidence,
+    ownershipPaths,
+    ...resources.length === 0 ? {} : { operationalResources: resources },
+    dependencies,
+    independentFrom,
+    ...followUpOf === undefined ? {} : { followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
+    ...screen ? { screen: true } : {}
+  };
+  yield* requireCoherent(project, intent.id, goalIds(intent), edited);
+  if (relatedIds(edited).includes(edited.id))
+    return yield* new InvalidDraft({
+      message: `${edited.id} cannot name itself as a dependency, an independentFrom or a followUpOf`
+    });
+  const circular = edited.dependencies.find((id) => {
+    const other = project.assignments.find((row) => row.id === id);
+    return other !== undefined && dependsOn(project, other, edited.id);
+  });
+  if (circular !== undefined)
+    return yield* new InvalidDraft({
+      message: `dependencies: ${circular} already depends on ${edited.id}, directly or through others, so neither could start`
+    });
+  return { assignment: edited, assignments: [edited] };
 });
 var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 var settle = (assignment, outcome, result, now) => ({
@@ -16011,22 +16207,50 @@ var createIntent = (project, input) => gen2(function* () {
   };
   return { intent, intents: [intent] };
 });
+var IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline"
+};
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   requirements: optionalKey2(TextList),
+  editRequirements: optionalKey2(listEdit(Text)),
   ...GoalUpdateFields,
+  editAssumptions: optionalKey2(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
   material: Boolean3
 });
 var updateIntent = (project, intentId, input) => gen2(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
-  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
   const { goal: _goal, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    requirements: update.requirements ?? current.requirements,
+    requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
   };
@@ -21216,6 +21440,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS
@@ -21252,6 +21477,7 @@ var HINTS = {
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
@@ -22511,6 +22737,7 @@ var Draft = Struct({
 var Reference2 = Struct({ id: AssignmentId });
 var schemas = {
   create: Draft,
+  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
   dispatch: Union2([Reference2, Draft]),
   start: Reference2,
   record: Union2([
@@ -22564,6 +22791,15 @@ var create3 = (context, input) => gen2(function* () {
     const draft = yield* complete(snapshot, request);
     yield* validateResources(context, root, draft);
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
+  })).pipe(map5(({ assignment }) => assignment)));
+});
+var edit = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode4(schemas.edit, input);
+  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    const change = yield* editAssignment(snapshot.project, id, request);
+    if (request.operationalResources !== undefined)
+      yield* validateResources(context, root, change.assignment);
+    return change;
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var dispatch2 = (context, input) => gen2(function* () {
@@ -27175,8 +27411,8 @@ init_dist();
 init_load();
 
 init_route();
-var dependsOn = (a, b) => a.dependencies.includes(b.id);
-var independent = (a, b) => !dependsOn(a, b) && !dependsOn(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
+var dependsOn2 = (a, b) => a.dependencies.includes(b.id);
+var independent = (a, b) => !dependsOn2(a, b) && !dependsOn2(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
 var parallelSet = (ready, kind) => ready.filter(kind).reduce((chosen, next) => chosen.every((other) => independent(other, next)) ? [...chosen, next] : chosen, []);
 var awaited = (project, review) => isReviewer(review.roleTask) ? review.independentFrom.filter((id) => {
   const state = project.assignments.find((row) => row.id === id)?.state;
@@ -29188,9 +29424,9 @@ var coreCommand = (name) => (call) => gen2(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit = yield* call.input(Struct(fields));
+      const edit2 = yield* call.input(Struct(fields));
       return intentView(yield* update2(context, {
-        ...edit,
+        ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       }));
@@ -29220,6 +29456,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "assignment create": {
       const made = yield* create3(context, yield* call.input(schemas.create));
       return { id: made.id, state: made.state };
+    }
+    case "assignment edit": {
+      const { id: _id, ...fields } = schemas.edit.fields;
+      const edit2 = yield* call.input(Struct(fields));
+      return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
       const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -29419,6 +29660,7 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES = [
   "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
@@ -29458,10 +29700,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       ...GOAL_NOTES
     ],
     flags: { input: "string", material: "boolean" },
@@ -30109,12 +30353,12 @@ function codePointToString(code) {
   return String.fromCharCode((code >> 10) + 55296, (code & 1023) + 56320);
 }
 var loneSurrogate2 = /(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF])/;
-var Position = function Position(line, col) {
+var Position2 = function Position(line, col) {
   this.line = line;
   this.column = col;
 };
-Position.prototype.offset = function offset(n) {
-  return new Position(this.line, this.column + n);
+Position2.prototype.offset = function offset(n) {
+  return new Position2(this.line, this.column + n);
 };
 var SourceLocation = function SourceLocation(p, start, end) {
   this.start = start;
@@ -30127,7 +30371,7 @@ function getLineInfo(input, offset) {
   for (var line = 1, cur = 0;; ) {
     var nextBreak = nextLineBreak(input, cur, offset);
     if (nextBreak < 0) {
-      return new Position(line, offset - cur);
+      return new Position2(line, offset - cur);
     }
     ++line;
     cur = nextBreak;
@@ -33152,7 +33396,7 @@ pp$4.raise = function(pos, message) {
 pp$4.raiseRecoverable = pp$4.raise;
 pp$4.curPosition = function() {
   if (this.options.locations) {
-    return new Position(this.curLine, this.pos - this.lineStart);
+    return new Position2(this.curLine, this.pos - this.lineStart);
   }
 };
 var pp$3 = Parser.prototype;
@@ -35248,7 +35492,7 @@ Parser.acorn = {
   Parser,
   version: version2,
   defaultOptions,
-  Position,
+  Position: Position2,
   SourceLocation,
   getLineInfo,
   Node,

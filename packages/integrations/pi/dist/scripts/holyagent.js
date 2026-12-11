@@ -11155,6 +11155,65 @@ var init_input = __esm(() => {
   init_errors();
 });
 
+var Position, ItemRef, listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+}), size = (count) => count === 1 ? "1 item" : `${count} items`, applyListEdit = (what, current, edit, keyOf) => gen2(function* () {
+  const refuse = (message) => new InvalidDraft({ message: `${what}: ${message}` });
+  const place = (at) => at <= current.length ? succeed6(at - 1) : fail5(refuse(current.length === 0 ? `position ${at} is outside the list, which is empty` : `position ${at} is outside the list, which has ${size(current.length)}`));
+  const removed = [];
+  for (const ref of edit.remove ?? []) {
+    if (typeof ref === "number") {
+      removed.push(yield* place(ref));
+      continue;
+    }
+    const matches = current.flatMap((item, index) => keyOf(item) === ref ? [index] : []);
+    if (matches.length === 0)
+      return yield* refuse(`no item reads "${ref}"`);
+    if (matches.length > 1)
+      return yield* refuse(`"${ref}" matches ${matches.length} items (positions ${matches.map((index) => index + 1).join(", ")}); remove them by position`);
+    removed.push(matches[0] ?? 0);
+  }
+  const replaced = new Map;
+  for (const { at, with: next } of edit.replace ?? []) {
+    const index = yield* place(at);
+    if (replaced.has(index))
+      return yield* refuse(`item ${at} is replaced more than once`);
+    replaced.set(index, { item: next });
+  }
+  const repeated = removed.find((index, order) => removed.indexOf(index) !== order);
+  if (repeated !== undefined)
+    return yield* refuse(`item ${repeated + 1} is removed more than once`);
+  const both = removed.find((index) => replaced.has(index));
+  if (both !== undefined)
+    return yield* refuse(`item ${both + 1} is both replaced and removed in one edit`);
+  const result = [
+    ...current.flatMap((item, index) => {
+      if (removed.includes(index))
+        return [];
+      const swap = replaced.get(index);
+      return [swap === undefined ? item : swap.item];
+    }),
+    ...edit.add ?? []
+  ];
+  if (JSON.stringify(result) === JSON.stringify(current))
+    return yield* refuse("the edit changes nothing");
+  return result;
+}), refuseImmutable = (given, reasons) => {
+  const touched = Object.keys(reasons).filter((key) => given[key] !== undefined);
+  return touched.length === 0 ? void_3 : fail5(new InvalidDraft({
+    message: touched.map((key) => `${key} cannot be edited: ${reasons[key]}`).join("; ")
+  }));
+}, immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+var init_list_edit = __esm(() => {
+  init_dist();
+  init_errors();
+  init_primitives();
+  Position = Int.check(isGreaterThanOrEqualTo2(1));
+  ItemRef = Union2([Position, Text]);
+});
+
 import { sep } from "path";
 var UNSAFE_CHARACTERS, pathProblem = (path) => {
   if (path.startsWith("/"))
@@ -11456,22 +11515,15 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
   ...assignment.dependencies,
   ...assignment.independentFrom,
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
-], Creation, createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
-  const draft = yield* decodeInput(AssignmentDraft, rawDraft);
-  const creation = yield* decodeInput(Creation, rawCreation);
-  if (project.assignments.some((row) => row.id === creation.id))
-    return yield* new DuplicateRecord({ kind: "assignment", id: creation.id });
-  const intent = yield* findIntent(project, draft.intentId);
-  yield* requireOpen(intent);
-  yield* requireLive(intent, draft.intentRevision);
-  if (isWriter(draft.roleTask) && draft.ownershipPaths.length === 0 && !draft.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: draft.roleTask });
-  for (const path of draft.ownershipPaths) {
+], Creation, requireCoherent = (project, intentId, heldGoal, shape) => gen2(function* () {
+  if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
+    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+  for (const path of shape.ownershipPaths) {
     const reason = ownershipProblem(path);
     if (reason !== undefined)
       return yield* new InvalidPath({ path, reason });
   }
-  for (const resource of draft.operationalResources ?? []) {
+  for (const resource of shape.operationalResources ?? []) {
     if (!isAbsolute(resource.target))
       return yield* new InvalidPath({
         path: resource.target,
@@ -11479,25 +11531,34 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
       });
   }
   for (const [what, labels] of [
-    ["criterion", draft.criteria.map((criterion) => criterion.text)],
-    ["evidence label", draft.evidence]
+    ["criterion", shape.criteria.map((criterion) => criterion.text)],
+    ["evidence label", shape.evidence]
   ]) {
     const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
     if (repeated !== undefined)
       return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
   }
-  const served = draft.serves ?? [];
+  const served = shape.serves ?? [];
   const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
   if (repeatedServed !== undefined)
     return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
-  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
-  const missing = served.filter((id) => !held.includes(id));
+  const missing = served.filter((id) => !heldGoal.includes(id));
   if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
-  const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
-  const unknown = relatedIds(draft).find((id) => !siblings.has(id));
+    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+  const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
+  const unknown = relatedIds(shape).find((id) => !siblings.has(id));
   if (unknown !== undefined)
     return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+}), goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [], createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
+  const draft = yield* decodeInput(AssignmentDraft, rawDraft);
+  const creation = yield* decodeInput(Creation, rawCreation);
+  if (project.assignments.some((row) => row.id === creation.id))
+    return yield* new DuplicateRecord({ kind: "assignment", id: creation.id });
+  const intent = yield* findIntent(project, draft.intentId);
+  yield* requireOpen(intent);
+  yield* requireLive(intent, draft.intentRevision);
+  yield* requireCoherent(project, intent.id, goalIds(intent), draft);
+  const served = draft.serves ?? [];
   const assignment = {
     id: creation.id,
     intentId: draft.intentId,
@@ -11520,6 +11581,109 @@ var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalRe
     createdAt: creation.now
   };
   return { assignment, assignments: [assignment] };
+}), IMMUTABLE_ASSIGNMENT_FIELDS, AssignmentEdit, dependsOn = (project, from, target) => {
+  const seen = new Set;
+  const pending = [...from.dependencies];
+  for (let id = pending.pop();id !== undefined; id = pending.pop()) {
+    if (id === target)
+      return true;
+    if (seen.has(id))
+      continue;
+    seen.add(id);
+    pending.push(...project.assignments.find((row) => row.id === id)?.dependencies ?? []);
+  }
+  return false;
+}, frozen = (assignment, why) => new InvalidTransition({
+  id: assignment.id,
+  state: `${assignment.state} (${why})`,
+  action: "edit"
+}), editAssignment = (project, assignmentId, rawInput) => gen2(function* () {
+  const input = yield* decodeInput(AssignmentEdit, rawInput);
+  yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const editable = [
+    input.objective,
+    input.scope,
+    input.constraints,
+    input.criteria,
+    input.evidence,
+    input.ownershipPaths,
+    input.operationalResources,
+    input.dependencies,
+    input.independentFrom,
+    input.serves,
+    input.followUpOf,
+    input.screen
+  ];
+  if (editable.every((field) => field === undefined))
+    return yield* new InvalidDraft({
+      message: "Nothing to edit: give at least one field to change"
+    });
+  const current = yield* findAssignment(project, assignmentId);
+  if (current.state === "Running")
+    return yield* frozen(current, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf");
+  if (current.state !== "Ready")
+    return yield* frozen(current, "it records what was dispatched and what came back; plan a follow-up with followUpOf instead");
+  const intent = yield* findIntent(project, current.intentId);
+  yield* requireOpen(intent);
+  if (intent.revision !== current.intentRevision)
+    return yield* new InvalidTransition({
+      id: current.id,
+      state: `stale (planned against revision ${current.intentRevision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)`,
+      action: "edit"
+    });
+  const same = (item) => item;
+  const scope = input.scope === undefined ? current.scope : yield* applyListEdit("scope", current.scope, input.scope, same);
+  const constraints = input.constraints === undefined ? current.constraints : yield* applyListEdit("constraints", current.constraints, input.constraints, same);
+  const criteria = input.criteria === undefined ? current.criteria : yield* applyListEdit("criteria", current.criteria, input.criteria, (criterion) => criterion.text);
+  const [firstCriterion, ...otherCriteria] = criteria;
+  if (firstCriterion === undefined)
+    return yield* new InvalidDraft({
+      message: "criteria: an Assignment needs at least one criterion"
+    });
+  const evidence = input.evidence === undefined ? current.evidence : yield* applyListEdit("evidence", current.evidence, input.evidence, same);
+  const ownershipPaths = input.ownershipPaths === undefined ? current.ownershipPaths : yield* applyListEdit("ownershipPaths", current.ownershipPaths, input.ownershipPaths, same);
+  const resources = input.operationalResources === undefined ? current.operationalResources ?? [] : yield* applyListEdit("operationalResources", current.operationalResources ?? [], input.operationalResources, ({ target }) => target);
+  const dependencies = input.dependencies === undefined ? current.dependencies : yield* applyListEdit("dependencies", current.dependencies, input.dependencies, same);
+  const independentFrom = input.independentFrom === undefined ? current.independentFrom : yield* applyListEdit("independentFrom", current.independentFrom, input.independentFrom, same);
+  const served = input.serves === undefined ? current.serves ?? [] : yield* applyListEdit("serves", current.serves ?? [], input.serves, same);
+  const followUpOf = input.followUpOf === undefined ? current.followUpOf : input.followUpOf === null ? undefined : input.followUpOf;
+  const screen = input.screen === undefined ? current.screen === true : input.screen;
+  const {
+    operationalResources: _resources,
+    serves: _served,
+    followUpOf: _followUpOf,
+    screen: _screen,
+    ...kept
+  } = current;
+  const edited = {
+    ...kept,
+    objective: input.objective ?? current.objective,
+    scope,
+    constraints,
+    criteria: [firstCriterion, ...otherCriteria],
+    evidence,
+    ownershipPaths,
+    ...resources.length === 0 ? {} : { operationalResources: resources },
+    dependencies,
+    independentFrom,
+    ...followUpOf === undefined ? {} : { followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
+    ...screen ? { screen: true } : {}
+  };
+  yield* requireCoherent(project, intent.id, goalIds(intent), edited);
+  if (relatedIds(edited).includes(edited.id))
+    return yield* new InvalidDraft({
+      message: `${edited.id} cannot name itself as a dependency, an independentFrom or a followUpOf`
+    });
+  const circular = edited.dependencies.find((id) => {
+    const other = project.assignments.find((row) => row.id === id);
+    return other !== undefined && dependsOn(project, other, edited.id);
+  });
+  if (circular !== undefined)
+    return yield* new InvalidDraft({
+      message: `dependencies: ${circular} already depends on ${edited.id}, directly or through others, so neither could start`
+    });
+  return { assignment: edited, assignments: [edited] };
 }), Outcome, settle = (assignment, outcome, result, now) => ({
   ...assignment,
   state: outcome,
@@ -11532,6 +11696,7 @@ var init_assignment = __esm(() => {
   init_goal();
   init_ids();
   init_input();
+  init_list_edit();
   init_paths();
   init_primitives();
   init_project();
@@ -11624,6 +11789,33 @@ var init_assignment = __esm(() => {
   };
   Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
   Creation = Struct({ id: AssignmentId, now: Timestamp });
+  IMMUTABLE_ASSIGNMENT_FIELDS = {
+    roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+    intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+    intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+    slug: "it names the record's file and stays as the first objective made it",
+    state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+    specialist: "dispatch and record bind the specialist",
+    result: "the result is the specialist's report, recorded by assignment close",
+    acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+    snooze: "the reminder snooze changes only through assignment snooze",
+    createdAt: "the creation time is a record of history"
+  };
+  AssignmentEdit = Struct({
+    objective: optionalKey2(Text),
+    scope: optionalKey2(listEdit(Text)),
+    constraints: optionalKey2(listEdit(Text)),
+    criteria: optionalKey2(listEdit(Criterion)),
+    evidence: optionalKey2(listEdit(Text)),
+    ownershipPaths: optionalKey2(listEdit(Text)),
+    operationalResources: optionalKey2(listEdit(OperationalResource)),
+    dependencies: optionalKey2(listEdit(AssignmentId)),
+    independentFrom: optionalKey2(listEdit(AssignmentId)),
+    serves: optionalKey2(listEdit(CriterionId)),
+    followUpOf: optionalKey2(NullOr(AssignmentId)),
+    screen: optionalKey2(Boolean3),
+    ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+  });
   Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 });
 
@@ -11921,6 +12113,7 @@ var init_errors4 = __esm(() => {
     "MigrationRefused",
     "NothingToMigrate",
     "StateModeRefused",
+    "StateSyncRefused",
     "Unauthorized",
     "SettingRefused",
     ...VCS_REFUSED_ERRORS
@@ -11956,6 +12149,7 @@ var init_errors4 = __esm(() => {
     StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
     CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
     CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+    StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
     StateLocked: "Another process holds the state lock; retry in a moment.",
     Unauthorized: "Use the operation only through a host that grants the required authority.",
     StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
@@ -16802,16 +16996,30 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
     createdAt: draft.now
   };
   return { intent, intents: [intent] };
-}), IntentUpdate, updateIntent = (project, intentId, input) => gen2(function* () {
+}), IMMUTABLE_INTENT_FIELDS, IntentUpdate, updateIntent = (project, intentId, input) => gen2(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
-  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
   const { goal: _goal, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    requirements: update.requirements ?? current.requirements,
+    requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
   };
@@ -16867,6 +17075,7 @@ var init_intent = __esm(() => {
   init_goal();
   init_ids();
   init_input();
+  init_list_edit();
   init_primitives();
   init_project();
   init_reminder();
@@ -16893,10 +17102,24 @@ var init_intent = __esm(() => {
     ...GoalDraftFields,
     now: Timestamp
   });
+  IMMUTABLE_INTENT_FIELDS = {
+    slug: "it names the Intent's folder and stays as the first objective made it",
+    revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+    state: "an Intent opens and closes only through intent close and intent reopen",
+    closeReason: "the reason is recorded by intent close",
+    createdAt: "the creation time is a record of history",
+    snooze: "the reminder snooze changes only through intent snooze",
+    parked: "parking changes only through intent park and intent resume",
+    goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+    baseline: "the baseline is recorded once per revision by intent baseline"
+  };
   IntentUpdate = Struct({
     objective: optionalKey2(Text),
     requirements: optionalKey2(TextList),
+    editRequirements: optionalKey2(listEdit(Text)),
     ...GoalUpdateFields,
+    editAssumptions: optionalKey2(listEdit(Text)),
+    ...immutableFields(IMMUTABLE_INTENT_FIELDS),
     material: Boolean3
   });
   IntentClosing = Struct({
@@ -17963,6 +18186,14 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
     yield* validateResources(context, root, draft);
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
   })).pipe(map5(({ assignment }) => assignment)));
+}), edit = (context, input) => gen2(function* () {
+  const { id, ...request } = yield* decode3(schemas.edit, input);
+  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
+    const change = yield* editAssignment(snapshot.project, id, request);
+    if (request.operationalResources !== undefined)
+      yield* validateResources(context, root, change.assignment);
+    return change;
+  })).pipe(map5(({ assignment }) => assignment)));
 }), dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.dispatch, input);
   const generated = yield* newId("assignment");
@@ -18211,6 +18442,7 @@ var init_assignment2 = __esm(() => {
   Reference2 = Struct({ id: AssignmentId });
   schemas = {
     create: Draft,
+    edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
     dispatch: Union2([Reference2, Draft]),
     start: Reference2,
     record: Union2([
@@ -23902,7 +24134,7 @@ var init_setup = __esm(() => {
   };
 });
 
-var dependsOn = (a, b) => a.dependencies.includes(b.id), independent = (a, b) => !dependsOn(a, b) && !dependsOn(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined), parallelSet = (ready, kind) => ready.filter(kind).reduce((chosen, next) => chosen.every((other) => independent(other, next)) ? [...chosen, next] : chosen, []), awaited = (project, review) => isReviewer(review.roleTask) ? review.independentFrom.filter((id) => {
+var dependsOn2 = (a, b) => a.dependencies.includes(b.id), independent = (a, b) => !dependsOn2(a, b) && !dependsOn2(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined), parallelSet = (ready, kind) => ready.filter(kind).reduce((chosen, next) => chosen.every((other) => independent(other, next)) ? [...chosen, next] : chosen, []), awaited = (project, review) => isReviewer(review.roleTask) ? review.independentFrom.filter((id) => {
   const state = project.assignments.find((row) => row.id === id)?.state;
   return state === "Ready" || state === "Running";
 }) : [], reviewedWriters = ({
@@ -27377,9 +27609,9 @@ var settingNotes = (changed, scope, setting, value) => ({
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit = yield* call.input(Struct(fields));
+      const edit2 = yield* call.input(Struct(fields));
       return intentView(yield* update2(context, {
-        ...edit,
+        ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       }));
@@ -27409,6 +27641,11 @@ var settingNotes = (changed, scope, setting, value) => ({
     case "assignment create": {
       const made = yield* create3(context, yield* call.input(schemas.create));
       return { id: made.id, state: made.state };
+    }
+    case "assignment edit": {
+      const { id: _id, ...fields } = schemas.edit.fields;
+      const edit2 = yield* call.input(Struct(fields));
+      return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
       const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -27593,7 +27830,7 @@ var init_core2 = __esm(() => {
   init_views();
 });
 
-var DRAFT_SHAPE, DRAFT_NOTES, DISPATCH_NOTES, launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`, dispatchOutput = (words) => ({
+var DRAFT_SHAPE, DRAFT_NOTES, LIST_FIELDS = "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves", EDIT_SHAPE, EDIT_NOTES, DISPATCH_NOTES, launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`, dispatchOutput = (words) => ({
   output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
 }), recordHelp = (words) => ({
   summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
@@ -27628,6 +27865,13 @@ var init_assignment4 = __esm(() => {
     `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
     "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
   ];
+  EDIT_SHAPE = `{objective?, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`;
+  EDIT_NOTES = [
+    "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
+    "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
+    "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
+    "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
+  ];
   DISPATCH_NOTES = [
     "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
     "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
@@ -27644,6 +27888,17 @@ var init_assignment4 = __esm(() => {
       positionals: 0,
       core: true,
       run: coreCommand("assignment create")
+    },
+    {
+      path: ["assignment", "edit"],
+      usage: "assignment edit <id> [--input <json>]",
+      summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
+      input: EDIT_SHAPE,
+      notes: EDIT_NOTES,
+      flags: { input: "string" },
+      positionals: 1,
+      core: true,
+      run: coreCommand("assignment edit")
     },
     {
       path: ["assignment", "dispatch"],
@@ -28169,7 +28424,7 @@ var openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) =
 }, stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map5(Number), filterOrFail2((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
   message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
   hint: `Ask the user how many idle stops to skip. Usage: holyagent-cli ${usage}`
-}))), REMINDER_NOTES, GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]", GOAL_NOTES, INTENT_COMMANDS, ASSIGNMENT_SNOOZE_COMMANDS;
+}))), REMINDER_NOTES, GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]", ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}", GOAL_NOTES, INTENT_COMMANDS, ASSIGNMENT_SNOOZE_COMMANDS;
 var init_intent3 = __esm(() => {
   init_reminder();
   init_dist();
@@ -28221,10 +28476,12 @@ var init_intent3 = __esm(() => {
       path: ["intent", "update"],
       usage: "intent update [id] [--input <json>] [--material]",
       summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-      input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+      input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
       notes: [
         "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-        "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+        "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+        "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+        "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
         ...GOAL_NOTES
       ],
       flags: { input: "string", material: "boolean" },
@@ -28747,7 +29004,7 @@ function getLineInfo(input, offset) {
   for (var line = 1, cur = 0;; ) {
     var nextBreak = nextLineBreak(input, cur, offset);
     if (nextBreak < 0) {
-      return new Position(line, offset - cur);
+      return new Position2(line, offset - cur);
     }
     ++line;
     cur = nextBreak;
@@ -28962,7 +29219,7 @@ var astralIdentifierCodes, astralIdentifierStartCodes, nonASCIIidentifierChars =
   this.postfix = !!conf.postfix;
   this.binop = conf.binop || null;
   this.updateContext = null;
-}, beforeExpr, startsExpr, keywords, types$1, lineBreak, lineBreakG, nonASCIIwhitespace, skipWhiteSpace, ref, hasOwnProperty, toString, hasOwn, isArray2, regexpCache, loneSurrogate2, Position = function Position(line, col) {
+}, beforeExpr, startsExpr, keywords, types$1, lineBreak, lineBreakG, nonASCIIwhitespace, skipWhiteSpace, ref, hasOwnProperty, toString, hasOwn, isArray2, regexpCache, loneSurrogate2, Position2 = function Position(line, col) {
   this.line = line;
   this.column = col;
 }, SourceLocation = function SourceLocation(p, start, end) {
@@ -29199,8 +29456,8 @@ var init_acorn = __esm(() => {
   };
   regexpCache = Object.create(null);
   loneSurrogate2 = /(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF])/;
-  Position.prototype.offset = function offset(n) {
-    return new Position(this.line, this.column + n);
+  Position2.prototype.offset = function offset(n) {
+    return new Position2(this.line, this.column + n);
   };
   defaultOptions = {
     ecmaVersion: null,
@@ -32040,7 +32297,7 @@ var init_acorn = __esm(() => {
   pp$4.raiseRecoverable = pp$4.raise;
   pp$4.curPosition = function() {
     if (this.options.locations) {
-      return new Position(this.curLine, this.pos - this.lineStart);
+      return new Position2(this.curLine, this.pos - this.lineStart);
     }
   };
   pp$3 = Parser.prototype;
@@ -33971,7 +34228,7 @@ var init_acorn = __esm(() => {
     Parser,
     version: version2,
     defaultOptions,
-    Position,
+    Position: Position2,
     SourceLocation,
     getLineInfo,
     Node,
@@ -47655,9 +47912,172 @@ var init_setup3 = __esm(() => {
   ];
 });
 
+import { stat as stat10 } from "fs/promises";
+import { dirname as dirname19 } from "path";
+var StateSyncRefused, REMOTE = "origin", PULL_TIMEOUT_MS = 30000, PUSH_TIMEOUT_MS = 60000, said = (ran) => `${ran.stderr}
+${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
+`).slice(-6).join(`
+`), refuse = (reason) => new StateSyncRefused({ reason }), gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(new StateIo({
+  path: worktree,
+  cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
+})))), overNetwork = (worktree, env, args, timeout) => git2(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap2((configured) => git2(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption2(timeout))), flatMap2((done) => done._tag === "Some" ? succeed6(done.value) : fail5(new StateIo({
+  path: worktree,
+  cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
+})))), stateWorktree = (tree, env, branch) => gen2(function* () {
+  const worktree = dirname19(tree.directory);
+  const present = yield* io(worktree, () => stat10(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+  if (!present)
+    return;
+  const head = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined;
+}), divergence = (worktree, env, tracking) => gitOut(worktree, env, ["rev-list", "--left-right", "--count", `HEAD...${tracking}`]).pipe(map5((counts) => {
+  const [ahead = "0", behind = "0"] = counts.split(/\s+/);
+  return { ahead: Number(ahead), behind: Number(behind) };
+})), nothingToCarry = (mode, note) => ({
+  mode,
+  pulled: 0,
+  pushed: 0,
+  note
+}), summary = (pulled, pushed, how) => {
+  const commits = (count) => `${count} commit${count === 1 ? "" : "s"}`;
+  const taken = pulled > 0 ? `pulled ${commits(pulled)}${how === undefined ? "" : ` (${how})`}` : "";
+  const sent = pushed > 0 ? `pushed ${commits(pushed)}` : "";
+  return taken === "" && sent === "" ? "already in sync with the remote" : [taken, sent].filter((part) => part !== "").join(", ");
+}, syncState = (cwd, env) => gen2(function* () {
+  const found = yield* resolveState(cwd, env, "ifPresent");
+  const resolved = found.resolved;
+  if (resolved === undefined)
+    return nothingToCarry("local", "nothing to carry: outside a git repository the state stays in its folder");
+  if (resolved.mode !== "branch")
+    return nothingToCarry(resolved.mode, resolved.mode === "work" ? "nothing to carry: in work mode the state is committed with the work, so push the work branch" : "nothing to carry: in local mode the state is kept out of git and stays on this machine");
+  const branch = resolved.branch;
+  const tracking = `refs/remotes/${REMOTE}/${branch}`;
+  let tree = found;
+  let worktree = yield* stateWorktree(tree, env, branch);
+  let checkedOut = false;
+  if (worktree === undefined && (yield* fetchRemoteBranch(found.root, env, branch, PULL_TIMEOUT_MS))) {
+    tree = yield* resolveState(cwd, env, "create");
+    worktree = yield* stateWorktree(tree, env, branch);
+    checkedOut = worktree !== undefined;
+  }
+  if (worktree === undefined)
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled: 0,
+      pushed: 0,
+      note: `nothing to carry: the state branch ${branch} does not exist here or on ${REMOTE} yet; the first Intent creates it`
+    };
+  const where = worktree;
+  return yield* withStateLock(tree.directory, gen2(function* () {
+    const origin = yield* git2(where, env, ["config", "--get", `remote.${REMOTE}.url`]);
+    if (origin.code !== 0 || origin.stdout.trim() === "")
+      return yield* refuse(`this clone has no remote named ${REMOTE}, so there is nowhere to carry ${branch}`);
+    yield* commitState(tree.directory, env, "chore(state): record pending changes before sync", [], resolved);
+    const dirty = yield* gitOut(where, env, ["status", "--porcelain", "--untracked-files=no"]);
+    if (dirty !== "")
+      return yield* refuse(`${where} has uncommitted changes outside the state records:
+${dirty}
+Commit or discard them there, then run state sync again`);
+    const fetched = yield* overNetwork(where, env, ["fetch", "-q", "--no-tags", REMOTE, `+refs/heads/${branch}:${tracking}`], PULL_TIMEOUT_MS);
+    const remoteHas = fetched.code === 0;
+    if (!remoteHas) {
+      if (!/couldn't find remote ref/i.test(fetched.stderr))
+        return yield* new StateIo({
+          path: where,
+          cause: `git fetch ${REMOTE} exited ${fetched.code}: ${said(fetched)}`
+        });
+      yield* git2(where, env, ["update-ref", "-d", tracking]);
+    }
+    let pulled = 0;
+    let how;
+    if (checkedOut) {
+      pulled = Number(yield* gitOut(where, env, ["rev-list", "--count", "HEAD"]));
+      how = "checkout";
+    } else if (remoteHas) {
+      const { ahead, behind } = yield* divergence(where, env, tracking);
+      if (behind > 0 && ahead === 0) {
+        yield* gitOut(where, env, [...BOOKKEEPING, "merge", "--ff-only", "-q", tracking]);
+        pulled = behind;
+        how = "fast-forward";
+      } else if (behind > 0) {
+        const identity = yield* committing(where, env);
+        const merged = yield* git2(where, identity, [
+          ...BOOKKEEPING,
+          "merge",
+          "--no-edit",
+          "-q",
+          "-m",
+          `chore(state): merge ${REMOTE}/${branch}`,
+          tracking
+        ]);
+        if (merged.code !== 0) {
+          const conflicted = (yield* gitOut(where, env, [
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ])).split(`
+`).filter((file) => file !== "");
+          yield* git2(where, env, ["merge", "--abort"]);
+          if (/unrelated histories/i.test(merged.stderr))
+            return yield* refuse(`${branch} here and on ${REMOTE} share no history, so they are not merged. Nothing was changed; compare them by hand in ${where}`);
+          if (conflicted.length > 0)
+            return yield* refuse(`${branch} here and on ${REMOTE} diverged and the merge conflicts in ${conflicted.join(", ")}. The merge was aborted and nothing was pushed or forced; merge ${REMOTE}/${branch} by hand in ${where}, then run state sync again`);
+          return yield* new StateIo({
+            path: where,
+            cause: `git merge ${tracking} exited ${merged.code}: ${said(merged)}`
+          });
+        }
+        pulled = behind;
+        how = "merge";
+      }
+    }
+    const pushed = Number(yield* gitOut(where, env, remoteHas ? ["rev-list", "--count", `${tracking}..HEAD`] : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`]));
+    if (pushed > 0) {
+      const pushedRef = yield* overNetwork(where, env, ["push", "-q", REMOTE, `refs/heads/${branch}:refs/heads/${branch}`], PUSH_TIMEOUT_MS);
+      if (pushedRef.code !== 0) {
+        if (/rejected|failed to push some refs|protected branch|denied|declined/i.test(pushedRef.stderr))
+          return yield* refuse(`${REMOTE} rejected the push of ${branch}: ${said(pushedRef)}
+Nothing was forced and the remote is unchanged; fix what it names or run state sync again if it moved`);
+        return yield* new StateIo({
+          path: where,
+          cause: `git push ${REMOTE} exited ${pushedRef.code}: ${said(pushedRef)}`
+        });
+      }
+    }
+    const head = yield* gitOut(where, env, ["rev-parse", "--short", "HEAD"]);
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled,
+      pushed,
+      ...how === undefined ? {} : { how },
+      head,
+      note: summary(pulled, pushed, how)
+    };
+  }));
+});
+var init_sync = __esm(() => {
+  init_dist();
+  init_errors5();
+  init_files();
+  init_lock();
+  init_tree();
+  StateSyncRefused = class StateSyncRefused extends TaggedError2("StateSyncRefused") {
+    get message() {
+      return `The state branch was not synced: ${this.reason}`;
+    }
+  };
+});
+
 var STATE_COMMANDS;
 var init_state = __esm(() => {
+  init_sync();
+  init_dist();
   init_core2();
+  init_views();
   STATE_COMMANDS = [
     {
       path: ["state", "mode"],
@@ -47666,7 +48086,7 @@ var init_state = __esm(() => {
       notes: [
         "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
         "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
-        "branch: every transition is committed on the state branch in one shared worktree, and the root pushes that branch; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
+        "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
         "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
       ],
       flags: { clone: "boolean" },
@@ -47690,6 +48110,21 @@ var init_state = __esm(() => {
       optional: true,
       core: true,
       run: coreCommand("state branch")
+    },
+    {
+      path: ["state", "sync"],
+      usage: "state sync",
+      summary: "Carry the state branch to and from its remote: fetch it, bring the remote's commits in (fast-forward, else merge), then push what the remote lacks, and report what moved",
+      notes: [
+        "branch mode only: work mode commits the state with the work (push the work branch) and local mode keeps it out of git, so there the output says nothing is carried and the exit code is 0",
+        "never forces: a rejected push, histories that cannot be merged, a missing origin or uncommitted changes outside the state records are refused with exit code 3 and a line that names the cause; a merge that conflicts is aborted, so the branch stays as it was",
+        "a clone that has no state branch yet gets it from origin when origin has one; with neither, nothing is carried",
+        "output: mode, branch, remote, pulled and pushed (commit counts), how (fast-forward, merge or checkout), head and a note saying what moved"
+      ],
+      flags: {},
+      stateless: true,
+      positionals: 0,
+      run: (call) => syncState(call.cwd, call.env).pipe(map5((result) => present4({ ...result })))
     }
   ];
 });
@@ -47799,8 +48234,8 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname19, join as join53 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join53(dirname19(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync2(file, "utf8")).pipe(map5((text) => {
+import { dirname as dirname20, join as join53 } from "path";
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join53(dirname20(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync2(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
@@ -47820,7 +48255,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   })));
   return try_2({
     try: () => {
-      mkdirSync2(dirname19(file), { recursive: true });
+      mkdirSync2(dirname20(file), { recursive: true });
       writeFileSync2(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
@@ -48052,7 +48487,7 @@ import {
   statSync as statSync3,
   writeFileSync as writeFileSync4
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname20, isAbsolute as isAbsolute16, join as join55, resolve as resolve17 } from "path";
+import { delimiter as delimiter3, dirname as dirname21, isAbsolute as isAbsolute16, join as join55, resolve as resolve17 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute16(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -48222,7 +48657,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
     if (existsSync6(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync4(file, "utf8") === body)
       return;
-    mkdirSync4(dirname20(file), { recursive: true });
+    mkdirSync4(dirname21(file), { recursive: true });
     writeFileSync4(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
@@ -48359,7 +48794,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
     const file = join55(folder, path);
-    mkdirSync4(dirname20(file), { recursive: true });
+    mkdirSync4(dirname21(file), { recursive: true });
     const text = existsSync6(file) ? readFileSync4(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
@@ -49492,7 +49927,7 @@ __export(exports_report2, {
   renderUsageText: () => renderUsageText,
   usageReport: () => usageReport
 });
-var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (tokens, turns) => turns === 0 ? NO_TOKENS : {
+var summary2 = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (tokens, turns) => turns === 0 ? NO_TOKENS : {
   uncachedInput: Math.round(tokens.uncachedInput / turns),
   cacheRead: Math.round(tokens.cacheRead / turns),
   cacheWrite: Math.round(tokens.cacheWrite / turns),
@@ -49523,12 +49958,12 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
     provider,
     model,
     turns,
-    ...summary(tokens),
+    ...summary2(tokens),
     perTurn: mean(turnTokens, turns)
   })).toSorted((a, b) => b.total - a.total || a.provider.localeCompare(b.provider) || a.model.localeCompare(b.model));
   const providers = [...Map.groupBy(models, ({ provider }) => provider)].map(([provider, rows]) => {
     const tokens = rows.reduce((sum, row) => addTokens(sum, row.tokens), NO_TOKENS);
-    return { provider, turns: rows.reduce((sum, row) => sum + row.turns, 0), ...summary(tokens) };
+    return { provider, turns: rows.reduce((sum, row) => sum + row.turns, 0), ...summary2(tokens) };
   }).toSorted((a, b) => b.total - a.total || a.provider.localeCompare(b.provider));
   const turnEvents = events.filter(({ turn }) => turn).toSorted((a, b) => time(a.at) - time(b.at));
   let running = NO_TOKENS;
@@ -49551,7 +49986,7 @@ var summary = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (toke
     skippedLines: sessions.reduce((sum, session) => sum + session.skipped, 0),
     unreadableFiles,
     turns: turnEvents.length,
-    ...summary(all),
+    ...summary2(all),
     perTurn: mean(turnTokens, turnEvents.length),
     models,
     providers,
@@ -51788,7 +52223,7 @@ var init_meter = __esm(() => {
   PI_FAMILIES = Object.keys(PI_REMINDERS);
 });
 
-import { dirname as dirname21, join as join58 } from "path";
+import { dirname as dirname22, join as join58 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var usageModules = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load5(), exports_load2))),
@@ -51800,12 +52235,12 @@ var usageModules = () => all2([
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise2(() => Bun.file(manifest).exists());
-  return present ? dirname21(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname22(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
 }), claudeRootOf = (call) => gen2(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname21(dirname21(Bun.main));
+  const root = dirname22(dirname22(Bun.main));
   const present = yield* promise2(() => Bun.file(join58(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 }), USAGE_COMMANDS;
@@ -51951,6 +52386,10 @@ var init_entry_core = __esm(() => {
     });
 });
 
+var init_intent4 = __esm(() => {
+  init_intent();
+});
+
 var init_primitives2 = __esm(() => {
   init_primitives();
 });
@@ -51990,7 +52429,40 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
     ...removals === undefined ? {} : { removeCriteria: removals },
     ...assumptions === undefined ? {} : { assumptions }
   };
-}), optionalIntentId = (args, usage) => gen2(function* () {
+}), POSITION, REPLACEMENT, itemFlags = (name, withAdd = true) => ({
+  ...withAdd ? { [`add-${name}`]: many } : {},
+  [`remove-${name}`]: many,
+  [`remove-${name}-at`]: many,
+  [`replace-${name}`]: many
+}), itemEdit = (args, usage, name, options = {}) => gen2(function* () {
+  const read = options.item ?? ((raw) => succeed6(raw));
+  const given = (flag) => (args.values[flag] ?? []).flatMap((raw) => options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw]);
+  const added = yield* forEach2(given(`add-${name}`), read);
+  const byPosition = args.values[`remove-${name}-at`] ?? [];
+  if (byPosition.some((position) => !POSITION.test(position)))
+    return yield* invalid4(usage, `--remove-${name}-at expects a position counted from 1, such as 2`);
+  const replaced = [];
+  for (const raw of args.values[`replace-${name}`] ?? []) {
+    const parts = REPLACEMENT.exec(raw);
+    if (parts === null)
+      return yield* invalid4(usage, `--replace-${name} expects <position>=<new item>, such as 2=new text`);
+    replaced.push({ at: Number(parts[1]), with: yield* read(parts[2] ?? "") });
+  }
+  const removed = [...given(`remove-${name}`), ...byPosition.map(Number)];
+  return added.length + removed.length + replaced.length === 0 ? undefined : {
+    ...added.length === 0 ? {} : { add: added },
+    ...removed.length === 0 ? {} : { remove: removed },
+    ...replaced.length === 0 ? {} : { replace: replaced }
+  };
+}), flagOf = (field) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), ID_REASON = "the id names the record to edit and never changes; give it as the first argument to choose which", fixedFlags = (reasons) => ({
+  ...Object.fromEntries(Object.keys(reasons).map((field) => [flagOf(field), one])),
+  id: one
+}), refuseFixed = (args, usage, reasons) => {
+  const reason = (flag) => flag === "id" ? ID_REASON : reasons[flag];
+  const fields = ["id", ...Object.keys(reasons)];
+  const tried = fields.find((field) => args.values[flagOf(field)] !== undefined);
+  return tried === undefined ? void_3 : fail5(invalid4(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
+}, optionalIntentId = (args, usage) => gen2(function* () {
   const [id, ...extra] = args.positionals;
   if (extra.length > 0)
     return yield* invalid4(usage, "Unexpected positional arguments. Give at most one Intent id.");
@@ -52018,11 +52490,16 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
       material: toggle,
       "clear-requirements": toggle,
       "edit-criterion": many,
-      "remove-criterion": many
+      "remove-criterion": many,
+      ...itemFlags("requirement"),
+      ...itemFlags("assumption", false),
+      ...fixedFlags(IMMUTABLE_INTENT_FIELDS)
     }
   }, usage);
   if (create)
     yield* withoutPositionals(args, usage);
+  else
+    yield* refuseFixed(args, usage, IMMUTABLE_INTENT_FIELDS);
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value2(args, "objective");
   const requested = args.values["requirement"];
@@ -52033,12 +52510,18 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
   if (clear && requested !== undefined)
     return yield* invalid4(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
+  const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption");
+  if (requirementEdit !== undefined && requirements !== undefined)
+    return yield* invalid4(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && requirements === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material");
+  if (objective === undefined && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid4(usage, "Supply --objective, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...requirements === undefined ? {} : { requirements },
+    ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
+    ...assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit },
     ...goal
   };
   if (create)
@@ -52103,6 +52586,48 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
     ...args.switches.has("screen") ? { screen: true } : {}
   };
   return { argv: [], input: yield* decode5(schemas.create, draft, usage) };
+}), EDIT_LISTS, decodeCriterionFlag = (raw) => {
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
+  return parts === null ? fail5(invalid4("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] });
+}, assignmentEditInput = (argv, usage) => gen2(function* () {
+  const args = yield* readAgentFlags(argv, {
+    objective: one,
+    "follow-up-of": one,
+    "clear-follow-up-of": toggle,
+    screen: toggle,
+    "no-screen": toggle,
+    ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
+    ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS)
+  }, usage);
+  yield* refuseFixed(args, usage, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const [rawId, ...extra] = args.positionals;
+  if (rawId === undefined || extra.length > 0)
+    return yield* invalid4(usage, "Supply exactly one Assignment id");
+  const id = yield* decode5(AssignmentId, rawId, usage);
+  const followUp = value2(args, "follow-up-of");
+  if (followUp !== undefined && args.switches.has("clear-follow-up-of"))
+    return yield* invalid4(usage, "Use either --follow-up-of or --clear-follow-up-of");
+  if (args.switches.has("screen") && args.switches.has("no-screen"))
+    return yield* invalid4(usage, "Use either --screen or --no-screen");
+  const objective = value2(args, "objective");
+  const lists = {};
+  for (const { flag, field, options } of EDIT_LISTS) {
+    const edit = yield* itemEdit(args, usage, flag, options);
+    if (edit !== undefined)
+      lists[field] = edit;
+  }
+  const fields = {
+    ...objective === undefined ? {} : { objective },
+    ...lists,
+    ...followUp === undefined ? {} : { followUpOf: followUp },
+    ...args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {},
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...args.switches.has("no-screen") ? { screen: false } : {}
+  };
+  if (Object.keys(fields).length === 0)
+    return yield* invalid4(usage, "Supply at least one field to change: --objective, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
+  yield* decode5(schemas.edit, { ...fields, id }, usage);
+  return { argv: [id], input: fields };
 }), reportInput = (command, argv, usage) => gen2(function* () {
   const close = command === "assignment close";
   const args = yield* readAgentFlags(argv, close ? { outcome: one, accept: one, "report-file": one, "report-json": toggle } : { rationale: one, "report-file": one, "carry-forward": toggle }, usage);
@@ -52156,6 +52681,8 @@ var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|a
     return baselineInput(argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
+  if (command === "assignment edit")
+    return assignmentEditInput(argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
@@ -52165,6 +52692,7 @@ var init_agent_input = __esm(() => {
   init_dist();
   init_assignment3();
   init_ids2();
+  init_intent4();
   init_primitives2();
   init_args();
   init_errors4();
@@ -52185,11 +52713,22 @@ var init_agent_input = __esm(() => {
       notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES2]
     },
     "intent update": {
-      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
       notes: [
-        "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-        "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
+        "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
+        "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
+        "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+        "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
         ...GOAL_NOTES2
+      ]
+    },
+    "assignment edit": {
+      usage: "assignment edit <id> [--objective <text>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+      notes: [
+        "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
+        "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
+        "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+        "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at."
       ]
     },
     "intent baseline": {
@@ -52225,6 +52764,8 @@ var init_agent_input = __esm(() => {
   ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
   CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
   goalFlags = { criterion: many, addition: many, assumption: many };
+  POSITION = /^[1-9]\d*$/;
+  REPLACEMENT = /^([1-9]\d*)=([\s\S]*)$/;
   draftFlags = {
     "role-task": one,
     objective: one,
@@ -52242,6 +52783,21 @@ var init_agent_input = __esm(() => {
     "intent-id": one,
     "intent-revision": one
   };
+  EDIT_LISTS = [
+    { flag: "scope", field: "scope" },
+    { flag: "constraint", field: "constraints" },
+    { flag: "criterion", field: "criteria", options: { item: (raw) => decodeCriterionFlag(raw) } },
+    { flag: "evidence", field: "evidence" },
+    { flag: "ownership-path", field: "ownershipPaths" },
+    {
+      flag: "operational-path",
+      field: "operationalResources",
+      options: { item: (target) => succeed6({ kind: "local-path", target }) }
+    },
+    { flag: "dependency", field: "dependencies" },
+    { flag: "independent-from", field: "independentFrom" },
+    { flag: "serves", field: "serves", options: { commas: true } }
+  ];
 });
 
 var PackageIdentity, cliVersion = (manifest) => manifest === undefined ? succeed6(version) : tryPromise2(() => Bun.file(manifest).json()).pipe(flatMap2(decodeUnknownEffect2(PackageIdentity)), map5(({ version: version2 }) => Bun.semver.satisfies(version2, version2) ? version2 : version), orElseSucceed2(() => version));
@@ -52255,8 +52811,8 @@ var exports_cloud = {};
 __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
-import { lstat as lstat16, realpath as realpath10, stat as stat10, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename12, dirname as dirname22, extname, isAbsolute as isAbsolute17, join as join59, relative as relative8, resolve as resolve18, sep as sep10 } from "path";
+import { lstat as lstat16, realpath as realpath10, stat as stat11, writeFile as writeFile10 } from "fs/promises";
+import { basename as basename12, dirname as dirname23, extname, isAbsolute as isAbsolute17, join as join59, relative as relative8, resolve as resolve18, sep as sep10 } from "path";
 var failed5 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -52329,7 +52885,7 @@ var init_cloud = __esm(() => {
         return join59(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed5(failure);
-      const parent = dirname22(ancestor);
+      const parent = dirname23(ancestor);
       if (parent === ancestor)
         return yield* failed5(failure);
       missing.unshift(basename12(ancestor));
@@ -52343,11 +52899,11 @@ var init_cloud = __esm(() => {
     if (!isOrdinaryZip(requested))
       return yield* failed5("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath10(dirname22(requested)),
+      try: () => realpath10(dirname23(requested)),
       catch: () => failed5("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
-      try: () => stat10(directory),
+      try: () => stat11(directory),
       catch: () => failed5("The output directory could not be inspected.")
     });
     if (!metadata.isDirectory())
@@ -52557,7 +53113,7 @@ var init_context8 = __esm(() => {
 });
 
 import { constants as constants11, fstatSync } from "fs";
-import { open as open9, stat as stat11 } from "fs/promises";
+import { open as open9, stat as stat12 } from "fs/promises";
 import { resolve as resolve19 } from "path";
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
 ${plainText(output.label)}:
@@ -52655,7 +53211,7 @@ ${plainText(output.text)}
   return;
 } }).pipe(map5((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed2(() => false)), readAgentReport = (path) => gen2(function* () {
   const fail = () => agentReportError(path);
-  const file = yield* tryPromise2({ try: () => stat11(path), catch: fail });
+  const file = yield* tryPromise2({ try: () => stat12(path), catch: fail });
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
@@ -52727,7 +53283,7 @@ ${plainText(output.text)}
     });
   const cwd = resolve19(host.cwd, directory);
   const location = yield* tryPromise2({
-    try: () => stat11(cwd),
+    try: () => stat12(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
   });
   if (!location.isDirectory())
@@ -52817,7 +53373,7 @@ ${plainText(output.text)}
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve19(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
     const path = resolve19(host.cwd, args.positionals[0] ?? "");
-    const source = yield* tryPromise2(() => stat11(path)).pipe(orElseSucceed2(() => {
+    const source = yield* tryPromise2(() => stat12(path)).pipe(orElseSucceed2(() => {
       return;
     }));
     if (source !== undefined && (yield* aliasesStdin(source)))

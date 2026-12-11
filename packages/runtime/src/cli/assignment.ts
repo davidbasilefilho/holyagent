@@ -21,6 +21,18 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets",
 ]
 
+const LIST_FIELDS =
+  "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves"
+
+const EDIT_SHAPE = `{objective?, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`
+
+const EDIT_NOTES: ReadonlyArray<string> = [
+  "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
+  "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
+  "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment",
+]
+
 const DISPATCH_NOTES: ReadonlyArray<string> = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
@@ -104,6 +116,18 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     positionals: 0,
     core: true,
     run: coreCommand("assignment create"),
+  },
+  {
+    path: ["assignment", "edit"],
+    usage: "assignment edit <id> [--input <json>]",
+    summary:
+      "Edit a Ready Assignment field by field, single list items included, without resending the record",
+    input: EDIT_SHAPE,
+    notes: EDIT_NOTES,
+    flags: { input: "string" },
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment edit"),
   },
   {
     path: ["assignment", "dispatch"],

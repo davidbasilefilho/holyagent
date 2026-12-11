@@ -145,6 +145,11 @@ export const coreCommand = (name: string) => (call: Call) =>
         const made = yield* assignment.create(context, yield* call.input(assignment.schemas.create))
         return { id: made.id, state: made.state }
       }
+      case "assignment edit": {
+        const { id: _id, ...fields } = assignment.schemas.edit.fields
+        const edit = yield* call.input(Schema.Struct(fields))
+        return assignmentView(yield* assignment.edit(context, { ...edit, id }))
+      }
       case "assignment dispatch": {
         const input = yield* call
           .inputBy(
