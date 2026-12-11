@@ -105,8 +105,9 @@ const day = (at: string) => at.slice(0, 10)
  * neither delay nor fail the run: the new process is detached, reads and writes nothing of this
  * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}, also when
  * several runs begin at once: the marker is claimed atomically (created exclusively, after a stale
- * one is renamed away, which only one run can do) before the process starts, and given up again
- * when the process cannot be started, so the next run tries.
+ * one is renamed away, which only one run can do; a marker that turns out fresh once renamed was
+ * another run's claim and goes back) before the process starts, and given up again when the process
+ * cannot be started, so the next run tries.
  */
 const syncSoon = (folder: string, context: RunContext, script: string) =>
   Effect.try(() => {
@@ -115,7 +116,12 @@ const syncSoon = (folder: string, context: RunContext, script: string) =>
       if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS) return false
       const stale = `${marker}.${process.pid}`
       renameSync(marker, stale)
-      rmSync(stale, { force: true })
+      // A run that stalled between the check above and the rename can have renamed away the fresh
+      // marker another run made meanwhile: that marker goes back, and this run starts nothing.
+      const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS
+      if (fresh && !existsSync(marker)) renameSync(stale, marker)
+      else rmSync(stale, { force: true })
+      if (fresh) return false
     }
     writeFileSync(marker, "", { flag: "wx" })
     return true

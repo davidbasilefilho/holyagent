@@ -6,7 +6,7 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./4gvrer6z.js";
+} from "./wg6pm0c0.js";
 import {
   telemetryFlags2
 } from "./0hy1b1bg.js";
@@ -108,7 +108,13 @@ var syncSoon = (folder, context, script) => try_(() => {
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync(marker, stale);
-    rmSync(stale, { force: true });
+    const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS;
+    if (fresh && !existsSync(marker))
+      renameSync(stale, marker);
+    else
+      rmSync(stale, { force: true });
+    if (fresh)
+      return false;
   }
   writeFileSync(marker, "", { flag: "wx" });
   return true;

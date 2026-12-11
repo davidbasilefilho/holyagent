@@ -138,6 +138,22 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(existsSync(join(pi, "events", OLD))).toBe(false)
   })
 
+  test("joins a day whose file name is nearly as long as a file system allows", async () => {
+    const { pi } = folders()
+    await writeId(sharedFile(), NEW)
+    await writeId(join(pi, MACHINE_FILE), OLD)
+    // The claim that keeps a join safe is named for itself, not for the day, so it fits where the
+    // day's own name does.
+    const long = `${"d".repeat(234)}.jsonl`
+    await writeRuns(pi, OLD, "from the old id\n", long)
+    await writeRuns(pi, NEW, "from the shared id\n", long)
+    await ensure(pi)
+    expect(await runs(pi, NEW, long)).toBe("from the shared id\nfrom the old id\n")
+    expect(existsSync(join(pi, "events", OLD))).toBe(false)
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(NEW)
+    expect((await readdir(pi)).filter((name) => name.startsWith(".joining"))).toEqual([])
+  })
+
   test("leaves a file under its old id when the join would pass the size limit, and moves the rest", async () => {
     const { pi } = folders()
     await writeId(sharedFile(), NEW)
@@ -327,6 +343,20 @@ describe("the id Pi and Codex make the shared id from", () => {
     expect(
       await Effect.runPromise(claudeMachineId(piEnv({ CLAUDE_CONFIG_DIR: join(root, "cfg") }))),
     ).toBe(NEW)
+  })
+
+  test("is the id of the Claude Code folder that holds the history when two folders hold different ids", async () => {
+    // The default folder (a checkout run without the plugin) comes first in the search but has
+    // only an id; the installed plugin's folder has the repository and the run files.
+    const plugins = join(root, ".claude", "plugins", "data")
+    await writeId(join(plugins, "holyagent", "telemetry", MACHINE_FILE), NEW)
+    const installed = join(plugins, "holyagent-holyagent-market", "telemetry")
+    await writeId(join(installed, MACHINE_FILE), OLD)
+    await writeRuns(installed, OLD, "claude run\n")
+    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(OLD)
+    // With no history in either, the first folder found stands, as before.
+    await rm(join(installed, "events"), { recursive: true })
+    expect(await Effect.runPromise(claudeMachineId(piEnv()))).toBe(NEW)
   })
 
   test("is nothing for Claude Code itself, and when no Claude Code folder holds an id", async () => {

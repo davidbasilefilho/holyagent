@@ -63,8 +63,8 @@ const decodeFile = Schema.decodeUnknownOption(Schema.fromJsonString(MachineFile)
 
 /**
  * The file that holds the id every harness on this machine records under: `telemetry/machine.json`
- * in the user-level HolyAgent folder, beside the user config (`HOLYAGENT_HOME`, else
- * `~/.holyagent`). Undefined when the environment names no home, so a caller without one (a test, a
+ * in the `.holyagent` folder of the user's home (`HOLYAGENT_HOME`, else the home directory), beside
+ * the user config. Undefined when the environment names no home, so a caller without one (a test, a
  * bare process) keeps the id of the telemetry folder alone, as before.
  */
 export const sharedMachineFile = (env: Env): string | undefined =>
@@ -191,7 +191,8 @@ const moveRun = (
   if (!name.endsWith(".jsonl")) return Effect.void
   if (!existsSync(into)) return Effect.try(() => renameSync(file, into))
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES) return Effect.void
-  const claim = join(folder, `.joining-${process.pid}-${newId()}-${name}`)
+  // A short name of its own: one built from `name` can pass a file system's limit for a long one.
+  const claim = join(folder, `.joining-${process.pid}-${newId()}`)
   return Effect.try(() => renameSync(file, claim)).pipe(
     Effect.andThen(
       Effect.try(() => {
@@ -256,9 +257,9 @@ export const ensureMachineId = (
  * the remote and a `machines/<id>` branch, which a different id would break. Only another harness
  * looks: it reads the folder Claude Code would use (`CLAUDE_PLUGIN_DATA`, else its default) and the
  * plugin data folders of Claude Code's config folder that are named for HolyAgent, as the host
- * names them `<plugin>-<marketplace>`. Undefined for Claude Code itself, and when none is found,
- * then the caller's own id is used and a branch collision is settled by the sync (see
- * `proposeBranch`).
+ * names them `<plugin>-<marketplace>`; of the ids found, the one in a folder that holds a
+ * repository or run files wins. Undefined for Claude Code itself, and when none is found, then the
+ * caller's own id is used and a branch collision is settled by the sync (see `proposeBranch`).
  */
 export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
   harnessOf(env) === "claude"
@@ -280,11 +281,19 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
           ),
         )
         const folders = [telemetryFolder("claude", env, ""), ...(yield* named)]
+        const found: Array<{ readonly id: string; readonly used: boolean }> = []
         for (const candidate of folders) {
           const id = yield* readIdFile(join(candidate, MACHINE_FILE))
-          if (id !== undefined) return id
+          if (id !== undefined)
+            found.push({
+              id,
+              used:
+                existsSync(join(candidate, ".git")) || existsSync(join(candidate, EVENTS_FOLDER)),
+            })
         }
-        return undefined
+        // The default folder of a checkout and an installed plugin's folder can hold different ids:
+        // the one that has a repository or run files is the harness's history.
+        return (found.find(({ used }) => used) ?? found[0])?.id
       })
 
 /**

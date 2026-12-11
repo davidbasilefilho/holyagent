@@ -35310,7 +35310,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     return try_2(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
-  const claim = join52(folder, `.joining-${process.pid}-${newId2()}-${name}`);
+  const claim = join52(folder, `.joining-${process.pid}-${newId2()}`);
   return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
     const text = readFileSync2(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -35341,12 +35341,16 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   const plugins = join52(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join52(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
   const named = try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join52(plugins, name, "telemetry"))));
   const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  const found = [];
   for (const candidate of folders) {
     const id = yield* readIdFile(join52(candidate, MACHINE_FILE));
     if (id !== undefined)
-      return id;
+      found.push({
+        id,
+        used: existsSync4(join52(candidate, ".git")) || existsSync4(join52(candidate, EVENTS_FOLDER))
+      });
   }
-  return;
+  return (found.find(({ used }) => used) ?? found[0])?.id;
 }), MACHINE_META_FILE = "meta.json";
 var init_machine = __esm(() => {
   init_environment();
@@ -35437,7 +35441,13 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    rmSync3(stale, { force: true });
+    const fresh = Date.now() - statSync2(stale).mtimeMs < SYNC_INTERVAL_MS;
+    if (fresh && !existsSync5(marker))
+      renameSync2(stale, marker);
+    else
+      rmSync3(stale, { force: true });
+    if (fresh)
+      return false;
   }
   writeFileSync3(marker, "", { flag: "wx" });
   return true;
@@ -35510,7 +35520,7 @@ import {
   writeFileSync as writeFileSync4
 } from "fs";
 import { delimiter as delimiter3, dirname as dirname20, isAbsolute as isAbsolute16, join as join54, resolve as resolve17 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", TRACKING, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute16(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute16(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
     if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
@@ -35700,16 +35710,17 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       });
   }
   return configured[0] ?? "";
-}), RUN_PATH, META_PATH, unionOfLines = (ours, theirs) => {
+}), RUN_PATH, META_PATH, unionOfLines = (...texts) => {
   const lines = [
-    ...new Set([...ours.split(`
-`), ...theirs.split(`
-`)].filter((line) => line.trim() !== ""))
+    ...new Set(texts.flatMap((text) => text.split(`
+`)).filter((line) => line.trim() !== ""))
   ].toSorted();
   return lines.length === 0 ? "" : `${lines.join(`
 `)}
 `;
-}, settleConflicts = (folder, env, machine) => gen2(function* () {
+}, CONFLICT_MARKER, withoutMarkers = (text) => text.split(`
+`).filter((line) => !CONFLICT_MARKER.test(line)).join(`
+`), settleConflicts = (folder, env, machine) => gen2(function* () {
   const listed = yield* gitOk("merge", folder, env, [
     "diff",
     "--name-only",
@@ -35736,9 +35747,14 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       step: "merge",
       detail: tooLarge(path, Number(size.stdout))
     })) : git5(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(map5((shownFile) => shownFile.stdout))));
-    const merged = unionOfLines(yield* stage(2), yield* stage(3));
+    const ours = yield* stage(2);
+    const theirs = yield* stage(3);
     yield* try_2({
-      try: () => writeFileSync4(join54(folder, path), merged),
+      try: () => {
+        const file = join54(folder, path);
+        const appended = existsSync6(file) ? withoutMarkers(readFileSync4(file, "utf8")) : "";
+        writeFileSync4(file, unionOfLines(ours, theirs, appended));
+      },
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
     });
     yield* gitOk("merge", folder, env, ["add", "--", path]);
@@ -35756,14 +35772,15 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       `telemetry: runs up to ${new Date().toISOString()}`
     ]);
   return changed;
-}), WOULD_OVERWRITE, MERGE_ATTEMPTS = 3, integrate = (folder, env, machine) => gen2(function* () {
+}), WOULD_OVERWRITE, MERGE_ATTEMPTS = 3, integrate = (folder, env, machine, branch = BRANCH) => gen2(function* () {
+  const tracking = trackingOf(branch);
   const fetched = yield* remoteGit(folder, env, [
     "fetch",
     "-q",
     "--no-tags",
     "--no-recurse-submodules",
     "origin",
-    `+refs/heads/${BRANCH}:${TRACKING}`
+    `+refs/heads/${branch}:${tracking}`
   ]);
   if (fetched.code !== 0) {
     if (/couldn't find remote ref/i.test(fetched.stderr))
@@ -35775,7 +35792,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     "-r",
     "-l",
     "-z",
-    TRACKING,
+    tracking,
     "--",
     EVENTS_FOLDER
   ]);
@@ -35783,7 +35800,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   if (tooBig !== undefined)
     return yield* new TelemetryFailed({
       step: "merge",
-      detail: `the remote's ${BRANCH} was not merged: ${tooBig}`
+      detail: `the remote's ${branch} was not merged: ${tooBig}`
     });
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
@@ -35795,21 +35812,26 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       "--no-verify",
       "--allow-unrelated-histories",
       "-m",
-      `telemetry: merge origin/${BRANCH}`,
-      TRACKING
+      `telemetry: merge origin/${branch}`,
+      tracking
     ]);
     if (merged.code === 0)
       return;
     if (!WOULD_OVERWRITE.test(merged.stderr))
       break;
   }
+  if (WOULD_OVERWRITE.test(merged.stderr))
+    return yield* new TelemetryFailed({
+      step: "merge",
+      detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`
+    });
   const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap2((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as2(true)) : succeed6(false)), catch_2(() => succeed6(false)));
   if (settled)
     return;
   yield* git5(folder, env, ["merge", "--abort"]);
   return yield* new TelemetryFailed({
     step: "merge",
-    detail: `merging origin/${BRANCH} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
+    detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
   });
 }), gh2 = (env, args) => runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), PullRequest, decodePulls, decodePull, PULL_PAGE, pullRequest2 = (folder, env, repository, branch, label) => gen2(function* () {
   const signedIn = yield* gh2(env, ["auth", "status", "--hostname", "github.com"]);
@@ -35852,21 +35874,15 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return {
     note: `no pull request opened: ${clean(created.stderr || created.stdout || "GitHub gave no pull request")}`
   };
-}), BEHIND, branchChoices = (machine, harness, last) => {
-  const first = branchOf(machine, harness);
-  const names = harness === "claude" ? [first, `${first}-claude`] : [first];
-  return last !== undefined && names.includes(last) ? [last, ...names.filter((name) => name !== last)] : names;
-}, proposeBranch = (folder, env, remote, machine, label, refusal) => gen2(function* () {
-  const harness = harnessOf(env);
+}), BEHIND, ATTEMPTS = 3, proposeBranch = (folder, env, remote, machine, label, refusal) => gen2(function* () {
+  const branch = branchOf(machine, harnessOf(env));
   const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`;
-  const choices = branchChoices(machine, harness, (yield* readOutcome(folder))?.branch);
-  let branch = branchOf(machine, harness);
   let pushed = { code: 1, stdout: "", stderr: "" };
-  for (const [index, choice] of choices.entries()) {
-    branch = choice;
+  for (let attempt = 1;; attempt += 1) {
     pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
-    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || index === choices.length - 1)
+    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || attempt === ATTEMPTS)
       break;
+    yield* integrate(folder, env, machine, branch);
   }
   if (pushed.code !== 0)
     return yield* new TelemetryFailed({
@@ -35882,7 +35898,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const proposed = yield* pullRequest2(folder, env, repository, branch, label);
   const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason;
   return { branch, ...proposed, note };
-}), ATTEMPTS = 3, publish = (folder, env, machine, label) => gen2(function* () {
+}), publish = (folder, env, machine, label) => gen2(function* () {
   const remote = yield* checkedRemote(folder, env);
   for (let left = ATTEMPTS;left > 0; left -= 1) {
     yield* integrate(folder, env, machine);
@@ -35939,7 +35955,6 @@ var init_repository = __esm(() => {
       return `Telemetry ${this.step} failed: ${this.detail}`;
     }
   };
-  TRACKING = `refs/remotes/origin/${BRANCH}`;
   PASSED_VARIABLES = new Set([
     "PATH",
     "PATHEXT",
@@ -36030,6 +36045,7 @@ var init_repository = __esm(() => {
   TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" };
   RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i;
   META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
+  CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
   WOULD_OVERWRITE = /would be overwritten/i;
   PullRequest = Struct({ html_url: String6 });
   decodePulls = decodeUnknownOption2(fromJsonString2(ArraySchema(PullRequest)));
@@ -48569,7 +48585,7 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-claude` when that name holds another history, `machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
     flags: {},

@@ -654,6 +654,62 @@ describe("the background sync under Pi and Codex", () => {
     }
   })
 
+  test("a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing", async () => {
+    await autosync(true)
+    const env = {
+      HOME: root,
+      USERPROFILE: root,
+      HOLYAGENT_HOST: "pi",
+      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_TELEMETRY: "on",
+    }
+    const marker = join(hosts.pi.folder(), "synced")
+    await mkdir(hosts.pi.folder(), { recursive: true })
+    await writeFile(marker, "")
+    const old = new Date(Date.now() - 61 * 60_000)
+    utimesSync(marker, old, old)
+    const real = nodeFs.renameSync
+    let raced = false
+    // Another run claims the stale marker while this one is between its check and its rename: the
+    // file this run renames is that run's fresh marker.
+    const rename = spyOn(nodeFs, "renameSync").mockImplementation(((
+      from: nodeFs.PathLike,
+      to: nodeFs.PathLike,
+    ) => {
+      if (!raced && from === marker) {
+        raced = true
+        nodeFs.rmSync(marker)
+        nodeFs.writeFileSync(marker, "")
+      }
+      real(from, to)
+    }) as typeof nodeFs.renameSync)
+    const spawn = spyOn(Bun, "spawn").mockImplementation(
+      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+    )
+    try {
+      await Effect.runPromise(
+        recordRun({
+          command: "telemetry",
+          durationMs: 1,
+          exitCode: 0,
+          harness: "pi",
+          env,
+          script: join(root, "holyagent-cli.js"),
+        }),
+      )
+      expect(raced).toBe(true)
+      // The other run's claim stands, so only that run starts a sync.
+      expect(spawn).not.toHaveBeenCalled()
+      expect(Date.now() - statSync(marker).mtimeMs).toBeLessThan(60_000)
+      expect(
+        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
+      ).toEqual(["synced"])
+    } finally {
+      rename.mockRestore()
+      spawn.mockRestore()
+    }
+  })
+
   test("the run of the sync itself starts no other, and Claude Code starts it only from its session-start hook", async () => {
     await autosync(true)
     await cli(["telemetry", "sync"], "", hosts.pi.env())

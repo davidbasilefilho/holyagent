@@ -19,7 +19,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./4gvrer6z.js";
+} from "./wg6pm0c0.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -42,7 +42,7 @@ import {
   githubRepository,
   optedOut,
   SYNCED_FILE
-} from "./848zanwx.js";
+} from "./9mmhds7y.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -87,7 +87,7 @@ class TelemetryFailed2 extends TaggedError("TelemetryFailed") {
 var REMOTE_TIMEOUT = "60 seconds";
 var PUSH_FILE = "push.json";
 var BRANCH = "main";
-var TRACKING = `refs/remotes/origin/${BRANCH}`;
+var trackingOf = (branch) => `refs/remotes/origin/${branch}`;
 var BRANCH_PREFIX = "machines/";
 var branchOf2 = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`;
 var PASSED_VARIABLES = new Set([
@@ -399,16 +399,19 @@ var checkedRemote = (folder, env) => gen(function* () {
 });
 var RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i;
 var META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
-var unionOfLines = (ours, theirs) => {
+var unionOfLines = (...texts) => {
   const lines = [
-    ...new Set([...ours.split(`
-`), ...theirs.split(`
-`)].filter((line) => line.trim() !== ""))
+    ...new Set(texts.flatMap((text) => text.split(`
+`)).filter((line) => line.trim() !== ""))
   ].toSorted();
   return lines.length === 0 ? "" : `${lines.join(`
 `)}
 `;
 };
+var CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
+var withoutMarkers = (text) => text.split(`
+`).filter((line) => !CONFLICT_MARKER.test(line)).join(`
+`);
 var settleConflicts = (folder, env, machine) => gen(function* () {
   const listed = yield* gitOk("merge", folder, env, [
     "diff",
@@ -436,9 +439,14 @@ var settleConflicts = (folder, env, machine) => gen(function* () {
       step: "merge",
       detail: tooLarge(path, Number(size.stdout))
     })) : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(map3((shownFile) => shownFile.stdout))));
-    const merged = unionOfLines(yield* stage(2), yield* stage(3));
+    const ours = yield* stage(2);
+    const theirs = yield* stage(3);
     yield* try_({
-      try: () => writeFileSync(join(folder, path), merged),
+      try: () => {
+        const file = join(folder, path);
+        const appended = existsSync(file) ? withoutMarkers(readFileSync(file, "utf8")) : "";
+        writeFileSync(file, unionOfLines(ours, theirs, appended));
+      },
       catch: (cause) => new TelemetryFailed2({ step: "merge", detail: String(cause) })
     });
     yield* gitOk("merge", folder, env, ["add", "--", path]);
@@ -460,14 +468,15 @@ var commitRuns = (folder, env) => gen(function* () {
 });
 var WOULD_OVERWRITE = /would be overwritten/i;
 var MERGE_ATTEMPTS = 3;
-var integrate = (folder, env, machine) => gen(function* () {
+var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
+  const tracking = trackingOf(branch);
   const fetched = yield* remoteGit(folder, env, [
     "fetch",
     "-q",
     "--no-tags",
     "--no-recurse-submodules",
     "origin",
-    `+refs/heads/${BRANCH}:${TRACKING}`
+    `+refs/heads/${branch}:${tracking}`
   ]);
   if (fetched.code !== 0) {
     if (/couldn't find remote ref/i.test(fetched.stderr))
@@ -479,7 +488,7 @@ var integrate = (folder, env, machine) => gen(function* () {
     "-r",
     "-l",
     "-z",
-    TRACKING,
+    tracking,
     "--",
     EVENTS_FOLDER
   ]);
@@ -487,7 +496,7 @@ var integrate = (folder, env, machine) => gen(function* () {
   if (tooBig !== undefined)
     return yield* new TelemetryFailed2({
       step: "merge",
-      detail: `the remote's ${BRANCH} was not merged: ${tooBig}`
+      detail: `the remote's ${branch} was not merged: ${tooBig}`
     });
   let merged = { code: 0, stdout: "", stderr: "" };
   for (let left = MERGE_ATTEMPTS;left > 0; left -= 1) {
@@ -499,21 +508,26 @@ var integrate = (folder, env, machine) => gen(function* () {
       "--no-verify",
       "--allow-unrelated-histories",
       "-m",
-      `telemetry: merge origin/${BRANCH}`,
-      TRACKING
+      `telemetry: merge origin/${branch}`,
+      tracking
     ]);
     if (merged.code === 0)
       return;
     if (!WOULD_OVERWRITE.test(merged.stderr))
       break;
   }
+  if (WOULD_OVERWRITE.test(merged.stderr))
+    return yield* new TelemetryFailed2({
+      step: "merge",
+      detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`
+    });
   const settled = yield* settleConflicts(folder, env, machine).pipe(flatMap((ok) => ok ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(as(true)) : succeed3(false)), catch_(() => succeed3(false)));
   if (settled)
     return;
   yield* git(folder, env, ["merge", "--abort"]);
   return yield* new TelemetryFailed2({
     step: "merge",
-    detail: `merging origin/${BRANCH} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
+    detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
   });
 });
 var gh = (env, args) => runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(timeoutOrElse({ duration: REMOTE_TIMEOUT, orElse: () => succeed3(TIMED_OUT) }));
@@ -564,22 +578,16 @@ var pullRequest = (folder, env, repository, branch, label) => gen(function* () {
   };
 });
 var BEHIND = /non-fast-forward|fetch first|stale info/i;
-var branchChoices = (machine, harness, last) => {
-  const first = branchOf2(machine, harness);
-  const names = harness === "claude" ? [first, `${first}-claude`] : [first];
-  return last !== undefined && names.includes(last) ? [last, ...names.filter((name) => name !== last)] : names;
-};
+var ATTEMPTS = 3;
 var proposeBranch = (folder, env, remote, machine, label, refusal) => gen(function* () {
-  const harness = harnessOf(env);
+  const branch = branchOf2(machine, harnessOf(env));
   const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`;
-  const choices = branchChoices(machine, harness, (yield* readOutcome(folder))?.branch);
-  let branch = branchOf2(machine, harness);
   let pushed = { code: 1, stdout: "", stderr: "" };
-  for (const [index, choice] of choices.entries()) {
-    branch = choice;
+  for (let attempt = 1;; attempt += 1) {
     pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`]);
-    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || index === choices.length - 1)
+    if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || attempt === ATTEMPTS)
       break;
+    yield* integrate(folder, env, machine, branch);
   }
   if (pushed.code !== 0)
     return yield* new TelemetryFailed2({
@@ -596,7 +604,6 @@ var proposeBranch = (folder, env, remote, machine, label, refusal) => gen(functi
   const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason;
   return { branch, ...proposed, note };
 });
-var ATTEMPTS = 3;
 var publish = (folder, env, machine, label) => gen(function* () {
   const remote = yield* checkedRemote(folder, env);
   for (let left = ATTEMPTS;left > 0; left -= 1) {

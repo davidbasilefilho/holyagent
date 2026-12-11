@@ -177,7 +177,7 @@ var moveRun = (folder, from, to, name) => {
     return try_(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_;
-  const claim = join2(folder, `.joining-${process.pid}-${newId()}-${name}`);
+  const claim = join2(folder, `.joining-${process.pid}-${newId()}`);
   return try_(() => renameSync(file, claim)).pipe(andThen(try_(() => {
     const text = readFileSync(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -210,12 +210,16 @@ var claudeMachineId2 = (env) => harnessOf(env) === "claude" ? succeed3(undefined
   const plugins = join2(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join2(firstNonEmpty2(env["HOME"]) ?? homedir2(), ".claude"), "plugins", "data");
   const named = try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name, "telemetry"))));
   const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  const found = [];
   for (const candidate of folders) {
     const id = yield* readIdFile(join2(candidate, MACHINE_FILE2));
     if (id !== undefined)
-      return id;
+      found.push({
+        id,
+        used: existsSync(join2(candidate, ".git")) || existsSync(join2(candidate, EVENTS_FOLDER))
+      });
   }
-  return;
+  return (found.find(({ used }) => used) ?? found[0])?.id;
 });
 var MACHINE_META_FILE2 = "meta.json";
 

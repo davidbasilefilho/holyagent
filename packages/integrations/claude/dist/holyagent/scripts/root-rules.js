@@ -7070,7 +7070,7 @@ var moveRun = (folder, from, to, name) => {
     return try_2(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
-  const claim = join3(folder, `.joining-${process.pid}-${newId()}-${name}`);
+  const claim = join3(folder, `.joining-${process.pid}-${newId()}`);
   return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
     const text = readFileSync(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -7103,12 +7103,16 @@ var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed5(undefined)
   const plugins = join3(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join3(firstNonEmpty(env["HOME"]) ?? homedir3(), ".claude"), "plugins", "data");
   const named = try_2(() => readdirSync(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name, "telemetry"))));
   const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  const found = [];
   for (const candidate of folders) {
     const id = yield* readIdFile(join3(candidate, MACHINE_FILE));
     if (id !== undefined)
-      return id;
+      found.push({
+        id,
+        used: existsSync(join3(candidate, ".git")) || existsSync(join3(candidate, EVENTS_FOLDER))
+      });
   }
-  return;
+  return (found.find(({ used }) => used) ?? found[0])?.id;
 });
 var MACHINE_META_FILE = "meta.json";
 
@@ -7142,7 +7146,13 @@ var syncSoon = (folder, context, script) => try_2(() => {
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    rmSync2(stale, { force: true });
+    const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS;
+    if (fresh && !existsSync2(marker))
+      renameSync2(stale, marker);
+    else
+      rmSync2(stale, { force: true });
+    if (fresh)
+      return false;
   }
   writeFileSync2(marker, "", { flag: "wx" });
   return true;
