@@ -13054,12 +13054,16 @@ var init_assignment = __esm(() => {
   Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 });
 
-var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, writerBudget = (reading) => {
+var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITER_CORES = 1, RAMP_MS = 60000, RAMP_CORES = 0.5, writerBudget = (reading) => {
   const cores = Math.max(1, Math.floor(reading.cores));
-  const limits = [
+  const memory = Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES);
+  const limits = reading.busyCores === undefined ? [
     ["cores", Math.floor(Math.max(1, cores - reading.heavyChecks) / 2)],
-    ["memory", Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES)],
+    ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
+  ] : [
+    ["cores", cores],
+    ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
   return { writers: Math.max(1, writers), limit, reading };
@@ -13070,24 +13074,44 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, writerBudget = (reading) => {
     limit: "pinned",
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
-}, describe = (budget) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading), describeReading = ({
-  cores,
-  freeMemoryBytes,
-  loadAverage,
-  heavyChecks
-}) => `${cores} cores, ${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory, load ${loadAverage.toFixed(1)}, ${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`, WAIT_FOR, budgetBlock = (project, assignment, budget) => {
+}, describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping), describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
+  `${cores} cores`,
+  `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
+  `load ${loadAverage.toFixed(1)}`,
+  ...busyCores === undefined ? [] : [`${busyCores.toFixed(1)} cores busy`],
+  ...ramping === 0 ? [] : [
+    `${ramping} ${ramping === 1 ? "writer" : "writers"} started in the last minute holding ${(ramping * RAMP_CORES).toFixed(1)} cores`
+  ],
+  `${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`
+].join(", "), WAIT_FOR, justStarted = (row, takenAt) => takenAt !== undefined && takenAt - Date.parse(row.specialist?.startedAt ?? "") < RAMP_MS, budgetBlock = (project, assignment, budget) => {
   if (!isWriter(assignment.roleTask))
     return;
-  const running = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined).length;
-  if (running === 0 || running < budget.writers)
+  const writers = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined && row.specialist.direct !== true);
+  const running = writers.length;
+  if (running === 0)
+    return;
+  if (running >= budget.writers)
+    return new OverBudget({
+      id: assignment.id,
+      running,
+      writers: budget.writers,
+      limit: budget.limit,
+      detail: describe(budget),
+      waitFor: WAIT_FOR[budget.limit](budget)
+    });
+  const { reading } = budget;
+  if (budget.limit === "pinned" || reading.busyCores === undefined)
+    return;
+  const ramping = writers.filter((row) => justStarted(row, reading.takenAt)).length;
+  if (reading.cores - reading.busyCores - ramping * RAMP_CORES >= WRITER_CORES)
     return;
   return new OverBudget({
     id: assignment.id,
     running,
-    writers: budget.writers,
-    limit: budget.limit,
-    detail: describe(budget),
-    waitFor: WAIT_FOR[budget.limit](budget)
+    writers: running,
+    limit: "load",
+    detail: describe(budget, ramping),
+    waitFor: WAIT_FOR.load(budget)
   });
 };
 var init_budget = __esm(() => {
@@ -13100,7 +13124,7 @@ var init_budget = __esm(() => {
     pinned: () => "a Running writer to close",
     cores: ({ reading }) => reading.heavyChecks > 0 ? "a heavy check to finish or a Running writer to close" : "a Running writer to close",
     memory: () => "memory to free up or a Running writer to close",
-    load: ({ reading }) => `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close`
+    load: ({ reading }) => reading.busyCores === undefined ? `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close` : "a core to free up or a Running writer to close"
   };
 });
 
@@ -13542,7 +13566,7 @@ import {
   utimes,
   writeFile as writeFile3
 } from "fs/promises";
-import { availableParallelism, freemem, loadavg } from "os";
+import { availableParallelism, cpus, freemem, loadavg } from "os";
 import { join as join4 } from "path";
 var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2 = (path, run) => tryPromise2({ try: run, catch: (cause) => new LeaseIo({ path, cause }) }), alive = (pid) => {
   if (pid === process.pid)
@@ -13559,12 +13583,44 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
   if (!Number.isNaN(pid) && !alive(pid))
     return "stale";
   return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), leaseDirectory = (env, temp) => join4(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`), liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join4(directory, name)))), map5((states) => states.filter((state) => state === "live").length)), readMachine = (directory) => liveLeases(directory).pipe(orElseSucceed2(() => 0), map5((heavyChecks) => ({
-  cores: availableParallelism(),
-  freeMemoryBytes: freemem(),
-  loadAverage: loadavg()[0] ?? 0,
-  heavyChecks
-}))), created = (path) => io2(path, () => writeFile3(path, `${process.pid}
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), leaseDirectory = (env, temp) => join4(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`), liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => forEach2(names.filter((name) => FILE.test(name)), (name) => holder(join4(directory, name)))), map5((states) => states.filter((state) => state === "live").length)), systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+}, busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+}, CPU_SAMPLE_MS = 250, readMachine = (directory, options = {}) => gen2(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed2(() => 0));
+  if (before !== undefined)
+    yield* sleep2(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+}), created = (path) => io2(path, () => writeFile3(path, `${process.pid}
 `, { flag: "wx" }).then(() => true)).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => succeed6(false))), unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3)), lockCleanup = (lock) => gen2(function* () {
   if (yield* created(lock))
     return true;
@@ -13631,7 +13687,7 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
   return yield* gen2(function* () {
     let announced = false;
     while (true) {
-      const reading = yield* readMachine(directory);
+      const reading = yield* readMachine(directory, { sampleMs: 0 });
       const slots = (options.slots ?? heavySlots)(reading);
       const lease = yield* tryAcquire(directory, slots);
       if (lease !== undefined)
@@ -43058,7 +43114,7 @@ var DRAFT_NOTES = [
 ];
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
 var dispatchOutput = (words) => ({

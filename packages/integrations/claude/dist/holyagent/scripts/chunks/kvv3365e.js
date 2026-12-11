@@ -949,12 +949,19 @@ var settle = (assignment, outcome, result, now) => ({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var WRITER_CORES = 1;
+var RAMP_MS = 60000;
+var RAMP_CORES = 0.5;
 var writerBudget = (reading) => {
   const cores = Math.max(1, Math.floor(reading.cores));
-  const limits = [
+  const memory = Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES);
+  const limits = reading.busyCores === undefined ? [
     ["cores", Math.floor(Math.max(1, cores - reading.heavyChecks) / 2)],
-    ["memory", Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES)],
+    ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
+  ] : [
+    ["cores", cores],
+    ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
   return { writers: Math.max(1, writers), limit, reading };
@@ -969,32 +976,53 @@ var pinnedBudget = (value) => {
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
 };
-var describe = (budget) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading);
-var describeReading = ({
-  cores,
-  freeMemoryBytes,
-  loadAverage,
-  heavyChecks
-}) => `${cores} cores, ${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory, load ${loadAverage.toFixed(1)}, ${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`;
+var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping);
+var describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
+  `${cores} cores`,
+  `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
+  `load ${loadAverage.toFixed(1)}`,
+  ...busyCores === undefined ? [] : [`${busyCores.toFixed(1)} cores busy`],
+  ...ramping === 0 ? [] : [
+    `${ramping} ${ramping === 1 ? "writer" : "writers"} started in the last minute holding ${(ramping * RAMP_CORES).toFixed(1)} cores`
+  ],
+  `${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`
+].join(", ");
 var WAIT_FOR = {
   pinned: () => "a Running writer to close",
   cores: ({ reading }) => reading.heavyChecks > 0 ? "a heavy check to finish or a Running writer to close" : "a Running writer to close",
   memory: () => "memory to free up or a Running writer to close",
-  load: ({ reading }) => `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close`
+  load: ({ reading }) => reading.busyCores === undefined ? `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close` : "a core to free up or a Running writer to close"
 };
+var justStarted = (row, takenAt) => takenAt !== undefined && takenAt - Date.parse(row.specialist?.startedAt ?? "") < RAMP_MS;
 var budgetBlock = (project, assignment, budget) => {
   if (!isWriter(assignment.roleTask))
     return;
-  const running = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined).length;
-  if (running === 0 || running < budget.writers)
+  const writers = project.assignments.filter((row) => row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined && row.specialist.direct !== true);
+  const running = writers.length;
+  if (running === 0)
+    return;
+  if (running >= budget.writers)
+    return new OverBudget({
+      id: assignment.id,
+      running,
+      writers: budget.writers,
+      limit: budget.limit,
+      detail: describe(budget),
+      waitFor: WAIT_FOR[budget.limit](budget)
+    });
+  const { reading } = budget;
+  if (budget.limit === "pinned" || reading.busyCores === undefined)
+    return;
+  const ramping = writers.filter((row) => justStarted(row, reading.takenAt)).length;
+  if (reading.cores - reading.busyCores - ramping * RAMP_CORES >= WRITER_CORES)
     return;
   return new OverBudget({
     id: assignment.id,
     running,
-    writers: budget.writers,
-    limit: budget.limit,
-    detail: describe(budget),
-    waitFor: WAIT_FOR[budget.limit](budget)
+    writers: running,
+    limit: "load",
+    detail: describe(budget, ramping),
+    waitFor: WAIT_FOR.load(budget)
   });
 };
 
@@ -1423,7 +1451,7 @@ import {
   utimes,
   writeFile
 } from "fs/promises";
-import { availableParallelism, freemem, loadavg } from "os";
+import { availableParallelism, cpus, freemem, loadavg } from "os";
 import { join } from "path";
 class LeaseIo extends TaggedError("LeaseIo") {
   get message() {
@@ -1455,12 +1483,47 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
 }).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3("free")));
 var leaseDirectory = (env, temp) => join(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
 var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => forEach(names.filter((name) => FILE.test(name)), (name) => holder(join(directory, name)))), map3((states) => states.filter((state) => state === "live").length));
-var readMachine = (directory) => liveLeases(directory).pipe(orElseSucceed(() => 0), map3((heavyChecks) => ({
-  cores: availableParallelism(),
-  freeMemoryBytes: freemem(),
-  loadAverage: loadavg()[0] ?? 0,
-  heavyChecks
-})));
+var systemCpuTimes = () => {
+  try {
+    let idle = 0;
+    let total = 0;
+    for (const { times } of cpus()) {
+      idle += times.idle;
+      total += times.user + times.nice + times.sys + times.idle + times.irq;
+    }
+    return total > 0 ? { idle, total } : undefined;
+  } catch {
+    return;
+  }
+};
+var busyCoresBetween = (before, after, cores) => {
+  if (before === undefined || after === undefined)
+    return;
+  const total = after.total - before.total;
+  if (!(total > 0))
+    return;
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle));
+  return cores * (1 - idle / total);
+};
+var CPU_SAMPLE_MS = 250;
+var readMachine = (directory, options = {}) => gen(function* () {
+  const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS;
+  const source = options.cpuTimes ?? systemCpuTimes;
+  const cores = availableParallelism();
+  const before = sampleMs > 0 ? source() : undefined;
+  const heavyChecks = yield* liveLeases(directory).pipe(orElseSucceed(() => 0));
+  if (before !== undefined)
+    yield* sleep(sampleMs);
+  const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores);
+  return {
+    cores,
+    freeMemoryBytes: freemem(),
+    loadAverage: loadavg()[0] ?? 0,
+    heavyChecks,
+    ...busyCores === undefined ? {} : { busyCores },
+    takenAt: Date.now()
+  };
+});
 var created = (path) => io2(path, () => writeFile(path, `${process.pid}
 `, { flag: "wx" }).then(() => true)).pipe(catchIf((error) => hasCode(error.cause, "EEXIST"), () => succeed3(false)));
 var unlinked = (path) => io2(path, () => unlink(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => void_));
@@ -1534,7 +1597,7 @@ var acquireLease = (directory, options = {}) => gen(function* () {
   return yield* gen(function* () {
     let announced = false;
     while (true) {
-      const reading = yield* readMachine(directory);
+      const reading = yield* readMachine(directory, { sampleMs: 0 });
       const slots = (options.slots ?? heavySlots)(reading);
       const lease = yield* tryAcquire(directory, slots);
       if (lease !== undefined)

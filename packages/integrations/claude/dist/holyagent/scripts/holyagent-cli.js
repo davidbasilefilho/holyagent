@@ -105,7 +105,7 @@ import {
   Verbatim,
   Presented,
   Streamed
-} from "./chunks/1xv32ejz.js";
+} from "./chunks/kvv3365e.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
@@ -1231,7 +1231,7 @@ var DRAFT_NOTES2 = [
 ];
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
 var dispatchOutput = (words) => ({
@@ -1439,7 +1439,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/mse5f549.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/a9je3rwx.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
