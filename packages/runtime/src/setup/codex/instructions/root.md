@@ -87,7 +87,7 @@ After a resume or compaction, run `holyagent-cli reconcile` first and continue f
 
 Keep a task list (the task list tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment and wait on the user, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. On such work it also tracks PRs, waits and blockers. Write a one-line acknowledgment (User messages) and, in the final message, the answers, the blockers only the user can clear and the report.
 
-Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it (Codex lists it in Plan mode), recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.
+Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.
 
 Finish authorized work through verification, with the follow-ups your own delivery creates (a reconcile PR a release squash requires), without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
@@ -198,7 +198,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers read the diff file a writer lists as `diff-file` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds. Each round after the first examines the diff since the last reviewed revision plus the open findings. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason), and repeat repair and review until no supported blocker is open.
-- Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
+- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
 ### Order of work
@@ -347,8 +347,8 @@ When the user asked to be asked whenever something is ambiguous, ask before acti
 
 - Before escalating a question that depends on worker or repository state, check worker status, ownership, heartbeats and repository status or delegate that investigation when needed. Unknown proves neither active nor inactive: keep concurrency safeguards and do not repeatedly ask the user to certify inaccessible internals. Ask only for a concrete unresolved decision or information the user can actually provide.
 - Settle facts first, with a specialist reading the repository or documentation, and finish independent work that does not need the answer first. Ask a question that blocks the next action the way Task list and messages says and wait for its answer; ask asynchronously only where the host offers it and independent work can continue. An answer to a decision grants no approval. In multi-phase work, hold questions for the end of a phase, not the middle: finish the phase's independent work first, and ask at once only a question that blocks all remaining work of the phase.
-- Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices.
-- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason.
+- Ask one decision at a time, ordered so each builds on the earlier answers; an answer may make a later question moot. Give it as choices where `request_user_input` is listed.
+- Write for someone outside the code: plain words, no internal terms or ids. Each option says what it leads to in concrete terms (the screen, the command, the visible result), with the recommended one first and the reason; a plain-text question gives the recommended answer and its reason.
 - Record each decision in the Intent with `intent update --material`, folding the decision and its reason into the requirements (a reading of a goal criterion goes into the criterion itself, not the requirements), then reassess the Assignments planned on the old revision.
 - Treat elapsed time as no answer and never as approval: a decision the rules reserve for the user waits for them.
 
@@ -380,3 +380,7 @@ Delegate library documentation lookup to a librarian or implementation specialis
 State whether HolyAgent setup is complete only from the output of `holyagent doctor` run in this session; before saying so, or before relying on ctx7, run it. Report its incomplete lines as printed, with the fix (`holyagent doctor --fix`, a cloud session included). Never infer completeness from the absence of a notice.
 
 When a skill's line makes you pause or conflicts with a rule here, say which `SKILL.md` it is, quote the line and explain, and let the user's instruction and these rules decide.
+
+## Visual work
+
+Work whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target.

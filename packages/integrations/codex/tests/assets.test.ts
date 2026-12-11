@@ -114,13 +114,14 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   }
   // Same sections as Pi's GPT-6.2 root, in its order; only the sections that name a Pi control differ.
   const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
-  // The two visual sections ship once, in the on-demand `dev-server` skill.
+  // The two visual sections ship once, in the on-demand `dev-server` skill; the root keeps a short
+  // `## Visual work` that says which work is visual and loads that skill.
   const visual = ["## Visual work", "## Shared render target"]
   const dropped = new Set([
     "## Workflows",
     "## Native tools",
     "### The screen capability",
-    ...visual,
+    visual[1],
   ])
   expect(headings(CODEX_ROOT_TEXT)).toEqual(
     pi.flatMap((heading) =>
@@ -131,6 +132,13 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
     await Effect.runPromise(skillFiles("gpt-6.2", () => "", undefined, { host: "codex" }))
   ).find(({ path }) => path === "dev-server/SKILL.md")?.content
   for (const heading of visual) expect(devServer, heading).toContain(heading)
+  // A bounded fix to what renders still reaches the skill that holds the visual rules.
+  expect(CODEX_ROOT_TEXT).toContain(
+    "a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill",
+  )
+  expect(CODEX_ROOT_TEXT).toContain("repair rules of the HolyAgent `dev-server` skill")
+  // A plain-text question carries no option list, so the option rules name the question tool.
+  expect(CODEX_ROOT_TEXT).toContain("Give it as choices where `request_user_input` is listed.")
   for (const rule of [
     "## Evidence arbitration",
     "## Version control",
@@ -161,7 +169,7 @@ test("the root text names the Codex controls as Codex 0.172.0 has them, for V1 a
     "Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed",
     "shut the specialist down with `close_agent` unless you expect to continue it",
     // Questions: `request_user_input` is listed in Plan mode; Default mode asks in plain text.
-    "through `request_user_input` when the session lists it (Codex lists it in Plan mode)",
+    "through `request_user_input` when the session lists it, recommended option first",
     "ask one concise question in plain text, as the last thing in the message",
     "no multiple-choice list",
   ])
@@ -288,7 +296,7 @@ test("Codex words what its profile cannot promise: roles keep their shell, and r
 test("every read-only role's developer_instructions says it inspects and reports without editing project files", () => {
   // A Codex profile restricts no tool, so the role's own text is the only thing that keeps a read-only
   // role from editing the tree it shares with a running writer.
-  const rule = "Inspect and report without editing project files."
+  const rule = "Inspect and report without editing project files;"
   const instructions = new Map(
     codexRoleFiles().map(({ path, content }) => [
       path,

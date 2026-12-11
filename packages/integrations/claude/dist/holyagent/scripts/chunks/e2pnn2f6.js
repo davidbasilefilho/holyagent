@@ -8,7 +8,7 @@ import {
   skillRouter,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./vx79gm0k.js";
+} from "./ng4a87fr.js";
 import"./6vnetbyr.js";
 import"./rmnb21s6.js";
 import {

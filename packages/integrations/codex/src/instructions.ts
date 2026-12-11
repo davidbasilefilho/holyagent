@@ -109,7 +109,14 @@ const wait = "`wait_agent`"
  * plain-text question with no multiple-choice list, so the rule covers both.
  */
 const QUESTION =
-  "Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it (Codex lists it in Plan mode), recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
+  "Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
+
+/**
+ * What the root keeps of the visual sections: which work is visual and that the `dev-server` skill
+ * holds its rules, so a bounded fix to what renders does not skip the baseline and acceptance.
+ */
+const VISUAL_POINTER =
+  "## Visual work\n\nWork whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target."
 
 /**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
@@ -180,6 +187,10 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
     // A Codex profile restricts no tool, so no reviewer lacks a shell.
     replace(
+      "Apply the visual acceptance and repair rules to material visual findings.",
+      "Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.",
+    ),
+    replace(
       "Reviewers without a shell (audit, security, artifact) read the diff file",
       "Reviewers read the diff file",
     ),
@@ -204,6 +215,13 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     replace(
       "Ask a question that blocks the next action through the host's native question tool and wait for its answer;",
       "Ask a question that blocks the next action the way Task list and messages says and wait for its answer;",
+    ),
+    // A plain-text question carries no option list (see `QUESTION`), so the option rules apply
+    // only where `request_user_input` is listed.
+    replace(" Give it as choices.", " Give it as choices where `request_user_input` is listed."),
+    replace(
+      "with the recommended one first and the reason.",
+      "with the recommended one first and the reason; a plain-text question gives the recommended answer and its reason.",
     ),
   ],
   "identity.md": [
@@ -231,8 +249,8 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "Never infer completeness from the absence of a notice.",
     ),
     // The Codex `dev-server` skill carries these two sections and loads on demand (`skills.ts`), so
-    // the always-loaded text does not ship them twice.
-    section("## Visual work", ""),
+    // the always-loaded text keeps only what makes it load, a bounded fix included.
+    section("## Visual work", VISUAL_POINTER),
     section("## Shared render target", ""),
   ],
 }
@@ -241,7 +259,8 @@ const LIBRARIAN_WEB =
   "use Codex's web search when the profile enables it, and read a known URL in full with a read-only shell request such as `curl`."
 
 /** What a read-only role's instructions say about project files, since its profile has no tool list. */
-const READ_ONLY_RULE = "Inspect and report without editing project files."
+const READ_ONLY_RULE =
+  "Inspect and report without editing project files; build output, caches and temporary files from checks are fine."
 
 /** The mobile capture line of both visual roles, which names a tool that only one host provides. */
 const MOBILE = replace(
