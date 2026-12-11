@@ -10,7 +10,6 @@ import { version } from "../../../../package.json" with { type: "json" }
 import { ROUTES } from "../../../core/src/domain/route.ts"
 import { CODEX_ROUTES } from "../../../core/src/pi/codex/routes.ts"
 import { generatedNote } from "../../../runtime/src/instructions/generated.ts"
-import { usesLibraryDocumentation } from "../../../runtime/src/instructions/library-documentation.ts"
 import {
   OWNED_SKILLS,
   SKILL_CATEGORIES,
@@ -227,9 +226,8 @@ test("the native role files carry the specialist text the Pi specialist of the s
     const piBody = (piFile?.content ?? "").replace(/^---\n[\s\S]*?\n---\n/, "")
     expect(headings(instructions), role.agent).toEqual(headings(piBody))
     expect(bytes(instructions), role.agent).toBeLessThanOrEqual(bytes(piBody))
-    expect(instructions.includes("## Library documentation")).toBe(
-      usesLibraryDocumentation(role.roleTask),
-    )
+    // The method of a role is a reference of the `methods` skill, not text of the role.
+    expect(instructions).not.toContain("## Library documentation")
     expect(instructions).toContain("## Leave state changes to the root")
     expect(instructions).toContain("Respond tersely")
     expect(instructions).not.toContain("## Judging on evidence")
@@ -253,32 +251,44 @@ test("the native role files carry the specialist text the Pi specialist of the s
   expect(profile("worker-implementation")?.developer_instructions).toContain(
     "Load the relevant HolyAgent skill from your skill list",
   )
-  expect(profile("reviewer-security")?.developer_instructions).toContain(
-    "Treat each finding as a claim to verify",
+  // The method of each role is a reference of the `methods` skill, which the profile names.
+  const methods = new Map(
+    (await Effect.runPromise(skillFiles("gpt-6.2", () => ""))).map(({ path, content }) => [
+      path,
+      content,
+    ]),
   )
-  expect(profile("librarian-lookup")?.developer_instructions).toContain("unauthenticated lookup")
-  expect(profile("reviewer-visual")?.developer_instructions).toContain(
-    "read-only capture and inspection tools",
-  )
-  expect(profile("reviewer-visual")?.developer_instructions).toContain(
-    "Report missing or unviewable evidence as Unknown",
-  )
+  const reference = (name: string) => methods.get(`methods/references/${name}.md`)
+  for (const name of ["reviewer-security", "librarian-lookup", "reviewer-visual"])
+    expect(profile(name)?.developer_instructions).toContain("`methods`")
+  expect(reference("security-review")).toContain("Treat each finding as a claim to verify")
+  expect(reference("library-documentation")).toContain("unauthenticated lookup")
+  expect(reference("visual")).toContain("read-only capture and inspection tools")
+  expect(reference("visual")).toContain("Report missing or unviewable evidence as Unknown")
 })
 
-test("Codex words what its profile cannot promise: roles keep their shell, and reviews start from the range", () => {
+test("Codex roles keep their shell, and the method references they reach make no promise Codex cannot keep", async () => {
   const instructions = (agent: string) => codexSpecialistInstructions(agent)
   for (const { agent } of ROUTES)
     expect(instructions(agent), agent).not.toContain("you have no shell")
   expect(instructions("reviewer-visual")).not.toContain("You have no shell")
-  expect(instructions("librarian-lookup")).toContain("use Codex's web search")
-  expect(instructions("librarian-research")).toContain(
-    "read a known URL in full with a read-only shell request",
+  const files = await Effect.runPromise(skillFiles("gpt-6.2", () => ""))
+  const references = new Map(
+    files
+      .filter(({ path }) => path.startsWith("methods/references/"))
+      .map(({ path, content }) => [path, content]),
   )
-  expect(instructions("reviewer-code")).toContain(
-    "Review the committed range, re-reviews included.",
-  )
-  expect(instructions("reviewer-security")).toContain(
-    "from the diff of the range in the file the Assignment names",
+  expect(references.size).toBeGreaterThan(0)
+  for (const [path, content] of references)
+    expect({ path, shell: /\bno shell\b/i.test(content) }).toEqual({ path, shell: false })
+  const reference = (name: string) => references.get(`methods/references/${name}.md`)
+  // The web tools of the host, or a read-only request through the shell where it has no fetch tool.
+  expect(reference("research")).toContain("the host's search tool")
+  expect(reference("research")).toContain("a read-only `curl` request")
+  // The first-pass prompt exists only where a launcher puts it; the review runs on the range without it.
+  expect(reference("code-review")).toContain("otherwise review that range directly")
+  expect(reference("security-review")).toContain(
+    "Read the diff of the range from the file the Assignment names",
   )
   expect(instructions("worker-implementation")).toContain(
     "Search through the shell with `rg` and `fd`",

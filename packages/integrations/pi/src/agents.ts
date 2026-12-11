@@ -98,11 +98,12 @@ export const agentTools = (
  * file, so the Assignments without the capability keep the short tool list, and a headless
  * specialist has no computer-use or browse tool); the headless prompt adds a note that it has a
  * headless browser and no desktop. The body is the family's specialist prompt, made by the Claude
- * generator's `specialistFiles` (the role sections, the shared conduct and the conditional sections
- * the role needs, with the maintainers' notes stripped). The tools come from the default config
- * (see {@link agentTools}), the same ones the root passes the specialist's route. The files go to
- * `folder` of the package, `agents/` by default; the other families' copies go below `families/`
- * (see `familyAgents`), where the extension finds the prompt of the family a provider runs.
+ * generator's `specialistFiles` (the role's purpose, the shared conduct and the conditional
+ * sections the role needs, with the maintainers' notes stripped). The tools come from the default
+ * config (see {@link agentTools}), the same ones the root passes the specialist's route. The files
+ * go to `folder` of the package, `agents/` by default; the other families' copies go below
+ * `families/` (see `familyAgents`), where the extension finds the prompt of the family a provider
+ * runs.
  */
 export const agentFiles = async (
   family: Family = PI_FAMILY,

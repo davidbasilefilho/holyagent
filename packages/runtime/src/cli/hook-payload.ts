@@ -16,9 +16,4 @@ export const Payload = Schema.Struct({
   stop_hook_active: Schema.optionalKey(Schema.Unknown),
   background_tasks: Schema.optionalKey(Schema.Unknown),
   session_crons: Schema.optionalKey(Schema.Unknown),
-  // The model fields of SessionStart (`model`, absent after some starts) and PostModelSwitch
-  // (`to_model`). Read as they come, like the Stop fields: a host that sends another shape leaves
-  // the model guard without a record, not every other hook without a payload.
-  model: Schema.optionalKey(Schema.Unknown),
-  to_model: Schema.optionalKey(Schema.Unknown),
 })

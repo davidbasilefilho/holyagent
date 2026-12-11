@@ -1,6 +1,6 @@
 # HolyAgent
 
-HolyAgent turns a coding agent into a root that plans work as Intents and Assignments and delegates it to eighteen specialists, with a CLI that keeps the state, commits as the account owner and keeps the prompt cache warm without asking the model to reason about it.
+HolyAgent turns a coding agent into a root that plans work as Intents and Assignments and delegates it to eight tiered base agents, with a CLI that keeps the state, commits as the account owner and keeps the prompt cache warm without asking the model to reason about it.
 
 It has two layers:
 
