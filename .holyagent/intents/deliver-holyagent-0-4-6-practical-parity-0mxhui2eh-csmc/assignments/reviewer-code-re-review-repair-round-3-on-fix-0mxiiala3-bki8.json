@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "re-review-repair-round-3-on-fix",
   "objective": "Re-review repair round 3 on fix/telemetry-open-merge (PR #276), range 7f8269a5..6567587f, against the third review's ledger.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), range 7f8269a5..6567587f. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-f1d.diff. Your previous report with M1, N8-N10 and the lock JSDoc nit: /home/user/holyagent-work/reports2/assignment-0mxigndeo-wp5z.md; scripts under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Writer report: /home/user/holyagent-work/reports2/assignment-0mxihfydc-vgge.md. Judge the marker-line drop in commitRuns and the wider stale-lock removal."
   ],
@@ -39,5 +39,11 @@
     "assignment-0mxihfydc-vgge"
   ],
   "followUpOf": "assignment-0mxigndeo-wp5z",
+  "specialist": {
+    "agentId": "ace1bcb266141028b",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T04:49:06.280Z"
+  },
   "createdAt": "2026-12-11T04:49:05.595Z"
 }
