@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxjm361d-tx6h",
+  "intentId": "intent-0mxjfqq9y-d3al",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "change-the-root-instructions-so-the",
+  "objective": "Change the root instructions so the extra steps that round 1 of the headless comparison traced to them stop happening: edits against a file read in another checkout, a help lookup before every commit, and branch-name archaeology.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-fix-root-first-attempt (branch fix/root-first-attempt from dev 1599a57; run bun install --frozen-lockfile there first). Read the round 1 report /home/user/holyagent-work/reports2/eval-54m6.md (findings 6, 10, 11 and 13 with their cause lines), then the root text in packages/runtime/src/instructions/requirements/root and each family's root folder (claude-5.5 first), and load the repository's requirements skill and the instruction-writing skill. Fix, in requirements, every family's text and the coverage table together: (1) worktree timing: when the work will happen in a worktree, create it before reading the files to change, and read and edit only inside it, so an edit never targets a copy the agent has not read (today the text only requires the worktree before the first commit, and agents read in the main checkout and then edited the worktree copy, which failed 9 times); keep the cloud rule that the primary checkout stays on the assigned branch. (2) commit syntax: give the vcs commit invocation itself (holyagent-cli vcs commit -m <summary> [-m <body>] -- <paths…>, as its help prints it today) where the root first meets the command, so no run needs vcs commit --help before its first commit; check the exact form against packages/runtime/src/cli for the command. (3) branch names: say where the convention is read (the repository's CONTRIBUTING, AGENTS.md or CLAUDE.md, else the names of its recent branches) and that the fallback names apply without further searching, so no run probes tags and remote refs to guess one. Keep each fix as short as the rule allows: the Claude root core has a context budget (the context-meter and sessioncontext tests), so make room by tightening nearby wording rather than growing the text."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'agentic process being more efficient não necessariamente significa token efficiency ... etapas adicionais desnecessárias, ou etapas que o agente faria por padrão que são ineficientes mas podem ser refinadas é algo muito mais importante hoje'. Keep every approval, safety and version-control rule; change only the wording that caused these steps. Nothing may make agents track usage, tokens or word limits. Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every family's root text tells the agent to create a needed worktree before reading the files it will change and to read and edit only there, while the cloud primary-checkout rule stays",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's root text gives the vcs commit invocation where it first names the command, matching the CLI's real usage",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's root text says where the branch-name convention is read and that the fallback names apply without probing tags or remote refs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, the requirement coverage table stays complete and the Claude root core stays within its context budget",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/runtime/tests/context-meter.test.ts",
+    "packages/runtime/tests/sessioncontext.test.ts",
+    "packages/integrations/claude/tests/plugin.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c3"
+  ],
+  "createdAt": "2026-12-11T23:23:03.889Z"
+}
