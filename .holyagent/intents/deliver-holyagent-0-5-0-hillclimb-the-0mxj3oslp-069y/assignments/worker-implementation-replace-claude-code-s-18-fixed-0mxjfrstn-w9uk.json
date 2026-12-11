@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "replace-claude-code-s-18-fixed",
   "objective": "Replace Claude Code's 18 fixed specialist roles with eight tiered base agents shaped per task (reader, writer and visual capability, each in light, default and heavy tiers, no light visual), give the root natural guidance for choosing tier and effort, and remove the same-model launch guard.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-soft-specialists (branch feat/soft-specialists from dev; bun install is done). Read first: packages/core/src/domain/route.ts (route table), packages/integrations/claude/src/agents.ts and generate.ts (agent files), packages/runtime/src/instructions/requirements/specialist and claude-5.5/roles and specialist text, the root routing text in requirements/root/routing.md and claude-5.5/root/routing.md, packages/runtime/src/cli/model-guard.ts, the model-guard hook wiring (hook.ts, the plugin hooks file) and Pi's refuseSameModelLaunch, docs/routing.md and docs/hooks.md. (1) Claude Code gets eight agents named by tier and capability: light-reader, default-reader, heavy-reader, light-writer, default-writer, heavy-writer, default-visual, heavy-visual (holyagent:<name>). Tier fixes the model (light: Haiku, default: Sonnet, heavy: Opus, read from the existing model data, not hard-coded twice); the root passes effort per launch. Capability fixes the tools: reader reads, searches, runs commands and uses the web and never edits; writer edits within its ownership paths; visual is writer plus the browser and screen tools today's visual roles have. One shared specialist text per capability carries the rules every specialist keeps (report format, evidence, no version-control writes, ownership, stopping); the role and focus of each launch come from the brief. (2) The knowledge in today's role methods (debugging phases, security trust boundaries and findings, visual captures and design, code-review range, testing method, artifact and instruction-text review, refactor and mechanical method, research and lookup method) stays reachable on demand: move it into skills or references the specialist loads when its brief enters that situation, or that the root names in a brief, so nothing useful is lost and nothing loads by default. (3) The old agent names (worker-implementation, reviewer-code, explorer-lookup, ...) keep working for one version as aliases that launch the matching base agent (same capability, the tier today's route uses), so resumed Intents and workflows naming them do not break; the CLI's dispatch keeps printing a launchable agent for each existing role task, now a base agent. (4) The root guidance (requirements and every family's root routing text, Claude first) explains the tiers and effort as a guide, naturally and generically by kind of work, with no numbers: light for bounded lookups, mechanical edits and quick checks; default for ordinary implementation, debugging, review and research; heavy only for work that really needs it (hard design, subtle cross-cutting bugs, high-risk review); effort low to high within a tier by how open-ended the task is. Model the wording on what today's routing data says, without quoting benchmark figures. (5) Remove the same-model launch guard: the model-guard hook (PreToolUse on Agent and the PostModelSwitch entry), the decideLaunch code and its tests, Pi's refuseSameModelLaunch, the 'Same model because:' exception text and docs; the session-start recording of the model stays only if something else still uses it. 0.5.0 focuses on Claude Code: Pi and Codex keep working and get the alias mapping where their agent names come from the route table, but their own tiers come later."
   ],
@@ -88,5 +88,11 @@
     "c6",
     "c8"
   ],
+  "specialist": {
+    "agentId": "a291822b65d7178f6",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T20:26:21.486Z"
+  },
   "createdAt": "2026-12-11T20:26:15.851Z"
 }
