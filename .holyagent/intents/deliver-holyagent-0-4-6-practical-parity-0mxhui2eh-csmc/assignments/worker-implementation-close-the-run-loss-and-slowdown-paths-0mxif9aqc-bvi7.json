@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxif9aqc-bvi7",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "close-the-run-loss-and-slowdown-paths",
+  "objective": "Close the run-loss and slowdown paths the re-review found in the open-merge rescue on fix/telemetry-open-merge (PR #276).",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch at c1cef2a5. Re-review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxiec72y-wt3g.md; scripts x6, x6b, x7, x8, x9, x10 under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix N1, N2, P1 and T1; also N3 and N6; N7 (a stale .git/index.lock from a killed git fails every later sync) only with a guard that never removes a lock a live git holds, for example only when no sync of this folder is running and the lock is older than a threshold. N4, N5, O3, O4, O5 optional."
+  ],
+  "constraints": [
+    "Make no version-control writes; report changed paths. Run targeted tests and mise run build; the root runs the full verify.",
+    "Never commit conflict-marker lines and never drop a run; keep every behavior the existing kill tests assert."
+  ],
+  "criteria": [
+    {
+      "text": "no run is lost when the merge was not recorded and a remote file sits in a folder HEAD lacks (x6.sh keeps after-kill-run), and every rescued file is restored even if one fails",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a reset that fails after changing files still restores the rescued runs (x7.sh keeps appended-to-clean-file)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the abort path no longer spawns git per remote file the merge touched cleanly; x8.sh time is back near 40529922's (0.75 s) rather than 14 s",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "tests that fail on c1cef2a5 cover N1, N2 and P1 (a spawn count or timing bound), and the live-abort test reaches the rescue (fails with the first rescue removed)",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "reproduction script results before and after",
+    "diff of the changed paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxidgsq5-lpxq",
+  "createdAt": "2026-12-11T03:24:06.420Z"
+}
