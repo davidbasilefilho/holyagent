@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxi96icb-aqcb",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "re-review-the-repair-round-on-feat-codex",
+  "objective": "Re-review the repair round on feat/codex-instruction-parity (PR #275) against the first review's ledger.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-feat-codex-instructions. Range: 33602a18..7b7fe3c. Diff file without generated dist: /home/user/holyagent-work/cx-rereview.diff. Ledger: first review /home/user/holyagent-work/reports2/assignment-0mxi7jupn-03j0.md (B1 blocking, O1-O10 optional) and repair report /home/user/holyagent-work/reports2/assignment-0mxi8ajwe-8i9l.md (B1, O1-O9 fixed; O10 partly; O8 moved the visual sections out of the root into the dev-server skill only). Codex 0.172.0 sources fetched earlier are under /tmp/claude-0/s/668644498738/scratchpad/cx/ and rv/.",
+    "Check each ledger item as fixed, open or rejected; check the new Codex wording against the Codex source; judge whether moving the visual acceptance and render-target rules out of the root text leaves a Codex root without rules it needs before it loads dev-server; look for regressions. Load the holyagent:instruction-writing skill for the text."
+  ],
+  "constraints": [
+    "Read-only: no edits, no git writes, no edits under .git/ or .holyagent/; scratch files only under /tmp/claude-0/s/668644498738/scratchpad. Do not rebuild dist in the worktree."
+  ],
+  "criteria": [
+    {
+      "text": "each finding has a reproduction or source trace, a severity and a fix; blocking findings are separated from optional ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "states for each ledger item whether it is fixed, open or rejected, and whether Claude and Pi outputs stay unchanged and the Codex texts fresh",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-feat-codex-instructions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi8ajwe-8i9l"
+  ],
+  "createdAt": "2026-12-11T00:33:58.620Z"
+}
