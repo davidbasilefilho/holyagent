@@ -1,0 +1,37 @@
+{
+  "id": "assignment-0mxj597qq-s8q1",
+  "intentId": "intent-0mxj58nft-ngdi",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "slug": "trace-how-holyagent-decides-how-much",
+  "objective": "Trace how HolyAgent decides how much parallel work a machine takes (writer admission, the heavy-check lease, the readings behind them) and list testable hypotheses for making it fit real load better.",
+  "state": "Ready",
+  "scope": [
+    "Read /home/user/holyagent at its checkout (dev-equivalent source): packages/core/src/domain/budget.ts, packages/core/src/lease/lease.ts, packages/runtime/src/cli/lease.ts and assignment.ts (where the reading is taken and admission refused), packages/core/src/domain/route.ts (isWriter), packages/core/src/domain/plan.ts, the root instruction text about budgets and leases (packages/runtime/src/instructions/claude-5.5/root/assignments.md), mise.toml (how this repository puts check, lint and test under the lease and leaves build outside it), and the tests of budget and lease. Also note how Pi and Codex reach the same code."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'faça um hillclimb pra melhorar machine-aware holyagent'. Observed on 2026-12-11 in this 4-core, 15 GiB container: with 2 writers admitted the one-minute load sat at 14 to 17 while one heavy check held the lease, and a read-mostly Worker.operations data extraction was refused a slot ('budget is 1, limited by load'). Keep proposals adaptive and general across machines (Windows has no load average) and harnesses, with no new required setting and no added friction."
+  ],
+  "criteria": [
+    {
+      "text": "The report traces each input to the admission decision and to the lease (cores, memory, load, heavy checks, which roles count as writers, what runs under the lease and what does not) with file and line evidence",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report lists ranked, testable hypotheses for why the observed load exceeded the cores and why a light task was refused, each with the measurement on this machine that would confirm or refute it and the smallest code change it implies",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "trace"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1"
+  ],
+  "createdAt": "2026-12-11T15:31:52.562Z"
+}
