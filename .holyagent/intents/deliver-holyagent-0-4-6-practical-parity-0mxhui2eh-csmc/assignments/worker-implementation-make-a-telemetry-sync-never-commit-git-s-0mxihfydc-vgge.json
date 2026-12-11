@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxihfydc-vgge",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "slug": "make-a-telemetry-sync-never-commit-git-s",
+  "objective": "Make a telemetry sync never commit git's conflict-marker lines, whatever state a killed git left, and recover the other stale locks a killed git leaves, on fix/telemetry-open-merge (PR #276).",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch at 7f8269a5. Third review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxigndeo-wp5z.md; scripts x13 (real kill, strace delay), x14 under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix M1 by keeping clearStaleLock and making the commit path drop run-file lines that match git's conflict markers before staging (a record is a JSON line, so such a line is never a record); also N10 (apply the same age rule to ORIG_HEAD.lock, HEAD.lock, ref locks and packed-refs.lock a sync's git writes), the lock JSDoc overclaim, N8 (a test for the mkdir in restoreRuns) and N9 (clean and bound the detail on the integrate route)."
+  ],
+  "constraints": [
+    "Make no version-control writes; report changed paths. Run targeted tests and mise run build; the root runs the full verify.",
+    "Never drop a run and keep every behavior the existing kill tests assert; a stripped marker line is reported like other skipped lines."
+  ],
+  "criteria": [
+    {
+      "text": "no sync commits a conflict-marker line in a run file, whatever state a killed git left (x13.sh c2 leaves no marker on the remote), and every record line in that file still reaches the remote",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a stale ORIG_HEAD.lock, HEAD.lock, ref lock or packed-refs.lock older than the threshold left by a killed git no longer fails every later sync, and a young one is left alone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tests that fail on 7f8269a5 cover M1 (markers in the working file with an aged lock and no open merge), the other stale locks and the mkdir in restoreRuns",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "test runs with counts",
+    "reproduction script results before and after",
+    "diff of the changed paths"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-open-merge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxif9aqc-bvi7",
+  "createdAt": "2026-12-11T04:25:16.224Z"
+}
