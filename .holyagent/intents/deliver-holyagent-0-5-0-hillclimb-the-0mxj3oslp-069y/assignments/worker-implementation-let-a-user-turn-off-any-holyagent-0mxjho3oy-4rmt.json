@@ -1,0 +1,90 @@
+{
+  "id": "assignment-0mxjho3oy-4rmt",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "let-a-user-turn-off-any-holyagent",
+  "objective": "Let a user turn off any HolyAgent integration (Claude Code, Pi, Codex) so that turning it off removes only the configuration HolyAgent itself wrote for it, and doctor and the setup notices stop checking that integration until it is turned on again.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch from dev 144cade; run bun install --frozen-lockfile there first, node_modules is not shared). Read first: packages/core/src/config/settings.ts (INTEGRATIONS and the settings view), packages/core/src/config/schema.ts, packages/runtime/src/cli/settings.ts, packages/runtime/src/cli/setup.ts (the harness chooser, --undo and its setup record for Claude settings), packages/core/src/setup/{settings,doctor,scope}.ts, packages/runtime/src/setup/{doctor,check,pi-install,pi-settings,pi-check,record,steps}.ts, packages/runtime/src/setup/codex/{setup,cloud,startup,assets,instructions}.ts, docs/usage.md, docs/setup-surfaces.md, docs/pi/configuration.md and docs/install/. First establish, from the code, every place each integration's setup writes (Claude settings keys and plugin entries, Pi package registrations and settings, Codex config, AGENTS.md block, role files and plugin) and which of those writes are recorded so they can be taken back safely; report that map. Then add one switch per integration, read and written through the existing settings surfaces (holyagent settings and the setup harness chooser), stored in the HolyAgent config like the other settings. Turning an integration off removes, in that same command, only what HolyAgent wrote and recorded for it, only while the value still equals what HolyAgent wrote; a value the user changed, and anything with no record, stays and is reported with a ~ line saying to remove it by hand (Claude's existing --undo is the model to reuse, not duplicate). Shared things another enabled integration still needs (the CLI itself, ctx7, the state branch, the user's telemetry repository and records) stay. Doctor, doctor --fix, setup's check and the SessionStart setup notice skip an integration that is off and say once that it is off; turning it back on (switch or setup) reinstalls as setup does today. Default stays on for every integration a user already set up, so nothing changes for existing installs."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'desabilitar o pi ou qualquer integração devia reverter/remover as configurações gerenciadas pelo holyagent'. The Intent records the reading: turning off Pi, Claude Code or Codex undoes only what HolyAgent wrote, and doctor stops checking that integration.",
+    "Follow AGENTS.md: Effect for effects and tagged errors, Effect Schema at data boundaries with onExcessProperty error, Bun APIs and Bun Shell, JSDoc on every exported item. Never delete or overwrite a value HolyAgent did not write or that the user changed, because a user's own configuration must survive an off switch. Honor --dry-run where setup honors it. Another writer owns packages/runtime/src/setup/codex/*.generated.json, packages/runtime/src/cli/hook.ts, packages/runtime/src/instructions and packages/integrations: do not edit them; if the SessionStart notice can only be changed in hook.ts or an integration file, report the exact change needed instead. Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Each of Claude Code, Pi and Codex has an on/off switch settable through holyagent settings and the setup harness chooser, stored in the HolyAgent config, defaulting to on for existing installs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Turning an integration off removes in the same command only what HolyAgent wrote and recorded for it while the value is unchanged, keeps user-changed or unrecorded values with a ~ line, keeps what another enabled integration still needs, and honors --dry-run",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Doctor, doctor --fix, setup's check and the SessionStart setup notice skip an integration that is off and say once that it is off, and turning it back on restores it as setup does today",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover turning each integration off and on, a user-changed value surviving, dry-run writing nothing and doctor skipping an off integration, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, and the setup docs describe the switch",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the integration switch, its undo, the checks that skip an off integration, their tests and docs change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "write-map"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/config",
+    "packages/core/src/setup",
+    "packages/core/src/api/setup.ts",
+    "packages/core/tests",
+    "packages/runtime/src/cli/settings.ts",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/src/setup/doctor.ts",
+    "packages/runtime/src/setup/check.ts",
+    "packages/runtime/src/setup/pi-install.ts",
+    "packages/runtime/src/setup/pi-settings.ts",
+    "packages/runtime/src/setup/pi-check.ts",
+    "packages/runtime/src/setup/record.ts",
+    "packages/runtime/src/setup/steps.ts",
+    "packages/runtime/src/setup/settings.ts",
+    "packages/runtime/src/setup/report.ts",
+    "packages/runtime/src/setup/tui",
+    "packages/runtime/src/setup/codex/setup.ts",
+    "packages/runtime/src/setup/codex/cloud.ts",
+    "packages/runtime/src/setup/codex/startup.ts",
+    "packages/runtime/src/setup/codex/assets.ts",
+    "packages/runtime/tests/setup-integration-off.test.ts",
+    "packages/runtime/tests/setup-cli.test.ts",
+    "packages/runtime/tests/doctor.test.ts",
+    "docs/usage.md",
+    "docs/setup-surfaces.md",
+    "docs/pi/configuration.md",
+    "docs/install"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c4",
+    "c9"
+  ],
+  "createdAt": "2026-12-11T21:19:22.546Z"
+}
