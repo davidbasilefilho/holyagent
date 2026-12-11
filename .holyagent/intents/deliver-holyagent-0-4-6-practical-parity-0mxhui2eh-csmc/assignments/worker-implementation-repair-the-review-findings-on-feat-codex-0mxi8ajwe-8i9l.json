@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-review-findings-on-feat-codex",
   "objective": "Repair the review findings on feat/codex-instruction-parity (PR #275): restore the read-only rule for Codex read-only roles and word the Codex questions, resume, closing and spawn controls as Codex 0.172.0 has them.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-feat-codex-instructions (branch feat/codex-instruction-parity, head 33602a18). Review report: /home/user/holyagent-work/reports2/assignment-0mxi7jupn-03j0.md (B1 blocking, O1-O10 optional), with Codex sources it cites; earlier fetched Codex sources are in /tmp/claude-0/s/668644498738/scratchpad/cx/.",
     "Fix B1 and O1 (request_user_input is Plan-mode only; Default mode asks in plain text, no 'defect' sentence for Codex), O2 (resume_agent in V1), O3 (close a finished specialist unless it will be continued, since completed agents count toward agents.max_threads), O4 (spawn without a forked history: fork_turns none in V2, no fork_context in V1), O5 (lead line exempts any thread that is not the user-facing root), O6 (stale startup-note wording), O7 (agent-device and 'without a shell' leftovers, add agent-device to OTHER_HOST_CONTROLS), O8 (ship the visual sections once), O9 (meaningful size assertions; fail on unused edit keys). O10 at your judgement."
@@ -61,5 +61,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxi4ryia-h4gq",
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T00:09:11.648Z"
+  },
   "createdAt": "2026-12-11T00:09:07.646Z"
 }
