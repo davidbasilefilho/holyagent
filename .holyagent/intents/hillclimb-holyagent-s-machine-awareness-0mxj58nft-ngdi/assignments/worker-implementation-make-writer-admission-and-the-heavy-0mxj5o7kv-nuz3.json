@@ -80,6 +80,7 @@
     "c5"
   ],
   "specialist": {
+    "agentId": "aeff31962457b8f60",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-11T15:46:35.328Z"
