@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxj3v76b-9qo5",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "audit-holyagent-s-root-and-specialist",
+  "objective": "Audit HolyAgent's root and specialist instructions for restrictions and ceremony that a capable model no longer needs, and propose the cuts and rewrites that make the agentic process more efficient and precise while adaptive and less restrictive.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd, detached at dev 2cdbc797). Sources: packages/runtime/src/instructions/requirements (behavior requirements tree), claude-5.5/root, claude-5.5/specialist, claude-5.5/roles, claude-5.5/shared and the generated Claude root agent packages/integrations/claude/dist/holyagent/agents/holyagent.md (52,410 bytes); routing in packages/core/src/routing and the dispatch text. Baseline sizes: /home/user/holyagent-work/baseline-050.txt. Load the instruction-writing skill and audit against it."
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes.",
+    "Maintainer direction, binding: make the agentic process more efficient and precise while being adaptive and less restrictive; agents are now good at writing subagent prompts; force them not to default to their own model, ideally by blocking it; keep encouraging light-specialist orchestration and dynamic workflow usage (Claude Code and Pi have workflows, Codex does not); for fixed roles and effort routing, guide the root to a better decision instead of strictly applying the reasoning-effort data; Intents and Assignments stay as the system for cross-system resumability and agent collaboration, scoped to task and project; HolyAgent stays a system on top of existing harnesses; practical parity includes Codex. Keep approval boundaries (merge to main, publishing, destructive steps, credentials) and evidence-based acceptance."
+  ],
+  "criteria": [
+    {
+      "text": "lists concrete candidate changes ranked by expected gain, each naming the requirement ids and source files it touches, what the model would do differently, the bytes saved, and the risk to behavior the maintainer wants kept",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "proposes how model and effort choice moves from a strict route table to guidance the root applies per task, with the route data kept as a recommendation, and how a subagent is kept off the root's own model",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "separates rules that guard approvals, safety or correctness, which stay, from ceremony and restriction that can go",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "ranked change list with ids, files, bytes and risk"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-11T14:52:59.028Z"
+}
