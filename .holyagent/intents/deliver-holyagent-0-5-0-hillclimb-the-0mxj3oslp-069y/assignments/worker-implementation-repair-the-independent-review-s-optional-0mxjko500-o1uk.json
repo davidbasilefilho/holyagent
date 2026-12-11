@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-independent-review-s-optional",
   "objective": "Repair the independent review's optional findings on PR #283 so the tiered base agents keep the capabilities the old roles had and their text and docs are accurate.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in /home/user/holyagent-feat-soft-specialists (branch feat/soft-specialists, head 04b4f6bc, already committed; your changes stay uncommitted for the root). The review report is /home/user/holyagent-work/reports2/review-a017.md; fix these findings from it: O2 for the visual kind only: default-visual and heavy-visual go back to a denylist like the old worker-visual (inherit the session's MCP servers, deny agent spawning, workflows, messaging and the other tools the writers deny), so a project inspecting through Playwright or DevTools MCP keeps it; readers keep their allowlist. O4: the root's dispatch text says to use the printed agent or warm agent and to set effort as the routing text says, so it no longer conflicts with the per-kind effort guidance; make the alias files' fallback effort consistent with their base agent unless a test or doc shows xhigh is intended. O5: docs/hooks.md (eighteen route agents -> the base agents plus aliases), docs/cache-and-workflows.md (agent() options and entries as workflows.md now says), packages/integrations/codex/README.md byte figures. O6: docs/decisions.md's reason for removing the Pi gate (the maintainer asked for the guard's removal; Pi agent files pin no model). O7: 'the writing bar below' -> where it really is, in every family that has it; decisions.md's claim about the brief pointing to the skill; add the role names to the methods SKILL.md index lines in every family so a brief's role maps to its reference. O8: a reader reports a missing ctx7 instead of installing it (the install step stays for writers). O9: per-kind descriptions so a reader's description does not list edits it cannot make, fix 'Use for only work that', route the dev-server skill to the writer and visual kinds and hillclimb to readers where the old validator reached it, narrow scripts/model-guard-removal.test.ts to hooks.json, the removed files and the exception text (not every mention of PostModelSwitch) with a decoded type instead of a bare cast, and fix the two stale JSDoc comments named. Keep the requirement coverage complete."
   ],
@@ -51,5 +51,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxjfrstn-w9uk",
+  "specialist": {
+    "agentId": "a1ea728733b442a83",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T22:43:30.804Z"
+  },
   "createdAt": "2026-12-11T22:43:23.089Z"
 }
