@@ -19,7 +19,7 @@ const standalonePayload = "packages/runtime/src/setup/codex/standalone.generated
 const instructionsFolder = "packages/runtime/src/setup/codex/instructions"
 const root = join(import.meta.dir, "../../..")
 const note = (path: string) => generatedNote(source, path)
-const skills = await Effect.runPromise(skillFiles("gpt-6.2", note, undefined, { host: "codex" }))
+const skills = await Effect.runPromise(skillFiles("gpt-6.2", note))
 validateOwnedSkills(skills)
 const files = skills.map(({ path, content }) => ({ path: `skills/${path}`, content }))
 

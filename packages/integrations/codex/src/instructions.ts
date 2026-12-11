@@ -112,13 +112,6 @@ const QUESTION =
   "Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
 
 /**
- * What the root keeps of the visual sections: which work is visual and that the `dev-server` skill
- * holds its rules, so a bounded fix to what renders does not skip the baseline and acceptance.
- */
-const VISUAL_POINTER =
-  "## Visual work\n\nWork whose result renders (an interface's screens, components, styles or layout, or a terminal screen) is visual work whatever the request calls it, a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill and the platform design skill: `dev-server` holds the baseline, brief, capture and acceptance rules for visual work and the shared render target."
-
-/**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
  * has no workflow tool and no Pi tools, and no hook that puts session state or the end-of-work
  * reminder into context, so each passage that names one is reworded for the controls Codex has (the
@@ -156,7 +149,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "workflows.md": [
     section(
       "## Workflows",
-      `## Launching\n\nUse \`assignment create\`, then \`plan\`, and take the route it recommends: it lists the ready Assignments to launch, each with ${spawn}, and names a warm specialist in \`continues\` to continue with ${message} instead of launching a new one.\n\nA progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.`,
+      `## Launching\n\nUse \`assignment create\`, then \`plan\`, and start from the route it recommends: it is advice, so size a fan-out to the list. It lists the ready Assignments to launch, each with ${spawn} under its own agent type; start them all together, so independent work and fan-outs run in parallel. It names a warm specialist in \`continues\` to continue with ${message} instead of launching a new one.\n\nA progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.`,
     ),
     section("## Native tools", ""),
     replace(
@@ -186,10 +179,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "(a decision is asked as Task list and messages says)",
     ),
     // A Codex profile restricts no tool, so no reviewer lacks a shell.
-    replace(
-      "Apply the visual acceptance and repair rules to material visual findings.",
-      "Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings.",
-    ),
     replace(
       "Reviewers without a shell (audit, security, artifact) read the diff file",
       "Reviewers read the diff file",
@@ -223,11 +212,21 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "with the recommended one first and the reason.",
       "with the recommended one first and the reason; a plain-text question gives the recommended answer and its reason.",
     ),
+    replace(
+      "or their answer through the host's native question tool. Ask only when the relayed",
+      "or their answer to your question. Ask only when the relayed",
+    ),
   ],
   "identity.md": [
     replace("ask through the structured question tool whether to push", "ask whether to push"),
   ],
   "routing.md": [
+    // The agent type's profile pins its model and effort, so the root adapts by choosing the agent
+    // type whose capability, model and effort fit the task.
+    paragraph(
+      "The agent, model and effort `assignment dispatch` prints",
+      "The agent, model and effort `assignment dispatch` prints are a measured recommendation, not a rule, and the agent type's profile pins its model and effort: choose the agent type whose capability (read-only or writing), model and effort the task needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. A brief names neither.",
+    ),
     replace("choose one through the structured question tool.", "ask which one to use."),
   ],
   "user-messages.md": [
@@ -238,7 +237,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     replace("holyagent reminders and session-start status,", "holyagent reminders,"),
     replace(" workflow diagnostics,", ""),
   ],
-  "version-control.md": [paragraph("A Stop reminder lists what this session opened", "")],
+  "version-control.md": [paragraph("A Stop reminder lists", "")],
   "skills.md": [
     replace(
       "Read the matching HolyAgent skill file, keep its rules for the rest of that work, and read each when several apply. When you know a skill applies to a specialist's work, name its file in that specialist's brief; specialists also read a skill file themselves when their Assignment enters its situation.",
@@ -248,10 +247,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "Never infer completeness from a silent SessionStart: the hook says nothing in a cloud session by design.",
       "Never infer completeness from the absence of a notice.",
     ),
-    // The Codex `dev-server` skill carries these two sections and loads on demand (`skills.ts`), so
-    // the always-loaded text keeps only what makes it load, a bounded fix included.
-    section("## Visual work", VISUAL_POINTER),
-    section("## Shared render target", ""),
   ],
 }
 
