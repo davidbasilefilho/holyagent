@@ -203,19 +203,22 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(hillclimbRoute).toContain("Ordinary building, fixing, writing and research")
     expect(hillclimbRoute).not.toContain("more than one change-and-check cycle")
     expect(hillclimbRoute).not.toContain("another quality")
+    // The root names visual work and points to `dev-server`, which holds its rules.
     const routing = read(join(FAMILY, "root/skills.md"))
-    expect(routing).toContain("Your final pass decides visual acceptance")
-    expect(routing).toContain(
+    const visual = read(join(FAMILY, "skills/dev-server/SKILL.md"))
+    expect(visual).toContain("Your final pass decides visual acceptance")
+    expect(visual).toContain(
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
-    expect(routing).toContain("may dispatch the baseline collector first")
+    expect(visual).toContain("may dispatch the baseline collector first")
     // A short request to improve existing work loads hillclimb, and work whose result renders is
     // visual work whatever the request calls it, so its design skill and review follow unasked.
     expect(hillclimbRoute).toContain(
       "or to improve or polish existing work, however briefly worded",
     )
     expect(routing).toContain("is visual work whatever the request calls it")
-    expect(routing).toContain("Give every specialist whose work changes or judges what renders")
+    expect(routing).toContain("load the HolyAgent `dev-server` skill")
+    expect(visual).toContain("Give every specialist whose work changes or judges what renders")
     const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
     const references = skills
       .filter((skill) => skill.path.startsWith("hillclimb/references/"))

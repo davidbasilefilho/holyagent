@@ -610,7 +610,7 @@ describe("agents", () => {
     const content = agent("holyagent")?.content ?? ""
     for (const rule of [
       "Acknowledge a user message that arrives mid-turn with one short line",
-      "Mention is not authorization",
+      "mention, suggestion or capability question is not approval",
       "Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion",
       "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
@@ -1080,10 +1080,11 @@ describe("agents", () => {
       )
   })
 
-  test("the root briefs a review with cwd, diff file and range, reads long files by sections and sends long logs to a file", () => {
+  test("the root briefs a review with diff file and range, reads long files by sections and sends long logs to a file", () => {
     const root = agent("holyagent")?.content ?? ""
+    // The brief the CLI writes names the work tree, so the root adds only the diff file and range.
     expect(root).toContain(
-      "names the reviewer's working directory (cwd), the path of the diff file",
+      "names the path of the diff file a writer lists as `diff-file` evidence and the range under review",
     )
     expect(root).toContain("by sections with an offset and a limit")
     expect(root).toContain("to a file and read a summary of it")
@@ -1189,7 +1190,7 @@ describe("agents", () => {
       "A validated vulnerability introduced or worsened",
       "Do not poll or send status nudges",
       "A wake that changes nothing needs only a status",
-      "The route table, not the brief, sets model and effort",
+      "are a measured recommendation, not a rule",
       "data, list or count corrections",
       "resolving conflicts in tests or generated files",
       "Worker.validation for gate runs",
@@ -1516,6 +1517,9 @@ describe("agents", () => {
 
   test("root visual guidance gates the first visual dispatch and requires acceptance of final captures", () => {
     const root = agent("holyagent")?.content ?? ""
+    // The root names visual work and loads `dev-server`, which holds the rules.
+    expect(root).toContain("load the HolyAgent `dev-server` skill and the platform design skill")
+    const visual = ownedSkill("dev-server")?.content ?? ""
     for (const part of [
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
       "Your final pass decides visual acceptance",
@@ -1523,9 +1527,8 @@ describe("agents", () => {
       "If captures are missing or unviewable, request them",
       "`web-design`, `mobile-design`, `desktop-design` or `tui-design`",
       "judge the changed final captures",
-      "a web app or served static build, a terminal UI, a desktop or mobile app",
     ])
-      expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
+      expect({ part, found: visual.includes(part) }).toEqual({ part, found: true })
     expect(generated.some(({ path }) => path.endsWith("/visual-judging/SKILL.md"))).toBe(false)
     // The platform skill reaches both specialists by a literal path: the dispatch rules (the root
     // body and the session-start core alike) say a brief names a plugin file by its absolute path
@@ -1546,13 +1549,12 @@ describe("agents", () => {
     expect(agent("reviewer-visual")?.content).toContain(
       "final captures that Worker.visual or Worker.operations saved",
     )
-    const pointers = agent("holyagent")?.content ?? ""
+    const devServer = ownedSkill("dev-server")
     for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design"])
-      expect({ name, found: pointers.includes(CLAUDE_SKILLS.reference(name)) }).toEqual({
+      expect({ name, found: devServer?.content.includes(`\`${name}\``) }).toEqual({
         name,
         found: true,
       })
-    const devServer = ownedSkill("dev-server")
     expect(field(devServer?.content ?? "", "description")).toContain(
       "a terminal UI, a desktop app, or an Android or iOS app",
     )
@@ -1599,14 +1601,11 @@ describe("agents", () => {
     }
     expect(ROOT_SECTIONS).not.toContain("visual.md")
     expect(ROOT_SECTIONS).not.toContain("ci.md")
-    const pointers = agent("holyagent")?.content ?? ""
     for (const [name, parts] of Object.entries(extracted)) {
       const skill = ownedSkill(name)?.content
       expect({ name, generated: skill !== undefined }).toEqual({ name, generated: true })
       expect(field(skill ?? "", "name")).toBe(name)
       expect(field(skill ?? "", "description")).toBeTruthy()
-      expect(pointers).toContain(CLAUDE_SKILLS.reference(name))
-      expect(root).toContain(CLAUDE_SKILLS.reference(name))
       for (const part of parts) {
         expect({ name, part, inSkill: skill?.includes(part) }).toEqual({
           name,
@@ -1616,10 +1615,13 @@ describe("agents", () => {
         expect({ name, part, inRoot: root.includes(part) }).toEqual({ name, part, inRoot: false })
       }
     }
-    // The brief essentials stay in the root: full task with reasons, keep-working, a real check.
+    // The root keeps the full-task rule for briefs; the real-check rule for an outside agent lives
+    // in the instruction-writing skill, which the host lists by description.
     const briefs = read(`${CLAUDE}/root`, "instruction-guidelines.md")
-    for (const part of ["Keep working until everything asked is done", "A real check before"])
-      expect(briefs).toContain(part)
+    expect(briefs).toContain("could a colleague with no context act on it")
+    expect(ownedSkill("instruction-writing")?.content).toContain(
+      "Require one real check against clear criteria before",
+    )
   })
 
   test("every agent prompt, the root's and each specialist's, says 'Respond tersely.'", () => {
@@ -1636,7 +1638,7 @@ describe("agents", () => {
   test("the root and every specialist with routed skills load them proactively, not on demand", () => {
     const agents = generated.filter((file) => file.path.includes("/agents/"))
     const root = agents.find((file) => file.path.endsWith("/agents/holyagent.md"))?.content ?? ""
-    expect(root).toContain("load the matching skill by name before acting on that part of the work")
+    expect(root).toContain("load that skill by name before acting on that part of the work")
     expect(root).toContain("without waiting for the user to name it")
     expect(root).toContain("name it in that specialist's brief")
     expect(root).not.toMatch(/on demand/i)
@@ -1721,7 +1723,7 @@ describe("agents", () => {
   test("the root states its own mistaken-request and no-filler rules once, each mapped to a requirement", () => {
     const root = agent("holyagent")?.content ?? ""
     const once = (text: string, phrase: string) => text.split(phrase).length - 1
-    expect(once(root, "Continue as requested if feasible and authorized")).toBe(1)
+    expect(once(root, "continue as requested if feasible and authorized")).toBe(1)
     expect(once(root, "free of filler, redundant summaries and boilerplate")).toBe(1)
     const requirements = REQUIREMENTS
     expect(requirements).toContain("- R-FLAG:")

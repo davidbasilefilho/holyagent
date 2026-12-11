@@ -15,6 +15,7 @@ The tag after each rule names its page: P1 Best Practices for Prompts, P2 Kimi K
 - Give the full task, intent and constraints, with the reason beside each rule, so the reader can apply it beyond the example. Lead with what to do, and name what to avoid when the context shows the reader would otherwise do it (a known failure, the user's stated dislikes); scope each broad rule. (P1 "Including More Details in Your Request"; the positive phrasing is house; UH)
 - Write calmly in imperative verbs, with no capital-letter emphasis, boosters such as "be extra careful" or "if in doubt" defaults, which push models to overreach. Give a concrete threshold instead of "important" or "minor". (house; UH)
 - Put the full task with its reasons in every brief. A brief for another agent also carries three rules: keep working until the task is done, stop and report once it is done and checked, and run a real check before done. (house)
+- When a brief relays what the user said, tell the reader to use the facts and answers the user already gave, which reach it through another agent (an orchestrator, the delegating session), without asking again, to name them with their source in its report, and to ask only when the relayed information contradicts what it read itself or the step is irreversible. Approval is the exception and still needs the user's own words or their answer through the question tool. (house)
 
 ## Prompt shape
 
