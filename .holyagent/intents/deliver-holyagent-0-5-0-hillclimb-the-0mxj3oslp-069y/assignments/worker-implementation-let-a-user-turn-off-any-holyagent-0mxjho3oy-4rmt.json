@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "let-a-user-turn-off-any-holyagent",
   "objective": "Let a user turn off any HolyAgent integration (Claude Code, Pi, Codex) so that turning it off removes only the configuration HolyAgent itself wrote for it, and doctor and the setup notices stop checking that integration until it is turned on again.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch from dev 144cade; run bun install --frozen-lockfile there first, node_modules is not shared). Read first: packages/core/src/config/settings.ts (INTEGRATIONS and the settings view), packages/core/src/config/schema.ts, packages/runtime/src/cli/settings.ts, packages/runtime/src/cli/setup.ts (the harness chooser, --undo and its setup record for Claude settings), packages/core/src/setup/{settings,doctor,scope}.ts, packages/runtime/src/setup/{doctor,check,pi-install,pi-settings,pi-check,record,steps}.ts, packages/runtime/src/setup/codex/{setup,cloud,startup,assets,instructions}.ts, docs/usage.md, docs/setup-surfaces.md, docs/pi/configuration.md and docs/install/. First establish, from the code, every place each integration's setup writes (Claude settings keys and plugin entries, Pi package registrations and settings, Codex config, AGENTS.md block, role files and plugin) and which of those writes are recorded so they can be taken back safely; report that map. Then add one switch per integration, read and written through the existing settings surfaces (holyagent settings and the setup harness chooser), stored in the HolyAgent config like the other settings. Turning an integration off removes, in that same command, only what HolyAgent wrote and recorded for it, only while the value still equals what HolyAgent wrote; a value the user changed, and anything with no record, stays and is reported with a ~ line saying to remove it by hand (Claude's existing --undo is the model to reuse, not duplicate). Shared things another enabled integration still needs (the CLI itself, ctx7, the state branch, the user's telemetry repository and records) stay. Doctor, doctor --fix, setup's check and the SessionStart setup notice skip an integration that is off and say once that it is off; turning it back on (switch or setup) reinstalls as setup does today. Default stays on for every integration a user already set up, so nothing changes for existing installs."
   ],
@@ -86,5 +86,11 @@
     "c4",
     "c9"
   ],
+  "specialist": {
+    "agentId": "a1ea728733b442a83",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T23:12:32.587Z"
+  },
   "createdAt": "2026-12-11T21:19:22.546Z"
 }
