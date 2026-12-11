@@ -104,7 +104,12 @@ import minimaxVersionControl from "../instructions/minimax-m4/root/version-contr
 import minimaxWorkflows from "../instructions/minimax-m4/root/workflows.md" with { type: "text" }
 import minimaxHistoryRules from "../instructions/minimax-m4/shared/history-rules.md" with { type: "text" }
 import minimaxPrecedence from "../instructions/minimax-m4/shared/precedence.md" with { type: "text" }
-import { SKILL_ROUTER_MARKER, skillRouter, stripCitations } from "../instructions/skills.ts"
+import {
+  SKILL_ROUTER_MARKER,
+  type SkillAccess,
+  skillRouter,
+  stripCitations,
+} from "../instructions/skills.ts"
 import { piSkillAccess } from "./skills.ts"
 
 /**
@@ -255,22 +260,41 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
   },
 }
 
-/** Renders the selected family’s source section with its final skill paths. */
-export const piRootSection = (family: PiFamily, file: string): string =>
+/**
+ * Renders the selected family’s source section for a host: the maintainers' notes removed and the
+ * skill router filled with how that host reaches a skill (`access`). Pi and Codex build their root
+ * text from these sections.
+ */
+export const rootSection = (family: PiFamily, file: string, access: SkillAccess): string =>
   stripCitations(TEXTS[family][file] ?? "")
-    .replace(
-      SKILL_ROUTER_MARKER,
-      skillRouter("root", piSkillAccess(family, "${HOLYAGENT_PI_ROOT}")),
-    )
+    .replace(SKILL_ROUTER_MARKER, skillRouter("root", access))
     .trim()
 
-const promptOf = (family: PiFamily): string =>
-  PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)).reduce(
+/** Renders the selected family’s source section with its final skill paths. */
+export const piRootSection = (family: PiFamily, file: string): string =>
+  rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"))
+
+/**
+ * Joins rendered root sections, one for each entry of `files` in order, as the root prompt is
+ * joined: a blank line between sections, except that the history rules continue the bullet list of
+ * the version-control rules before them and so follow it on the next line.
+ */
+export const joinRootSections = (
+  files: ReadonlyArray<string>,
+  sections: ReadonlyArray<string>,
+): string =>
+  sections.reduce(
     (text, section, at) =>
       at === 0
         ? section
-        : `${text}${PI_ROOT_SECTIONS[at] === "../shared/history-rules.md" ? "\n" : "\n\n"}${section}`,
+        : `${text}${files[at] === "../shared/history-rules.md" ? "\n" : "\n\n"}${section}`,
     "",
+  )
+
+const promptOf = (family: PiFamily): string =>
+  joinRootSections(
+    PI_ROOT_SECTIONS,
+    PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)),
   )
 
 /**

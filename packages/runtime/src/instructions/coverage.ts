@@ -1284,8 +1284,8 @@ const CONSOLIDATED = {
     phrase: "is not its completion: an Assignment is done when its report arrives",
   },
   "R-WAIT-CODEX": {
-    carriedBy: "packages/runtime/src/setup/codex/assets.ts",
-    phrase: "timeout_ms: 1200000",
+    carriedBy: "packages/integrations/codex/src/instructions.ts",
+    phrase: "with a timeout of minutes where it takes",
   },
   "R-SPECIALIST-SKILLS": {
     carriedBy: "packages/runtime/src/instructions/skills.ts",
@@ -1365,9 +1365,13 @@ const CONSOLIDATED = {
     section: HILLCLIMB_REFERENCE("exploration"),
     phrase: "an unmerged branch or pull request",
   },
-  "R-CODEX-SKILLS": {
-    carriedBy: "packages/runtime/src/setup/codex/assets.ts",
-    phrase: "load the HolyAgent hillclimb skill and orchestrate it",
+  "R-CODEX-ROOT": {
+    carriedBy: "packages/integrations/codex/src/instructions.ts",
+    phrase: "the rules below are the root's, not yours",
+  },
+  "R-CODEX-SPECIALIST": {
+    carriedBy: "packages/integrations/codex/src/instructions.ts",
+    phrase: "Review the committed range, re-reviews included.",
   },
   "R-HILLCLIMB-COORDINATE": {
     section: HILLCLIMB,

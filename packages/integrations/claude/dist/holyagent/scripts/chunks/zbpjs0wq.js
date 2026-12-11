@@ -122,17 +122,17 @@ import {
   describeScope
 } from "./7sz6vvdw.js";
 import {
+  CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
   CODEX_MODEL,
   CODEX_DEFAULT_EFFORT,
-  CODEX_STARTUP_NOTE,
   codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./efp24km1.js";
+} from "./a0f2ha2z.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
@@ -2749,7 +2749,7 @@ var codexStartupFiles = fn("codexStartupFiles")(function* (target, catalogFile, 
       content: codexStartupConfig(catalog === undefined ? undefined : join5(target, catalogName))
     },
     ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
-    { path: "AGENTS.md", content: CODEX_STARTUP_NOTE },
+    { path: "AGENTS.md", content: CODEX_ROOT_TEXT },
     ...codexRoleFiles(),
     ...codexMarketplaceFiles(version).map(({ path, content }) => ({
       path: join5(CODEX_STARTUP_MARKETPLACE, path),
