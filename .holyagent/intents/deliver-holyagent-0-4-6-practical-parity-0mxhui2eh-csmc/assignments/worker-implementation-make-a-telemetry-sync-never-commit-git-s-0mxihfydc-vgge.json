@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-a-telemetry-sync-never-commit-git-s",
   "objective": "Make a telemetry sync never commit git's conflict-marker lines, whatever state a killed git left, and recover the other stale locks a killed git leaves, on fix/telemetry-open-merge (PR #276).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch at 7f8269a5. Third review with reproductions: /home/user/holyagent-work/reports2/assignment-0mxigndeo-wp5z.md; scripts x13 (real kill, strace delay), x14 under /tmp/claude-0/s/668644498738/scratchpad/rv2/. Fix M1 by keeping clearStaleLock and making the commit path drop run-file lines that match git's conflict markers before staging (a record is a JSON line, so such a line is never a record); also N10 (apply the same age rule to ORIG_HEAD.lock, HEAD.lock, ref locks and packed-refs.lock a sync's git writes), the lock JSDoc overclaim, N8 (a test for the mkdir in restoreRuns) and N9 (clean and bound the detail on the integrate route)."
   ],
@@ -49,5 +49,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxif9aqc-bvi7",
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T04:25:16.914Z"
+  },
   "createdAt": "2026-12-11T04:25:16.224Z"
 }
