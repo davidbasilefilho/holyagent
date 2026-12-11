@@ -5,7 +5,7 @@
   "roleTask": "Librarian.research",
   "slug": "establish-from-primary-sources-how",
   "objective": "Establish from primary sources how Claude Code's automatic compaction default works now and how a plugin can enforce or report it.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Claude Code 2.1.345 is installed at /opt/claude-code/bin/claude (minified JS in a binary; strings show autoCompactWindow: tokens of at least 100000 or \"auto\" for the window tuned for the model, top-level or per model in modelSettings, written by /autocompact; env CLAUDE_CODE_AUTO_COMPACT_WINDOW takes precedence; CLAUDE_AUTOCOMPACT_PCT_OVERRIDE and autoCompactEnabled exist). A secondary report (thenewstack.io/claude-code-400k-autocompact) says the default moved to about 400K around 2.1.334 with a progressive rollout. HolyAgent setup currently writes autoCompactWindow 400000 and env CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (packages/core/src/setup/settings.ts in /home/user/holyagent-fix-telemetry-open-merge)."
   ],
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T14:48:58.749Z"
+  },
   "createdAt": "2026-12-11T14:48:47.429Z"
 }
