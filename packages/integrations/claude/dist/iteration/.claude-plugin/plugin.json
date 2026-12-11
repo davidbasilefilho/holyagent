@@ -1,6 +1,6 @@
 {
   "name": "iteration",
-  "version": "0.4.6",
+  "version": "0.5.0",
   "description": "Iterate on work judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate): a light check, try, keep-or-revert loop by default, with the full baseline and evidence procedure for material, risky or noisy work. Not for ordinary building, fixing or writing.",
   "author": {
     "name": "davidbasilefilho"

@@ -20,7 +20,7 @@ Do not ask about Claude Code's built-in git instructions: they stay in force, an
 
 The cloud route: a cloud session reads its settings once, when it starts, and claude.ai syncs the plugin itself. Settings that setup writes during a running cloud session therefore take effect only in sessions started after them, and only the environment can write them before Claude Code starts. Tell the user to add this line as the claude.ai environment's setup script, which runs as root before Claude Code starts:
 
-`(cd ~ && bunx --bun holyagent@0.4.6 setup claude --cloud --non-interactive)`
+`(cd ~ && bunx --bun holyagent@0.5.0 setup claude --cloud --non-interactive)`
 
 It names the release this plugin shipped with and runs from the home directory, so a later release and the files of a repository checkout cannot change what runs as root. Pass it as written.
 
