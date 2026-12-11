@@ -5,7 +5,14 @@ import { delimiter, dirname, join, relative } from "node:path"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
+import { ROUTES } from "../src/domain/route.ts"
+import {
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  CODEX_ROOT_TEXT,
+} from "../src/setup/codex/assets.ts"
+import { codexSpecialistInstructions } from "../src/setup/codex/instructions.ts"
 import {
   CODEX_STARTUP_MARKETPLACE,
   legacyDirectCodexStartupConfig,
@@ -203,6 +210,21 @@ test("the packed public setup installs the evidence-first root rule and babysit 
   ).text()
   expect(babysit).toMatch(/restricted external dashboard is not evidence/)
   expect(babysit).toMatch(/If access is denied,.*keep that fact Unknown.*Continue independent/)
+}, 25_000)
+
+test("the packed public setup writes the assembled root text and each role's specialist text", async () => {
+  const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
+  expect(output.code, output.stdout + output.stderr).toBe(0)
+  const home = nativeHome()
+  const agents = await Bun.file(join(home, "AGENTS.md")).text()
+  // The managed block holds the root text, line endings aside.
+  expect(agents.replaceAll("\r\n", "\n")).toContain(CODEX_ROOT_TEXT.trimEnd())
+  for (const { agent } of ROUTES) {
+    const role = Bun.TOML.parse(
+      await Bun.file(join(home, "agents", `holyagent-${agent}.toml`)).text(),
+    ) as Record<string, string>
+    expect(role.developer_instructions, agent).toBe(codexSpecialistInstructions(agent))
+  }
 }, 25_000)
 
 test("default-profile TUI lists both conflicts and cancels without writing", async () => {
