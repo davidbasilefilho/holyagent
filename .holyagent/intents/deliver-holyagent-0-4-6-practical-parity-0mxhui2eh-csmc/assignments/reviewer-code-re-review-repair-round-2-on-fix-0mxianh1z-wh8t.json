@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxianh1z-wh8t",
+  "intentId": "intent-0mxhui2eh-csmc",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.code",
+  "slug": "re-review-repair-round-2-on-fix",
+  "objective": "Re-review repair round 2 on fix/telemetry-gaps (PR #274), range 9d38db75..ee3f5137, against the second review's ledger.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-fix-telemetry-gaps (cwd), branch fix/telemetry-gaps, range 9d38db75..ee3f5137. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-r3.diff. Prior review report with the findings ledger (N1-N5, R4-R12): /home/user/holyagent-work/reports2/assignment-0mxi849ia-rir2.md. Writer report: /home/user/holyagent-work/reports2/assignment-0mxi9jhhh-lq7b.md."
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Run targeted tests only; the full suite already passed at ee3f5137 (5482 pass, 0 fail).",
+    "Behavior change to judge: Claude no longer falls back to machines/<id>-claude; it merges another history found on machines/<id> and keeps pushing there."
+  ],
+  "criteria": [
+    {
+      "text": "states for each open ledger item (N1-N5, R4-R12) whether it is fixed, open or rejected, with a reproduction or source trace",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "no telemetry record is lost and no sync path stays failing on any harness (Claude, Pi, Codex) after the change, or each such path is reported as a blocker with a reproduction",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "each fix has a test that fails without it, or the gap is reported",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "findings with severity, scope and evidence; blocking findings separated from optional ones"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-telemetry-gaps"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxi9jhhh-lq7b"
+  ],
+  "followUpOf": "assignment-0mxi849ia-rir2",
+  "createdAt": "2026-12-11T01:15:09.720Z"
+}
