@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-record-loss-and-stuck-sync",
   "objective": "Close the record-loss and stuck-sync paths the telemetry re-review found on fix/telemetry-gaps, so no sync path loses a record or stays failed for good.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-gaps (branch fix/telemetry-gaps, head 9d38db75; 9d38db75 only changed packages/runtime/tests/cli-output.test.ts). Re-review report: /home/user/holyagent-work/reports2/assignment-0mxi849ia-rir2.md; its scripts e1-e4m and mutated copy are in /tmp/claude-0/s/668644498738/scratchpad/rr/.",
     "Fix N3 (settleConflicts keeps lines appended to the working file before it overwrites it), N2 (a machine-branch push refused as behind fetches that branch, merges it with unrelated histories and the union settle, and pushes again, for Claude, Pi and Codex, replacing the name fallback if that is simpler), N1 (a test that fails without the merge retry, or drop the retry and its doc sentence), N5 (a clear message when runs keep arriving), N4 (docs: merge or close old per-harness PRs before upgrading), and the nits R4, R5, R6, R7, R9, R11 and R12 where the fix is small."
@@ -57,5 +57,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxi75ih1-0yw1",
+  "specialist": {
+    "agentId": "ad1ede1f0e1a97474",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T00:44:08.698Z"
+  },
   "createdAt": "2026-12-11T00:44:04.037Z"
 }
