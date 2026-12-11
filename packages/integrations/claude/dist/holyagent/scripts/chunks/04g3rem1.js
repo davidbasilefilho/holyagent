@@ -524,6 +524,7 @@ var rescueRuns = (folder, env) => gen(function* () {
   }
   return rescued;
 });
+var PART_LIMIT = 140;
 var restoreRuns = (folder, rescued) => forEach(rescued, ({ path, lines }) => try_({
   try: () => {
     const file = join(folder, path);
@@ -546,7 +547,7 @@ var restoreRuns = (folder, rescued) => forEach(rescued, ({ path, lines }) => try
   const failures = outcomes.filter((outcome) => outcome !== undefined);
   return failures.length === 0 ? void_ : fail3(new TelemetryFailed2({
     step: "merge",
-    detail: failures.map((failure) => failure.detail).join("; ")
+    detail: clean(failures.map((failure) => failure.detail).join("; "), PART_LIMIT)
   }));
 }));
 var abortMerge = (folder, env) => gen(function* () {
@@ -562,7 +563,7 @@ var abortMerge = (folder, env) => gen(function* () {
   const unrestored = yield* restoring.pipe(map3(() => ""), catch_((failure) => succeed3(`; ${failure.detail}`)));
   return yield* new TelemetryFailed2({
     step: "merge",
-    detail: `${reset.stderr || `exit ${reset.code}`}${unrestored}`
+    detail: `${clean(reset.stderr || `exit ${reset.code}`, PART_LIMIT)}${unrestored}`
   });
 });
 var concludeMerge = (folder, env, machine) => gen(function* () {
@@ -608,12 +609,63 @@ var finishOpenMerge = (folder, env, machine) => gen(function* () {
     return yield* new TelemetryFailed2({ step: "merge", detail: UNFINISHED });
 });
 var STALE_LOCK_MS = 60 * 60 * 1000;
-var clearStaleLock = (folder) => try_(() => {
-  const lock = join(folder, ".git", "index.lock");
-  if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS)
-    rmSync(lock, { force: true });
-}).pipe(ignore);
+var lockFilesIn = (gitDir) => {
+  const found = [];
+  const visit = (dir, deep) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (deep)
+          visit(join(dir, entry.name), true);
+      } else if (entry.name.endsWith(".lock"))
+        found.push(join(dir, entry.name));
+    }
+  };
+  visit(gitDir, false);
+  visit(join(gitDir, "refs"), true);
+  return found;
+};
+var clearStaleLocks = (folder) => gen(function* () {
+  const locks = yield* try_(() => lockFilesIn(join(folder, ".git"))).pipe(orElseSucceed(() => []));
+  for (const lock of locks)
+    yield* try_(() => {
+      if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS)
+        rmSync(lock, { force: true });
+    }).pipe(ignore);
+});
+var dropMarkerLines = (folder, env) => gen(function* () {
+  const listed = yield* gitOk("status", folder, env, [
+    "status",
+    "--porcelain",
+    "-z",
+    "--no-renames",
+    "--untracked-files=all",
+    "--",
+    EVENTS_FOLDER
+  ]);
+  let dropped = 0;
+  for (const entry of listed.split("\x00")) {
+    const path = entry.replace(/^.{1,2} /, "");
+    const file = join(folder, path);
+    if (!RUN_PATH.test(path) || !existsSync(file) || sizeOf(file) > MAX_FILE_BYTES)
+      continue;
+    dropped += yield* try_({
+      try: () => {
+        const text = readFileSync(file, "utf8");
+        const kept = withoutMarkers(text);
+        if (kept === text)
+          return 0;
+        writeFileSync(file, kept);
+        return text.split(`
+`).length - kept.split(`
+`).length;
+      },
+      catch: (cause) => new TelemetryFailed2({ step: "add", detail: String(cause) })
+    });
+  }
+  return dropped;
+});
 var commitRuns = (folder, env) => gen(function* () {
+  const dropped = yield* dropMarkerLines(folder, env);
   yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER]);
   const changed = (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== "";
   if (changed)
@@ -624,7 +676,7 @@ var commitRuns = (folder, env) => gen(function* () {
       "-m",
       `telemetry: runs up to ${new Date().toISOString()}`
     ]);
-  return changed;
+  return { changed, dropped };
 });
 var WOULD_OVERWRITE = /would be overwritten/i;
 var MERGE_ATTEMPTS = 3;
@@ -681,7 +733,8 @@ var integrate = (folder, env, machine, branch = BRANCH) => gen(function* () {
       step: "merge",
       detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`
     });
-  if (yield* concludeMerge(folder, env, machine))
+  const concluded = yield* concludeMerge(folder, env, machine).pipe(mapError((error) => new TelemetryFailed2({ step: error.step, detail: clean(error.detail) })));
+  if (concluded)
     return;
   return yield* new TelemetryFailed2({
     step: "merge",
@@ -787,7 +840,7 @@ var publish = (folder, env, machine, label) => gen(function* () {
 var sync2 = (folder, env) => gen(function* () {
   if (!(yield* recordingAllowed2(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
-  yield* clearStaleLock(folder);
+  yield* clearStaleLocks(folder);
   yield* ensureRepository(folder, env);
   const kept = (attempt) => attempt.pipe(tapError((error) => saveOutcome(folder, {
     at: new Date().toISOString(),
@@ -798,15 +851,22 @@ var sync2 = (folder, env) => gen(function* () {
   const name = (yield* telemetryMachineName2(env)) ?? machine;
   yield* adoptFlatFiles(folder, env, machine);
   yield* writeMeta(folder, machine, name);
-  const changed = yield* commitRuns(folder, env);
+  const { changed, dropped } = yield* commitRuns(folder, env);
+  const skipped = dropped === 0 ? undefined : `${dropped} conflict marker ${dropped === 1 ? "line" : "lines"} a killed merge left in run files ${dropped === 1 ? "was" : "were"} not committed`;
   if ((yield* remoteOf2(folder, env)) === undefined)
-    return { committed: changed, pushed: false };
+    return {
+      committed: changed,
+      pushed: false,
+      ...skipped === undefined ? {} : { note: skipped }
+    };
   const harness = harnessOf(env);
   const who = name === machine ? machine : `${name} (${machine})`;
   const label = harness === "claude" ? who : `${who}, ${harness}`;
   const published = yield* kept(publish(folder, env, machine, label));
-  yield* saveOutcome(folder, { at: new Date().toISOString(), ...published });
-  return { committed: changed, pushed: true, ...published };
+  const note = [skipped, published.note].filter((part) => part !== undefined).join("; ");
+  const reported = note === "" ? published : { ...published, note };
+  yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported });
+  return { committed: changed, pushed: true, ...reported };
 });
 
 export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, remoteOf2, statusOf2, sync2 };

@@ -577,7 +577,10 @@ export interface SyncResult {
   readonly branch?: string
   /** The pull request that proposes that branch, opened now or already open. */
   readonly pullRequest?: string
-  /** Why the records are on a branch, or why no pull request was opened. */
+  /**
+   * Why the records are on a branch, why no pull request was opened, or what the sync left out of
+   * them (conflict marker lines that a killed merge left in run files).
+   */
   readonly note?: string
 }
 
@@ -935,9 +938,15 @@ const rescueRuns = (folder: string, env: Env) =>
   })
 
 /**
+ * The characters kept of each of the two reasons an abort that fails reports (what git said, and
+ * the files that could not be restored), so that both survive the cut of the failure text.
+ */
+const PART_LIMIT = 140
+
+/**
  * Adds the rescued runs ({@link rescueRuns}) to the restored files, each line once, in a folder a
  * reset removed too. Every file is tried, whatever one that fails; the failures are then reported
- * together.
+ * together, as plain text of at most {@link PART_LIMIT} characters.
  */
 const restoreRuns = (folder: string, rescued: RescuedRuns) =>
   Effect.forEach(rescued, ({ path, lines }) =>
@@ -967,7 +976,7 @@ const restoreRuns = (folder: string, rescued: RescuedRuns) =>
         : Effect.fail(
             new TelemetryFailed({
               step: "merge",
-              detail: failures.map((failure) => failure.detail).join("; "),
+              detail: clean(failures.map((failure) => failure.detail).join("; "), PART_LIMIT),
             }),
           )
     }),
@@ -997,7 +1006,7 @@ const abortMerge = (folder: string, env: Env) =>
     )
     return yield* new TelemetryFailed({
       step: "merge",
-      detail: `${reset.stderr || `exit ${reset.code}`}${unrestored}`,
+      detail: `${clean(reset.stderr || `exit ${reset.code}`, PART_LIMIT)}${unrestored}`,
     })
   })
 
@@ -1085,29 +1094,93 @@ const finishOpenMerge = (folder: string, env: Env, machine: string) =>
       return yield* new TelemetryFailed({ step: "merge", detail: UNFINISHED })
   })
 
-/** How old the repository's `index.lock` must be to count as one a killed git left behind. */
+/** How old a lock file of the repository must be to count as one a killed git left behind. */
 const STALE_LOCK_MS = 60 * 60 * 1000
 
+/** The lock files git makes in `gitDir` (the index, `HEAD`, `ORIG_HEAD`, `config`) and below `refs`. */
+const lockFilesIn = (gitDir: string): ReadonlyArray<string> => {
+  const found: Array<string> = []
+  const visit = (dir: string, deep: boolean) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (deep) visit(join(dir, entry.name), true)
+      } else if (entry.name.endsWith(".lock")) found.push(join(dir, entry.name))
+    }
+  }
+  visit(gitDir, false)
+  visit(join(gitDir, "refs"), true)
+  return found
+}
+
 /**
- * Removes the `index.lock` a killed git left in the repository: while it is there, every later `git
- * add`, `commit` and `merge` fails with "File exists", and so does every sync. A git of a sync
- * (this one's, or one that runs at the same time) holds the lock for seconds, so only a lock older
- * than {@link STALE_LOCK_MS} is taken for a dead git's, and a lock a live git holds is never
- * touched. Nothing happens when there is no lock or it cannot be removed.
+ * Removes the lock files a killed git left in the repository (`index.lock`, `HEAD.lock`,
+ * `ORIG_HEAD.lock`, `packed-refs.lock`, `config.lock` and the lock of a ref): while one is there,
+ * every later `git add`, `commit`, `merge` or `fetch` that needs it fails with "File exists", and
+ * so does every sync. A git of a sync holds a lock for seconds, so a lock more than
+ * {@link STALE_LOCK_MS} old is taken for a dead git's and removed; a younger one is left alone.
+ * Nothing proves that no git holds an old lock (a git suspended for that long would lose it), and
+ * nothing is done when a lock cannot be read or removed.
  */
-const clearStaleLock = (folder: string) =>
-  Effect.try(() => {
-    const lock = join(folder, ".git", "index.lock")
-    if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { force: true })
-  }).pipe(Effect.ignore)
+const clearStaleLocks = (folder: string) =>
+  Effect.gen(function* () {
+    const locks = yield* Effect.try(() => lockFilesIn(join(folder, ".git"))).pipe(
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    )
+    for (const lock of locks)
+      yield* Effect.try(() => {
+        if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { force: true })
+      }).pipe(Effect.ignore)
+  })
+
+/**
+ * Takes git's conflict marker lines out of the run files that changed since the last commit, and
+ * says how many it took. A git killed in the middle of a merge can leave them in a working file
+ * beside an index that knows of no conflict, and `git add -A` would commit them as if they were
+ * records. A record is a JSON line, so a line that matches {@link CONFLICT_MARKER} is never one;
+ * the lines between the markers are the records of both sides, and stay. A file is rewritten only
+ * when it holds a marker line.
+ */
+const dropMarkerLines = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const listed = yield* gitOk("status", folder, env, [
+      "status",
+      "--porcelain",
+      "-z",
+      "--no-renames",
+      "--untracked-files=all",
+      "--",
+      EVENTS_FOLDER,
+    ])
+    let dropped = 0
+    for (const entry of listed.split("\0")) {
+      // Each entry is two status letters, a space and the path; the output is trimmed, so the first
+      // entry may have lost a leading space (` M path` reads `M path`).
+      const path = entry.replace(/^.{1,2} /, "")
+      const file = join(folder, path)
+      if (!RUN_PATH.test(path) || !existsSync(file) || sizeOf(file) > MAX_FILE_BYTES) continue
+      dropped += yield* Effect.try({
+        try: () => {
+          const text = readFileSync(file, "utf8")
+          const kept = withoutMarkers(text)
+          if (kept === text) return 0
+          writeFileSync(file, kept)
+          return text.split("\n").length - kept.split("\n").length
+        },
+        catch: (cause) => new TelemetryFailed({ step: "add", detail: String(cause) }),
+      })
+    }
+    return dropped
+  })
 
 /**
  * Commits the run lines and `meta.json` files that are not committed yet, and says whether it made
- * a commit. A command that records a run appends to a file of this repository at any time, with no
- * lock, so the sync commits again right before it merges (see {@link integrate}).
+ * a commit and how many conflict marker lines it left out of the files first ({@link
+ * dropMarkerLines}). A command that records a run appends to a file of this repository at any time,
+ * with no lock, so the sync commits again right before it merges (see {@link integrate}).
  */
 const commitRuns = (folder: string, env: Env) =>
   Effect.gen(function* () {
+    const dropped = yield* dropMarkerLines(folder, env)
     yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
     const changed =
       (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
@@ -1119,7 +1192,7 @@ const commitRuns = (folder: string, env: Env) =>
         "-m",
         `telemetry: runs up to ${new Date().toISOString()}`,
       ])
-    return changed
+    return { changed, dropped }
   })
 
 /** What git says when a merge would overwrite a file that has changes not committed yet. */
@@ -1201,7 +1274,13 @@ const integrate = (folder: string, env: Env, machine: string, branch: string = B
         step: "merge",
         detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`,
       })
-    if (yield* concludeMerge(folder, env, machine)) return
+    // What git said is shown to the person, so it is plain text and short on this route too.
+    const concluded = yield* concludeMerge(folder, env, machine).pipe(
+      Effect.mapError(
+        (error) => new TelemetryFailed({ step: error.step, detail: clean(error.detail) }),
+      ),
+    )
+    if (concluded) return
     return yield* new TelemetryFailed({
       step: "merge",
       detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`,
@@ -1376,7 +1455,7 @@ export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
-    yield* clearStaleLock(folder)
+    yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
     // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
     const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>
@@ -1402,12 +1481,24 @@ export const sync = (folder: string, env: Env) =>
     const name = (yield* telemetryMachineName(env)) ?? machine
     yield* adoptFlatFiles(folder, env, machine)
     yield* writeMeta(folder, machine, name)
-    const changed = yield* commitRuns(folder, env)
-    if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
+    const { changed, dropped } = yield* commitRuns(folder, env)
+    // Lines that were not records are reported like the lines a report cannot read.
+    const skipped =
+      dropped === 0
+        ? undefined
+        : `${dropped} conflict marker ${dropped === 1 ? "line" : "lines"} a killed merge left in run files ${dropped === 1 ? "was" : "were"} not committed`
+    if ((yield* remoteOf(folder, env)) === undefined)
+      return {
+        committed: changed,
+        pushed: false,
+        ...(skipped === undefined ? {} : { note: skipped }),
+      } satisfies SyncResult
     const harness = harnessOf(env)
     const who = name === machine ? machine : `${name} (${machine})`
     const label = harness === "claude" ? who : `${who}, ${harness}`
-    const published = yield* kept(publish(folder, env, machine, label))
-    yield* saveOutcome(folder, { at: new Date().toISOString(), ...published })
-    return { committed: changed, pushed: true, ...published } satisfies SyncResult
+    const published: Published = yield* kept(publish(folder, env, machine, label))
+    const note = [skipped, published.note].filter((part) => part !== undefined).join("; ")
+    const reported: Published = note === "" ? published : { ...published, note }
+    yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported })
+    return { committed: changed, pushed: true, ...reported } satisfies SyncResult
   })

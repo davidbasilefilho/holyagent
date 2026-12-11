@@ -2074,6 +2074,120 @@ done`,
       expect([synced.code, synced.stderr]).toEqual([0, ""])
       expect(existsSync(lock)).toBe(false)
     })
+
+    test("the other lock files a killed git leaves, those of the refs and of HEAD, ORIG_HEAD, packed-refs and the config, are left while young and removed once old", async () => {
+      const desk = await machine("desk")
+      await connect(desk)
+      expect((await sync(desk)).code).toBe(0)
+      const names = [
+        "HEAD.lock",
+        "ORIG_HEAD.lock",
+        "packed-refs.lock",
+        "config.lock",
+        "refs/heads/main.lock",
+        "refs/remotes/origin/main.lock",
+      ].map((name) => join(desk.folder, ".git", name))
+      for (const lock of names) await writeFile(lock, "")
+      // Young, they may be a live git's: none is touched, and the commit of the sync is refused.
+      const refused = await sync(desk)
+      expect(refused.code).toBe(4)
+      for (const lock of names) expect(existsSync(lock)).toBe(true)
+      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+      for (const lock of names) await utimes(lock, old, old)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      for (const lock of names) expect(existsSync(lock)).toBe(false)
+    })
+
+    test("a lock a killed merge left on ORIG_HEAD does not fail the syncs that merge once it is old", async () => {
+      const desk = await machine("desk")
+      await clashing(desk)
+      await lifted(await idOf(desk))
+      const lock = join(desk.folder, ".git", "ORIG_HEAD.lock")
+      await writeFile(lock, "")
+      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+      await utimes(lock, old, old)
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      expect(existsSync(lock)).toBe(false)
+    })
+
+    test("git's markers left in a run file with no merge open, beside the old index and an old index.lock, are not committed, and every record of the file reaches the remote", async () => {
+      const desk = await machine("desk")
+      await connect(desk)
+      expect((await sync(desk)).code).toBe(0)
+      const id = await idOf(desk)
+      const [name = ""] = await runFiles(desk.folder)
+      const file = join(desk.folder, "events", name)
+      // What a git killed between writing the working files of a merge and its index leaves: the
+      // markers around the lines of both sides, no unmerged entry, no merge recorded, a lock.
+      const before = (await readFile(file, "utf8")).split("\n").filter(Boolean).length
+      await appendFile(
+        file,
+        [
+          "<<<<<<< HEAD",
+          recordAt(41, "ours-side"),
+          "=======",
+          recordAt(42, "theirs-side"),
+          ">>>>>>> refs/remotes/origin/main",
+          "",
+        ].join("\n"),
+      )
+      const lock = join(desk.folder, ".git", "index.lock")
+      await writeFile(lock, "")
+      const old = new Date(Date.now() - 2 * 60 * 60 * 1000)
+      await utimes(lock, old, old)
+      expect(await git(desk.folder, "diff", "--name-only", "--diff-filter=U")).toBe("")
+      const synced = await sync(desk)
+      expect([synced.code, synced.stderr]).toEqual([0, ""])
+      // The markers are left out and reported; the records on both sides of them are kept.
+      expect(synced.stdout).toContain("3 conflict marker lines")
+      expect(await readFile(file, "utf8")).not.toMatch(MARKER_LINE)
+      for (const text of await eventsOnMain()) expect(text).not.toMatch(MARKER_LINE)
+      for (const command of ["ours-side", "theirs-side"])
+        expect(await withCommand(remote, "main", id, command)).toHaveLength(1)
+      expect((await runsOf(remote, "main", id)).length).toBeGreaterThanOrEqual(before + 2)
+    })
+
+    test("a run that landed in a file the merge brought in, in a folder this machine lacks, is restored after the reset removed the folder", async () => {
+      const desk = await machine("desk")
+      await clashing(desk)
+      const [other = ""] = await crowded(1)
+      const file = join(desk.folder, "events", other, "2025-01-01.jsonl")
+      const recording = await gitThatRecords({
+        before: "--abort",
+        file,
+        line: recordAt(30, "kept-@N@"),
+      })
+      const refused = await sync(desk, recording)
+      expect(refused.code).toBe(4)
+      expect(refused.stderr).toContain("conflicted and was aborted")
+      expect(appended("--abort")).toBe(true)
+      expect(await readFile(file, "utf8")).toContain("kept-1")
+    })
+
+    test("what the sync's own merge fails with when it can be neither settled nor aborted is plain text of a bounded length, whatever git said", async () => {
+      const desk = await machine("desk")
+      await clashing(desk)
+      const noisy = await gitThatRuns(
+        "noisy-merge",
+        `for a; do
+  if [ "$a" = "--abort" ] || [ "$a" = "reset" ]; then
+    printf 'fatal: \\033[31mred\\033[0m\\a %s\\n' "$(printf 'x%.0s' $(seq 1 600))" >&2
+    exit 128
+  fi
+done`,
+      )
+      const stuck = await sync(desk, noisy)
+      expect(stuck.code).toBe(4)
+      const kept = JSON.parse(await readFile(join(desk.folder, "push.json"), "utf8")) as {
+        error: string
+      }
+      expect(kept.error).toContain("fatal:")
+      expect(kept.error).not.toMatch(/\p{Cc}/u)
+      expect(kept.error.length).toBeLessThan(500)
+      expect(stuck.stderr.includes("\u001b")).toBe(false)
+    })
   })
 })
 
