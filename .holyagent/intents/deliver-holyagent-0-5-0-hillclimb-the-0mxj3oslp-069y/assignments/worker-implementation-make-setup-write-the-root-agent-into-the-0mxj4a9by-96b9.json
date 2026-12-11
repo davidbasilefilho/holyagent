@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0mxj4a9by-96b9",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-setup-write-the-root-agent-into-the",
+  "objective": "Make setup write the root agent into the user's settings (Claude Code deprecated a plugin setting it) and make a cloud session report when it runs on the model's default compaction window.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-fix-setup-agent-setting (branch fix/setup-agent-setting, based on dev). Setup settings and check: packages/core/src/setup (settings.ts, check.ts), packages/runtime/src/setup (check.ts and related), packages/runtime/src/cli/setup.ts help text, packages/integrations/claude/src/setup-skill.md, tests beside them, and docs/usage.md, docs/components.md, docs/hooks.md, docs/decisions.md, docs/setup-surfaces.md."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'disagree with the claude code compaction because it's a new better default that I don't think is being enforced by claude code enough. verify please. also if we can enforce that as a session start hook.' Also: 'make the agentic process more efficient and precise while being adaptive and less restrictive'.",
+    "Measured on 2026-12-11 with Claude Code 2.1.345 in a claude.ai cloud container (record this in docs/decisions.md as a new entry): 'claude -p /autocompact' printed 'Auto-compact window for Opus 5.5: 1m tokens (default for this model)' with an empty CLAUDE_CONFIG_DIR (with or without CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=97), '400k tokens (from settings)' with HolyAgent's settings, and '400k tokens (from CLAUDE_CODE_AUTO_COMPACT_WINDOW)' with that variable; writing autoCompactWindow 400000 into settings.json of a running stream-json session left /autocompact at 1m, so a SessionStart hook cannot change the live window and setup (before the session starts) is the enforcement; this session compacted at 366,825-370,260 tokens with HolyAgent's settings. The installed plugin's settings.json {\"agent\": \"holyagent\"} makes every run print: 'Plugin \"holyagent\" set this session's agent. That will stop working in a future release: set  in your own settings or pass --agent.' With --settings '{\"agent\":\"holyagent:holyagent\"}' the warning is gone and the session runs the HolyAgent root.",
+    "Keep the plugin's own settings.json agent key (it still works for installs that never ran setup). Never change an agent value the user set. Follow AGENTS.md: Effect, Effect Schema at boundaries, JSDoc on exports; the SessionStart check stays bounded (no process, no network)."
+  ],
+  "criteria": [
+    {
+      "text": "holyagent setup writes agent holyagent:holyagent where agent is unset in the settings file of the scope, records it so --undo removes it only while it still holds that value, and leaves an agent value the user set unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The setup check counts a missing agent key like the other missing setup keys, so SessionStart asks for setup outside a cloud session",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) with no compaction window set (no top-level or per-model autoCompactWindow and no CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env or the process env), SessionStart adds one short line saying the session compacts at the model's default window and that running holyagent setup in the environment's setup script fixes it; with a window set the cloud hook stays silent as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests that fail without the change cover the agent write, the user value kept, the undo, the missing-key check and the cloud compaction line with and without a window",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree, with the generated dists rebuilt, and the docs describe the agent key, the cloud line and the 2026-12-11 measurement",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the agent setting, the cloud compaction line, their tests and docs change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/setup",
+    "packages/core/tests",
+    "packages/runtime/src/setup",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/tests",
+    "packages/integrations/claude/src/setup-skill.md",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist",
+    "docs/usage.md",
+    "docs/components.md",
+    "docs/hooks.md",
+    "docs/decisions.md",
+    "docs/setup-surfaces.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-fix-setup-agent-setting"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c2",
+    "c7"
+  ],
+  "createdAt": "2026-12-11T15:04:41.662Z"
+}
