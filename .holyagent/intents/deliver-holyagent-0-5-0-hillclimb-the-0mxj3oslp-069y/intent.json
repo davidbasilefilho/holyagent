@@ -78,7 +78,13 @@
       }
     ],
     "issued": 10,
-    "assumptions": []
+    "assumptions": [],
+    "baseline": {
+      "summary": "dev 2cdbc797: Claude root agent 52,410 B (97 imperative markers), specialists 8-19 KB; Codex root 51,179 B; Pi root families 49-58 KB of source; hook static context claude 8,393/8,400, gpt-6.2 on pi 3,667 over; no model-default guard; compaction: setup writes autoCompactWindow 400000 and CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 in user/local scopes and SessionStart reports an override",
+      "evidence": "/home/user/holyagent-work/baseline-050.txt",
+      "revision": 1,
+      "at": "2026-12-11T14:48:28.102Z"
+    }
   },
   "createdAt": "2026-12-11T14:48:00.206Z"
 }
