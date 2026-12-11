@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-setup-write-the-root-agent-into-the",
   "objective": "Make setup write the root agent into the user's settings (Claude Code deprecated a plugin setting it) and make a cloud session report when it runs on the model's default compaction window.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-fix-setup-agent-setting (branch fix/setup-agent-setting, based on dev). Setup settings and check: packages/core/src/setup (settings.ts, check.ts), packages/runtime/src/setup (check.ts and related), packages/runtime/src/cli/setup.ts help text, packages/integrations/claude/src/setup-skill.md, tests beside them, and docs/usage.md, docs/components.md, docs/hooks.md, docs/decisions.md, docs/setup-surfaces.md."
   ],
@@ -77,5 +77,6 @@
     "c2",
     "c7"
   ],
+  "result": "stopped: Ownership paths overlapped the parallel setup Assignment; replaced by a narrowed Assignment before launch.\n",
   "createdAt": "2026-12-11T15:04:41.662Z"
 }
