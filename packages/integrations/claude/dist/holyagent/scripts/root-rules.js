@@ -7771,7 +7771,9 @@ var Payload = Struct({
   tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),
-  session_crons: optionalKey2(Unknown2)
+  session_crons: optionalKey2(Unknown2),
+  model: optionalKey2(Unknown2),
+  to_model: optionalKey2(Unknown2)
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
