@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "change-the-root-instructions-so-the",
   "objective": "Change the root instructions so the extra steps that round 1 of the headless comparison traced to them stop happening: edits against a file read in another checkout, a help lookup before every commit, and branch-name archaeology.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-fix-root-first-attempt (branch fix/root-first-attempt from dev 1599a57; run bun install --frozen-lockfile there first). Read the round 1 report /home/user/holyagent-work/reports2/eval-54m6.md (findings 6, 10, 11 and 13 with their cause lines), then the root text in packages/runtime/src/instructions/requirements/root and each family's root folder (claude-5.5 first), and load the repository's requirements skill and the instruction-writing skill. Fix, in requirements, every family's text and the coverage table together: (1) worktree timing: when the work will happen in a worktree, create it before reading the files to change, and read and edit only inside it, so an edit never targets a copy the agent has not read (today the text only requires the worktree before the first commit, and agents read in the main checkout and then edited the worktree copy, which failed 9 times); keep the cloud rule that the primary checkout stays on the assigned branch. (2) commit syntax: give the vcs commit invocation itself (holyagent-cli vcs commit -m <summary> [-m <body>] -- <paths…>, as its help prints it today) where the root first meets the command, so no run needs vcs commit --help before its first commit; check the exact form against packages/runtime/src/cli for the command. (3) branch names: say where the convention is read (the repository's CONTRIBUTING, AGENTS.md or CLAUDE.md, else the names of its recent branches) and that the fallback names apply without further searching, so no run probes tags and remote refs to guess one. Keep each fix as short as the rule allows: the Claude root core has a context budget (the context-meter and sessioncontext tests), so make room by tightening nearby wording rather than growing the text."
   ],
@@ -52,5 +52,11 @@
     "c2",
     "c3"
   ],
+  "specialist": {
+    "agentId": "a1ea728733b442a83",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T23:23:10.175Z"
+  },
   "createdAt": "2026-12-11T23:23:03.889Z"
 }
