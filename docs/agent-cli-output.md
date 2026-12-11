@@ -31,10 +31,26 @@ holyagent-cli assignment create --role-task Worker.implementation --objective 'A
 ```
 
 - A criterion has an id (`c1`, `c2`, ... in order, never reused within the Intent), its text, a `source` and a `kind`: `metric`, `check`, `rubric` or `observation` (default `check`), with an optional threshold. `--criterion` is the user's own. `--addition '<text>:checkable|guardrail'` is the root's and must say why. A text is stored exactly as given; to set the kind and threshold, start it with the marker `[<kind>]` or `[<kind>|<threshold>]` (the marker is not part of the text). Criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused. Over JSON, `criteria`, `additions` (with `why`), `assumptions`, `editCriteria`, `removeCriteria` and `serves` carry the same.
-- On `intent update`, `--criterion` always adds. `--edit-criterion 'c1=<new text>'` replaces a criterion's text, and `--edit-criterion 'c1=[metric|p95 -20%]'` changes only its kind or threshold (a text after the marker replaces the text as well; what an edit does not name stays). An edit that changes nothing is refused. Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended, are not material and keep the baseline.
+- On `intent update`, `--criterion` always adds. `--edit-criterion 'c1=<new text>'` replaces a criterion's text, and `--edit-criterion 'c1=[metric|p95 -20%]'` changes only its kind or threshold (a text after the marker replaces the text as well; what an edit does not name stays). An edit that changes nothing is refused. Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended (and edited one at a time, see below), are not material and keep the baseline.
 - `intent baseline` records where the criteria stand once per revision (`BaselineAlreadyRecorded` after the first; a criteria change clears the baseline and a new revision allows another) and needs goal criteria (`NoGoalCriteria`). `intent update` and `intent baseline` take an optional Intent id before the flags; without it they act on the Intent in use.
 - `status` and `intent show` print each criterion with its id, source (`user` or `addition: <why>`), kind and threshold, the assumptions, and the baseline or `no baseline yet`.
 - `--serves` names the criteria an Assignment advances. An id the Intent does not hold, or any id on an Intent without a goal, is refused at creation (`UnknownCriterion`). Closing it with `--accept` then needs a line in the report's `evidence:` block for each served criterion, by its id or its text (matched like the other criteria; where the text is also one of the Assignment's own criteria or labels, only the id names it, so one line never supports both); a missing one refuses the acceptance and names it. The acceptance records the support for each. A served criterion the user has since removed needs none.
+
+## Editing records and syncing state
+
+Change one field or one list item without resending the record or the list; the call applies together or not at all (see [state.md](state.md#editing-records) for what never changes and what the lifecycle forbids).
+
+```sh
+holyagent-cli intent update --add-requirement 'Keep the CLI output stable' --remove-requirement-at 2 --replace-requirement '1=Preserve existing state'
+holyagent-cli intent update --remove-assumption 'the benchmark box is quiet'
+holyagent-cli assignment edit <id> --objective 'Build the lexer' --add-scope 'its tests' --remove-evidence lint --replace-criterion '2=blocking:tests:Cover the refusal'
+holyagent-cli assignment edit <id> --add-serves c1,c3 --clear-follow-up-of --no-screen
+holyagent-cli state sync
+```
+
+- Item flags exist for every list: `--add-<list>`, `--remove-<list>` (exact text), `--remove-<list>-at <position>` and `--replace-<list> <position=item>`, each repeatable. The lists are `requirement` and `assumption` (appended by `--assumption`) on `intent update`, and `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves` on `assignment edit`. `--requirement` and `--clear-requirements` keep replacing and clearing the whole requirement list and cannot be combined with item flags.
+- A flag for a field that never changes (`--id`, `--slug`, `--state`, `--role-task`, `--acceptance`, ...) is accepted only to be refused with its reason (exit 2). `assignment edit` on a Running or finished Assignment, or one planned against an older revision, exits 3.
+- `state sync` fetches the state branch, brings the remote's commits in, pushes what the remote lacks and prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`. It never forces: a rejected push, histories that conflict or a missing `origin` exit 3 with the cause, and a network failure exits 4. In `work` and `local` mode it says there is nothing to carry and exits 0.
 
 ## Output
 

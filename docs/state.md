@@ -15,6 +15,35 @@ A folder or file name leaves out the kind its parent folder or role prefix alrea
 
 The role task is the agent name, as in `worker-implementation`. An empty slug leaves out its hyphen.
 
+## Editing records
+
+A root changes a record through the CLI, never by writing or reading its file. `intent update` and `assignment edit` change one field or one list item at a time, several in one call, applied together or not at all; the record is checked as a whole before anything is written. Positions count from 1 and always refer to the list as it was before the call.
+
+| List                                                                                                                                              | Edits                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intent: `requirements`, assumptions of the goal                                                                                                   | append, remove by position or exact text, replace one (`--add-requirement`, `--remove-requirement`, `--remove-requirement-at`, `--replace-requirement <n=text>`; assumptions: `--assumption` appends, the rest alike) |
+| Assignment: `scope`, `constraints`, `criteria`, `evidence`, `ownershipPaths`, `operationalResources`, `dependencies`, `independentFrom`, `serves` | the same, as `--add-<list>`, `--remove-<list>`, `--remove-<list>-at`, `--replace-<list>`; `objective`, `followUpOf` (`--clear-follow-up-of` clears it) and `screen` are single values                                 |
+
+Over JSON a list takes `{"add": [item], "remove": [position or text], "replace": [{"at": n, "with": item}]}` (`editRequirements`, `editAssumptions` on an Intent; the list's own name on an Assignment). `requirements` still replaces the whole list and `[]` clears it; combining it with item edits is refused as ambiguous, and so is an edit that names an item twice, a position outside the list, a text that matches none or several items, or a change that leaves the list as it was.
+
+What never changes is refused with the reason:
+
+- Intent: `slug` (names the folder), `revision` (moves only with a material update or a reopen), `state` and `closeReason` (`intent close`, `intent reopen`), `createdAt`, `snooze`, `parked`, `goal` (its criteria and assumptions have their own flags) and `baseline` (`intent baseline`); the id only names the record.
+- Assignment: `roleTask`, `intentId`, `intentRevision`, `slug`, `state`, `specialist`, `result`, `acceptance`, `snooze` and `createdAt`: dispatch, start, record, close and accept own them.
+
+The lifecycle limits what an Assignment edit may touch. Only a Ready Assignment of an open Intent, planned against the live revision, is edited: once dispatched it is the brief its agent holds and what its acceptance is judged against, so a Running or finished one is refused with `InvalidTransition` (exit 3) and the way on is to stop it and plan a follow-up with `followUpOf`. An edited Assignment keeps every rule a new one does (a writer needs an ownership path or operational path, unique criteria and evidence labels, served criteria and related Assignments the Intent holds), cannot depend on itself or on one that depends on it, and keeps at least one criterion. An Intent update keeps its own rules: a closed Intent is refused, and goal criteria changes stay material.
+
+## Carrying the state branch
+
+In `branch` mode every transition is committed on the state branch in the shared worktree, and `holyagent-cli state sync` carries that branch to and from `origin`:
+
+1. It takes the state lock, commits any pending state records, and refuses to go on while the worktree has other uncommitted changes.
+2. It fetches `origin/<state branch>`. A clone that has no state branch yet makes its worktree from the remote one (`how: checkout`).
+3. A remote that is ahead is fast-forwarded in; one that diverged is merged (`how: merge`) with a neutral identity when the repository has none. A merge that conflicts, or histories with nothing in common, is aborted, so the branch stays as it was, and the command exits 3 naming the files; resolve them by hand in the state worktree and run it again.
+4. It pushes what the remote lacks with a plain `git push`: never a force, and no repository hook runs. A push the remote rejects (a protected branch, a server hook) exits 3 with the remote's own words; a network or authentication failure exits 4.
+
+The result gives `mode`, `branch`, `remote`, `pulled` and `pushed` (commit counts), `how`, `head` and a `note` saying what moved. In `work` mode the state is committed with the work, so pushing the work branch carries it; in `local` mode it is kept out of git. In both the command only says so and exits 0.
+
 ## Migration of old names
 
 Before the ids lost their kind, the names repeated it (`intents/<slug>-intent-<id>/`, `branches/branch-<id>.json`). The first state access by a CLI that knows the new names renames every old-named folder and file in place:

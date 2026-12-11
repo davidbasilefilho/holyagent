@@ -711,6 +711,64 @@ var newId = (kind) => gen(function* () {
   return `${kind}-${time}-${digits.map((digit) => digit.toString(36)).join("")}`;
 });
 
+var Position = Int.check(isGreaterThanOrEqualTo(1));
+var ItemRef = Union([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey(ArraySchema(item)),
+  remove: optionalKey(ArraySchema(ItemRef)),
+  replace: optionalKey(ArraySchema(Struct({ at: Position, with: item })))
+});
+var size = (count) => count === 1 ? "1 item" : `${count} items`;
+var applyListEdit = (what, current, edit, keyOf) => gen(function* () {
+  const refuse = (message) => new InvalidDraft({ message: `${what}: ${message}` });
+  const place = (at) => at <= current.length ? succeed3(at - 1) : fail3(refuse(current.length === 0 ? `position ${at} is outside the list, which is empty` : `position ${at} is outside the list, which has ${size(current.length)}`));
+  const removed = [];
+  for (const ref of edit.remove ?? []) {
+    if (typeof ref === "number") {
+      removed.push(yield* place(ref));
+      continue;
+    }
+    const matches = current.flatMap((item, index) => keyOf(item) === ref ? [index] : []);
+    if (matches.length === 0)
+      return yield* refuse(`no item reads "${ref}"`);
+    if (matches.length > 1)
+      return yield* refuse(`"${ref}" matches ${matches.length} items (positions ${matches.map((index) => index + 1).join(", ")}); remove them by position`);
+    removed.push(matches[0] ?? 0);
+  }
+  const replaced = new Map;
+  for (const { at, with: next } of edit.replace ?? []) {
+    const index = yield* place(at);
+    if (replaced.has(index))
+      return yield* refuse(`item ${at} is replaced more than once`);
+    replaced.set(index, { item: next });
+  }
+  const repeated = removed.find((index, order) => removed.indexOf(index) !== order);
+  if (repeated !== undefined)
+    return yield* refuse(`item ${repeated + 1} is removed more than once`);
+  const both = removed.find((index) => replaced.has(index));
+  if (both !== undefined)
+    return yield* refuse(`item ${both + 1} is both replaced and removed in one edit`);
+  const result = [
+    ...current.flatMap((item, index) => {
+      if (removed.includes(index))
+        return [];
+      const swap = replaced.get(index);
+      return [swap === undefined ? item : swap.item];
+    }),
+    ...edit.add ?? []
+  ];
+  if (JSON.stringify(result) === JSON.stringify(current))
+    return yield* refuse("the edit changes nothing");
+  return result;
+});
+var refuseImmutable = (given, reasons) => {
+  const touched = Object.keys(reasons).filter((key) => given[key] !== undefined);
+  return touched.length === 0 ? void_ : fail3(new InvalidDraft({
+    message: touched.map((key) => `${key} cannot be edited: ${reasons[key]}`).join("; ")
+  }));
+};
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey(Unknown)]));
+
 var MAX_SNOOZE_STOPS = 100;
 var Snooze = Struct({
   stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
@@ -873,6 +931,42 @@ var relatedIds = (assignment) => [
   ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
 ];
 var Creation = Struct({ id: AssignmentId, now: Timestamp });
+var requireCoherent = (project, intentId, heldGoal, shape) => gen(function* () {
+  if (isWriter(shape.roleTask) && shape.ownershipPaths.length === 0 && !shape.operationalResources?.length)
+    return yield* new MissingOwnership({ roleTask: shape.roleTask });
+  for (const path of shape.ownershipPaths) {
+    const reason = ownershipProblem(path);
+    if (reason !== undefined)
+      return yield* new InvalidPath({ path, reason });
+  }
+  for (const resource of shape.operationalResources ?? []) {
+    if (!isAbsolute(resource.target))
+      return yield* new InvalidPath({
+        path: resource.target,
+        reason: "operational target must be absolute"
+      });
+  }
+  for (const [what, labels] of [
+    ["criterion", shape.criteria.map((criterion) => criterion.text)],
+    ["evidence label", shape.evidence]
+  ]) {
+    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
+    if (repeated !== undefined)
+      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
+  }
+  const served = shape.serves ?? [];
+  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
+  if (repeatedServed !== undefined)
+    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
+  const missing = served.filter((id) => !heldGoal.includes(id));
+  if (missing.length > 0)
+    return yield* new UnknownCriterion({ intentId, ids: missing, known: heldGoal });
+  const siblings = new Set(project.assignments.filter((row) => row.intentId === intentId).map((row) => row.id));
+  const unknown = relatedIds(shape).find((id) => !siblings.has(id));
+  if (unknown !== undefined)
+    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
+});
+var goalIds = (intent) => intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
 var createAssignment = (project, rawDraft, rawCreation) => gen(function* () {
   const draft = yield* decodeInput(AssignmentDraft, rawDraft);
   const creation = yield* decodeInput(Creation, rawCreation);
@@ -881,40 +975,8 @@ var createAssignment = (project, rawDraft, rawCreation) => gen(function* () {
   const intent = yield* findIntent(project, draft.intentId);
   yield* requireOpen(intent);
   yield* requireLive(intent, draft.intentRevision);
-  if (isWriter(draft.roleTask) && draft.ownershipPaths.length === 0 && !draft.operationalResources?.length)
-    return yield* new MissingOwnership({ roleTask: draft.roleTask });
-  for (const path of draft.ownershipPaths) {
-    const reason = ownershipProblem(path);
-    if (reason !== undefined)
-      return yield* new InvalidPath({ path, reason });
-  }
-  for (const resource of draft.operationalResources ?? []) {
-    if (!isAbsolute(resource.target))
-      return yield* new InvalidPath({
-        path: resource.target,
-        reason: "operational target must be absolute"
-      });
-  }
-  for (const [what, labels] of [
-    ["criterion", draft.criteria.map((criterion) => criterion.text)],
-    ["evidence label", draft.evidence]
-  ]) {
-    const repeated = labels.find((label, index) => labels.indexOf(label) !== index);
-    if (repeated !== undefined)
-      return yield* new InvalidDraft({ message: `Duplicate ${what}: ${repeated}` });
-  }
+  yield* requireCoherent(project, intent.id, goalIds(intent), draft);
   const served = draft.serves ?? [];
-  const repeatedServed = served.find((id, index) => served.indexOf(id) !== index);
-  if (repeatedServed !== undefined)
-    return yield* new InvalidDraft({ message: `Duplicate served criterion: ${repeatedServed}` });
-  const held = intent.goal?.criteria.map((criterion) => criterion.id) ?? [];
-  const missing = served.filter((id) => !held.includes(id));
-  if (missing.length > 0)
-    return yield* new UnknownCriterion({ intentId: intent.id, ids: missing, known: held });
-  const siblings = new Set(project.assignments.filter((row) => row.intentId === intent.id).map((row) => row.id));
-  const unknown = relatedIds(draft).find((id) => !siblings.has(id));
-  if (unknown !== undefined)
-    return yield* new UnknownRecord({ kind: "assignment", id: unknown });
   const assignment = {
     id: creation.id,
     intentId: draft.intentId,
@@ -937,6 +999,139 @@ var createAssignment = (project, rawDraft, rawCreation) => gen(function* () {
     createdAt: creation.now
   };
   return { assignment, assignments: [assignment] };
+});
+var IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  createdAt: "the creation time is a record of history"
+};
+var AssignmentEdit = Struct({
+  objective: optionalKey(Text),
+  scope: optionalKey(listEdit(Text)),
+  constraints: optionalKey(listEdit(Text)),
+  criteria: optionalKey(listEdit(Criterion)),
+  evidence: optionalKey(listEdit(Text)),
+  ownershipPaths: optionalKey(listEdit(Text)),
+  operationalResources: optionalKey(listEdit(OperationalResource)),
+  dependencies: optionalKey(listEdit(AssignmentId)),
+  independentFrom: optionalKey(listEdit(AssignmentId)),
+  serves: optionalKey(listEdit(CriterionId)),
+  followUpOf: optionalKey(NullOr(AssignmentId)),
+  screen: optionalKey(Boolean2),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+});
+var dependsOn = (project, from, target) => {
+  const seen = new Set;
+  const pending = [...from.dependencies];
+  for (let id = pending.pop();id !== undefined; id = pending.pop()) {
+    if (id === target)
+      return true;
+    if (seen.has(id))
+      continue;
+    seen.add(id);
+    pending.push(...project.assignments.find((row) => row.id === id)?.dependencies ?? []);
+  }
+  return false;
+};
+var frozen = (assignment, why) => new InvalidTransition({
+  id: assignment.id,
+  state: `${assignment.state} (${why})`,
+  action: "edit"
+});
+var editAssignment = (project, assignmentId, rawInput) => gen(function* () {
+  const input = yield* decodeInput(AssignmentEdit, rawInput);
+  yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const editable = [
+    input.objective,
+    input.scope,
+    input.constraints,
+    input.criteria,
+    input.evidence,
+    input.ownershipPaths,
+    input.operationalResources,
+    input.dependencies,
+    input.independentFrom,
+    input.serves,
+    input.followUpOf,
+    input.screen
+  ];
+  if (editable.every((field) => field === undefined))
+    return yield* new InvalidDraft({
+      message: "Nothing to edit: give at least one field to change"
+    });
+  const current = yield* findAssignment(project, assignmentId);
+  if (current.state === "Running")
+    return yield* frozen(current, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf");
+  if (current.state !== "Ready")
+    return yield* frozen(current, "it records what was dispatched and what came back; plan a follow-up with followUpOf instead");
+  const intent = yield* findIntent(project, current.intentId);
+  yield* requireOpen(intent);
+  if (intent.revision !== current.intentRevision)
+    return yield* new InvalidTransition({
+      id: current.id,
+      state: `stale (planned against revision ${current.intentRevision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)`,
+      action: "edit"
+    });
+  const same = (item) => item;
+  const scope = input.scope === undefined ? current.scope : yield* applyListEdit("scope", current.scope, input.scope, same);
+  const constraints = input.constraints === undefined ? current.constraints : yield* applyListEdit("constraints", current.constraints, input.constraints, same);
+  const criteria = input.criteria === undefined ? current.criteria : yield* applyListEdit("criteria", current.criteria, input.criteria, (criterion) => criterion.text);
+  const [firstCriterion, ...otherCriteria] = criteria;
+  if (firstCriterion === undefined)
+    return yield* new InvalidDraft({
+      message: "criteria: an Assignment needs at least one criterion"
+    });
+  const evidence = input.evidence === undefined ? current.evidence : yield* applyListEdit("evidence", current.evidence, input.evidence, same);
+  const ownershipPaths = input.ownershipPaths === undefined ? current.ownershipPaths : yield* applyListEdit("ownershipPaths", current.ownershipPaths, input.ownershipPaths, same);
+  const resources = input.operationalResources === undefined ? current.operationalResources ?? [] : yield* applyListEdit("operationalResources", current.operationalResources ?? [], input.operationalResources, ({ target }) => target);
+  const dependencies = input.dependencies === undefined ? current.dependencies : yield* applyListEdit("dependencies", current.dependencies, input.dependencies, same);
+  const independentFrom = input.independentFrom === undefined ? current.independentFrom : yield* applyListEdit("independentFrom", current.independentFrom, input.independentFrom, same);
+  const served = input.serves === undefined ? current.serves ?? [] : yield* applyListEdit("serves", current.serves ?? [], input.serves, same);
+  const followUpOf = input.followUpOf === undefined ? current.followUpOf : input.followUpOf === null ? undefined : input.followUpOf;
+  const screen = input.screen === undefined ? current.screen === true : input.screen;
+  const {
+    operationalResources: _resources,
+    serves: _served,
+    followUpOf: _followUpOf,
+    screen: _screen,
+    ...kept
+  } = current;
+  const edited = {
+    ...kept,
+    objective: input.objective ?? current.objective,
+    scope,
+    constraints,
+    criteria: [firstCriterion, ...otherCriteria],
+    evidence,
+    ownershipPaths,
+    ...resources.length === 0 ? {} : { operationalResources: resources },
+    dependencies,
+    independentFrom,
+    ...followUpOf === undefined ? {} : { followUpOf },
+    ...served.length === 0 ? {} : { serves: served },
+    ...screen ? { screen: true } : {}
+  };
+  yield* requireCoherent(project, intent.id, goalIds(intent), edited);
+  if (relatedIds(edited).includes(edited.id))
+    return yield* new InvalidDraft({
+      message: `${edited.id} cannot name itself as a dependency, an independentFrom or a followUpOf`
+    });
+  const circular = edited.dependencies.find((id) => {
+    const other = project.assignments.find((row) => row.id === id);
+    return other !== undefined && dependsOn(project, other, edited.id);
+  });
+  if (circular !== undefined)
+    return yield* new InvalidDraft({
+      message: `dependencies: ${circular} already depends on ${edited.id}, directly or through others, so neither could start`
+    });
+  return { assignment: edited, assignments: [edited] };
 });
 var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
 var settle = (assignment, outcome, result, now) => ({
@@ -2531,7 +2726,7 @@ var environment = (env, index) => {
   result.GIT_NO_REPLACE_OBJECTS = "1";
   return result;
 };
-var git = (options, args, index, stdin) => (options.runGit ?? defaultRunner)({
+var git2 = (options, args, index, stdin) => (options.runGit ?? defaultRunner)({
   cwd: options.cwd,
   args,
   env: environment(options.env, index),
@@ -2540,7 +2735,7 @@ var git = (options, args, index, stdin) => (options.runGit ?? defaultRunner)({
   try: () => new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(result.stdout),
   catch: () => fail4(options.cwd, "git returned output that is not valid UTF-8")
 }) : fail3(fail4(options.cwd, `git ${args[0]} exited ${result.code}: ${result.stderr.trim()}`))));
-var entries = (options, index, readOnly = false) => git(options, [...readOnly ? ["-c", "core.fsmonitor=false"] : [], "ls-files", "--stage", "-z"], index).pipe(flatMap((output) => {
+var entries = (options, index, readOnly = false) => git2(options, [...readOnly ? ["-c", "core.fsmonitor=false"] : [], "ls-files", "--stage", "-z"], index).pipe(flatMap((output) => {
   const found = new Map;
   for (const record of output.split("\x00")) {
     if (record === "")
@@ -2569,11 +2764,11 @@ var prepareMigrationCommit = (options) => gen(function* () {
     return yield* invalid;
   return yield* temporary(options, (dir) => gen(function* () {
     const index = join4(dir, "index");
-    const parent = (yield* git(options, ["rev-parse", "--verify", "HEAD"])).trim();
+    const parent = (yield* git2(options, ["rev-parse", "--verify", "HEAD"])).trim();
     if (!oidPattern.test(parent))
       return yield* fail4(options.cwd, "invalid HEAD object id");
     yield* options.authorize;
-    yield* git(options, ["read-tree", parent], index);
+    yield* git2(options, ["read-tree", parent], index);
     const base = yield* entries(options, index);
     const live = yield* entries(options);
     const files = [];
@@ -2582,7 +2777,7 @@ var prepareMigrationCommit = (options) => gen(function* () {
       yield* options.authorize;
       yield* io(contentPath, () => writeFile2(contentPath, Buffer.from(file.content, "base64")));
       yield* options.authorize;
-      const after = (yield* git(options, [
+      const after = (yield* git2(options, [
         "hash-object",
         "-w",
         "--no-filters",
@@ -2603,12 +2798,12 @@ var prepareMigrationCommit = (options) => gen(function* () {
     }
     if (files.length > 0) {
       yield* options.authorize;
-      yield* git(options, ["update-index", "-z", "--index-info"], index, files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
+      yield* git2(options, ["update-index", "-z", "--index-info"], index, files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
     }
     yield* options.authorize;
-    const tree = (yield* git(options, ["write-tree"], index)).trim();
+    const tree = (yield* git2(options, ["write-tree"], index)).trim();
     yield* options.authorize;
-    const commit = (yield* git(options, [
+    const commit = (yield* git2(options, [
       "-c",
       "commit.gpgsign=false",
       "commit-tree",
@@ -2637,7 +2832,7 @@ var publishMigrationIndex = (options) => gen(function* () {
   for (const file of options.files)
     if (!oidPattern.test(file.after) || file.before !== null && !oidPattern.test(file.before))
       return yield* fail4(file.path, "invalid migration index preimage");
-  const name = (yield* git(options, [
+  const name = (yield* git2(options, [
     "rev-parse",
     "--path-format=absolute",
     "--git-path",
@@ -2657,7 +2852,7 @@ var publishMigrationIndex = (options) => gen(function* () {
     const copied = yield* io(index, () => copyFile(index, copy)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
     if (!copied) {
       yield* options.authorize;
-      yield* git(options, ["read-tree", "--empty"], copy);
+      yield* git2(options, ["read-tree", "--empty"], copy);
     }
     const live = yield* entries(options, copy);
     for (const file of options.files) {
@@ -2666,7 +2861,7 @@ var publishMigrationIndex = (options) => gen(function* () {
     }
     if (options.files.length > 0) {
       yield* options.authorize;
-      yield* git(options, ["update-index", "-z", "--index-info"], copy, options.files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
+      yield* git2(options, ["update-index", "-z", "--index-info"], copy, options.files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
     }
     const bytes = yield* io(copy, () => readFile2(copy));
     yield* options.authorize;
@@ -2682,7 +2877,7 @@ var publishMigrationIndex = (options) => gen(function* () {
     }).pipe(uninterruptible);
   })), (handle) => io(lock, () => handle.close()).pipe(ignore, andThen(suspend(() => published ? void_ : io(lock, () => rm4(lock, { force: true })).pipe(ignore)))));
 });
-var treeEntries = (options, tree) => git(options, ["ls-tree", "-r", "-t", "-z", "--full-tree", tree]).pipe(flatMap((output) => {
+var treeEntries = (options, tree) => git2(options, ["ls-tree", "-r", "-t", "-z", "--full-tree", tree]).pipe(flatMap((output) => {
   const found = new Map;
   for (const record of output.split("\x00")) {
     if (record === "")
@@ -2729,10 +2924,10 @@ var verifyMigrationCommit = (options) => gen(function* () {
   if (![options.parent, options.tree, options.commit].every((oid) => oidPattern.test(oid)))
     return yield* fail4(options.cwd, "invalid recorded migration commit object id");
   const readOnly = { ...options, env: { ...options.env, GIT_OPTIONAL_LOCKS: "0" } };
-  const kind = (yield* git(readOnly, ["cat-file", "-t", options.commit])).trim();
+  const kind = (yield* git2(readOnly, ["cat-file", "-t", options.commit])).trim();
   if (kind !== "commit")
     return yield* fail4(options.cwd, "recorded migration object is not a commit");
-  const header = (yield* git(readOnly, ["cat-file", "-p", options.commit])).split(`
+  const header = (yield* git2(readOnly, ["cat-file", "-p", options.commit])).split(`
 
 `, 1)[0] ?? "";
   const lines = header.split(`
@@ -2985,7 +3180,7 @@ var REPOSITORY_VARIABLES = new Set([
   "GIT_QUARANTINE_PATH"
 ]);
 var gitEnvironment = (env) => definedEnv({ ...process.env, ...env }, REPOSITORY_VARIABLES);
-var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
+var git = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
   cwd,
   env: gitEnvironment(env),
   stdin: input
@@ -3001,11 +3196,11 @@ ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
 `)}`
 });
-var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(failed2(cwd, args, ran))));
-var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map3((ran) => ran.code === 0));
+var gitText = (cwd, env, args, input) => git(cwd, env, args, input).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(failed2(cwd, args, ran))));
+var gitSucceeds = (cwd, env, args) => git(cwd, env, args).pipe(map3((ran) => ran.code === 0));
 var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
 var NOT_A_REPOSITORY = /not a git repository|command not found/i;
-var stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient);
+var stateSettings = (top, env, lenient = false) => resolveSettings((args) => git(top, env, args), lenient);
 var stateModeOf = (top, env, read) => gen(function* () {
   return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
 });
@@ -3053,7 +3248,7 @@ var unexcludeState = (top, common, env) => editExclude(top, common, env, (lines)
 var isDirectory = (path) => io(path, () => stat3(path)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 var isWorkBranch = (top, env, branch) => gen(function* () {
   for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
-    const listed = yield* git2(top, env, [
+    const listed = yield* git(top, env, [
       "ls-tree",
       "-z",
       "--name-only",
@@ -3091,13 +3286,13 @@ var listWorktrees = (cwd, env) => gitText(cwd, env, ["worktree", "list", "--porc
     prunable: lines.some((line) => line === "prunable" || line.startsWith("prunable "))
   };
 }).filter((entry) => entry.path !== "")));
-var operationalWorktrees = (cwd, env) => git2(cwd, env, ["worktree", "list", "--porcelain", "-z"]).pipe(flatMap((result) => {
+var operationalWorktrees = (cwd, env) => git(cwd, env, ["worktree", "list", "--porcelain", "-z"]).pipe(flatMap((result) => {
   if (result.code !== 0)
     return /not a git repository/i.test(result.stderr) ? succeed3([cwd]) : fail3(failed2(cwd, ["worktree", "list", "--porcelain", "-z"], result));
   const roots = result.stdout.split("\x00").filter((field) => field.startsWith("worktree ")).map((field) => fromGitPath(field.slice(9)));
   return roots.length ? succeed3(roots) : fail3(new StateIo({ path: cwd, cause: "git listed no worktrees" }));
 }));
-var operationalGitDirectory = (cwd, env) => git2(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(map3((ran) => ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined));
+var operationalGitDirectory = (cwd, env) => git(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(map3((ran) => ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined));
 var checkedOut = (listed, branch) => gen(function* () {
   for (const entry of listed)
     if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory(entry.path)))
@@ -3114,14 +3309,14 @@ var NEUTRAL_IDENTITY = {
   GIT_COMMITTER_NAME: "holyagent",
   GIT_COMMITTER_EMAIL: "holyagent@localhost"
 };
-var committing = (cwd, env) => git2(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map3((ran) => {
+var committing = (cwd, env) => git(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map3((ran) => {
   const ident = /^(.*) <(.*)> \d+ [+-]\d{4}$/.exec(ran.stdout.trim());
   return ran.code === 0 && ident !== null && !looksLikeAgent({ name: ident[1] ?? "", email: ident[2] ?? "" }) ? env : { ...env, ...NEUTRAL_IDENTITY };
 }));
 var baseStart = (top, env) => gen(function* () {
-  const head = yield* git2(top, env, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
+  const head = yield* git(top, env, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
   const named = head.code === 0 ? head.stdout.trim().replace("refs/remotes/origin/", "") : "";
-  const initial = yield* git2(top, env, ["config", "--get", "init.defaultBranch"]);
+  const initial = yield* git(top, env, ["config", "--get", "init.defaultBranch"]);
   const configured = initial.code === 0 ? initial.stdout.trim() : "";
   for (const name of [named, configured, "main", "master"]) {
     if (name === "")
@@ -3196,7 +3391,7 @@ var killGroup = (child, platform = process.platform) => {
   }).pipe(ignore);
 };
 var gitBounded = (cwd, env, args, timeout) => spawn("git", args, { cwd, env, discard: true }).pipe(map3((result) => result.code), catchDefect((cause) => fail3(new StateIo({ path: cwd, cause }))), timeoutOption(timeout), map3((code) => code._tag === "Some" ? code.value : -1));
-var fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize = void_) => git2(top, env, ["config", "--get", "core.sshCommand"]).pipe(map3((ran) => ran.code === 0 ? ran.stdout.trim() : ""), flatMap((configured) => authorize.pipe(andThen(gitBounded(top, fetchEnvironment(env, configured === "" ? undefined : configured), [
+var fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize = void_) => git(top, env, ["config", "--get", "core.sshCommand"]).pipe(map3((ran) => ran.code === 0 ? ran.stdout.trim() : ""), flatMap((configured) => authorize.pipe(andThen(gitBounded(top, fetchEnvironment(env, configured === "" ? undefined : configured), [
   "-c",
   "core.askPass=",
   "fetch",
@@ -3287,7 +3482,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
   if ((yield* stateModeOf(top, env)) !== "branch")
     return { kind: "deferred" };
   yield* authorize;
-  yield* git2(top, env, ["worktree", "prune"]);
+  yield* git(top, env, ["worktree", "prune"]);
   yield* requireFree(yield* listWorktrees(top, env), path, branch);
   const add = [...BOOKKEEPING, "worktree", "add", "-q"];
   const local = yield* refExists(top, env, `refs/heads/${branch}`);
@@ -3347,7 +3542,7 @@ var workTreeEntries = (top, env) => gen(function* () {
     return [];
   const files = yield* io(folder, () => scanFiles(folder)).pipe(map3((paths) => paths.map((path) => toPosix(path))));
   const status = new Map;
-  const listing = yield* git2(top, env, [
+  const listing = yield* git(top, env, [
     "status",
     "--porcelain=v1",
     "-z",
@@ -3527,7 +3722,7 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
             source: journal.source,
             authorize: begin,
             terminalAuthorize,
-            isTracked: (path) => git2(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
+            isTracked: (path) => git(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
               "--literal-pathspecs",
               "ls-files",
               "--error-unmatch",
@@ -3585,7 +3780,7 @@ var commitState = (directory, env, message, copied = [], resolved, begin = void_
   const worktree = dirname4(directory);
   if (!(yield* isDirectory(worktree)))
     return false;
-  const top = yield* git2(worktree, env, ["rev-parse", "--show-toplevel"]);
+  const top = yield* git(worktree, env, ["rev-parse", "--show-toplevel"]);
   if (top.code !== 0)
     return false;
   const own = yield* all([
@@ -3598,7 +3793,7 @@ var commitState = (directory, env, message, copied = [], resolved, begin = void_
   const known = resolved ?? { mode: yield* stateModeOf(worktree, env, settings) };
   if (known.mode !== "branch")
     return false;
-  const current = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  const current = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = "branch" in known ? known.branch : yield* stateBranch2(worktree, env, settings);
   if (current.code !== 0 || current.stdout.trim() !== branch)
     return false;
@@ -3620,7 +3815,7 @@ var commitState = (directory, env, message, copied = [], resolved, begin = void_
   return true;
 });
 var locate = (cwd, env) => gen(function* () {
-  const both = yield* git2(cwd, env, [
+  const both = yield* git(cwd, env, [
     "rev-parse",
     "--path-format=absolute",
     "--show-toplevel",
@@ -3635,14 +3830,14 @@ var locate = (cwd, env) => gen(function* () {
   return { top: fromGitPath(top), common: fromGitPath(common) };
 });
 var locateByParts = (cwd, env) => gen(function* () {
-  const located = yield* git2(cwd, env, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
+  const located = yield* git(cwd, env, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
   if (located.code !== 0) {
     const complaint = located.stderr.trim();
     if (NOT_A_REPOSITORY.test(complaint))
       return;
     return yield* new StateIo({ path: cwd, cause: `git: ${complaint}` });
   }
-  const commonResult = yield* git2(cwd, env, [
+  const commonResult = yield* git(cwd, env, [
     "rev-parse",
     "--path-format=absolute",
     "--git-common-dir"
@@ -3674,7 +3869,7 @@ var migrationReadCheckpoint = (cwd, env, branch) => gen(function* () {
     cause: "state migration is incomplete; run an authorized state command to recover it"
   })) : void_));
   yield* requireComplete;
-  const ref = yield* git2(repository.top, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
+  const ref = yield* git(repository.top, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
     "rev-parse",
     "--verify",
     "-q",
@@ -3869,14 +4064,14 @@ var target = (top, env, scope, setting) => gen(function* () {
       flag: "--local",
       key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
     };
-  const entry = yield* originEntry((args) => git2(top, env, args));
+  const entry = yield* originEntry((args) => git(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
       reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
     });
   return { flag: "--global", key: userKey(entry, setting) };
 });
-var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map3((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
+var valueRestore = (top, env, flag, key) => git(top, env, ["config", flag, "--get", key]).pipe(map3((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
 var setStateMode = (cwd, env, mode, scope = "user") => gen(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join6(common, "holyagent", "worktree.lock"), gen(function* () {
@@ -4411,22 +4606,50 @@ var createIntent = (project, input) => gen(function* () {
   };
   return { intent, intents: [intent] };
 });
+var IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline"
+};
 var IntentUpdate = Struct({
   objective: optionalKey(Text),
   requirements: optionalKey(TextList),
+  editRequirements: optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
+  editAssumptions: optionalKey(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
   material: Boolean2
 });
 var updateIntent = (project, intentId, input) => gen(function* () {
   const update = yield* decodeInput(IntentUpdate, input);
+  yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS);
   const current = yield* findIntent(project, intentId);
   yield* requireOpen(current);
-  const goal = yield* changeGoal(current.id, current.goal, update, update.material);
+  if (update.requirements !== undefined && update.editRequirements !== undefined)
+    return yield* new InvalidDraft({
+      message: "requirements replaces the whole list and editRequirements edits single items: give one of them"
+    });
+  const requirements = update.editRequirements === undefined ? update.requirements ?? current.requirements : yield* applyListEdit("requirements", current.requirements, update.editRequirements, (text) => text);
+  const edited = update.editAssumptions === undefined ? undefined : yield* applyListEdit("assumptions", current.goal?.assumptions ?? [], update.editAssumptions, (text) => text);
+  const held = current.goal === undefined || edited === undefined ? current.goal : { ...current.goal, assumptions: edited };
+  const goal = yield* changeGoal(current.id, held, {
+    ...update,
+    assumptions: [
+      ...update.assumptions ?? [],
+      ...current.goal === undefined && edited !== undefined ? edited : []
+    ]
+  }, update.material);
   const { goal: _goal, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
-    requirements: update.requirements ?? current.requirements,
+    requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
   };
@@ -5478,6 +5701,7 @@ var Draft = Struct({
 var Reference2 = Struct({ id: AssignmentId });
 var schemas = {
   create: Draft,
+  edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
   dispatch: Union([Reference2, Draft]),
   start: Reference2,
   record: Union([
@@ -5531,6 +5755,15 @@ var create = (context, input) => gen(function* () {
     const draft = yield* complete(snapshot, request);
     yield* validateResources(context, root, draft);
     return yield* createAssignment(snapshot.project, draft, { id, now: at });
+  })).pipe(map3(({ assignment }) => assignment)));
+});
+var edit = (context, input) => gen(function* () {
+  const { id, ...request } = yield* decode3(schemas.edit, input);
+  return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) => update((snapshot) => gen(function* () {
+    const change = yield* editAssignment(snapshot.project, id, request);
+    if (request.operationalResources !== undefined)
+      yield* validateResources(context, root, change.assignment);
+    return change;
   })).pipe(map3(({ assignment }) => assignment)));
 });
 var dispatch = (context, input) => gen(function* () {
@@ -8079,8 +8312,8 @@ var doctor = (context, input) => gen(function* () {
   yield* requireCapability(context, request.fix ? "doctor.fix" : "doctor.read");
   return yield* doctor2(context.env, { ...request, cwd: context.cwd });
 });
-var dependsOn = (a, b) => a.dependencies.includes(b.id);
-var independent = (a, b) => !dependsOn(a, b) && !dependsOn(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
+var dependsOn2 = (a, b) => a.dependencies.includes(b.id);
+var independent = (a, b) => !dependsOn2(a, b) && !dependsOn2(b, a) && !(isWriter(a.roleTask) && isWriter(b.roleTask) && writersConflict(a, b, { sameTree: true }) !== undefined);
 var parallelSet = (ready, kind) => ready.filter(kind).reduce((chosen, next) => chosen.every((other) => independent(other, next)) ? [...chosen, next] : chosen, []);
 var awaited = (project, review) => isReviewer(review.roleTask) ? review.independentFrom.filter((id) => {
   const state = project.assignments.find((row) => row.id === id)?.state;
@@ -8994,6 +9227,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS
@@ -9030,6 +9264,7 @@ var HINTS = {
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo: "Check the path, permissions and Git state named in the error. Resolve any branch name conflict and retry.",
@@ -9195,4 +9430,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, runnerOf, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, killGroup, resolveState, branchesOf, pullsOf, updateState, schemas, create, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording };
