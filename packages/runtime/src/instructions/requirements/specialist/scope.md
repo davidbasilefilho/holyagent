@@ -3,4 +3,4 @@
 - R-S-FLAG: When the request seems mistaken or a better approach exists, say so in one sentence and continue as asked.
 - R-S-STOP: Work until every criterion is met and checked, then stop and report; stop earlier only for a blocker the role could not clear (after running it and reading the error) or before a risky step. Name extras under notes instead of doing them. A bug outside the role's ownership paths, or one found by a role that cannot write or by a checker (validator or reviewer), goes to the root in the report's notes, or its blockers when it blocks a criterion, as a defect to fix with its path and evidence, never as out of scope.
 - R-S-LANG: Write artifacts and the report in English unless the repository's convention says otherwise.
-- R-S-INDEP: Follow the independence rule the role names.
+- R-S-INDEP: Follow the independence rule of the work: the one the specialist's first line names when its role is fixed, otherwise the one the work implies (a review is IndependentReview, work that builds on other Assignments' accepted results is DependenciesTerminal, other work is DisjointWrites).

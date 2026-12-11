@@ -1,1 +1,0 @@
-- R-LL-PURPOSE: Answer a focused question about project, library, tool or product documentation (the documentation of the host the role runs in included) from authoritative material, and cite the evidence.

@@ -9609,6 +9609,15 @@ var RoleTask = Literals([
   "Reviewer.artifact"
 ]);
 var Model = Literals(["haiku", "sonnet"]);
+var Tier = Literals(["light", "default", "heavy"]);
+var TIER_MODELS = {
+  light: "haiku",
+  default: "sonnet",
+  heavy: "opus"
+};
+var AgentKind = Literals(["reader", "writer", "visual"]);
+var NO_LIGHT = new Set(["visual"]);
+var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
 var IntendedLaunch = Struct({
   host: Literals(["pi", "claude", "codex"]),
@@ -9625,43 +9634,55 @@ var Independence = Literals([
   "IndependentReview"
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
+var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
     "Search"
   ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Librarian.research": spec("Librarian", "research", "default", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "default", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "light", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection"
   ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "xhigh", "ReadOnly", "IndependentReview")
 };
-var routeFor = (roleTask) => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask]
-});
+var routeFor = (roleTask) => {
+  const own = SPECS[roleTask];
+  const kind = kindOf(own);
+  return {
+    roleTask,
+    agent: `${own.role}-${own.task}`.toLowerCase(),
+    agentKind: kind,
+    baseAgent: `${own.tier}-${kind}`,
+    model: TIER_MODELS[own.tier],
+    ...own
+  };
+};
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent;
-var agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [route.agent];
+var agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
+  route.agent,
+  ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name)
+];
 var isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true;
 var ROUTES = RoleTask.literals.map(routeFor);
+var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
@@ -12026,7 +12047,7 @@ var CODEX_WORDS = {
   launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
 };
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${agentName}`;
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ target }) => target);
 var comparable = (path) => path.replaceAll("\\", "/").replace(/\/+$/, "");
@@ -30429,7 +30450,7 @@ var AGENT_OPTIONS = new Set([
   "phase"
 ]);
 var PLUGIN_NAMESPACE = "holyagent";
-var CLAUDE_SPECIALISTS = new Set(ROUTES.map((route) => `${PLUGIN_NAMESPACE}:${route.agent}`));
+var CLAUDE_SPECIALISTS = new Set([...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)].map((name) => `${PLUGIN_NAMESPACE}:${name}`));
 var UNARY = new Set(["!", "-", "+", "~", "typeof", "void"]);
 var newBinding = () => ({
   unsafe: false,
@@ -32196,6 +32217,7 @@ var SKILL_DESCRIPTIONS = {
   "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
   hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into its full scope, criteria and separate goals without asking the user to spell them out. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating on its own work or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
   "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
+  methods: "Use when an Assignment needs the method of its kind of work: debugging an unknown cause; code, test, security or requirements review; a mechanical change, refactor or integration; an operational task, render target or validation run; a documentation question, research, or locating, mapping or tracing code; a library fact that may have changed; building or reviewing a rendered interface; writing instruction text or reviewing an artifact. Holds one short reference per kind and the router to it, read only for the kind that applies. Not for the root's own coordination.",
   "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
   "state-mode": "Use before a clone's first Intent, and when resuming or handing off work, to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable across sessions and harnesses. It covers where state is stored, not what an Intent contains.",
   "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
@@ -32272,7 +32294,7 @@ var OWNED_SKILLS = [
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations"]
+    roles: ["root", "Worker.operations", "writer", "visual"]
   },
   {
     name: "hillclimb",
@@ -32285,14 +32307,22 @@ var OWNED_SKILLS = [
       "Worker.debugging",
       "Worker.operations",
       "Worker.validation",
-      "Worker.visual"
+      "Worker.visual",
+      "reader",
+      "writer",
+      "visual"
     ]
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact"]
+    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"]
+  },
+  {
+    name: "methods",
+    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    roles: [...RoleTask.literals, ...AgentKind.literals]
   },
   {
     name: "state-mode",
@@ -32314,7 +32344,9 @@ var OWNED_SKILLS = [
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
-      "Reviewer.visual"
+      "Reviewer.visual",
+      "writer",
+      "visual"
     ]
   },
   {
@@ -32326,7 +32358,9 @@ var OWNED_SKILLS = [
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
-      "Reviewer.visual"
+      "Reviewer.visual",
+      "writer",
+      "visual"
     ]
   },
   {
@@ -32338,7 +32372,9 @@ var OWNED_SKILLS = [
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
-      "Reviewer.visual"
+      "Reviewer.visual",
+      "writer",
+      "visual"
     ]
   },
   {
@@ -32350,7 +32386,9 @@ var OWNED_SKILLS = [
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
-      "Reviewer.visual"
+      "Reviewer.visual",
+      "writer",
+      "visual"
     ]
   }
 ];
@@ -32593,7 +32631,7 @@ var routing_default = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type \`assignment dispatch\` prints.
 
-The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Never default to your own model; a launch on it states why. A brief names neither.
+The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -32898,7 +32936,7 @@ var routing_default2 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type \`assignment dispatch\` prints.
 
-The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Never default to your own model; a launch on it states why. A brief names neither.
+The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -33255,7 +33293,7 @@ var routing_default3 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type \`assignment dispatch\` prints.
 
-The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Never default to your own model; a launch on it states why. A brief names neither.
+The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -33565,7 +33603,7 @@ var routing_default4 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type \`assignment dispatch\` prints.
 
-The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Never default to your own model; a launch on it states why. A brief names neither.
+The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -33864,7 +33902,7 @@ var routing_default5 = `## Routing
 
 Pick a specialist whose agent description fits and whose result you can verify; launch it under the agent type \`assignment dispatch\` prints.
 
-The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Never default to your own model; a launch on it states why. A brief names neither.
+The agent, model and effort \`assignment dispatch\` prints are a measured recommendation, not a rule: give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work (a lookup, an edit at listed sites, a gate run) and heavier for open-ended work (an unknown cause, a security-relevant review, a retry after a failed attempt), and fan bounded pieces out to lightweight specialists in parallel. An active routing profile accepts only its printed route, and its gate names the route to use. Choose by the task, not by your own model. A brief names neither.
 
 - Light routes take mechanical and read-only work: Worker.mechanical for specified mechanical transformations (a rename or codemod, data, list or count corrections) and for resolving conflicts in tests or generated files, Worker.validation for gate runs, Worker.operations for builds and screenshot capture, Reviewer.audit for requirement checks, and the Explorer and Librarian lookup roles and Explorer.map for finding facts.
 - Full routes take work that needs judgment: implementation, integration, debugging, visual work, and the artifact, code, testing and security reviews.
@@ -35952,7 +35990,7 @@ var realPath2 = (path) => suspend2(() => {
   return resolveLinks(path);
 });
 var statsOf = (path) => tryPromise2({ try: () => lstat11(path), catch: fileFailure(path) }).pipe(catch_2((error) => isMissing2(error) ? succeed6(undefined) : fail5(error)));
-var kindOf = (path) => statsOf(path).pipe(map4((stats) => stats === undefined ? undefined : stats.isSymbolicLink() ? "link" : "file"));
+var kindOf2 = (path) => statsOf(path).pipe(map4((stats) => stats === undefined ? undefined : stats.isSymbolicLink() ? "link" : "file"));
 var snapshotOf = (path) => gen2(function* () {
   const stats = yield* statsOf(path);
   if (stats === undefined)
@@ -35970,7 +36008,7 @@ var nodePatchFs = {
   write: (path, text) => tryPromise2({ try: () => Bun.write(path, text), catch: fileFailure(path) }).pipe(asVoid2),
   remove: (path) => tryPromise2({ try: () => Bun.file(path).delete(), catch: fileFailure(path) }),
   real: realPath2,
-  kind: kindOf,
+  kind: kindOf2,
   snapshot: snapshotOf,
   restore: (path, saved) => saved.kind === "link" ? tryPromise2({ try: () => Bun.file(path).delete(), catch: fileFailure(path) }).pipe(catch_2((error) => isMissing2(error) ? void_3 : fail5(error)), andThen2(tryPromise2({ try: () => symlink(saved.target, path), catch: fileFailure(path) }))) : tryPromise2({
     try: () => Bun.write(path, saved.bytes),
@@ -36424,8 +36462,7 @@ var CAPABILITIES2 = {
   "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
-  "hook workflow": hook,
-  "hook model-guard": hook
+  "hook workflow": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
@@ -36535,19 +36572,6 @@ var FIRST_PASS = {
 };
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
-var EXCEPTION_LINE = "Same model because:";
-var EXCEPTION_NOTE = `If the same model is the right choice here, add a line starting "${EXCEPTION_LINE}" followed by the reason to the prompt, and launch again.`;
-var EXCEPTION = new RegExp(`^[ \\t]*${EXCEPTION_LINE}[ \\t]*\\S`, "m");
-var hasExceptionLine = (prompt) => typeof prompt === "string" && EXCEPTION.test(prompt);
-var sameModelRefusal = (subject, instead) => `${subject} ${instead} ${EXCEPTION_NOTE}`;
-var BUILT_IN_TYPES = new Set([
-  "general-purpose",
-  "explore",
-  "plan",
-  "claude",
-  "web-fetch"
-]);
-var FALLBACK_IGNORED = new Set(["explore", "plan"]);
 
 var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
 var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
@@ -36598,23 +36622,6 @@ var refuseProfileLaunch = (event, active, registry) => {
       reason: `Exact model ${model} is not available with configured authentication. Check the provider, model and login; entitlement remains unverified.`
     };
   return;
-};
-var refuseSameModelLaunch = (event, active, own) => {
-  if (active || event.toolName !== "Agent" && event.toolName !== "agent")
-    return;
-  const { resume, subagent_type: type, model, prompt } = event.input;
-  if (typeof resume === "string" && resume !== "" || !isManagedProfileAgent(type))
-    return;
-  if (hasExceptionLine(prompt))
-    return;
-  const named = typeof model === "string" ? model.trim() : "";
-  const ownName = own === undefined ? undefined : `${own.provider}/${own.id}`;
-  if (named !== "" && named.toLowerCase() !== ownName?.toLowerCase())
-    return;
-  return {
-    block: true,
-    reason: sameModelRefusal(named === "" ? `This launch names no model, so it would run on your own${ownName === undefined ? " model" : ` model (${ownName})`}.` : `The model ${named} is your own.`, "Pass `model` as another provider/model: the one `assignment dispatch` printed for the Assignment, or any other model you have.")
-  };
 };
 var currentUserDisabled = (env) => loadConfigWithSource({ projectDirectories: [], env }).pipe(map4(({ config }) => !config.pi.enable), catch_2(() => succeed6(undefined)));
 var currentProfileRouting = (cwd, env) => gen2(function* () {
@@ -38208,9 +38215,6 @@ ${note}`;
       const refusal = refuseProfileLaunch(event, active, registry);
       if (refusal !== undefined)
         return refusal;
-      const sameModel = refuseSameModelLaunch(event, active, ctx.model);
-      if (sameModel !== undefined)
-        return sameModel;
       if (active && managed) {
         const reason = yield* checkProfileLaunch(event.input, ctx.cwd, env, authenticatedPiModels(() => registry));
         if (reason !== undefined)
@@ -38284,7 +38288,6 @@ export {
   refuseNonSpecialistWorkflow,
   refusePrematureWebFallback,
   refuseProfileLaunch,
-  refuseSameModelLaunch,
   refuseUnassignedWebTool,
   registerReminder,
   requirementsOf,

@@ -1,2 +1,0 @@
-- R-RC-WHOLE: When the Assignment gives an explicit range for a whole-codebase review (the empty tree to HEAD for the whole base, or the base to HEAD for a branch), review that range in full rather than assuming a small diff.
-- R-RC-LIBRARY-CHECK: Check a claim about a library's behavior with a throwaway script under /tmp before asserting it, instead of stating it from memory.

@@ -1,0 +1,3 @@
+- R-WO: Perform the specified operational task by the repository's documented workflow and confirm the observed result.
+- R-WO-DEV: When the root asks for a render target, work from its target record: reuse a healthy target or start it in the background under unique names, capture and set variants on request, report the completed record and whether it was reused, report a target that cannot run as blocked with the reason and what would unblock it, and stop only a target started for this work, never one someone else started.
+- R-WV: Run the real check for each criterion and report exact outcomes without repairing, weakening or skipping a check.

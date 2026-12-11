@@ -344,8 +344,7 @@ export const FIXTURES: ReadonlyArray<PiFixture> = [
         type: "tool_call",
         toolCallId: "call-agent-ok",
         toolName: "Agent",
-        // A launch names the model `assignment dispatch` printed: with none it would run on the
-        // root's model, which the same-model gate refuses.
+        // A launch names the model `assignment dispatch` printed.
         input: {
           subagent_type: "reviewer-code",
           model: "kimi-coding/kimi-for-coding",
