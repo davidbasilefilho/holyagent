@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-open-merge-recovery-on-fix",
   "objective": "Review the open-merge recovery on fix/telemetry-open-merge (PR #276), range 16e0d3dd..40529922.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-fix-telemetry-open-merge (cwd), branch fix/telemetry-open-merge, range 16e0d3dd..40529922. Diff file (generated dist excluded): /home/user/holyagent-work/telemetry-f1.diff. Finding F1 it fixes and its reproduction e6.sh: /home/user/holyagent-work/reports2/assignment-0mxianh1z-wh8t.md and /tmp/claude-0/s/668644498738/scratchpad/rr/. Writer report: /home/user/holyagent-work/reports2/assignment-0mxibttw6-fm8n.md."
   ],
@@ -38,5 +38,10 @@
   "independentFrom": [
     "assignment-0mxibttw6-fm8n"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-11T02:08:23.967Z"
+  },
   "createdAt": "2026-12-11T02:08:20.756Z"
 }
