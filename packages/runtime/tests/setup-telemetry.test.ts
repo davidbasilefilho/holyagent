@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { chmod, mkdir, writeFile } from "node:fs/promises"
+import { chmod, mkdir, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { $ } from "bun"
@@ -23,10 +23,21 @@ beforeEach(async () => {
   home = made.directory
   remove = made.remove
   await mkdir(join(home, "bin"), { recursive: true })
+  if (process.platform !== "win32") {
+    await mkdir(join(home, "git-bin"), { recursive: true })
+    await symlink(GIT, join(home, "git-bin", "git"))
+  }
 })
 afterEach(() => remove())
 
-const GIT_BIN = dirname(Bun.which("git") ?? process.execPath)
+/**
+ * Git is linked alone into a folder of its own, so the PATH the tests give the CLI holds no other
+ * tool from git's folder: on a machine where `gh` sits beside `git` (CI runners), a shared folder
+ * would make "gh is not installed" untestable. Windows, where a file link needs a privilege and the
+ * gh tests are skipped, keeps git's own folder.
+ */
+const GIT = Bun.which("git") ?? process.execPath
+const gitFolder = () => (process.platform === "win32" ? dirname(GIT) : join(home, "git-bin"))
 const config = () => join(home, ".holyagent", "config.json")
 const readConfig = async (): Promise<Record<string, unknown>> =>
   (await Bun.file(config()).exists()) ? ((await Bun.file(config()).json()) as never) : {}
@@ -36,7 +47,7 @@ const environment = (extra: Record<string, string> = {}) => ({
   USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   CODEX_HOME: join(home, "codex"),
-  PATH: [join(home, "bin"), GIT_BIN, dirname(process.execPath)].join(delimiter),
+  PATH: [join(home, "bin"), gitFolder(), dirname(process.execPath)].join(delimiter),
   TERM: "xterm",
   GIT_CONFIG_GLOBAL: join(home, "no-gitconfig"),
   GIT_CONFIG_NOSYSTEM: "1",
