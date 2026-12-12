@@ -22,14 +22,14 @@ The same command exists on both CLIs:
 
 A key is a dotted path into the config. The command derives the list, each key's type and its allowed values from the config schema (`packages/core/src/config/schema.ts`), so a key added there is a key here; a test fails for a key without a description or a group. The groups ("menus") are the first word of a key:
 
-| Group       | Holds                                                                                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (default `false`, opt-in) and `telemetry.machineName` (unset), shared by every integration |
-| `claude`    | `claude.telemetry.enable` and `claude.telemetry.autosync`: Claude Code's overrides of the shared keys                                                |
-| `pi`        | `pi.enable`, `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides        |
-| `codex`     | `codex.telemetry.enable` and `codex.telemetry.autosync`: Codex's overrides of the shared keys                                                        |
-| `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                 |
-| `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                       |
+| Group       | Holds                                                                                                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `telemetry` | `telemetry.enable` (default `true`), `telemetry.autosync` (default `false`, opt-in) and `telemetry.machineName` (unset), shared by every integration                               |
+| `claude`    | `claude.enable` (default `true`; off takes back what setup recorded, [usage.md](usage.md#turning-an-integration-off)) and Claude Code's telemetry overrides of the shared keys     |
+| `pi`        | `pi.enable` (off takes back what setup recorded), `pi.provider(s)`, `pi.profile`, `pi.routes.*`, `pi.features.*`, `pi.codemode.*`, `pi.t3.*`, `pi.autoReview.*` and Pi's overrides |
+| `codex`     | `codex.enable` (default `true`; off takes back what setup recorded) and Codex's telemetry overrides of the shared keys                                                             |
+| `vcs`       | `vcs.allowWords`, `vcs.stateMode`, `vcs.stateBranch`                                                                                                                               |
+| `routing`   | The routing evidence and declared model candidates (`routing.candidates`, `routing.benchmarks`, ... take JSON)                                                                     |
 
 There is no key outside a group today: the shared settings live in their own group (`telemetry`). The full list collapses `pi.routes.*` (one row per role and field) to a single line; `settings ls pi.routes` expands it. `vcs.api` is accepted in a file for older installs and not listed.
 

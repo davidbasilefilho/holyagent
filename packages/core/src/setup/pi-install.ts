@@ -32,6 +32,7 @@ import {
 } from "./pi-check.ts"
 import { runVerifiedPi, type VerifiedPiLauncher } from "./pi-host.ts"
 import { reportSetupActivity } from "./progress.ts"
+import { addRecordedPackage, listRecordedPackages, removeRecordedPackages } from "./record.ts"
 import { added, failed, hint, present, skipped } from "./report.ts"
 import { refuseLinks, type Scope } from "./scope.ts"
 import { Shell } from "./shell.ts"
@@ -410,6 +411,23 @@ const retireRegistration = Effect.fn("retirePiRegistration")(function* (
     })
 })
 
+/**
+ * Records that setup installed `source` into the Pi settings file `file`, so turning Pi off can
+ * take it back out. A record that cannot be written is a `~` line, not a failure: the package is
+ * installed, and only the later removal is left to the user.
+ */
+const recordInstalled = (env: Env, file: string, source: string) =>
+  addRecordedPackage(env, file, source).pipe(
+    Effect.as([] as ReadonlyArray<string>),
+    Effect.catchTag("SetupFailure", (error) =>
+      Effect.succeed([
+        hint(
+          `pi ${source}: not recorded (${error.message}), so turning Pi off will leave it for you to remove`,
+        ),
+      ]),
+    ),
+  )
+
 /** What the Pi step of `holyagent setup` was asked to do. */
 export interface PiInstallOptions {
   /** The exact executable vetted by the public setup preflight. */
@@ -694,6 +712,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
           ? added(`pi ${source}: installed with ${command}`)
           : failed(command, result),
       )
+      if (result.exitCode === 0) lines.push(...(yield* recordInstalled(env, file, source)))
       continue
     }
     const priorIsUnchanged = (state: Readonly<Record<string, unknown>>) =>
@@ -765,6 +784,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
         `! pi package: ${retirement.failure.message}`,
       ]
     lines.push(backupHint, added(`pi ${source}: installed with ${command}`))
+    lines.push(...(yield* recordInstalled(env, file, source)))
     if (movingSource?.source === source)
       lines.push(...(yield* channelReport(file, source, movingSource.version)))
   }
@@ -782,6 +802,123 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
         ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`)
         : failed(command, result),
     )
+  }
+  return lines
+})
+
+/** What the packages step of turning Pi off was asked to do. */
+export interface PiRemoveOptions {
+  /**
+   * The scope turning Pi off ran at. It names the one Pi settings file searched for packages setup
+   * did not record (the global file for `user`, the project's otherwise); every file with recorded
+   * packages is handled whatever the scope.
+   */
+  readonly scope: Scope
+  /** The directory a project-level removal runs in and finds `.pi/settings.json` from. */
+  readonly cwd: string
+  /** Say what would run and run nothing. */
+  readonly dryRun: boolean
+}
+
+/**
+ * The packages step of turning Pi off: takes back the packages setup installed, which only `pi
+ * remove` may do. A package recorded as installed by setup ({@link addRecordedPackage}) is removed
+ * only while its settings file still lists it as setup installed it; one the file lists at another
+ * version, or no longer lists, is forgotten and left (`~` for the changed one, `=` for the gone
+ * one), because it is the user's now. A managed or HolyAgent package of the scope's file that setup
+ * never recorded (an install of an earlier setup, say) stays too, with a `~` line naming the
+ * command to remove it by hand. The record of a handled package is dropped after a real run, never
+ * on a dry run, and a failing `pi remove` keeps it. A settings file that cannot be read is a `!`
+ * line and its packages stay; a record that cannot be read is a SetupFailure.
+ */
+export const removePiPackages = Effect.fn("removePiPackages")(function* (
+  env: Env,
+  options: PiRemoveOptions,
+) {
+  const shell = yield* Shell
+  const [globalFile, projectFile] = piSettingsFiles(env, options.cwd)
+  const scopeFile = resolve(options.scope === "user" ? globalFile : projectFile)
+  const recordedFiles = yield* listRecordedPackages(env)
+  const files = recordedFiles.some((entry) => entry.file === scopeFile)
+    ? recordedFiles
+    : [...recordedFiles, { file: scopeFile, packages: [] as ReadonlyArray<string> }]
+  const lines: Array<string> = []
+  for (const { file, packages } of files) {
+    // `.pi/settings.json` is a project's file (`pi ... -l` in that project); any other recorded file
+    // is a Pi agent folder's global settings, which Pi finds again through PI_CODING_AGENT_DIR.
+    const projectLevel = basename(dirname(file)) === ".pi"
+    const read = yield* piSettingsSources(file).pipe(Effect.result)
+    if (read._tag === "Failure") {
+      lines.push(`! pi packages: ${read.failure.message}; its packages stay`)
+      continue
+    }
+    const listed = read.success
+    const flag = projectLevel ? " -l" : ""
+    const taken: Array<{ readonly source: string; readonly argument: string }> = []
+    const forget: Array<string> = []
+    for (const source of packages) {
+      const parsed = parseNpmSource(source)
+      const live =
+        parsed === undefined
+          ? listed.find((entry) => entry === source)
+          : listed.find((entry) => listsAtPin([entry], source))
+      if (live !== undefined) {
+        taken.push({ source, argument: parsed === undefined ? live : `npm:${parsed.name}` })
+        continue
+      }
+      forget.push(source)
+      const other =
+        parsed === undefined
+          ? undefined
+          : listed.find((entry) => parseNpmSource(entry)?.name === parsed.name)
+      lines.push(
+        other === undefined
+          ? present(`pi ${source}: no longer listed in ${file}; nothing to remove`)
+          : hint(
+              `pi ${source}: kept in ${file} (setup installed it, the file lists ${other} now; remove it by hand with pi remove npm:${parsed?.name ?? ""}${flag})`,
+            ),
+      )
+    }
+    if (file === scopeFile) {
+      const recordedNames = new Set(
+        packages.map((source) => parseNpmSource(source)?.name ?? source),
+      )
+      for (const entry of listed) {
+        const name = parseNpmSource(entry)?.name
+        if (recordedNames.has(name ?? entry)) continue
+        if (!isHolyagentSource(entry) && !(name !== undefined && MANAGED_NAMES.has(name))) continue
+        lines.push(
+          hint(
+            `pi ${entry}: kept in ${file} (setup did not record installing it; remove it by hand with pi remove ${name === undefined ? entry : `npm:${name}`}${flag})`,
+          ),
+        )
+      }
+    }
+    const piMissing = taken.length > 0 && !options.dryRun && Option.isNone(yield* shell.which("pi"))
+    if (piMissing)
+      lines.push(
+        `! pi packages: pi not found on PATH, so the packages setup installed into ${file} stay; install Pi, then turn Pi off again`,
+      )
+    for (const { source, argument } of piMissing ? [] : taken) {
+      const args = ["remove", argument, ...(projectLevel ? ["-l"] : [])]
+      const command = `pi ${args.join(" ")}`
+      if (options.dryRun) {
+        lines.push(skipped(`pi ${source}: would remove with ${command} (dry run, nothing run)`))
+        continue
+      }
+      yield* reportSetupActivity(`Removing ${argument}`)
+      const result = yield* shell.run("pi", args, {
+        cwd: projectLevel ? dirname(dirname(file)) : homeDirectory(env),
+        env: {
+          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname(file),
+        },
+      })
+      if (result.exitCode === 0) {
+        forget.push(source)
+        lines.push(skipped(`pi ${source}: removed with ${command}`))
+      } else lines.push(failed(command, result))
+    }
+    if (!options.dryRun) yield* removeRecordedPackages(env, file, forget)
   }
   return lines
 })

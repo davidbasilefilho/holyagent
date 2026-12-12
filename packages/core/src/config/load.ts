@@ -76,8 +76,9 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 
 /**
  * Settings that only the user-level file decides, since they are security controls that a cloned
- * repository must not weaken: auto-review's switch and its policy text. A project file that holds
- * them is read and then ignored for these keys.
+ * repository must not weaken (auto-review's switch and its policy text), the person's own choices
+ * (telemetry), and the switches of Claude Code and Codex. A project file that holds them is read
+ * and then ignored for these keys.
  */
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["pi", "features", "autoReview"],
@@ -88,6 +89,11 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
+  // Claude Code's and Codex's switches decide what `holyagent settings set` takes back from the
+  // user's own settings and profile, so a repository must not flip them. Pi's `pi.enable` is read
+  // per project as before.
+  ["claude", "enable"],
+  ["codex", "enable"],
 ]
 
 /**

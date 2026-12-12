@@ -144,19 +144,21 @@ describe("the settings catalogue", () => {
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false })
-    expect(config.codex).toEqual({})
-    expect(config.claude).toEqual({})
+    expect(config.codex).toEqual({ enable: true })
+    expect(config.claude).toEqual({ enable: true })
     expect(config.pi.telemetry).toBeUndefined()
     const strict = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })
-    // Codex is an integration of the settings, with the telemetry overrides alone: any other key of
-    // its section is refused, not ignored.
+    // Codex is an integration of the settings, with the switch and the telemetry overrides alone:
+    // any other key of its section is refused, not ignored.
     await expect(
       Effect.runPromise(strict({ codex: { telemetry: { enable: true } } })),
     ).resolves.toBeDefined()
     await expect(
       Effect.runPromise(strict({ codex: { telemetry: { machineName: "x" } } })),
     ).rejects.toThrow()
-    await expect(Effect.runPromise(strict({ codex: { enable: true } }))).rejects.toThrow()
+    await expect(Effect.runPromise(strict({ codex: { enable: false } }))).resolves.toBeDefined()
+    await expect(Effect.runPromise(strict({ codex: { enable: "off" } }))).rejects.toThrow()
+    await expect(Effect.runPromise(strict({ codex: { effort: "high" } }))).rejects.toThrow()
     await expect(Effect.runPromise(strict({ telemetry: { enable: "yes" } }))).rejects.toThrow()
     await expect(
       Effect.runPromise(strict({ telemetry: { machineName: "work laptop" } })),
@@ -350,6 +352,7 @@ describe("an integration's override of a shared setting", () => {
     await write(userFile(), { claude: { telemetry: { enable: false } } })
     const { data } = await agent(["settings", "ls", "claude"], { HOLYAGENT_HOST: "claude" })
     expect(data["settings"]).toEqual([
+      expect.objectContaining({ key: "claude.enable", value: true, source: "default" }),
       expect.objectContaining({ key: "claude.telemetry.enable", value: false, source: "user" }),
       expect.objectContaining({ key: "claude.telemetry.autosync", value: null, source: "default" }),
     ])

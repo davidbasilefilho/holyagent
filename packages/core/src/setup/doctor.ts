@@ -5,6 +5,7 @@ import { CTX7_MISE_UNVERIFIED, lookupCtx7 } from "./context7.ts"
 import type { Env } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
 import { DEFAULT_FORM_CHOICE, type FormChoice } from "./form.ts"
+import { integrationEnabled, integrationOffLine } from "./integration.ts"
 import {
   piChecks,
   type PiExecutionSurface,
@@ -78,11 +79,19 @@ const checkSettings = (file: string, scope: Scope, cloud: boolean) =>
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
 
-const checks = (env: Env, file: string, scope: Scope) =>
+/** The settings file the Claude Code checks read; undefined while that integration is off. */
+interface ClaudeTarget {
+  readonly file: string
+  readonly scope: Scope
+}
+
+const checks = (env: Env, target: ClaudeTarget | undefined) =>
   Effect.all([
     checkBun,
     checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-    checkSettings(file, scope, inCloudSession(env)),
+    ...(target === undefined
+      ? []
+      : [checkSettings(target.file, target.scope, inCloudSession(env))]),
   ])
 
 /**
@@ -101,7 +110,10 @@ const checks = (env: Env, file: string, scope: Scope) =>
  * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
  * session the plugin entries are not required, and a failing user settings or ctx7 line names the
  * environment setup script that fixes it from the next new session ({@link CLOUD_FIX}); `--fix`
- * still repairs the files, which a running session does not reread.
+ * still repairs the files, which a running session does not reread. An integration that is off
+ * (`claude.enable`, `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included
+ * (Claude Code's settings check and repair, or every Pi check), and one `~` line at the end says it
+ * is off; `bun` and `ctx7`, which every integration shares, are still checked.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -123,8 +135,17 @@ export const doctor = Effect.fn("doctor")(function* (
   const cloud = inCloudSession(env)
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface)
   const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined
+  // An integration that is off is skipped whole and named once, last (see integrationOffLine).
+  const claudeOn = yield* integrationEnabled(env, "claude")
+  const piOn = yield* integrationEnabled(env, "pi", { scope, cwd })
+  const offLines = [
+    ...(claudeOn ? [] : [integrationOffLine("claude")]),
+    ...(piOn ? [] : [integrationOffLine("pi")]),
+  ]
   const piUsed =
-    !cloud && (yield* piInUse(env, { cwd, ...(t3Settings === undefined ? {} : { t3Settings }) }))
+    piOn &&
+    !cloud &&
+    (yield* piInUse(env, { cwd, ...(t3Settings === undefined ? {} : { t3Settings }) }))
   const selectedProfile =
     !piUsed || t3Settings === undefined
       ? undefined
@@ -139,17 +160,19 @@ export const doctor = Effect.fn("doctor")(function* (
     if (verified._tag === "Failure")
       return { ok: false, lines: [fail("Pi profile", verified.failure.message)] } satisfies Report
   }
-  const pi = cloud
-    ? []
-    : [
-        ...(yield* piChecks(piEnv, cwd, scope, form, surface)),
-        ...(yield* checkPiToolSettings(piEnv, cwd, scope, form.form, t3Settings)),
-        ...(scope === "user" || options.t3Workflow === true
-          ? yield* checkT3Settings(env, cwd, { required: options.t3Workflow === true })
-          : []),
-      ]
+  const pi =
+    cloud || !piOn
+      ? []
+      : [
+          ...(yield* piChecks(piEnv, cwd, scope, form, surface)),
+          ...(yield* checkPiToolSettings(piEnv, cwd, scope, form.form, t3Settings)),
+          ...(scope === "user" || options.t3Workflow === true
+            ? yield* checkT3Settings(env, cwd, { required: options.t3Workflow === true })
+            : []),
+        ]
   if (options.t3Workflow === true) {
-    const blockers = yield* checkT3Prerequisites(env, piUsed)
+    // The T3 Code workflow is Pi's, so an off Pi has no blockers to name, only the off line.
+    const blockers = piOn ? yield* checkT3Prerequisites(env, piUsed) : []
     const ctx7Check = checkCtx7(env, "run holyagent doctor --fix")
     const ctx7 = yield* ctx7Check
     const fixes =
@@ -162,12 +185,17 @@ export const doctor = Effect.fn("doctor")(function* (
       ...fixes,
       ...(fixes.length > 0 ? [yield* ctx7Check] : [ctx7]),
       ...pi,
+      ...(piOn ? [] : [integrationOffLine("pi")]),
     ]
     return { lines, ok: lines.every(doctorLineOk) } satisfies Report
   }
-  const located = yield* settingsFile(env, scope, cwd).pipe(
-    Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
-  )
+  // With Claude Code off nothing of its settings is read, checked or fixed: bun and ctx7, which
+  // every integration uses, are all that is left of its checks.
+  const located = claudeOn
+    ? yield* settingsFile(env, scope, cwd).pipe(
+        Effect.catchTag("SetupFailure", (error) => Effect.succeed(error)),
+      )
+    : undefined
   if (located instanceof SetupFailure) {
     // The target is refused (a symlink): report it as the failing settings check, fix nothing.
     const lines = yield* Effect.all([
@@ -176,27 +204,28 @@ export const doctor = Effect.fn("doctor")(function* (
       Effect.succeed(fail("settings", located.message)),
     ])
     return {
-      lines: [...lines, ...pi],
+      lines: [...lines, ...pi, ...offLines],
       ok: false,
     } satisfies Report
   }
-  const { file, notice } = located
+  const target: ClaudeTarget | undefined =
+    located === undefined ? undefined : { file: located.file, scope }
   // Like setup, name a git top-level that was refused; the settings check names the file used.
   const noted = (lines: ReadonlyArray<string>) =>
-    notice === undefined ? lines : [hint(`${scope} settings: ${notice}`), ...lines]
-  const before = yield* checks(env, file, scope)
+    located?.notice === undefined ? lines : [hint(`${scope} settings: ${located.notice}`), ...lines]
+  const before = yield* checks(env, target)
   const failing = (name: string) => before.some((line) => line.startsWith(`FAIL ${name}:`))
   const fixes =
     options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : []
   const settingsFixes =
-    options.fix && failing("settings")
+    target !== undefined && options.fix && failing("settings")
       ? yield* asStep(
           `${scope} settings`,
           // `--fix` never raises the project's compaction question, which is the user's to answer,
           // and it never sets the root's effort over one the user chose.
           mergeUserSettings({
             env,
-            file,
+            file: target.file,
             subagentCacheTtl: "1h",
             recommend: false,
             reapplyEffort: false,
@@ -208,8 +237,9 @@ export const doctor = Effect.fn("doctor")(function* (
       : []
   const ran = [...fixes, ...settingsFixes]
   const lines = noted([
-    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, file, scope))]),
+    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target))]),
     ...pi,
+    ...offLines,
   ])
   return { lines, ok: lines.every(doctorLineOk) } satisfies Report
 })

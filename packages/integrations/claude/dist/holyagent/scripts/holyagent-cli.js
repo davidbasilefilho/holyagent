@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/h9zzd17v.js";
+} from "./chunks/r288eysc.js";
 import {
   StateIo,
   io,
@@ -116,22 +116,19 @@ import {
   Verbatim,
   Presented,
   Streamed,
-  setRecording
-} from "./chunks/zry0sepz.js";
+  setRecording,
+  SETTINGS_COMMANDS
+} from "./chunks/s4sq8c7y.js";
 import"./chunks/4zetbyna.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/7v1frq9w.js";
+} from "./chunks/g74j654k.js";
 import {
   Usage
-} from "./chunks/m9z9np8t.js";
-import {
-  OFF_FILE2,
-  markerSet2,
-  clearMarker2
-} from "./chunks/bd27m906.js";
+} from "./chunks/599afmwj.js";
+import"./chunks/bd27m906.js";
 import {
   remoteProblem
 } from "./chunks/09sb4wjq.js";
@@ -1580,7 +1577,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/e2a475p9.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/m4qwwhsv.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1603,7 +1600,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/86mkqjcc.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/7b33b1x2.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1980,422 +1977,6 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-import { join } from "path";
-var core = () => promise(() => import("./chunks/07zraekg.js"));
-var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
-var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var INTEGRATION_HINT = "Choose claude, pi or codex.";
-var integrationOf = (call) => gen(function* () {
-  const { integrationOf: byName, INTEGRATIONS } = yield* core();
-  const given = stringFlag(call.args, "integration");
-  if (given === undefined)
-    return byName(call.env.HOLYAGENT_HOST);
-  const found = byName(given);
-  if (found === undefined)
-    return yield* new Usage({
-      message: `Unknown integration ${given}`,
-      hint: `${INTEGRATION_HINT} (${INTEGRATIONS.join(", ")}).`
-    });
-  return found;
-});
-var markerFolder = (call, integration) => telemetryFolder(integration ?? harnessOf(call.env), call.env, Bun.main);
-var withMarker = (call, result, integration) => {
-  const folder = markerFolder(call, integration);
-  if (!markerSet2(folder))
-    return result;
-  return {
-    ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join(folder, OFF_FILE2) } } : row)
-  };
-};
-var clearMarkers = (call, key) => {
-  const [first] = key.segments;
-  const named = first === "claude" || first === "pi" || first === "codex" ? [first] : ["claude", "pi", "codex"];
-  return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, Bun.main)));
-};
-var view = (call) => gen(function* () {
-  const settings = yield* core();
-  const integration = yield* integrationOf(call);
-  const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration);
-  return { settings, result: withMarker(call, found, integration), integration };
-});
-var typeText = (type) => {
-  switch (type.kind) {
-    case "enum":
-      return type.values.join(" | ");
-    case "number":
-      return `${type.integer ? "integer" : "number"}${type.min === undefined ? "" : ` ${type.min} to ${type.max}`}`;
-    case "list":
-      return type.values === undefined ? "list of text" : `list of ${type.values.join(" | ")}`;
-    default:
-      return type.kind;
-  }
-};
-var sourceText = ({ layer, via }) => via === undefined ? layer : `${layer}, from ${via}`;
-var compact = (text, width) => text.length > width ? `${text.slice(0, width - 1)}\u2026` : text;
-var shown = (row) => {
-  const { value, key } = row;
-  if (value === undefined)
-    return key.overrides === undefined ? "(unset)" : "(inherits)";
-  if (typeof value === "string")
-    return value === "" ? '""' : value;
-  if (Array.isArray(value) && value.every((item) => typeof item === "string"))
-    return value.join(", ");
-  return typeof value === "number" || typeof value === "boolean" ? String(value) : compact(JSON.stringify(value), 40);
-};
-var carried = (value) => value === undefined ? null : value;
-var overridesText = (row) => {
-  const entries = Object.entries(row.overrides);
-  return entries.length === 0 ? undefined : entries.map(([name, value]) => `${name}=${shown({ key: row.key, value })}`).join(", ");
-};
-var select = (rows, prefix, settings) => {
-  const inside = (row) => prefix === undefined || row.key.group === prefix || row.key.path === prefix || row.key.path.startsWith(`${prefix}.`);
-  const chosen = rows.filter(inside);
-  const collapsed = settings.COLLAPSED_PREFIXES.filter((collapse) => prefix === undefined || !(prefix === collapse || prefix.startsWith(`${collapse}.`)));
-  const folded = (row) => collapsed.some((collapse) => row.key.path.startsWith(`${collapse}.`));
-  return {
-    chosen,
-    shownRows: chosen.filter((row) => !folded(row)),
-    folds: collapsed.flatMap((collapse) => {
-      const keys = chosen.filter((row) => row.key.path.startsWith(`${collapse}.`)).length;
-      return keys === 0 ? [] : [{ prefix: collapse, keys }];
-    })
-  };
-};
-var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
-var line = (text, tone) => ({ text: printable(text), tone });
-var blank = line("", "argument");
-var present3 = (lines) => new Presented(lines);
-var listLines = (call, settings, result, integration, prefix) => {
-  const { shownRows, folds, chosen } = select(result.rows, prefix, settings);
-  const keyWidth = Math.max(0, ...shownRows.map(({ key }) => key.path.length));
-  const valueWidth = Math.min(32, Math.max(0, ...shownRows.map((row) => shown(row).length)));
-  const out = [
-    line(integration === undefined ? "HolyAgent settings (shared values; --integration <name> resolves them for one integration)" : `HolyAgent settings for ${integration}`, "heading"),
-    line(`  user file:    ${result.userPath}`, "hint"),
-    line(`  project file: ${result.projectPath ?? "none"}`, "hint")
-  ];
-  for (const group of settings.SETTING_GROUPS) {
-    const rows = shownRows.filter((row) => row.key.group === group.name);
-    const folded = folds.filter(({ prefix: folding }) => folding.split(".")[0] === group.name);
-    if (rows.length === 0 && folded.length === 0)
-      continue;
-    out.push(blank, line(`${group.name}: ${group.title}`, "heading"));
-    for (const row of rows)
-      out.push(line(`  ${row.key.path.padEnd(keyWidth)}  ${compact(shown(row), valueWidth).padEnd(valueWidth)}  ${sourceText(row.source)}`, row.source.layer === "default" ? "argument" : "option"), line(`      ${row.key.description}`, "hint"));
-    for (const fold of folded)
-      out.push(line(`  ${fold.prefix}.*  ${fold.keys} settings: ${program(call)} settings list ${fold.prefix}`, "hint"));
-  }
-  out.push(blank, line(`${chosen.length} settings. Change one: ${program(call)} settings set <key> <value>`, "hint"));
-  return out;
-};
-var listRecord = (settings, result, integration, prefix, call) => {
-  const { shownRows, folds } = select(result.rows, prefix, settings);
-  const order = (row) => settings.SETTING_GROUPS.findIndex(({ name }) => name === row.key.group);
-  return {
-    ...integration === undefined ? {} : { integration },
-    files: {
-      user: result.userPath,
-      project: result.projectPath ?? "none"
-    },
-    settings: shownRows.toSorted((a, b) => order(a) - order(b)).map((row) => ({
-      group: row.key.group,
-      key: row.key.path,
-      value: carried(row.value),
-      source: sourceText(row.source),
-      description: row.key.description
-    })),
-    ...folds.length === 0 ? {} : {
-      collapsed: folds.map(({ prefix: folding, keys }) => ({
-        prefix: folding,
-        keys,
-        list: `${program(call)} settings list ${folding}`
-      }))
-    }
-  };
-};
-var groupsText = (settings) => settings.SETTING_GROUPS.flatMap(({ name, title }) => {
-  const keys = settings.SETTINGS.filter((key) => key.group === name).length;
-  return keys === 0 ? [] : [{ name, title, keys }];
-});
-var USAGES = [
-  ["settings", "show the groups of settings"],
-  ["settings list|ls [group|prefix]", "list settings with their value and source"],
-  ["settings get <key>", "show one setting's effective value and where it comes from"],
-  ["settings set <key> <value> [--project]", "change a setting"],
-  [
-    "settings unset <key> [--project]",
-    "remove a setting, so the next layer or the default applies"
-  ],
-  ["settings help", "explain the commands and list every key"]
-];
-var usageLines = (call) => {
-  const width = Math.max(...USAGES.map(([text]) => text.length));
-  return USAGES.map(([text, what]) => `${program(call)} ${text.padEnd(width)}  ${what}`);
-};
-var ruleLines = (call) => [
-  "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
-  "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
-  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
-];
-var helpLines = (call, settings) => {
-  const name = program(call);
-  const keyWidth = Math.max(...settings.SETTINGS.map(({ path }) => path.length));
-  const folded = settings.COLLAPSED_PREFIXES;
-  const out = [
-    line(`${name} settings: read and change HolyAgent's settings`, "heading"),
-    blank,
-    line("Usage:", "heading"),
-    ...usageLines(call).map((text) => line(`  ${text}`, "option")),
-    blank,
-    ...ruleLines(call).map((text) => line(text, "hint")),
-    blank,
-    line("Groups:", "heading"),
-    ...groupsText(settings).map(({ name: group, title, keys }) => line(`  ${group.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument"))
-  ];
-  for (const group of settings.SETTING_GROUPS) {
-    const keys = settings.SETTINGS.filter((key) => key.group === group.name && !folded.some((fold) => key.path.startsWith(`${fold}.`)));
-    if (keys.length === 0)
-      continue;
-    out.push(blank, line(`${group.name}:`, "heading"));
-    for (const key of keys)
-      out.push(line(`  ${key.path.padEnd(keyWidth)}  ${typeText(key.type)}`, "option"), line(`      ${key.description}`, "hint"));
-    for (const fold of folded)
-      if (fold.startsWith(`${group.name}.`) || fold === group.name)
-        out.push(line(`  ${fold}.<route>.provider|model|thinking  see ${name} settings list ${fold}`, "hint"));
-  }
-  return out;
-};
-var helpRecord = (call, settings) => ({
-  usage: USAGES.map(([text]) => `${program(call)} ${text}`),
-  rules: ruleLines(call),
-  groups: groupsText(settings),
-  settings: settings.SETTINGS.filter(({ path }) => !settings.COLLAPSED_PREFIXES.some((fold) => path.startsWith(`${fold}.`))).map((key) => ({
-    key: key.path,
-    type: typeText(key.type),
-    description: key.description
-  })),
-  collapsed: settings.COLLAPSED_PREFIXES.map((prefix) => ({
-    prefix,
-    keys: settings.settingsUnder(prefix).length,
-    list: `${program(call)} settings list ${prefix}`
-  }))
-});
-var detailLines = (call, row, result, integration) => {
-  const { key } = row;
-  const overrides = overridesText(row);
-  return [
-    line(`${key.path} = ${shown(row)}`, "heading"),
-    line(`  source:      ${sourceText(row.source)}`, "argument"),
-    ...integration === undefined ? [] : [line(`  integration: ${integration}`, "argument")],
-    line(`  type:        ${typeText(key.type)}`, "argument"),
-    line(`  default:     ${shown({ key, value: row.default })}`, "argument"),
-    ...key.overrides === undefined ? [] : [line(`  overrides:   ${key.overrides} for this integration`, "argument")],
-    ...overrides === undefined ? [] : [line(`  overridden:  ${overrides}`, "argument")],
-    ...key.userOnly ? [line("  scope:       only the user file decides this setting", "argument")] : [],
-    line(`  ${key.description}`, "hint"),
-    line(`  user file:    ${result.userPath}`, "hint"),
-    line(`  project file: ${result.projectPath ?? "none"}`, "hint"),
-    line(`  change it: ${program(call)} settings set ${key.path} <value>`, "hint")
-  ];
-};
-var detailRecord = (row, result, integration) => {
-  const { key } = row;
-  const overrides = overridesText(row);
-  return {
-    key: key.path,
-    value: carried(row.value),
-    source: sourceText(row.source),
-    ...integration === undefined ? {} : { integration },
-    type: typeText(key.type),
-    default: carried(row.default),
-    description: key.description,
-    ...key.overrides === undefined ? {} : { overrides: key.overrides },
-    ...overrides === undefined ? {} : { overridden: overrides },
-    ...key.userOnly ? { userOnly: true } : {},
-    files: { user: result.userPath, project: result.projectPath ?? "none" }
-  };
-};
-var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var changeResult = (call, verb, key, scope, file, written, changed) => gen(function* () {
-  const { result, integration } = yield* view(call);
-  const row = result.rows.find((entry) => entry.key.path === key.path);
-  const notes = [
-    ...changed ? [] : [
-      verb === "set" ? "The file already held this value." : "The file did not hold this setting."
-    ],
-    ...row !== undefined && verb === "set" && JSON.stringify(row.value) !== JSON.stringify(written) ? [
-      `The value that applies is ${shown(row)} (${sourceText(row.source)}), not ${shown({ key, value: written })}.`
-    ] : [],
-    ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
-  ];
-  const effective = row === undefined ? undefined : shown(row);
-  if (call.surface === "public")
-    return present3([
-      line(verb === "set" ? `+ ${key.path} = ${shown({ key, value: written })} (${scope} file: ${file})` : `- ${key.path} removed from the ${scope} file (${file})`, "success"),
-      ...effective === undefined || row === undefined ? [] : [
-        line(row.value === undefined ? `  now: ${effective}` : `  now: ${effective} (${sourceText(row.source)})`, "argument")
-      ],
-      ...notes.map((note) => line(`  note: ${note}`, "hint"))
-    ]);
-  return {
-    ok: true,
-    key: key.path,
-    action: verb,
-    scope,
-    file,
-    changed,
-    ...verb === "set" ? { value: carried(written) } : {},
-    effective: row === undefined ? null : carried(row.value),
-    ...integration === undefined ? {} : { integration },
-    ...row === undefined ? {} : { source: sourceText(row.source) },
-    ...notes.length === 0 ? {} : { notes }
-  };
-});
-var PLAIN = { "no-tui": "boolean", "non-interactive": "boolean" };
-var KEY_USAGE = "settings get <key> [--integration <name>]";
-var SETTINGS_COMMANDS = [
-  {
-    path: ["settings", "set"],
-    usage: "settings set <key> <value> [--project]",
-    summary: "Change a setting in the user's config file, or in the project's with --project",
-    output: "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
-    notes: [
-      "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
-      "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
-      "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
-      SETTINGS_PERMISSION
-    ],
-    flags: { project: "boolean", ...PLAIN },
-    state: "peek",
-    positionals: 2,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
-      const scope = scopeOf(call);
-      const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
-      if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
-        yield* clearMarkers(call, key);
-      return yield* changeResult(call, "set", key, scope, change.file, value, change.changed);
-    })
-  },
-  {
-    path: ["settings", "unset"],
-    usage: "settings unset <key> [--project]",
-    summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
-    output: "the key, the file, and the value that now applies with its source",
-    notes: [
-      "sections that the removal leaves empty are removed with it",
-      "an unknown key is refused; a key the file does not hold changes nothing",
-      SETTINGS_PERMISSION
-    ],
-    flags: { project: "boolean", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const scope = scopeOf(call);
-      const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
-      return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed);
-    })
-  },
-  {
-    path: ["settings", "get"],
-    usage: KEY_USAGE,
-    summary: "Show one setting's effective value, where it comes from, its type and its default",
-    output: "key, value, source (default, user or project; an integration override names its key), type, default, description",
-    notes: [
-      "the integration is the one named by --integration, else the host the command runs under; without one the shared value is shown, with the integrations' overrides listed"
-    ],
-    flags: { integration: "string", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    run: (call) => gen(function* () {
-      const { settings, result, integration } = yield* view(call);
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const row = result.rows.find((entry) => entry.key.path === key.path);
-      if (row === undefined)
-        return yield* new Usage({
-          message: `Unknown setting ${key.path}`,
-          hint: "Run `settings list`."
-        });
-      return call.surface === "public" ? present3(detailLines(call, row, result, integration)) : detailRecord(row, result, integration);
-    })
-  },
-  ...["list", "ls"].map((word) => ({
-    path: ["settings", word],
-    usage: `settings ${word} [group|prefix] [--integration <name>]`,
-    summary: word === "list" ? "List the settings by group with their effective value, source and a one-line description" : "List the settings (alias of `settings list`)",
-    output: "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
-    notes: [
-      "a group is telemetry, claude, pi, codex, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
-      "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown"
-    ],
-    flags: { integration: "string", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    optional: true,
-    run: (call) => gen(function* () {
-      const { settings, result, integration } = yield* view(call);
-      const prefix = call.args.positionals[0];
-      if (prefix !== undefined && select(result.rows, prefix, settings).chosen.length === 0)
-        return yield* new Usage({
-          message: `No settings in ${prefix}`,
-          hint: `Groups: ${settings.SETTING_GROUPS.map(({ name: group }) => group).join(", ")}. Run \`${program(call)} settings help\`.`
-        });
-      return call.surface === "public" ? present3(listLines(call, settings, result, integration, prefix)) : listRecord(settings, result, integration, prefix, call);
-    })
-  })),
-  {
-    path: ["settings", "help"],
-    usage: "settings help",
-    summary: "Explain the settings commands and list every group and key",
-    notes: [
-      "`settings help` takes no argument; `settings get <key>` shows one setting's details",
-      SETTINGS_PERMISSION
-    ],
-    flags: { ...PLAIN },
-    stateless: true,
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      return call.surface === "public" ? present3(helpLines(call, settings)) : helpRecord(call, settings);
-    })
-  },
-  {
-    path: ["settings"],
-    usage: "settings [list|ls|get|set|unset|help]",
-    summary: "Show the groups of HolyAgent's settings; `settings list|ls`, `get`, `set`, `unset` and `help` read and change them",
-    output: "the groups of settings with their key counts and the commands",
-    notes: [
-      ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
-      SETTINGS_PERMISSION
-    ],
-    flags: { ...PLAIN },
-    stateless: true,
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const groups = groupsText(settings);
-      return call.surface === "public" ? present3([
-        line("HolyAgent settings", "heading"),
-        ...groups.map(({ name, title, keys }) => line(`  ${name.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument")),
-        blank,
-        ...usageLines(call).map((text) => line(`  ${text}`, "option"))
-      ]) : {
-        groups,
-        commands: USAGES.map(([text]) => `${program(call)} ${text}`),
-        ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
-      };
-    })
-  }
-];
-
 import { stat } from "fs/promises";
 import { dirname } from "path";
 class StateSyncRefused extends TaggedError("StateSyncRefused") {
@@ -2610,10 +2191,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/1mcw6e85.js"));
+var repository = () => promise(() => import("./chunks/1bdysxne.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/14ycyk0r.js")),
+  promise(() => import("./chunks/54xf0066.js")),
   promise(() => import("./chunks/6cn8pnnk.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2772,13 +2353,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname2, join as join2 } from "path";
+import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/wx2w4hr8.js")),
+  promise(() => import("./chunks/arckq4xy.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/6r55m40d.js"));
+var meterModule = () => promise(() => import("./chunks/mmk7t3bw.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2793,7 +2374,7 @@ var claudeRootOf = (call) => gen(function* () {
   if (given !== undefined && given !== "")
     return given;
   const root = dirname2(dirname2(Bun.main));
-  const present = yield* promise(() => Bun.file(join2(root, "agents", "holyagent.md")).exists());
+  const present = yield* promise(() => Bun.file(join(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
 var USAGE_COMMANDS = [
@@ -2878,11 +2459,11 @@ var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => 
 var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
 var LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
-var compact2 = (message) => message.replace(LITERAL_RUN, (run) => {
+var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact2(`${source}: ${error.message}`) });
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
 var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect(fromJsonString(Unknown))(text).pipe(mapError((error) => invalidInput(source, error)), flatMap((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen(function* () {

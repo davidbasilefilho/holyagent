@@ -7973,8 +7973,8 @@ var RoutingSettings = Struct({
   benchmarks: ArraySchema(RoutingBenchmark),
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
-var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
-var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
@@ -8212,12 +8212,21 @@ var CAPABILITY_ROW = "capability:";
 var BROWSER_USE = "capability:browserUse";
 var tabs = ["pi", "claude", "codex"];
 var tabLabels = { pi: "Pi", claude: "Claude Code", codex: "Codex" };
+var INTEGRATION_ROWS = {
+  pi: "integrationPi",
+  claude: "integrationClaude",
+  codex: "integrationCodex"
+};
+var integrationOfRow = (row) => tabs.find((tab) => INTEGRATION_ROWS[tab] === row);
 var LABELS = {
   deviceAccess: "T3 Device Simulator",
   worktrees: "New threads in worktrees",
   enablePi: "Configure Pi",
   enableClaude: "Configure Claude Code",
   enableCodex: "Configure Codex",
+  integrationPi: "Pi integration",
+  integrationClaude: "Claude Code integration",
+  integrationCodex: "Codex integration",
   codexInAppBrowser: "Codex In-App Browser",
   codexBrowserExtension: "ChatGPT browser extension"
 };
@@ -8239,6 +8248,15 @@ var labelOf = (row, offer) => {
   return row.startsWith(CAPABILITY_ROW) ? capabilityOf(row, offer)?.name ?? row : LABELS[row];
 };
 var rowsOf = (offer, state) => {
+  const rows = harnessRowsOf(offer, state);
+  const integrations = state?.choices.integrations;
+  if (integrations === undefined || state?.choices.harnesses === undefined || offer.harnesses === undefined)
+    return rows;
+  if (state.tab === "codex" && offer.harnesses.codexHome === undefined)
+    return rows;
+  return integrations[state.tab] ? [INTEGRATION_ROWS[state.tab], ...rows] : [INTEGRATION_ROWS[state.tab]];
+};
+var harnessRowsOf = (offer, state) => {
   const selected = state?.choices.harnesses;
   if (selected !== undefined && offer.harnesses !== undefined) {
     if (state?.tab === "codex")
@@ -8313,6 +8331,17 @@ var toggled = (choices, row) => {
   const provider = PiProvider.literals.find((id) => row === `provider:${id}`);
   if (provider !== undefined)
     return toggleProvider(choices, provider);
+  const integration = integrationOfRow(row);
+  if (integration !== undefined) {
+    if (choices.integrations === undefined || choices.harnesses === undefined)
+      return choices;
+    const on = !choices.integrations[integration];
+    return {
+      ...choices,
+      integrations: { ...choices.integrations, [integration]: on },
+      harnesses: { ...choices.harnesses, [integration]: on }
+    };
+  }
   if (choices.harnesses !== undefined && (row === "enablePi" || row === "enableClaude" || row === "enableCodex")) {
     const key = row === "enablePi" ? "pi" : row === "enableClaude" ? "claude" : "codex";
     return { ...choices, harnesses: { ...choices.harnesses, [key]: !choices.harnesses[key] } };
@@ -8423,7 +8452,7 @@ var press = (state, rows, key, scroll = { page: 1, max: 0 }, offer) => {
         return {
           state: {
             ...state,
-            focus: row === "enablePi" ? 0 : state.focus,
+            focus: row === "enablePi" || integrationOfRow(row) !== undefined ? 0 : state.focus,
             choices: toggled(state.choices, row)
           }
         };
@@ -8600,6 +8629,8 @@ var hintLines = (text, width) => wrap(text, width).map((part) => [segment(part, 
 var hintOf = (row, offer) => {
   if (row === BROWSER_USE)
     return "Choose browsers and manage browser-use in its own menu.";
+  if (integrationOfRow(row) !== undefined)
+    return "Off takes back only what setup wrote and recorded for it when you apply, and doctor and setup skip it. On sets it up again.";
   if (row === "enablePi")
     return "Include Pi and T3 Code in the combined review.";
   if (row === "enableCodex")
@@ -8621,7 +8652,11 @@ var hintOf = (row, offer) => {
     return "";
   return capability.unavailable === undefined ? `${capability.description}.` : `${capability.description}. Not offered in this form: ${capability.unavailable}; the choice is kept in the config.`;
 };
-var isOn = (row, choices) => row === "enablePi" ? choices.harnesses?.pi === true : row === "enableCodex" ? choices.harnesses?.codex === true : row === "enableClaude" ? choices.harnesses?.claude === true : row === "deviceAccess" ? choices.deviceAccess : row === "worktrees" ? choices.worktrees : row.startsWith(CAPABILITY_ROW) && choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true;
+var isOn = (row, choices) => {
+  const integration = integrationOfRow(row);
+  return integration !== undefined ? choices.integrations?.[integration] === true : isRowOn(row, choices);
+};
+var isRowOn = (row, choices) => row === "enablePi" ? choices.harnesses?.pi === true : row === "enableCodex" ? choices.harnesses?.codex === true : row === "enableClaude" ? choices.harnesses?.claude === true : row === "deviceAccess" ? choices.deviceAccess : row === "worktrees" ? choices.worktrees : row.startsWith(CAPABILITY_ROW) && choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true;
 var checkbox = (row, choices, offer) => {
   if (row === "codexInAppBrowser")
     return { box: "", word: "Built-in" };
@@ -8664,7 +8699,7 @@ var chooseLines = (state, context) => {
     blank
   ];
   const configCount = rows.filter((row) => !row.startsWith(CAPABILITY_ROW)).length;
-  const providerStart = rows[0] === "enablePi" ? 1 : 0;
+  const providerStart = rows.filter((row) => row === "enablePi" || integrationOfRow(row) !== undefined).length;
   const providerEnd = providerStart + rows.filter((row) => providerOf(row, offer) !== undefined).length;
   const button = [
     {
@@ -8688,7 +8723,7 @@ var chooseLines = (state, context) => {
     ...hintLines(`${g.horizontalArrows} change harness`, width)
   ];
   const choiceHint = (text) => combined === undefined ? hintLines(text, width) : wrap(text, width - 2).map((line) => [segment(`  ${line}`, "hint")]);
-  const unavailable = combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined ? "Codex setup is not available in this environment." : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false ? "Pi or T3 Code is unavailable on this host." : undefined;
+  const unavailable = combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined ? "Codex setup is not available in this environment." : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false && state.choices.integrations?.pi !== false ? "Pi or T3 Code is unavailable on this host." : undefined;
   return [
     ...tabsLine,
     ...chooseKeys(`${g.arrows} or j/k focus`, width),

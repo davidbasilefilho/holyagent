@@ -13,9 +13,6 @@ import {
   findCommand,
   EMPTY_BUNFIG,
   Shell,
-  readJsonObjectSnapshot,
-  writeJsonObject,
-  writeJsonObjectIfUnchanged,
   added,
   present,
   skipped,
@@ -23,12 +20,15 @@ import {
   failed,
   pass,
   fail,
+  readJsonObjectSnapshot,
+  writeJsonObject,
+  writeJsonObjectIfUnchanged,
   GIT_ANSWERS,
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./h9zzd17v.js";
+} from "./r288eysc.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -68,20 +68,26 @@ import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
   killGroup,
+  INTEGRATION_LABELS,
+  integrationSwitch,
+  integrationEnabled,
   packageRunner,
   PiRegistrationReview,
   installCtx7,
   asStep,
   setup,
+  turnOff,
   doctor,
   stringFlag,
   booleanFlag,
   choiceFlag,
   shellLive,
   Verbatim,
+  Presented,
   writeTelemetrySetting,
-  setRecording
-} from "./zry0sepz.js";
+  setRecording,
+  clearSwitch
+} from "./s4sq8c7y.js";
 import"./4zetbyna.js";
 import {
   inCloudSession,
@@ -116,14 +122,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./7v1frq9w.js";
+} from "./g74j654k.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./m9z9np8t.js";
+} from "./599afmwj.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -135,13 +141,14 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./4k7cg30s.js";
+} from "./79y8hdc5.js";
 import {
   remoteProblem
 } from "./09sb4wjq.js";
 import {
   telemetryDecided2
 } from "./8p231c41.js";
+import"./bd27m906.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
@@ -3906,6 +3913,121 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   })));
   return { ok: true, lines, fingerprint };
 });
+var ownedBySetup = (path) => {
+  const pieces = path.split(/[\\/]/);
+  return path === "AGENTS.md" || path === "root-only-models.json" || pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-") || pieces[0] === "holyagent" && pieces[1] === "marketplace";
+};
+var withoutRootBlock = (before) => {
+  const start = before.indexOf(rootBlockStart);
+  const end = before.indexOf(rootBlockEnd);
+  if (start < 0 || end <= start || before.lastIndexOf(rootBlockStart) !== start || before.lastIndexOf(rootBlockEnd) !== end)
+    return;
+  const stop = end + rootBlockEnd.length;
+  const newline = before.includes(`\r
+`) ? `\r
+` : `
+`;
+  const head = before.slice(0, start);
+  const tail = before.slice(stop).startsWith(newline) ? before.slice(stop + newline.length) : before.slice(stop);
+  return {
+    text: (tail === "" && head.endsWith(newline + newline) ? head.slice(0, -newline.length) : head) + tail,
+    block: before.slice(start, stop)
+  };
+};
+var dropOwnedFile = fn("dropOwnedCodexSetupFile")(function* (home, relativePath, expected) {
+  const path = yield* inside(home, relativePath);
+  if ((yield* read(home, relativePath)) !== expected)
+    return yield* fail2(`Profile changed during setup: ${path}`);
+  yield* io(path, () => rm3(path));
+  for (let parent = dirname4(path);parent !== home && parent.startsWith(home); parent = dirname4(parent)) {
+    const emptied = yield* tryPromise(() => rmdir(parent)).pipe(as(true), orElseSucceed(() => false));
+    if (!emptied)
+      break;
+  }
+});
+var undoCodex = fn("undoCodex")(function* (options) {
+  if (!isAbsolute3(options.home))
+    return yield* fail2("--codex-home must be an absolute path");
+  const home = yield* canonicalProfile(options.home);
+  const lines = [];
+  const label = (path) => `Codex ${path}`;
+  const outcome = (done, would) => options.dryRun ? would : done;
+  const config = (yield* read(home, "config.toml")) ?? "";
+  const leftInConfig = [
+    ...config.includes(hostVariable) ? ["the HOLYAGENT_HOST entry"] : [],
+    ...config.includes(CODEX_MARKETPLACE) ? ["the holyagent-local marketplace and plugin"] : []
+  ];
+  const notes = () => {
+    if (leftInConfig.length === 0)
+      return;
+    lines.push(`~ Codex config.toml: setup does not record what it writes there, so these stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`);
+  };
+  const text = yield* read(home, receiptFile2);
+  if (text === undefined) {
+    lines.push(`~ Codex: no setup receipt in ${join6(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
+    notes();
+    return { ok: true, lines };
+  }
+  const receipt = yield* receiptFor(text);
+  const heldBack = (path) => path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ? config.includes(CODEX_MARKETPLACE) : path === "root-only-models.json" && config.includes(path);
+  const remaining = {};
+  const blockDigest = receipt.files[rootBlockReceipt];
+  for (const [path, recorded] of Object.entries(receipt.files)) {
+    if (path === rootBlockReceipt)
+      continue;
+    if (!ownedBySetup(path)) {
+      lines.push(`~ ${label(path)}: kept (not a path setup writes; remove it by hand)`);
+      continue;
+    }
+    const current = yield* read(home, path);
+    if (current === undefined) {
+      lines.push(`= ${label(path)}: already gone`);
+      continue;
+    }
+    if (heldBack(path)) {
+      remaining[path] = recorded;
+      lines.push(`~ ${label(path)}: kept while config.toml still registers it`);
+      continue;
+    }
+    if (path === "AGENTS.md" && blockDigest !== undefined) {
+      const split = withoutRootBlock(current);
+      if (split === undefined || digest(split.block) !== blockDigest) {
+        lines.push(`~ ${label(path)}: kept (the managed block changed since setup wrote it; remove it by hand)`);
+        continue;
+      }
+      if (!options.dryRun) {
+        if (split.text.trim() === "")
+          yield* dropOwnedFile(home, path, current);
+        else
+          yield* store(home, path, current, split.text);
+      }
+      lines.push(`- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`);
+      continue;
+    }
+    if (digest(current) !== recorded) {
+      lines.push(`~ ${label(path)}: kept (changed since setup wrote it; remove it by hand)`);
+      continue;
+    }
+    if (!options.dryRun)
+      yield* dropOwnedFile(home, path, current);
+    lines.push(`- ${label(path)}: ${outcome("removed", "would remove (dry run, nothing written)")}`);
+  }
+  if (!options.dryRun) {
+    const next = `${JSON.stringify({
+      version: 1,
+      files: remaining,
+      ...receipt.preserveDelegation === true ? { preserveDelegation: true } : {}
+    }, null, 2)}
+`;
+    if (Object.keys(remaining).length === 0)
+      yield* dropOwnedFile(home, receiptFile2, text);
+    else
+      yield* store(home, receiptFile2, text, next);
+  }
+  lines.push(`- ${label(receiptFile2)}: ${Object.keys(remaining).length === 0 ? outcome("removed", "would remove (dry run, nothing written)") : outcome("kept the entries still needed", "would keep the entries still needed")}`);
+  notes();
+  return { ok: true, lines };
+});
 import { lstat as lstat3, mkdir as mkdir4, mkdtemp as mkdtemp5, writeFile as writeFile3 } from "fs/promises";
 import { dirname as dirname5, join as join7, resolve as resolve2 } from "path";
 
@@ -4556,6 +4678,9 @@ var runInteractive = fn("runInteractive")(function* (options) {
   };
   const failedReport = (report) => new Error(report.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed");
   const selectionOf = (choices) => ["pi", "claude", "codex"].filter((target) => choices.harnesses?.[target] === true);
+  const switches = combined?.integrations;
+  const switchChanges = (choices) => switches === undefined || choices.integrations === undefined ? [] : ["pi", "claude", "codex"].flatMap((target) => switches.initial[target] === choices.integrations?.[target] ? [] : [{ target, on: choices.integrations?.[target] === true }]);
+  const piReady = (choices) => piAvailable || piUsed && choices.integrations?.pi === true;
   const needsProvider = (choices) => providerChoices !== undefined && (combined === undefined || selectionOf(choices).includes("pi")) && (choices.piProviders?.providers.length ?? 0) === 0;
   const noProvider = () => new Error("Select at least one Pi model provider.");
   const label = (target) => target === "pi" ? "Pi / T3 Code" : target === "claude" ? "Claude Code" : "Codex";
@@ -4634,7 +4759,8 @@ var runInteractive = fn("runInteractive")(function* (options) {
           pi: piAvailable,
           claude: false,
           ...combined.codexHome === undefined ? {} : { codex: onlyCodex }
-        }
+        },
+        ...switches === undefined || onlyCodex ? {} : { integrations: switches.initial }
       }
     },
     dryRun: options.dryRun,
@@ -4660,15 +4786,17 @@ var runInteractive = fn("runInteractive")(function* (options) {
       if (combined !== undefined) {
         reviewedChoices = undefined;
         const targets = selectionOf(choices);
-        if (targets.length === 0)
+        const changes = switchChanges(choices);
+        if (targets.length === 0 && changes.length === 0)
           return yield* fail3(new Error("Enable at least one available harness."));
-        if (targets.includes("pi") && !piAvailable)
+        if (targets.includes("pi") && !piReady(choices))
           return yield* fail3(new Error("Pi is not available for setup here."));
         if (targets.includes("codex") && combined.codexHome === undefined)
           return yield* fail3(new Error("Codex setup is not available here."));
         const handoff = requestedHandoff(choices);
         const changed = changedSwitches(initialSwitches, choices.capabilities);
-        const plans = yield* forEach(targets, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map3(({ report, registration }) => ({
+        const planned = targets.filter((target) => !(target === "pi" && changes.some((item) => item.target === "pi" && item.on)));
+        const plans = yield* forEach(planned, (target, index) => previewRegistration(combined.run(target, withProviderChanges(choices), changed, true, index > 0, true)).pipe(map3(({ report, registration }) => ({
           target,
           registration,
           conflicts: [
@@ -4694,6 +4822,20 @@ var runInteractive = fn("runInteractive")(function* (options) {
         const error = plans.find((plan) => !plan.ok);
         if (error !== undefined)
           return yield* fail3(new Error(`${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
+        const switchPlans = switches === undefined ? [] : yield* forEach(changes, ({ target, on }) => on ? succeed3({
+          name: label(target),
+          ok: true,
+          lines: [
+            hint(`${label(target)} integration is off: applying turns it on${target === "pi" ? " and sets it up again" : ""}`)
+          ]
+        }) : switches.off(target, true).pipe(map3((report) => ({
+          name: `${label(target)} (turn off)`,
+          ok: report.ok,
+          lines: report.lines
+        }))));
+        const switchError = switchPlans.find((plan) => !plan.ok);
+        if (switchError !== undefined)
+          return yield* fail3(new Error(`${switchError.name}: ${switchError.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`));
         const registration = plans.find(({ target }) => target === "pi")?.registration;
         const conflicts = plans.flatMap((plan) => plan.conflicts);
         if (sequence === reviewSequence) {
@@ -4709,10 +4851,13 @@ var runInteractive = fn("runInteractive")(function* (options) {
           always: [],
           conflicts,
           ...choices.keepManagedConflicts === true && registration !== undefined ? {} : browserReview,
-          harnesses: plans.map(({ target, conflicts, name, lines }) => ({
-            name,
-            lines: choices.keepManagedConflicts === true && target !== "claude" && conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? [skippedConflicts(target)] : lines
-          }))
+          harnesses: [
+            ...switchPlans.map(({ name, lines }) => ({ name, lines })),
+            ...plans.map(({ target, conflicts, name, lines }) => ({
+              name,
+              lines: choices.keepManagedConflicts === true && target !== "claude" && conflicts.some(({ delegation, rootInstructions }) => delegation === undefined && rootInstructions !== true) ? [skippedConflicts(target)] : lines
+            }))
+          ]
         };
       }
       const chosen = withProviderChanges(choices);
@@ -4803,8 +4948,19 @@ var runInteractive = fn("runInteractive")(function* (options) {
         phase: phase.activity === undefined ? phase : { ...phase, activity: plain(phase.activity) }
       })));
       const applySingle = keepPi ? succeed3({ ok: true, lines: [skippedConflicts("pi")] }) : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)));
-      return runPromise(validate.pipe(andThen(combined === undefined ? applySingle : forEach(targets, (target, index) => {
-        const harness = { index: index + 1, total: targets.length, label: label(target) };
+      const switched = switches === undefined ? succeed3({ ok: true, lines: [] }) : forEach(switchChanges(choices), ({ target, on }) => !on ? switches.off(target, options.dryRun) : options.dryRun ? succeed3({
+        ok: true,
+        lines: [hint(`${label(target)} integration: would turn it on`)]
+      }) : switches.on(target)).pipe(map3((reports) => ({
+        ok: reports.every(({ ok }) => ok),
+        lines: reports.flatMap(({ lines }) => lines)
+      })));
+      return runPromise(validate.pipe(andThen(combined === undefined ? applySingle : switched.pipe(flatMap((first) => first.ok ? forEach(targets, (target, index) => {
+        const harness = {
+          index: index + 1,
+          total: targets.length,
+          label: label(target)
+        };
         const replace = target === "pi" && replacement !== undefined;
         const run = combined.run(target, chosen, changed, options.dryRun, index > 0, replace);
         const perform = observed(replace ? authorizedPi(run) : run, harness);
@@ -4812,11 +4968,12 @@ var runInteractive = fn("runInteractive")(function* (options) {
       }).pipe(map3((reports) => ({
         ok: reports.every(({ ok }) => ok),
         lines: [
+          ...first.lines,
           ...keepPi ? [skippedConflicts("pi")] : [],
           ...keepCodex ? [skippedConflicts("codex")] : [],
           ...reports.flatMap(({ lines }) => lines)
         ]
-      })))), flatMap((report) => {
+      }))) : succeed3(first)))), flatMap((report) => {
         if (!report.ok || options.dryRun || keepPi || browserChanges === undefined || preference === undefined || preference instanceof SetupFailure)
           return succeed3(report);
         return writeBrowserPreference(preference, browserChanges).pipe(map3(() => ({
@@ -4906,7 +5063,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./1mcw6e85.js"));
+var repository = () => promise(() => import("./1bdysxne.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5444,6 +5601,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       args,
       env,
       cwd,
+      root,
       emit,
       terminal,
       setupTui,
@@ -5611,6 +5769,23 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         ...surface === "public" && target === undefined ? {
           combined: {
             codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+            integrations: {
+              initial: {
+                pi: yield* integrationEnabled(env, "pi"),
+                claude: yield* integrationEnabled(env, "claude"),
+                codex: yield* integrationEnabled(env, "codex")
+              },
+              off: (harness, dryRun) => turnOffReport({ env, cwd, args }, harness, dryRun),
+              on: (harness) => clearSwitch({ env, root }, harness).pipe(map3(() => ({
+                ok: true,
+                lines: [
+                  hint(`${INTEGRATION_LABELS[harness]} integration turned on (${integrationSwitch(harness)})`)
+                ]
+              })), catch_((error) => succeed3({
+                ok: false,
+                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]
+              })))
+            },
             run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map3((report) => ({
               ...report,
               lines: [hint("Setup harness: Codex"), ...report.lines]
@@ -5764,10 +5939,54 @@ var publicPiSetup = (target) => {
     ]
   };
 };
+var errorText = (error) => typeof error === "object" && error !== null && ("detail" in error) ? String(error.detail) : error instanceof Error ? error.message : String(error);
+var turnOffReport = (call, integration, dryRun) => {
+  const failure = (error) => ({
+    ok: false,
+    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`]
+  });
+  const run = integration === "codex" ? undoCodex({
+    home: stringFlag(call.args, "codex-home") ?? defaultCodexHome(call.env, call.cwd),
+    dryRun
+  }) : turnOff(coreContext(call.cwd, call.env), { integration, dryRun });
+  return run.pipe(catch_((error) => succeed3(failure(error))), provide(shellLive(call.env)));
+};
+var turnOnReport = (call, integration) => gen(function* () {
+  const command = PUBLIC_SETUP_COMMANDS.find(({ path }) => path.join(" ") === `setup ${integration}`);
+  if (command === undefined)
+    return { ok: false, lines: [`! ${INTEGRATION_LABELS[integration]}: no setup command`] };
+  const result2 = yield* command.run({
+    ...call,
+    args: { positionals: [], flags: { "non-interactive": true, "skip-ctx7": true } }
+  });
+  const text = result2 instanceof Verbatim ? result2.stdout : result2 instanceof Presented ? result2.text : "";
+  return {
+    ok: !(result2 instanceof Verbatim) || result2.code === 0,
+    lines: text.split(`
+`).filter((line) => line !== "")
+  };
+}).pipe(catch_((error) => succeed3({
+  ok: false,
+  lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`]
+})));
+var turningOn = (command, integration) => ({
+  ...command,
+  run: (call) => gen(function* () {
+    const off = !booleanFlag(call.args, "undo") && !(yield* integrationEnabled(call.env, integration));
+    if (off) {
+      const dryRun = booleanFlag(call.args, "dry-run");
+      yield* call.emit(`${hint(`${INTEGRATION_LABELS[integration]} integration was off (${integrationSwitch(integration)}); ${dryRun ? "setup would turn it on" : "turned it on"}`)}
+`);
+      if (!dryRun)
+        yield* clearSwitch(call, integration);
+    }
+    return yield* command.run(call);
+  })
+});
 var PUBLIC_SETUP_COMMANDS = [
-  codexCommand,
-  publicPiSetup("pi"),
-  {
+  turningOn(codexCommand, "codex"),
+  turningOn(publicPiSetup("pi"), "pi"),
+  turningOn({
     ...setupCommand("claude", CLAUDE_USAGE),
     summary: "Configure HolyAgent for Claude Code, preserving your settings",
     flags: {
@@ -5793,13 +6012,16 @@ var PUBLIC_SETUP_COMMANDS = [
       "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
       ...TELEMETRY_NOTES,
       "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
-      "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code."
+      "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
+      "An integration can be switched off with `holyagent settings set claude.enable off` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."
     ]
-  },
+  }, "claude"),
   publicPiSetup()
 ];
 export {
   PUBLIC_SETUP_COMMANDS,
   SETUP_COMMANDS,
-  codexPlan
+  codexPlan,
+  turnOffReport,
+  turnOnReport
 };

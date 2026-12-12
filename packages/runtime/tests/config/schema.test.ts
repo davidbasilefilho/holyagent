@@ -69,7 +69,9 @@ describe("default config", () => {
       worktrees: true,
       deviceAccess: true,
     })
-    expect(DEFAULT_CONFIG.claude).toEqual({})
+    expect(DEFAULT_CONFIG.claude).toEqual({ enable: true })
+    expect(DEFAULT_CONFIG.codex).toEqual({ enable: true })
+    expect(DEFAULT_CONFIG.pi.enable).toBe(true)
     expect(DEFAULT_CONFIG.vcs).toEqual({})
   })
 })

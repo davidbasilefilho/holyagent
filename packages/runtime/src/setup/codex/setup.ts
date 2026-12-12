@@ -1784,3 +1784,182 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
   )
   return { ok: true, lines, fingerprint }
 })
+
+/** What turning the Codex integration off was asked to do. */
+export interface CodexUndoOptions {
+  /** The absolute Codex profile setup wrote into. */
+  readonly home: string
+  /** Say what would be taken back and write nothing. */
+  readonly dryRun: boolean
+}
+
+// The files setup writes and receipts, by their path relative to the profile. A receipt that names
+// anything else is not trusted to delete it.
+const ownedBySetup = (path: string): boolean => {
+  const pieces = path.split(/[\\/]/)
+  return (
+    path === "AGENTS.md" ||
+    path === "root-only-models.json" ||
+    (pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-")) ||
+    (pieces[0] === "holyagent" && pieces[1] === "marketplace")
+  )
+}
+
+// The text without the managed root block (and the blank line setup put before it), or undefined
+// when the block is not there exactly once.
+const withoutRootBlock = (before: string): { text: string; block: string } | undefined => {
+  const start = before.indexOf(rootBlockStart)
+  const end = before.indexOf(rootBlockEnd)
+  if (
+    start < 0 ||
+    end <= start ||
+    before.lastIndexOf(rootBlockStart) !== start ||
+    before.lastIndexOf(rootBlockEnd) !== end
+  )
+    return undefined
+  const stop = end + rootBlockEnd.length
+  const newline = before.includes("\r\n") ? "\r\n" : "\n"
+  const head = before.slice(0, start)
+  const tail = before.slice(stop).startsWith(newline)
+    ? before.slice(stop + newline.length)
+    : before.slice(stop)
+  return {
+    text:
+      (tail === "" && head.endsWith(newline + newline) ? head.slice(0, -newline.length) : head) +
+      tail,
+    block: before.slice(start, stop),
+  }
+}
+
+const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
+  home: string,
+  relativePath: string,
+  expected: string,
+) {
+  const path = yield* inside(home, relativePath)
+  if ((yield* read(home, relativePath)) !== expected)
+    return yield* fail(`Profile changed during setup: ${path}`)
+  yield* io(path, () => rm(path))
+  // Take the folders setup made too, up to the profile, while they are empty.
+  for (
+    let parent = dirname(path);
+    parent !== home && parent.startsWith(home);
+    parent = dirname(parent)
+  ) {
+    const emptied = yield* Effect.tryPromise(() => rmdir(parent)).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    )
+    if (!emptied) break
+  }
+})
+
+/**
+ * Turning the Codex integration off: takes back what `holyagent setup codex` wrote and recorded in
+ * the profile's receipt (`holyagent/setup-v1.json`), each file only while it still has the digest
+ * setup recorded. A changed file stays with a `~` line and is the user's from then on. Setup's
+ * `AGENTS.md` goes whole when it wrote the file, and only its marked block when it appended to the
+ * user's own instructions, whose text stays. The marketplace folder and the root-only catalog stay
+ * while `config.toml` still points at them, so Codex never loses a file it was told to read; the
+ * receipt keeps their entries, and turning off again after the registration is gone finishes the
+ * job. `config.toml` is never recorded (the Codex CLI and setup's host announcement write it), so
+ * the `HOLYAGENT_HOST` entry, the marketplace and plugin registrations and Codex's plugin cache
+ * stay, named in a `~` line for the user to remove. Honors `dryRun` by writing nothing. Fails with
+ * StartupStageError when the profile or the receipt cannot be read, or a file changes while it
+ * runs.
+ */
+export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOptions) {
+  if (!isAbsolute(options.home)) return yield* fail("--codex-home must be an absolute path")
+  const home = yield* canonicalProfile(options.home)
+  const lines: Array<string> = []
+  const label = (path: string) => `Codex ${path}`
+  const outcome = (done: string, would: string) => (options.dryRun ? would : done)
+  const config = (yield* read(home, "config.toml")) ?? ""
+  const leftInConfig = [
+    ...(config.includes(hostVariable) ? ["the HOLYAGENT_HOST entry"] : []),
+    ...(config.includes(CODEX_MARKETPLACE) ? ["the holyagent-local marketplace and plugin"] : []),
+  ]
+  const notes = () => {
+    if (leftInConfig.length === 0) return
+    lines.push(
+      `~ Codex config.toml: setup does not record what it writes there, so these stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`,
+    )
+  }
+  const text = yield* read(home, receiptFile)
+  if (text === undefined) {
+    lines.push(
+      `~ Codex: no setup receipt in ${join(home, receiptFile)}, so nothing is recorded as written by setup and nothing was removed`,
+    )
+    notes()
+    return { ok: true, lines }
+  }
+  const receipt = yield* receiptFor(text)
+  const heldBack = (path: string) =>
+    path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`)
+      ? config.includes(CODEX_MARKETPLACE)
+      : path === "root-only-models.json" && config.includes(path)
+  const remaining: Record<string, string> = {}
+  const blockDigest = receipt.files[rootBlockReceipt]
+  for (const [path, recorded] of Object.entries(receipt.files)) {
+    if (path === rootBlockReceipt) continue
+    if (!ownedBySetup(path)) {
+      lines.push(`~ ${label(path)}: kept (not a path setup writes; remove it by hand)`)
+      continue
+    }
+    const current = yield* read(home, path)
+    if (current === undefined) {
+      lines.push(`= ${label(path)}: already gone`)
+      continue
+    }
+    if (heldBack(path)) {
+      remaining[path] = recorded
+      lines.push(`~ ${label(path)}: kept while config.toml still registers it`)
+      continue
+    }
+    if (path === "AGENTS.md" && blockDigest !== undefined) {
+      const split = withoutRootBlock(current)
+      if (split === undefined || digest(split.block) !== blockDigest) {
+        lines.push(
+          `~ ${label(path)}: kept (the managed block changed since setup wrote it; remove it by hand)`,
+        )
+        continue
+      }
+      if (!options.dryRun) {
+        if (split.text.trim() === "") yield* dropOwnedFile(home, path, current)
+        else yield* store(home, path, current, split.text)
+      }
+      lines.push(
+        `- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`,
+      )
+      continue
+    }
+    if (digest(current) !== recorded) {
+      lines.push(`~ ${label(path)}: kept (changed since setup wrote it; remove it by hand)`)
+      continue
+    }
+    if (!options.dryRun) yield* dropOwnedFile(home, path, current)
+    lines.push(`- ${label(path)}: ${outcome("removed", "would remove (dry run, nothing written)")}`)
+  }
+  if (!options.dryRun) {
+    const next = `${JSON.stringify(
+      {
+        version: 1,
+        files: remaining,
+        ...(receipt.preserveDelegation === true ? { preserveDelegation: true } : {}),
+      },
+      null,
+      2,
+    )}\n`
+    if (Object.keys(remaining).length === 0) yield* dropOwnedFile(home, receiptFile, text)
+    else yield* store(home, receiptFile, text, next)
+  }
+  lines.push(
+    `- ${label(receiptFile)}: ${
+      Object.keys(remaining).length === 0
+        ? outcome("removed", "would remove (dry run, nothing written)")
+        : outcome("kept the entries still needed", "would keep the entries still needed")
+    }`,
+  )
+  notes()
+  return { ok: true, lines }
+})

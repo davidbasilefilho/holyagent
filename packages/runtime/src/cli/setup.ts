@@ -12,10 +12,16 @@ import {
   runTerminalBrowse,
   terminalBrowseUnavailable,
 } from "../setup/browse-handoff.ts"
-import { defaultCodexHome, setupCodex } from "../setup/codex/setup.ts"
+import { defaultCodexHome, setupCodex, undoCodex } from "../setup/codex/setup.ts"
 import type { Env } from "../setup/environment.ts"
 import { SetupFailure } from "../setup/errors.ts"
 import { chooseForm, FORM_CHOICES, localGraphicalHostUnavailable } from "../setup/form.ts"
+import {
+  type Integration,
+  INTEGRATION_LABELS,
+  integrationEnabled,
+  integrationSwitch,
+} from "../setup/integration.ts"
 import {
   type CapabilityChoices,
   isHolyagentSource,
@@ -55,7 +61,8 @@ import { telemetryDecided } from "../telemetry/setting.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type Command, Verbatim } from "./types.ts"
+import { clearSwitch } from "./settings.ts"
+import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
 const SwitchFlag = Schema.Literals(["on", "off"])
@@ -642,6 +649,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       args,
       env,
       cwd,
+      root,
       emit,
       terminal,
       setupTui,
@@ -930,6 +938,31 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
             ? {
                 combined: {
                   codexHome: stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd),
+                  integrations: {
+                    initial: {
+                      pi: yield* integrationEnabled(env, "pi"),
+                      claude: yield* integrationEnabled(env, "claude"),
+                      codex: yield* integrationEnabled(env, "codex"),
+                    },
+                    off: (harness, dryRun) => turnOffReport({ env, cwd, args }, harness, dryRun),
+                    on: (harness) =>
+                      clearSwitch({ env, root }, harness).pipe(
+                        Effect.map((): Report => ({
+                          ok: true,
+                          lines: [
+                            hint(
+                              `${INTEGRATION_LABELS[harness]} integration turned on (${integrationSwitch(harness)})`,
+                            ),
+                          ],
+                        })),
+                        Effect.catch((error) =>
+                          Effect.succeed<Report>({
+                            ok: false,
+                            lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`],
+                          }),
+                        ),
+                      ),
+                  },
                   run: (
                     harness,
                     choices,
@@ -1184,38 +1217,137 @@ const publicPiSetup = (target?: "pi"): Command => {
   }
 }
 
+const errorText = (error: unknown): string =>
+  typeof error === "object" && error !== null && "detail" in error
+    ? String(error.detail)
+    : error instanceof Error
+      ? error.message
+      : String(error)
+
+/**
+ * Turning an integration off: takes back what its setup wrote and recorded, and nothing else (see
+ * `turnOffIntegration` for Claude Code and Pi and `undoCodex` for Codex, whose profile is
+ * `--codex-home`, else `CODEX_HOME`, else `~/.codex`). The lines say what was removed, what stayed
+ * because the user changed it or setup never recorded it (`~`, remove it by hand), and what the
+ * integration shares with the others (the CLI, ctx7). A dry run writes and runs nothing. The switch
+ * is the caller's to write. A step that fails is a `!` line and `ok` is false.
+ */
+export const turnOffReport = (
+  call: Pick<Call, "env" | "cwd" | "args">,
+  integration: Integration,
+  dryRun: boolean,
+): Effect.Effect<Report> => {
+  const failure = (error: unknown): Report => ({
+    ok: false,
+    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`],
+  })
+  const run: Effect.Effect<Report, unknown, Shell> =
+    integration === "codex"
+      ? undoCodex({
+          home: stringFlag(call.args, "codex-home") ?? defaultCodexHome(call.env, call.cwd),
+          dryRun,
+        })
+      : coreSetup.turnOff(coreContext(call.cwd, call.env), { integration, dryRun })
+  return run.pipe(
+    Effect.catch((error) => Effect.succeed(failure(error))),
+    Effect.provide(shellLive(call.env)),
+  )
+}
+
+/**
+ * Turning an integration on from its switch: runs the integration's own setup, unattended, as the
+ * user would (`holyagent setup <integration> --non-interactive --skip-ctx7`), so it is installed
+ * again as setup does today. ctx7 is shared and stays installed through turning an integration off,
+ * so it is not checked again here. The lines are the setup's own; `ok` is false when it exits
+ * non-zero.
+ */
+export const turnOnReport = (call: Call, integration: Integration): Effect.Effect<Report> =>
+  Effect.gen(function* () {
+    const command = PUBLIC_SETUP_COMMANDS.find(
+      ({ path }) => path.join(" ") === `setup ${integration}`,
+    )
+    if (command === undefined)
+      return { ok: false, lines: [`! ${INTEGRATION_LABELS[integration]}: no setup command`] }
+    const result = yield* command.run({
+      ...call,
+      args: { positionals: [], flags: { "non-interactive": true, "skip-ctx7": true } },
+    })
+    const text =
+      result instanceof Verbatim ? result.stdout : result instanceof Presented ? result.text : ""
+    return {
+      ok: !(result instanceof Verbatim) || result.code === 0,
+      lines: text.split("\n").filter((line) => line !== ""),
+    }
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed<Report>({
+        ok: false,
+        lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`],
+      }),
+    ),
+  )
+
+/**
+ * An explicit setup of an integration that is off turns it on first, as setup is the user's word
+ * that they want it: a `~` line says so, the switch leaves the user file (the default is on) and
+ * setup runs as it does today. `--undo` leaves the switch alone, and `--dry-run` only says it would
+ * turn it on.
+ */
+const turningOn = (command: Command, integration: Integration): Command => ({
+  ...command,
+  run: (call) =>
+    Effect.gen(function* () {
+      const off =
+        !booleanFlag(call.args, "undo") && !(yield* integrationEnabled(call.env, integration))
+      if (off) {
+        const dryRun = booleanFlag(call.args, "dry-run")
+        yield* call.emit(
+          `${hint(
+            `${INTEGRATION_LABELS[integration]} integration was off (${integrationSwitch(integration)}); ${dryRun ? "setup would turn it on" : "turned it on"}`,
+          )}\n`,
+        )
+        if (!dryRun) yield* clearSwitch(call, integration)
+      }
+      return yield* command.run(call)
+    }),
+})
+
 /** Explicit harness selectors share the public setup handler and precede the bare command. */
 export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
-  codexCommand,
-  publicPiSetup("pi"),
-  {
-    ...setupCommand("claude", CLAUDE_USAGE),
-    summary: "Configure HolyAgent for Claude Code, preserving your settings",
-    flags: {
-      scope: "string",
-      undo: "boolean",
-      "dry-run": "boolean",
-      "subagent-cache-ttl": "string",
-      ...CLAUDE_CHOICE_FLAGS,
-      "skip-ctx7": "boolean",
-      cloud: "boolean",
-      "no-tui": "boolean",
-      "non-interactive": "boolean",
-      ...TELEMETRY_FLAGS,
+  turningOn(codexCommand, "codex"),
+  turningOn(publicPiSetup("pi"), "pi"),
+  turningOn(
+    {
+      ...setupCommand("claude", CLAUDE_USAGE),
+      summary: "Configure HolyAgent for Claude Code, preserving your settings",
+      flags: {
+        scope: "string",
+        undo: "boolean",
+        "dry-run": "boolean",
+        "subagent-cache-ttl": "string",
+        ...CLAUDE_CHOICE_FLAGS,
+        "skip-ctx7": "boolean",
+        cloud: "boolean",
+        "no-tui": "boolean",
+        "non-interactive": "boolean",
+        ...TELEMETRY_FLAGS,
+      },
+      notes: [
+        "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
+        "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
+        "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
+        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
+        "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
+        "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
+        "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
+        "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
+        ...TELEMETRY_NOTES,
+        "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
+        "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
+        "An integration can be switched off with `holyagent settings set claude.enable off` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.",
+      ],
     },
-    notes: [
-      "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
-      "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
-      "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it names this build's version and runs from the home directory); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
-      "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
-      "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
-      "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",
-      "Claude Code setup runs without a TUI or stdin prompts. --non-interactive and --no-tui are accepted for scripts.",
-      ...TELEMETRY_NOTES,
-      "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
-      "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
-    ],
-  },
+    "claude",
+  ),
   publicPiSetup(),
 ]
