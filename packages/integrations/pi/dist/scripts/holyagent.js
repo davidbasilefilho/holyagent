@@ -49585,7 +49585,7 @@ var init_setup3 = __esm(() => {
       "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
       ...TELEMETRY_NOTES,
       TELEMETRY_ASK_NOTE,
-      `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Codex Cloud's use of that profile is untested; see docs/install/codex-cloud.md.`
+      `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it names this build's version and runs from the home directory). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Experimental: Codex Cloud's use of that profile is untested, and test and fix pull requests are welcome; see docs/install/codex-cloud.md.`
     ],
     flags: {
       "codex-home": "string",
@@ -54174,7 +54174,7 @@ var init_codex_cloud = __esm(() => {
   CODEX_CLOUD_SETUP = {
     path: ["setup", "codex", "cloud"],
     usage: USAGE,
-    summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+    summary: "Prepare a Codex Cloud environment or configure its selected native profile (experimental, untested in Codex Cloud)",
     output: "One TOON document. Profile setup never reports managed runtime activation.",
     notes: [
       "With no flags or --instructions, show the environment preparation steps without writing files.",
@@ -54696,7 +54696,7 @@ var switches, targetSwitches, switchText = (name, target) => (target === undefin
       "Codex Cloud: add this line to the environment's Install script. It uses CODEX_HOME, else ~/.codex.",
       `  ${CODEX_CLOUD_SETUP_COMMAND}`,
       "A failed step prints its ! line and a ~ cloud: note, and the run exits 0 so the environment still starts.",
-      "This route is untested in a real Codex Cloud environment."
+      "This route is experimental and untested in a real Codex Cloud environment; test and fix pull requests are welcome."
     ] : [] : (command.notes?.length ?? 0) > 0 ? ["", "Details:", ...command.notes ?? []] : []
   ].join(`
 `);
@@ -54726,7 +54726,9 @@ var init_public_help = __esm(() => {
   };
   targetSwitches = {
     claude: { cloud: "Write settings for a claude.ai cloud session: no plugin entries." },
-    codex: { cloud: "Prepare a Codex Cloud environment from its Install script, with no questions." }
+    codex: {
+      cloud: "Prepare a Codex Cloud environment from its Install script, with no questions (experimental)."
+    }
   };
 });
 

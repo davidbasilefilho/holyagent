@@ -27,7 +27,8 @@ class CodexCloudProfileFailure extends Data.TaggedError("CodexCloudProfileFailur
 export const CODEX_CLOUD_SETUP: Command = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  summary:
+    "Prepare a Codex Cloud environment or configure its selected native profile (experimental, untested in Codex Cloud)",
   output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
     "With no flags or --instructions, show the environment preparation steps without writing files.",
