@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxjuc3y5-a7eo",
+  "intentId": "intent-0mxjfqq9y-d3al",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "change-holyagent-s-root-instructions-and",
+  "objective": "Change HolyAgent's root instructions and the hillclimb skill description so the extra steps found in round 2 of the headless comparison stop, above all so a request with a stated target on a measurable outcome loads hillclimb on its own.",
+  "state": "Ready",
+  "scope": [
+    "Work in the git worktree /home/user/holyagent-fix-eval-round2 (branch fix/eval-round2-findings from dev 515ce29; bun install is done). Read first: /home/user/holyagent-work/reports2/eval2-ajgz.md (round 2 report: findings, causes with transcript lines, proposed fixes 1-6) and /home/user/holyagent-work/eval/ledger2.tsv; then the requirements skill of this repository (.claude/skills/requirements or wherever it lives) and the instruction-writing skill, since edits go through packages/runtime/src/instructions/requirements and are translated into every family (claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4, glm-5.4) with the coverage table in coverage.ts. Fix, in the canonical requirement and every family: (1, c4) in both T4 runs the agent was asked to make a test file run under 40 seconds and iterated by hand without loading hillclimb, although asked afterwards it quoted the root sentence (claude-5.5/root/skills.md:7). Make the trigger fire at the moment of acting: name the case that failed (a stated target on a measurable outcome such as time, size or a count, or a request to make something faster or smaller) and place it where the root's acting rules are read, not only in the skills section; align the hillclimb SKILL.md description (canonical requirements/skills/hillclimb and its family copies) with the same case. A hook nudge is out of scope; report whether you think text alone suffices. (6) Two runs still read files in the primary checkout before creating the worktree, then failed Edits: make creating the worktree the first command before orientation reads when a change is expected. (3) Run the build or generators and the formatter the change affects before the first full gate, so verify does not fail twice on fmt and generated-file drift. (4) State the vcs pr flags the root uses (base, title, body file, update) the way vcs commit is already spelled, so no --help lookup is needed. (2) Say that a project gate which already takes the heavy-check lease runs directly, not wrapped in lease run again. Leave proposal 5 (unrelated flaky failures) out: it conflicts with the rule to fix bugs met. The Claude root fixed context must stay within its 8400-character budget (it is at 8396 now) and the Pi kimi core within its test budget: make room by tightening nearby wording without dropping a requirement."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'se conseguir melhorar a questão do hillclimb implícito, o que falei ali implicitamente devia ter virado um hillclimb'. Standing rules: no friction or mandatory ceremony that makes results worse; generalization is essential, so phrase every fix for any project and harness, never for this repository or the eval tasks; nothing in agent context may make agents track usage, tokens or word limits.",
+    "Follow AGENTS.md and the requirements skill; run mise run build so dist regenerates (the root commits it). Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "The hillclimb trigger names a stated target on a measurable outcome or a request to make something faster or smaller, sits where the root's acting rules are read in every family, and the hillclimb skill description matches it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's root says to create the worktree before orientation reads when a change is expected, to run the affected build or generators and formatter before the first full gate, spells the vcs pr flags, and runs a gate that takes the lease itself without wrapping it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No existing requirement is dropped, the coverage table is complete, the Claude root fixed context stays within 8400 characters and the Pi core within its test budget",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the root instructions, the hillclimb skill description, their requirements, coverage, generated output and the tests that pin their wording change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi/tests",
+    "packages/integrations/codex/README.md",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/runtime/tests/requirements.test.ts",
+    "packages/runtime/tests/sessioncontext.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c2",
+    "c4"
+  ],
+  "createdAt": "2026-12-12T03:13:58.013Z"
+}
