@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-every-enable-setting-claude-enable",
   "objective": "Make every *.enable setting (claude.enable, codex.enable, pi.enable, telemetry.enable and any other) read and show as true/false instead of on/off in CLI help, setting descriptions, messages, skills, docs and tests for 0.5.0, keeping on/off/yes/no accepted as silent aliases for compatibility with 0.4.5.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-enable-bool, branch fix/enable-true-false from dev"
   ],
@@ -59,5 +59,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T14:19:00.224Z"
+  },
   "createdAt": "2026-12-12T14:18:53.138Z"
 }
