@@ -65,7 +65,7 @@ Use `holyagent-cli <command>` for Intents and Assignments; `holyagent-cli help [
 
 Every Assignment goes through `assignment dispatch`:
 
-1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
+1. Run `assignment dispatch` with the draft's typed flags (`--role` states the role the agent will have) or `--id <id>` for a Ready Assignment. It writes the brief and returns a `prompt` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
 2. Launch each specialist with `spawn_agent`, passing the printed agent as `agent_type`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so start it without your history: pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out. `spawn_agent` records nothing, so run `assignment record <id> --agent <agent-id>` with the id it returns, also for a continued agent (`--failed` on launch failure).
 3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Add `--accept "<rationale>"` once its evidence holds.
 

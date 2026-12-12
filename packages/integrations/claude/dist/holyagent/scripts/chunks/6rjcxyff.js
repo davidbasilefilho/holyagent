@@ -10,9 +10,9 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./hhcegtcv.js";
-import"./jm82fz12.js";
-import"./bz3gdwsy.js";
+} from "./x1daf0tb.js";
+import"./3fp3c25e.js";
+import"./3073gen3.js";
 export {
   LEGACY_MACHINE2 as LEGACY_MACHINE,
   MACHINE_FILE2 as MACHINE_FILE,

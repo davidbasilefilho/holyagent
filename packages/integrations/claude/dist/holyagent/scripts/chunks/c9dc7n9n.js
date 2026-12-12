@@ -28,7 +28,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./f84eywqy.js";
+} from "./whx6469r.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -36,7 +36,7 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./hecg6w13.js";
+} from "./w4r7p9k9.js";
 import {
   is,
   decodeUnknownEffect,
@@ -60,10 +60,10 @@ import {
   isPattern,
   Int,
   fromJsonString
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 import {
   userConfigFile
-} from "./jm82fz12.js";
+} from "./3fp3c25e.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -81,8 +81,8 @@ import {
   Verbatim,
   writeTelemetrySetting,
   setRecording
-} from "./f15angpq.js";
-import"./5annz3tv.js";
+} from "./j5dsp5vb.js";
+import"./bq01n3sr.js";
 import {
   inCloudSession,
   enabledPiProviders,
@@ -116,14 +116,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./easf8w13.js";
+} from "./8fd8hdyg.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./0vr57py5.js";
+} from "./nbbfn6f0.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -135,13 +135,13 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./8qdjjkxm.js";
+} from "./8crfnn1q.js";
 import {
   remoteProblem
 } from "./09sb4wjq.js";
 import {
   telemetryDecided2
-} from "./r6dpzp8z.js";
+} from "./gxn9v0c7.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
@@ -4906,7 +4906,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./nn50gs7c.js"));
+var repository = () => promise(() => import("./0hgyhtmf.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";

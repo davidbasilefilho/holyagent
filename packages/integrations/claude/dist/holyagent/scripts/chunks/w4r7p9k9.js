@@ -4,7 +4,7 @@ import {
   decodeUnknownEffect,
   encodeEffect,
   fromJsonString
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 import {
   TaggedError,
   tryPromise,

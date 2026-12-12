@@ -6956,6 +6956,7 @@ var RoleTask = Literals([
 ]);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
+var AgentModel = Literals(["haiku", "sonnet", "opus"]);
 var TIER_MODELS = {
   light: "haiku",
   default: "sonnet",
@@ -6965,6 +6966,7 @@ var AgentKind = Literals(["reader", "writer", "visual"]);
 var NO_LIGHT = new Set(["visual"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
+var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
   host: Literals(["pi", "claude", "codex"]),
   provider: String5,
@@ -7486,6 +7488,12 @@ var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
 var ParkInput = Struct({ reason: Text, userAnswer: Text });
 var DAY_MS = 24 * 60 * 60 * 1000;
 
+var AssignmentRole = Struct({
+  name: Text,
+  kind: AgentKind,
+  focus: optionalKey2(Text)
+});
+
 var Dimension = Literals([
   "behavior",
   "regressions",
@@ -7510,8 +7518,10 @@ var Acceptance = Struct({
 var Specialist = Struct({
   agentId: optionalKey2(AgentId),
   direct: optionalKey2(Literal2(true)),
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey2(Tier),
+  kind: optionalKey2(AgentKind),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
   finishedAt: optionalKey2(Timestamp),
@@ -7532,6 +7542,7 @@ var AssignmentDraft = Struct({
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  role: optionalKey2(Text),
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
@@ -7550,6 +7561,7 @@ var fields = {
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  role: optionalKey2(AssignmentRole),
   slug: Slug,
   objective: Text,
   state: AssignmentState,
@@ -7598,6 +7610,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
 };
 var AssignmentEdit = Struct({
   objective: optionalKey2(Text),
+  role: optionalKey2(Text),
   scope: optionalKey2(listEdit(Text)),
   constraints: optionalKey2(listEdit(Text)),
   criteria: optionalKey2(listEdit(Criterion)),

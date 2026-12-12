@@ -10,10 +10,11 @@ import type { Call, Command } from "./types.ts"
 // Node inside Pi, records launches without loading the commands.
 export { launchTransition, PLUGIN_NAMESPACE } from "./agent-launch.ts"
 
-const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
+const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
 
 const DRAFT_NOTES: ReadonlyArray<string> = [
   "required: roleTask, objective and criteria; unknown fields are refused",
+  "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -24,7 +25,7 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
 const LIST_FIELDS =
   "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves"
 
-const EDIT_SHAPE = `{objective?, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`
+const EDIT_SHAPE = `{objective?, role?: text, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`
 
 const EDIT_NOTES: ReadonlyArray<string> = [
   "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
@@ -52,6 +53,7 @@ const recordHelp = (words: HostWords) => ({
   summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own). A continued agent keeps the launch it was recorded with",
     words.recordNote,
     ...(words.agentIdNote === undefined ? [] : [words.agentIdNote]),
   ],
@@ -85,10 +87,12 @@ const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
         ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
       ]
 
-const RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)"
+const RECORD_USAGE =
+  "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
 const CLOSE_USAGE =
   "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]"
-const LIST_USAGE = "assignment list [--state <state>] [--all] [--full]"
+const LIST_USAGE =
+  "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]"
 
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
 
@@ -166,7 +170,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: RECORD_USAGE,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
-    flags: { agent: "string", failed: "boolean" },
+    flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment record"),
@@ -218,7 +222,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
-    summary: "Show one Assignment as a line; --full shows everything",
+    summary:
+      "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
     flags: { full: "boolean" },
     positionals: 1,
     core: true,
@@ -228,8 +233,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["assignment", "list"],
     usage: LIST_USAGE,
     summary:
-      "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --full shows everything",
-    flags: { state: "string", all: "boolean", full: "boolean" },
+      "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
+    flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment list"),
