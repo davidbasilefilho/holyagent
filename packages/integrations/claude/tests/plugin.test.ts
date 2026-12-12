@@ -1766,6 +1766,8 @@ describe("agents", () => {
         "set the mode with `holyagent-cli state mode <mode>`",
         "`git ls-files .holyagent ':!.holyagent/config.json'`",
         "in one shared worktree",
+        "Never read or edit the record files under `.holyagent/`",
+        "`holyagent-cli state sync`",
       ],
     }
     expect(ROOT_SECTIONS).not.toContain("visual.md")

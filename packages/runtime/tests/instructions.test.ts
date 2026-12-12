@@ -461,6 +461,38 @@ describe("instruction sources", () => {
     expect(description).toContain("platform design skills hold the visual checklist")
   })
 
+  test("the state-mode description keeps its triggers and adds editing a record and carrying the state branch", () => {
+    const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
+    for (const part of [
+      "before a clone's first Intent",
+      "resuming or handing off work",
+      "an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote",
+      "the CLI's edit and sync commands, never by hand",
+      "not what an Intent contains",
+    ])
+      expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
+    expect(description.length).toBeLessThan(1024)
+  })
+
+  test("every state-mode skill keeps state current through the CLI's edit and sync commands and never by hand, with the reason", () => {
+    for (const family of FAMILIES) {
+      const skill = read(join(INSTRUCTIONS, family, "skills/state-mode/SKILL.md"))
+      for (const part of [
+        "Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree",
+        "Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing",
+        "- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`",
+        "- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>`",
+        "Only a Ready Assignment of an open Intent at its live revision is edited",
+        "- `state sync`, in `branch` mode: fetches the state branch",
+        "pushes what the remote lacks without forcing",
+        "In `work` and `local` mode it says there is nothing to carry",
+        "push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed",
+      ])
+        expect({ family, part, found: skill.includes(part) }).toEqual({ family, part, found: true })
+      expect({ family, found: skill.includes("plain Git there") }).toEqual({ family, found: false })
+    }
+  })
+
   test("every root names the measurable-target case that loads hillclimb among its opening rules and in the skill routing and skill text", () => {
     for (const family of FAMILIES) {
       const root = (file: string) => read(join(INSTRUCTIONS, family, "root", file))

@@ -14,7 +14,7 @@ import {
   skillRouter,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./7wx89d9c.js";
+} from "./4d36wpwv.js";
 import"./rmnb21s6.js";
 import {
   fillPackageRoot
