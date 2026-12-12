@@ -99,9 +99,8 @@ describe("the core of the root rules", () => {
   test("carries the branch rule and the precedence a root needs before its first action", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
-      "Before the first commit, check `git branch --show-current`",
-      "first create the conventional branch",
-      "commit and push only there",
+      "Before reading files to change, check `git branch --show-current`",
+      "create the conventional branch there, then read, edit, commit and push only there",
       "ask through AskUserQuestion whether to push to the assigned branch; it is never a default",
       "When rules conflict, after the user's instructions",
       "1. mergeability in the target repository",
@@ -119,9 +118,10 @@ describe("the core of the root rules", () => {
     // A cloud main thread gets only the core, so the naming rule cannot live in the stack plan.
     const core = ROOT_CORE.replace(/\s+/g, " ")
     for (const part of [
-      "Name it by the repository's convention",
+      "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "no platform or random name",
       "`exp/<experiment>/<type>/<change>`",
+      "search no tags or remote refs",
     ])
       expect({ part, found: core.includes(part) }).toEqual({ part, found: true })
   })

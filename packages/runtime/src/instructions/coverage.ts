@@ -1743,7 +1743,8 @@ const REVISED: Readonly<
     },
     "R-BRANCH-NAMING": {
       section: "root/identity.md",
-      phrase: "Name it by the repository's convention, no platform or random name",
+      phrase:
+        "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
@@ -1875,7 +1876,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-NAMING": {
       section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
@@ -1998,7 +1999,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-NAMING": {
       section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
@@ -2121,7 +2122,7 @@ const REVISED: Readonly<
     },
     "R-BRANCH-NAMING": {
       section: "root/identity.md",
-      phrase: "AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`",
+      phrase: "CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches",
     },
     "R-BUSY-DENIAL": {
       section: "skills/user-busy/SKILL.md",
