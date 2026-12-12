@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxjnqu5y-l6qv",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "independently-review-the-integration-off",
+  "objective": "Independently review the integration off switch before it merges: turning Claude Code, Pi or Codex off must remove only what HolyAgent setup wrote and recorded, never a user's own configuration.",
+  "state": "Ready",
+  "scope": [
+    "cwd: /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch, head e0e34acd705a662552080a3abb9cb900ea6a310e). Range under review: 271ac5d34ed8c1d1e3391b0c6d16b8c0c260a702...HEAD. Diff file without generated output: /home/user/holyagent-work/off.diff. Worker's report with its write map: /home/user/holyagent-work/reports2/off-4rmt-fixed.md. Check in particular: (1) every deletion path (Claude settings keys, Pi package removal with pi remove, Pi and T3 tool settings, Codex profile files by sha256 and the managed AGENTS.md block, marketplace files) removes only what a record says setup wrote and only while the value or digest is unchanged; a missing, corrupt or foreign record removes nothing; symlinks, paths outside the expected folders and a project-scope config cannot redirect a removal (a cloned repository must not be able to make a user's off switch delete something else); (2) --dry-run writes and removes nothing; (3) shared pieces another integration needs stay; (4) doctor, doctor --fix, setup's check and the session-start notice skip an off integration and existing installs default to on, including configs written by older versions; (5) the setup chooser and the public setup commands turning a switch back on behave as documented; (6) error paths: a failing pi remove, an unreadable file, a partial undo report it without crashing and leave the record consistent. Run targeted tests and throwaway probes in a temp HOME; the full verify runs separately."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'desabilitar o pi ou qualquer integração devia reverter/remover as configurações gerenciadas pelo holyagent'. Report findings with severity and evidence; do not edit files."
+  ],
+  "criteria": [
+    {
+      "text": "No off path removes a value, file or package that a record does not show HolyAgent wrote unchanged, and no repository or symlink can redirect a removal",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing installs and older configs keep every integration on, dry runs change nothing, and doctor, check and the notice still work for integrations that are on",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Failures during an off run are reported without crashing and leave records consistent with what remains",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxjho3oy-4rmt"
+  ],
+  "createdAt": "2026-12-12T00:09:27.862Z"
+}
