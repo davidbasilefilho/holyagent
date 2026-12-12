@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "teach-the-state-mode-skill-in-every",
   "objective": "Teach the state-mode skill, in every family, to keep HolyAgent state current only through holyagent-cli, using the field-by-field edit and state-branch sync commands that dev now has.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work in the git worktree /home/user/holyagent-docs-state-cli (branch docs/state-cli-guidance from dev b46bb969; bun install is done). Read first: the PR that added the commands (git show ffff429f --stat, then its CLI help: run the dev CLI with bun packages/runtime/src/cli/main.ts intent --help, assignment --help and the state sync command's help), docs/state.md, and the canonical skill packages/runtime/src/instructions/requirements/skills/state-mode/SKILL.md with its six family copies; follow this repository's requirements and write-skills skills and the instruction-writing skill. Add to the skill, briefly, how a root keeps state current through the CLI: which commands edit a single Intent or Assignment field or list item, how the state branch is carried to and from the remote, and that the state files and the state branch are never read, edited or committed by hand, with the reason (concurrent writers and the CLI's validation). Keep the skill description's triggers intact and say in the description that it also covers keeping state current through the CLI if that changes when it should load. Do not add to any root or specialist core text (the Claude root budget has no headroom); if a pointer elsewhere seems necessary, report it instead."
   ],
@@ -45,5 +45,11 @@
   "serves": [
     "c3"
   ],
+  "specialist": {
+    "agentId": "a8b2a74ca86b03109",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T06:22:54.199Z"
+  },
   "createdAt": "2026-12-12T06:22:53.092Z"
 }
