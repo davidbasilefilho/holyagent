@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "rework-pr-267-s-automatic-reconcile-so",
   "objective": "Rework PR #267's automatic reconcile so every pull request still ends as a squash (dev and main keep squash as the only merge method) and, after each release squash into main, a GitHub App the maintainer installs once pushes the content-free 'git merge -s ours' of main straight onto dev, with no reconcile pull request and no manual step per release.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-ci-auto-reconcile, branch ci/auto-reconcile (dev already merged in); .github/workflows/reconcile.yml, scripts/reconcile-branches.ts and its tests, scripts/workflows.test.ts, docs/development.md (reconcile and branch-protection sections) and AGENTS.md's release-branch lines only where they describe the reconcile"
   ],
@@ -55,5 +55,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T16:37:22.072Z"
+  },
   "createdAt": "2026-12-12T15:26:24.823Z"
 }
