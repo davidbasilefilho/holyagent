@@ -239,7 +239,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    // Claude keeps the route to hillclimb out of its core, so it lives with the skill routing.
+    // The full route to hillclimb lives with the skill routing; the opening rules carry the trigger.
     const hillclimbRoute = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
@@ -453,9 +453,60 @@ describe("instruction sources", () => {
   test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
     const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
     expect(description).toContain("judged against a baseline over several trials")
+    expect(description).toContain(
+      "a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller",
+    )
     expect(description).toContain("Not for ordinary building, fixing, writing or research")
     expect(description).toContain("stay direct")
     expect(description).toContain("platform design skills hold the visual checklist")
+  })
+
+  test("every root names the measurable-target case that loads hillclimb among its opening rules and in the skill routing and skill text", () => {
+    for (const family of FAMILIES) {
+      const root = (file: string) => read(join(INSTRUCTIONS, family, "root", file))
+      expect({
+        family,
+        found: root("identity.md").includes(
+          "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
+        ),
+      }).toEqual({ family, found: true })
+      const routing = `${root("skills.md")}\n${root("delegating.md")}`
+      expect({
+        family,
+        found: routing.includes(
+          "the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: read(join(INSTRUCTIONS, family, "skills/hillclimb/SKILL.md")).includes(
+          "a stated target on a measurable outcome (a time, size or count to reach), a request to make something faster or smaller",
+        ),
+      }).toEqual({ family, found: true })
+    }
+  })
+
+  test("every root spells the vcs pr flags, runs the affected build and formatter before the first full gate, and runs a gate that takes the lease directly", () => {
+    for (const family of FAMILIES) {
+      const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
+      const assignments = read(join(INSTRUCTIONS, family, "root/assignments.md"))
+      expect({
+        family,
+        found: control.includes("vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]"),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: assignments.includes(
+          "run the build or generator task and the formatter that the change affects",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found:
+          assignments.includes("`lease run -- <command>`") &&
+          assignments.includes("that already takes the lease itself"),
+      }).toEqual({ family, found: true })
+    }
   })
 
   test("all root families use the integration base unless the project or user requires a stack", () => {
@@ -474,8 +525,8 @@ describe("instruction sources", () => {
       const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
       expect({
         family,
-        found: /Before reading (the )?files to change, check `git branch --show-current`/.test(
-          identity,
+        found: identity.includes(
+          "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
         ),
       }).toEqual({ family, found: true })
       expect({ family, found: identity.includes("worktree") }).toEqual({ family, found: true })
