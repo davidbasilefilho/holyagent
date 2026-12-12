@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "review-round-2-of-the-state-mode-trigger",
   "objective": "Review round 2 of the state-mode trigger, legibility and portable state records change: verify each round-1 blocker and decided optional item against the repair, and check the repair delta for new defects.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-state-trigger (branch fix/state-mode-trigger). Range under review: 78a44bb4..0b7275d2 (the repair), diff file /home/user/holyagent-work/reports2/state-trigger-round2.diff (source, tests and docs; generated dist excluded). Your round-1 report and the findings ledger: /home/user/holyagent-work/reports2/uw2h.md. The writer's report: /home/user/holyagent-work/reports2/mmyl.md. Root decisions: B1-B3 and O1 restored by tightening owned text, never by changing a size limit or headroom; B4 resolved by letting a report name a file the next role must open and by the CLI writing the home directory as ~ in stored report, evidence and rationale text (operational and ownership path fields unchanged); O4 skill section reduced to a pointer; O2 only if room remained (it did not); O11, O12, O13 left as they are. HEAD 2eafe10d additionally merges dev; in kimi-k3.1/root/task-list.md I resolved the conflict as 'with the follow-ups your delivery creates, without asking' (dev dropped the reconcile-PR example)."
   ],
@@ -36,5 +36,11 @@
     "assignment-0mxkucits-mmyl"
   ],
   "followUpOf": "assignment-0mxktw7p9-uw2h",
+  "specialist": {
+    "agentId": "a5c59a82af79ea0cc",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T20:48:50.708Z"
+  },
   "createdAt": "2026-12-12T20:48:44.427Z"
 }
