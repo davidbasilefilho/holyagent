@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxkki1iv-s7po",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "rework-pr-267-s-automatic-reconcile-so",
+  "objective": "Rework PR #267's automatic reconcile so every pull request still ends as a squash (dev and main keep squash as the only merge method) and, after each release squash into main, a GitHub App the maintainer installs once pushes the content-free 'git merge -s ours' of main straight onto dev, with no reconcile pull request and no manual step per release.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-ci-auto-reconcile, branch ci/auto-reconcile (dev already merged in); .github/workflows/reconcile.yml, scripts/reconcile-branches.ts and its tests, scripts/workflows.test.ts, docs/development.md (reconcile and branch-protection sections) and AGENTS.md's release-branch lines only where they describe the reconcile"
+  ],
+  "constraints": [
+    "The maintainer's words, verbatim: 'o resultado final de um pr tem que ser um squash na prática, o resultado deve ser igual a um squash, com um auto reconcile sem precisar de permissão a mais' / 'permissão manual eu digo', and he accepts one repository settings change made once and never again",
+    "Credential: a GitHub App installation token minted in the workflow (actions/create-github-app-token pinned to a full commit SHA with a # vX.Y.Z comment) from APP_ID and APP_PRIVATE_KEY secrets of the reconcile environment restricted to main and dev. Reasons: GitHub Apps are a documented ruleset bypass actor in the github.com UI, installation tokens are documented to start push and pull_request workflows, and an App key does not expire. A deploy key is not offered as a bypass actor in the github.com UI, and a personal access token expires and would let an admin bypass too",
+    "Keep the existing safety invariants: main's tree must equal the released dev head before reconciling; 'git merge-tree --write-tree' of dev and the reconcile commit must yield exactly dev's tree right before the push; the credential reaches only fetch and push; the push is a plain fast-forward of dev, never forced; a run that finds main already in dev does nothing",
+    "Merging dev into open same-repository PR branches after a squash into dev stays as it is, pushed with the App token so PR validation runs; no version-control writes by the specialist"
+  ],
+  "criteria": [
+    {
+      "text": "After a squash of a dev to main release PR, the workflow pushes one content-free merge of main onto dev with the App token, so main becomes an ancestor of dev with dev's tree unchanged, and opens no pull request",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No repository merge method other than squash is needed: the docs' one-time setup lists only creating and installing the App with Contents and Pull requests read and write (and Workflows write if dev changes workflows), the reconcile environment with APP_ID and APP_PRIVATE_KEY limited to main and dev, and the App as an always bypass actor on the dev ruleset; allow_merge_commit stays off",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The safety invariants hold with tests: a main tree that differs from the released head refuses; a reconcile commit whose merge-tree with dev changes dev's tree refuses; a run with main already in dev is a no-op; workflow pins and permissions pass scripts/workflows.test.ts",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bun test of scripts and the full mise run verify pass or failures are shown to be pre-existing",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    ".github/workflows",
+    "scripts",
+    "docs/development.md",
+    "AGENTS.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-ci-auto-reconcile"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T15:26:24.823Z"
+}
