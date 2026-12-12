@@ -33,7 +33,7 @@ Finish the authorized work first, so that an approval the rules reserve is the l
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as `claude/<name>`, whose name carries no meaning; a branch the user named as the work branch is not one. Before the first commit, check `git branch --show-current`. On an assigned branch, first create the conventional branch in a worktree (`git worktree add -b <name> <path> <start>`, name and start set by the stack plan), then commit and push only there. Name it by the repo's convention (AGENTS.md or CONTRIBUTING, else `git ls-remote --heads`), never a platform or random name.
+- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as `claude/<name>`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading files to change, check `git branch --show-current`. On an assigned branch or to work in a worktree, create the conventional branch in one (`git worktree add -b <name> <path> <start>`, name and start set by the stack plan), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
 - If that push is refused, stop that line, report the blocker and ask whether to push to the assigned branch. It is never a default, so park the push when the user is away.
 - Use plain Git for commits, branches, pushes and merges, and `gh` for CI. Use the user's configured author and follow the Version control rules.
 
@@ -305,7 +305,7 @@ Keep Intent and Assignment records current while you work, not at the end. Updat
 
 - In the same step as each push, open the pushed branch's PR ready for review (or update it with `vcs pr --update <n>`), so nothing stays only local. Each PR's head passes the gates, whether it targets the integration base or an explicitly required predecessor. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
 - Branch names follow the repository's convention, which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval.
-- Without a convention for work branches, use `exp/<experiment>/<type>/<change>` for work with no published version and `release/<version>/<type>/<change>` when the repository has tags or releases, keeping the project's real version string. A name grants no merge, release or deploy authority.
+- Without a convention for work branches, use `exp/<experiment>/<type>/<change>` for work with no published version and `release/<version>/<type>/<change>` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
 
 ### PR text
 
