@@ -1,0 +1,11 @@
+{
+  "id": "intent-0mxknz6l2-3xqc",
+  "slug": "0-5-1-backlog-apply-the-generic-parts-of",
+  "objective": "0.5.1 backlog: apply the generic parts of OpenAI's GPT-6.3 guidance to HolyAgent's GPT family instructions, as part of the Codex work.",
+  "requirements": [
+    "Maintainer (2026-12-12, verbatim): 'deixa pro 0.5.1 então' / 'porque o holyagent não foca em tiers como fable e astra'. Source: OpenAI 'Using GPT-6.3' (https://developers.openai.com/api/docs/guides/latest-model), GPT-6.3 Astra released 2026-12-11; its advice as relayed: trim broad instructions, define how results are verified, finish the unblocked parts of a task. Take only what applies to the family as generic guidance; HolyAgent does not center on top tiers. Not part of 0.5.0; change nothing before 0.5.1."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "createdAt": "2026-12-12T17:03:43.383Z"
+}
