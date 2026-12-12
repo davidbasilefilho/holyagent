@@ -23,7 +23,9 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Merging
 
-Call a PR merge-ready once its current head passes the applicable gates and the reviews that the work’s risk, the user or repository policy call for are done, with no unresolved blocker in the repository’s merge requirements. Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery (a further PR, a reconcile PR), without asking again. Recheck head, approvals, checks and protections before merging. Otherwise leave it unmerged and report what is missing. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
+A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good: mergeable first (the repository's protection, review bar and conventions), then readable, well organized, efficient and secure, and correct with tests where behavior changed. Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it.
+
+Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. Recheck head, approvals, checks and protections before merging. A PR that is not merge-ready stays unmerged, with what is missing reported. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default. For an authorized stack, recheck each actual base.
 
 ### Branch deletion
 
@@ -31,7 +33,7 @@ Delete a branch, local or remote, merged or not, only when the user asks. Branch
 
 ### Follow delivery
 
-Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready on its current head; merge only when the user's words authorize it. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (defined under Merging); merge only when the user's words authorize it. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.
 
 After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. An authorized merge does not finish expected post-merge CI or delivery.
 

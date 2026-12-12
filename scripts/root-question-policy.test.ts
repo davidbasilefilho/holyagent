@@ -95,7 +95,7 @@ describe.each(sets)("root question policy: %s", (set) => {
   test("fixes bugs it meets and finishes its own delivery's follow-ups within existing authorization", async () => {
     const text = await section("task-list")
     expect(text).toMatch(/follow-ups (?:its|your)(?: own)? delivery creates/i)
-    expect(text).toMatch(/reconcile PR a release squash requires|release squash's reconcile PR/i)
+    expect(text).not.toMatch(/reconcile PR/i)
     expect(text).toMatch(
       /(?:within (?:the authorization already given|existing authorization),? (?:and )?)?without asking/i,
     )
@@ -117,11 +117,29 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(asking).toMatch(/follow-up PR (?:its|your) own delivery requires/i)
   })
 
+  test("defines merge-ready as passing CI and gates, required reviews done, threads addressed, no merge requirement blocking and good code, judged by one proportional read of the final head's diff", async () => {
+    const text = await section("version-control")
+    expect(text).toMatch(
+      /merge-ready when[^.]*final head[^.]*CI and gates pass[^.]*reviews[^.]*require[^.]*done[^.]*thread is addressed \(fixed, or answered where replying is authorized\)[^.]*no repository merge requirement blocks it[^.]*code is good/i,
+    )
+    expect(text).toMatch(/one read of the whole PR diff/i)
+    expect(text).toMatch(/taste or optional finding never holds it/i)
+    expect(text).not.toMatch(/large or risky|resolved or answered|reconcile PR/i)
+  })
+
+  test("orders precedence as mergeability, the user's standards and the project's patterns, HolyAgent's defaults, then the agent's own", async () => {
+    const text = await Bun.file(join(INSTRUCTIONS_ROOT, set, "shared", "precedence.md")).text()
+    expect(text).toMatch(
+      /mergeability[\s\S]*user(?:'s)? standards and (?:the )?project(?:'s)? patterns[\s\S]*HolyAgent[\s\S]*(?:your|agent's) own defaults/i,
+    )
+  })
+
   test("treats a standing merge authorization as covering later PRs of the same delivery", async () => {
     const text = await section("version-control")
     expect(text).toMatch(
       /standing authorization to merge when ready covers every later PR of the same delivery/i,
     )
+    expect(text).toMatch(/follow-up PRs it creates included/i)
     expect(text).toMatch(/without asking again/i)
   })
 
