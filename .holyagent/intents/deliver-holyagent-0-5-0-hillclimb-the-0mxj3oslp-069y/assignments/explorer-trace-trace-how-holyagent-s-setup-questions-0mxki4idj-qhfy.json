@@ -5,7 +5,7 @@
   "roleTask": "Explorer.trace",
   "slug": "trace-how-holyagent-s-setup-questions",
   "objective": "Trace how HolyAgent's setup questions (the telemetry questions added in #281 and every other setup prompt or recorded setup answer) are asked, saved and re-asked across sessions on origin/dev, in a local terminal, in a claude.ai cloud session (fresh container each session, setup run from the environment's setup script) and through the setup skill, and where the SessionStart notice decides to load the setup skill.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read-only, on the dev worktree /home/user/holyagent-release (at origin/dev)"
   ],
@@ -46,5 +46,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T14:20:00.376Z"
+  },
   "createdAt": "2026-12-12T14:19:54.248Z"
 }
