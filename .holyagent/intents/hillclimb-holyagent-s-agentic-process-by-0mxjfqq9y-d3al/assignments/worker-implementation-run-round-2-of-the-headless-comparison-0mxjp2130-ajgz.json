@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "run-round-2-of-the-headless-comparison",
   "objective": "Run round 2 of the headless comparison: the round 1 tasks plus one task that implies iterating against a baseline, with dev's current build as the root, and report per run every step a correct first attempt would not need against round 1 and 0.4.5.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Reuse the round 1 harness in /home/user/holyagent-work/eval (read /home/user/holyagent-work/reports2/eval-54m6.md first: method, findings and harness fixes). Build plugins/050r2 from dev at 62bc07f49fd2be8f96855b6573c9b8a9d951cd9e (it now has the nested lease fix, the tiered base agents and the root text that settles the worktree before reading, gives the vcs commit syntax and stops branch-name searches) the same way plugins/050 was built. (1) Harness fixes first: run each claude -p in its own PID namespace too (unshare --pid --fork --mount-proc, alongside the private mount namespace), so a run cannot see or kill another session's processes as T3-050 did; delete the per-run checkouts of round 1 after keeping their transcripts and collect/ files, since the eval folder is 15 GB. (2) Run T1, T2 and T3 exactly as in round 1 with plugins/050r2. (3) Add T4, a medium task on this repository that implies iterating against a baseline without saying hillclimb, iterate, optimize, baseline or benchmark (for example: a named command or test file is slow and should be faster, or a measurable output should be smaller), with a stated, checkable outcome; run it with plugins/045 and plugins/050r2. Keep the T1 base free of the fix and every remote a local bare repo, as in round 1. (4) For each run, record the same table columns as round 1 plus whether the hillclimb skill loaded on its own (c4), and list each extra step with its class, transcript lines and the instruction, hook or CLI cause. Compare 050r2 against round 1's 050 and 045 rows per task, and say which round 1 findings (1, 6, 10, 11, 13 especially) no longer occur and which new ones appear. n=1 per cell; say where a difference is within run-to-run variance."
   ],
@@ -55,5 +55,10 @@
     "c3",
     "c4"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T00:46:15.507Z"
+  },
   "createdAt": "2026-12-12T00:46:09.660Z"
 }
