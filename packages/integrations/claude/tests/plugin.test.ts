@@ -568,13 +568,18 @@ describe("the setup skill", () => {
     ).toEqual([])
   })
 
-  test("the model can load it, with a short description limited to an incomplete-setup report or a review or undo request", () => {
+  test("the model can load it, with a short description limited to an incomplete-setup report or a review, undo or turn-off request", () => {
     expect(field(text, "disable-model-invocation")).toBeUndefined()
     const description = field(text, "description") ?? ""
     // The description joins every session's context, so it stays one short sentence.
     expect(description.length).toBeLessThanOrEqual(160)
     expect(description).toContain("SessionStart reports HolyAgent setup incomplete")
-    expect(description).toMatch(/review or undo/)
+    expect(description).toMatch(/review, undo or turn off/)
+  })
+
+  test("it names the switch that turns the Claude integration off and what it takes back", () => {
+    expect(text).toContain("`holyagent settings set claude.enable off`")
+    expect(text).toContain("the current project's local scope")
   })
 
   test("it repairs an incomplete setup without a dry run or confirmation, never asks about the git instructions, reports briefly and returns to the task", () => {
