@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/kvxhf44f.js";
+} from "./chunks/vfv9hz5b.js";
 import {
   StateIo,
   io,
@@ -122,16 +122,16 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/hh5c76yj.js";
+} from "./chunks/0k6t9qhz.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/85sq7knz.js";
+} from "./chunks/pmaks0fm.js";
 import {
   Usage
-} from "./chunks/sc8h748e.js";
+} from "./chunks/9kys9r6c.js";
 import"./chunks/bd27m906.js";
 import {
   remoteProblem
@@ -1631,7 +1631,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/8dw5j9v4.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/7348f64h.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1654,7 +1654,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/jfxqk4fc.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/jegqmdvp.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2280,11 +2280,11 @@ var outcome = (last) => {
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
 var show3 = (status) => ({
-  recording: status.recording ? "on" : "off",
+  recording: status.recording,
   folder: status.folder,
   machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
-  autosync: status.autosync ? "on" : "off",
+  autosync: status.autosync,
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
@@ -2358,7 +2358,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const { setRemote } = yield* repository();
       yield* setRemote(folderOf(call), call.env, url);
       const shown = yield* status2(call);
-      return shown.autosync === "on" ? shown : {
+      return shown.autosync ? shown : {
         ...shown,
         hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
@@ -2385,10 +2385,10 @@ var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
-    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
+      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
     ],
     flags: {},
     stateless: true,
@@ -2417,10 +2417,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/xwfh6zqt.js")),
+  promise(() => import("./chunks/35r30hs2.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/zy60aarp.js"));
+var meterModule = () => promise(() => import("./chunks/akggwrqc.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

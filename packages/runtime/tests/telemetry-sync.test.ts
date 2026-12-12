@@ -532,7 +532,7 @@ describe("syncing machines through one remote", () => {
     expect(existsSync(join(desk.folder, "events", "0123456789ab", "2026-01-01.jsonl"))).toBe(true)
     expect(await filesAt(remote, "main")).toContain("README.md")
     const shown = (await cli(desk, ["telemetry"])).stdout
-    expect(shown).toContain("recording: on")
+    expect(shown).toContain("recording: true")
   })
 
   test("a link in the remote's main is never followed by the reader", async () => {
@@ -781,7 +781,7 @@ describe("the background sync is opt-in", () => {
   test("off by default: a session start starts no sync, and a manual sync still works", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: off")
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: false")
     await hook(desk)
     await Bun.sleep(800)
     expect(started(desk)).toBe(false)
@@ -794,7 +794,7 @@ describe("the background sync is opt-in", () => {
     const desk = await machine("desk")
     await connect(desk)
     await configure(desk, { telemetry: { autosync: true } })
-    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: on")
+    expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: true")
     await hook(desk)
     expect(await pushed()).toStartWith("telemetry: runs up to")
     expect(started(desk)).toBe(true)

@@ -274,7 +274,7 @@ describe("the setup interface, review and apply", () => {
     expect(text).toContain("/home/user/.t3/userdata/settings.json")
     expect(text).toContain("YOUR CHOICES")
     expect(text).toContain("+ Pi provider")
-    expect(text).toContain("- T3 Device Simulator       off; nothing written")
+    expect(text).toContain("- T3 Device Simulator       false; nothing written")
     expect(text).toContain("ALWAYS APPLIED")
     await screen.keys("pagedown")
     expect(screen.lines().join("\n")).toContain("= Branch naming             already set")

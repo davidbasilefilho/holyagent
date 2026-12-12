@@ -10708,7 +10708,7 @@ var screenTools = (capability, form) => {
   const others = CAPABILITY_FORMS.flatMap((other) => formContent(capability, other)?.mcpServers ?? []).map(prefix).filter((candidate) => !own.includes(candidate));
   return capability.tools.screen.filter((pattern) => !others.some((candidate) => pattern.startsWith(candidate)));
 };
-var serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools";
+var serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools";
 var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
   const [first] = formContent(capability, "normal")?.packages ?? [];
   return first === undefined ? [] : [[capability.feature, first]];
@@ -10791,7 +10791,7 @@ var route = () => defaulted(Struct({
   thinking: optionalKey2(Thinking)
 }), {});
 var ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
-var WebMode = Literals(["provider", "pi-web-kit", "off"]);
+var WebMode = Literals(["provider", "pi-web-kit", false]);
 var CodemodeMode = Literals(["on", "only"]);
 var T3Scope = Literals(["global", "project"]);
 var Enabled = Boolean3;
@@ -10928,7 +10928,7 @@ var merge2 = (base, override) => isRecord(base) && isRecord(override) ? {
 } : override;
 var FINAL_OFF = [
   { path: ["pi", "features", "computerUse"], off: false },
-  { path: ["pi", "features", "web"], off: "off" },
+  { path: ["pi", "features", "web"], off: false },
   { path: ["pi", "t3", "deviceAccess"], off: false },
   { path: ["pi", "enable"], off: false }
 ];
@@ -10960,7 +10960,9 @@ var withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(ke
 var mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge2(user, withoutUserOnly(project)));
 var JsonValue = fromJsonString2(Unknown2);
 var withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value;
-var readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map4(withoutNullVcs), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message })))));
+var withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value;
+var current = (value) => withLegacyWords(withoutNullVcs(value));
+var readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map4(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message })))));
 var readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
   const userPath = userConfigFile(env);
   const user = yield* readConfigFile(userPath);
@@ -12082,7 +12084,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -14969,7 +14971,7 @@ var enabledPiProviders = (config) => config.pi.providers === undefined ? [
 ] : orchestrationOrder(config.pi.providers);
 var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
 var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
-var webChoice = (_profile, mode) => mode === "off" ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
+var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
   source: "pi-web-kit",
   tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
@@ -18336,7 +18338,7 @@ var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
   }
   return user ?? true;
 });
-var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`;
+var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 import { join as join30, resolve as resolve11 } from "node:path";
@@ -19629,10 +19631,10 @@ var inside2 = (path, parent, full) => {
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
-var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
+var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
 var psLiteral = (text) => `'${text.replaceAll("'", "''")}'`;
 var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`;
-var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`);
+var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
   const path = platform === "win32" ? win3210 : posix7;
@@ -20782,7 +20784,7 @@ var toolArgs = (config, key, profile = PROVIDERS[config.pi.routes[key].provider 
     ...has(capabilities, "Shell") || roleTask === "Reviewer.code" ? SHELL_TOOLS : [],
     ...has(capabilities, "Search") ? webChoice(profile, features.web).tools : [],
     ...has(capabilities, "VisualInspection") ? formEnabled.flatMap((capability) => capability.tools.visual).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : [],
-    ...has(capabilities, "Search") && features.mcp && features.web !== "off" ? formEnabled.flatMap((capability) => capability.tools.search ?? []) : [],
+    ...has(capabilities, "Search") && features.mcp && features.web !== false ? formEnabled.flatMap((capability) => capability.tools.search ?? []) : [],
     ...options.screen === true ? formEnabled.flatMap((capability) => screenTools(capability, options.form ?? "normal")).filter((tool) => features.mcp || !tool.startsWith("mcp__")) : []
   ];
   const unique = [...new Set(tools)];
@@ -21226,8 +21228,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
   const existingProviders = enabledPiProviders(config);
   const providers = wanted === undefined || config.pi.providers !== undefined && wanted.providers.length === existingProviders.length && wanted.providers.every((provider) => existingProviders.includes(provider)) ? undefined : wanted;
   const changed = chosen.filter(({ capability, value }) => current[capability.feature] !== value);
-  const word = (value) => value ? "on" : "off";
-  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${word(value)}`));
+  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${value}`));
   if (changed.length === 0 && providers === undefined)
     return lines;
   const file = capabilityConfigFile(env, options.cwd, options.scope);
@@ -21260,7 +21261,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
       added(`Pi model providers: ${options.dryRun ? "would enable" : "enabled"} ${providers.providers.join(", ")} (${file})`)
     ],
     ...changed.map(({ capability, value }) => {
-      const text = `capability ${capability.name}: ${options.dryRun ? "would turn" : "turned"} ${word(value)} (pi.features.${capability.feature} in ${file})`;
+      const text = `capability ${capability.name}: ${options.dryRun ? "would be set to" : "set to"} ${value} (pi.features.${capability.feature} in ${file})`;
       return value ? added(text) : skipped(text);
     })
   ];
@@ -21690,7 +21691,7 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const shell = yield* Shell;
   const config = yield* loadPiConfig(env, options.cwd, options.scope, options.choices, options.providers);
   if (!config.pi.enable)
-    return [skipped("pi packages: pi.enable is off in the HolyAgent config")];
+    return [skipped("pi packages: pi.enable is false in the HolyAgent config")];
   if (options.requireVerifiedPi === true && options.verifiedPi === undefined)
     return yield* new SetupFailure({
       message: "Pi was enabled after setup started. Rerun setup to verify its executable"
@@ -37861,7 +37862,7 @@ var refuseExcludedTool = (event, excluded) => excluded.some((pattern) => toolMat
 } : undefined;
 var refusePrematureWebFallback = (event, mode, _registered, active) => {
   const native = event.toolName === "moonshot_search" || event.toolName === "moonshot_fetch";
-  if (native && (mode === "off" || !active.includes(event.toolName)))
+  if (native && (mode === false || !active.includes(event.toolName)))
     return { block: true, reason: "Native web tool is off or inactive in this session." };
   if (!WEB_KIT_TOOLS.includes(event.toolName))
     return;
@@ -38357,7 +38358,7 @@ var createExtension = ({
       if (noServerTold)
         return;
       noServerTold = true;
-      return notice("no MCP server of the screen capability is registered (pi.features.mcp or browser-use is off); work without browser tools and report that they are missing");
+      return notice("no MCP server of the screen capability is registered (pi.features.mcp or pi.features.browserUse is false); work without browser tools and report that they are missing");
     }
     const { failures, registered } = registerScreenServers((name, server) => pi.registerMcpServer(name, server), agent, withoutBrowserUseInT3(servers, session.t3), homeDirectory2(env), browserLauncher);
     session.desktopAllowed = isChild() && registered.includes(CUA_DRIVER_NAME);

@@ -109,7 +109,7 @@ const view = (call: Call) =>
 const typeText = (type: SettingType): string => {
   switch (type.kind) {
     case "enum":
-      return type.values.join(" | ")
+      return [...type.values, ...(type.orFalse === true ? ["false"] : [])].join(" | ")
     case "number":
       return `${type.integer ? "integer" : "number"}${type.min === undefined ? "" : ` ${type.min} to ${type.max}`}`
     case "list":
@@ -298,7 +298,7 @@ const usageLines = (call: Call): ReadonlyArray<string> => {
 
 const ruleLines = (call: Call): ReadonlyArray<string> => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess, pi.enable).",
+  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
@@ -430,7 +430,7 @@ export const clearSwitch = (call: Pick<Call, "env" | "root">, integration: Integ
   })
 
 /**
- * Writes an integration's switch off in the user file, as `settings set <integration>.enable off`
+ * Writes an integration's switch off in the user file, as `settings set <integration>.enable false`
  * does before it takes anything back; the setup chooser's off row does the same. Returns the line
  * that says so. Fails like `settings set`.
  */
@@ -472,7 +472,7 @@ const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: bo
       if (on || scope !== "user")
         return yield* new Usage({
           message: "--dry-run previews turning an integration off in the user file",
-          hint: `Usage: ${program(call)} settings set ${key.path} off --dry-run`,
+          hint: `Usage: ${program(call)} settings set ${key.path} false --dry-run`,
         })
       const { result } = yield* view(call)
       return switchResult(
@@ -488,7 +488,7 @@ const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: bo
       return switchResult(call, head, {
         ok: true,
         lines: [
-          `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "off" : "on"}\` without --project is the user's own`,
+          `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`,
         ],
       })
     // Off runs even when the file already held it, so a command that failed halfway can be run again.
@@ -600,7 +600,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
-      "claude.enable, pi.enable and codex.enable switch an integration on or off (on by default). Off, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. On runs its setup again. --dry-run (off only, user file) says what would be taken back and writes nothing",
+      "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION,
     ],
     flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
@@ -617,7 +617,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
         if (booleanFlag(call.args, "dry-run"))
           return yield* new Usage({
             message: `--dry-run applies to turning an integration off, not to ${key.path}`,
-            hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable off --dry-run`,
+            hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`,
           })
         const scope = scopeOf(call)
         const change = yield* settings.setSetting(

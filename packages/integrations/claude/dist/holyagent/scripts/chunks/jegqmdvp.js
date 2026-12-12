@@ -28,7 +28,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./kvxhf44f.js";
+} from "./vfv9hz5b.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./hh5c76yj.js";
+} from "./0k6t9qhz.js";
 import"./bq01n3sr.js";
 import {
   inCloudSession,
@@ -123,14 +123,17 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./85sq7knz.js";
+} from "./pmaks0fm.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./sc8h748e.js";
+} from "./9kys9r6c.js";
+import {
+  booleanFromText
+} from "./5vwrnpyk.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -142,7 +145,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./4d36wpwv.js";
+} from "./3fmh7ts7.js";
 import {
   remoteProblem
 } from "./09sb4wjq.js";
@@ -4096,7 +4099,7 @@ var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
 var summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
     ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
   const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
@@ -4507,11 +4510,11 @@ var capabilityReview = (initial, chosen, form, definitions = CAPABILITIES) => de
     return {
       mark: "~",
       name,
-      detail: `${now ? "on" : "off"} in the config; not offered in the ${form.form} form (${reason})`
+      detail: `${now} in the config; not offered in the ${form.form} form (${reason})`
     };
   if (now === was)
-    return { mark: "=", name, detail: now ? `stays on (${names})` : "stays off" };
-  return now ? { mark: "+", name, detail: `turned on (${names})` } : { mark: "-", name, detail: `turned off (${names} removed)` };
+    return { mark: "=", name, detail: now ? `stays true (${names})` : "stays false" };
+  return now ? { mark: "+", name, detail: `set to true (${names})` } : { mark: "-", name, detail: `set to false (${names} removed)` };
 });
 var capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 var lineOf = (unit) => {
@@ -4528,7 +4531,7 @@ var lineOf = (unit) => {
     return { mark: "~", name, detail: kept.join("; ") };
   return { mark: "=", name, detail: "already set" };
 };
-var choiceLine = (name, unit) => unit === undefined ? { mark: "-", name, detail: "off; nothing written" } : lineOf({ ...unit, name });
+var choiceLine = (name, unit) => unit === undefined ? { mark: "-", name, detail: "false; nothing written" } : lineOf({ ...unit, name });
 var reviewOf = (preview, choices, capabilities = [], publicDeviceSetup) => {
   if (preview === undefined)
     return { file: undefined, capabilities, choices: [], always: [] };
@@ -5311,7 +5314,6 @@ Record how HolyAgent runs on this machine?`, [
 });
 
 var CacheTtlFlag = Literals(CACHE_TTLS);
-var SwitchFlag = Literals(["on", "off"]);
 var ScopeFlag = Literals(SCOPES);
 var FormFlag = Literals(FORM_CHOICES);
 var coreContext = (cwd, env) => ({
@@ -5339,18 +5341,18 @@ var resolveScope = fn("resolveScope")(function* (flag, usage, cwd, t3Workflow) {
   return { scope, source: "flag" };
 });
 var CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]";
-var TELEMETRY_USAGE = " [--telemetry on|off] [--telemetry-remote create|<url>|none] [--telemetry-autosync on|off]";
+var TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false]";
 var TELEMETRY_FLAGS = {
   telemetry: "string",
   "telemetry-remote": "string",
   "telemetry-autosync": "string"
 };
 var TELEMETRY_NOTES = [
-  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry on|off turns recording of HolyAgent's own runs on or off (telemetry.enable, on by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync on|off turns the background sync on or off (telemetry.autosync, off by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0"
 ];
 var TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask";
-var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> on|off] [--form headless|normal] [--worktrees on|off] [--device-access on|off] [--no-tui]" + TELEMETRY_USAGE;
+var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
 var INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
 var CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE;
 var PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
@@ -5508,7 +5510,13 @@ var switchFlag = fn("switchFlag")(function* (args, name, usage) {
   const value = stringFlag(args, name);
   if (value === undefined)
     return;
-  return (yield* choiceFlag(SwitchFlag, name, value, usage)) === "on";
+  const chosen = booleanFromText(value);
+  if (chosen === undefined)
+    return yield* new Usage({
+      message: `Invalid value for --${name}: ${value}`,
+      hint: `Usage: holyagent ${usage}`
+    });
+  return chosen;
 });
 var CLAUDE_CHOICE_FLAGS = {
   "git-instructions": "string",
@@ -5559,7 +5567,7 @@ var withTelemetry = fn("withTelemetry")(function* (report, options) {
   const questions = open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined;
   const applied = questions?.choices ?? choices;
   const reminder = open && options.remind === true && report.ok ? [
-    hint("telemetry: not chosen yet; recording is on by default and nothing leaves this machine until a remote is set. Choose with --telemetry on|off, --telemetry-remote create|<url>|none and --telemetry-autosync on|off")
+    hint("telemetry: not chosen yet; recording is on by default and nothing leaves this machine until a remote is set. Choose with --telemetry true|false, --telemetry-remote create|<url>|none and --telemetry-autosync true|false")
   ] : [];
   if (!hasTelemetryChoices(applied) && (questions?.notes.length ?? 0) === 0)
     return reminder.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, reminder) };
@@ -5584,7 +5592,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
-      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is off; re-run setup after changing pi.features or pi.web in the config",
+      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is false; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
@@ -5593,14 +5601,14 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
-      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> on|off\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
+      `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
-      "in a terminal, when Pi is in use and the config loads with pi.enable on (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
+      "in a terminal, when Pi is in use and the config loads with pi.enable true (or the T3 part has work: scope user, T3 Code installed), setup shows an interactive screen with a row for each capability and, with T3 work, the two T3 choices, a review of what will change and the keys it always applies, and applies on confirm; up/down or j/k move, Enter changes the focused option, Review choices opens the plan, and Esc or Ctrl-C cancels without writing; the installed public CLI loads the renderer from its own package",
       "in graphical Pi setup, open browser-use to enable or disable it and mark compatible detected browsers. If nothing was saved, only a compatible detected system default is selected. Apply saves the selection. Setup runs the pinned Browse CLI with the HolyAgent package runner after review and closing the screen. Pairing requires entering the one-time code in the selected browser profile. Dry-run and non-interactive setup do not run Browse",
       ...TELEMETRY_NOTES,
       TELEMETRY_ASK_NOTE,
-      "--worktrees on|off and --device-access on|off make a choice without the screen and apply directly, leaving the other choice on, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
+      "--worktrees true|false and --device-access true|false make a choice without the screen and apply directly, leaving the other choice true, and so does a capability flag; --no-tui keeps the screen out and does not authorize simulator downloads on its own; the line-based setup runs too, with one `~ t3 tui:` line saying why, when stdin or stdout is not a terminal, CI is set, TERM is dumb, or a flag above was given; if the selected public renderer fails, setup stops without applying defaults"
     ],
     flags: {
       scope: "string",
@@ -5675,7 +5683,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       const openBrowse = !skipBrowse && surface === "public" && target === "pi" && booleanFlag(args, "no-tui") && capabilities.browserUse === true;
       if ((booleanFlag(args, "open-browse") || browseBrowser !== undefined) && !openBrowse)
         return yield* new Usage({
-          message: "--browse-browser and --open-browse require --no-tui and --browser-use on",
+          message: "--browse-browser and --open-browse require --no-tui and --browser-use true",
           hint: `Usage: holyagent ${usage}`
         });
       if (openBrowse && stringFlag(args, "browser-executable") !== undefined)
@@ -5697,7 +5705,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip");
       if (androidSdkArchive !== undefined && (androidSdkArchive.trim() === "" || surface !== "public" || target !== "pi" || process.platform !== "win32" || process.arch !== "x64" || resolved.scope !== "user" || flagged.deviceAccess !== true || terminal?.stdin !== true || !terminal.stdout || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined || booleanFlag(args, "undo") || booleanFlag(args, "non-interactive")))
         return yield* new Usage({
-          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access true",
           hint: `Usage: holyagent ${usage}`
         });
       const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
@@ -5803,7 +5811,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
                   written,
                   ...report.lines,
                   ...report.ok ? [] : [
-                    hint(`${INTEGRATION_LABELS[harness]}: ${integrationSwitch(harness)} is already off, so part of what it takes back stays; run \`holyagent settings set ${integrationSwitch(harness)} off\` to try again`)
+                    hint(`${INTEGRATION_LABELS[harness]}: ${integrationSwitch(harness)} is already false, so part of what it takes back stays; run \`holyagent settings set ${integrationSwitch(harness)} false\` to try again`)
                   ]
                 ]
               })))), catch_((error) => succeed3({
@@ -5902,7 +5910,7 @@ var SETUP_COMMANDS = [
     notes: [
       "public T3 Code doctor uses user scope by default and does not check Claude Code settings; open T3 Code once and use the Pi provider",
       "internal Claude entry only: --scope picks the settings file to check, as for setup; without it the scope is user unless your own uncommitted .claude/settings.local.json enables the plugin in a git work tree where git does not track it (then local), the output starts with an `ok   scope:` line naming the scope and, when inferred, the file, with the same `~ scope:` lines as setup; --fix then merges into that file",
-      "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is on; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
+      "the Pi checks run when HOLYAGENT_HOST=pi or pi is on PATH and pi.enable is true; in the public workflow missing Pi fails, while the internal entry prints a `~ pi: not in use` hint; a missing Pi package line names its `pi install` command, and `holyagent setup` installs them",
       "the Pi checks include `ok   pi form:` (headless or normal, detected from the machine as setup does, or named by --form) and one `pi capability <name>` line for each capability the config turns on: `ok` with its form and what applies, `FAIL` naming an unmet system need or a package not listed at its pin, or a `~` line when the form does not offer it (computer-use on a headless machine), which fails nothing; the provider and web kit packages are the `pi base packages` line",
       "--fix runs the setup steps behind a failing check, prints their lines, then checks again; it never installs Bun, Pi, Node or Pi packages. The passive ctx7 check only shows CLI availability. A repair also checks anonymous documentation"
     ],
@@ -5966,9 +5974,9 @@ var publicPiSetup = (target) => {
       "In graphical Pi setup, --browser-executable <absolute-path> adds a portable browser candidate without launching it. Only confirmed Browse-compatible profiles can be selected for automatic pairing.",
       "--no-tui and --non-interactive use line-based setup. Neither reads stdin for answers. --non-interactive never opens a browser. Interactive setup remains the default in a terminal.",
       ...target === "pi" ? [
-        "In a local graphical terminal, --no-tui --browser-use on opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
+        "In a local graphical terminal, --no-tui --browser-use true opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
         "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-        "Select T3 Device Simulator in local setup, or use --device-access on, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access on after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
+        "Select T3 Device Simulator in local setup, or use --device-access true, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access true after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
       ] : []
     ]
   };
@@ -6047,7 +6055,7 @@ var PUBLIC_SETUP_COMMANDS = [
       ...TELEMETRY_NOTES,
       "/holyagent:setup asks the three telemetry questions once, in a first setup, and passes the answers as these flags; a claude.ai environment's setup script appends them to its line.",
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
-      "An integration can be switched off with `holyagent settings set claude.enable off` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."
+      "An integration can be switched off with `holyagent settings set claude.enable false` (also pi.enable and codex.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again."
     ]
   }, "claude"),
   publicPiSetup()

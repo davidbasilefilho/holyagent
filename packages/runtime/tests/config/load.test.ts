@@ -260,7 +260,7 @@ describe("a user-level off is final", () => {
       { features: { computerUse: false } },
       { features: { computerUse: true } },
     ],
-    ["pi.features.web", { features: { web: "off" } }, { features: { web: "pi-web-kit" } }],
+    ["pi.features.web", { features: { web: false } }, { features: { web: "pi-web-kit" } }],
     ["pi.t3.deviceAccess", { t3: { deviceAccess: false } }, { t3: { deviceAccess: true } }],
   ] as const
 
@@ -276,23 +276,22 @@ describe("a user-level off is final", () => {
           project: JSON.stringify({ pi: project }),
         }),
       )
-      expect(valueOf(config, key)).toBe(key === "pi.features.web" ? "off" : false)
+      expect(valueOf(config, key)).toBe(false)
     },
   )
 
   test.each(OFF)(
     "%s off in the user file stays off when the project sets it to the default or says nothing",
     async (key, user) => {
-      const off = key === "pi.features.web" ? "off" : false
       const silent = await load(await setup({ user: JSON.stringify({ pi: user }), project: "{}" }))
-      expect(valueOf(silent, key)).toBe(off)
+      expect(valueOf(silent, key)).toBe(false)
       const other = await load(
         await setup({
           user: JSON.stringify({ pi: user }),
           project: JSON.stringify({ pi: { features: { todo: false } } }),
         }),
       )
-      expect(valueOf(other, key)).toBe(off)
+      expect(valueOf(other, key)).toBe(false)
       expect(other.pi.features.todo).toBe(false)
     },
   )
@@ -307,7 +306,7 @@ describe("a user-level off is final", () => {
           project: JSON.stringify({ pi: user }),
         }),
       )
-      expect(valueOf(config, key)).toBe(key === "pi.features.web" ? "off" : false)
+      expect(valueOf(config, key)).toBe(false)
     },
   )
 
@@ -321,7 +320,24 @@ describe("a user-level off is final", () => {
     expect(config.pi.features).toMatchObject({ computerUse: false, web: "pi-web-kit" })
   })
 
-  test("a user web mode other than off is not final: the project may pick another", async () => {
+  test('a 0.4.5 file that spells the web mode "off" reads as false, and is final in the user file', async () => {
+    const user = await load(
+      await setup({
+        user: JSON.stringify({ pi: { features: { web: "off" } } }),
+        project: JSON.stringify({ pi: { features: { web: "pi-web-kit" } } }),
+      }),
+    )
+    expect(user.pi.features.web).toBe(false)
+    const project = await load(
+      await setup({
+        user: JSON.stringify({ pi: { features: { web: "provider" } } }),
+        project: JSON.stringify({ pi: { features: { web: "off" } } }),
+      }),
+    )
+    expect(project.pi.features.web).toBe(false)
+  })
+
+  test("a user web mode other than false is not final: the project may pick another", async () => {
     const config = await load(
       await setup({
         user: JSON.stringify({ pi: { features: { web: "pi-web-kit" } } }),

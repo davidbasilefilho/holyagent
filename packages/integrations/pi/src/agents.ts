@@ -37,7 +37,7 @@ const BUILTINS: ReadonlySet<string> = new Set([...READ_TOOLS, ...WRITE_TOOLS, ..
 // provider (Kimi's own extension, `pi-web-kit` for a provider with no web tools), so the file is
 // right under each. An entry for an extension the session did not load matches nothing.
 const webEntries = (mode: Config["pi"]["features"]["web"]): ReadonlyArray<string> =>
-  mode === "off"
+  mode === false
     ? []
     : [
         ...PROVIDERS["kimi-coding-global"].webTools.map(

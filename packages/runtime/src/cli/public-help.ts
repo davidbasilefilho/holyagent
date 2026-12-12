@@ -9,8 +9,8 @@ const switches: Readonly<Record<string, string>> = {
   form: "Choose headless or normal setup.",
   "non-interactive": "Run without prompts or browser handoff.",
   "no-tui": "Use line-based setup.",
-  worktrees: "Enable or disable new threads in worktrees (on|off).",
-  "device-access": "Enable or disable device setup (on|off).",
+  worktrees: "Enable or disable new threads in worktrees (true|false).",
+  "device-access": "Enable or disable device setup (true|false).",
   "skip-ctx7": "Skip Context7 preparation.",
   "codex-home": "Choose an explicit absolute Codex profile.",
   "root-only-catalog": "Select the reviewed native root-only catalog.",
@@ -59,7 +59,9 @@ export const publicCommandHelp = (command: Command): string => {
       name === "force" ? "-f, --force" : `--${name}${kind === "string" ? " <value>" : ""}`,
       switchText(name, target) ?? "",
     ]),
-    ...(extraSetup ? [["--<capability> on|off", "Change a named Pi capability."] as const] : []),
+    ...(extraSetup
+      ? [["--<capability> true|false", "Change a named Pi capability."] as const]
+      : []),
   ]
   // The description column starts two spaces after the longest label, and never before column 32.
   const width = Math.max(30, ...rows.map(([label]) => label.length + 2))

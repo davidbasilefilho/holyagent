@@ -72,7 +72,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./kvxhf44f.js";
+} from "./vfv9hz5b.js";
 import {
   StateIo,
   CorruptRecord,
@@ -217,14 +217,14 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./85sq7knz.js";
+} from "./pmaks0fm.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./sc8h748e.js";
+} from "./9kys9r6c.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -1403,7 +1403,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -6938,7 +6938,7 @@ var integrationEnabled = (env, integration, options = {}) => gen(function* () {
   }
   return user ?? true;
 });
-var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`;
+var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 import { join as join19, resolve as resolve7 } from "path";
@@ -7368,8 +7368,7 @@ var applyCapabilityChoices = fn("applyCapabilityChoices")(function* (env, option
   const existingProviders = enabledPiProviders(config);
   const providers = wanted === undefined || config.pi.providers !== undefined && wanted.providers.length === existingProviders.length && wanted.providers.every((provider) => existingProviders.includes(provider)) ? undefined : wanted;
   const changed = chosen.filter(({ capability, value }) => current[capability.feature] !== value);
-  const word = (value) => value ? "on" : "off";
-  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${word(value)}`));
+  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${value}`));
   if (changed.length === 0 && providers === undefined)
     return lines;
   const file = capabilityConfigFile(env, options.cwd, options.scope);
@@ -7402,7 +7401,7 @@ var applyCapabilityChoices = fn("applyCapabilityChoices")(function* (env, option
       added(`Pi model providers: ${options.dryRun ? "would enable" : "enabled"} ${providers.providers.join(", ")} (${file})`)
     ],
     ...changed.map(({ capability, value }) => {
-      const text = `capability ${capability.name}: ${options.dryRun ? "would turn" : "turned"} ${word(value)} (pi.features.${capability.feature} in ${file})`;
+      const text = `capability ${capability.name}: ${options.dryRun ? "would be set to" : "set to"} ${value} (pi.features.${capability.feature} in ${file})`;
       return value ? added(text) : skipped(text);
     })
   ];
@@ -7832,7 +7831,7 @@ var installPiPackages = fn("installPiPackages")(function* (env, options) {
   const shell = yield* Shell;
   const config = yield* loadPiConfig(env, options.cwd, options.scope, options.choices, options.providers);
   if (!config.pi.enable)
-    return [skipped("pi packages: pi.enable is off in the HolyAgent config")];
+    return [skipped("pi packages: pi.enable is false in the HolyAgent config")];
   if (options.requireVerifiedPi === true && options.verifiedPi === undefined)
     return yield* new SetupFailure({
       message: "Pi was enabled after setup started. Rerun setup to verify its executable"
@@ -9751,7 +9750,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./mnmb0ndk.js"));
+var core = () => promise(() => import("./mq8ae8dv.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -9792,7 +9791,7 @@ var view = (call) => gen(function* () {
 var typeText = (type) => {
   switch (type.kind) {
     case "enum":
-      return type.values.join(" | ");
+      return [...type.values, ...type.orFalse === true ? ["false"] : []].join(" | ");
     case "number":
       return `${type.integer ? "integer" : "number"}${type.min === undefined ? "" : ` ${type.min} to ${type.max}`}`;
     case "list":
@@ -9905,7 +9904,7 @@ var usageLines = (call) => {
 };
 var ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess, pi.enable).",
+  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
@@ -9989,7 +9988,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./jfxqk4fc.js"));
+var setupCommands = () => promise(() => import("./jegqmdvp.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10014,7 +10013,7 @@ var setSwitch = (call, key, integration, on) => gen(function* () {
     if (on || scope !== "user")
       return yield* new Usage({
         message: "--dry-run previews turning an integration off in the user file",
-        hint: `Usage: ${program(call)} settings set ${key.path} off --dry-run`
+        hint: `Usage: ${program(call)} settings set ${key.path} false --dry-run`
       });
     const { result } = yield* view(call);
     return switchResult(call, `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`, yield* turnOffReport(call, integration, true));
@@ -10026,7 +10025,7 @@ var setSwitch = (call, key, integration, on) => gen(function* () {
     return switchResult(call, head, {
       ok: true,
       lines: [
-        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "off" : "on"}\` without --project is the user's own`
+        `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`
       ]
     });
   if (!on)
@@ -10089,7 +10088,7 @@ var SETTINGS_COMMANDS = [
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
-      "claude.enable, pi.enable and codex.enable switch an integration on or off (on by default). Off, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. On runs its setup again. --dry-run (off only, user file) says what would be taken back and writes nothing",
+      "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION
     ],
     flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
@@ -10105,7 +10104,7 @@ var SETTINGS_COMMANDS = [
       if (booleanFlag(call.args, "dry-run"))
         return yield* new Usage({
           message: `--dry-run applies to turning an integration off, not to ${key.path}`,
-          hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable off --dry-run`
+          hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`
         });
       const scope = scopeOf(call);
       const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
@@ -10231,7 +10230,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./mnmb0ndk.js"));
+var settings = () => promise(() => import("./mq8ae8dv.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();

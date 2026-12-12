@@ -50,7 +50,7 @@ const merge = (base: unknown, override: unknown): unknown =>
  */
 const FINAL_OFF: ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly off: unknown }> = [
   { path: ["pi", "features", "computerUse"], off: false },
-  { path: ["pi", "features", "web"], off: "off" },
+  { path: ["pi", "features", "web"], off: false },
   { path: ["pi", "t3", "deviceAccess"], off: false },
   { path: ["pi", "enable"], off: false },
 ]
@@ -154,6 +154,18 @@ const withoutNullVcs = (value: unknown): unknown =>
     : value
 
 /**
+ * A word that a 0.4.5 file used for a setting's disabled state reads as the boolean `false`:
+ * `pi.features.web` took `"off"` then. The file itself is not rewritten.
+ */
+const withLegacyWords = (value: unknown): unknown =>
+  valueAt(value, ["pi", "features", "web"]) === "off"
+    ? setAt(value, ["pi", "features", "web"], false)
+    : value
+
+// What a config file holds, read as the schema takes it: older spellings made current.
+const current = (value: unknown): unknown => withLegacyWords(withoutNullVcs(value))
+
+/**
  * Reads one config file and decodes it strictly: an unknown key or an invalid value, at any depth,
  * fails with ConfigInvalid naming the field and this file's path. A missing file reads as
  * undefined, and no default is applied yet, so the file can still be merged.
@@ -164,7 +176,7 @@ export const readConfigFile = (path: string) =>
       text === undefined
         ? Effect.succeed(undefined)
         : Schema.decodeUnknownEffect(JsonValue)(text).pipe(
-            Effect.map(withoutNullVcs),
+            Effect.map(current),
             Effect.flatMap(Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })),
             Effect.mapError((error) => new ConfigInvalid({ path, reason: error.message })),
           ),
@@ -260,6 +272,6 @@ export const loadConfig = (sources: ConfigSources) =>
  * with ConfigInvalid naming the field and `path`.
  */
 export const decodeConfigFile = (path: string, value: unknown) =>
-  Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(withoutNullVcs(value)).pipe(
+  Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(current(value)).pipe(
     Effect.mapError((error) => new ConfigInvalid({ path, reason: error.message })),
   )

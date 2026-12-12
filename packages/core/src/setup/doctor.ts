@@ -99,8 +99,8 @@ const checks = (env: Env, target: ClaudeTarget | undefined) =>
  * and the required keys of the settings of the chosen scope (`user` unless set; `project` and
  * `local` are found from `cwd`, the process directory when absent), then the Pi checks of
  * {@link piChecks} (the form in force and each enabled capability's health included) when Pi is in
- * use and `pi.enable` is on in the HolyAgent config of that scope (the user's file for `user`, so a
- * repository's own config cannot change what doctor expects of the global install; the project's
+ * use and `pi.enable` is true in the HolyAgent config of that scope (the user's file for `user`, so
+ * a repository's own config cannot change what doctor expects of the global install; the project's
  * over it for `project` and `local`). A machine without Pi gets one informational line instead, and
  * a cloud session runs no Pi. When Pi is in use, a `~` line follows for each Pi tool settings file
  * that lacks keys setup writes ({@link checkPiToolSettings}), and at scope `user` one line on T3

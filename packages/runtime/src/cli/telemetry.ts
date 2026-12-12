@@ -47,7 +47,7 @@ const outcome = (last: NonNullable<TelemetryStatus["lastSync"]>): string => {
 }
 
 const show = (status: TelemetryStatus) => ({
-  recording: status.recording ? "on" : "off",
+  recording: status.recording,
   folder: status.folder,
   machine:
     status.machine === undefined
@@ -56,7 +56,7 @@ const show = (status: TelemetryStatus) => ({
         ? status.machine.id
         : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
-  autosync: status.autosync ? "on" : "off",
+  autosync: status.autosync,
   runs: status.runs,
   ...(status.lastRun === undefined ? {} : { lastRun: status.lastRun }),
   repository: status.repository ? "yes" : "made at the first sync",
@@ -164,7 +164,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
         const { setRemote } = yield* repository()
         yield* setRemote(folderOf(call), call.env, url)
         const shown = yield* status(call)
-        return shown.autosync === "on"
+        return shown.autosync
           ? shown
           : {
               ...shown,
@@ -206,10 +206,10 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
     summary:
-      "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+      "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour",
+      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour",
     ],
     flags: {},
     stateless: true,

@@ -469,7 +469,7 @@ export interface PiInstallOptions {
  * decides from the user's HolyAgent config alone ({@link loadPiConfig}), so the repository it runs
  * in cannot remove a global package; `project` and `local` work on the project's
  * `.pi/settings.json` with `-l`, run in `cwd`, and read the project's config over the user's. With
- * `pi.enable` off nothing is installed or removed. On a dry run the lines say what would run. A
+ * `pi.enable` false nothing is installed or removed. On a dry run the lines say what would run. A
  * failing command is a `!` line and the others still run; a settings file of the chosen scope that
  * is not valid Pi settings, or a config that cannot be loaded, is a SetupFailure, while the other
  * scope's file is ignored when it is not valid. When the public launcher supplies its installed
@@ -489,7 +489,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
     options.choices,
     options.providers,
   )
-  if (!config.pi.enable) return [skipped("pi packages: pi.enable is off in the HolyAgent config")]
+  if (!config.pi.enable) return [skipped("pi packages: pi.enable is false in the HolyAgent config")]
   if (options.requireVerifiedPi === true && options.verifiedPi === undefined)
     return yield* new SetupFailure({
       message: "Pi was enabled after setup started. Rerun setup to verify its executable",

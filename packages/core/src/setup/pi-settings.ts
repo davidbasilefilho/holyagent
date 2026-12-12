@@ -264,7 +264,7 @@ const resolveTarget = Effect.fn("resolveToolSettingsTarget")(function* (env: Env
 
 /**
  * The plan for a scope from the HolyAgent config that scope reads ({@link loadPiConfig}), or
- * `undefined` with `pi.enable` off or a config that cannot be loaded (the Pi package step and
+ * `undefined` with `pi.enable` false or a config that cannot be loaded (the Pi package step and
  * doctor's Pi checks already report that).
  */
 const planAt = (
@@ -280,7 +280,7 @@ const planAt = (
     Effect.orElseSucceed(() => undefined),
   )
 
-/** Whether the config of the scope loads and turns `pi.enable` off, which plans no setting at all. */
+/** Whether the config of the scope loads and turns `pi.enable` false, which plans no setting at all. */
 const piDisabledAt = (env: Env, cwd: string, scope: Scope, choices?: CapabilityChoices) =>
   loadPiConfig(env, cwd, scope, choices).pipe(
     Effect.map((config) => !config.pi.enable),
@@ -418,7 +418,7 @@ const revertFile = Effect.fn("revertToolSettingsFile")(function* (
  * The lines for the keys of a setting that must not outlive its capability: those of
  * {@link REVERTABLE} that the plan no longer asks for and that setup recorded writing are taken back
  * out of their file at the scope, so turning the capability off restores what it changed. With no
- * plan (`pi.enable` off) every revertable key is unplanned.
+ * plan (`pi.enable` false) every revertable key is unplanned.
  */
 const revertUnplanned = Effect.fn("revertUnplannedToolSettings")(function* (
   env: Env,
@@ -464,9 +464,9 @@ const revertUnplanned = Effect.fn("revertUnplannedToolSettings")(function* (
  * the project's `.pi` folder (the files of Billion Context and `@ff-labs/pi-fff`, which have no
  * project location, are skipped with a `-` line). A file that is not a JSON object is a `!` line
  * and stays as it is, and the other files are still written. Each write goes through a temporary
- * file renamed over the target. With `dryRun` nothing is written or recorded. With `pi.enable` off
- * nothing is written, but the keys of a revertable setting that setup recorded are still taken back
- * out; a config that cannot be loaded gives no lines.
+ * file renamed over the target. With `dryRun` nothing is written or recorded. With `pi.enable`
+ * false nothing is written, but the keys of a revertable setting that setup recorded are still
+ * taken back out; a config that cannot be loaded gives no lines.
  */
 export const installPiToolSettings = Effect.fn("installPiToolSettings")(function* (
   env: Env,

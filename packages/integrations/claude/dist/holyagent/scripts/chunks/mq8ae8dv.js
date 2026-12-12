@@ -3,7 +3,7 @@
 import {
   Usage,
   refuseLinks
-} from "./sc8h748e.js";
+} from "./9kys9r6c.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -20,13 +20,16 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./kvxhf44f.js";
+} from "./vfv9hz5b.js";
 import"./w4r7p9k9.js";
 import"./3073gen3.js";
 import {
   CONFIG_FILE,
   stateDirectory
 } from "./3fp3c25e.js";
+import {
+  booleanFromText
+} from "./5vwrnpyk.js";
 import"./rmnb21s6.js";
 import {
   equals,
@@ -76,8 +79,16 @@ var typeOf = (ast) => {
     }
     case "Literal":
       return { kind: "enum", values: [String(ast.literal)] };
-    case "Union":
-      return ast.types.every((member) => member._tag === "Literal") ? { kind: "enum", values: ast.types.map((member) => String(member.literal)) } : { kind: "json" };
+    case "Union": {
+      if (!ast.types.every((member) => member._tag === "Literal"))
+        return { kind: "json" };
+      const words = ast.types.flatMap((member) => member.literal === false ? [] : [member]);
+      return {
+        kind: "enum",
+        values: words.map((member) => String(member.literal)),
+        ...words.length < ast.types.length ? { orFalse: true } : {}
+      };
+    }
     case "Arrays": {
       const item = ast.rest[0] ?? ast.elements[0];
       if (item?._tag === "String")
@@ -113,7 +124,7 @@ var DESCRIPTIONS = [
   ],
   [
     "telemetry.autosync",
-    "Sync the recorded runs with the telemetry remote in the background; off until you opt in"
+    "Sync the recorded runs with the telemetry remote in the background; false until you opt in"
   ],
   [
     "telemetry.machineName",
@@ -132,15 +143,15 @@ var DESCRIPTIONS = [
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
   [
     "claude.enable",
-    "Whether the Claude Code integration is on; off takes back what its setup recorded, and doctor and the SessionStart notice skip it"
+    "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it"
   ],
   [
     "pi.enable",
-    "Whether the Pi integration is on; off takes back what its setup recorded, and doctor and setup skip it"
+    "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
   ],
   [
     "codex.enable",
-    "Whether the Codex integration is on; off takes back what its setup recorded, and doctor and setup skip it"
+    "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
   ],
   ["pi.provider", "The default Pi model provider"],
   ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
@@ -148,7 +159,7 @@ var DESCRIPTIONS = [
   ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
   ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
   ["pi.routes.*.thinking", "The reasoning level of this route; unset uses the provider's table"],
-  ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit or off"],
+  ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit, or false for none"],
   ["pi.codemode.mode", "Whether codemode sits beside other tools (on) or replaces them (only)"],
   ["pi.codemode.maxWorkers", "The most codemode workers that run at once"],
   [
@@ -234,14 +245,6 @@ var settingsView = (sources, integration) => gen(function* () {
     integration
   };
 });
-var BOOLEANS = {
-  true: true,
-  on: true,
-  yes: true,
-  false: false,
-  off: false,
-  no: false
-};
 var bad = (key, text, expected) => new Usage({
   message: `${JSON.stringify(text)} is not a valid value for ${key.path}`,
   hint: `${key.path} takes ${expected}. Run \`holyagent settings help\` for every setting.`
@@ -250,8 +253,8 @@ var parseSettingValue = (key, text) => {
   const { type } = key;
   switch (type.kind) {
     case "boolean": {
-      const value = BOOLEANS[text.trim().toLowerCase()];
-      return value === undefined ? fail3(bad(key, text, "true, false, on or off")) : succeed3(value);
+      const value = booleanFromText(text);
+      return value === undefined ? fail3(bad(key, text, "true or false")) : succeed3(value);
     }
     case "number": {
       const value = text.trim() === "" ? Number.NaN : Number(text);
@@ -259,7 +262,9 @@ var parseSettingValue = (key, text) => {
       return within ? succeed3(value) : fail3(bad(key, text, `${type.integer ? "a whole number" : "a number"}${type.min === undefined ? "" : ` from ${type.min} to ${type.max}`}`));
     }
     case "enum":
-      return type.values.includes(text) ? succeed3(text) : fail3(bad(key, text, `one of ${type.values.join(", ")}`));
+      if (type.orFalse === true && booleanFromText(text) === false)
+        return succeed3(false);
+      return type.values.includes(text) ? succeed3(text) : fail3(bad(key, text, `one of ${[...type.values, ...type.orFalse === true ? ["false"] : []].join(", ")}`));
     case "string":
       return succeed3(text);
     case "list": {

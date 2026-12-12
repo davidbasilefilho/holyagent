@@ -89,7 +89,7 @@ export const integrationEnabled = (
 
 /** What says an integration is off: what skips it and how to turn it back on. */
 export const integrationOffText = (integration: Integration): string =>
-  `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`
+  `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`
 
 /**
  * The one report line that says an integration is off ({@link integrationOffText}). Doctor and

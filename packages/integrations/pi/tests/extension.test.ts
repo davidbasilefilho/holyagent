@@ -2254,7 +2254,7 @@ describe("the host and process variables", () => {
     expect(env["PI_CACHE_RETENTION"]).toBe("none")
   })
 
-  test("with pi.enable off the config sets nothing, though the host is still pi", async () => {
+  test("with pi.enable false the config sets nothing, though the host is still pi", async () => {
     const { env } = await run(
       (call, runtime) =>
         runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
@@ -2509,7 +2509,7 @@ describe("the gates and pi.enable", () => {
     }
   }
 
-  test("with pi.enable off neither tool is refused", async () => {
+  test("with pi.enable false neither tool is refused", async () => {
     await withUserOff(async (cwd) => {
       const { api } = await run(healthy("/missing", { config: { stdout: `${DISABLED}\n` } }), {
         cwd,
@@ -2519,13 +2519,13 @@ describe("the gates and pi.enable", () => {
     })
   })
 
-  test("with pi.enable on both tools are refused", async () => {
+  test("with pi.enable true both tools are refused", async () => {
     const { api } = await run(healthy("/missing"))
     for (const event of refusing)
       expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 
-  test("pi.enable off in the project's config alone leaves both gates on, and the context off", async () => {
+  test("pi.enable false in the project's config alone leaves both gates on, and the context off", async () => {
     // The merged call names the project's state folder; the user's file is read alone, with none.
     const { api, delivered } = await run((call, runtime) =>
       runtime[0] === "config"
@@ -2537,7 +2537,7 @@ describe("the gates and pi.enable", () => {
       expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 
-  test("pi.enable off in the user's config lifts the gates", async () => {
+  test("pi.enable false in the user's config lifts the gates", async () => {
     await withUserOff(async (cwd) => {
       const { api } = await run(
         (call, runtime) =>
@@ -3008,7 +3008,7 @@ describe("the root's system prompt", () => {
     }
   })
 
-  test("is not given with pi.enable off, in the user's config or the project's", async () => {
+  test("is not given with pi.enable false, in the user's config or the project's", async () => {
     const off: Responder = (call, runtime) =>
       runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime)
     const { delivered, api } = await run(off, { activeTools: ["read", "write"] })
@@ -3078,7 +3078,7 @@ describe("the root's tools", () => {
     }
   })
 
-  test("are left alone with pi.enable off", async () => {
+  test("are left alone with pi.enable false", async () => {
     const { api } = await run(
       (call, runtime) =>
         runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
@@ -3559,7 +3559,7 @@ describe("the provider", () => {
     expect(piCalls(api)).toEqual([])
   })
 
-  test("with pi.enable off none of its variables are set", async () => {
+  test("with pi.enable false none of its variables are set", async () => {
     const { env } = await run((call, runtime) =>
       runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
     )

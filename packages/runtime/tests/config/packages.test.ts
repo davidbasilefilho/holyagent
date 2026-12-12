@@ -81,7 +81,7 @@ describe("piPackages", () => {
 
   test("with every feature off only the provider extension remains", () => {
     const off = withFeatures({
-      web: "off",
+      web: false,
       processes: false,
       todo: false,
       ask: false,
@@ -95,7 +95,7 @@ describe("piPackages", () => {
 
   test("the web mode picks pi-web-kit only when asked for it, the provider offering web tools", () => {
     expect(piPackages(withFeatures({ web: "provider" }))).not.toContain(pinned("pi-web-kit"))
-    expect(piPackages(withFeatures({ web: "off" }))).not.toContain(pinned("pi-web-kit"))
+    expect(piPackages(withFeatures({ web: false }))).not.toContain(pinned("pi-web-kit"))
     expect(piPackages(withFeatures({ web: "pi-web-kit" }))).toContain(pinned("pi-web-kit"))
   })
 })
@@ -106,7 +106,7 @@ describe("piPackages order and pi.enable", () => {
     expect(packagesOnLinux(config)).toEqual(ALL_NAMES.map((name) => piPackageSource(name)))
   })
 
-  test("pi.enable off loads nothing, whatever the features say", () => {
+  test("pi.enable false loads nothing, whatever the features say", () => {
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(piPackages(off)).toEqual([])
     expect(
