@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "assess-the-github-app-reconcile-workflow",
   "objective": "Assess the GitHub App reconcile workflow for security vulnerabilities before it merges into dev.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-ci-auto-reconcile (cwd), branch ci/auto-reconcile; range 0feffadd..14fecb0 (the rework commit on top of current dev merged in); diff file /home/user/holyagent-work/reports2/reconcile-review.diff. Also read origin/dev...HEAD for the whole branch (it adds the reconcile workflow). Writer report: /home/user/holyagent-work/reports2/s7po.md"
   ],
@@ -32,5 +32,10 @@
   "independentFrom": [
     "assignment-0mxkki1iv-s7po"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T16:57:47.761Z"
+  },
   "createdAt": "2026-12-12T16:57:41.205Z"
 }
