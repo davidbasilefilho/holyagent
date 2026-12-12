@@ -176,6 +176,10 @@ const walk = (ast: Ast, prefix: ReadonlyArray<string>): ReadonlyArray<SettingKey
 // Each description is the text of its key; a `*` stands for one word. The first that matches wins.
 const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
+    "releaseChannel",
+    "The release the cloud setup lines run as root: latest (the default), dev or an exact version such as 0.5.0; latest and dev follow what is published, an exact version never changes",
+  ],
+  [
     "telemetry.enable",
     "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository",
   ],

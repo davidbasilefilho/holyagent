@@ -490,6 +490,42 @@ describe("settings set and unset", () => {
     expect(project.stderr).toContain("read from the user's config alone")
   })
 
+  test("releaseChannel is listed unset, set as latest, dev or an exact version, refused as anything else, and only the user decides it", async () => {
+    expect(settingNamed("releaseChannel")).toMatchObject({
+      type: { kind: "string" },
+      userOnly: true,
+      group: "general",
+    })
+    const listed = await agent(["settings", "ls"])
+    expect(listed.data["settings"]).toContainEqual(
+      expect.objectContaining({ key: "releaseChannel", source: "default" }),
+    )
+    for (const good of ["latest", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
+      const set = await agent(["settings", "set", "releaseChannel", good])
+      expect({ good, code: set.code }).toEqual({ good, code: 0 })
+      expect(await read(userFile())).toEqual({ releaseChannel: good })
+    }
+    // The value goes into a command a cloud environment runs as root: nothing a shell reads as
+    // more than a word, and no range or tag but the two.
+    for (const bad of [
+      "",
+      "next",
+      "^0.5.0",
+      "0.5",
+      "v0.5.0",
+      "0.5.0;rm -rf ~",
+      "$(id)",
+      "0.5.0 x",
+    ]) {
+      const refused = await cli("public", ["settings", "set", "releaseChannel", bad])
+      expect({ bad, code: refused.code }).toEqual({ bad, code: 2 })
+    }
+    expect(await read(userFile())).toEqual({ releaseChannel: "0.5.1-dev.20261212.ab12cd3" })
+    const project = await cli("public", ["settings", "set", "--project", "releaseChannel", "dev"])
+    expect(project.code).toBe(3)
+    expect(project.stderr).toContain("read from the user's config alone")
+  })
+
   test("keep the other keys of the file and leave no temporary file", async () => {
     await write(userFile(), { vcs: { allowWords: ["a"] }, pi: { codemode: { mode: "on" } } })
     await agent(["settings", "set", "pi.codemode.maxWorkers", "7"])
@@ -767,6 +803,7 @@ describe("the agent CLI", () => {
     expect(help.code).toBe(0)
     expect(help.data["rules"]).toContain(SETTINGS_PERMISSION)
     expect(help.data["groups"].map(({ name }: { name: string }) => name)).toEqual([
+      "general",
       "telemetry",
       "claude",
       "pi",

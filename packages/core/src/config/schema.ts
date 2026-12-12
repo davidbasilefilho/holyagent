@@ -11,6 +11,7 @@ import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
 import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
+import { ReleaseChannel } from "./release-channel.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -443,6 +444,7 @@ const CodexSection = defaulted(
  * the `pi`, `claude` and `codex` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
+  releaseChannel: Schema.optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,

@@ -12,7 +12,7 @@ import * as nodeFs from "node:fs"
 import { existsSync, statSync, utimesSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
 import { settingsView } from "@holyagent/core/config/settings.ts"
 import { $ } from "bun"
@@ -327,6 +327,39 @@ describe("the telemetry commands", () => {
     ])
       expect((await cli(["telemetry", "remote", url])).code).toBe(2)
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("`remote` refuses a URL a shell would read, because it can go on a setup line run as root", async () => {
+    for (const url of [
+      "https://example.test/r$(id).git",
+      "https://example.test/r`id`.git",
+      "https://github.com/o/r;id",
+      "https://example.test/p|id",
+      "ssh://git@example.test/p&&id",
+      "git@example.test:o/r'x",
+      'git@example.test:o/r"x',
+    ]) {
+      const result = await cli(["telemetry", "remote", url])
+      expect(result.code, url).toBe(2)
+      expect(result.stderr, url).toContain("a character a shell would read")
+    }
+    expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("`remote --adopt` keeps an origin the repository has, and a failure shows in `telemetry`", async () => {
+    expect((await cli(["telemetry", "remote", "https://example.test/a.git"])).code).toBe(0)
+    const kept = await cli(["telemetry", "remote", "https://example.test/b.git", "--adopt"])
+    expect(kept.code).toBe(0)
+    expect(await git(telemetry(), "remote", "get-url", "origin")).toBe("https://example.test/a.git")
+
+    await rm(join(telemetry(), ".git"), { recursive: true, force: true })
+    const noGit = await cli(["telemetry", "remote", "https://example.test/b.git", "--adopt"], "", {
+      PATH: dirname(process.execPath),
+    })
+    expect(noGit.code, noGit.stdout + noGit.stderr).toBe(0)
+    expect((await cli(["telemetry"])).stdout).toContain(
+      "the remote chosen at setup could not be set",
+    )
   })
 
   test("`remote` accepts https, ssh and scp-style remotes", async () => {

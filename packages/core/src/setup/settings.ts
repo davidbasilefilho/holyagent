@@ -1,6 +1,6 @@
 import { Effect, Equal } from "effect"
 
-import manifest from "../../../../package.json" with { type: "json" }
+import { DEFAULT_RELEASE_CHANNEL } from "../config/release-channel.ts"
 import { type Env } from "./environment.ts"
 import {
   applyDefaults,
@@ -30,32 +30,68 @@ export const MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagen
 /** The plugin id Claude Code uses, `plugin@marketplace`. */
 export const PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`
 
-/**
- * The command a claude.ai environment runs as its setup script: it runs as root before Claude Code
- * starts, and the user settings it writes are read by every session started afterwards. It names
- * the version this build ships, not `latest`, so the environment runs the release the plugin came
- * from and a later release cannot change what runs as root unreviewed. It runs from the home
- * directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the working
- * directory, which a setup script may share with a repository checkout whose files could redirect
- * the package registry.
- */
-export const CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup claude --cloud --non-interactive)`
+/** The command of the cloud setup line, which a notice that names the line always carries. */
+const cloudSetupCommand = (harness: "claude" | "codex"): string =>
+  `setup ${harness} --cloud --non-interactive`
 
 /**
- * The command a Codex Cloud environment runs as its setup script to prepare the native Codex
- * profile and install the HolyAgent plugin. It is pinned to this build's version and runs from the
- * home directory in a subshell for the same reasons as {@link CLOUD_SETUP_COMMAND}. It targets
- * `CODEX_HOME` when the environment sets one, else Codex's default `~/.codex`. That the managed
- * launcher reads that profile is not verified.
+ * The line a cloud environment runs as its setup script for `harness`: it runs as root before the
+ * agent starts, and the settings it writes are read by every session started afterwards. It runs
+ * from the home directory in a subshell, because `bunx` reads `bunfig.toml` and `.npmrc` from the
+ * working directory, which a setup script may share with a repository checkout whose files could
+ * redirect the package registry.
+ *
+ * The Claude Code line ends in `|| true`, which keeps a failed `bunx` (the registry unreachable, a
+ * release that does not start) from stopping the session from starting: the run records its outcome
+ * in the shared HolyAgent home and the SessionStart notice reports a failed or missing run, so a
+ * failure is seen without a pin. Nothing records or reports a Codex Cloud run, so its line has no
+ * `|| true` and a failed `bunx` fails the Install script, where its log shows it.
+ *
+ * `channel` is the release the person chose: `latest`, `dev` or an exact version. Without one the
+ * line runs `latest` (the recommended default) and carries no `--channel`. With one it runs that
+ * release and states the answer as `--channel`, so the run records it whatever bunx does with its
+ * environment. `flags` are the other saved answers, such as the telemetry flags.
  */
-export const CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${manifest.version} setup codex --cloud --non-interactive)`
+export const cloudSetupLine = (
+  harness: "claude" | "codex",
+  channel?: string,
+  flags?: string,
+): string =>
+  `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`
+
+/**
+ * Whether a notice already names the Claude Code cloud setup line (see {@link cloudSetupLine}),
+ * whatever channel it carries: the fix a notice or `holyagent doctor` gives. A notice that reports
+ * only a compaction override or the default window does not, so the SessionStart line about a
+ * missing run still has to.
+ */
+export const namesCloudSetupLine = (notice: string): boolean =>
+  notice.includes(cloudSetupCommand("claude"))
+
+/**
+ * The Claude Code cloud line with no answer saved: it runs `latest` (see {@link cloudSetupLine}).
+ * Where a saved channel is known, build the line from it instead.
+ */
+export const CLOUD_SETUP_COMMAND = cloudSetupLine("claude")
+
+/**
+ * The Codex Cloud line with no answer saved, to the environment's Install script: it applies the
+ * native Codex profile and installs the HolyAgent plugin to `CODEX_HOME` when the environment sets
+ * one, else Codex's default `~/.codex`. That the managed launcher reads that profile is not
+ * verified.
+ */
+export const CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex")
 
 /**
  * What to do about incomplete setup in a claude.ai cloud session, where nothing a running session
- * writes reaches that session: set the environment's setup script. One line, so it joins a notice
- * or a doctor line as it is.
+ * writes reaches that session: set the environment's setup script, with the release the person
+ * chose when one is saved. One line, so it joins a notice or a doctor line as it is.
  */
-export const CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`
+export const cloudFix = (channel?: string): string =>
+  `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`
+
+/** {@link cloudFix} with no channel saved. */
+export const CLOUD_FIX = cloudFix()
 
 /** Prompt cache lifetimes Claude Code accepts for `subagentPromptCacheTtl`. */
 export const CACHE_TTLS = ["1h", "5m"] as const

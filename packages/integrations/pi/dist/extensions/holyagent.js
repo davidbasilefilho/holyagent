@@ -10736,6 +10736,12 @@ var looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN
 var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 var isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
 
+var DEFAULT_RELEASE_CHANNEL = "latest";
+var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
@@ -10898,6 +10904,7 @@ var RoutingSettings = Struct({
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var Config = Struct({
+  releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
@@ -10941,6 +10948,7 @@ var userLocksOff = (user, path) => FINAL_OFF.some((entry) => entry.path.join("."
 var USER_ONLY = [
   ["pi", "features", "autoReview"],
   ["pi", "autoReview"],
+  ["releaseChannel"],
   ["telemetry"],
   ["claude", "telemetry"],
   ["pi", "telemetry"],
@@ -17233,6 +17241,15 @@ var schemas3 = {
     update: optional2(Int)
   })
 };
+import { readFileSync } from "node:fs";
+var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));
+var savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map4((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
+}), orElseSucceed2(() => {
+  return;
+}));
+
 import { posix as posix2, win32 as win323 } from "node:path";
 
 import { homedir as homedir2 } from "node:os";
@@ -17695,63 +17712,6 @@ var applyDefaults = (existing, defaults) => {
   }
   return { merged, entries: [...entries.values()] };
 };
-var package_default = {
-  name: "holyagent",
-  version: "0.5.0",
-  private: true,
-  description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
-  license: "Apache-2.0",
-  bin: {
-    holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-    "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
-  },
-  workspaces: [
-    "packages/*",
-    "packages/integrations/*"
-  ],
-  type: "module",
-  scripts: {
-    "bump:minor": "mise run bump:minor",
-    "bump:patch": "mise run bump:patch",
-    prepare: "bun scripts/prepare-dev.ts",
-    build: "mise run build",
-    check: "mise run check",
-    fmt: "mise run fmt",
-    "fmt:check": "mise run fmt:check",
-    lint: "mise run lint",
-    "lint:fix": "mise run lint:fix",
-    test: "mise run test",
-    verify: "mise run verify"
-  },
-  devDependencies: {
-    "@anthropic-ai/claude-code": "^2.0.0",
-    "@opentui/core": "^0.9.0",
-    "@opentui/solid": "^0.9.0",
-    "@types/bun": "^1.0.0",
-    effect: "^4.0.0",
-    "eslint-plugin-jsdoc": "^65.0.0",
-    oxfmt: "^0.82.0",
-    oxlint: "^1.0.0",
-    "solid-js": "^1.0.0",
-    tsrs: "^7.1.0-beta.tsrs3"
-  },
-  pi: {
-    extensions: [
-      "./packages/integrations/pi/dist/extensions"
-    ],
-    prompts: [
-      "./packages/integrations/pi/dist/prompts"
-    ],
-    subagents: {
-      agents: [
-        "./packages/integrations/pi/dist/agents"
-      ]
-    }
-  },
-  trustedDependencies: [
-    "@anthropic-ai/claude-code"
-  ]
-};
 
 import { isAbsolute as isAbsolute8, join as join24, resolve as resolve9 } from "node:path";
 var GIT_ANSWERS = ["apply", "keep"];
@@ -17888,9 +17848,12 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
-var CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
-var CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup codex --cloud --non-interactive)`;
-var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
+var cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`;
+var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`;
+var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
+var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
+var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
+var CLOUD_FIX = cloudFix();
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
@@ -18342,6 +18305,63 @@ var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} in
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 import { join as join30, resolve as resolve11 } from "node:path";
+var package_default = {
+  name: "holyagent",
+  version: "0.5.0",
+  private: true,
+  description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
+  license: "Apache-2.0",
+  bin: {
+    holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
+    "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
+  },
+  workspaces: [
+    "packages/*",
+    "packages/integrations/*"
+  ],
+  type: "module",
+  scripts: {
+    "bump:minor": "mise run bump:minor",
+    "bump:patch": "mise run bump:patch",
+    prepare: "bun scripts/prepare-dev.ts",
+    build: "mise run build",
+    check: "mise run check",
+    fmt: "mise run fmt",
+    "fmt:check": "mise run fmt:check",
+    lint: "mise run lint",
+    "lint:fix": "mise run lint:fix",
+    test: "mise run test",
+    verify: "mise run verify"
+  },
+  devDependencies: {
+    "@anthropic-ai/claude-code": "^2.0.0",
+    "@opentui/core": "^0.9.0",
+    "@opentui/solid": "^0.9.0",
+    "@types/bun": "^1.0.0",
+    effect: "^4.0.0",
+    "eslint-plugin-jsdoc": "^65.0.0",
+    oxfmt: "^0.82.0",
+    oxlint: "^1.0.0",
+    "solid-js": "^1.0.0",
+    tsrs: "^7.1.0-beta.tsrs3"
+  },
+  pi: {
+    extensions: [
+      "./packages/integrations/pi/dist/extensions"
+    ],
+    prompts: [
+      "./packages/integrations/pi/dist/prompts"
+    ],
+    subagents: {
+      agents: [
+        "./packages/integrations/pi/dist/agents"
+      ]
+    }
+  },
+  trustedDependencies: [
+    "@anthropic-ai/claude-code"
+  ]
+};
 
 var WEB_KIT_PACKAGE = "pi-web-kit";
 var piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
@@ -22274,13 +22294,13 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
       return fail8("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
 });
-var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
-var checks = (env, target) => all2([
+var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
+var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project").pipe(map4((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
+var checks = (env, target) => flatMap2(savedChannel(env), (channel) => all2([
   checkBun,
-  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env))]
-]);
+  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
+  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
+]));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -36342,7 +36362,7 @@ import { chmod as chmod2, lstat as lstat11, readlink, realpath as realpath8, sym
 import { basename as basename9, dirname as dirname15, join as join41, resolve as resolve15 } from "node:path";
 import { Type } from "typebox";
 
-import { readFileSync } from "node:fs";
+import { readFileSync as readFileSync2 } from "node:fs";
 import nodePath from "node:path";
 var DEFAULT_PI_FAMILY = "kimi-k3.1";
 var codexFamily = (model) => /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
@@ -36352,7 +36372,7 @@ var FAMILIES_FOLDER = "families";
 var familyAgents = (family) => `${FAMILIES_FOLDER}/${family}/agents`;
 var familySkills = (family) => `${PI_SKILLS_FOLDER}/${family}`;
 var promptBody = (file) => file.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-var readBody = (packageRoot, folder, agent) => promptBody(readFileSync(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
+var readBody = (packageRoot, folder, agent) => promptBody(readFileSync2(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
 var familyAgentPrompt = (prompt, agent, family, packageRoot) => family === DEFAULT_PI_FAMILY ? prompt : runSync2(try_2(() => {
   const own = readBody(packageRoot, "agents", agent);
   return own !== "" && prompt.includes(own) ? prompt.replace(own, () => readBody(packageRoot, familyAgents(family), agent)) : prompt;
