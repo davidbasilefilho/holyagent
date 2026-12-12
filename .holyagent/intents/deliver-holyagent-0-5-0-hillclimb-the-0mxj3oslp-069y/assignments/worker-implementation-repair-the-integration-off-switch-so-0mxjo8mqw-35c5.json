@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxjo8mqw-35c5",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-integration-off-switch-so",
+  "objective": "Repair the integration off switch so that turning Claude Code, Pi or Codex off removes only what HolyAgent wrote unchanged, cannot be redirected, and is reached the same way from settings and the setup chooser.",
+  "state": "Ready",
+  "scope": [
+    "Work in the git worktree /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch, head 2be3def; node_modules is installed). The switch already exists (commit 6e9b81e); two independent reviews found the defects below. Read both reports first: /home/user/holyagent-work/reports2/rev-off-l6qv.md (code review, blockers B1-B3 and optional I1-I9, with probes under /tmp/claude-0/s/668644498738/scratchpad/probe/ you may reuse) and /home/user/holyagent-work/reports2/sec-off-zsya.md (security review, findings 1-3). Repair, each with a test that fails without the fix: (B1) Codex setup that keeps the user's AGENTS.md unchanged (rootAction leave) must not record that file as owned in the receipt, so off never deletes it; (B2) turning an integration off in the setup chooser writes <x>.enable=false in the user config like settings set does (skip on --dry-run), tested through the real chooser wiring, not a stubbed off callback; (B3) Pi package removal for a project-level recorded file refuses a symlinked .pi or settings path with a ! line and keeps the record (reuse refuseLinks); (sec 1) setup-records.json decodes Pi package entries only as npm:<name>[@spec] or an absolute path and never an entry starting with -; (sec 2 and I2) package removal runs the same verified pi launcher setup uses for install, not a bare pi from PATH; (sec 3 and I7) a user's pi.enable off is final over a project's value, and integrationEnabled reads the resolved project directories, not only <cwd>/.holyagent/config.json; (I1) Claude off undoes the user scope and the current project's local scope when they have records, and reports a project-scope record with a ~ line naming the command that undoes it, because the committed project file is shared with collaborators; (I3) a package counts as unchanged only when its recorded spec string is still listed exactly; (I4) Codex off validates every receipt path before removing any file, reports off-specific wording instead of 'Profile changed during setup', and does not rmdir a directory HolyAgent did not create; (I5) a failure removing one Pi file's packages is reported for that file and the others still run; and off stops before removing Pi packages when the Pi tool-settings undo failed. Leave I6 (older builds reading the new fields) and I8 (effort restore) as they are and say so in the report."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'desabilitar o pi ou qualquer integração devia reverter/remover as configurações gerenciadas pelo holyagent'. Never delete or overwrite a value, file or package HolyAgent did not write or the user changed, because a user's own configuration must survive an off switch.",
+    "Follow AGENTS.md: Effect for effects and tagged errors, Effect Schema at data boundaries with onExcessProperty error, Bun APIs and Bun Shell, JSDoc on every exported item. Keep --dry-run writing nothing. mise run build regenerates dist; the root commits it. Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "B1, B2 and B3 from the code review are fixed and each has a test that fails without its fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Security findings 1, 2 and 3 are fixed: recorded Pi package entries are constrained, removal uses the verified pi launcher, and a user's pi.enable off is final",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "I1, I3, I4, I5 and I7 are fixed as the scope states, and off stops before removing Pi packages when the Pi tool-settings undo failed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing installs keep every integration on, dry runs write nothing, and doctor, check and the notice still work for integrations that are on",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only the off switch, its undo paths, their tests and docs change",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/config",
+    "packages/core/src/setup",
+    "packages/core/tests",
+    "packages/runtime/src/cli/settings.ts",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/src/setup",
+    "packages/runtime/tests",
+    "docs/usage.md",
+    "docs/settings.md",
+    "docs/pi",
+    "docs/setup-surfaces.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c4",
+    "c9"
+  ],
+  "createdAt": "2026-12-12T00:23:18.056Z"
+}
