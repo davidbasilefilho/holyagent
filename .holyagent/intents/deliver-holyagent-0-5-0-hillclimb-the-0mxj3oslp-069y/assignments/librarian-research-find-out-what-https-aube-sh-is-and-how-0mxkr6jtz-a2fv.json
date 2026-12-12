@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxkr6jtz-a2fv",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "slug": "find-out-what-https-aube-sh-is-and-how",
+  "objective": "Find out what https://aube.sh/ is and how it could serve HolyAgent's Bun-based repository and its GitHub Actions CI, from authoritative sources",
+  "state": "Ready",
+  "scope": [
+    "Start at https://aube.sh/ and follow its official docs, repository, changelog and license. Context: HolyAgent (github.com/davidbasilefilho/holyagent) is a Bun monorepo whose commands live in mise.toml (bunx --no-install mise run build|verify; Bun runtime, bun install --frozen-lockfile with bun.lock, bun test --parallel, Oxlint/tsrs, Oxfmt). CI is GitHub Actions: .github/workflows/validation.yml (check runs the full suite on Linux, windows and macos run OS-sensitive tests, installers, branch-model, version) is called by pr.yml on PRs and by dev.yml and stable.yml on pushes before npm publication. A separate analysis found the same tree validated several times (PR, push to dev, release PR, push to main) and flaky tests blocking publication. Write the report to /home/user/holyagent-work/research/aube.md as well as returning it."
+  ],
+  "constraints": [
+    "Read-only research; no installs into the repository and no account sign-ups",
+    "Separate sourced facts (with URL) from inference; say plainly what the sources do not say"
+  ],
+  "criteria": [
+    {
+      "text": "States what aube is (purpose, maintainer, license, maturity, release cadence and pricing if any), each fact cited to its source URL",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "States how aube works with Bun (bun install, bun.lock, bun test, workspaces) and with GitHub Actions (setup, caching, any action or runner it provides, permissions and secrets it needs), citing sources, and names what is unsupported or unknown",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Assesses whether aube addresses the repeated validation of identical trees and the flaky-test problem, or another HolyAgent need, and what it would replace or add next to mise, with risks (supply chain, lock-in, token scope) and a recommendation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Notes how adopting it fits AGENTS.md's rule to add only tools that do something Bun and the configured toolchain do not already do",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T18:33:25.991Z"
+}
