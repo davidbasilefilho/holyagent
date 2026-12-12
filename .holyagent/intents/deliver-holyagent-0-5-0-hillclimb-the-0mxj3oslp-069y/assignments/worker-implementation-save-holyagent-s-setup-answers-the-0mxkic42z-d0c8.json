@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "save-holyagent-s-setup-answers-the",
   "objective": "Save HolyAgent's setup answers (the telemetry choices first) so a new session asks only when they are missing, and make the SessionStart notice load the holyagent:setup skill when the environment lacks the answers or its settings, locally and in claude.ai cloud sessions.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-setup-answers, branch fix/setup-answers from dev after fix/enable-true-false merges; the trace report /home/user/holyagent-work/reports2/qhfy.md holds the current behavior with file and line"
   ],
@@ -68,5 +68,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T15:02:26.039Z"
+  },
   "createdAt": "2026-12-12T14:25:48.971Z"
 }
