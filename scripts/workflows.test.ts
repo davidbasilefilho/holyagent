@@ -372,6 +372,49 @@ describe("release readiness", () => {
   })
 })
 
+describe("the pull request title check", () => {
+  const steps = (
+    parse(".github/workflows/validation.yml")["jobs"] as Record<
+      string,
+      { steps?: Array<{ name?: string; run?: string; env?: Record<string, string> }> }
+    >
+  )["branch-model"]?.steps
+  const step = steps?.find((candidate) => candidate.name === "Require a Conventional Commits title")
+  const check = (title: string) =>
+    Bun.spawnSync(["bash", "-e", "-c", step?.run ?? "exit 2"], {
+      env: { ...process.env, PR_TITLE: title },
+      stdout: "ignore",
+      stderr: "ignore",
+    }).exitCode
+
+  test("runs right after the head guard, for every base, with the title from the environment", () => {
+    expect(steps?.[1]?.name).toBe("Require a Conventional Commits title")
+    expect(step?.env?.["PR_TITLE"]).toBe("${{ github.event.pull_request.title }}")
+    expect(step?.run).not.toContain("${{")
+    expect(step && "if" in step).toBe(false)
+  })
+
+  test("accepts a Conventional Commits title and refuses anything else", () => {
+    for (const title of [
+      "feat(settings): show true and false for every on/off setting and flag",
+      "fix: keep the recorded answers",
+      "chore(release): HolyAgent 0.5.0",
+      "refactor(core)!: drop the old aliases",
+      "ci(workflows/pr): check titles",
+    ])
+      expect(check(title), title).toBe(0)
+    for (const title of [
+      "release: HolyAgent 0.5.0",
+      "Update README",
+      "feat:missing space",
+      "feat(Scope): uppercase scope",
+      "feat:  double space",
+      "",
+    ])
+      expect(check(title), title).toBe(1)
+  })
+})
+
 describe("the OS-sensitive test list", () => {
   const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
   const listed = entries.map(({ file }) => file)
@@ -637,7 +680,10 @@ describe("validation.yml", () => {
   test("branch-model verifies main's protected source without checking out PR code", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
-    const live = steps[1]
+    const liveIndex = steps.findIndex(
+      (step) => step.name === "Require the current protected dev source for main",
+    )
+    const live = steps[liveIndex]
     expect(job?.permissions).toEqual({ contents: "read" })
     expect(live?.name).toBe("Require the current protected dev source for main")
     expect(live?.if).toBe("github.base_ref == 'main'")
@@ -647,7 +693,7 @@ describe("validation.yml", () => {
       HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
     })
     expect(live?.uses).toBeUndefined()
-    for (const step of steps.slice(2)) expect(step.if).toBe("github.base_ref != 'main'")
+    for (const step of steps.slice(liveIndex + 1)) expect(step.if).toBe("github.base_ref != 'main'")
   })
 
   test("version compares the exact PR base and head independently of source discovery", () => {
@@ -667,7 +713,13 @@ describe("validation.yml", () => {
   test.skipIf(process.platform !== "linux")(
     "the main source script rejects same-SHA aliases, forks and unverified live dev",
     () => {
-      const scripts = validation.jobs["branch-model"]?.steps?.slice(0, 2).map(({ run }) => run)
+      const sourceChecks = [
+        "Require a head in this repository",
+        "Require the current protected dev source for main",
+      ]
+      const scripts = validation.jobs["branch-model"]?.steps
+        ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
+        .map(({ run }) => run)
       if (scripts?.length !== 2 || scripts.some((script) => !script))
         throw new Error("missing main source checks")
       const repository = "owner/repo"

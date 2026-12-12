@@ -175,6 +175,8 @@ describe("setup codex --cloud", () => {
     expect(codex.stdout).not.toContain("claude.ai")
     expect(codex.stdout).toContain(CODEX_CLOUD_SETUP_COMMAND)
     expect(codex.stdout).toContain("the run exits 0")
+    expect(codex.stdout).toContain("experimental")
+    expect(codex.stdout).toContain("test and fix pull requests are welcome")
     const claude = await publicCli(["setup", "claude", "--help"])
     expect(claude.code).toBe(0)
     expect(claude.stdout).toContain("claude.ai cloud session")

@@ -122,7 +122,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/h5c2ez8m.js";
+} from "./chunks/ghtyzstd.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -1607,7 +1607,7 @@ class CodexCloudProfileFailure extends TaggedError("CodexCloudProfileFailure") {
 var CODEX_CLOUD_SETUP = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  summary: "Prepare a Codex Cloud environment or configure its selected native profile (experimental, untested in Codex Cloud)",
   output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
     "With no flags or --instructions, show the environment preparation steps without writing files.",
@@ -1653,7 +1653,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/zywxsvys.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/abkcjz4x.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

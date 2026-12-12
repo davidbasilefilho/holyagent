@@ -25,7 +25,7 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 ## Commits
 
-- Follow Conventional Commits, in English.
+- Follow Conventional Commits, in English, in commit messages and pull request titles. A PR merges by squash with its title as the commit message, so `branch-model` checks the title; a release PR is titled `chore(release): HolyAgent <version>`.
 - Write as the author, in first person or neutral voice, about what the change does and why. Keep agents, Claude, sessions and "the user" out of the text, and leave attribution trailers off.
 
 ## Branches and worktrees
