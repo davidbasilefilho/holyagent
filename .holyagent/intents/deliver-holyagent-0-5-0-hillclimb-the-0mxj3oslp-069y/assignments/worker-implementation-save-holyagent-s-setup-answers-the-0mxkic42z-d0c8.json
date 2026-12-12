@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxkic42z-d0c8",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "save-holyagent-s-setup-answers-the",
+  "objective": "Save HolyAgent's setup answers (the telemetry choices first) so a new session asks only when they are missing, and make the SessionStart notice load the holyagent:setup skill when the environment lacks the answers or its settings, locally and in claude.ai cloud sessions.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-setup-answers, branch fix/setup-answers from dev after fix/enable-true-false merges; the trace report /home/user/holyagent-work/reports2/qhfy.md holds the current behavior with file and line"
+  ],
+  "constraints": [
+    "The maintainer's words, verbatim: 'tem que ser gravadas as respostas do usuário para que não repita as perguntas cada sessão, e se não tem as respostas numa sessão nova ela pergunta. caso o ambiente não tenha as respostas ou as configurações do ambiente, tem que carregar a skill'. They supersede the documented rule that the SessionStart notice never mentions telemetry",
+    "Setting and flag values are true/false (on/off stay accepted aliases), as the preceding change made them",
+    "No version-control writes; generated plugin output rebuilt with bunx --no-install mise run build"
+  ],
+  "criteria": [
+    {
+      "text": "When the telemetry choice is not saved (telemetryDecided false) and HOLYAGENT_TELEMETRY is not off, the Claude SessionStart notice carries one line that tells the root to load the holyagent:setup skill before the task; when the choice is saved, no line appears, with tests for both",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a claude.ai cloud session the line says the answers must be saved in the environment's setup script, and the setup skill, after asking, applies the answers in the session and saves them as flags on the environment's setup-script line (through the host's environment tool when the session has one, which shows the person an approval card, else by giving the exact line to paste), so the next fresh container does not ask again",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A remote chosen as a new repository is created once and the saved script line carries its URL, never create, because create fails on the second container when the name is taken",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Verify with a test whether a telemetry remote set by the bunx cloud setup line reaches the folder the plugin hooks record into (CLAUDE_PLUGIN_DATA telemetry folder vs ~/.claude/plugins/data/holyagent/telemetry); if it does not, fix it so the hooks' repository gets the remote, with a test that fails without the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A session that already answered is not asked again, locally or in a cloud session whose script line carries the answers, with tests",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Any other setup question whose answer is lost per cloud session (for example the compaction answer kept in setup-records.json) is either saved the same way or listed in the report with the reason",
+      "blocking": false,
+      "dimension": "scope"
+    },
+    {
+      "text": "Docs that said the notice never mentions telemetry (docs/telemetry.md, docs/usage.md, docs/setup-surfaces.md, docs/install/claude-code.md), the setup skill, its requirement text if it changes, and the generated plugin are updated; targeted tests pass and the full verify passes or its failures are shown to be pre-existing",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    ".claude-plugin"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-setup-answers"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T14:25:48.971Z"
+}
