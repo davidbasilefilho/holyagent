@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxkocy9b-68oj",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-the-merge-ready-and-precedence",
+  "objective": "Review the merge-ready and precedence instruction change for correctness, efficiency and consistency across model families before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-merge-ready (cwd), branch feat/merge-ready-quality; range 370bf4b5..bb4bad3; diff file /home/user/holyagent-work/reports2/merge-ready-review.diff (sources, tests, docs; generated output excluded). Writer report with the final texts: /home/user/holyagent-work/reports2/snqt.md. Load holyagent:instruction-writing and the repository skills requirements and write-skills before judging."
+  ],
+  "constraints": [
+    "Read-only. Maintainer's words, verbatim: 'a definição do merge ready no holyagent (não no repo, no holyagent em si) deve ser não só ci, bot reviews e human reviews passando como também a qualidade do código em si está boa'; 'qualidade engloba: mergeability (...) legibilidade, organização, otimização, segurança, talvez outras coisas'; 'a parte do código bom é essencial'; 'isso, é bom não virar cerimonia, e eu falei da prioridade das instruções, mas não deixa elas virarem cerimonia ineficiente também'; 'não precisa exatamente ser o que falei, tem que ser de uma maneira boa e eficiente'. Nothing in agent context may make agents track usage, tokens or word limits."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names file and line and the concrete misreading or behavior the text would cause in a model (ceremony added, a contradiction between families or with other instruction text, a definition that lets poor code count as merge-ready, a precedence that turns into a mandatory step), with the replacement text; text that works is not reported",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The edited Merging, follow-up and precedence texts keep every requirement they carried before (authorization, recheck before merge, method choice, standing authorization, follow-ups finished without asking), or the finding names what was lost",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkkewd5-snqt"
+  ],
+  "createdAt": "2026-12-12T17:14:25.775Z"
+}
