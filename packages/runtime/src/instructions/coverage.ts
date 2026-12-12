@@ -1549,7 +1549,7 @@ const DELIVERY_COVERAGE = {
   },
   "R-SETUP-SKILL-CODEX": {
     carriedBy: "packages/runtime/src/setup/codex/setup-skill.md",
-    phrase: "setup has no undo command for Codex",
+    phrase: "run `holyagent settings set codex.enable off` when the user asks",
   },
   "R-STANDALONE-PLUGINS": {
     carriedBy: "packages/runtime/src/instructions/skills.ts",
