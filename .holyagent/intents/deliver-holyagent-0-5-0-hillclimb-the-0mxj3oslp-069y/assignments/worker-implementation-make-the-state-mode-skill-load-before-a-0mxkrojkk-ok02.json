@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-state-mode-skill-load-before-a",
   "objective": "Make the state-mode skill load before a project's first Intent, adaptively and with no extra step, and close the same trigger gap in any other skill",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-state-trigger (branch fix/state-mode-trigger from dev). Failure seen in a HolyAgent 0.4.5 session in another repository: the root ran its first intent create without loading holyagent:state-mode, so state began in local mode without the choice the skill makes (ask, or settle by a signal), and the root read the skill only after the maintainer asked, then migrated to branch mode. The maintainer's words: 'tem que resolver no 0.5.0' and 'o problema é a descrição'. The catalog description is in packages/runtime/src/instructions/skill-catalog.ts (it already says 'Use before a clone's first Intent', yet it did not trigger); the root's skill list entry comes from packages/runtime/src/instructions/skills.ts ('a clone has no Intent yet...'); the SessionStart context is built in packages/runtime/src/cli/sessioncontext.ts and hooks; intent create is in packages/runtime/src/cli/intent.ts; state mode resolution is in packages/runtime/src/cli/state.ts and core state code. Load the instruction-writing and write-skills skills for the description text, and the requirements skill if a requirement changes. Rebuild with mise run build."
   ],
@@ -58,5 +58,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T18:47:32.082Z"
+  },
   "createdAt": "2026-12-12T18:47:25.461Z"
 }
