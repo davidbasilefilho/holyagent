@@ -6926,6 +6926,7 @@ var RoleTask = Literals([
 ]);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
+var AgentModel = Literals(["haiku", "sonnet", "opus"]);
 var TIER_MODELS = {
   light: "haiku",
   default: "sonnet",
@@ -6935,6 +6936,7 @@ var AgentKind = Literals(["reader", "writer", "visual"]);
 var NO_LIGHT = new Set(["visual"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
+var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
   host: Literals(["pi", "claude", "codex"]),
   provider: String5,

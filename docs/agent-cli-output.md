@@ -8,11 +8,11 @@ Run `holyagent-cli -h` or `holyagent-cli --help` for the command list. For a com
 
 ```sh
 holyagent-cli intent create --objective 'Fix the release installer' --requirement 'Preserve existing state'
-holyagent-cli assignment dispatch --role-task Explorer.lookup --objective 'Find the failed check' --criterion 'blocking:tests:Identify the failing command'
+holyagent-cli assignment dispatch --role-task Explorer.lookup --role 'build log reader for the failed check' --objective 'Find the failed check' --criterion 'blocking:tests:Identify the failing command'
 holyagent-cli assignment close <id> --outcome success --report-file <path>
 ```
 
-Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` to dispatch an existing Ready Assignment. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
+Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` to dispatch an existing Ready Assignment. `--role '<name>[ for <focus>]'` states, in the root's own words, the role the agent will have; `--role-task` still routes. Without it the role is derived from the role task, so every Assignment has one. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
 
 ## Goal
 
@@ -49,6 +49,9 @@ holyagent-cli state sync
 ```
 
 - Item flags exist for every list: `--add-<list>`, `--remove-<list>` (exact text), `--remove-<list>-at <position>` and `--replace-<list> <position=item>`, each repeatable. The lists are `requirement` and `assumption` (appended by `--assumption`) on `intent update`, and `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves` on `assignment edit`. `--requirement` and `--clear-requirements` keep replacing and clearing the whole requirement list and cannot be combined with item flags.
+- `--role` is editable on a Ready Assignment, like `--objective`.
+- `assignment record <id> --agent <agentId> [--type <agentType>] [--effort <level>]` records the launch as it ran: the base agent (`--type`, for example `heavy-reader`; the route's allowed agents only), its model and the effort passed (`low`, `medium`, `high`, `xhigh` or `max`). Without `--type` the tier and kind stay unknown and the route's model and effort stand; a continuation of a known warm agent keeps that agent's launch. `--type` and `--effort` need `--agent`.
+- `assignment list` filters with `--role <text>` (a substring of the role's name or focus) and `--kind <reader|writer|visual>`. `show`, `list` and `status` print each Assignment's `role` and, once started, its `launch` (`<tier>-<kind> <model> <effort>`, `direct` for work the root did itself); a record without them prints `unknown`.
 - A flag for a field that never changes (`--id`, `--slug`, `--state`, `--role-task`, `--acceptance`, ...) is accepted only to be refused with its reason (exit 2). `assignment edit` on a Running or finished Assignment, or one planned against an older revision, exits 3.
 - `state sync` fetches the state branch, brings the remote's commits in, pushes what the remote lacks and prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`. It never forces: a rejected push, histories that conflict or a missing `origin` exit 3 with the cause, and a network failure exits 4. In `work` and `local` mode it says there is nothing to carry and exits 0.
 

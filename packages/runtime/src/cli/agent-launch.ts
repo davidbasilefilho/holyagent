@@ -1,6 +1,8 @@
+import { launchProfile } from "@holyagent/core/domain/launch.ts"
 import { Effect } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
+import type { AgentHost } from "../domain/host.ts"
 import { record } from "../domain/lifecycle.ts"
 import { findAssignment } from "../domain/project.ts"
 import { agentsFor, routeFor } from "../domain/route.ts"
@@ -21,18 +23,25 @@ const withoutNamespace = (type: string | undefined): string | undefined =>
  * The transition that records the launch of a Running Assignment: binds the agent id, or with none
  * returns the Assignment to Ready because the launch failed. The `record` command and the launch
  * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
- * type that was launched must be the one the Assignment's route names.
+ * type that was launched must be one the Assignment's route allows, and the record keeps what the
+ * launch really ran as: the base agent's tier and kind from that type, the model of the tier (opus
+ * included) and the effort the launch passed, else the agent file's own.
  */
 export const launchTransition = (
   snapshot: Snapshot,
   id: string,
   agentId: string | undefined,
-  launchedAs?: { readonly type: string | undefined },
+  launchedAs?: {
+    readonly type: string | undefined
+    /** The `effort` of the launch call, as the host reports it. */
+    readonly effort?: unknown
+    /** The host the launch ran on. */
+    readonly host?: AgentHost | undefined
+  },
 ) =>
   Effect.gen(function* () {
     const assignment = yield* findAssignment(snapshot.project, id)
     const route = routeFor(assignment.roleTask)
-    const { model, effort } = route
     // A screen Assignment may be launched as the agent file of either form; the one a machine
     // uses is decided at dispatch, and a plain agent never carries the screen tools.
     const agents = agentsFor(route, assignment.screen)
@@ -42,11 +51,17 @@ export const launchTransition = (
         expected: agents.join(" or "),
         launched: launchedAs.type,
       })
+    const profile = launchProfile(
+      route,
+      launchedAs === undefined
+        ? {}
+        : { type: launched, effort: launchedAs.effort, host: launchedAs.host },
+    )
     return yield* record(
       snapshot.project,
       snapshot.specialists,
       id,
-      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
+      agentId === undefined ? { launched: false } : { launched: true, agentId, ...profile },
     )
   })
 
@@ -79,6 +94,13 @@ export interface LaunchedAgent {
   readonly prompt: unknown
   /** The `subagent_type` of the launch call, checked against the Assignment's route. */
   readonly type: unknown
+  /**
+   * The `effort` of the launch call: what the launch passed, which the record keeps. A value that
+   * is not an effort level, or none, records the agent file's own effort.
+   */
+  readonly effort?: unknown
+  /** The host the launch ran on; Claude Code's agent files fix an effort of their own. */
+  readonly host?: AgentHost
   /**
    * The agent id to record, already checked with {@link safeAgentId}; nothing when the result named
    * none.
@@ -123,6 +145,8 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       Effect.flatMap((snapshot) =>
         launchTransition(snapshot, id, agentId, {
           type: typeof type === "string" ? type : undefined,
+          effort: launch.effort,
+          host: launch.host,
         }),
       ),
     )
@@ -138,6 +162,8 @@ export const recordedLaunch = (launch: LaunchedAgent): Effect.Effect<string | un
       agentId,
       model: specialist.model,
       effort: specialist.effort,
+      ...(specialist.tier === undefined ? {} : { tier: specialist.tier }),
+      ...(specialist.kind === undefined ? {} : { kind: specialist.kind }),
     })
     return `holyagent: recorded agent ${agentId} for ${id}.`
   })

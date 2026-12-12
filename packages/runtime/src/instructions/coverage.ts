@@ -2275,6 +2275,11 @@ const KIMI_BASED = {
   },
 } as const satisfies Record<string, Coverage>
 
+/** The role statement every family's dispatch text asks the root for; one phrase serves all six. */
+const ROLE_COVERAGE = {
+  "R-ASSIGNMENT-ROLE": { section: "root/dispatch.md", phrase: "the role the agent will have" },
+} as const satisfies Record<string, Coverage>
+
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
  * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
@@ -2299,6 +2304,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["claude-5.5"],
     ...methodsAndTiers("claude-5.5"),
     ...reminder("claude-5.5"),
+    ...ROLE_COVERAGE,
     ...REVISED["claude-5.5"],
   },
   "gpt-6": {
@@ -2315,6 +2321,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["gpt-6"],
     ...methodsAndTiers("gpt-6"),
     ...reminder("gpt-6"),
+    ...ROLE_COVERAGE,
     ...REVISED["gpt-6"],
   },
   "gpt-6.2": {
@@ -2331,6 +2338,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["gpt-6.2"],
     ...methodsAndTiers("gpt-6.2"),
     ...reminder("gpt-6.2"),
+    ...ROLE_COVERAGE,
     ...REVISED["gpt-6.2"],
   },
   "kimi-k3.1": {
@@ -2352,6 +2360,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...methodsAndTiers("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
+    ...ROLE_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
   "minimax-m4": {
@@ -2360,6 +2369,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("minimax-m4"),
     ...reminder("minimax-m4"),
+    ...ROLE_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
   "glm-5.4": {
@@ -2368,6 +2378,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("glm-5.4"),
     ...reminder("glm-5.4"),
+    ...ROLE_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
 }

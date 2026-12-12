@@ -18,6 +18,7 @@ import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts
 import { InvalidDraft } from "../domain/errors.ts"
 import { launchedAgent, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
+import { agentTypeName, launchProfile } from "../domain/launch.ts"
 import {
   closeAssignment,
   dispatch as dispatchDomain,
@@ -26,7 +27,8 @@ import {
 } from "../domain/lifecycle.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
-import { agentFor, routeFor } from "../domain/route.ts"
+import { roleMatches } from "../domain/role.ts"
+import { AgentKind, agentFor, agentsFor, LaunchEffort, routeFor } from "../domain/route.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -70,7 +72,14 @@ export const schemas = {
   dispatch: Schema.Union([Reference, Draft]),
   start: Reference,
   record: Schema.Union([
-    Schema.Struct({ id: AssignmentId, agent: Schema.String }),
+    Schema.Struct({
+      id: AssignmentId,
+      agent: Schema.String,
+      /** The agent type that was launched, as `default-writer`: what the launch ran as. */
+      type: Schema.optionalKey(Schema.String),
+      /** The effort the launch passed; absent, the agent file's own. */
+      effort: Schema.optionalKey(LaunchEffort),
+    }),
     Schema.Struct({ id: AssignmentId, failed: Schema.Literal(true) }),
   ]),
   close: Schema.Struct({
@@ -90,6 +99,10 @@ export const schemas = {
   list: Schema.Struct({
     state: Schema.optionalKey(AssignmentState),
     all: Schema.optionalKey(Schema.Boolean),
+    /** Only Assignments whose role name or focus holds these words, ignoring case. */
+    role: Schema.optionalKey(Schema.String),
+    /** Only Assignments whose role is of this kind of work. */
+    kind: Schema.optionalKey(AgentKind),
   }),
   reports: Schema.Struct({ source: Schema.String }),
 } as const
@@ -397,6 +410,13 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
           const route = routeFor(found.roleTask)
           if ("agent" in request) {
             const agent = request.agent
+            if (
+              request.type !== undefined &&
+              !agentsFor(route, found.screen).includes(agentTypeName(request.type))
+            )
+              return yield* new InvalidDraft({
+                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`,
+              })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
             const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
             if (
@@ -431,7 +451,15 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             snapshot.specialists,
             request.id,
             "agent" in request
-              ? { launched: true, agentId: request.agent, model: route.model, effort: route.effort }
+              ? {
+                  launched: true,
+                  agentId: request.agent,
+                  ...launchProfile(
+                    route,
+                    { type: request.type, effort: request.effort, host: context.host },
+                    snapshot.specialists.find((entry) => entry.agentId === request.agent),
+                  ),
+                }
               : { launched: false },
           )
         }),
@@ -552,7 +580,8 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
           .filter(
             (row) =>
               (id === undefined || row.intentId === id) &&
-              (request.state === undefined || row.state === request.state),
+              (request.state === undefined || row.state === request.state) &&
+              roleMatches(row.role, { kind: request.kind, words: request.role }),
           )
           .toSorted((a, b) => a.id.localeCompare(b.id))
       }),

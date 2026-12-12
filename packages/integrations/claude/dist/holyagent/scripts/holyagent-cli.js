@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/f84eywqy.js";
+} from "./chunks/whx6469r.js";
 import {
   StateIo,
   io,
@@ -12,7 +12,7 @@ import {
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/hecg6w13.js";
+} from "./chunks/w4r7p9k9.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -23,11 +23,13 @@ import {
   Literals,
   isPattern,
   fromJsonString,
-  RoleTask
-} from "./chunks/bz3gdwsy.js";
+  RoleTask,
+  AgentKind,
+  LaunchEffort
+} from "./chunks/3073gen3.js";
 import {
   stateDirectory
-} from "./chunks/jm82fz12.js";
+} from "./chunks/3fp3c25e.js";
 import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
@@ -43,6 +45,8 @@ import {
   resumeIntent,
   Criterion,
   AssignmentState,
+  roleOfAssignment,
+  launchOfAssignment,
   runnerOf,
   IMMUTABLE_ASSIGNMENT_FIELDS,
   DEFAULT_CONFIG,
@@ -117,16 +121,16 @@ import {
   Presented,
   Streamed,
   setRecording
-} from "./chunks/f15angpq.js";
-import"./chunks/5annz3tv.js";
+} from "./chunks/j5dsp5vb.js";
+import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/easf8w13.js";
+} from "./chunks/8fd8hdyg.js";
 import {
   Usage
-} from "./chunks/0vr57py5.js";
+} from "./chunks/nbbfn6f0.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -135,16 +139,16 @@ import {
 import {
   remoteProblem
 } from "./chunks/09sb4wjq.js";
-import"./chunks/hhcegtcv.js";
-import"./chunks/r6dpzp8z.js";
+import"./chunks/x1daf0tb.js";
+import"./chunks/gxn9v0c7.js";
 import {
   commandName,
   recordRun
-} from "./chunks/yjaqn5s6.js";
+} from "./chunks/hp4jf4px.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/r0zprcnc.js";
+} from "./chunks/9tdfx4t4.js";
 import"./chunks/6wm1b8am.js";
 import {
   spawn
@@ -213,9 +217,10 @@ var oneLine = (text) => text.replace(/\s+/g, " ").trim();
 var byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var assignmentRow = (row) => ({
   id: row.id,
-  role: row.roleTask,
+  role: roleOfAssignment(row),
   rev: row.intentRevision,
   agent: runnerOf(row),
+  launch: launchOfAssignment(row) ?? null,
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present({
@@ -259,8 +264,8 @@ var statusFrom = (snapshot) => {
     ...present({
       inUse,
       goal: active?.goal === undefined ? undefined : goalView(active.goal),
-      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
+      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
     })
   };
 };
@@ -269,8 +274,9 @@ var reconcileRows = (rows, words) => {
   return {
     running: running.map((row) => ({
       id: row.id,
-      role: row.roleTask,
+      role: roleOfAssignment(row),
       agent: runnerOf(row),
+      launch: launchOfAssignment(row) ?? null,
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present({
@@ -293,11 +299,29 @@ var intentView = (intent, links) => present2({
   branches: links === undefined ? undefined : branchesOf(links, intent.id),
   pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present2({ number, url, branch, base }))
 });
+var roleView = (assignment) => assignment.role === undefined ? roleOfAssignment(assignment) : present2({
+  says: roleOfAssignment(assignment),
+  name: assignment.role.name,
+  kind: assignment.role.kind,
+  focus: assignment.role.focus
+});
+var launchView = (assignment) => {
+  const { specialist } = assignment;
+  if (specialist === undefined)
+    return;
+  return specialist.tier === undefined || specialist.kind === undefined ? launchOfAssignment(assignment) : {
+    tier: specialist.tier,
+    kind: specialist.kind,
+    model: specialist.model,
+    effort: specialist.effort
+  };
+};
 var assignmentView = (assignment) => present2({
   id: assignment.id,
   intent: assignment.intentId,
   revision: assignment.intentRevision,
-  role: assignment.roleTask,
+  role: roleView(assignment),
+  task: assignment.roleTask,
   state: assignment.state,
   objective: assignment.objective,
   scope: assignment.scope,
@@ -312,6 +336,7 @@ var assignmentView = (assignment) => present2({
   serves: assignment.serves,
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
+  launch: launchView(assignment),
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -327,11 +352,13 @@ var assignmentView = (assignment) => present2({
 });
 var assignmentRow2 = (assignment) => ({
   id: assignment.id,
-  role: assignment.roleTask,
+  role: roleOfAssignment(assignment),
+  task: assignment.roleTask,
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
   agent: runnerOf(assignment),
+  launch: launchOfAssignment(assignment) ?? null,
   objective: oneLine2(assignment.objective)
 });
 var intentRow = (intent, inUse) => ({
@@ -463,8 +490,9 @@ var VCS_COMMANDS = [
     }).pipe(provide(call.vcs))
   }
 ];
-var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
+var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
+  "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -491,7 +519,7 @@ var usages = {
     ]
   },
   "assignment edit": {
-    usage: "assignment edit <id> [--objective <text>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+    usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -691,6 +719,7 @@ var intentInput = (command, argv, usage) => gen(function* () {
 });
 var draftFlags = {
   "role-task": one,
+  role: one,
   objective: one,
   scope: many,
   constraint: many,
@@ -721,6 +750,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   }
   const roleTask = value(args, "role-task");
   const objective = value(args, "objective");
+  const role = value(args, "role");
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
     return yield* invalid(usage, "Missing --role-task");
@@ -741,6 +771,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, "--serves expects criterion ids such as c1,c3");
   const draft = {
     roleTask,
+    ...role === undefined ? {} : { role },
     objective,
     criteria,
     scope: list("scope"),
@@ -785,6 +816,7 @@ var decodeCriterionFlag = (raw) => {
 var assignmentEditInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
     objective: one,
+    role: one,
     "follow-up-of": one,
     "clear-follow-up-of": toggle,
     screen: toggle,
@@ -803,6 +835,7 @@ var assignmentEditInput = (argv, usage) => gen(function* () {
   if (args.switches.has("screen") && args.switches.has("no-screen"))
     return yield* invalid(usage, "Use either --screen or --no-screen");
   const objective = value(args, "objective");
+  const role = value(args, "role");
   const lists = {};
   for (const { flag, field, options } of EDIT_LISTS) {
     const edit = yield* itemEdit(args, usage, flag, options);
@@ -811,6 +844,7 @@ var assignmentEditInput = (argv, usage) => gen(function* () {
   }
   const fields = {
     ...objective === undefined ? {} : { objective },
+    ...role === undefined ? {} : { role },
     ...lists,
     ...followUp === undefined ? {} : { followUpOf: followUp },
     ...args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {},
@@ -818,7 +852,7 @@ var assignmentEditInput = (argv, usage) => gen(function* () {
     ...args.switches.has("no-screen") ? { screen: false } : {}
   };
   if (Object.keys(fields).length === 0)
-    return yield* invalid(usage, "Supply at least one field to change: --objective, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
+    return yield* invalid(usage, "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
   yield* decode(schemas.edit, { ...fields, id }, usage);
   return { argv: [id], input: fields };
 });
@@ -1227,7 +1261,20 @@ var coreCommand = (name) => (call) => gen(function* () {
           message: "Give exactly one of --agent and --failed",
           hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)"
         });
-      const found = yield* record(context, agent === undefined ? { id, failed: true } : { id, agent });
+      const type = stringFlag(call.args, "type");
+      const rawEffort = stringFlag(call.args, "effort");
+      if (agent === undefined && (type !== undefined || rawEffort !== undefined))
+        return yield* new Usage({
+          message: "--type and --effort go with --agent",
+          hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
+        });
+      const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
+      const found = yield* record(context, agent === undefined ? { id, failed: true } : {
+        id,
+        agent,
+        ...type === undefined ? {} : { type },
+        ...effort === undefined ? {} : { effort }
+      });
       return present2({ id, state: found.state, agent: found.specialist?.agentId });
     }
     case "assignment close": {
@@ -1273,9 +1320,14 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "assignment list": {
       const raw = stringFlag(call.args, "state");
       const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, "assignment list [--state <state>] [--all] [--full]");
+      const rawKind = stringFlag(call.args, "kind");
+      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual");
+      const role = stringFlag(call.args, "role");
       const found = yield* list(context, {
         all: booleanFlag(call.args, "all"),
-        ...state === undefined ? {} : { state }
+        ...state === undefined ? {} : { state },
+        ...kind === undefined ? {} : { kind },
+        ...role === undefined ? {} : { role }
       });
       return { assignments: found.map(full ? assignmentView : assignmentRow2) };
     }
@@ -1365,9 +1417,10 @@ var coreCommand = (name) => (call) => gen(function* () {
   }
 });
 
-var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
+var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
+  "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -1375,7 +1428,7 @@ var DRAFT_NOTES2 = [
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];
 var LIST_FIELDS = "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves";
-var EDIT_SHAPE = `{objective?, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`;
+var EDIT_SHAPE = `{objective?, role?: text, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`;
 var EDIT_NOTES = [
   "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
   "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
@@ -1394,6 +1447,7 @@ var recordHelp = (words) => ({
   summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own). A continued agent keeps the launch it was recorded with",
     words.recordNote,
     ...words.agentIdNote === undefined ? [] : [words.agentIdNote]
   ]
@@ -1413,9 +1467,9 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
 ];
-var RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)";
+var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
-var LIST_USAGE = "assignment list [--state <state>] [--all] [--full]";
+var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -1476,7 +1530,7 @@ var ASSIGNMENT_COMMANDS = [
     usage: RECORD_USAGE,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
-    flags: { agent: "string", failed: "boolean" },
+    flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment record")
@@ -1524,7 +1578,7 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
-    summary: "Show one Assignment as a line; --full shows everything",
+    summary: "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
     flags: { full: "boolean" },
     positionals: 1,
     core: true,
@@ -1533,8 +1587,8 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "list"],
     usage: LIST_USAGE,
-    summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --full shows everything",
-    flags: { state: "string", all: "boolean", full: "boolean" },
+    summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
+    flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment list")
@@ -1580,7 +1634,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/bsk58gxa.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/fefpmpds.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1603,7 +1657,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/921kz2gq.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/95qjayp2.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1988,7 +2042,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { join } from "path";
-var core = () => promise(() => import("./chunks/3xan3tz1.js"));
+var core = () => promise(() => import("./chunks/e6e0d7ga.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -2617,11 +2671,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/nn50gs7c.js"));
+var repository = () => promise(() => import("./chunks/0hgyhtmf.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/prab736b.js")),
-  promise(() => import("./chunks/gpryf5w3.js"))
+  promise(() => import("./chunks/pyrvj9t9.js")),
+  promise(() => import("./chunks/qekvyh1e.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2677,8 +2731,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/q0stwxpw.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/znsy2v13.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6rjcxyff.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/3zvzfrn4.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2782,10 +2836,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname2, join as join2 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/1c7wrjn5.js")),
+  promise(() => import("./chunks/epqj2mkd.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/vmmmv49j.js"));
+var meterModule = () => promise(() => import("./chunks/xj3f4r9e.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -6,11 +6,11 @@ import {
   Struct,
   isPattern,
   fromJsonString
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 import {
   firstNonEmpty2,
   userConfigFile
-} from "./jm82fz12.js";
+} from "./3fp3c25e.js";
 import {
   EVENTS_FOLDER,
   harnessOf,

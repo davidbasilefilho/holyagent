@@ -3499,15 +3499,20 @@ var RoleTask = Literals([
 ]);
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
+var AgentModel = Literals(["haiku", "sonnet", "opus"]);
 var TIER_MODELS = {
   light: "haiku",
   default: "sonnet",
   heavy: "opus"
 };
+var tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default";
 var AgentKind = Literals(["reader", "writer", "visual"]);
 var NO_LIGHT = new Set(["visual"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
+var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
 var Effort = Literals(["medium", "high", "xhigh"]);
+var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
+var BASE_AGENT_EFFORT = "high";
 var IntendedLaunch = Struct({
   host: Literals(["pi", "claude", "codex"]),
   provider: String2,
@@ -3565,10 +3570,14 @@ var routeFor = (roleTask) => {
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var agentFor = (route, screen, form = "normal") => screen === true ? `${route.agent}${form === "headless" ? HEADLESS_SCREEN_AGENT_SUFFIX : SCREEN_AGENT_SUFFIX}` : route.agent;
+var agentsFor = (route, screen) => screen === true ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")] : [
+  route.agent,
+  ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name)
+];
 var isHeadlessScreenAgent = (agent) => agent?.endsWith(HEADLESS_SCREEN_AGENT_SUFFIX) === true;
 var ROUTES = RoleTask.literals.map(routeFor);
 var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
-export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, RoleTask, Model, AgentKind, Effort, IntendedLaunch, routeFor, agentFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };
+export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, RoleTask, Tier, AgentModel, TIER_MODELS, tierOfModel, AgentKind, baseAgentNamed, LaunchEffort, BASE_AGENT_EFFORT, IntendedLaunch, routeFor, agentFor, agentsFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };
