@@ -199,7 +199,8 @@ var IDENTITY = [
   "http.followRedirects=false"
 ];
 var git = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args]);
-var gitConfigWrite = (folder, env, args, attempt = 1) => git(folder, env, args).pipe(flatMap((result) => result.code !== 0 && attempt < 20 && /could not lock config file|\.lock': File exists/.test(result.stderr) ? sleep("25 millis").pipe(andThen(gitConfigWrite(folder, env, args, attempt + 1))) : succeed3(result)));
+var CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;
+var gitConfigWrite = (folder, env, args, attempt = 1) => git(folder, env, args).pipe(flatMap((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep("25 millis").pipe(andThen(gitConfigWrite(folder, env, args, attempt + 1))) : succeed3(result)));
 var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed2({ step, detail: result.stderr || `exit ${result.code}` }))));
 var ensureFolder = (folder) => try_({
   try: () => void mkdirSync(folder, { recursive: true }),

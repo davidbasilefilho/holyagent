@@ -49,6 +49,45 @@ test("adopting and clearing the remote wait for a config another git process hol
   expect(await origin()).toBe("")
 })
 
+// Two `git init` runs at once: the one that loses copies a template file the other has just copied
+// and fails with "File exists" (seen on CI). A git on PATH that loses that race once stands in for
+// the timing; the real git then makes the repository.
+test.skipIf(process.platform === "win32")(
+  "an init that loses the race with another run's init is tried again",
+  async () => {
+    const fresh = await mkdtemp(join(tmpdir(), "holyagent-init-race-"))
+    const bin = await mkdtemp(join(tmpdir(), "holyagent-init-race-bin-"))
+    try {
+      const real = Bun.which("git") ?? "git"
+      const lost = join(bin, "lost")
+      await writeFile(
+        join(bin, "git"),
+        [
+          "#!/bin/sh",
+          `for arg in "$@"; do`,
+          `  if [ "$arg" = init ] && [ ! -e '${lost}' ]; then`,
+          `    : > '${lost}'`,
+          `    echo "fatal: cannot copy '/usr/share/git-core/templates/info/exclude' to '$PWD/.git/info/exclude': File exists" >&2`,
+          "    exit 128",
+          "  fi",
+          "done",
+          `exec '${real}' "$@"`,
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      )
+      const racing = { ...env, PATH: `${bin}:${process.env["PATH"] ?? ""}` }
+      await Effect.runPromise(setRemote(fresh, racing, "https://example.invalid/a.git"))
+      expect(await Bun.file(lost).exists()).toBe(true)
+      const url = await $`git -C ${fresh} remote get-url origin`.nothrow().quiet()
+      expect(url.stdout.toString().trim()).toBe("https://example.invalid/a.git")
+    } finally {
+      await rm(fresh, { recursive: true, force: true })
+      await rm(bin, { recursive: true, force: true })
+    }
+  },
+)
+
 test("a repository another run is still creating is made complete before the remote is set", async () => {
   // A background adopt's `git init` has made `.git` and its folders but not yet HEAD or config.
   const half = await mkdtemp(join(tmpdir(), "holyagent-half-init-"))

@@ -266,10 +266,20 @@ const git = (
 ) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args])
 
 /**
+ * What git prints when another git process is writing the same repository at that moment: a held
+ * `config.lock` or other lock file, or, for two `git init` runs at once, a template file the other
+ * run copied between this run's check and its copy. Each is gone once the other process finishes.
+ */
+const CONCURRENT_WRITE =
+  /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/
+
+/**
  * {@link git} for a command that writes the repository's config (`init` and `remote add`, `set-url`
- * or `remove`): a recording run adopting the saved remote in the background may hold `config.lock`
- * at that moment, and git then refuses at once instead of waiting, so the command is tried again a
- * few times before its result counts.
+ * or `remove`): a recording run adopting the saved remote in the background may be running the same
+ * command at that moment, and git then refuses at once instead of waiting (see
+ * {@link CONCURRENT_WRITE}), so the command is tried again a few times before its result counts.
+ * Running `init` again is safe: on a repository the other run made, it only fills in what is
+ * missing.
  */
 const gitConfigWrite = (
   folder: string,
@@ -279,9 +289,7 @@ const gitConfigWrite = (
 ): ReturnType<typeof git> =>
   git(folder, env, args).pipe(
     Effect.flatMap((result) =>
-      result.code !== 0 &&
-      attempt < 20 &&
-      /could not lock config file|\.lock': File exists/.test(result.stderr)
+      result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr)
         ? Effect.sleep("25 millis").pipe(
             Effect.andThen(gitConfigWrite(folder, env, args, attempt + 1)),
           )

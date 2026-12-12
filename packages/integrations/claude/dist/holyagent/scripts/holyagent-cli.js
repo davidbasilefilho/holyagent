@@ -122,7 +122,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/mnk9fj1x.js";
+} from "./chunks/nckqkzpx.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -1654,7 +1654,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/0rtjmsf4.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/esz8k4zz.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2252,10 +2252,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/r44rkktd.js"));
+var repository = () => promise(() => import("./chunks/sdeqq7az.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/vad28h8y.js")),
+  promise(() => import("./chunks/n0g8d1m2.js")),
   promise(() => import("./chunks/gzfrwezc.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
