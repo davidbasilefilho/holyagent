@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxjx8boj-xr4a",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-round-3-of-the-integration-off",
+  "objective": "Review round 3 of the integration off switch repairs: confirm N1 and N2 are closed and the small fixes add no over-removal or regression.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch, head 5643018). Examine only the diff since the last reviewed revision, a3003f03..5643018 (file /home/user/holyagent-work/reports2/off-repair3.diff, dist excluded), plus the open findings ledger in /home/user/holyagent-work/reports2/rereview-off-5egt.md: N1 (Codex off deletes AGENTS.md through a legacy receipt) and N2 (Pi local-path registration never removed) blocking; O2, O3, O4 addressed; O1 decided (pi.enable stays user-final); O5-O8 left. Reuse the probes p7 and p10 under /tmp/claude-0/s/668644498738/scratchpad/probe/ for N1 and N2. Check the new matching in removeFrom cannot remove an entry pointing elsewhere (a relative entry that resolves to another folder, a symlink, a path outside the settings folder), the marker check in undoCodex, and the new ~ lines' commands."
+  ],
+  "constraints": [
+    "Read-only review. Maintainer's words (verbatim): 'desabilitar o pi ou qualquer integração devia reverter/remover as configurações gerenciadas pelo holyagent'."
+  ],
+  "criteria": [
+    {
+      "text": "N1 and N2 are marked fixed or not fixed with evidence from the code or a probe",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "New defects introduced by the repair are reported with file, line, scenario and severity, or none are found with the checks named",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxjwdkla-59ar"
+  ],
+  "serves": [
+    "c3",
+    "c4"
+  ],
+  "createdAt": "2026-12-12T04:35:00.259Z"
+}
