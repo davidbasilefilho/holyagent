@@ -1681,6 +1681,10 @@ const ORCHESTRATION_COVERAGE = {
     section: "skills/state-mode/SKILL.md",
     phrase: "when its records changed",
   },
+  "R-STATE-CLI": {
+    section: "skills/state-mode/SKILL.md",
+    phrase: "Never read or edit the record files under `.holyagent/`",
+  },
   "R-EFFORT-TEXT": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "never ask a model to think carefully",
