@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-artifact-review-findings-on",
   "objective": "Repair the artifact-review findings on the merge-ready and precedence instruction text.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-merge-ready, branch feat/merge-ready-quality at bb4bad3 (your earlier change, committed). Review report: /home/user/holyagent-work/reports2/68oj.md (F1-F7). Load the repository skills requirements and holyagent:instruction-writing."
   ],
@@ -48,5 +48,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxkkewd5-snqt",
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T17:54:51.806Z"
+  },
   "createdAt": "2026-12-12T17:20:21.195Z"
 }
