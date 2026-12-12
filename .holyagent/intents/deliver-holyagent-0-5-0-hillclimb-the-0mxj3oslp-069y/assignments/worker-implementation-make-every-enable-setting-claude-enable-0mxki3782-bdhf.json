@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxki3782-bdhf",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-every-enable-setting-claude-enable",
+  "objective": "Make every *.enable setting (claude.enable, codex.enable, pi.enable, telemetry.enable and any other) read and show as true/false instead of on/off in CLI help, setting descriptions, messages, skills, docs and tests for 0.5.0, keeping on/off/yes/no accepted as silent aliases for compatibility with 0.4.5.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-enable-bool, branch fix/enable-true-false from dev"
+  ],
+  "constraints": [
+    "on/off/yes/no stay accepted by the settings parser, because 0.4.5 shipped settings set accepting them for every boolean; only what is shown or documented changes",
+    "Setup command-line flags such as --telemetry on|off, --worktrees on|off and --<capability> on|off stay as they are: they are flags, not setting values, and the request covers the *.enable setting values only",
+    "Prose that says an integration is on or off may stay; every place that names a *.enable value (a command, a key = value, a JSON or config example, a message that prints the value to set) uses true or false",
+    "Generated plugin output is rebuilt with bunx --no-install mise run build, never hand-edited; no version-control writes"
+  ],
+  "criteria": [
+    {
+      "text": "holyagent settings set <x>.enable true and false work, and the help, the setting descriptions and the invalid-value message name true and false as the values",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every CLI message, doctor or setup line, SessionStart notice, Pi extension text, skill and doc that names a *.enable value names true or false, not on or off",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "on, off, yes and no are still accepted by settings set for every boolean setting, with a test",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests that asserted on/off for *.enable values assert true/false, and a test fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and the targeted tests of the changed packages pass, and the full verify passes or its failures are shown to be pre-existing",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    ".claude-plugin"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-enable-bool"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T14:18:53.138Z"
+}
