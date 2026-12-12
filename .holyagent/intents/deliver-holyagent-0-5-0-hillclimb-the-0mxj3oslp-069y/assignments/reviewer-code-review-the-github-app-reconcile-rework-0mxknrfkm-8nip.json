@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxknrfkm-8nip",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-github-app-reconcile-rework",
+  "objective": "Review the GitHub App reconcile rework for correctness and regressions before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-ci-auto-reconcile (cwd), branch ci/auto-reconcile; range 0feffadd..14fecb0 (the rework commit on top of current dev merged in); diff file /home/user/holyagent-work/reports2/reconcile-review.diff. Also read origin/dev...HEAD for the whole branch (it adds the reconcile workflow). Writer report: /home/user/holyagent-work/reports2/s7po.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes, no GitHub setting changes. Maintainer's words, verbatim: 'o resultado final de um pr tem que ser um squash na prática, o resultado deve ser igual a um squash, com um auto reconcile sem precisar de permissão a mais'; 'permissão manual eu digo'; 'se o resultado final for um squash, não tem problema merge commit no processo ou reconcile'."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names file and line, the failing state (dev moved, main not in dev, several merged release PRs, a ruleset refusal, an open PR branch that conflicts) and the wrong result, with a reproduction or source trace; correct behavior is not reported",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The dev-into-open-PR-branches path, validation.yml and the publish workflows behave as before, or each change is named with its evidence",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkki1iv-s7po"
+  ],
+  "createdAt": "2026-12-12T16:57:41.782Z"
+}
