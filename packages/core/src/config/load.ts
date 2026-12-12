@@ -45,12 +45,14 @@ const merge = (base: unknown, override: unknown): unknown =>
 /**
  * Settings that the user-level file can switch off for good: where the user file holds the "off"
  * value, the project file cannot turn the setting back on (it can still turn it off). They are the
- * settings that grant access, to the computer, to devices and to the web.
+ * settings that grant access, to the computer, to devices and to the web, and the Pi integration's
+ * own switch, which a repository must not turn back on for a user who turned Pi off.
  */
 const FINAL_OFF: ReadonlyArray<{ readonly path: ReadonlyArray<string>; readonly off: unknown }> = [
   { path: ["pi", "features", "computerUse"], off: false },
   { path: ["pi", "features", "web"], off: "off" },
   { path: ["pi", "t3", "deviceAccess"], off: false },
+  { path: ["pi", "enable"], off: false },
 ]
 
 /** The value at a key path of a decoded config, or undefined when a key on the way is missing. */
@@ -67,7 +69,7 @@ const setAt = (value: unknown, path: ReadonlyArray<string>, leaf: unknown): unkn
 /**
  * Whether a decoded user-level config switches the setting at `path` off for good: it holds the
  * "off" value of a setting the project cannot turn back on (`pi.features.computerUse`,
- * `pi.features.web`, `pi.t3.deviceAccess`).
+ * `pi.features.web`, `pi.t3.deviceAccess`, `pi.enable`).
  */
 export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolean =>
   FINAL_OFF.some(
@@ -76,8 +78,9 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 
 /**
  * Settings that only the user-level file decides, since they are security controls that a cloned
- * repository must not weaken: auto-review's switch and its policy text. A project file that holds
- * them is read and then ignored for these keys.
+ * repository must not weaken (auto-review's switch and its policy text), the person's own choices
+ * (telemetry), and the switches of Claude Code and Codex. A project file that holds them is read
+ * and then ignored for these keys.
  */
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["pi", "features", "autoReview"],
@@ -88,6 +91,12 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
+  // Claude Code's and Codex's switches decide what `holyagent settings set` takes back from the
+  // user's own settings and profile, so a repository must not flip them. Pi's `pi.enable` is read
+  // per project, which may turn Pi off for itself but not back on once the user turned it off
+  // (see `FINAL_OFF`).
+  ["claude", "enable"],
+  ["codex", "enable"],
 ]
 
 /**
@@ -233,10 +242,10 @@ export const mergeConfigLayers = ({ userPath, user, projectPath, project }: Conf
  * `.holyagent/config.json`, each decoded with excess properties refused, merged key by key with the
  * project winning (lists replace wholesale), and the defaults filling what neither file sets. A
  * setting that the user file switches off for good (`pi.features.computerUse`, `pi.features.web`,
- * `pi.t3.deviceAccess`) stays off whatever the project says, and auto-review's switch and policy
- * (`pi.features.autoReview`, `pi.autoReview`) and the telemetry settings (`telemetry`, and each
- * integration's `telemetry` override) are the user file's alone. A missing file reads as an empty
- * one; a bad file stops the load with ConfigInvalid for that file.
+ * `pi.t3.deviceAccess`, `pi.enable`) stays off whatever the project says, and auto-review's switch
+ * and policy (`pi.features.autoReview`, `pi.autoReview`) and the telemetry settings (`telemetry`,
+ * and each integration's `telemetry` override) are the user file's alone. A missing file reads as
+ * an empty one; a bad file stops the load with ConfigInvalid for that file.
  */
 export const loadConfigWithSource = (sources: ConfigSources) =>
   readConfigLayers(sources).pipe(Effect.flatMap(mergeConfigLayers))

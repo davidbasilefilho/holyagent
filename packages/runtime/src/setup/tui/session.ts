@@ -347,6 +347,16 @@ export interface InteractiveOptions {
       replacePiRegistration: boolean,
       checkReviewedPlan?: boolean,
     ) => Effect.Effect<Report>
+    /**
+     * The integration switches the chooser offers as rows. `initial` is each switch as it is now;
+     * `off` takes back what an integration's setup recorded (nothing written on a dry run) and `on`
+     * turns its switch on, which the run's setup of it follows.
+     */
+    readonly integrations?: {
+      readonly initial: Required<NonNullable<Choices["integrations"]>>
+      readonly off: (target: "pi" | "claude" | "codex", dryRun: boolean) => Effect.Effect<Report>
+      readonly on: (target: "pi" | "claude" | "codex") => Effect.Effect<Report>
+    }
   }
 }
 
@@ -637,6 +647,19 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
     new Error(report.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed")
   const selectionOf = (choices: Choices) =>
     (["pi", "claude", "codex"] as const).filter((target) => choices.harnesses?.[target] === true)
+  // The switches the run changes: off takes back what setup recorded, on sets the integration up
+  // again. Neither is a harness of this run's setup unless the harness is also selected.
+  const switches = combined?.integrations
+  const switchChanges = (choices: Choices) =>
+    switches === undefined || choices.integrations === undefined
+      ? []
+      : (["pi", "claude", "codex"] as const).flatMap((target) =>
+          switches.initial[target] === choices.integrations?.[target]
+            ? []
+            : [{ target, on: choices.integrations?.[target] === true }],
+        )
+  // Pi is ready to set up when it can run here and its switch is on, or is being turned on.
+  const piReady = (choices: Choices) => piAvailable || (piUsed && choices.integrations?.pi === true)
   const needsProvider = (choices: Choices) =>
     providerChoices !== undefined &&
     (combined === undefined || selectionOf(choices).includes("pi")) &&
@@ -746,6 +769,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               claude: false,
               ...(combined.codexHome === undefined ? {} : { codex: onlyCodex }),
             },
+            ...(switches === undefined || onlyCodex ? {} : { integrations: switches.initial }),
           }),
     },
     dryRun: options.dryRun,
@@ -787,15 +811,21 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
           if (combined !== undefined) {
             reviewedChoices = undefined
             const targets = selectionOf(choices)
-            if (targets.length === 0)
+            const changes = switchChanges(choices)
+            if (targets.length === 0 && changes.length === 0)
               return yield* Effect.fail(new Error("Enable at least one available harness."))
-            if (targets.includes("pi") && !piAvailable)
+            if (targets.includes("pi") && !piReady(choices))
               return yield* Effect.fail(new Error("Pi is not available for setup here."))
             if (targets.includes("codex") && combined.codexHome === undefined)
               return yield* Effect.fail(new Error("Codex setup is not available here."))
             const handoff = requestedHandoff(choices)
             const changed = changedSwitches(initialSwitches, choices.capabilities)
-            const plans = yield* Effect.forEach(targets, (target, index) =>
+            // Pi being turned on has no plan to preview: its config still says it is off.
+            const planned = targets.filter(
+              (target) =>
+                !(target === "pi" && changes.some((item) => item.target === "pi" && item.on)),
+            )
+            const plans = yield* Effect.forEach(planned, (target, index) =>
               previewRegistration(
                 combined.run(target, withProviderChanges(choices), changed, true, index > 0, true),
               ).pipe(
@@ -837,6 +867,35 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
                   `${error.name}: ${error.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`,
                 ),
               )
+            const switchPlans =
+              switches === undefined
+                ? []
+                : yield* Effect.forEach(changes, ({ target, on }) =>
+                    on
+                      ? Effect.succeed({
+                          name: label(target),
+                          ok: true,
+                          lines: [
+                            hint(
+                              `${label(target)} integration is off: applying turns it on${target === "pi" ? " and sets it up again" : ""}`,
+                            ),
+                          ],
+                        })
+                      : switches.off(target, true).pipe(
+                          Effect.map((report) => ({
+                            name: `${label(target)} (turn off)`,
+                            ok: report.ok,
+                            lines: report.lines,
+                          })),
+                        ),
+                  )
+            const switchError = switchPlans.find((plan) => !plan.ok)
+            if (switchError !== undefined)
+              return yield* Effect.fail(
+                new Error(
+                  `${switchError.name}: ${switchError.lines.filter((entry) => entry.startsWith("!")).join(" ") || "preflight failed"}`,
+                ),
+              )
             const registration = plans.find(({ target }) => target === "pi")?.registration
             const conflicts = plans.flatMap((plan) => plan.conflicts)
             if (sequence === reviewSequence) {
@@ -865,18 +924,21 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
               ...(choices.keepManagedConflicts === true && registration !== undefined
                 ? {}
                 : browserReview),
-              harnesses: plans.map(({ target, conflicts, name, lines }) => ({
-                name,
-                lines:
-                  choices.keepManagedConflicts === true &&
-                  target !== "claude" &&
-                  conflicts.some(
-                    ({ delegation, rootInstructions }) =>
-                      delegation === undefined && rootInstructions !== true,
-                  )
-                    ? [skippedConflicts(target)]
-                    : lines,
-              })),
+              harnesses: [
+                ...switchPlans.map(({ name, lines }) => ({ name, lines })),
+                ...plans.map(({ target, conflicts, name, lines }) => ({
+                  name,
+                  lines:
+                    choices.keepManagedConflicts === true &&
+                    target !== "claude" &&
+                    conflicts.some(
+                      ({ delegation, rootInstructions }) =>
+                        delegation === undefined && rootInstructions !== true,
+                    )
+                      ? [skippedConflicts(target)]
+                      : lines,
+                })),
+              ],
             } satisfies Review
           }
           const chosen = withProviderChanges(choices)
@@ -1026,35 +1088,66 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
       const applySingle = keepPi
         ? Effect.succeed({ ok: true, lines: [skippedConflicts("pi")] })
         : observed(authorizedPi(options.apply(chosen, changed, replacement !== undefined)))
+      // The switches go first: what is turned off is taken back, and what is turned on is on before
+      // its setup runs. A switch that fails stops the run before any setup.
+      const switched: Effect.Effect<Report> =
+        switches === undefined
+          ? Effect.succeed({ ok: true, lines: [] })
+          : Effect.forEach(switchChanges(choices), ({ target, on }) =>
+              !on
+                ? switches.off(target, options.dryRun)
+                : options.dryRun
+                  ? Effect.succeed<Report>({
+                      ok: true,
+                      lines: [hint(`${label(target)} integration: would turn it on`)],
+                    })
+                  : switches.on(target),
+            ).pipe(
+              Effect.map((reports) => ({
+                ok: reports.every(({ ok }) => ok),
+                lines: reports.flatMap(({ lines }) => lines),
+              })),
+            )
       return Effect.runPromise(
         validate.pipe(
           Effect.andThen(
             combined === undefined
               ? applySingle
-              : Effect.forEach(targets, (target, index) => {
-                  const harness = { index: index + 1, total: targets.length, label: label(target) }
-                  const replace = target === "pi" && replacement !== undefined
-                  const run = combined.run(
-                    target,
-                    chosen,
-                    changed,
-                    options.dryRun,
-                    index > 0,
-                    replace,
-                  )
-                  const perform = observed(replace ? authorizedPi(run) : run, harness)
-                  return Effect.sync(() => reportProgress?.({ harness })).pipe(
-                    Effect.andThen(perform),
-                  )
-                }).pipe(
-                  Effect.map((reports) => ({
-                    ok: reports.every(({ ok }) => ok),
-                    lines: [
-                      ...(keepPi ? [skippedConflicts("pi")] : []),
-                      ...(keepCodex ? [skippedConflicts("codex")] : []),
-                      ...reports.flatMap(({ lines }) => lines),
-                    ],
-                  })),
+              : switched.pipe(
+                  Effect.flatMap((first) =>
+                    first.ok
+                      ? Effect.forEach(targets, (target, index) => {
+                          const harness = {
+                            index: index + 1,
+                            total: targets.length,
+                            label: label(target),
+                          }
+                          const replace = target === "pi" && replacement !== undefined
+                          const run = combined.run(
+                            target,
+                            chosen,
+                            changed,
+                            options.dryRun,
+                            index > 0,
+                            replace,
+                          )
+                          const perform = observed(replace ? authorizedPi(run) : run, harness)
+                          return Effect.sync(() => reportProgress?.({ harness })).pipe(
+                            Effect.andThen(perform),
+                          )
+                        }).pipe(
+                          Effect.map((reports) => ({
+                            ok: reports.every(({ ok }) => ok),
+                            lines: [
+                              ...first.lines,
+                              ...(keepPi ? [skippedConflicts("pi")] : []),
+                              ...(keepCodex ? [skippedConflicts("codex")] : []),
+                              ...reports.flatMap(({ lines }) => lines),
+                            ],
+                          })),
+                        )
+                      : Effect.succeed(first),
+                  ),
                 ),
           ),
           Effect.flatMap((report) => {

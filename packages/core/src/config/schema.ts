@@ -415,15 +415,25 @@ export const RoutingSettings = Schema.Struct({
 /** One configured routing dataset. */
 export type RoutingSettings = typeof RoutingSettings.Type
 
-/** The `claude` section: read only by the Claude plugin. It holds its overrides of shared settings. */
-const ClaudeSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
+/**
+ * The `claude` section: read only by the Claude plugin. It holds the integration's switch, `enable`
+ * (on until the user turns it off; only the user's config decides it, see `USER_ONLY` in
+ * `load.ts`), and its overrides of shared settings.
+ */
+const ClaudeSection = defaulted(
+  Schema.Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }),
+  {},
+)
 
 /**
- * The `codex` section: read only by the Codex integration. Like Claude's it holds its overrides of
- * shared settings, so a Codex run is recorded under its own harness and reads its own telemetry
- * settings.
+ * The `codex` section: read only by the Codex integration. Like Claude's it holds the integration's
+ * switch, `enable`, and its overrides of shared settings, so a Codex run is recorded under its own
+ * harness and reads its own telemetry settings.
  */
-const CodexSection = defaulted(Schema.Struct(INTEGRATION_OVERRIDES), {})
+const CodexSection = defaulted(
+  Schema.Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }),
+  {},
+)
 
 /**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its

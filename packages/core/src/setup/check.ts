@@ -5,6 +5,7 @@ import { Effect, Option } from "effect"
 import { inCloudSession } from "../vcs/identity.ts"
 import { managedCtx7Bin } from "./context7.ts"
 import { type Env, userFiles } from "./environment.ts"
+import { integrationEnabled, integrationOffText } from "./integration.ts"
 import { projectSettingsFiles } from "./scope.ts"
 import {
   CLOUD_FIX,
@@ -41,7 +42,9 @@ import { findCommand } from "./shell.ts"
  * file without it is incomplete (a value the user set is never reported). In a cloud session whose
  * settings and process environment set no compaction window (see
  * {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the line; with a window set
- * the cloud check says nothing more than before.
+ * the cloud check says nothing more than before. With the Claude Code integration off
+ * (`claude.enable`, see {@link integrationEnabled}) none of this is looked up: the one line says
+ * the integration is off and how to turn it on.
  */
 export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | undefined> => {
   const cloud = inCloudSession(env)
@@ -92,7 +95,7 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
         return yield* compactionWindowDefaulted(env, userFiles(env).settings, others)
       }).pipe(Effect.orElseSucceed(() => false))
     : Effect.succeed(false)
-  return Effect.all([gapsFound, override, windowless]).pipe(
+  const checked = Effect.all([gapsFound, override, windowless]).pipe(
     Effect.map(([keys, overridden, defaulted]) => {
       const lacks = [
         ...(Option.isNone(ctx7) ? ["ctx7"] : []),
@@ -114,5 +117,13 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
       )
       return lines.length === 0 ? undefined : lines.join(" ")
     }),
+  )
+  // With the Claude Code integration off, none of the above is looked up: the one line says so.
+  return integrationEnabled(env, "claude").pipe(
+    Effect.flatMap((on): Effect.Effect<string | undefined> =>
+      on
+        ? checked
+        : Effect.succeed(`holyagent: ${integrationOffText("claude")}. Tell the user once.`),
+    ),
   )
 }

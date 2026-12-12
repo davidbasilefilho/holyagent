@@ -165,11 +165,11 @@ export const settingsFile = Effect.fn("settingsFile")(function* (
 })
 
 /**
- * The project and local settings files that may hold the keys of a session started in `cwd`, for
- * the SessionStart check, which spawns nothing: the files of `cwd` and of its nearest ancestor with
- * a `.git` entry (the folder `settingsFile` picks inside a repository). The files need not exist.
+ * The folders a session started in `cwd` finds its project files in, without spawning anything:
+ * `cwd` itself, then its nearest ancestor with a `.git` entry (the top of a repository, where
+ * `settings set --project` writes) when that is another folder.
  */
-export const projectSettingsFiles = Effect.fn("projectSettingsFiles")(function* (cwd: string) {
+export const projectRoots = Effect.fn("projectRoots")(function* (cwd: string) {
   const roots = [resolve(cwd)]
   for (let folder = resolve(cwd); ; folder = dirname(folder)) {
     if (yield* present(join(folder, ".git"))) {
@@ -178,6 +178,16 @@ export const projectSettingsFiles = Effect.fn("projectSettingsFiles")(function* 
     }
     if (dirname(folder) === folder) break
   }
+  return roots
+})
+
+/**
+ * The project and local settings files that may hold the keys of a session started in `cwd`, for
+ * the SessionStart check, which spawns nothing: the files of `cwd` and of its nearest ancestor with
+ * a `.git` entry (the folder `settingsFile` picks inside a repository). The files need not exist.
+ */
+export const projectSettingsFiles = Effect.fn("projectSettingsFiles")(function* (cwd: string) {
+  const roots = yield* projectRoots(cwd)
   return roots.flatMap((root) => [
     join(root, ".claude", "settings.json"),
     join(root, ".claude", "settings.local.json"),

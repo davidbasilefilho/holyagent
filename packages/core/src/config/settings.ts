@@ -85,12 +85,13 @@ export interface SettingGroup {
 export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "general", title: "General settings shared by every integration" },
   { name: "telemetry", title: "Telemetry, shared by every integration" },
-  { name: "claude", title: "Claude Code: overrides of shared settings" },
+  { name: "claude", title: "Claude Code: the integration switch and overrides of shared settings" },
   {
     name: "pi",
-    title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings",
+    title:
+      "Pi: the integration switch, model routing, capabilities, T3 Code and overrides of shared settings",
   },
-  { name: "codex", title: "Codex: overrides of shared settings" },
+  { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
@@ -186,7 +187,18 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
   ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
-  ["pi.enable", "Whether the Pi integration is on"],
+  [
+    "claude.enable",
+    "Whether the Claude Code integration is on; off takes back what its setup recorded, and doctor and the SessionStart notice skip it",
+  ],
+  [
+    "pi.enable",
+    "Whether the Pi integration is on; off takes back what its setup recorded, and doctor and setup skip it",
+  ],
+  [
+    "codex.enable",
+    "Whether the Codex integration is on; off takes back what its setup recorded, and doctor and setup skip it",
+  ],
   ["pi.provider", "The default Pi model provider"],
   ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
   ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],

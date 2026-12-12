@@ -1230,8 +1230,8 @@ var RoutingSettings = Struct({
   benchmarks: ArraySchema(RoutingBenchmark),
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
-var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
-var CodexSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var Config = Struct({
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
@@ -1255,7 +1255,8 @@ var merge = (base, override) => isRecord(base) && isRecord(override) ? {
 var FINAL_OFF = [
   { path: ["pi", "features", "computerUse"], off: false },
   { path: ["pi", "features", "web"], off: "off" },
-  { path: ["pi", "t3", "deviceAccess"], off: false }
+  { path: ["pi", "t3", "deviceAccess"], off: false },
+  { path: ["pi", "enable"], off: false }
 ];
 var valueAt = (value, path) => path.reduce((node, key) => isRecord(node) ? node[key] : undefined, value);
 var setAt = (value, path, leaf) => {
@@ -1269,7 +1270,9 @@ var USER_ONLY = [
   ["telemetry"],
   ["claude", "telemetry"],
   ["pi", "telemetry"],
-  ["codex", "telemetry"]
+  ["codex", "telemetry"],
+  ["claude", "enable"],
+  ["codex", "enable"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var lockedOffValue = (path) => FINAL_OFF.find((entry) => entry.path.join(".") === path.join("."));
@@ -1510,6 +1513,19 @@ class Shell extends Service()("holyagent/Shell") {
   };
 }
 
+var added = (text) => `+ ${text}`;
+var present = (text) => `= ${text}`;
+var skipped = (text) => `- ${text}`;
+var hint = (text) => `~ ${text}`;
+var failed = (what, result) => {
+  const detail = (result.stderr || result.stdout).trim().split(`
+`)[0] ?? "";
+  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
+};
+var show3 = (value) => JSON.stringify(value) ?? String(value);
+var pass = (name, detail) => `ok   ${name}: ${detail}`;
+var fail = (name, detail) => `FAIL ${name}: ${detail}`;
+
 import { basename, dirname as dirname2, join as join3 } from "path";
 var JsonObjectText = fromJsonString(Record(String2, Unknown), {
   space: 2
@@ -1614,31 +1630,22 @@ var applyDefaults = (existing, defaults) => {
   return { merged, entries: [...entries.values()] };
 };
 
-var added = (text) => `+ ${text}`;
-var present = (text) => `= ${text}`;
-var skipped = (text) => `- ${text}`;
-var hint = (text) => `~ ${text}`;
-var failed = (what, result) => {
-  const detail = (result.stderr || result.stdout).trim().split(`
-`)[0] ?? "";
-  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
-};
-var show3 = (value) => JSON.stringify(value) ?? String(value);
-var pass = (name, detail) => `ok   ${name}: ${detail}`;
-var fail = (name, detail) => `FAIL ${name}: ${detail}`;
-
-import { join as join4, resolve } from "path";
+import { isAbsolute as isAbsolute2, join as join4, resolve } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
 var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String2),
   value: Unknown
 });
+var NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
+var isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute2(source));
+var PackageSource = String2.check(makeFilter((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
 var RecordFile = Struct({
   files: Record(String2, Struct({
     keys: ArraySchema(RecordedKey),
     gitInstructions: optionalKey(Literals(GIT_ANSWERS)),
-    compaction: optionalKey(Literals(COMPACTION_ANSWERS))
+    compaction: optionalKey(Literals(COMPACTION_ANSWERS)),
+    packages: optionalKey(ArraySchema(PackageSource))
   }))
 });
 var recordPath = (env) => join4(userFiles(env).claudeDir, "holyagent", "setup-records.json");
@@ -1657,12 +1664,13 @@ var load = (env) => gen(function* () {
 });
 var save = (env, files) => {
   const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction, packages }]) => [
       file,
       {
         keys: keys.map((key) => ({ ...key })),
         ...gitInstructions === undefined ? {} : { gitInstructions },
-        ...compaction === undefined ? {} : { compaction }
+        ...compaction === undefined ? {} : { compaction },
+        ...packages === undefined ? {} : { packages: [...packages] }
       }
     ]))
   };
@@ -1704,7 +1712,41 @@ var clearRecorded = fn("clearRecorded")(function* (env, file) {
   const key = keyOf(file);
   if (!(key in files))
     return;
-  yield* save(env, Object.fromEntries(Object.entries(files).filter(([name]) => name !== key)));
+  const packages = files[key]?.packages ?? [];
+  const others = Object.entries(files).filter(([name]) => name !== key);
+  yield* save(env, Object.fromEntries(packages.length === 0 ? others : [...others, [key, { keys: [], packages }]]));
+});
+var listRecordedPackages = fn("listRecordedPackages")(function* (env) {
+  return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
+});
+var addRecordedPackage = fn("addRecordedPackage")(function* (env, file, source) {
+  if (!isPackageSource(source))
+    return yield* new SetupFailure({
+      message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
+    });
+  const files = yield* load(env);
+  const key = keyOf(file);
+  const earlier = files[key]?.packages ?? [];
+  if (earlier.includes(source))
+    return;
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], packages: [...earlier, source] }
+  });
+});
+var removeRecordedPackages = fn("removeRecordedPackages")(function* (env, file, removed) {
+  if (removed.length === 0)
+    return;
+  const files = yield* load(env);
+  const key = keyOf(file);
+  const current = files[key];
+  const left = (current?.packages ?? []).filter((source) => !removed.includes(source));
+  if (current === undefined || left.length === (current.packages ?? []).length)
+    return;
+  const { packages: _gone, ...rest } = current;
+  const others = Object.entries(files).filter(([name]) => name !== key);
+  const emptied = left.length === 0 && current.keys.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
+  yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, left.length === 0 ? rest : { ...rest, packages: left }]]));
 });
 var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
   if (removed.length === 0)
@@ -1717,7 +1759,7 @@ var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
   if (current === undefined || left.length === current.keys.length)
     return;
   const others = Object.entries(files).filter(([name]) => name !== key);
-  const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
+  const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined && (current.packages ?? []).length === 0;
   yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
 });
 
@@ -1992,4 +2034,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, added, present, skipped, hint, failed, show3, pass, fail, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
+export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };

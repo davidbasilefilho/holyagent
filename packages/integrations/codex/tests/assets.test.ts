@@ -465,7 +465,7 @@ test("the local marketplace lists the HolyAgent plugin and the four thematic plu
   expect(shipped("prompting")).toEqual(["instruction-writing"])
 })
 
-test("the HolyAgent plugin ships a setup skill that previews and applies the Codex setup and has no undo command", () => {
+test("the HolyAgent plugin ships a setup skill that previews and applies the Codex setup and undoes it through the off switch", () => {
   const files = new Map(codexMarketplaceFiles().map(({ path, content }) => [path, content]))
   const skill = files.get("plugins/holyagent/skills/setup/SKILL.md") ?? ""
   expect(skill).toBe(CODEX_SETUP_SKILL.content)
@@ -478,7 +478,7 @@ test("the HolyAgent plugin ships a setup skill that previews and applies the Cod
   expect(description).not.toContain("does not show the HolyAgent plugin")
   expect(description).toContain("`holyagent setup codex`")
   expect(skill).toContain("holyagent setup codex --non-interactive --dry-run")
-  expect(skill).toContain("setup has no undo command for Codex")
+  expect(skill).toContain("run `holyagent settings set codex.enable off` when the user asks")
   expect(skill).toContain("--codex-home")
   // A standalone plugin and the earlier one-plugin layout carry no setup skill.
   expect([...files.keys()].filter((path) => path.endsWith("/setup/SKILL.md"))).toEqual([

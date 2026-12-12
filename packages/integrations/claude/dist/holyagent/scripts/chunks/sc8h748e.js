@@ -6,7 +6,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./whx6469r.js";
+} from "./kvxhf44f.js";
 import {
   userFiles,
   SetupFailure
@@ -84,7 +84,7 @@ var settingsFile = fn("settingsFile")(function* (env, scope, cwd) {
   }
   return { file, ...notice === undefined ? {} : { notice } };
 });
-var projectSettingsFiles = fn("projectSettingsFiles")(function* (cwd) {
+var projectRoots = fn("projectRoots")(function* (cwd) {
   const roots = [resolve(cwd)];
   for (let folder = resolve(cwd);; folder = dirname(folder)) {
     if (yield* present(join(folder, ".git"))) {
@@ -95,6 +95,10 @@ var projectSettingsFiles = fn("projectSettingsFiles")(function* (cwd) {
     if (dirname(folder) === folder)
       break;
   }
+  return roots;
+});
+var projectSettingsFiles = fn("projectSettingsFiles")(function* (cwd) {
+  const roots = yield* projectRoots(cwd);
   return roots.flatMap((root) => [
     join(root, ".claude", "settings.json"),
     join(root, ".claude", "settings.local.json")
@@ -188,4 +192,4 @@ var describeScope = (resolved) => {
   }
 };
 
-export { Usage, SCOPES, refuseLinks, settingsFile, installedScope, scopeNotices, describeScope };
+export { Usage, SCOPES, refuseLinks, settingsFile, projectRoots, installedScope, scopeNotices, describeScope };

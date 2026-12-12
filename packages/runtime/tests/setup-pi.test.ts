@@ -445,7 +445,9 @@ describe("holyagent doctor, Pi checks", () => {
     const shell = fakeShell({ commands: ["bun", "ctx7", "pi"] })
     const report = await check(shell)
     expect(report.ok).toBe(true)
-    expect(report.lines).toHaveLength(3)
+    // bun, ctx7 and the Claude Code settings, then the one line that says Pi is off.
+    expect(report.lines).toHaveLength(4)
+    expect(report.lines.at(-1)).toStartWith("~ Pi integration is off (pi.enable)")
     expect(shell.calls).toEqual([])
   })
 

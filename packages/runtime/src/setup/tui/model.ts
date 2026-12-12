@@ -41,6 +41,9 @@ export type RowId =
   | "enablePi"
   | "enableClaude"
   | "enableCodex"
+  | "integrationPi"
+  | "integrationClaude"
+  | "integrationCodex"
   | "codexInAppBrowser"
   | "codexBrowserExtension"
   | `capability:${string}`
@@ -48,6 +51,17 @@ export type RowId =
 const tabs = ["pi", "claude", "codex"] as const
 type Tab = (typeof tabs)[number]
 const tabLabels: Record<Tab, string> = { pi: "Pi", claude: "Claude Code", codex: "Codex" }
+
+// The switch row of each integration, the first row of its tab while the chooser holds the switches.
+const INTEGRATION_ROWS = {
+  pi: "integrationPi",
+  claude: "integrationClaude",
+  codex: "integrationCodex",
+} as const satisfies Record<Tab, RowId>
+
+/** The integration a switch row belongs to, or `undefined` for any other row. */
+const integrationOfRow = (row: RowId): Tab | undefined =>
+  tabs.find((tab) => INTEGRATION_ROWS[tab] === row)
 
 /** The screens, in the order a run goes through them. */
 export type Screen = "choose" | "settings" | "review" | "applying" | "done"
@@ -118,6 +132,9 @@ const LABELS = {
   enablePi: "Configure Pi",
   enableClaude: "Configure Claude Code",
   enableCodex: "Configure Codex",
+  integrationPi: "Pi integration",
+  integrationClaude: "Claude Code integration",
+  integrationCodex: "Codex integration",
   codexInAppBrowser: "Codex In-App Browser",
   codexBrowserExtension: "ChatGPT browser extension",
 } as const
@@ -152,9 +169,25 @@ const labelOf = (row: RowId, offer: Offer): string => {
 
 /**
  * The rows the machine allows: with T3 work, the Pi provider, the device row only with a host and
- * worktrees; then one row for each capability.
+ * worktrees; then one row for each capability. While the chooser holds the integration switches,
+ * each tab starts with its own switch row, and an integration that is off shows nothing else.
  */
 export const rowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
+  const rows = harnessRowsOf(offer, state)
+  const integrations = state?.choices.integrations
+  if (
+    integrations === undefined ||
+    state?.choices.harnesses === undefined ||
+    offer.harnesses === undefined
+  )
+    return rows
+  if (state.tab === "codex" && offer.harnesses.codexHome === undefined) return rows
+  return integrations[state.tab]
+    ? [INTEGRATION_ROWS[state.tab], ...rows]
+    : [INTEGRATION_ROWS[state.tab]]
+}
+
+const harnessRowsOf = (offer: Offer, state?: State): ReadonlyArray<RowId> => {
   const selected = state?.choices.harnesses
   if (selected !== undefined && offer.harnesses !== undefined) {
     if (state?.tab === "codex")
@@ -263,6 +296,17 @@ const toggleProvider = (choices: Choices, id: PiProvider): Choices => {
 const toggled = (choices: Choices, row: RowId): Choices => {
   const provider = PiProvider.literals.find((id) => row === `provider:${id}`)
   if (provider !== undefined) return toggleProvider(choices, provider)
+  const integration = integrationOfRow(row)
+  if (integration !== undefined) {
+    if (choices.integrations === undefined || choices.harnesses === undefined) return choices
+    // Off leaves the integration out of the run, on sets it up again in the same run.
+    const on = !choices.integrations[integration]
+    return {
+      ...choices,
+      integrations: { ...choices.integrations, [integration]: on },
+      harnesses: { ...choices.harnesses, [integration]: on },
+    }
+  }
   if (
     choices.harnesses !== undefined &&
     (row === "enablePi" || row === "enableClaude" || row === "enableCodex")
@@ -403,7 +447,7 @@ export const press = (
         return {
           state: {
             ...state,
-            focus: row === "enablePi" ? 0 : state.focus,
+            focus: row === "enablePi" || integrationOfRow(row) !== undefined ? 0 : state.focus,
             choices: toggled(state.choices, row),
           },
         }
@@ -623,6 +667,8 @@ const hintLines = (text: string, width: number): ReadonlyArray<Line> =>
 
 const hintOf = (row: RowId, offer: Offer): string => {
   if (row === BROWSER_USE) return "Choose browsers and manage browser-use in its own menu."
+  if (integrationOfRow(row) !== undefined)
+    return "Off takes back only what setup wrote and recorded for it when you apply, and doctor and setup skip it. On sets it up again."
   if (row === "enablePi") return "Include Pi and T3 Code in the combined review."
   if (row === "enableCodex")
     return "Prepare the native plugin and startup settings in the selected Codex profile."
@@ -648,7 +694,14 @@ const hintOf = (row: RowId, offer: Offer): string => {
 }
 
 /** Whether a row is enabled in the current choices. */
-const isOn = (row: RowId, choices: Choices): boolean =>
+const isOn = (row: RowId, choices: Choices): boolean => {
+  const integration = integrationOfRow(row)
+  return integration !== undefined
+    ? choices.integrations?.[integration] === true
+    : isRowOn(row, choices)
+}
+
+const isRowOn = (row: RowId, choices: Choices): boolean =>
   row === "enablePi"
     ? choices.harnesses?.pi === true
     : row === "enableCodex"
@@ -724,7 +777,9 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
           blank,
         ]
   const configCount = rows.filter((row) => !row.startsWith(CAPABILITY_ROW)).length
-  const providerStart = rows[0] === "enablePi" ? 1 : 0
+  const providerStart = rows.filter(
+    (row) => row === "enablePi" || integrationOfRow(row) !== undefined,
+  ).length
   const providerEnd =
     providerStart + rows.filter((row) => providerOf(row, offer) !== undefined).length
   const button = [
@@ -758,7 +813,10 @@ const chooseLines = (state: State, context: Context): ReadonlyArray<Line> => {
   const unavailable =
     combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined
       ? "Codex setup is not available in this environment."
-      : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false
+      : combined !== undefined &&
+          state.tab === "pi" &&
+          offer.harnesses?.piAvailable === false &&
+          state.choices.integrations?.pi !== false
         ? "Pi or T3 Code is unavailable on this host."
         : undefined
   return [
