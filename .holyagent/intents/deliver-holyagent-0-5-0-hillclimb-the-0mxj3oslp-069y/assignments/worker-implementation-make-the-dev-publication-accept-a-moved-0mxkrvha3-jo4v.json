@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxkrvha3-jo4v",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-dev-publication-accept-a-moved",
+  "objective": "Make the dev publication accept a moved head only after this run itself wrote a package, so a stale re-run never moves the dev channel backwards",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-dev-publish, branch fix/dev-publish-moved-head at cf1338f. Review report: /home/user/holyagent-work/reports2/p96b.md. Blocker: --after-write is only a caller flag. When the standalone package is already on npm, the first call writes nothing, yet the main call still accepts a descendant head and publishes an older holyagent with --tag dev. Reproduction: /tmp/claude-0/s/668644498738/scratchpad/rr/run.ts (head) and base/run.ts. Also apply the review's optional findings 2 (fail fast in observeDevPublication when the head moved and the channel is neither this version nor the previous one), 3 (the self-contradictory dev.yml comment at lines 75-77) and 4 (test the compare wiring in dev-prerelease-recovery main), and correct the docs sentence about the channel only moving forward if it no longer holds."
+  ],
+  "constraints": [
+    "Derive 'this run wrote' from evidence (for example the first call recording written=true to GITHUB_OUTPUT only when it ran npm publish itself), not from a flag the caller always passes",
+    "Keep every behavior the review found correct; no version-control, GitHub or npm writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "When this run wrote no package, a descendant head before the main package's write ends the run as superseded and publishes nothing, so a stale re-run cannot move the dev dist-tag backwards",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When this run wrote the first package, a descendant head is still accepted for the second package and after the writes, and a non-descendant or uncomparable head still fails",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test reproduces the stale re-run (standalone already published, main missing, descendant head) and fails on cf1338f; the review's optional findings 2 and 4 get tests",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "test-output",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/npm-publishing.ts",
+    "scripts/npm-publishing.test.ts",
+    "scripts/dev-prerelease-recovery.ts",
+    "scripts/dev-prerelease-recovery.test.ts",
+    ".github/workflows/dev.yml",
+    "scripts/workflows.test.ts",
+    "docs/npm-publishing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxkqy2mi-nezn",
+  "createdAt": "2026-12-12T18:52:49.084Z"
+}
