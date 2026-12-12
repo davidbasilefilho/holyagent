@@ -2338,7 +2338,8 @@ describe("a machine branch that moved ahead of this repository", () => {
         // A reinstall: the harness's data folder goes and its history with it, the user's id file stays.
         await rm(harness.data(desk), { recursive: true, force: true })
         await cli(desk, ["telemetry"], options)
-        expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], options)).code).toBe(0)
+        const set = await cli(desk, ["telemetry", "remote", sshUrl(remote)], options)
+        expect([install, set.code, set.stderr]).toEqual([install, 0, ""])
         const again = await sync(desk, options)
         expect([install, again.code, again.stderr]).toEqual([install, 0, ""])
         expect(again.stdout).toContain(`branch: ${branch}`)
