@@ -133,7 +133,7 @@ const EXISTING_COVERAGE = {
     },
     "R-LANG": {
       section: "root/identity.md",
-      phrase: "in the language of the user's latest message",
+      phrase: "in the user's latest language",
     },
     "R-NOFILLER": {
       section: "root/pr-text.md",
@@ -206,7 +206,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "Version control and state records are yours alone",
+      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
     },
     "R-GIT": {
       section: "root/identity.md",
@@ -492,11 +492,11 @@ const EXISTING_COVERAGE = {
     },
     "R-NOBYPASS": {
       section: "root/identity.md",
-      phrase: "retrying the same action as the recommended first option",
+      phrase: "recommending a retry",
     },
     "R-LANG": {
       section: "root/identity.md",
-      phrase: "in the language of the user's latest message",
+      phrase: "in the user's latest language",
     },
     "R-NOFILLER": {
       section: "root/pr-text.md",
@@ -644,7 +644,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "Version control and state records are yours alone",
+      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
@@ -1062,7 +1062,7 @@ const EXISTING_COVERAGE = {
     },
     "R-VCS": {
       section: "root/version-control.md",
-      phrase: "Version control and state records are yours alone",
+      phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
@@ -1319,6 +1319,10 @@ const CONSOLIDATED = {
     section: "root/delegating.md",
     phrase:
       "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
+  },
+  "R-PERFORMANCE-TRIGGER": {
+    section: "root/identity.md",
+    phrase: "Load `hillclimb` before the first change for a stated target on a measurable outcome",
   },
   "R-HILLCLIMB-ORCHESTRATE": {
     section: HILLCLIMB,
@@ -1617,6 +1621,14 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "to a file and read a summary of it",
   },
   "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
+  "R-GATE-ORDER": {
+    section: "root/assignments.md",
+    phrase: "run the build or generator task and the formatter that the change affects",
+  },
+  "R-LEASE-DIRECT": {
+    section: "root/assignments.md",
+    phrase: "that already takes the lease itself",
+  },
   "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "start from the route it recommends" },
   "R-ADAPT-FLOW": {
     section: "root/assignments.md",
@@ -1735,7 +1747,7 @@ const REVISED: Readonly<
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "Before reading the repo for a change (convention files aside)",
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
@@ -1868,7 +1880,7 @@ const REVISED: Readonly<
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "Before reading the repo for a change (convention files aside)",
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
@@ -1991,7 +2003,7 @@ const REVISED: Readonly<
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "Before reading the repo for a change (convention files aside)",
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
@@ -2114,7 +2126,7 @@ const REVISED: Readonly<
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
-      phrase: "Never work on a branch the platform assigns",
+      phrase: "Before reading the repo for a change (convention files aside)",
     },
     "R-BRANCH-KEEP": {
       section: "root/version-control.md",
