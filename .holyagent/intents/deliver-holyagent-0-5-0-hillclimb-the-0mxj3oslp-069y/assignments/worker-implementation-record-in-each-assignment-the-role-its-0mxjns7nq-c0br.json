@@ -1,0 +1,79 @@
+{
+  "id": "assignment-0mxjns7nq-c0br",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "record-in-each-assignment-the-role-its",
+  "objective": "Record in each Assignment the role its agent had, in natural words with structured parts, and the base agent, model and effort the launch really used, so Intents and Assignments show who did what across sessions.",
+  "state": "Ready",
+  "scope": [
+    "Work only in the git worktree /home/user/holyagent-feat-assignment-role (branch feat/assignment-role from dev 271ac5d; run bun install --frozen-lockfile there first). Read first: packages/core/src/domain/assignment.ts and route.ts, packages/core/src/api/assignment.ts, packages/runtime/src/cli/{assignment,agent-launch,hook,hook-payload,views,status-views}.ts, the warm-reuse code (directive.ts), docs/state.md and docs/agent-cli-output.md, and the root's dispatch and delegating text in packages/runtime/src/instructions (requirements and claude-5.5 first). Since the tiered base agents landed, a role is no longer one of 18 fixed agents: the brief carries it, and the root may launch any tier of the right kind at any effort. Today the record keeps only the route's role task and the route's model and effort, and the model schema holds only haiku and sonnet, so a heavy (opus) launch cannot be recorded and warm reuse can match the wrong tier. (1) Add to the Assignment a role the root states in its own words when it creates or dispatches the work (any role, not limited to the route table: for example 'security reviewer for the setup undo paths'), stored with structured parts that let it be listed and filtered: a short role name, the kind of work (the existing reader, writer and visual kinds) and an optional focus. Keep --role-task for routing; when the root gives no role, derive one from the role task so every Assignment has one. (2) Record the launch as it really ran: the base agent (tier and kind) from the spawned agent type, its model including opus, and the effort the launch passed (the Agent tool input carries effort; fall back to the agent file's default when none was passed). The spawn-recording hook and assignment record both fill it; warm reuse matches on the recorded tier and effort. (3) Show the role and the launch in assignment show and list, the status views and the TOON output, and decode older records without them (no migration needed, absent means unknown). (4) Tell the root, in one natural sentence in requirements and every family's dispatch or delegating text with the coverage table, to state the role the agent will have when it creates an Assignment. Keep the Claude root core within its context budget (context-meter and sessioncontext tests) by tightening nearby wording."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'nos assignments acho bom o root colocar a role que o agente teve'; 'de forma natural mas estruturada'; 'com uma abrangência grande também'. Follow AGENTS.md: Effect and tagged errors, Effect Schema at data boundaries with onExcessProperty error, JSDoc on exported items. Older state written by 0.4.x must still decode. Nothing may make agents track usage, tokens or word limits. Running mise run build regenerates the integrations' dist; that output is expected and the root commits it. Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every Assignment carries a role in natural words with a short name, kind and optional focus, given by the root or derived from the role task, and assignment show, list, status and the TOON output display it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A launch records the base agent tier and kind, the model including opus and the effort actually passed, through the spawn hook and assignment record, and warm reuse matches on them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "State written by 0.4.x and by dev before this change still decodes and displays, with the new fields shown as unknown",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Every family's root text asks, in one natural sentence, for the role the agent will have when an Assignment is created, with the coverage table complete and the Claude root core within its budget",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the role field, the recorded launch including an opus launch and a passed effort, old-state decoding and the warm-reuse match, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/domain",
+    "packages/core/src/api/assignment.ts",
+    "packages/core/src/state",
+    "packages/core/tests",
+    "packages/runtime/src/cli/assignment.ts",
+    "packages/runtime/src/cli/agent-launch.ts",
+    "packages/runtime/src/cli/hook.ts",
+    "packages/runtime/src/cli/hook-payload.ts",
+    "packages/runtime/src/cli/views.ts",
+    "packages/runtime/src/cli/status-views.ts",
+    "packages/runtime/src/cli/status.ts",
+    "packages/runtime/src/native/catalog.ts",
+    "packages/runtime/src/instructions",
+    "packages/runtime/tests",
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/tests",
+    "docs/state.md",
+    "docs/agent-cli-output.md",
+    "docs/usage.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c3",
+    "c10"
+  ],
+  "createdAt": "2026-12-12T00:10:32.006Z"
+}

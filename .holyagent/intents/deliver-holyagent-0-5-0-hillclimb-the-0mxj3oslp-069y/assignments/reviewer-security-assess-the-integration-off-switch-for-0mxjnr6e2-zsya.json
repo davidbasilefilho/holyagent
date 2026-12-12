@@ -26,6 +26,7 @@
     "assignment-0mxjho3oy-4rmt"
   ],
   "specialist": {
+    "agentId": "ae3d3842fc53b2dec",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-12T00:09:51.426Z"
