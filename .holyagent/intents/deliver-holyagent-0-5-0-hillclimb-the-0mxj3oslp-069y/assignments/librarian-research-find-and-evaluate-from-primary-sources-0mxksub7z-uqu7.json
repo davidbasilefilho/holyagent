@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxksub7z-uqu7",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "slug": "find-and-evaluate-from-primary-sources",
+  "objective": "Find and evaluate, from primary sources, tools that manage both dependencies and the JavaScript runtime across Node.js/npm, pnpm, Bun and Yarn, for a repository that keeps bun.lock and Bun now and wants to move to Node later with little work",
+  "state": "Running",
+  "scope": [
+    "Candidates include, without priority: mise (already in the repository; pins Bun and Node), Volta, proto (moonrepo), Corepack, fnm/nvm-class version managers, Devbox/Nix-style environments, pkgx, aube (aube.sh) and nub.js; add any other tool primary sources show covers runtime and package management together",
+    "For each: which runtimes it installs and pins (Node, Bun, Deno), which package managers it installs or proxies (npm, pnpm, Yarn, Bun), whether it reads and writes bun.lock or converts lockfiles, Windows/macOS/Linux and GitHub Actions support, maturity (first release, latest release, maintenance), license",
+    "Fit for this repository: it uses mise.toml as the command source with mise-managed tools, bun.lock, Bun as runtime and test runner, GitHub Actions on Linux, Windows and macOS; the goal is standardization, less lock-in and auditability, and a later switch to Node with little work"
+  ],
+  "constraints": [
+    "Primary sources only (official docs, release pages, repositories); label inference as inference; a fact no primary source states is reported as unknown",
+    "Write the report to /home/user/holyagent-work/research/runtime-pm.md and change nothing in any repository"
+  ],
+  "criteria": [
+    {
+      "text": "Each candidate has its runtime coverage, package-manager coverage, bun.lock handling, platform and CI support and maturity, each fact with its primary source link or marked unknown",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report ends with a ranked recommendation for this repository that weighs keeping Bun and bun.lock now against a cheap later move to Node, and says whether mise alone already covers the need",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T19:19:54.191Z"
+  },
+  "createdAt": "2026-12-12T19:19:54.191Z"
+}
