@@ -6,6 +6,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
@@ -13,7 +14,7 @@ import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
-import { harnessOf } from "./folder.ts"
+import { type Harness, harnessOf } from "./folder.ts"
 import {
   MAX_FILE_BYTES,
   MAX_LINE_CHARS,
@@ -26,11 +27,13 @@ import {
   withinTotal,
 } from "./limits.ts"
 import {
+  claudeMachineId,
   ensureMachineId,
   isMachineId,
   LEGACY_MACHINE,
   MACHINE_META_FILE,
   readMachineId,
+  sharedMachineFile,
 } from "./machine.ts"
 import { markerSet } from "./marker.ts"
 import { EVENTS_FOLDER, optedOut, SYNCED_FILE } from "./record.ts"
@@ -65,11 +68,22 @@ const PUSH_FILE = "push.json"
 /** The branch the records are committed on and pushed to. */
 const BRANCH = "main"
 
-/** The remote-tracking ref that holds the fetched `main`. */
-const TRACKING = `refs/remotes/origin/${BRANCH}`
+/** The remote-tracking ref that holds a fetched branch, `main` or a machine's own. */
+const trackingOf = (branch: string): string => `refs/remotes/origin/${branch}`
 
 /** The folder of branches below which each machine's own branch lives, `machines/<id>`. */
 const BRANCH_PREFIX = "machines/"
+
+/**
+ * The branch that takes a harness's records when `main` refuses them: `machines/<id>` for Claude
+ * Code, and `machines/<id>-<harness>` for Pi and Codex. Every harness of a machine records under
+ * the same id but keeps a repository of its own. The suffix keeps their histories apart so they
+ * rarely need merging; two repositories that do push to one branch (a data folder made again under
+ * the same id) are still safe, because a push refused as behind merges the branch first (see
+ * {@link proposeBranch}).
+ */
+export const branchOf = (machine: string, harness: Harness): string =>
+  `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`
 
 /**
  * The variables a git or gh process receives, by upper-cased name (Windows names are not case
@@ -161,8 +175,14 @@ const gitEnvironment = (env: Readonly<Record<string, string | undefined>>, forGh
  * telemetry folder with `git -C`, never inside it, so a program a remote smuggled into the folder
  * is never found by a search of the working directory (Windows looks there first).
  */
-const NEUTRAL_FOLDER =
-  process.platform === "win32" ? (process.env["SystemRoot"] ?? "C:\\Windows") : "/"
+export const neutralFolder = (platform: NodeJS.Platform, env: Env): string =>
+  platform === "win32" ? (env["SystemRoot"] ?? "C:\\Windows") : "/"
+
+const NEUTRAL_FOLDER = neutralFolder(process.platform, process.env)
+
+/** The null device of a platform, which `core.hooksPath` points at so that no hook can run. */
+export const nullDevice = (platform: NodeJS.Platform): string =>
+  platform === "win32" ? "NUL" : "/dev/null"
 
 /**
  * The absolute path of a program found on the absolute entries of the environment's `PATH`, so the
@@ -227,7 +247,7 @@ const IDENTITY = [
   "-c",
   "core.symlinks=false",
   "-c",
-  `core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`,
+  `core.hooksPath=${nullDevice(process.platform)}`,
   "-c",
   "core.fsmonitor=false",
   "-c",
@@ -322,6 +342,19 @@ export const setRemote = (
     const known = (yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0
     yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url])
     rmSync(join(folder, SYNCED_FILE), { force: true })
+  })
+
+/**
+ * Removes the `origin` remote, so that no later sync sends anything; the records stay. Does nothing
+ * when the folder is not a repository yet or has no remote, and resolves to whether one was
+ * removed.
+ */
+export const clearRemote = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
+  Effect.gen(function* () {
+    if (!existsSync(join(folder, ".git"))) return false
+    if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code !== 0) return false
+    yield* gitOk("remote", folder, env, ["remote", "remove", "origin"])
+    return true
   })
 
 /**
@@ -514,7 +547,7 @@ const countLines = (path: string): { readonly count: number; readonly last: stri
 export const statusOf = (folder: string, env: Env) =>
   Effect.gen(function* () {
     const { files, warnings } = scanRunFiles(folder)
-    const id = yield* readMachineId(folder)
+    const id = yield* readMachineId(folder, sharedMachineFile(env))
     const read = yield* Effect.forEach(files, (file) =>
       Effect.try(() => countLines(file.path)).pipe(
         Effect.orElseSucceed(() => ({ count: 0, last: "" })),
@@ -557,7 +590,10 @@ export interface SyncResult {
   readonly branch?: string
   /** The pull request that proposes that branch, opened now or already open. */
   readonly pullRequest?: string
-  /** Why the records are on a branch, or why no pull request was opened. */
+  /**
+   * Why the records are on a branch, why no pull request was opened, or what the sync left out of
+   * them (conflict marker lines that a killed merge left in run files).
+   */
   readonly note?: string
 }
 
@@ -573,39 +609,48 @@ const ADOPTED_FILE = "holyagent-adopted"
 /**
  * Moves the flat `events/<day>.jsonl` files this machine wrote before run files had a folder for
  * each machine into its own folder, once: at the first sync of a version that has machine folders.
- * Nothing has been merged from a remote by then (older versions never fetched), so every flat file
- * is this machine's. The first pass is recorded in `.git/holyagent-adopted`, so a later one never
- * runs: a remote that deletes this machine's `meta.json`, or a lost `machine.json`, cannot make the
- * flat files that arrive from a remote count as this machine's. An existing `meta.json` also means
- * the pass is done. Files that arrive from a remote later stay flat and read as the
- * {@link
- * LEGACY_MACHINE}'s. The old file and the new one are joined when both exist for a day,
- * unless the result would pass {@link MAX_FILE_BYTES}, in which case the flat file stays where it
- * is. Without the move, two machines that each kept a flat file for one day would conflict at their
- * first merge.
+ * Older versions never fetched, so a repository that has not fetched its remote holds only this
+ * machine's flat files, and those move, also when it pushed them. One that has (git left a
+ * `FETCH_HEAD`; a push leaves none, though it creates the remote-tracking `main`) may hold flat
+ * files other machines pushed, and nothing tells them from this machine's own, so none move: they
+ * read as the {@link LEGACY_MACHINE}'s, which is where a machine that lost its `machine.json` on a
+ * version that fetched would otherwise have taken them for its own. The first pass is recorded in
+ * `.git/holyagent-adopted`, so a later one never runs: a remote that deletes this machine's
+ * `meta.json`, or a lost `machine.json`, cannot make the flat files that arrive from a remote count
+ * as this machine's. An existing `meta.json` also means the pass is done. Files that arrive from a
+ * remote later stay flat and read as the `legacy` machine's. The old file and the new one are
+ * joined when both exist for a day, unless the result would pass {@link MAX_FILE_BYTES}, in which
+ * case the flat file stays where it is. Without the move, two machines that each kept a flat file
+ * for one day would conflict at their first merge.
  */
-const adoptFlatFiles = (folder: string, machine: string) =>
-  Effect.try({
-    try: () => {
-      const events = join(folder, EVENTS_FOLDER)
-      const own = join(events, machine)
-      const done = join(folder, ".git", ADOPTED_FILE)
-      if (existsSync(done)) return
-      if (!existsSync(join(own, MACHINE_META_FILE)))
-        for (const entry of readdirSync(events, { withFileTypes: true })) {
-          if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
-          const source = join(events, entry.name)
-          const target = join(own, entry.name)
-          if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES) continue
-          mkdirSync(own, { recursive: true })
-          if (existsSync(target)) {
-            appendFileSync(target, readFileSync(source))
-            rmSync(source)
-          } else renameSync(source, target)
-        }
-      writeFileSync(done, "")
-    },
-    catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
+const adoptFlatFiles = (folder: string, env: Env, machine: string) =>
+  Effect.gen(function* () {
+    const done = join(folder, ".git", ADOPTED_FILE)
+    if (existsSync(done)) return
+    // `git fetch` always writes `FETCH_HEAD`, and a push never does. The remote-tracking ref is no
+    // sign of a fetch: a push creates it too, and a repository that only ever pushed holds nothing
+    // but its own flat files.
+    const fetched = existsSync(join(folder, ".git", "FETCH_HEAD"))
+    yield* Effect.try({
+      try: () => {
+        const events = join(folder, EVENTS_FOLDER)
+        const own = join(events, machine)
+        if (!fetched && !existsSync(join(own, MACHINE_META_FILE)))
+          for (const entry of readdirSync(events, { withFileTypes: true })) {
+            if (!entry.isFile() || !DAY_FILE.test(entry.name)) continue
+            const source = join(events, entry.name)
+            const target = join(own, entry.name)
+            if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES) continue
+            mkdirSync(own, { recursive: true })
+            if (existsSync(target)) {
+              appendFileSync(target, readFileSync(source))
+              rmSync(source)
+            } else renameSync(source, target)
+          }
+        writeFileSync(done, "")
+      },
+      catch: (cause) => new TelemetryFailed({ step: "adopt", detail: String(cause) }),
+    })
   })
 
 /**
@@ -695,29 +740,61 @@ const META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/
  * and a line that is in both is the same record. Each line starts with the time of its run, so
  * sorting orders them, and both machines settle on the same bytes, which keeps later merges clean.
  */
-const unionOfLines = (ours: string, theirs: string): string => {
+const unionOfLines = (...texts: ReadonlyArray<string>): string => {
   const lines = [
-    ...new Set([...ours.split("\n"), ...theirs.split("\n")].filter((line) => line.trim() !== "")),
+    ...new Set(texts.flatMap((text) => text.split("\n")).filter((line) => line.trim() !== "")),
   ].toSorted()
   return lines.length === 0 ? "" : `${lines.join("\n")}\n`
 }
 
+/** A line git writes into a file it left conflicted: the start, middle and end of a conflict. */
+const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/
+
+/** The text of a conflicted working file without git's conflict marker lines. */
+const withoutMarkers = (text: string): string =>
+  text
+    .split("\n")
+    .filter((line) => !CONFLICT_MARKER.test(line))
+    .join("\n")
+
+/** The paths a merge left unmerged. */
+const unmergedPaths = (folder: string, env: Env) =>
+  gitOk("merge", folder, env, ["diff", "--name-only", "--diff-filter=U", "-z"]).pipe(
+    Effect.map((listed) => listed.split("\0").filter((path) => path !== "")),
+  )
+
+/**
+ * The text git holds for `ref` (`HEAD:<path>`, `MERGE_HEAD:<path>` or a stage of the index,
+ * `:2:<path>` for this repository's side of a conflict and `:3:<path>` for the remote's): empty
+ * when it holds none. Fails when the file is larger than a run file may be.
+ */
+const blobAt = (folder: string, env: Env, path: string, ref: string) =>
+  git(folder, env, ["cat-file", "-s", ref]).pipe(
+    Effect.flatMap((size) =>
+      size.code !== 0
+        ? Effect.succeed("")
+        : Number(size.stdout) > MAX_FILE_BYTES
+          ? Effect.fail(
+              new TelemetryFailed({ step: "merge", detail: tooLarge(path, Number(size.stdout)) }),
+            )
+          : git(folder, env, ["cat-file", "blob", ref]).pipe(
+              Effect.map((shownFile) => shownFile.stdout),
+            ),
+    ),
+  )
+
 /**
  * Settles what a merge left conflicted, when every conflicted path is one the sync can settle
- * without losing a record: a run file takes the union of both sides' lines ({@link unionOfLines}),
- * and a machine's `meta.json` takes this machine's own file for itself and the remote's for another
- * machine. Fails with the paths it cannot settle (anything else, such as a folder where a file is
- * expected), leaving the merge for the caller to abort.
+ * without losing a record: a run file takes the union of both sides' lines and of the lines
+ * appended to the working file meanwhile ({@link unionOfLines}), and a machine's `meta.json` takes
+ * this machine's own file for itself and the remote's for another machine. Says false, changing
+ * nothing, when a conflicted path is anything else (such as a folder where a file is expected) or
+ * there is none, leaving the merge for the caller to abort; fails when a file cannot be read or
+ * written.
  */
 const settleConflicts = (folder: string, env: Env, machine: string) =>
   Effect.gen(function* () {
-    const listed = yield* gitOk("merge", folder, env, [
-      "diff",
-      "--name-only",
-      "--diff-filter=U",
-      "-z",
-    ])
-    const paths = listed.split("\0").filter((path) => path !== "")
+    const paths = yield* unmergedPaths(folder, env)
     const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path))
     if (paths.length === 0 || unsettled.length > 0) return false
     for (const path of paths) {
@@ -732,26 +809,18 @@ const settleConflicts = (folder: string, env: Env, machine: string) =>
         yield* gitOk("merge", folder, env, ["add", "--", path])
         continue
       }
-      const stage = (number: 2 | 3) =>
-        git(folder, env, ["cat-file", "-s", `:${number}:${path}`]).pipe(
-          Effect.flatMap((size) =>
-            size.code !== 0
-              ? Effect.succeed("")
-              : Number(size.stdout) > MAX_FILE_BYTES
-                ? Effect.fail(
-                    new TelemetryFailed({
-                      step: "merge",
-                      detail: tooLarge(path, Number(size.stdout)),
-                    }),
-                  )
-                : git(folder, env, ["cat-file", "blob", `:${number}:${path}`]).pipe(
-                    Effect.map((shownFile) => shownFile.stdout),
-                  ),
-          ),
-        )
-      const merged = unionOfLines(yield* stage(2), yield* stage(3))
+      const ours = yield* blobAt(folder, env, path, `:2:${path}`)
+      const theirs = yield* blobAt(folder, env, path, `:3:${path}`)
       yield* Effect.try({
-        try: () => writeFileSync(join(folder, path), merged),
+        // A command that records a run appends to the working file at any time, with no lock, so
+        // the file is read again right before it is replaced and its lines (the two sides git put
+        // there with its markers, and any run appended since the merge stopped) join the union:
+        // the stages alone would drop a run that landed after them.
+        try: () => {
+          const file = join(folder, path)
+          const appended = existsSync(file) ? withoutMarkers(readFileSync(file, "utf8")) : ""
+          writeFileSync(file, unionOfLines(ours, theirs, appended))
+        },
         catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) }),
       })
       yield* gitOk("merge", folder, env, ["add", "--", path])
@@ -759,27 +828,421 @@ const settleConflicts = (folder: string, env: Env, machine: string) =>
     return true
   })
 
+/** Whether git records a merge in progress, stopped on conflicts or not yet committed. */
+const mergeRecorded = (folder: string, env: Env) =>
+  git(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]).pipe(
+    Effect.map((result) => result.code === 0),
+  )
+
 /**
- * Brings the remote's `main` into this repository: fetches it and merges it. Machines write
- * different files, so the merge is a plain one, and unrelated histories (two machines that each
- * made their own repository, or a machine whose branch the remote squashed into `main`) are joined.
- * Conflicts that can only be two copies of one append-only file are settled ({@link
- * settleConflicts}); any other conflict aborts the merge, so the folder stays as it was, and the
- * sync fails with the reason. A remote without a `main` yet has nothing to bring. Only the events
- * folder of the remote is ever written to the working tree (see {@link IDENTITY}): its other
- * top-level files stay in git's objects, whatever their names. Links are never made in the working
- * tree (`core.symlinks=false`), so a link a remote holds becomes a plain file that no reader
- * follows.
+ * Concludes the merge in progress with the commit its message already holds. Git records the merge
+ * (`MERGE_HEAD`) a moment after it writes the unmerged index entries, so a merge a kill cut short
+ * there has none, and its commit takes a message of its own, unless the settled index is HEAD's
+ * (the remote held a subset of this repository's lines): there is nothing to commit then, and git
+ * would refuse.
  */
-const integrate = (folder: string, env: Env, machine: string) =>
+const commitMerge = (folder: string, env: Env) =>
   Effect.gen(function* () {
+    if (yield* mergeRecorded(folder, env))
+      return yield* gitOk("merge", folder, env, ["commit", "-q", "--no-verify", "--no-edit"])
+    const unchanged = yield* git(folder, env, ["diff", "--cached", "--quiet", "HEAD"])
+    if (unchanged.code === 0) return ""
+    return yield* gitOk("merge", folder, env, [
+      "commit",
+      "-q",
+      "--no-verify",
+      "-m",
+      "telemetry: settle an interrupted merge",
+    ])
+  })
+
+/** The runs {@link rescueRuns} keeps: the lines to add to each run file once it is restored. */
+type RescuedRuns = ReadonlyArray<{ readonly path: string; readonly lines: ReadonlyArray<string> }>
+
+/** The run files named in the NUL-separated output of a git command that lists paths. */
+const runPathsIn = (listed: string): ReadonlyArray<string> =>
+  listed.split("\0").filter((path) => RUN_PATH.test(path))
+
+/**
+ * The commits the open merge brings in: `MERGE_HEAD` when git records the merge, else the tips of
+ * the remote branches this repository fetched, which a merge cut short before git recorded it was
+ * merging.
+ */
+const incomingTips = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const recorded = yield* git(folder, env, ["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+    if (recorded.code === 0) return [recorded.stdout]
+    const fetched = yield* gitOk("merge", folder, env, [
+      "for-each-ref",
+      "--format=%(objectname)",
+      "refs/remotes/origin",
+    ])
+    return fetched.split("\n").filter((tip) => tip !== "")
+  })
+
+/**
+ * The runs a command appended to run files since the merge began, which a reset or an abort would
+ * drop: of every run file that differs from HEAD (a conflicted one, one the merge staged, one that
+ * only gained lines), the lines that are in none of the sides of the merge, HEAD's and the remote's
+ * (the commits {@link incomingTips} names, and the stages of a conflicted file). The lines of the
+ * two conflict sides git wrote into the file, and its marker lines, are not runs of the appended
+ * kind. A file the merge brought in whole (it equals an incoming side's file) holds no appended
+ * line, so it is not read: a few git processes list the files, whatever the number the merge
+ * touched cleanly, and only the files that differ from every side are read, with git processes of
+ * their own. A file over the size of a run file is not read: the report leaves it out too. Fails,
+ * so that nothing is reset, when a file cannot be listed or read.
+ */
+const rescueRuns = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const tips = yield* incomingTips(folder, env)
+    const conflicted = new Set(
+      (yield* unmergedPaths(folder, env)).filter((path) => RUN_PATH.test(path)),
+    )
+    let candidates = new Set(
+      runPathsIn(
+        yield* gitOk("merge", folder, env, [
+          "diff",
+          "--name-only",
+          "-z",
+          "HEAD",
+          "--",
+          EVENTS_FOLDER,
+        ]),
+      ),
+    )
+    for (const tip of tips) {
+      const apart = new Set(
+        runPathsIn(
+          yield* gitOk("merge", folder, env, [
+            "diff",
+            "--name-only",
+            "-z",
+            tip,
+            "--",
+            EVENTS_FOLDER,
+          ]),
+        ),
+      )
+      candidates = new Set([...candidates].filter((path) => apart.has(path)))
+    }
+    const rescued: Array<{ readonly path: string; readonly lines: ReadonlyArray<string> }> = []
+    for (const path of new Set([...candidates, ...conflicted])) {
+      const file = join(folder, path)
+      if (!existsSync(file) || sizeOf(file) > MAX_FILE_BYTES) continue
+      const known = new Set<string>()
+      const refs = [
+        `HEAD:${path}`,
+        ...tips.map((tip) => `${tip}:${path}`),
+        ...(conflicted.has(path) ? [`:2:${path}`, `:3:${path}`] : []),
+      ]
+      for (const ref of refs) {
+        // A side that cannot be read (too large) holds nothing known: more lines are kept, never fewer.
+        const side = yield* blobAt(folder, env, path, ref).pipe(Effect.orElseSucceed(() => ""))
+        for (const line of side.split("\n")) known.add(line)
+      }
+      const working = yield* Effect.try({
+        try: () => withoutMarkers(readFileSync(file, "utf8")),
+        catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) }),
+      })
+      const lines = working.split("\n").filter((line) => line.trim() !== "" && !known.has(line))
+      if (lines.length > 0) rescued.push({ path, lines })
+    }
+    return rescued
+  })
+
+/**
+ * The characters kept of each of the two reasons an abort that fails reports (what git said, and
+ * the files that could not be restored), so that both survive the cut of the failure text.
+ */
+const PART_LIMIT = 140
+
+/**
+ * Adds the rescued runs ({@link rescueRuns}) to the restored files, each line once, in a folder a
+ * reset removed too. Every file is tried, whatever one that fails; the failures are then reported
+ * together, as plain text of at most {@link PART_LIMIT} characters.
+ */
+const restoreRuns = (folder: string, rescued: RescuedRuns) =>
+  Effect.forEach(rescued, ({ path, lines }) =>
+    Effect.try({
+      try: () => {
+        const file = join(folder, path)
+        mkdirSync(dirname(file), { recursive: true })
+        const text = existsSync(file) ? readFileSync(file, "utf8") : ""
+        const present = new Set(text.split("\n"))
+        const missing = [...new Set(lines)].filter((line) => !present.has(line))
+        if (missing.length > 0)
+          appendFileSync(
+            file,
+            `${text === "" || text.endsWith("\n") ? "" : "\n"}${missing.join("\n")}\n`,
+          )
+      },
+      catch: (cause) => new TelemetryFailed({ step: "merge", detail: `${path}: ${String(cause)}` }),
+    }).pipe(
+      Effect.map(() => undefined),
+      Effect.catch((failure) => Effect.succeed(failure)),
+    ),
+  ).pipe(
+    Effect.flatMap((outcomes) => {
+      const failures = outcomes.filter((outcome) => outcome !== undefined)
+      return failures.length === 0
+        ? Effect.void
+        : Effect.fail(
+            new TelemetryFailed({
+              step: "merge",
+              detail: clean(failures.map((failure) => failure.detail).join("; "), PART_LIMIT),
+            }),
+          )
+    }),
+  )
+
+/**
+ * Puts the repository back as it was before the merge, which drops every uncommitted change, so the
+ * runs appended since are rescued first and added again after ({@link rescueRuns}). `merge --abort`
+ * refuses when a file the merge staged cleanly has gained a run since, and when no merge is
+ * recorded (a kill cut it short): then `reset --hard HEAD` does the same, after the rescue is
+ * repeated for the runs that landed while git refused. A reset that fails may have changed files
+ * before it did, so the rescued runs are added again then too, before the sync fails with git's
+ * reason: no run is dropped, and the repository stays as git left it.
+ */
+const abortMerge = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const rescued = yield* rescueRuns(folder, env)
+    const aborted = yield* git(folder, env, ["merge", "--abort"])
+    if (aborted.code === 0) return yield* restoreRuns(folder, rescued)
+    const again = yield* rescueRuns(folder, env)
+    const reset = yield* git(folder, env, ["reset", "--hard", "HEAD"])
+    const restoring = restoreRuns(folder, [...rescued, ...again])
+    if (reset.code === 0) return yield* restoring
+    const unrestored = yield* restoring.pipe(
+      Effect.map(() => ""),
+      Effect.catch((failure) => Effect.succeed(`; ${failure.detail}`)),
+    )
+    return yield* new TelemetryFailed({
+      step: "merge",
+      detail: `${clean(reset.stderr || `exit ${reset.code}`, PART_LIMIT)}${unrestored}`,
+    })
+  })
+
+/**
+ * Concludes the merge in progress, which stopped on conflicts: settles them and commits the merge
+ * ({@link settleConflicts}), or, when a path cannot be settled, aborts it ({@link abortMerge}).
+ * Says whether the merge was committed. A commit that fails after a successful settle fails the
+ * sync and leaves the settled merge open, so the next sync commits it ({@link finishOpenMerge})
+ * with every run it holds; an abort there would put the files back and rest on the rescue alone.
+ */
+const concludeMerge = (folder: string, env: Env, machine: string) =>
+  Effect.gen(function* () {
+    const settled = yield* settleConflicts(folder, env, machine).pipe(
+      Effect.catch(() => Effect.succeed(false)),
+    )
+    if (!settled) {
+      yield* abortMerge(folder, env)
+      return false
+    }
+    yield* commitMerge(folder, env)
+    return true
+  })
+
+/** What the sync says when a merge an earlier sync left open is still open after it tried. */
+const UNFINISHED = "a merge an earlier sync left open could be neither committed nor aborted"
+
+/**
+ * Whether the index of the open merge holds every run line the remote's side holds in a run file
+ * that differs between the two sides. It does not after a kill cut an abort short: git writes the
+ * index back to HEAD's, and removes `MERGE_HEAD` a moment later, so committing that state would
+ * record a merge that dropped the remote's runs. Only the files the index does not hold as
+ * `MERGE_HEAD` does are read (a file the merge brought in whole holds its runs), so the cost does
+ * not grow with the number of files the merge touched cleanly, and the first file that lacks a run
+ * decides. Anything that cannot be checked counts as no.
+ */
+const holdsTheirRuns = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const differing = yield* gitOk("merge", folder, env, [
+      "diff",
+      "--cached",
+      "--no-renames",
+      "--name-only",
+      "--diff-filter=MDT",
+      "-z",
+      "MERGE_HEAD",
+      "--",
+      EVENTS_FOLDER,
+    ])
+    for (const path of runPathsIn(differing)) {
+      const theirs = yield* blobAt(folder, env, path, `MERGE_HEAD:${path}`)
+      const staged = new Set((yield* blobAt(folder, env, path, `:0:${path}`)).split("\n"))
+      if (theirs.split("\n").some((line) => line.trim() !== "" && !staged.has(line))) return false
+    }
+    return true
+  }).pipe(Effect.orElseSucceed(() => false))
+
+/**
+ * Concludes a merge that a sync killed in the middle left open. A stopped merge keeps its state in
+ * the repository (unmerged index entries, conflict marker lines in the run files, `MERGE_HEAD`),
+ * and the next `git add` and `git commit` would commit those marker lines as if they were records.
+ * So, before anything is committed, a merge that is open (git records it, or its unmerged entries
+ * are there, which a kill a moment earlier leaves) is settled the way the sync's own merge is and
+ * committed, or aborted with the runs that landed since kept ({@link concludeMerge}). A merge with
+ * no conflict left is committed when its index holds the remote's runs, else aborted. A step that
+ * fails, or a merge still open afterwards, fails the sync before anything is committed, with the
+ * repository as it is and no run dropped; `telemetry` shows the failure and the next sync tries
+ * again.
+ */
+const finishOpenMerge = (folder: string, env: Env, machine: string) =>
+  Effect.gen(function* () {
+    const merging = yield* mergeRecorded(folder, env)
+    const conflicted = (yield* unmergedPaths(folder, env)).length > 0
+    if (!merging && !conflicted) return
+    const concluding =
+      merging && !conflicted && (yield* holdsTheirRuns(folder, env))
+        ? commitMerge(folder, env).pipe(Effect.asVoid)
+        : concludeMerge(folder, env, machine).pipe(Effect.asVoid)
+    yield* concluding.pipe(
+      Effect.mapError(
+        (error) =>
+          new TelemetryFailed({ step: "merge", detail: `${UNFINISHED}: ${clean(error.detail)}` }),
+      ),
+    )
+    if ((yield* mergeRecorded(folder, env)) || (yield* unmergedPaths(folder, env)).length > 0)
+      return yield* new TelemetryFailed({ step: "merge", detail: UNFINISHED })
+  })
+
+/** How old a lock file of the repository must be to count as one a killed git left behind. */
+const STALE_LOCK_MS = 60 * 60 * 1000
+
+/** The lock files git makes in `gitDir` (the index, `HEAD`, `ORIG_HEAD`, `config`) and below `refs`. */
+const lockFilesIn = (gitDir: string): ReadonlyArray<string> => {
+  const found: Array<string> = []
+  const visit = (dir: string, deep: boolean) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (deep) visit(join(dir, entry.name), true)
+      } else if (entry.name.endsWith(".lock")) found.push(join(dir, entry.name))
+    }
+  }
+  visit(gitDir, false)
+  visit(join(gitDir, "refs"), true)
+  return found
+}
+
+/**
+ * Removes the lock files a killed git left in the repository (`index.lock`, `HEAD.lock`,
+ * `ORIG_HEAD.lock`, `packed-refs.lock`, `config.lock` and the lock of a ref): while one is there,
+ * every later `git add`, `commit`, `merge` or `fetch` that needs it fails with "File exists", and
+ * so does every sync. A git of a sync holds a lock for seconds, so a lock more than
+ * {@link STALE_LOCK_MS} old is taken for a dead git's and removed; a younger one is left alone.
+ * Nothing proves that no git holds an old lock (a git suspended for that long would lose it), and
+ * nothing is done when a lock cannot be read or removed.
+ */
+const clearStaleLocks = (folder: string) =>
+  Effect.gen(function* () {
+    const locks = yield* Effect.try(() => lockFilesIn(join(folder, ".git"))).pipe(
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    )
+    for (const lock of locks)
+      yield* Effect.try(() => {
+        if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { force: true })
+      }).pipe(Effect.ignore)
+  })
+
+/**
+ * Takes git's conflict marker lines out of the run files that changed since the last commit, and
+ * says how many it took. A git killed in the middle of a merge can leave them in a working file
+ * beside an index that knows of no conflict, and `git add -A` would commit them as if they were
+ * records. A record is a JSON line, so a line that matches {@link CONFLICT_MARKER} is never one;
+ * the lines between the markers are the records of both sides, and stay. A file is rewritten only
+ * when it holds a marker line.
+ */
+const dropMarkerLines = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const listed = yield* gitOk("status", folder, env, [
+      "status",
+      "--porcelain",
+      "-z",
+      "--no-renames",
+      "--untracked-files=all",
+      "--",
+      EVENTS_FOLDER,
+    ])
+    let dropped = 0
+    for (const entry of listed.split("\0")) {
+      // Each entry is two status letters, a space and the path; the output is trimmed, so the first
+      // entry may have lost a leading space (` M path` reads `M path`).
+      const path = entry.replace(/^.{1,2} /, "")
+      const file = join(folder, path)
+      if (!RUN_PATH.test(path) || !existsSync(file) || sizeOf(file) > MAX_FILE_BYTES) continue
+      dropped += yield* Effect.try({
+        try: () => {
+          const text = readFileSync(file, "utf8")
+          const kept = withoutMarkers(text)
+          if (kept === text) return 0
+          writeFileSync(file, kept)
+          return text.split("\n").length - kept.split("\n").length
+        },
+        catch: (cause) => new TelemetryFailed({ step: "add", detail: String(cause) }),
+      })
+    }
+    return dropped
+  })
+
+/**
+ * Commits the run lines and `meta.json` files that are not committed yet, and says whether it made
+ * a commit and how many conflict marker lines it left out of the files first ({@link
+ * dropMarkerLines}). A command that records a run appends to a file of this repository at any time,
+ * with no lock, so the sync commits again right before it merges (see {@link integrate}).
+ */
+const commitRuns = (folder: string, env: Env) =>
+  Effect.gen(function* () {
+    const dropped = yield* dropMarkerLines(folder, env)
+    yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
+    const changed =
+      (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
+    if (changed)
+      yield* gitOk("commit", folder, env, [
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        `telemetry: runs up to ${new Date().toISOString()}`,
+      ])
+    return { changed, dropped }
+  })
+
+/** What git says when a merge would overwrite a file that has changes not committed yet. */
+const WOULD_OVERWRITE = /would be overwritten/i
+
+/** How many times the merge is tried again when a run is recorded between its commit and the merge. */
+const MERGE_ATTEMPTS = 3
+
+/**
+ * Brings a branch of the remote into this repository, `main` unless a machine's own branch is asked
+ * for (see {@link proposeBranch}): fetches it and merges it. Machines write different files, so the
+ * merge is a plain one, and unrelated histories (two machines that each made their own repository,
+ * a machine whose branch the remote squashed into `main`, or a branch another repository of this
+ * machine grew) are joined. The fetch takes a network round trip, during which a command may record
+ * a run into a day file the remote also changed (another harness of this machine pushed that day).
+ * Git refuses to merge over a file with uncommitted lines, so the runs are committed again right
+ * before the merge, and the merge is tried again (at most {@link MERGE_ATTEMPTS} times) when a run
+ * lands in the instant between that commit and the merge. The merge is refused before it changes
+ * anything, so no record is lost or doubled by the retry. Conflicts that can only be two copies of
+ * one append-only file are settled and committed ({@link concludeMerge}); any other conflict aborts
+ * the merge, which puts the folder back as it was except for the runs recorded since the merge
+ * stopped, and the sync fails with the reason. A remote without that branch yet has nothing to
+ * bring. Only the events folder of the remote is ever written to the working tree (see
+ * {@link IDENTITY}): its other top-level files stay in git's objects, whatever their names. Links
+ * are never made in the working tree (`core.symlinks=false`), so a link a remote holds becomes a
+ * plain file that no reader follows.
+ */
+const integrate = (folder: string, env: Env, machine: string, branch: string = BRANCH) =>
+  Effect.gen(function* () {
+    const tracking = trackingOf(branch)
     const fetched = yield* remoteGit(folder, env, [
       "fetch",
       "-q",
       "--no-tags",
       "--no-recurse-submodules",
       "origin",
-      `+refs/heads/${BRANCH}:${TRACKING}`,
+      `+refs/heads/${branch}:${tracking}`,
     ])
     if (fetched.code !== 0) {
       if (/couldn't find remote ref/i.test(fetched.stderr)) return
@@ -791,7 +1254,7 @@ const integrate = (folder: string, env: Env, machine: string) =>
       "-r",
       "-l",
       "-z",
-      TRACKING,
+      tracking,
       "--",
       EVENTS_FOLDER,
     ])
@@ -799,34 +1262,41 @@ const integrate = (folder: string, env: Env, machine: string) =>
     if (tooBig !== undefined)
       return yield* new TelemetryFailed({
         step: "merge",
-        detail: `the remote's ${BRANCH} was not merged: ${tooBig}`,
+        detail: `the remote's ${branch} was not merged: ${tooBig}`,
       })
-    const merged = yield* git(folder, env, [
-      "merge",
-      "-q",
-      "--no-edit",
-      "--no-verify",
-      "--allow-unrelated-histories",
-      "-m",
-      `telemetry: merge origin/${BRANCH}`,
-      TRACKING,
-    ])
-    if (merged.code === 0) return
-    const settled = yield* settleConflicts(folder, env, machine).pipe(
-      Effect.flatMap((ok) =>
-        ok
-          ? gitOk("merge", folder, env, ["commit", "-q", "--no-edit", "--no-verify"]).pipe(
-              Effect.as(true),
-            )
-          : Effect.succeed(false),
+    let merged = { code: 0, stdout: "", stderr: "" }
+    for (let left = MERGE_ATTEMPTS; left > 0; left -= 1) {
+      yield* commitRuns(folder, env)
+      merged = yield* git(folder, env, [
+        "merge",
+        "-q",
+        "--no-edit",
+        "--no-verify",
+        "--allow-unrelated-histories",
+        "-m",
+        `telemetry: merge origin/${branch}`,
+        tracking,
+      ])
+      if (merged.code === 0) return
+      if (!WOULD_OVERWRITE.test(merged.stderr)) break
+    }
+    // Every attempt was refused before it changed anything: nothing conflicted and there is nothing
+    // to settle or abort. The runs that arrived stay in the folder, and the next sync commits them.
+    if (WOULD_OVERWRITE.test(merged.stderr))
+      return yield* new TelemetryFailed({
+        step: "merge",
+        detail: `runs kept arriving while origin/${branch} was merged; the next sync tries again`,
+      })
+    // What git said is shown to the person, so it is plain text and short on this route too.
+    const concluded = yield* concludeMerge(folder, env, machine).pipe(
+      Effect.mapError(
+        (error) => new TelemetryFailed({ step: error.step, detail: clean(error.detail) }),
       ),
-      Effect.catch(() => Effect.succeed(false)),
     )
-    if (settled) return
-    yield* git(folder, env, ["merge", "--abort"])
+    if (concluded) return
     return yield* new TelemetryFailed({
       step: "merge",
-      detail: `merging origin/${BRANCH} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`,
+      detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`,
     })
   })
 
@@ -892,7 +1362,7 @@ const pullRequest = (
       "-f",
       `base=${BRANCH}`,
       "-f",
-      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Each machine writes only its own folder below events/, so this merges without conflicts.",
+      "body=HolyAgent telemetry records from one machine, proposed by `holyagent telemetry sync` because the protected main branch refused a direct push. Different machines write different folders below events/, so their pull requests do not conflict. The harnesses of one machine (Claude Code, Pi, Codex) share its folder and each keeps its own branch, so after you merge one of those pull requests, the others may show a conflict on the same day file; leave them, because the next sync of each harness merges main and brings its branch up to date.",
     ])
     const page = created.code === 0 ? Option.getOrUndefined(decodePull(created.stdout)) : undefined
     if (page !== undefined && PULL_PAGE.test(page.html_url)) return { pullRequest: page.html_url }
@@ -901,11 +1371,26 @@ const pullRequest = (
     }
   })
 
+/** A push `main` refused only because the remote moved on since the fetch. */
+const BEHIND = /non-fast-forward|fetch first|stale info/i
+
 /**
- * Puts the records on the machine's own branch, `machines/<id>`, when `main` refused a direct push
- * for a reason other than being behind (a protected branch, no permission), and proposes them by
- * pull request when the remote is on github.com. The branch is never forced: it only grows, because
- * every sync starts from the last one.
+ * How many times a sync fetches again when the remote moves between its fetch and its push, for
+ * `main` and for the machine's own branch.
+ */
+const ATTEMPTS = 3
+
+/**
+ * Puts the records on the machine's own branch, `machines/<id>` (see {@link branchOf}), when `main`
+ * refused a direct push for a reason other than being behind (a protected branch, no permission),
+ * and proposes them by pull request when the remote is on github.com. The branch is never forced:
+ * it only grows. A branch the remote already holds with a history this repository did not grow from
+ * (the host's "Update branch" advanced it, the plugin's data folder was removed and made again
+ * while the machine's id stayed, or an older version pushed it under an id that is the shared one
+ * now) refuses the push as behind, so the branch is fetched and merged like `main` (see
+ * {@link integrate}: unrelated histories are joined and the run files that both hold are settled to
+ * their union), and pushed again, at most {@link ATTEMPTS} times. No later sync is left to fail on
+ * a name another history took.
  */
 const proposeBranch = (
   folder: string,
@@ -916,14 +1401,14 @@ const proposeBranch = (
   refusal: string,
 ) =>
   Effect.gen(function* () {
-    const branch = `${BRANCH_PREFIX}${machine}`
+    const branch = branchOf(machine, harnessOf(env))
     const reason = `${BRANCH} refused the push (${clean(refusal, 160)})`
-    const pushed = yield* remoteGit(folder, env, [
-      "push",
-      "-q",
-      "origin",
-      `HEAD:refs/heads/${branch}`,
-    ])
+    let pushed = { code: 1, stdout: "", stderr: "" }
+    for (let attempt = 1; ; attempt += 1) {
+      pushed = yield* remoteGit(folder, env, ["push", "-q", "origin", `HEAD:refs/heads/${branch}`])
+      if (pushed.code === 0 || !BEHIND.test(pushed.stderr) || attempt === ATTEMPTS) break
+      yield* integrate(folder, env, machine, branch)
+    }
     if (pushed.code !== 0)
       return yield* new TelemetryFailed({
         step: "push",
@@ -939,12 +1424,6 @@ const proposeBranch = (
     const note = "note" in proposed ? `${reason}; ${proposed.note}` : reason
     return { branch, ...proposed, note } satisfies Published
   })
-
-/** A push `main` refused only because the remote moved on since the fetch. */
-const BEHIND = /non-fast-forward|fetch first|stale info/i
-
-/** How many times a sync fetches again when the remote moves between its fetch and its push. */
-const ATTEMPTS = 3
 
 /**
  * Brings the remote in and pushes. The remote is fetched and merged, then `main` is pushed; a push
@@ -989,34 +1468,50 @@ export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
+    yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
-    const machine = yield* ensureMachineId(folder).pipe(
+    // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
+    const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>
+      attempt.pipe(
+        Effect.tapError((error) =>
+          saveOutcome(folder, {
+            at: new Date().toISOString(),
+            error: `${error.step}: ${error.detail}`,
+          }),
+        ),
+      )
+    // Before anything is committed: see finishOpenMerge.
+    yield* kept(
+      finishOpenMerge(folder, env, (yield* readMachineId(folder, sharedMachineFile(env))) ?? ""),
+    )
+    const machine = yield* ensureMachineId(
+      folder,
+      sharedMachineFile(env),
+      claudeMachineId(env),
+    ).pipe(
       Effect.mapError((error) => new TelemetryFailed({ step: "machine", detail: error.detail })),
     )
     const name = (yield* telemetryMachineName(env)) ?? machine
-    yield* adoptFlatFiles(folder, machine)
+    yield* adoptFlatFiles(folder, env, machine)
     yield* writeMeta(folder, machine, name)
-    yield* gitOk("add", folder, env, ["add", "-A", "--", EVENTS_FOLDER])
-    const changed =
-      (yield* gitOk("status", folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])) !== ""
-    if (changed)
-      yield* gitOk("commit", folder, env, [
-        "commit",
-        "-q",
-        "--no-verify",
-        "-m",
-        `telemetry: runs up to ${new Date().toISOString()}`,
-      ])
-    if ((yield* remoteOf(folder, env)) === undefined) return { committed: changed, pushed: false }
-    const label = name === machine ? machine : `${name} (${machine})`
-    const published = yield* publish(folder, env, machine, label).pipe(
-      Effect.tapError((error) =>
-        saveOutcome(folder, {
-          at: new Date().toISOString(),
-          error: `${error.step}: ${error.detail}`,
-        }),
-      ),
-    )
-    yield* saveOutcome(folder, { at: new Date().toISOString(), ...published })
-    return { committed: changed, pushed: true, ...published } satisfies SyncResult
+    const { changed, dropped } = yield* commitRuns(folder, env)
+    // Lines that were not records are reported like the lines a report cannot read.
+    const skipped =
+      dropped === 0
+        ? undefined
+        : `${dropped} conflict marker ${dropped === 1 ? "line" : "lines"} a killed merge left in run files ${dropped === 1 ? "was" : "were"} not committed`
+    if ((yield* remoteOf(folder, env)) === undefined)
+      return {
+        committed: changed,
+        pushed: false,
+        ...(skipped === undefined ? {} : { note: skipped }),
+      } satisfies SyncResult
+    const harness = harnessOf(env)
+    const who = name === machine ? machine : `${name} (${machine})`
+    const label = harness === "claude" ? who : `${who}, ${harness}`
+    const published: Published = yield* kept(publish(folder, env, machine, label))
+    const note = [skipped, published.note].filter((part) => part !== undefined).join("; ")
+    const reported: Published = note === "" ? published : { ...published, note }
+    yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported })
+    return { committed: changed, pushed: true, ...reported } satisfies SyncResult
   })

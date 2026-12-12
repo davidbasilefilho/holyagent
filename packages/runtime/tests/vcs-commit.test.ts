@@ -278,6 +278,8 @@ describe("vcs identity", () => {
     const attempts = [
       ["--name", "Claude", "--email", USER_EMAIL],
       ["--name", "Octo", "--email", "noreply@anthropic.com"],
+      ["--name", "Codex", "--email", USER_EMAIL],
+      ["--name", "Octo", "--email", "noreply@openai.com"],
       ["--name", "Octo <x>", "--email", USER_EMAIL],
       ["--name", "Octo", "--email", "not-an-address"],
       ["--name", " ", "--email", USER_EMAIL],

@@ -124,7 +124,7 @@ describe("the capability registry", () => {
     const written = {
       pi: {
         features: {
-          web: "off",
+          web: false,
           processes: false,
           todo: true,
           ask: false,
@@ -458,7 +458,7 @@ describe("the browser-use capability entry", () => {
   test("its servers are withheld, with the reason, only while the MCP extension is off", () => {
     for (const form of ["headless", "normal"] as const) {
       expect(serversWithheld(entry, form, { mcp: true })).toBeUndefined()
-      expect(serversWithheld(entry, form, { mcp: false })).toContain("pi.features.mcp is off")
+      expect(serversWithheld(entry, form, { mcp: false })).toContain("pi.features.mcp is false")
     }
     // A capability that adds no server has nothing withheld.
     const todo = CAPABILITIES.find(({ name }) => name === "todo")

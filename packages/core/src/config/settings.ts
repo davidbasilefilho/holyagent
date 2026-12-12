@@ -11,6 +11,7 @@ import {
 } from "../setup/json-file.ts"
 import { refuseLinks } from "../setup/scope.ts"
 import { CONFIG_FILE, stateDirectory } from "../state/layout.ts"
+import { booleanFromText } from "./boolean.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 import type { Env } from "./environment.ts"
 import { SettingRefused } from "./errors.ts"
@@ -28,7 +29,7 @@ import {
 import { ConfigFile, defaultConfig } from "./schema.ts"
 
 /** The integrations whose own section may override a shared setting. */
-export const INTEGRATIONS = ["claude", "pi"] as const
+export const INTEGRATIONS = ["claude", "pi", "codex"] as const
 
 /** One integration of {@link INTEGRATIONS}. */
 export type Integration = (typeof INTEGRATIONS)[number]
@@ -47,7 +48,12 @@ export type SettingType =
       readonly max?: number
     }
   | { readonly kind: "string" }
-  | { readonly kind: "enum"; readonly values: ReadonlyArray<string> }
+  | {
+      readonly kind: "enum"
+      readonly values: ReadonlyArray<string>
+      /** Whether the boolean `false` is one more value: the setting is switched off. */
+      readonly orFalse?: true
+    }
   | { readonly kind: "list"; readonly values?: ReadonlyArray<string> }
   | { readonly kind: "json" }
 
@@ -85,11 +91,13 @@ export interface SettingGroup {
 export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "general", title: "General settings shared by every integration" },
   { name: "telemetry", title: "Telemetry, shared by every integration" },
-  { name: "claude", title: "Claude Code: overrides of shared settings" },
+  { name: "claude", title: "Claude Code: the integration switch and overrides of shared settings" },
   {
     name: "pi",
-    title: "Pi: model routing, capabilities, T3 Code and overrides of shared settings",
+    title:
+      "Pi: the integration switch, model routing, capabilities, T3 Code and overrides of shared settings",
   },
+  { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
@@ -126,10 +134,15 @@ const typeOf = (ast: Ast): SettingType => {
     }
     case "Literal":
       return { kind: "enum", values: [String(ast.literal)] }
-    case "Union":
-      return ast.types.every((member) => member._tag === "Literal")
-        ? { kind: "enum", values: ast.types.map((member) => String(member.literal)) }
-        : { kind: "json" }
+    case "Union": {
+      if (!ast.types.every((member) => member._tag === "Literal")) return { kind: "json" }
+      const words = ast.types.flatMap((member) => (member.literal === false ? [] : [member]))
+      return {
+        kind: "enum",
+        values: words.map((member) => String(member.literal)),
+        ...(words.length < ast.types.length ? { orFalse: true as const } : {}),
+      }
+    }
     case "Arrays": {
       const item = ast.rest[0] ?? ast.elements[0]
       if (item?._tag === "String") return { kind: "list" }
@@ -168,7 +181,7 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "telemetry.autosync",
-    "Sync the recorded runs with the telemetry remote in the background; off until you opt in",
+    "Sync the recorded runs with the telemetry remote in the background; false until you opt in",
   ],
   [
     "telemetry.machineName",
@@ -185,14 +198,25 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
   ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
-  ["pi.enable", "Whether the Pi integration is on"],
+  [
+    "claude.enable",
+    "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it",
+  ],
+  [
+    "pi.enable",
+    "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
+  ],
+  [
+    "codex.enable",
+    "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
+  ],
   ["pi.provider", "The default Pi model provider"],
   ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
   ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
   ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
   ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
   ["pi.routes.*.thinking", "The reasoning level of this route; unset uses the provider's table"],
-  ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit or off"],
+  ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit, or false for none"],
   ["pi.codemode.mode", "Whether codemode sits beside other tools (on) or replaces them (only)"],
   ["pi.codemode.maxWorkers", "The most codemode workers that run at once"],
   [
@@ -357,15 +381,6 @@ export const settingsView = (sources: SettingsSources, integration: Integration 
     } satisfies SettingsView
   })
 
-const BOOLEANS: Readonly<Record<string, boolean>> = {
-  true: true,
-  on: true,
-  yes: true,
-  false: false,
-  off: false,
-  no: false,
-}
-
 const bad = (key: SettingKey, text: string, expected: string) =>
   new Usage({
     message: `${JSON.stringify(text)} is not a valid value for ${key.path}`,
@@ -373,18 +388,20 @@ const bad = (key: SettingKey, text: string, expected: string) =>
   })
 
 /**
- * Reads the text given on the command line as a value of the setting's type: a boolean as
- * true/false/on/off/yes/no, a number, one of the allowed words, a list as comma-separated words or
- * a JSON array, and JSON text for a structured setting. The schema still decodes the result before
- * anything is written, so a value this accepts can be refused there (a model id with a space).
+ * Reads the text given on the command line as a value of the setting's type: a boolean as true or
+ * false (and, as 0.4.5 took them, silently on, off, yes and no, see {@link booleanFromText}), a
+ * number, one of the allowed words, a list as comma-separated words or a JSON array, and JSON text
+ * for a structured setting. A word setting that can also be switched off (`orFalse`) takes false,
+ * and the off words, as the boolean `false`. The schema still decodes the result before anything is
+ * written, so a value this accepts can be refused there (a model id with a space).
  */
 export const parseSettingValue = (key: SettingKey, text: string) => {
   const { type } = key
   switch (type.kind) {
     case "boolean": {
-      const value = BOOLEANS[text.trim().toLowerCase()]
+      const value = booleanFromText(text)
       return value === undefined
-        ? Effect.fail(bad(key, text, "true, false, on or off"))
+        ? Effect.fail(bad(key, text, "true or false"))
         : Effect.succeed<unknown>(value)
     }
     case "number": {
@@ -405,9 +422,17 @@ export const parseSettingValue = (key: SettingKey, text: string) => {
           )
     }
     case "enum":
+      if (type.orFalse === true && booleanFromText(text) === false)
+        return Effect.succeed<unknown>(false)
       return type.values.includes(text)
         ? Effect.succeed<unknown>(text)
-        : Effect.fail(bad(key, text, `one of ${type.values.join(", ")}`))
+        : Effect.fail(
+            bad(
+              key,
+              text,
+              `one of ${[...type.values, ...(type.orFalse === true ? ["false"] : [])].join(", ")}`,
+            ),
+          )
     case "string":
       return Effect.succeed<unknown>(text)
     case "list": {

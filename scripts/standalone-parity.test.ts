@@ -180,9 +180,7 @@ describe("standalone skills on every host", () => {
         text: withoutNote(claudeFiles.find((file) => file.path === skillPath)?.content ?? ""),
       })
     }
-    const codexOwn = await Effect.runPromise(
-      standaloneSkillFiles("gpt-6.2", (source) => source, undefined, { host: "codex" }),
-    )
+    const codexOwn = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", (source) => source))
     const codexFiles = codex.flatMap(({ files }) => files)
     for (const { path, content } of codexOwn)
       expect({ path, text: withoutNote(content) }).toEqual({

@@ -25,7 +25,7 @@ export const WEB_KIT_PACKAGE = "pi-web-kit" as const satisfies PiPackageName
  * web choice is `pi-web-kit` ({@link webChoice}: asked for, or the provider offers no web tools). A
  * disabled capability is neither loaded nor required, and neither is one the form does not offer
  * (computer use in the headless form); the web tools of a provider that offers them load no
- * package, and with `pi.enable` off nothing is loaded. The profile defaults to the selected
+ * package, and with `pi.enable` false nothing is loaded. The profile defaults to the selected
  * provider's, and the form to `normal`; a test passes another of either, or its own `definitions`.
  * A capability whose native library does not cover the `platform` (the machine's by default) is not
  * offered either, so its package is neither loaded nor required there.

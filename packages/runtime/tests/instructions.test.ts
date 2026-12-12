@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { ROUTES } from "../src/domain/route.ts"
-import { FAMILIES, type Family, roleFolder } from "../src/instructions/families.ts"
+import { FAMILIES, type Family } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
 import { OWNED_SKILLS, skillFiles, standaloneSkillFiles } from "../src/instructions/skills.ts"
 
@@ -128,24 +128,76 @@ const CLI_CHECKS: Record<Family, (files: ReadonlyArray<string>) => void> = {
 describe.each(FAMILIES)("instruction sources of family %s", (family) => {
   const FAMILY = join(INSTRUCTIONS, family)
 
-  test("hold the root, the specialist conduct, a role per route, skills and requirements", () => {
+  test("hold the root, the specialist conduct, skills and requirements", () => {
     expect(FILES.length).toBeGreaterThan(0)
     for (const folder of ["root", "specialist"])
       expect(readdirSync(join(FAMILY, folder)).length).toBeGreaterThan(0)
-    for (const folder of ["root", "specialist", "roles", "skills"])
+    for (const folder of ["root", "specialist", "skills"])
       expect(readdirSync(join(INSTRUCTIONS, "requirements", folder)).length).toBeGreaterThan(0)
   })
 
-  test("have one roles/<role>/<specialist> folder for each route and no other", () => {
-    const folders = readdirSync(join(FAMILY, "roles"))
-      .flatMap((role) =>
-        readdirSync(join(FAMILY, "roles", role)).map((specialist) => `${role}-${specialist}`),
-      )
-      .toSorted()
-    expect(folders).toEqual(ROUTES.map((route) => route.agent).toSorted())
-    for (const agent of folders)
-      for (const section of readdirSync(join(FAMILY, roleFolder(agent))))
-        expect(read(join(FAMILY, roleFolder(agent), section)).trim()).not.toBe("")
+  test("keep the method of each kind of work in the methods skill, not in a roles folder", () => {
+    expect(readdirSync(FAMILY)).not.toContain("roles")
+    const references = readdirSync(join(FAMILY, "skills/methods/references")).toSorted()
+    expect(references).toEqual([
+      "changes.md",
+      "code-review.md",
+      "debugging.md",
+      "instruction-text.md",
+      "library-documentation.md",
+      "operations.md",
+      "research.md",
+      "security-review.md",
+      "visual.md",
+    ])
+    const skill = read(join(FAMILY, "skills/methods/SKILL.md"))
+    for (const reference of references) {
+      expect(read(join(FAMILY, "skills/methods/references", reference)).trim()).not.toBe("")
+      expect(skill).toContain(`(references/${reference})`)
+    }
+  })
+
+  test("name in the methods index the roles each reference serves, so the role of a brief maps to its reference", () => {
+    const skill = read(join(FAMILY, "skills/methods/SKILL.md"))
+    const serves: Record<string, ReadonlyArray<string>> = {
+      debugging: ["Worker.debugging"],
+      "code-review": ["Reviewer.code", "Reviewer.testing", "Reviewer.audit"],
+      "security-review": ["Reviewer.security"],
+      changes: ["Worker.mechanical", "Worker.integration", "Worker.implementation"],
+      operations: ["Worker.operations", "Worker.validation"],
+      research: [
+        "Librarian.lookup",
+        "Librarian.research",
+        "Explorer.lookup",
+        "Explorer.map",
+        "Explorer.trace",
+      ],
+      visual: ["Worker.visual", "Reviewer.visual"],
+      "instruction-text": ["Worker.implementation", "Reviewer.artifact"],
+    }
+    for (const [reference, roles] of Object.entries(serves)) {
+      const line = skill.split("\n").find((entry) => entry.includes(`(references/${reference}.md)`))
+      for (const role of roles)
+        expect({ reference, role, named: line?.includes(role) }).toEqual({
+          reference,
+          role,
+          named: true,
+        })
+    }
+    // Every role has a reference, library documentation aside, which any role may need.
+    for (const route of ROUTES)
+      expect({ role: route.roleTask, named: skill.includes(route.roleTask) }).toEqual({
+        role: route.roleTask,
+        named: true,
+      })
+  })
+
+  test("have a role that cannot edit files report a missing ctx7 instead of installing it", () => {
+    const text = read(join(FAMILY, "skills/methods/references/library-documentation.md"))
+    expect(text).toContain("`holyagent doctor --fix`")
+    expect(text).toContain(
+      "A role that cannot edit files reports the missing `ctx7` instead of installing it",
+    )
   })
 
   test("give each skill a folder named after it and only the frontmatter keys claude.ai accepts", () => {
@@ -187,7 +239,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
-    // Claude keeps the route to hillclimb out of its core, so it lives with the skill routing.
+    // The full route to hillclimb lives with the skill routing; the opening rules carry the trigger.
     const hillclimbRoute = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
@@ -203,19 +255,22 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(hillclimbRoute).toContain("Ordinary building, fixing, writing and research")
     expect(hillclimbRoute).not.toContain("more than one change-and-check cycle")
     expect(hillclimbRoute).not.toContain("another quality")
+    // The root names visual work and points to `dev-server`, which holds its rules.
     const routing = read(join(FAMILY, "root/skills.md"))
-    expect(routing).toContain("Your final pass decides visual acceptance")
-    expect(routing).toContain(
+    const visual = read(join(FAMILY, "skills/dev-server/SKILL.md"))
+    expect(visual).toContain("Your final pass decides visual acceptance")
+    expect(visual).toContain(
       "complete and accept baseline collection before dispatching any task source-writing Assignment",
     )
-    expect(routing).toContain("may dispatch the baseline collector first")
+    expect(visual).toContain("may dispatch the baseline collector first")
     // A short request to improve existing work loads hillclimb, and work whose result renders is
     // visual work whatever the request calls it, so its design skill and review follow unasked.
     expect(hillclimbRoute).toContain(
       "or to improve or polish existing work, however briefly worded",
     )
     expect(routing).toContain("is visual work whatever the request calls it")
-    expect(routing).toContain("Give every specialist whose work changes or judges what renders")
+    expect(routing).toContain("load the HolyAgent `dev-server` skill")
+    expect(visual).toContain("Give every specialist whose work changes or judges what renders")
     const hillclimb = skills.find((skill) => skill.path === "hillclimb/SKILL.md")?.content
     const references = skills
       .filter((skill) => skill.path.startsWith("hillclimb/references/"))
@@ -398,9 +453,98 @@ describe("instruction sources", () => {
   test("the hillclimb description tests when to loop, excludes direct work and names its design-skill neighbor", () => {
     const description = SKILL_DESCRIPTIONS.hillclimb ?? ""
     expect(description).toContain("judged against a baseline over several trials")
+    expect(description).toContain(
+      "a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller",
+    )
     expect(description).toContain("Not for ordinary building, fixing, writing or research")
     expect(description).toContain("stay direct")
     expect(description).toContain("platform design skills hold the visual checklist")
+  })
+
+  test("the state-mode description keeps its triggers and adds editing a record and carrying the state branch", () => {
+    const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
+    for (const part of [
+      "before a clone's first Intent",
+      "resuming or handing off work",
+      "an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote",
+      "the CLI's edit and sync commands, never by hand",
+      "not what an Intent contains",
+    ])
+      expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
+    expect(description.length).toBeLessThan(1024)
+  })
+
+  test("every state-mode skill keeps state current through the CLI's edit and sync commands and never by hand, with the reason", () => {
+    for (const family of FAMILIES) {
+      const skill = read(join(INSTRUCTIONS, family, "skills/state-mode/SKILL.md"))
+      for (const part of [
+        "Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree",
+        "Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing",
+        "- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`",
+        "- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>`",
+        "Only a Ready Assignment of an open Intent at its live revision is edited",
+        "- `state sync`, in `branch` mode: fetches the state branch",
+        "pushes what the remote lacks without forcing",
+        "In `work` and `local` mode it says there is nothing to carry",
+        "push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed",
+      ])
+        expect({ family, part, found: skill.includes(part) }).toEqual({ family, part, found: true })
+      expect({ family, found: skill.includes("plain Git there") }).toEqual({ family, found: false })
+    }
+  })
+
+  test("every root names the measurable-target case that loads hillclimb among its opening rules and in the skill routing and skill text", () => {
+    for (const family of FAMILIES) {
+      const root = (file: string) => read(join(INSTRUCTIONS, family, "root", file))
+      expect({
+        family,
+        found: root("identity.md").includes(
+          "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
+        ),
+      }).toEqual({ family, found: true })
+      const routing = `${root("skills.md")}\n${root("delegating.md")}`
+      expect({
+        family,
+        found: routing.includes(
+          "the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: read(join(INSTRUCTIONS, family, "skills/hillclimb/SKILL.md")).includes(
+          "a stated target on a measurable outcome (a time, size or count to reach), a request to make something faster or smaller",
+        ),
+      }).toEqual({ family, found: true })
+    }
+  })
+
+  test("every root spells the vcs pr flags, runs the affected build and formatter before the first full gate, and runs a gate that takes the lease directly", () => {
+    for (const family of FAMILIES) {
+      const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
+      const assignments = read(join(INSTRUCTIONS, family, "root/assignments.md"))
+      expect({
+        family,
+        found: control.includes("vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]"),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: assignments.includes(
+          "run the build or generator task and the formatter that the change affects",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: assignments.includes(
+          "taking the task names from the project's manifest or task list, never a guess",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found:
+          assignments.includes("`lease run -- <command>`") &&
+          assignments.includes("that already takes the lease itself"),
+      }).toEqual({ family, found: true })
+    }
   })
 
   test("all root families use the integration base unless the project or user requires a stack", () => {
@@ -411,6 +555,74 @@ describe("instruction sources", () => {
       expect(plan).toContain("does not opt the project into stacking")
       expect(plan).not.toContain("stacks in work order by default")
     }
+  })
+
+  test("have every root create the work branch's worktree before reading the repo when on the base, default or an assigned branch, and work only there, with the cloud primary-checkout rule kept", () => {
+    for (const family of FAMILIES) {
+      const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
+      const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
+      expect({
+        family,
+        found: identity.includes(
+          "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found:
+          /on the base, default or an assigned branch, or to work in a worktree, create the conventional branch/i.test(
+            identity,
+          ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: identity.includes("read, edit, commit and push only there"),
+      }).toEqual({ family, found: true })
+      expect({ family, found: identity.includes("Before the first commit") }).toEqual({
+        family,
+        found: false,
+      })
+      expect({
+        family,
+        found: control.includes(
+          "leave the primary checkout on the assigned branch at its start commit",
+        ),
+      }).toEqual({ family, found: true })
+    }
+  })
+
+  test("have every root say where the branch name convention is read and settle the fallback names without searching tags or remote refs", () => {
+    for (const family of FAMILIES) {
+      const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
+      const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))
+      expect({
+        family,
+        found:
+          /\(CONTRIBUTING, AGENTS\.md,? (or )?CLAUDE\.md, else (the names of its )?recent branch(es)?\)/.test(
+            identity,
+          ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: /(search no|without searching) tags or remote refs/.test(`${identity}\n${plan}`),
+      }).toEqual({ family, found: true })
+      expect({ family, found: /ls-remote/.test(`${identity}\n${plan}`) }).toEqual({
+        family,
+        found: false,
+      })
+    }
+  })
+
+  test("give the Claude root the vcs commit invocation where it first names the command, and no other root names it", () => {
+    const first = (family: Family) => read(join(INSTRUCTIONS, family, "root/identity.md"))
+    expect(first("claude-5.5")).toContain(
+      "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
+    )
+    expect(read(join(INSTRUCTIONS, "claude-5.5", "root/version-control.md"))).not.toContain(
+      "vcs --help",
+    )
+    for (const family of FAMILIES.filter((name) => name !== "claude-5.5"))
+      expect({ family, found: /vcs commit/.test(first(family)) }).toEqual({ family, found: false })
   })
 
   test("refer to no skill that has been folded into the root rules or the CLI help", () => {

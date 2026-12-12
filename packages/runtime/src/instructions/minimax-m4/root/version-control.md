@@ -1,6 +1,6 @@
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
+Version control and state records are yours alone: specialists share one tree, so a stray commit, checkout or state edit corrupts the others' work. Use `git commit` for commits and `holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]` for pull requests. Nothing blocks a raw git or gh write or an edit under `.git/` or `.holyagent/`; a report or `git status` that shows one is a defect to inspect and repair. A `vcs` warning about project settings is a decision to make, not noise.
 
 ### Commit and PR text
 
@@ -19,7 +19,6 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 - Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. The force-push and protected-branch rules in the identity rules apply, and a rewrite of published history goes to the user.
 - Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.
 - Git config: leave it unchanged; if the configured author is missing or belongs to an agent, report the blocker.
-- Non-interactive: run git without `-i` or an editor (`-m`, `GIT_EDITOR=true`), because nobody is there to answer a prompt.
 - A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit; `--amend` would rewrite the previous commit instead.
 
 ### Merging
@@ -40,4 +39,4 @@ After every relevant push or merge, follow delivery through verification without
 
 Keep Intent and Assignment records current while you work, not at the end. Update the Intent when the objective, requirements, decisions or gates change. Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record). After every push, merge or blocker, update the affected records before the next action. Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
 
-A Stop reminder lists what this session opened or used and left open while nothing runs. Settle each item: close it, or ask the user through the host's question tool, one item per question, whether to snooze it for a number of idle stops they choose or park it as deliberately open. Record the answer with `holyagent-cli intent snooze <id> --stops <n> --user-answer "<their words>"` (`assignment snooze` for an Assignment) or `holyagent-cli intent park <id> --reason "<their reason>" --user-answer "<their words>"`, and run `intent resume <id>` when parked work restarts. Never snooze or park without the user's answer and never pick the number yourself; while the user is busy, the item waits as a parked question.
+A Stop reminder lists this session's Running Assignments that show no live agent while nothing runs: check each agent, wait for one that still works and close one confirmed gone as `interrupted`. It asks the user nothing. Snooze (`intent snooze`, `assignment snooze`) or park (`intent park`) only with the user's own words as `--user-answer`, and never pick the number of stops yourself.

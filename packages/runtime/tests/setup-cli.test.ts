@@ -428,7 +428,7 @@ describe("holyagent setup and doctor as commands", () => {
     expect(result.stdout).toContain(
       '+ modelSettings.claude-sonnet-5-5.effortLevel: added "xhigh"\n',
     )
-    expect(result.stdout).toEndWith("dry run: would add 11, nothing written\n")
+    expect(result.stdout).toEndWith("dry run: would add 12, nothing written\n")
     expect(await Bun.file(settings()).exists()).toBe(false)
   })
 
@@ -452,19 +452,20 @@ describe("holyagent setup and doctor as commands", () => {
     })
   })
 
-  test("setup leaves includeGitInstructions to an answer: a note without one, then apply or keep", async () => {
+  test("setup keeps Claude Code's git instructions and says nothing about them unless apply or keep is passed", async () => {
     const plain = await cli(["setup", "--dry-run", "--skip-ctx7"])
-    expect(plain.stdout).not.toContain("+ includeGitInstructions")
-    expect(plain.stdout).toMatch(/^~ includeGitInstructions: recommended false, not answered yet/m)
+    expect(plain.code).toBe(0)
+    expect(plain.stdout).not.toContain("includeGitInstructions")
+    expect(plain.stdout).not.toContain("not answered")
     const apply = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "apply"])
     expect(apply.code).toBe(0)
     expect(apply.stdout).toContain("+ includeGitInstructions: added false\n")
-    expect(apply.stdout).toEndWith("dry run: would add 12, nothing written\n")
+    expect(apply.stdout).toEndWith("dry run: would add 13, nothing written\n")
     const keep = await cli(["setup", "--dry-run", "--skip-ctx7", "--git-instructions", "keep"])
     expect(keep.stdout).toContain(
       "~ includeGitInstructions: would keep Claude Code's git instructions",
     )
-    expect(keep.stdout).toEndWith("dry run: would add 11, nothing written\n")
+    expect(keep.stdout).toEndWith("dry run: would add 12, nothing written\n")
   })
 
   test("setup no longer accepts the web, git on|off and effort opt-ins", async () => {
@@ -486,19 +487,19 @@ describe("holyagent setup and doctor as commands", () => {
     const flags = ["setup", "--skip-ctx7", "--subagent-cache-ttl", "5m"]
     const first = await cli(flags)
     expect(first.code).toBe(0)
-    expect(first.stdout).toEndWith("added 11\n")
+    expect(first.stdout).toEndWith("added 12\n")
     const written = (await Bun.file(settings()).json()) as { subagentPromptCacheTtl?: string }
     expect(written.subagentPromptCacheTtl).toBe("5m")
     const second = await cli(flags)
     expect(second.code).toBe(0)
     const changes = second.stdout.split("\n").filter((line) => /^[+!~-] /.test(line))
-    expect(changes).toHaveLength(3)
-    expect(changes.slice(0, 2)).toEqual([
+    // Claude Code's git instructions stay in force by default, so setup has no note to repeat.
+    expect(changes).toEqual([
       "~ scope: user (default)",
       "- ctx7: skipped by flag; anonymous documentation readiness was not verified",
+      // The telemetry choices stay open until one is given; see setup-telemetry.test.ts.
+      expect.stringMatching(/^~ telemetry: not chosen yet; /),
     ])
-    // The unanswered git recommendation stays a note until it is answered; nothing is added.
-    expect(changes[2]).toStartWith("~ includeGitInstructions: recommended false")
     expect(second.stdout).toEndWith("no changes\n")
   })
 

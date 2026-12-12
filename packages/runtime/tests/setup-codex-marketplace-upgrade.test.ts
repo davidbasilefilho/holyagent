@@ -39,6 +39,8 @@ const pluginCache = (home: string) =>
 const sourceTree = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
 const manifestAt = (market: string) => join(market, ".agents", "plugins", "marketplace.json")
 const pluginSection = "[plugins." + JSON.stringify(CODEX_PLUGIN) + "]\nenabled = true\n"
+// What setup appends to an existing config.toml so the commands Codex runs see the host.
+const hostTable = '\n[shell_environment_policy.set]\nHOLYAGENT_HOST = "codex"\n'
 const marketSection = (source: string, type = "local", literal = false) =>
   "[marketplaces." +
   JSON.stringify(CODEX_MARKETPLACE) +
@@ -218,7 +220,7 @@ test("a receipt-backed three-skill source can be upgraded without touching its e
       pluginSection
     await Bun.write(p.config, original)
     expect(await p.apply()).toMatchObject({ ok: true })
-    expect(await Bun.file(p.config).text()).toBe(original)
+    expect(await Bun.file(p.config).text()).toBe(original + hostTable)
     expect(await files(oldCache)).toEqual(priorCache)
     expect(Object.keys(await files(pluginCache(p.home))).length).toBeGreaterThan(4)
   } finally {
@@ -667,7 +669,10 @@ test.each(["current", "two-category", "dev-build", "three-skill", "previous-way"
       expect(await p.apply({ expectedPlan: fingerprint })).toMatchObject({ ok: true })
       const after = await Bun.file(p.config).text()
       expect(after).toBe(
-        before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) + "\n" + pluginSection,
+        before.replace(JSON.stringify(old.market), JSON.stringify(p.market)) +
+          "\n" +
+          pluginSection +
+          hostTable,
       )
       expect(await files(old.home)).toEqual(prior)
       expect(await Bun.file(manifestAt(p.market)).exists()).toBe(true)

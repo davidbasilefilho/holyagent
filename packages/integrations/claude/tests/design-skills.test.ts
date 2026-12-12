@@ -201,10 +201,12 @@ describe("the platform design skills", () => {
 /** Instruction sources whose line {@link MATERIALITY_MARKER} the build replaces with the definition. */
 const MATERIALITY_SOURCES = ["design-core/core.md", "specialist/interface-inspection.md"]
 /**
- * The generated files that carry the definition: both inspecting agents, the four design skills and
- * the copy of each design skill in the design plugin.
+ * The generated files that carry the definition: the visual base agents and the two visual aliases,
+ * the four design skills and the copy of each design skill in the design plugin.
  */
 const MATERIALITY_OUTPUTS = [
+  "agents/default-visual.md",
+  "agents/heavy-visual.md",
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
   ...DESIGN_SKILLS.map((name) => `dist/holyagent/skills/${name}/SKILL.md`),
@@ -217,13 +219,18 @@ const DEFINITION_MARKERS = [
 ]
 
 describe("the materiality definition", () => {
-  test("the shipped root decides visual acceptance without a separate skill body", () => {
+  test("the shipped root decides visual acceptance through dev-server, without a separate skill body", () => {
     const root = generated.find(({ path }) => path.endsWith("agents/holyagent.md"))?.content ?? ""
+    const devServer =
+      generated.find(({ path }) => path.endsWith("holyagent/skills/dev-server/SKILL.md"))
+        ?.content ?? ""
     const reviewer =
-      generated.find(({ path }) => path.endsWith("agents/reviewer-visual.md"))?.content ?? ""
-    expect(root).toContain("Your final pass decides visual acceptance")
-    expect(root).toContain("A report alone cannot establish a visual pass")
-    expect(root).toContain("If captures are missing or unviewable")
+      generated.find(({ path }) => path.endsWith("holyagent/skills/methods/references/visual.md"))
+        ?.content ?? ""
+    expect(root).toContain("load the HolyAgent `dev-server` skill")
+    expect(devServer).toContain("Your final pass decides visual acceptance")
+    expect(devServer).toContain("A report alone cannot establish a visual pass")
+    expect(devServer).toContain("If captures are missing or unviewable")
     expect(reviewer).toContain("Report the viewport or frame, interaction and visible result")
     expect(reviewer).toContain(
       "an intermediate comparison only when it changes the evidence or risk",

@@ -12,6 +12,7 @@ import {
   INTEGRATIONS,
   SETTING_GROUPS,
   SETTINGS,
+  parseSettingValue,
   settingNamed,
 } from "@holyagent/core/config/settings.ts"
 import { $ } from "bun"
@@ -144,14 +145,21 @@ describe("the settings catalogue", () => {
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
     expect(config.telemetry).toEqual({ enable: true, autosync: false })
-    expect("codex" in config).toBe(false)
-    expect(config.claude).toEqual({})
+    expect(config.codex).toEqual({ enable: true })
+    expect(config.claude).toEqual({ enable: true })
     expect(config.pi.telemetry).toBeUndefined()
     const strict = Schema.decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })
-    // Codex is not an integration of the settings: its section is refused, not ignored.
+    // Codex is an integration of the settings, with the switch and the telemetry overrides alone:
+    // any other key of its section is refused, not ignored.
     await expect(
       Effect.runPromise(strict({ codex: { telemetry: { enable: true } } })),
+    ).resolves.toBeDefined()
+    await expect(
+      Effect.runPromise(strict({ codex: { telemetry: { machineName: "x" } } })),
     ).rejects.toThrow()
+    await expect(Effect.runPromise(strict({ codex: { enable: false } }))).resolves.toBeDefined()
+    await expect(Effect.runPromise(strict({ codex: { enable: "off" } }))).rejects.toThrow()
+    await expect(Effect.runPromise(strict({ codex: { effort: "high" } }))).rejects.toThrow()
     await expect(Effect.runPromise(strict({ telemetry: { enable: "yes" } }))).rejects.toThrow()
     await expect(
       Effect.runPromise(strict({ telemetry: { machineName: "work laptop" } })),
@@ -345,6 +353,7 @@ describe("an integration's override of a shared setting", () => {
     await write(userFile(), { claude: { telemetry: { enable: false } } })
     const { data } = await agent(["settings", "ls", "claude"], { HOLYAGENT_HOST: "claude" })
     expect(data["settings"]).toEqual([
+      expect.objectContaining({ key: "claude.enable", value: true, source: "default" }),
       expect.objectContaining({ key: "claude.telemetry.enable", value: false, source: "user" }),
       expect.objectContaining({ key: "claude.telemetry.autosync", value: null, source: "default" }),
     ])
@@ -353,7 +362,7 @@ describe("an integration's override of a shared setting", () => {
 
 describe("settings set and unset", () => {
   test("write the user file by default and report the value that now applies", async () => {
-    const result = await agent(["settings", "set", "telemetry.autosync", "on"])
+    const result = await agent(["settings", "set", "telemetry.autosync", "true"])
     expect(result.code).toBe(0)
     expect(result.data).toMatchObject({
       ok: true,
@@ -366,6 +375,81 @@ describe("settings set and unset", () => {
     })
     expect(await read(userFile())).toEqual({ telemetry: { autosync: true } })
     expect((await agent(["settings", "get", "telemetry.autosync"])).data["value"]).toBe(true)
+  })
+
+  test("take true and false for every boolean setting, and on, off, yes and no as aliases of them", async () => {
+    const booleans = SETTINGS.filter(({ type }) => type.kind === "boolean")
+    // The settings that 0.4.5 and 0.5.0 list as booleans, the integration switches among them.
+    expect(booleans.map(({ path }) => path)).toEqual(
+      expect.arrayContaining([
+        "telemetry.enable",
+        "telemetry.autosync",
+        "claude.enable",
+        "pi.enable",
+        "codex.enable",
+        "pi.t3.worktrees",
+        "pi.features.justBash",
+      ]),
+    )
+    const words = [
+      ["true", true],
+      ["false", false],
+      ["on", true],
+      ["off", false],
+      ["yes", true],
+      ["no", false],
+      [" TRUE ", true],
+      ["Off", false],
+    ] as const
+    for (const key of booleans)
+      for (const [word, value] of words)
+        expect({
+          key: key.path,
+          word,
+          value: await Effect.runPromise(parseSettingValue(key, word)),
+        }).toEqual({
+          key: key.path,
+          word,
+          value,
+        })
+  })
+
+  test("write a boolean given as an alias, and report it as true or false", async () => {
+    for (const [word, value] of [
+      ["on", true],
+      ["off", false],
+      ["yes", true],
+      ["no", false],
+    ] as const) {
+      const result = await agent(["settings", "set", "pi.features.justBash", word])
+      expect({ word, code: result.code }).toEqual({ word, code: 0 })
+      expect(result.data).toMatchObject({ key: "pi.features.justBash", value, effective: value })
+      expect(await read(userFile())).toEqual({ pi: { features: { justBash: value } } })
+    }
+    const text = await cli("public", ["settings", "set", "telemetry.autosync", "on"])
+    expect(text.stdout).toContain(`+ telemetry.autosync = true (user file: ${userFile()})`)
+    expect(text.stdout).not.toMatch(/\b(on|off)\b/)
+  })
+
+  test("name true and false, and not on or off, as the values of a boolean setting", async () => {
+    const refused = await cli("public", ["settings", "set", "claude.enable", "maybe"])
+    expect(refused.code).toBe(2)
+    expect(refused.stderr).toContain("claude.enable takes true or false.")
+    expect(refused.stderr).not.toMatch(/\b(on|off|yes|no)\b/)
+    for (const path of ["claude.enable", "pi.enable", "codex.enable"]) {
+      const description = settingNamed(path)?.description ?? ""
+      expect({ path, text: description }).toEqual({
+        path,
+        text: expect.stringContaining("true or false"),
+      })
+      expect(description).not.toMatch(/\b(on|off)\b/)
+    }
+    const help = await cli("public", ["settings", "help"])
+    expect(help.stdout).toContain(
+      "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded",
+    )
+    expect(help.stdout).toMatch(/pi\.features\.web\s+provider \| pi-web-kit \| false/)
+    expect(help.stdout).not.toContain("integration is on;")
   })
 
   test("telemetry.machineName is listed unset, set as a plain name and refused as anything else", async () => {
@@ -442,7 +526,7 @@ describe("settings set and unset", () => {
     for (const [key, value, message] of [
       ["pi.codemode.maxWorkers", "99", "whole number from 1 to 16"],
       ["pi.codemode.maxWorkers", "2.5", "whole number"],
-      ["telemetry.enable", "maybe", "true, false, on or off"],
+      ["telemetry.enable", "maybe", "telemetry.enable takes true or false."],
       ["pi.provider", "gpt", "one of kimi-coding-global"],
       ["pi.providers", "zai,nope", "comma-separated list of"],
       ["routing.candidates", "{oops", "JSON"],
@@ -603,6 +687,55 @@ describe("settings set and unset", () => {
   })
 })
 
+describe("pi.features.web, whose disabled state is the boolean false", () => {
+  test("is typed as its words and false", () => {
+    expect(settingNamed("pi.features.web")?.type).toEqual({
+      kind: "enum",
+      values: ["provider", "pi-web-kit"],
+      orFalse: true,
+    })
+    expect(settingNamed("pi.features.web")?.description).toContain("false")
+    expect(settingNamed("pi.features.web")?.description).not.toMatch(/\boff\b/)
+  })
+
+  test("is written as the boolean false, from false and from the 0.4.5 word off and its aliases", async () => {
+    for (const word of ["false", "off", "no", "OFF"]) {
+      const result = await agent(["settings", "set", "pi.features.web", word])
+      expect({ word, code: result.code }).toEqual({ word, code: 0 })
+      expect(result.data).toMatchObject({ key: "pi.features.web", value: false, effective: false })
+      expect(await read(userFile())).toEqual({ pi: { features: { web: false } } })
+      await rm(userFile())
+    }
+    const named = await agent(["settings", "set", "pi.features.web", "pi-web-kit"])
+    expect(named.data).toMatchObject({ value: "pi-web-kit" })
+    expect(await read(userFile())).toEqual({ pi: { features: { web: "pi-web-kit" } } })
+  })
+
+  test("refuses true and anything else, naming the words it takes", async () => {
+    for (const word of ["true", "on", "maybe"]) {
+      const result = await cli("public", ["settings", "set", "pi.features.web", word])
+      expect({ word, code: result.code }).toEqual({ word, code: 2 })
+      expect(result.stderr).toContain("one of provider, pi-web-kit, false")
+    }
+    expect(existsSync(userFile())).toBe(false)
+  })
+
+  test('reads the "off" of a 0.4.5 file as false, and it stays final over a project', async () => {
+    await write(userFile(), { pi: { features: { web: "off" } } })
+    await write(projectFile(), { pi: { features: { web: "provider" } } })
+    expect((await agent(["settings", "get", "pi.features.web"])).data).toMatchObject({
+      value: false,
+      source: "user",
+    })
+    const on = await cli("public", ["settings", "set", "--project", "pi.features.web", "provider"])
+    expect(on.code).toBe(3)
+    expect(on.stderr).toContain("switched off for good")
+    const off = await cli("public", ["settings", "set", "--project", "pi.features.web", "off"])
+    expect(off.code).toBe(0)
+    expect(await read(projectFile())).toEqual({ pi: { features: { web: false } } })
+  })
+})
+
 describe("the agent CLI", () => {
   test("can set any key: capability switches, the user-only and the telemetry keys included", async () => {
     for (const [key, value] of [
@@ -637,6 +770,7 @@ describe("the agent CLI", () => {
       "telemetry",
       "claude",
       "pi",
+      "codex",
       "vcs",
       "routing",
     ])

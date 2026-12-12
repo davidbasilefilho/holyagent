@@ -8,11 +8,11 @@ Run `holyagent-cli -h` or `holyagent-cli --help` for the command list. For a com
 
 ```sh
 holyagent-cli intent create --objective 'Fix the release installer' --requirement 'Preserve existing state'
-holyagent-cli assignment dispatch --role-task Explorer.lookup --objective 'Find the failed check' --criterion 'blocking:tests:Identify the failing command'
+holyagent-cli assignment dispatch --role-task Explorer.lookup --role 'build log reader for the failed check' --objective 'Find the failed check' --criterion 'blocking:tests:Identify the failing command'
 holyagent-cli assignment close <id> --outcome success --report-file <path>
 ```
 
-Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` to dispatch an existing Ready Assignment. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
+Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` to dispatch an existing Ready Assignment. `--role '<name>[ for <focus>]'` states, in the root's own words, the role the agent will have; `--role-task` still routes. Without it the role is derived from the role task, so every Assignment has one. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
 
 ## Goal
 
@@ -31,10 +31,29 @@ holyagent-cli assignment create --role-task Worker.implementation --objective 'A
 ```
 
 - A criterion has an id (`c1`, `c2`, ... in order, never reused within the Intent), its text, a `source` and a `kind`: `metric`, `check`, `rubric` or `observation` (default `check`), with an optional threshold. `--criterion` is the user's own. `--addition '<text>:checkable|guardrail'` is the root's and must say why. A text is stored exactly as given; to set the kind and threshold, start it with the marker `[<kind>]` or `[<kind>|<threshold>]` (the marker is not part of the text). Criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused. Over JSON, `criteria`, `additions` (with `why`), `assumptions`, `editCriteria`, `removeCriteria` and `serves` carry the same.
-- On `intent update`, `--criterion` always adds. `--edit-criterion 'c1=<new text>'` replaces a criterion's text, and `--edit-criterion 'c1=[metric|p95 -20%]'` changes only its kind or threshold (a text after the marker replaces the text as well; what an edit does not name stays). An edit that changes nothing is refused. Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended, are not material and keep the baseline.
+- On `intent update`, `--criterion` always adds. `--edit-criterion 'c1=<new text>'` replaces a criterion's text, and `--edit-criterion 'c1=[metric|p95 -20%]'` changes only its kind or threshold (a text after the marker replaces the text as well; what an edit does not name stays). An edit that changes nothing is refused. Any change to the criteria (add, edit, remove) is material: it needs `--material`, moves the revision, which makes open work stale, and clears the baseline. Editing or removing a user criterion without `--material` is refused as `CriterionLocked`, any other criteria change as `CriteriaChangeNotMaterial`. Assumptions are appended (and edited one at a time, see below), are not material and keep the baseline.
 - `intent baseline` records where the criteria stand once per revision (`BaselineAlreadyRecorded` after the first; a criteria change clears the baseline and a new revision allows another) and needs goal criteria (`NoGoalCriteria`). `intent update` and `intent baseline` take an optional Intent id before the flags; without it they act on the Intent in use.
 - `status` and `intent show` print each criterion with its id, source (`user` or `addition: <why>`), kind and threshold, the assumptions, and the baseline or `no baseline yet`.
 - `--serves` names the criteria an Assignment advances. An id the Intent does not hold, or any id on an Intent without a goal, is refused at creation (`UnknownCriterion`). Closing it with `--accept` then needs a line in the report's `evidence:` block for each served criterion, by its id or its text (matched like the other criteria; where the text is also one of the Assignment's own criteria or labels, only the id names it, so one line never supports both); a missing one refuses the acceptance and names it. The acceptance records the support for each. A served criterion the user has since removed needs none.
+
+## Editing records and syncing state
+
+Change one field or one list item without resending the record or the list; the call applies together or not at all (see [state.md](state.md#editing-records) for what never changes and what the lifecycle forbids).
+
+```sh
+holyagent-cli intent update --add-requirement 'Keep the CLI output stable' --remove-requirement-at 2 --replace-requirement '1=Preserve existing state'
+holyagent-cli intent update --remove-assumption 'the benchmark box is quiet'
+holyagent-cli assignment edit <id> --objective 'Build the lexer' --add-scope 'its tests' --remove-evidence lint --replace-criterion '2=blocking:tests:Cover the refusal'
+holyagent-cli assignment edit <id> --add-serves c1,c3 --clear-follow-up-of --no-screen
+holyagent-cli state sync
+```
+
+- Item flags exist for every list: `--add-<list>`, `--remove-<list>` (exact text), `--remove-<list>-at <position>` and `--replace-<list> <position=item>`, each repeatable. The lists are `requirement` and `assumption` (appended by `--assumption`) on `intent update`, and `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves` on `assignment edit`. `--requirement` and `--clear-requirements` keep replacing and clearing the whole requirement list and cannot be combined with item flags.
+- `--role` is editable on a Ready Assignment, like `--objective`.
+- `assignment record <id> --agent <agentId> [--type <agentType>] [--effort <level>]` records the launch as it ran: the base agent (`--type`, for example `heavy-reader`; the route's allowed agents only), its model and the effort passed (`low`, `medium`, `high`, `xhigh` or `max`). Without `--type` the tier and kind stay unknown and the route's model and effort stand; a continuation of a known warm agent keeps that agent's launch. `--type` and `--effort` need `--agent`.
+- `assignment list` filters with `--role <text>` (a substring of the role's name or focus) and `--kind <reader|writer|visual>`. `show`, `list` and `status` print each Assignment's `role` and, once started, its `launch` (`<tier>-<kind> <model> <effort>`, `direct` for work the root did itself); a record without them prints `unknown`.
+- A flag for a field that never changes (`--id`, `--slug`, `--state`, `--role-task`, `--acceptance`, ...) is accepted only to be refused with its reason (exit 2). `assignment edit` on a Running or finished Assignment, or one planned against an older revision, exits 3.
+- `state sync` fetches the state branch, brings the remote's commits in, pushes what the remote lacks and prints `mode`, `branch`, `remote`, `pulled`, `pushed`, `how`, `head` and `note`. It never forces: a rejected push, histories that conflict or a missing `origin` exit 3 with the cause, and a network failure exits 4. In `work` and `local` mode it says there is nothing to carry and exits 0.
 
 ## Output
 
@@ -42,9 +61,21 @@ Every invocation writes one TOON document to stdout. This includes help, errors 
 
 The bundled host entry handles hook JSON and browser server MCP messages for the integrations.
 
+## Host
+
+The CLI words its help, plan and dispatch output for the host that runs it, which `HOLYAGENT_HOST` names: `claude` (the default), `pi` or `codex`. Any other value is a usage error. The agent CLI each integration ships sets the variable itself: Claude's always answers as `claude`, and the one Pi and Codex share answers as `codex` when the variable is exactly `codex` and as `pi` otherwise. Under `codex`:
+
+- `assignment dispatch` prints the profile name `holyagent-<agent>`, such as `holyagent-worker-implementation`, to pass as `spawn_agent`'s `agent_type`, and no model or effort: the profile that `setup codex` writes as `agents/<name>.toml` in the Codex home pins both. The prompt has the specialist read its brief with the shell.
+- A warm specialist continues with `send_input` or `followup_task`, and `reconcile` confirms an agent is gone with `wait_agent` or its transcript.
+- Codex has no workflow tool, so workflows are never available (`HOLYAGENT_WORKFLOWS` and Claude's settings do not change that) and `plan` launches direct subagents. `HOLYAGENT_ROUTING_PROFILE` selects nothing, because the profile pins the model. `assignment record` takes the id `spawn_agent` returns as it is and refuses the workflow forms, and `assignment reports`, `vcs identity` and Claude's hooks are not listed.
+
+`setup codex` makes the commands Codex runs see `HOLYAGENT_HOST=codex` ([the host variable](../packages/integrations/codex/README.md#the-host-variable)).
+
 HolyCodex v0.16.12 is the precedent for shipping separate executables and validating options before running an agent operation. HolyAgent applies that separation with typed flags, TOON results and its existing JSON state schemas. [HolyCodex bin manifest](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/cli/package.json#L9-L12), [HolyCodex option validation](https://github.com/davidbasilefilho/holycodex/blob/a56aa726c39347e610d1e2430ac49ab4ef62aad6/packages/agent/src/index.ts#L364)
 
 ## Managed Codex Cloud setup
+
+The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a pinned line in the environment's Install script ([the line](install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
 
 Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
 

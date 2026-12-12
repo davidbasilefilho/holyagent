@@ -12,9 +12,9 @@ import { Effect, Schema } from "effect"
 import { PI_HOST_PACKAGES } from "../../../../scripts/dependency-pins.ts"
 import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
+import { ROLE_PURPOSES, type Route, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
-import { FAMILIES, roleFolder } from "../../../runtime/src/instructions/families.ts"
+import { FAMILIES } from "../../../runtime/src/instructions/families.ts"
 import {
   BABYSIT_SKILL,
   instructionsDirectory,
@@ -22,7 +22,6 @@ import {
 } from "../../../runtime/src/instructions/skills.ts"
 import { toolArgs } from "../../../runtime/src/pi/tools.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
-import { CONDITIONAL_SECTIONS } from "../../claude/src/agents.ts"
 import { build } from "../build.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentTools } from "../src/agents.ts"
@@ -396,12 +395,12 @@ describe("the other families the package carries", () => {
   test("a family's prompt is written from that family's sources, not copied from the default's", () => {
     for (const name of SPECIALIST_NAMES) {
       const own = generated.find((file) => file.path === `${DIST_DIRECTORY}/agents/${name}.md`)
-      expect(own?.content, name).toContain(`instructions/kimi-k3.1/${roleFolder(name)}`)
+      expect(own?.content, name).toContain(`instructions/kimi-k3.1/specialist`)
       for (const family of EXTRA_PI_FAMILIES) {
         const gpt = generated.find(
           (file) => file.path === `${DIST_DIRECTORY}/${familyAgents(family)}/${name}.md`,
         )
-        expect(gpt?.content, name).toContain(`instructions/${family}/${roleFolder(name)}`)
+        expect(gpt?.content, name).toContain(`instructions/${family}/specialist`)
         // MiniMax and GLM start from the default family's text, so most prompts match it.
         if (family !== "minimax-m4" && family !== "glm-5.4")
           expect(promptBody(gpt?.content ?? ""), name).not.toBe(promptBody(own?.content ?? ""))
@@ -593,7 +592,7 @@ describe("the specialists", () => {
       ...config,
       pi: { ...config.pi, features: { ...config.pi.features, ...features } },
     })
-    expect(agentTools(withFeatures({ web: "off" }), librarian).join()).not.toContain("web")
+    expect(agentTools(withFeatures({ web: false }), librarian).join()).not.toContain("web")
     expect(agentTools(withFeatures({ web: "pi-web-kit" }), librarian)).toContain(
       "ext:pi-web-kit/web_search",
     )
@@ -640,19 +639,24 @@ describe("the specialists", () => {
     for (const route of ROUTES) {
       const file = files.find((entry) => entry.path.endsWith(`/${route.agent}.md`))
       const { body } = parsed(file ?? { content: "" })
-      const purpose = stripCitations(
-        read(instructions, roleFolder(route.agent), "purpose.md"),
-      ).trim()
       const conduct = stripCitations(read(instructions, "specialist", "conduct.md")).trim()
       expect(body).toContain(`You are the holyagent ${route.agent} specialist.`)
-      expect(body).toContain(purpose)
+      expect(body).toContain(ROLE_PURPOSES[route.roleTask])
       expect(body).toContain(conduct)
       expect(body).not.toContain("<!--")
-      // Only the roles of the Claude set get the merge-ready bar, here as there.
+      // The merge-ready bar goes to the roles that write or review code and to none that explore,
+      // look up, validate, audit requirements or review security.
       expect(body.includes("## Merge-ready")).toBe(
-        CONDITIONAL_SECTIONS.some(
-          ({ file: section, applies }) => section === "merge-ready.md" && applies(route),
-        ),
+        [
+          "Worker.mechanical",
+          "Worker.implementation",
+          "Worker.integration",
+          "Worker.debugging",
+          "Worker.visual",
+          "Reviewer.code",
+          "Reviewer.testing",
+          "Reviewer.artifact",
+        ].includes(route.roleTask),
       )
     }
   })
@@ -753,6 +757,7 @@ describe("the extension", () => {
         "on tool_call",
         "on tool_call",
         "on tool_call",
+        "on tool_result",
         "on tool_result",
         "registerCommand approve",
         "registerFlag holyagent-native-root",

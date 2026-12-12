@@ -29,30 +29,29 @@ export const installPrograms = async (home: string): Promise<string> => {
 }
 
 /**
- * Writes the user settings of a Claude Code folder with every required key set, and the git
- * recommendation answered with `includeGitInstructions: false` unless `gitAnswered` is false. With
- * `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin entries.
+ * Writes the user settings of a Claude Code folder with every required key set, and no
+ * `includeGitInstructions`, which setup leaves out unless the user chooses to drop Claude Code's
+ * git instructions. With `cloud`, the keys of a claude.ai cloud session: no marketplace and plugin
+ * entries.
  */
 export const writeCompleteSettings = async (
   claudeDirectory: string,
-  options: { readonly gitAnswered?: boolean; readonly cloud?: boolean } = {},
+  options: { readonly cloud?: boolean } = {},
 ): Promise<string> => {
   await mkdir(claudeDirectory, { recursive: true })
   const file = join(claudeDirectory, "settings.json")
-  const choices = options.gitAnswered === false ? {} : { gitInstructions: "apply" as const }
   await writeFile(
     file,
     JSON.stringify(
-      applyDefaults({}, userSettingsDefaults("1h", choices, options.cloud === true)).merged,
+      applyDefaults({}, userSettingsDefaults("1h", {}, options.cloud === true)).merged,
     ),
   )
   return file
 }
 
 /**
- * Makes a home directory look set up: `ctx7` in Bun's global bin directory, the required keys in
- * the user settings and the git recommendation answered. The SessionStart hook then adds no setup
- * line.
+ * Makes a home directory look set up: `ctx7` in Bun's global bin directory and the required keys in
+ * the user settings. The SessionStart hook then adds no setup line.
  */
 export const completeSetup = async (home: string): Promise<void> => {
   await installPrograms(home)

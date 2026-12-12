@@ -21,12 +21,16 @@ import {
   resolveState,
   status as coreStatus,
 } from "@holyagent/core"
+import { resolveIntent } from "@holyagent/core/api/context.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
 import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
+import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
+import type { Snapshot } from "@holyagent/core/state/store.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
+import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   BROWSER_SERVER_COMMAND,
@@ -85,7 +89,8 @@ import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { subagentEventsKnown } from "./host-features.ts"
-import { NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
+import { registerLaunchRecord } from "./launch-record.ts"
+import { drivenByPerson, NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
   checkProfileLaunch,
@@ -182,6 +187,18 @@ export const childAgent = (sessionName: string | undefined): string | undefined 
   const agent = at < 0 ? undefined : sessionName?.slice(0, at)
   return agent !== undefined && AGENT_TYPES.includes(agent) ? agent : undefined
 }
+
+/**
+ * A session name the subagent package gives every child it launches: `<agent type>#<first 8 hex
+ * digits of the agent id>`, set before the child's extensions bind (`agent-runner.ts` of
+ * `@tintinweb/pi-subagents`). It covers every agent type, built-in and custom ones included, where
+ * {@link childAgent} knows only the specialists.
+ */
+const PACKAGE_CHILD_NAME = /#[0-9a-f]{8}$/
+
+/** Whether a session name is one the subagent package gives its children. */
+export const packageChildName = (sessionName: string | undefined): boolean =>
+  sessionName !== undefined && PACKAGE_CHILD_NAME.test(sessionName)
 
 // What the refusals list as the agents a launch may name: the 18 specialists, each also under the
 // name a screen Assignment is dispatched to.
@@ -468,16 +485,16 @@ interface Collected {
   /** Alias eligibility requires successful user and project configuration reads. */
   readonly aliases?: true
   /**
-   * False once the config is read and `pi.enable` is off, which adds no context and no settings;
+   * False once the config is read and `pi.enable` is false, which adds no context and no settings;
    * only the root's prompt and exclusions remain, unless the user's own config is off.
    */
   readonly enabled?: false
   /** Both user and merged Pi configuration were read successfully and enabled. */
   readonly nativeEnabled?: true
   /**
-   * True once the user-level config, read alone, has `pi.enable` off: the only thing that switches
-   * the tool gates off. A project's config cannot, since a cloned repository would then lift the
-   * guard.
+   * True once the user-level config, read alone, has `pi.enable` false: the only thing that
+   * switches the tool gates off. A project's config cannot, since a cloned repository would then
+   * lift the guard.
    */
   readonly gatesOff?: true
   readonly delivery?: Delivery
@@ -488,7 +505,7 @@ interface Collected {
   readonly homeNotice?: Delivery
   /**
    * The process-wide variables the config decides (`PI_CODEMODE_MAX_WORKERS`), present once the
-   * config is read and `pi.enable` is on.
+   * config is read and `pi.enable` is true.
    */
   readonly environment?: Readonly<Record<string, string>>
   /**
@@ -514,19 +531,22 @@ interface Collected {
   readonly justBash?: true
   /**
    * The MCP servers a screen specialist registers (see `registerScreenServers`), present for a
-   * specialist once the config is read and `pi.enable` is on: those of the capabilities the form of
-   * the machine offers.
+   * specialist once the config is read and `pi.enable` is true: those of the capabilities the form
+   * of the machine offers.
    */
   readonly screenServers?: ReadonlyArray<McpServer>
   /**
    * The official provider MCP servers (MiniMax, Z.ai) a specialist registers for its role, present
-   * for a specialist once the config is read and `pi.enable` is on (see
+   * for a specialist once the config is read and `pi.enable` is true (see
    * `registerProviderServers`).
    */
   readonly providerServers?: ReadonlyArray<ProviderMcpServer>
-  /** True for the root once the config is read and `pi.enable` is on: it gets the root prompt. */
+  /** True for the root once the config is read and `pi.enable` is true: it gets the root prompt. */
   readonly rootPrompt?: true
-  /** The root's tool selection, present for the root once the config is read and `pi.enable` is on. */
+  /**
+   * The root's tool selection, present for the root once the config is read and `pi.enable` is
+   * true.
+   */
   readonly tools?: Pick<ToolArgs, "tools" | "excludeTools">
   /** The config the provider checks read, present for the root after a collection that ended well. */
   readonly config?: Config
@@ -544,19 +564,19 @@ interface Held {
   current: AbortController | undefined
   pending: Promise<Collected | undefined> | undefined
   /**
-   * True once a collection has read the user-level config and found `pi.enable` off. A config that
-   * could not be read, and a project config that says off alone, leave the gates on.
+   * True once a collection has read the user-level config and found `pi.enable` false. A config
+   * that could not be read, and a project config that says off alone, leave the gates on.
    */
   gatesOff: boolean
   /**
-   * True once a collection has found the root with `pi.enable` on or off in a project's config
+   * True once a collection has found the root with `pi.enable` true or false in a project's config
    * alone: every run gets the root prompt. Only the user's `pi.enable: false` takes it away.
    */
   rootPrompt: boolean
   /**
    * The patterns of the tools the root may not call: the defaults' from the session's start, then
    * the union of the defaults', the user's and the merged config's, or the defaults' when the
-   * config cannot be read. Empty for every other session and with the user's `pi.enable` off.
+   * config cannot be read. Empty for every other session and with the user's `pi.enable` false.
    */
   excluded: ReadonlyArray<string>
   /**
@@ -687,7 +707,7 @@ export const refusePrematureWebFallback = (
   active: ReadonlyArray<string>,
 ): ToolCallEventResult | undefined => {
   const native = event.toolName === "moonshot_search" || event.toolName === "moonshot_fetch"
-  if (native && (mode === "off" || !active.includes(event.toolName)))
+  if (native && (mode === false || !active.includes(event.toolName)))
     return { block: true, reason: "Native web tool is off or inactive in this session." }
   if (!WEB_KIT_TOOLS.includes(event.toolName)) return undefined
   if (mode !== "pi-web-kit")
@@ -779,6 +799,16 @@ export interface CoreServices {
     signal: AbortSignal,
   ) => Effect.Effect<Readonly<Record<string, unknown>>, { readonly message: string }>
 }
+
+/**
+ * The Intent in use of a state snapshot, as `intent show` resolves it, with its requirements for a
+ * session that lost them; nothing when none is in use.
+ */
+export const requirementsOf = (snapshot: Snapshot): Effect.Effect<IntentRequirements | undefined> =>
+  resolveIntent(snapshot).pipe(
+    Effect.map(({ id, revision, requirements }) => ({ id, revision, requirements })),
+    Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
+  )
 
 /** What the lookup of Bun reads: an environment and tests for a file's existence and mode. */
 export interface BunSearch {
@@ -1299,9 +1329,18 @@ export const createExtension =
       return role === "root" ? rootExclusions([yield* defaultConfig]) : []
     }).pipe(Effect.orDie)
 
-    const isRoot = () => sessionRole() === "root"
-    const native = registerNativeTools(pi, { env, isRoot })
-    const agentWait = registerAgentWait(pi, isRoot, false)
+    // The native root capability needs the root role in a session that no package launched, and
+    // then either the explicit flag or a session a person drives: Pi's terminal UI or T3 Code (see
+    // `drivenByPerson`). The subagent package gives every child a `#<id>` name and binds it with no
+    // mode, so a child fails both ways even when its role reads as the default root; RPC
+    // automation outside T3 Code needs the flag. `personDriven` is read at each start and
+    // compaction, since `ctx` is a live view that Pi stops after a reload; a read that throws
+    // counts as not driven.
+    let personDriven = false
+    const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName())
+    const isPersonDriven = () => personDriven
+    const native = registerNativeTools(pi, { env, isRoot, isPersonDriven })
+    const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven)
     let aliasesAllowed = false
     let ownedAliases: ReadonlyArray<string> = []
     let suppressedAliases: ReadonlyArray<string> = []
@@ -1442,20 +1481,42 @@ export const createExtension =
                   deferRouting: true,
                 })
               : undefined
-          const status =
+          const snapshot =
             coreServices === undefined && nativeContext !== undefined
-              ? statusFrom(yield* coreStatus(nativeContext, {}))
-              : yield* coreServices!.status(project, signal)
+              ? yield* coreStatus(nativeContext, {})
+              : undefined
+          const status =
+            snapshot === undefined
+              ? yield* coreServices!.status(project, signal)
+              : statusFrom(snapshot)
           const reconcile = RECONCILED.has(reason)
             ? coreServices === undefined && nativeContext !== undefined
               ? reconcileRows(yield* coreReconcile(nativeContext, {}), wordsFor("pi"))
               : yield* coreServices!.reconcile(project, signal)
             : undefined
-          const directory = yield* Effect.fromResult(folder)
-          const state: ProjectState | undefined =
-            typeof directory === "string" && (yield* hasStateFolder(directory))
-              ? { status, ...(reconcile === undefined ? {} : { reconcile }) }
+          // The root and a plain session lost the requirements with the conversation; a specialist
+          // is given its Assignment, not the Intent's requirements, and its context is unchanged.
+          // A host that supplies its own `coreServices` reads no snapshot, so it adds none.
+          const requirements =
+            RECONCILED.has(reason) && role !== "specialist" && snapshot !== undefined
+              ? yield* requirementsOf(snapshot)
               : undefined
+          const directory = yield* Effect.fromResult(folder)
+          const kept = typeof directory === "string" && (yield* hasStateFolder(directory))
+          // Without a state folder, the folders of the older products that hold state to convert.
+          const legacy =
+            kept || role === "specialist"
+              ? []
+              : yield* legacyFoldersWithState(located.top).pipe(
+                  Effect.orElseSucceed((): ReadonlyArray<string> => []),
+                )
+          const state: ProjectState | undefined = kept
+            ? {
+                status,
+                ...(reconcile === undefined ? {} : { reconcile }),
+                ...(requirements === undefined ? {} : { requirements }),
+              }
+            : undefined
           const content = piContext(
             role,
             root,
@@ -1464,6 +1525,7 @@ export const createExtension =
               model,
               configured.uniformCodex === true ? configured.codex?.rootFamily : undefined,
             ),
+            legacy,
           )
           // The provider is checked only after a collection that ended well: a failed one already
           // carries a notice, and the checks would start commands after its deadline.
@@ -1499,6 +1561,7 @@ export const createExtension =
     // started has ended, the ones of an older start or compaction included, and every child they
     // started has exited or its stop grace (STOP_GRACE_MS, the graceMs option) has passed.
     const release = (): Promise<void> => {
+      personDriven = false
       suspendAliases()
       disableAgentWait()
       native.setEnabled(false)
@@ -1692,7 +1755,7 @@ export const createExtension =
         if (noServerTold) return undefined
         noServerTold = true
         return notice(
-          "no MCP server of the screen capability is registered (pi.features.mcp or browser-use is off); work without browser tools and report that they are missing",
+          "no MCP server of the screen capability is registered (pi.features.mcp or pi.features.browserUse is false); work without browser tools and report that they are missing",
         )
       }
       const { failures, registered } = registerScreenServers(
@@ -1732,6 +1795,9 @@ export const createExtension =
     // the tools since, and one that stopped the start's collection must not skip them. The provider's
     // variables are applied before the checks start, since the checks inherit the environment.
     const gather = (taken: Held, ctx: ExtensionContext, reason: Reason): Promise<void> => {
+      personDriven = Effect.runSync(
+        Effect.try(() => drivenByPerson(ctx, env)).pipe(Effect.orElseSucceed(() => false)),
+      )
       suspendAliases()
       disableAgentWait()
       native.setEnabled(false)
@@ -2166,6 +2232,15 @@ export const createExtension =
     // The Stop reminder: a session that left Assignments Running is reminded once nothing runs,
     // unless the user switched HolyAgent off.
     registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
+
+    // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
+    registerLaunchRecord(pi, {
+      env,
+      // A package child that is not a specialist is not the root either, as `isRoot` reads it.
+      isChild: () => isChild() || packageChildName(pi.getSessionName()),
+      off: () => held?.gatesOff === true,
+      fill: (text) => fillPackageRoot(text, packageRoot, platformPath),
+    })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

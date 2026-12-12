@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { AgentKind, RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
@@ -173,13 +174,6 @@ export const DESIGN_SKILLS: ReadonlyArray<string> = [
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
 
-/**
- * The skill a native Codex artifact extends with the root's visual sections, which it loads on
- * demand.
- */
-const CODEX_VISUAL_PATH = "dev-server/SKILL.md"
-const ROOT_SKILLS_PATH = "root/skills.md"
-
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
 
@@ -259,20 +253,19 @@ export const BABYSIT_SKILL: SkillFile = {
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
- * shared design core. A native Codex artifact gets the root-only visual sections in the HolyAgent
- * copy of `dev-server`, which the root loads for visual work, rather than in its startup.
- * `note(source)` uses the file's path from the repository root and becomes a frontmatter comment
- * after {@link stripCitations} drops maintainer notes. The `variant` picks the HolyAgent copy (the
- * default) or the standalone copy (see {@link forVariant}). Other Markdown files, such as a skill's
- * `references/`, get the same variant and citation handling without a catalog description or note;
- * every other file is carried as it is, except dotfiles and symbolic links. `root` is the folder of
- * the family folders. A failed read or an invalid marker is an `InstructionsError`.
+ * shared design core. `note(source)` uses the file's path from the repository root and becomes a
+ * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
+ * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
+ * files, such as a skill's `references/`, get the same variant and citation handling without a
+ * catalog description or note; every other file is carried as it is, except dotfiles and symbolic
+ * links. `root` is the folder of the family folders. A failed read or an invalid marker is an
+ * `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
-  options: { readonly host?: "codex"; readonly variant?: SkillVariant } = {},
+  options: { readonly variant?: SkillVariant } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
     const variant = options.variant ?? "holyagent"
@@ -291,21 +284,6 @@ export const skillFiles = (
       materiality,
       `${directory}/${DESIGN_CORE_PATH}`,
     )
-    const codexVisual = Effect.fnUntraced(function* (text: string, source: string) {
-      if (family !== "gpt-6.2")
-        return yield* sourceProblem(source, "a native Codex artifact is built from GPT-6.2")
-      const visualSections = (yield* read(ROOT_SKILLS_PATH))
-        .split(/(?=^## )/m)
-        .filter((section) => /^## (?:Visual work|Shared render target)\r?\n/.test(section))
-      const visual = visualSections.filter((part) => part.startsWith("## Visual work"))
-      const target = visualSections.filter((part) => part.startsWith("## Shared render target"))
-      if (visual.length !== 1 || target.length !== 1)
-        return yield* sourceProblem(
-          `${directory}/${ROOT_SKILLS_PATH}`,
-          "expected one Visual work section and one Shared render target section",
-        )
-      return `${text.trimEnd()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
-    })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
     const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
@@ -319,13 +297,9 @@ export const skillFiles = (
             content: `<!-- ${note(source)} -->\n${stripCitations(yield* forVariant(text, variant, source))}`,
           }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const composed =
-          path === CODEX_VISUAL_PATH && options.host === "codex" && variant === "holyagent"
-            ? yield* codexVisual(text, source)
-            : text
         const body = yield* skillBody(
           path,
-          yield* embedMateriality(composed, materiality, source),
+          yield* embedMateriality(text, materiality, source),
           core,
           source,
         )
@@ -406,7 +380,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations"],
+    roles: ["root", "Worker.operations", "writer", "visual"],
   },
   {
     name: "hillclimb",
@@ -420,13 +394,21 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
+      "reader",
+      "writer",
+      "visual",
     ],
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact"],
+    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"],
+  },
+  {
+    name: "methods",
+    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    roles: [...RoleTask.literals, ...AgentKind.literals],
   },
   {
     name: "state-mode",
@@ -449,6 +431,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -461,6 +445,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -473,6 +459,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -485,6 +473,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
 ]
@@ -583,9 +573,8 @@ export const standaloneSkillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
-  options: { readonly host?: "codex" } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
-  skillFiles(family, note, root, { ...options, variant: "standalone" }).pipe(
+  skillFiles(family, note, root, { variant: "standalone" }).pipe(
     Effect.flatMap(checkStandaloneSkills),
   )
 

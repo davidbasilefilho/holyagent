@@ -130,7 +130,10 @@ test("only confirmed Codex instruction conflicts get a backup and other settings
       expect(await Bun.file(join(p.home, file)).text()).toBe(p.snapshot.get(file) ?? "")
     }
     expect(await Bun.file(join(p.backupRoot, backup, "config.toml")).exists()).toBe(false)
-    expect(await Bun.file(p.config).text()).toBe(p.choices)
+    // The user's settings stand; setup appends only the host table.
+    expect(await Bun.file(p.config).text()).toBe(
+      `${p.choices}\n[shell_environment_policy.set]\nHOLYAGENT_HOST = "codex"\n`,
+    )
     expect(await Bun.file(join(p.home, "unrelated.txt")).text()).toBe("User data\n")
   } finally {
     await fixture.remove()

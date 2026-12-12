@@ -7,13 +7,11 @@ import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
 import { Clock, Effect, Schema } from "effect"
 
-import { InvalidTransition } from "../domain/errors.ts"
 import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { setupNotice } from "../setup/check.ts"
 import { isSessionId, markRulesDelivered } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
-import { writeLaunchNote } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
@@ -24,12 +22,11 @@ import { gitMaybe } from "../vcs/git.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "../vcs/message.ts"
 import { readSettings } from "../vcs/settings.ts"
-import { launchTransition } from "./assignment.ts"
+import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
 import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
-import { AgentIdMissing, describeFailure, StateFolderMissing } from "./errors.ts"
+import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { intentInUse, resolveIntent } from "./intent.ts"
-import { dispatchedAssignment } from "./report.ts"
 import { isMainThread, rootCore, rootFileReadable, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -106,33 +103,16 @@ const requirementsFrom = (
     Effect.catchTag("NoActiveIntent", () => Effect.succeed(undefined)),
   )
 
-/** Ids the host makes are short words; anything else is not echoed into a command to run. */
-const SAFE_ID = /^[\w.:-]{1,80}$/
-
 /**
  * The agent id of an Agent launch: `agentId` of the tool response, which a background launch
  * (`status: "async_launched"`) and a finished one (`status: "completed"`) both carry.
  */
-const launchedAgent = (response: unknown): string | undefined => {
-  const agentId =
+const launchedAgent = (response: unknown): string | undefined =>
+  safeAgentId(
     typeof response === "object" && response !== null && "agentId" in response
       ? response.agentId
-      : undefined
-  return typeof agentId === "string" && SAFE_ID.test(agentId) ? agentId : undefined
-}
-
-/**
- * What the root does about a launch the hook could not record, for the failures where recording by
- * hand cannot succeed; any other failure may pass on a retry, so it gets the record command.
- */
-const HAND_BACK: Readonly<Record<string, string>> = {
-  AgentMismatch:
-    "The wrong agent was launched: dispatch the Assignment again with the printed agent.",
-  StateFolderMissing: "Run the command from the project that holds the Assignment.",
-  InvalidTransition:
-    "Check the Assignment with `holyagent-cli assignment show`; it is not Running.",
-  UnknownRecord: "Check the id with `holyagent-cli assignment list --all`.",
-}
+      : undefined,
+  )
 
 const postToolUse = (additionalContext: string) =>
   output({ hookEventName: "PostToolUse", additionalContext })
@@ -187,7 +167,7 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, or the includeGitInstructions recommendation is unanswered, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing in a cloud session, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -293,56 +273,17 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "agent-launch",
-    "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch",
-    (payload, call) => {
-      const prompt = payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined
-      const id = typeof prompt === "string" ? dispatchedAssignment(prompt) : undefined
-      if (id === undefined) return Effect.succeed(NOTHING)
-      const agentId = launchedAgent(payload.tool_response)
-      // Recording is bookkeeping and authorizes nothing, so any failure only hands the step back.
-      return Effect.gen(function* () {
-        if (agentId === undefined) return yield* new AgentIdMissing()
-        // Peek: nothing is made and no lock is taken, since launches run in parallel and the host
-        // ends the hook after ten seconds. The state worktree exists, as `assignment dispatch` made it.
-        const { directory } = yield* resolveState(call.cwd, call.env, "peek", false)
-        // The state folder is not made here: a project without one has no Assignment to record.
-        if (!(yield* hasStateFolder(directory))) return yield* new StateFolderMissing()
-        const type = payload.tool_input?.subagent_type
-        // The checks of `assignment record` on a read of the state, then a note that every read
-        // lays over the Assignment and the next state transition writes into its record.
-        const { assignment } = yield* readOpenState(directory).pipe(
-          Effect.flatMap((snapshot) =>
-            launchTransition(snapshot, id, agentId, {
-              type: typeof type === "string" ? type : undefined,
-            }),
-          ),
-        )
-        const { specialist } = assignment
-        if (specialist === undefined)
-          return yield* new InvalidTransition({
-            id: assignment.id,
-            state: assignment.state,
-            action: "record the launch of",
-          })
-        yield* writeLaunchNote(directory, {
-          assignmentId: assignment.id,
-          agentId,
-          model: specialist.model,
-          effort: specialist.effort,
-        })
-        return postToolUse(`holyagent: recorded agent ${agentId} for ${id}.`)
-      }).pipe(
-        Effect.catch((error) => {
-          const { tag } = describeFailure(error)
-          const next =
-            HAND_BACK[tag] ??
-            `Run \`holyagent-cli assignment record ${id} --agent ${agentId ?? "<agentId>"}\` yourself.`
-          return Effect.succeed(
-            postToolUse(`holyagent: could not record the launch of ${id} (${tag}). ${next}`),
-          )
-        }),
-      )
-    },
+    "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so; on failure ask the root to record it; nothing for any other launch",
+    (payload, call) =>
+      recordedLaunch({
+        prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
+        type: payload.tool_input?.subagent_type,
+        effort: payload.tool_input?.effort,
+        host: "claude",
+        agentId: launchedAgent(payload.tool_response),
+        cwd: call.cwd,
+        env: call.env,
+      }).pipe(Effect.map((text) => (text === undefined ? NOTHING : postToolUse(text)))),
     true,
   ),
   hook(

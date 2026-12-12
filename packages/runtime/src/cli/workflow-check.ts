@@ -1,7 +1,7 @@
 import { parse } from "acorn"
 import { Effect } from "effect"
 
-import { ROUTES } from "../domain/route.ts"
+import { BASE_AGENTS, ROUTES } from "../domain/route.ts"
 
 // The Workflow tool runs a script the root writes inline, and the only way that script starts an
 // agent is the global `agent()`. The PreToolUse hook lets such a script run without a prompt when
@@ -373,10 +373,14 @@ const PLUGIN_NAMESPACE = "holyagent"
 
 /**
  * The `agentType` values of the Claude plugin's specialists, which the host knows under the plugin
- * namespace (`holyagent:worker-implementation`).
+ * namespace: the eight base agents (`holyagent:default-writer`) and, for one version, the old role
+ * names that are aliases of them (`holyagent:worker-implementation`), so a resumed workflow that
+ * names one still runs.
  */
 export const CLAUDE_SPECIALISTS: ReadonlySet<string> = new Set(
-  ROUTES.map((route) => `${PLUGIN_NAMESPACE}:${route.agent}`),
+  [...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)].map(
+    (name) => `${PLUGIN_NAMESPACE}:${name}`,
+  ),
 )
 
 const UNARY: ReadonlySet<string> = new Set(["!", "-", "+", "~", "typeof", "void"])

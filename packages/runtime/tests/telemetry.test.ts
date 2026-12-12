@@ -9,7 +9,7 @@ import {
   test,
 } from "bun:test"
 import * as nodeFs from "node:fs"
-import { existsSync } from "node:fs"
+import { existsSync, statSync, utimesSync } from "node:fs"
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -93,6 +93,25 @@ const records = async (): Promise<ReadonlyArray<RunRecord>> => {
     .map((line) => JSON.parse(line) as RunRecord)
 }
 
+/**
+ * Waits until `count` detached syncs have ended in a telemetry folder. The last thing a sync does
+ * is record its own run, so a test that started one waits for that before it ends: a sync still
+ * writing while the test removes its folder is a race.
+ */
+const syncsEnded = async (folder: string, count = 1) => {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    const files = await runFiles(folder)
+    const texts = await Promise.all(
+      files.map((name) => readFile(join(folder, "events", name), "utf8")),
+    )
+    const ended = texts.join("").split('"command":"telemetry sync"').length - 1
+    if (ended >= count) return
+    await Bun.sleep(100)
+  }
+  throw new Error(`the ${count} detached sync(s) in ${folder} did not end in time`)
+}
+
 const git = async (folder: string, ...args: ReadonlyArray<string>) =>
   (
     await $`git -C ${folder} ${args}`
@@ -158,6 +177,24 @@ describe("the telemetry folder", () => {
     expect(harnessOf({ HOLYAGENT_HOST: "pi" })).toBe("pi")
     expect(harnessOf({ HOLYAGENT_HOST: "claude" })).toBe("claude")
     expect(harnessOf({})).toBe("claude")
+  })
+
+  test("is below the Codex home in Codex, and the host variable picks the harness", () => {
+    expect(telemetryFolder("codex", { HOME: home }, "/x.js")).toBe(
+      join(home, ".codex/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("codex", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
+      join("/codex", "holyagent/telemetry"),
+    )
+    // Pi's variable never moves the Codex folder, nor Codex's the Pi one.
+    expect(telemetryFolder("codex", { PI_CODING_AGENT_DIR: "/pi", HOME: home }, "/x.js")).toBe(
+      join(home, ".codex/holyagent/telemetry"),
+    )
+    expect(telemetryFolder("pi", { CODEX_HOME: "/codex", HOME: home }, "/x.js")).toBe(
+      join(home, ".pi/agent/holyagent/telemetry"),
+    )
+    expect(harnessOf({ HOLYAGENT_HOST: "codex" })).toBe("codex")
+    expect(harnessOf({ HOLYAGENT_HOST: " codex " })).toBe("codex")
   })
 })
 
@@ -265,17 +302,17 @@ describe("the telemetry commands", () => {
   test("`telemetry` shows the status and the folder, and `off` and `on` switch recording", async () => {
     const shown = await cli(["telemetry"])
     expect(shown.code).toBe(0)
-    expect(shown.stdout).toContain("recording: on")
+    expect(shown.stdout).toContain("recording: true")
     expect(shown.stdout).toContain(telemetry())
     expect(shown.stdout).toContain("nothing leaves this machine")
 
-    expect((await cli(["telemetry", "off"])).stdout).toContain("recording: off")
+    expect((await cli(["telemetry", "off"])).stdout).toContain("recording: false")
     const before = (await records()).length
     await cli(["telemetry"])
     await cli(["telemetry"])
     expect((await records()).length).toBe(before)
 
-    expect((await cli(["telemetry", "on"])).stdout).toContain("recording: on")
+    expect((await cli(["telemetry", "on"])).stdout).toContain("recording: true")
     await cli(["telemetry"])
     expect((await records()).length).toBeGreaterThan(before)
   })
@@ -421,7 +458,7 @@ describe("the HOLYAGENT_TELEMETRY=off opt-out", () => {
   test("records nothing, starts no sync and makes no repository, and `sync` does nothing", async () => {
     const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
     expect((await cli(["hook", "session-start"], payload, off)).code).toBe(0)
-    expect((await cli(["telemetry"], "", off)).stdout).toContain("recording: off")
+    expect((await cli(["telemetry"], "", off)).stdout).toContain("recording: false")
     expect((await cli(["telemetry", "sync"], "", off)).stdout).toContain("committed: false")
     expect(existsSync(telemetry())).toBe(false)
   })
@@ -464,6 +501,7 @@ describe("the session-start hook", () => {
       if (pushed === "") await Bun.sleep(100)
     }
     expect(pushed).toStartWith("telemetry: runs up to")
+    await syncsEnded(telemetry())
   })
 
   test("is not delayed or failed by a remote that cannot be reached", async () => {
@@ -472,6 +510,213 @@ describe("the session-start hook", () => {
     await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
     const result = await cli(["hook", "session-start"], payload, ssh)
     expect(result).toMatchObject({ stderr: "", code: 0 })
+    await syncsEnded(telemetry())
+  })
+})
+
+describe("the background sync under Pi and Codex", () => {
+  // Neither has a session-start hook the CLI sees, so the first command a session runs after the
+  // interval starts the sync.
+  const hosts = {
+    pi: {
+      env: () => ({ HOLYAGENT_HOST: "pi", PI_CODING_AGENT_DIR: join(root, "pi-agent") }),
+      folder: () => join(root, "pi-agent", "holyagent", "telemetry"),
+    },
+    codex: {
+      env: () => ({ HOLYAGENT_HOST: "codex", CODEX_HOME: join(root, "codex-home") }),
+      folder: () => join(root, "codex-home", "holyagent", "telemetry"),
+    },
+  } as const
+
+  const autosync = async (on: boolean) => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(root, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: on } }),
+    )
+  }
+
+  /**
+   * An ssh stand-in that holds the sync it serves until the gate file exists (and for a minute at
+   * most), so a test can see the run that started the sync end while the sync is still going.
+   */
+  const gatedSsh = async () => {
+    const gate = join(root, "gate")
+    const path = join(root, "gated-ssh")
+    await writeFile(
+      path,
+      `#!/bin/sh\ni=0\nwhile [ ! -e "${gate}" ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done\nfor last; do :; done\nexec sh -c "$last"\n`,
+    )
+    await chmod(path, 0o755)
+    return { gate, env: { GIT_SSH_COMMAND: path } }
+  }
+
+  for (const harness of ["pi", "codex"] as const) {
+    test(`a command run under ${harness} starts it in the background when it is on, and the run does not wait for it`, async () => {
+      const host = hosts[harness]
+      const remote = await bare()
+      const { gate, env } = await gatedSsh()
+      await cli(["telemetry", "remote", sshUrl(remote)], "", { ...host.env(), ...env })
+      await autosync(true)
+      const result = await cli(["telemetry"], "", { ...host.env(), ...env })
+      expect(result).toMatchObject({ stderr: "", code: 0 })
+      // The run has ended while the sync it started is held at the remote: it started one, and the
+      // run did not wait for it.
+      expect(existsSync(join(host.folder(), "synced"))).toBe(true)
+      expect(await git(remote, "log", "--format=%s", "main")).toBe("")
+      await writeFile(gate, "")
+      const deadline = Date.now() + 20_000
+      let pushed = ""
+      while (pushed === "" && Date.now() < deadline) {
+        pushed = await git(remote, "log", "--format=%s", "main")
+        if (pushed === "") await Bun.sleep(100)
+      }
+      expect(pushed).toStartWith("telemetry: runs up to")
+      await syncsEnded(host.folder())
+    })
+
+    test(`starts nothing under ${harness} while it is off`, async () => {
+      const host = hosts[harness]
+      await cli(["telemetry"], "", host.env())
+      await autosync(false)
+      await cli(["telemetry"], "", host.env())
+      expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+      expect(existsSync(join(host.folder(), ".git"))).toBe(false)
+    })
+
+    test(`starts at most once an hour under ${harness}`, async () => {
+      const host = hosts[harness]
+      await autosync(true)
+      const marker = join(host.folder(), "synced")
+      await cli(["telemetry"], "", host.env())
+      expect(existsSync(marker)).toBe(true)
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      utimesSync(marker, minutesAgo(10), minutesAgo(10))
+      const recent = statSync(marker).mtimeMs
+      await cli(["telemetry"], "", host.env())
+      expect(statSync(marker).mtimeMs).toBe(recent)
+      utimesSync(marker, minutesAgo(61), minutesAgo(61))
+      const stale = statSync(marker).mtimeMs
+      await cli(["telemetry"], "", host.env())
+      expect(statSync(marker).mtimeMs).toBeGreaterThan(stale + 60_000)
+      // The first and the third run each started a sync; both end before the test's folder goes.
+      await syncsEnded(host.folder(), 2)
+    })
+  }
+
+  test("a start that fails gives the marker up so the next run tries, and one start follows each claim of the marker", async () => {
+    await autosync(true)
+    const env = {
+      HOME: root,
+      USERPROFILE: root,
+      HOLYAGENT_HOST: "pi",
+      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_TELEMETRY: "on",
+    }
+    const run = () =>
+      Effect.runPromise(
+        recordRun({
+          command: "telemetry",
+          durationMs: 1,
+          exitCode: 0,
+          harness: "pi",
+          env,
+          script: join(root, "holyagent-cli.js"),
+        }),
+      )
+    const marker = join(hosts.pi.folder(), "synced")
+    const spawn = spyOn(Bun, "spawn").mockImplementation(() => {
+      throw new Error("cannot start a process")
+    })
+    try {
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(1)
+      // Nothing started, so the marker does not hold the next hour back.
+      expect(existsSync(marker)).toBe(false)
+      spawn.mockImplementation(
+        () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+      )
+      await run()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(2)
+      expect(existsSync(marker)).toBe(true)
+      // A stale marker is replaced by one claim, and nothing is left of the old one.
+      const old = new Date(Date.now() - 61 * 60_000)
+      utimesSync(marker, old, old)
+      await run()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(3)
+      expect(
+        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
+      ).toEqual(["synced"])
+    } finally {
+      spawn.mockRestore()
+    }
+  })
+
+  test("a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing", async () => {
+    await autosync(true)
+    const env = {
+      HOME: root,
+      USERPROFILE: root,
+      HOLYAGENT_HOST: "pi",
+      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_TELEMETRY: "on",
+    }
+    const marker = join(hosts.pi.folder(), "synced")
+    await mkdir(hosts.pi.folder(), { recursive: true })
+    await writeFile(marker, "")
+    const old = new Date(Date.now() - 61 * 60_000)
+    utimesSync(marker, old, old)
+    const real = nodeFs.renameSync
+    let raced = false
+    // Another run claims the stale marker while this one is between its check and its rename: the
+    // file this run renames is that run's fresh marker.
+    const rename = spyOn(nodeFs, "renameSync").mockImplementation(((
+      from: nodeFs.PathLike,
+      to: nodeFs.PathLike,
+    ) => {
+      if (!raced && from === marker) {
+        raced = true
+        nodeFs.rmSync(marker)
+        nodeFs.writeFileSync(marker, "")
+      }
+      real(from, to)
+    }) as typeof nodeFs.renameSync)
+    const spawn = spyOn(Bun, "spawn").mockImplementation(
+      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+    )
+    try {
+      await Effect.runPromise(
+        recordRun({
+          command: "telemetry",
+          durationMs: 1,
+          exitCode: 0,
+          harness: "pi",
+          env,
+          script: join(root, "holyagent-cli.js"),
+        }),
+      )
+      expect(raced).toBe(true)
+      // The other run's claim stands, so only that run starts a sync.
+      expect(spawn).not.toHaveBeenCalled()
+      expect(Date.now() - statSync(marker).mtimeMs).toBeLessThan(60_000)
+      expect(
+        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
+      ).toEqual(["synced"])
+    } finally {
+      rename.mockRestore()
+      spawn.mockRestore()
+    }
+  })
+
+  test("the run of the sync itself starts no other, and Claude Code starts it only from its session-start hook", async () => {
+    await autosync(true)
+    await cli(["telemetry", "sync"], "", hosts.pi.env())
+    expect(existsSync(join(hosts.pi.folder(), "synced"))).toBe(false)
+    // A command that is not the session-start hook, in Claude Code: as before, nothing starts.
+    await cli(["telemetry"])
+    expect(existsSync(join(telemetry(), "synced"))).toBe(false)
   })
 })
 
@@ -482,12 +727,14 @@ describe("the telemetry.enable setting", () => {
     await writeFile(settingsFile(), typeof config === "string" ? config : JSON.stringify(config))
   }
   const piFolder = () => join(root, "pi", "holyagent", "telemetry")
+  const codexFolder = () => join(root, "codex", "holyagent", "telemetry")
   const env = () => ({
     CLAUDE_PLUGIN_DATA: data,
     PI_CODING_AGENT_DIR: join(root, "pi"),
+    CODEX_HOME: join(root, "codex"),
     HOLYAGENT_HOME: root,
   })
-  const record = (harness: "claude" | "pi") =>
+  const record = (harness: "claude" | "pi" | "codex") =>
     Effect.runPromise(
       recordRun({
         command: "status",
@@ -543,6 +790,27 @@ describe("the telemetry.enable setting", () => {
     expect(await recorded()).toEqual({ claude: 2, pi: 0 })
   })
 
+  test("a Codex run is recorded under codex and reads the codex settings", async () => {
+    await record("codex")
+    expect(await countIn(codexFolder())).toBe(1)
+    expect(await recorded()).toEqual({ claude: 0, pi: 0 })
+    const [file] = await runFiles(codexFolder())
+    const line = (await readFile(join(codexFolder(), "events", file ?? ""), "utf8")).split("\n")[0]
+    expect(JSON.parse(line ?? "")).toMatchObject({ harness: "codex" })
+
+    await configure({ telemetry: { enable: true }, codex: { telemetry: { enable: false } } })
+    await record("codex")
+    await record("pi")
+    expect(await countIn(codexFolder())).toBe(1)
+    expect(await countIn(piFolder())).toBe(1)
+
+    await configure({ telemetry: { enable: false }, codex: { telemetry: { enable: true } } })
+    await record("codex")
+    await record("pi")
+    expect(await countIn(codexFolder())).toBe(2)
+    expect(await countIn(piFolder())).toBe(1)
+  })
+
   test("the marker an older `telemetry off` left is still honoured while the setting is on", async () => {
     await configure({ telemetry: { enable: true } })
     await mkdir(telemetry(), { recursive: true })
@@ -560,10 +828,12 @@ describe("the telemetry.enable setting", () => {
         telemetry: { enable: true },
         claude: { telemetry: { enable: false } },
         pi: { telemetry: { enable: false } },
+        codex: { telemetry: { enable: false } },
       },
+      { telemetry: { enable: false }, codex: { telemetry: { enable: true } } },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi"] as const) {
+      for (const integration of ["claude", "pi", "codex"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -586,10 +856,11 @@ describe("the telemetry.enable setting", () => {
       { telemetry: { autosync: true } },
       { telemetry: { autosync: true }, claude: { telemetry: { autosync: false } } },
       { telemetry: { autosync: false }, pi: { telemetry: { autosync: true } } },
+      { telemetry: { autosync: false }, codex: { telemetry: { autosync: true } } },
       { telemetry: { machineName: "work laptop" } },
     ]
     for (const config of configs)
-      for (const integration of ["claude", "pi"] as const) {
+      for (const integration of ["claude", "pi", "codex"] as const) {
         await configure(config)
         const view = await Effect.runPromise(
           settingsView({ env: { HOLYAGENT_HOME: root }, root: undefined }, integration),
@@ -627,7 +898,7 @@ describe("the telemetry.enable setting", () => {
 
   test("`telemetry off` writes the setting and `on` writes it back and clears an old marker", async () => {
     const off = await cli(["telemetry", "off"])
-    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("recording: false")
     expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
       telemetry: { enable: false },
     })
@@ -639,7 +910,7 @@ describe("the telemetry.enable setting", () => {
     await mkdir(telemetry(), { recursive: true })
     await writeFile(join(telemetry(), "off"), "")
     const on = await cli(["telemetry", "on"])
-    expect(on.stdout).toContain("recording: on")
+    expect(on.stdout).toContain("recording: true")
     expect(existsSync(join(telemetry(), "off"))).toBe(false)
     expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
       telemetry: { enable: true },
@@ -650,13 +921,31 @@ describe("the telemetry.enable setting", () => {
     await configure({ telemetry: { enable: true }, pi: { telemetry: { enable: true } } })
     const piEnv = { HOLYAGENT_HOST: "pi", PI_CODING_AGENT_DIR: join(root, "pi") }
     const off = await cli(["telemetry", "off"], "", piEnv)
-    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("recording: false")
     expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
       telemetry: { enable: true },
       pi: { telemetry: { enable: false } },
     })
     // Claude Code is unaffected.
-    expect((await cli(["telemetry"])).stdout).toContain("recording: on")
+    expect((await cli(["telemetry"])).stdout).toContain("recording: true")
+  })
+
+  test("under the Codex host the CLI records into the Codex home and `telemetry off` sets codex's own value", async () => {
+    await configure({ telemetry: { enable: true }, codex: { telemetry: { enable: true } } })
+    const codexEnv = { HOLYAGENT_HOST: "codex", CODEX_HOME: join(root, "codex") }
+    const folder = join(root, "codex", "holyagent", "telemetry")
+    expect((await cli(["telemetry"], "", codexEnv)).stdout).toContain("recording: true")
+    expect(await runFiles(folder)).not.toEqual([])
+    expect(await runFiles(telemetry())).toEqual([])
+
+    const off = await cli(["telemetry", "off"], "", codexEnv)
+    expect(off.stdout).toContain("recording: false")
+    expect(JSON.parse(await readFile(settingsFile(), "utf8"))).toEqual({
+      telemetry: { enable: true },
+      codex: { telemetry: { enable: false } },
+    })
+    // Claude Code is unaffected.
+    expect((await cli(["telemetry"])).stdout).toContain("recording: true")
   })
 
   test("`telemetry off` still stops recording when the config cannot take the setting, and `on` clears that only once the config can", async () => {
@@ -665,7 +954,7 @@ describe("the telemetry.enable setting", () => {
     await configure(config)
     const off = await cli(["telemetry", "off"])
     expect(off.code).toBe(0)
-    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("recording: false")
     expect(off.stdout).toContain("hint:")
     expect(existsSync(join(telemetry(), "off"))).toBe(true)
     // The person's file is not touched.
@@ -677,10 +966,10 @@ describe("the telemetry.enable setting", () => {
     const refused = await cli(["telemetry", "on"])
     expect(refused.code).not.toBe(0)
     expect(existsSync(join(telemetry(), "off"))).toBe(true)
-    expect((await cli(["telemetry"])).stdout).toContain("recording: off")
+    expect((await cli(["telemetry"])).stdout).toContain("recording: false")
     await configure({ telemetry: { autosync: true } })
     const on = await cli(["telemetry", "on"])
-    expect(on.stdout).toContain("recording: on")
+    expect(on.stdout).toContain("recording: true")
     expect(existsSync(join(telemetry(), "off"))).toBe(false)
   })
 
@@ -688,7 +977,7 @@ describe("the telemetry.enable setting", () => {
     await configure("{not json")
     const off = await cli(["telemetry", "off"])
     expect(off.code).toBe(0)
-    expect(off.stdout).toContain("recording: off")
+    expect(off.stdout).toContain("recording: false")
     expect(off.stdout).toContain("warnings")
     expect(off.stdout).toContain("not a JSON object")
     expect(await readFile(settingsFile(), "utf8")).toBe("{not json")
@@ -697,7 +986,7 @@ describe("the telemetry.enable setting", () => {
   test("the status says when the config cannot be read, while the recorder falls back to its defaults", async () => {
     await configure("[1, 2")
     const shown = await cli(["telemetry"])
-    expect(shown.stdout).toContain("recording: on")
+    expect(shown.stdout).toContain("recording: true")
     expect(shown.stdout).toContain("warnings")
     expect(shown.stdout).toContain(settingsFile())
   })
@@ -761,7 +1050,7 @@ describe("the telemetry.enable setting", () => {
     await configure({ telemetry: { enable: false } })
     await mkdir(join(telemetry(), "events"), { recursive: true })
     await writeFile(join(telemetry(), "events", "2026-01-01.jsonl"), "{}\n")
-    expect((await cli(["telemetry"])).stdout).toContain("recording: off")
+    expect((await cli(["telemetry"])).stdout).toContain("recording: false")
     const synced = await cli(["telemetry", "sync"])
     expect(synced.stdout).toContain("committed: false")
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)

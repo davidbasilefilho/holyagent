@@ -9,13 +9,16 @@ import { accept as acceptDomain } from "../domain/acceptance.ts"
 import {
   type Assignment,
   AssignmentDraft,
+  AssignmentEdit,
   AssignmentState,
   createAssignment,
+  editAssignment,
 } from "../domain/assignment.ts"
 import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts"
 import { InvalidDraft } from "../domain/errors.ts"
-import { wordsFor } from "../domain/host.ts"
+import { launchedAgent, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
+import { agentTypeName, launchProfile } from "../domain/launch.ts"
 import {
   closeAssignment,
   dispatch as dispatchDomain,
@@ -24,7 +27,8 @@ import {
 } from "../domain/lifecycle.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
-import { agentFor, routeFor } from "../domain/route.ts"
+import { roleMatches } from "../domain/role.ts"
+import { AgentKind, agentFor, agentsFor, LaunchEffort, routeFor } from "../domain/route.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -64,10 +68,18 @@ const Reference = Schema.Struct({ id: AssignmentId })
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
+  edit: Schema.Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
   dispatch: Schema.Union([Reference, Draft]),
   start: Reference,
   record: Schema.Union([
-    Schema.Struct({ id: AssignmentId, agent: Schema.String }),
+    Schema.Struct({
+      id: AssignmentId,
+      agent: Schema.String,
+      /** The agent type that was launched, as `default-writer`: what the launch ran as. */
+      type: Schema.optionalKey(Schema.String),
+      /** The effort the launch passed; absent, the agent file's own. */
+      effort: Schema.optionalKey(LaunchEffort),
+    }),
     Schema.Struct({ id: AssignmentId, failed: Schema.Literal(true) }),
   ]),
   close: Schema.Struct({
@@ -87,6 +99,10 @@ export const schemas = {
   list: Schema.Struct({
     state: Schema.optionalKey(AssignmentState),
     all: Schema.optionalKey(Schema.Boolean),
+    /** Only Assignments whose role name or focus holds these words, ignoring case. */
+    role: Schema.optionalKey(Schema.String),
+    /** Only Assignments whose role is of this kind of work. */
+    kind: Schema.optionalKey(AgentKind),
   }),
   reports: Schema.Struct({ source: Schema.String }),
 } as const
@@ -145,6 +161,25 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
     )
   })
 
+/**
+ * Edits a Ready Assignment field by field (see {@link editAssignment}). Operational resources the
+ * edit adds are checked against the clone's work trees as a new Assignment's are.
+ */
+export const edit = (context: Context, input: typeof schemas.edit.Encoded) =>
+  Effect.gen(function* () {
+    const { id, ...request } = yield* decode(schemas.edit, input)
+    return yield* withState(context, "assignment.edit", "ifPresent", ({ root, update }) =>
+      update((snapshot) =>
+        Effect.gen(function* () {
+          const change = yield* editAssignment(snapshot.project, id, request)
+          if (request.operationalResources !== undefined)
+            yield* validateResources(context, root, change.assignment)
+          return change
+        }),
+      ).pipe(Effect.map(({ assignment }) => assignment)),
+    )
+  })
+
 /** Starts an Assignment and writes the brief before committing its Running state. */
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
@@ -158,8 +193,9 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
       ({ root, directory, update }) =>
         Effect.gen(function* () {
           const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
+          // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
           const requested =
-            rawProfile === undefined || rawProfile === ""
+            context.host === "codex" || rawProfile === undefined || rawProfile === ""
               ? undefined
               : yield* decode(Schema.Literals(["normal", "fast"]), rawProfile)
           const source =
@@ -284,7 +320,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 assignment.screen,
                 context.execution.screenForm,
               )
-              const agent = context.host === "pi" ? agentName : `holyagent:${agentName}`
+              const agent = launchedAgent(context.host, agentName)
               const firstPass = context.firstPass?.[assignment.roleTask]
               if (
                 context.host === "pi" &&
@@ -308,7 +344,11 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 briefPath: path,
                 prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
                 agent,
-                launch: context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
+                launch:
+                  context.host === "codex" ||
+                  (context.host === "pi" && source?.config.pi.enable === false)
+                    ? {}
+                    : launch,
               }
             }),
           )
@@ -370,6 +410,13 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
           const route = routeFor(found.roleTask)
           if ("agent" in request) {
             const agent = request.agent
+            if (
+              request.type !== undefined &&
+              !agentsFor(route, found.screen).includes(agentTypeName(request.type))
+            )
+              return yield* new InvalidDraft({
+                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`,
+              })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
             const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
             if (
@@ -377,6 +424,7 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
               (context.host === "pi" &&
                 !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:"))) ||
               (context.host === "pi" && prefix === "workflow:") ||
+              (context.host === "codex" && prefix !== undefined) ||
               (prefix !== undefined &&
                 (pieces.length !== 2 ||
                   !/^\S+$/.test(pieces[0] ?? "") ||
@@ -385,13 +433,17 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             )
               return yield* new InvalidDraft({
                 message:
-                  context.host === "pi" && prefix === "workflow:"
-                    ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
-                    : prefix !== undefined
-                      ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
-                      : agent.startsWith("pi:")
-                        ? "A pi agent is recorded as pi:<agent-id>"
-                        : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
+                  context.host === "codex" && prefix !== undefined
+                    ? "Codex has no workflow: record an agent as the id spawn_agent returns, as it is"
+                    : context.host === "pi" && prefix === "workflow:"
+                      ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
+                      : prefix !== undefined
+                        ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
+                        : context.host !== "codex" && agent.startsWith("pi:")
+                          ? "A pi agent is recorded as pi:<agent-id>"
+                          : context.host === "codex"
+                            ? "Under the codex host an agent is recorded as the id spawn_agent returns, as it is"
+                            : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
               })
           }
           return yield* recordDomain(
@@ -399,7 +451,15 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
             snapshot.specialists,
             request.id,
             "agent" in request
-              ? { launched: true, agentId: request.agent, model: route.model, effort: route.effort }
+              ? {
+                  launched: true,
+                  agentId: request.agent,
+                  ...launchProfile(
+                    route,
+                    { type: request.type, effort: request.effort, host: context.host },
+                    snapshot.specialists.find((entry) => entry.agentId === request.agent),
+                  ),
+                }
               : { launched: false },
           )
         }),
@@ -520,7 +580,8 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
           .filter(
             (row) =>
               (id === undefined || row.intentId === id) &&
-              (request.state === undefined || row.state === request.state),
+              (request.state === undefined || row.state === request.state) &&
+              roleMatches(row.role, { kind: request.kind, words: request.role }),
           )
           .toSorted((a, b) => a.id.localeCompare(b.id))
       }),
@@ -531,6 +592,11 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
 export const reports = (context: Context, input: typeof schemas.reports.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.reports, input)
+    if (context.host === "codex")
+      return yield* new InvalidDraft({
+        message:
+          "The codex host has no workflow journal to import reports from: pass each report to assignment close",
+      })
     if (
       request.source.trim() === "" ||
       request.source.includes("\0") ||

@@ -127,18 +127,18 @@ describe("the host and the workflow switch", () => {
   })
 
   test("a value that is not a host or a switch is a usage error that names the variable", async () => {
-    const badHost = await cli(["plan"], undefined, { HOLYAGENT_HOST: "codex" })
+    const badHost = await cli(["plan"], undefined, { HOLYAGENT_HOST: "gemini" })
     expect(badHost.code).toBe(2)
-    expect(badHost.stderr).toContain("HOLYAGENT_HOST must be claude or pi")
+    expect(badHost.stderr).toContain("HOLYAGENT_HOST must be claude, pi or codex")
     const badSwitch = await cli(["plan"], undefined, { HOLYAGENT_WORKFLOWS: "yes" })
     expect(badSwitch.code).toBe(2)
     expect(badSwitch.stderr).toContain('HOLYAGENT_WORKFLOWS must be 1 or 0, not "yes"')
     // A bad host does not hide the failure being reported, which falls back to Claude's words.
-    expect((await cli(["help", "nothing"], undefined, { HOLYAGENT_HOST: "codex" })).code).toBe(2)
+    expect((await cli(["help", "nothing"], undefined, { HOLYAGENT_HOST: "gemini" })).code).toBe(2)
   })
 
   test("help under a bad host falls back to Claude's words, as the failures do", async () => {
-    const bad = { HOLYAGENT_HOST: "codex" }
+    const bad = { HOLYAGENT_HOST: "gemini" }
     for (const argv of [["--help"], ["help", "assignment", "dispatch"], ["assignment", "--help"]]) {
       const shown = await cli(argv, undefined, bad)
       expect(shown.code).toBe(0)

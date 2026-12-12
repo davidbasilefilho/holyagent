@@ -17,6 +17,7 @@ import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId } from "../domain/ids.ts"
+import { AgentKind, LaunchEffort } from "../domain/route.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { detectForm } from "../setup/form.ts"
@@ -145,6 +146,11 @@ export const coreCommand = (name: string) => (call: Call) =>
         const made = yield* assignment.create(context, yield* call.input(assignment.schemas.create))
         return { id: made.id, state: made.state }
       }
+      case "assignment edit": {
+        const { id: _id, ...fields } = assignment.schemas.edit.fields
+        const edit = yield* call.input(Schema.Struct(fields))
+        return assignmentView(yield* assignment.edit(context, { ...edit, id }))
+      }
       case "assignment dispatch": {
         const input = yield* call
           .inputBy(
@@ -194,9 +200,32 @@ export const coreCommand = (name: string) => (call: Call) =>
             message: "Give exactly one of --agent and --failed",
             hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)",
           })
+        const type = stringFlag(call.args, "type")
+        const rawEffort = stringFlag(call.args, "effort")
+        if (agent === undefined && (type !== undefined || rawEffort !== undefined))
+          return yield* new Usage({
+            message: "--type and --effort go with --agent",
+            hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)",
+          })
+        const effort =
+          rawEffort === undefined
+            ? undefined
+            : yield* choiceFlag(
+                LaunchEffort,
+                "effort",
+                rawEffort,
+                "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max",
+              )
         const found = yield* assignment.record(
           context,
-          agent === undefined ? { id, failed: true } : { id, agent },
+          agent === undefined
+            ? { id, failed: true }
+            : {
+                id,
+                agent,
+                ...(type === undefined ? {} : { type }),
+                ...(effort === undefined ? {} : { effort }),
+              },
         )
         return present({ id, state: found.state, agent: found.specialist?.agentId })
       }
@@ -274,9 +303,22 @@ export const coreCommand = (name: string) => (call: Call) =>
                 raw,
                 "assignment list [--state <state>] [--all] [--full]",
               )
+        const rawKind = stringFlag(call.args, "kind")
+        const kind =
+          rawKind === undefined
+            ? undefined
+            : yield* choiceFlag(
+                AgentKind,
+                "kind",
+                rawKind,
+                "assignment list --kind reader|writer|visual",
+              )
+        const role = stringFlag(call.args, "role")
         const found = yield* assignment.list(context, {
           all: booleanFlag(call.args, "all"),
           ...(state === undefined ? {} : { state }),
+          ...(kind === undefined ? {} : { kind }),
+          ...(role === undefined ? {} : { role }),
         })
         return { assignments: found.map(full ? assignmentView : assignmentRow) }
       }
@@ -305,7 +347,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             result.action === "workflow"
               ? present({
                   action: "subagent",
-                  when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
+                  when: `only if ${wordsFor(host).workflowsUnavailable}`,
                   assignments: result.fallback.assignmentIds,
                   parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
                   afterwards: result.fallback.afterwards,

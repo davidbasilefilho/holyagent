@@ -56,14 +56,94 @@ export const Model = Schema.Literals(["haiku", "sonnet"])
 /** One model alias. */
 export type Model = typeof Model.Type
 
+/**
+ * The tier of a base agent, which fixes its model: `light` for bounded work, `default` for ordinary
+ * work and `heavy` for work that needs the strongest model.
+ */
+export const Tier = Schema.Literals(["light", "default", "heavy"])
+/** One tier. */
+export type Tier = typeof Tier.Type
+
+/**
+ * The model alias of a base agent: a {@link Model} for the tiers the route table uses, or opus for
+ * the heavy tier. It is what a launch records, since the root may launch any tier.
+ */
+export const AgentModel = Schema.Literals(["haiku", "sonnet", "opus"])
+/** One base agent model alias. */
+export type AgentModel = typeof AgentModel.Type
+
+/**
+ * The model alias each tier runs on, the one place the tiers' models are named. Claude Code's agent
+ * files, the route table and the tests all read it.
+ */
+export const TIER_MODELS = {
+  light: "haiku",
+  default: "sonnet",
+  heavy: "opus",
+} as const satisfies Readonly<Record<Tier, AgentModel>>
+
+/** The tier whose model is `model`, the inverse of {@link TIER_MODELS}. */
+export const tierOfModel = (model: AgentModel): Tier =>
+  Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default"
+
+/**
+ * What a base agent can do. A `reader` reads, searches, runs commands and uses the web and never
+ * edits. A `writer` edits inside its ownership paths. A `visual` agent is a writer that also
+ * inspects renders with the browser and screen tools.
+ */
+export const AgentKind = Schema.Literals(["reader", "writer", "visual"])
+/** One kind of base agent. */
+export type AgentKind = typeof AgentKind.Type
+
+/** One base agent: a tier of one kind, launched as `holyagent:<name>` in Claude Code. */
+export interface BaseAgent {
+  /** The agent name, the tier and the kind: `default-writer`. */
+  readonly name: string
+  readonly tier: Tier
+  readonly kind: AgentKind
+  /** The model alias of the tier ({@link TIER_MODELS}). */
+  readonly model: AgentModel
+}
+
+/** The kinds that have no light tier: inspecting a render takes the default model at least. */
+const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual"])
+
+/**
+ * The eight base agents of Claude Code, in the order readers, writers, visual agents and, within a
+ * kind, light, default and heavy: every tier of every kind except a light visual agent.
+ */
+export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap((kind) =>
+  Tier.literals
+    .filter((tier) => tier !== "light" || !NO_LIGHT.has(kind))
+    .map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })),
+)
+
+/** The base agent called `name`, such as `heavy-writer`; undefined for any other name. */
+export const baseAgentNamed = (name: string): BaseAgent | undefined =>
+  BASE_AGENTS.find((agent) => agent.name === name)
+
 /** Reasoning effort a specialist is pinned to. */
 export const Effort = Schema.Literals(["medium", "high", "xhigh"])
 /** One effort level. */
 export type Effort = typeof Effort.Type
 
+/**
+ * The reasoning effort a launch ran at: the levels the root may pass to a base agent, which reach
+ * from `low` to `max` and so beyond the {@link Effort} the route table pins.
+ */
+export const LaunchEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"])
+/** One effort level of a launch. */
+export type LaunchEffort = typeof LaunchEffort.Type
+
+/**
+ * The effort the agent file of a Claude Code base agent runs at when its launch passes none. The
+ * generated agent files read it, so a launch without an effort is recorded as it really ran.
+ */
+export const BASE_AGENT_EFFORT: LaunchEffort = "high"
+
 /** A planned profile launch; this records intent, not the model observed by the host. */
 export const IntendedLaunch = Schema.Struct({
-  host: Schema.Literals(["pi", "claude"]),
+  host: Schema.Literals(["pi", "claude", "codex"]),
   provider: Schema.String,
   model: Schema.String,
   effort: Schema.String,
@@ -92,13 +172,29 @@ export const Capability = Schema.Literals(["Search", "Shell", "VisualInspection"
 /** One capability. */
 export type Capability = typeof Capability.Type
 
+/** The tiers a role of the route table runs on: the roles use no heavy tier. */
+type RouteTier = Exclude<Tier, "heavy">
+
 /** Everything the runtime enforces about one specialist. */
 export interface Route {
   readonly roleTask: RoleTask
   readonly role: Role
   readonly task: Task
-  /** The agent name: the role and task in kebab case, as in `worker-implementation`. */
+  /**
+   * The agent name of the role: the role and task in kebab case, as in `worker-implementation`. Pi
+   * and Codex launch it, state records are named after it, and Claude Code keeps it for one version
+   * as an alias of {@link Route.baseAgent}.
+   */
   readonly agent: string
+  /** The tier the role runs on, which fixes {@link Route.model}. */
+  readonly tier: RouteTier
+  /**
+   * What the role's base agent can do, from the role's mutability and capabilities. It is not
+   * called `kind`, which marks a profile routing decision in a dispatch result.
+   */
+  readonly agentKind: AgentKind
+  /** The Claude Code base agent that launches the role: its tier and kind, as `default-writer`. */
+  readonly baseAgent: string
   readonly model: Model
   readonly effort: Effort
   readonly mutability: Mutability
@@ -106,23 +202,35 @@ export interface Route {
   readonly capabilities: ReadonlyArray<Capability>
 }
 
-type Spec = Omit<Route, "roleTask" | "agent">
+type Spec = Omit<Route, "roleTask" | "agent" | "model" | "agentKind" | "baseAgent">
 
 const spec = (
   role: Role,
   task: Task,
-  model: Model,
+  tier: RouteTier,
   effort: Effort,
   mutability: Mutability,
   independence: Independence,
   capabilities: ReadonlyArray<Capability> = [],
-): Spec => ({ role, task, model, effort, mutability, independence, capabilities })
+): Spec => ({ role, task, tier, effort, mutability, independence, capabilities })
 
 /**
- * The Claude Code role table. The model aliases are haiku and sonnet and the efforts medium to
+ * The kind of base agent that carries a role: a visual one when the role inspects renders, a writer
+ * when it may change files and a reader otherwise.
+ */
+const kindOf = (spec: Spec): AgentKind =>
+  spec.capabilities.includes("VisualInspection")
+    ? "visual"
+    : spec.mutability === "ScopedWrite"
+      ? "writer"
+      : "reader"
+
+/**
+ * The role table. The tier of a role picks its model ({@link TIER_MODELS}: light haiku, default
+ * sonnet; no role needs heavy, which the root picks per launch) and the efforts run medium to
  * xhigh, so the choice per role is between those: the light roles and Reviewer.audit (R-ROUTE sends
- * the read-only checks of work against requirements to the haiku routes) run on haiku and every
- * other role on sonnet, at xhigh. The index at max, from each component's own publisher, is 60.12
+ * the read-only checks of work against requirements to the light routes) run on light and every
+ * other role on default, at xhigh. The index at max, from each component's own publisher, is 60.12
  * for Sonnet 5.5 and 43.68 for Haiku 5.5 (no component but FrontierCode exists below max). The
  * effort comes from FrontierCode 2.0 per level (1 of the index's 3 components) crossed with the
  * MyPriors cost per task: Sonnet scores 36.5 at xhigh against 22.95 at high, and the arena boards
@@ -132,23 +240,23 @@ const spec = (
  * The per-role records are in docs/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
   "Explorer.trace": spec(
     "Explorer",
     "trace",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "DependenciesTerminal",
   ),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
     "Search",
   ]),
   "Librarian.research": spec(
     "Librarian",
     "research",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "DependenciesTerminal",
@@ -157,7 +265,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.mechanical": spec(
     "Worker",
     "mechanical",
-    "haiku",
+    "light",
     "xhigh",
     "ScopedWrite",
     "DisjointWrites",
@@ -166,7 +274,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.implementation": spec(
     "Worker",
     "implementation",
-    "sonnet",
+    "default",
     "xhigh",
     "ScopedWrite",
     "DisjointWrites",
@@ -175,7 +283,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.integration": spec(
     "Worker",
     "integration",
-    "sonnet",
+    "default",
     "xhigh",
     "ScopedWrite",
     "DependenciesTerminal",
@@ -184,7 +292,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.operations": spec(
     "Worker",
     "operations",
-    "haiku",
+    "light",
     "xhigh",
     "ScopedWrite",
     "DisjointWrites",
@@ -193,7 +301,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.validation": spec(
     "Worker",
     "validation",
-    "haiku",
+    "light",
     "xhigh",
     "ReadOnly",
     "DependenciesTerminal",
@@ -202,40 +310,40 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Worker.debugging": spec(
     "Worker",
     "debugging",
-    "sonnet",
+    "default",
     "xhigh",
     "ScopedWrite",
     "DependenciesTerminal",
     ["Write"],
   ),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection",
   ]),
   "Reviewer.visual": spec(
     "Reviewer",
     "visual",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "IndependentReview",
     ["VisualInspection"],
   ),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
   "Reviewer.testing": spec(
     "Reviewer",
     "testing",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "IndependentReview",
     ["Shell"],
   ),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
   "Reviewer.security": spec(
     "Reviewer",
     "security",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "IndependentReview",
@@ -243,7 +351,7 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
   "Reviewer.artifact": spec(
     "Reviewer",
     "artifact",
-    "sonnet",
+    "default",
     "xhigh",
     "ReadOnly",
     "IndependentReview",
@@ -251,11 +359,18 @@ const SPECS: Readonly<Record<RoleTask, Spec>> = {
 }
 
 /** The route of a specialist. */
-export const routeFor = (roleTask: RoleTask): Route => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask],
-})
+export const routeFor = (roleTask: RoleTask): Route => {
+  const own = SPECS[roleTask]
+  const kind = kindOf(own)
+  return {
+    roleTask,
+    agent: `${own.role}-${own.task}`.toLowerCase(),
+    agentKind: kind,
+    baseAgent: `${own.tier}-${kind}`,
+    model: TIER_MODELS[own.tier],
+    ...own,
+  }
+}
 
 /**
  * The end of the agent name of a specialist launched for an Assignment that carries the screen
@@ -294,13 +409,20 @@ export const agentFor = (
     : route.agent
 
 /**
- * Every agent name an Assignment may be launched as: the route's own, or, with the screen
- * capability, its name in each form.
+ * Every agent name an Assignment may be launched as: with the screen capability, its name in each
+ * screen form (the Pi package's, since only Pi has the capability); otherwise the route's own name
+ * and every Claude Code base agent of the route's kind. The root picks the tier per launch, so the
+ * route's own tier ({@link Route.baseAgent}) is a recommendation and a launch on another tier of
+ * the same kind is valid; a launch of another kind is not, since the kind fixes the tools (a reader
+ * cannot edit files, a writer and a visual agent can).
  */
 export const agentsFor = (route: Route, screen: boolean | undefined): ReadonlyArray<string> =>
   screen === true
     ? [agentFor(route, true, "normal"), agentFor(route, true, "headless")]
-    : [route.agent]
+    : [
+        route.agent,
+        ...BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).map(({ name }) => name),
+      ]
 
 /** Whether an agent name is a headless screen specialist's ({@link HEADLESS_SCREEN_AGENT_SUFFIX}). */
 export const isHeadlessScreenAgent = (agent: string | undefined): boolean =>
@@ -308,6 +430,60 @@ export const isHeadlessScreenAgent = (agent: string | undefined): boolean =>
 
 /** The 18 routes, in the order of {@link RoleTask}. */
 export const ROUTES: ReadonlyArray<Route> = RoleTask.literals.map(routeFor)
+
+/**
+ * The base agent each role's own agent name is an alias of, for one version: Claude Code keeps an
+ * agent file under the old name (`worker-implementation`) that runs as the base agent of the role's
+ * capability and tier (`default-writer`), so a resumed Intent or workflow that names the old agent
+ * still launches.
+ */
+export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromEntries(
+  ROUTES.map((route) => [route.agent, route.baseAgent]),
+)
+
+/**
+ * What each role does, in one sentence: the root reads it in the description of the role's agent
+ * file (the per-role agents of Pi and Codex), which opens its prompt with it too. Claude Code's
+ * aliases carry a fixed description instead.
+ */
+export const ROLE_PURPOSES: Readonly<Record<RoleTask, string>> = {
+  "Explorer.map":
+    "Map repository structure and component ownership: the relevant paths, responsibilities and boundaries, backed by source evidence.",
+  "Explorer.lookup":
+    "Find a specific source definition, reference or fact, and return it with its paths and supporting evidence.",
+  "Explorer.trace":
+    "Explain a concrete behavior across its components or runtime path: follow it end to end and identify the contracts and evidence along the way.",
+  "Librarian.lookup":
+    "Answer a focused question about project, library, tool or product documentation (the host's included) from authoritative material, and cite the evidence.",
+  "Librarian.research":
+    "Investigate a bounded question using authoritative sources, and separate sourced facts from inference.",
+  "Worker.mechanical":
+    "Apply a specified mechanical source transformation consistently and check the resulting changes.",
+  "Worker.implementation":
+    "Implement an accepted feature or behavior as a cohesive, scoped change using existing abstractions, with the acceptance criteria shown and meaningful regression evidence.",
+  "Worker.integration":
+    "Connect completed components across a named integration boundary, and verify that they work together as specified.",
+  "Worker.operations":
+    "Perform a specified local build or operational task and report its observable result.",
+  "Worker.validation":
+    "Check whether stated acceptance criteria are met with focused real checks, and report their exact outcomes.",
+  "Worker.debugging":
+    "Diagnose and repair a concrete failure or unexpected behavior whose cause is unknown, from evidence.",
+  "Worker.visual":
+    "Change a rendered interface or interaction, inspect the result at relevant viewports and states, and repair the material discrepancies until the inspection is clean.",
+  "Reviewer.visual":
+    "Independently assess rendered output against the request's visual and interaction criteria, and report observed evidence or blockers.",
+  "Reviewer.code":
+    "Review code behavior for correctness and regressions against the merge-ready bar, and substantiate each true blocker.",
+  "Reviewer.testing":
+    "Assess whether tests cover the changed behavior and the acceptance criteria, and identify uncovered criteria with the evidence that would close each gap.",
+  "Reviewer.audit":
+    "Compare a change against its stated requirements, and separate substantiated discrepancies from verified behavior.",
+  "Reviewer.security":
+    "Assess a change for security vulnerabilities: trace relevant sources to sinks and substantiate each finding.",
+  "Reviewer.artifact":
+    "Review an artifact (a document, page, configuration, generated file, prompt or other deliverable) for correctness and completeness against its acceptance criteria, and report evidence-backed gaps.",
+}
 
 /** True when Assignments of the route may change files, so they own paths. */
 export const isWriter = (roleTask: RoleTask): boolean =>

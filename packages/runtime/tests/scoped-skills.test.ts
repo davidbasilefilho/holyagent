@@ -69,27 +69,19 @@ describe("owned skill routing", () => {
   })
 })
 
-test("only the native GPT-6.2 projection includes the hosted root visual sections, in dev-server", async () => {
-  const native = await Effect.runPromise(
-    skillFiles("gpt-6.2", () => "test source", undefined, { host: "codex" }),
-  )
-  const shared = await Effect.runPromise(skillFiles("gpt-6.2", () => "test source"))
-  expect(native.map(({ path }) => path)).toEqual(shared.map(({ path }) => path))
-  for (const { path, content } of native) {
-    const defaultContent = shared.find((file) => file.path === path)?.content ?? ""
-    if (path !== "dev-server/SKILL.md") {
-      expect(content).toBe(defaultContent)
-      continue
+test.each(FAMILIES)(
+  "the %s dev-server skill holds the root's visual rules in its HolyAgent copy only",
+  async (family) => {
+    const copy = async (variant: "holyagent" | "standalone") =>
+      (
+        await Effect.runPromise(skillFiles(family, () => "test source", undefined, { variant }))
+      ).find(({ path }) => path === "dev-server/SKILL.md")?.content ?? ""
+    const holyagent = await copy("holyagent")
+    const standalone = await copy("standalone")
+    for (const rule of ["## Visual work", "Your final pass decides visual acceptance"]) {
+      expect(holyagent).toContain(rule)
+      expect(standalone).not.toContain(rule)
     }
-    for (const section of [
-      "## Visual work",
-      "## Shared render target",
-      "Your final pass decides visual acceptance",
-    ]) {
-      expect(content).toContain(section)
-      expect(defaultContent).not.toContain(section)
-    }
-    for (const rendered of [content, defaultContent]) expect(rendered).not.toMatch(/<!--|-->/)
-    expect(content).not.toContain("<!-- skill-router -->")
-  }
-})
+    for (const rendered of [holyagent, standalone]) expect(rendered).not.toMatch(/<!--|-->/)
+  },
+)
