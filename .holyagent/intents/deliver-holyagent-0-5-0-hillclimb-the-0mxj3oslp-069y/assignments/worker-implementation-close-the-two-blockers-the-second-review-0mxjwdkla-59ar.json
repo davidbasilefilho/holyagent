@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "close-the-two-blockers-the-second-review",
   "objective": "Close the two blockers the second review found in the integration off switch, plus the small optional items it named, so off removes HolyAgent's registrations and never a user's file.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch, head a3003f03, your repair commit). Read /home/user/holyagent-work/reports2/rereview-off-5egt.md. Fix, each with a test that fails without it: (N1) Codex off must keep AGENTS.md when the receipt has no block key and the file contains the managed-root markers, with a ~ line, because receipts written by released builds claim a file setup left unchanged; test with a legacy-shaped receipt. (N2) Pi off must match a recorded local-path source against Pi's relative settings entry with piLocalSourcePath, run pi remove with the absolute source, and not misreport the matched entry in the not-recorded loop; test with a relative entry as real Pi writes it. (O4) pass the T3 settings to the Pi launcher probe only for the T3 surface, as setup does. (O2) when a chooser off run fails partway, say that the switch is already off and name the command that retries the undo. (O3) name project-scope Pi tool-settings records left in place with a ~ line and the command that undoes them. Keep pi.enable in FINAL_OFF (decided: a user-level off is final, like claude.enable and codex.enable). Leave O5-O8."
   ],
@@ -50,5 +50,11 @@
     "c3",
     "c4"
   ],
+  "specialist": {
+    "agentId": "ad145cf4ac09d4173",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T04:23:02.844Z"
+  },
   "createdAt": "2026-12-12T04:11:05.470Z"
 }
