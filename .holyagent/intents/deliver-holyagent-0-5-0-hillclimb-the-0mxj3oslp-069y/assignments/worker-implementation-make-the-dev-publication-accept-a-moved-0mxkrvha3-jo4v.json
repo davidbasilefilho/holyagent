@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-dev-publication-accept-a-moved",
   "objective": "Make the dev publication accept a moved head only after this run itself wrote a package, so a stale re-run never moves the dev channel backwards",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-dev-publish, branch fix/dev-publish-moved-head at cf1338f. Review report: /home/user/holyagent-work/reports2/p96b.md. Blocker: --after-write is only a caller flag. When the standalone package is already on npm, the first call writes nothing, yet the main call still accepts a descendant head and publishes an older holyagent with --tag dev. Reproduction: /tmp/claude-0/s/668644498738/scratchpad/rr/run.ts (head) and base/run.ts. Also apply the review's optional findings 2 (fail fast in observeDevPublication when the head moved and the channel is neither this version nor the previous one), 3 (the self-contradictory dev.yml comment at lines 75-77) and 4 (test the compare wiring in dev-prerelease-recovery main), and correct the docs sentence about the channel only moving forward if it no longer holds."
   ],
@@ -51,5 +51,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxkqy2mi-nezn",
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T19:49:30.545Z"
+  },
   "createdAt": "2026-12-12T18:52:49.084Z"
 }
