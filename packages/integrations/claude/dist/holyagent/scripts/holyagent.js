@@ -39178,7 +39178,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve17(folder), ...IDENTITY, ...args]), gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && result.stderr.includes("could not lock config file") ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve17(folder), ...IDENTITY, ...args]), gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && /could not lock config file|\.lock': File exists/.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync5(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -39192,7 +39192,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync6(join55(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
+}), ensureRepository = (folder, env) => (existsSync6(join55(folder, ".git", "HEAD")) && existsSync6(join55(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
   step: "init",
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {

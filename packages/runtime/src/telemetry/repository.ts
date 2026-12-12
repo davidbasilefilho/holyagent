@@ -279,7 +279,9 @@ const gitConfigWrite = (
 ): ReturnType<typeof git> =>
   git(folder, env, args).pipe(
     Effect.flatMap((result) =>
-      result.code !== 0 && attempt < 20 && result.stderr.includes("could not lock config file")
+      result.code !== 0 &&
+      attempt < 20 &&
+      /could not lock config file|\.lock': File exists/.test(result.stderr)
         ? Effect.sleep("25 millis").pipe(
             Effect.andThen(gitConfigWrite(folder, env, args, attempt + 1)),
           )
@@ -335,7 +337,9 @@ const writeInfoFiles = (folder: string) =>
 
 /** Makes the folder a git repository when it is not one yet, and sets its own `info` files. */
 const ensureRepository = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
-  (existsSync(join(folder, ".git"))
+  // HEAD and config, not only `.git`: a background adopt's `git init` makes the folder first, and a
+  // run that skipped `init` then would find no repository. `init` on a complete one changes nothing.
+  (existsSync(join(folder, ".git", "HEAD")) && existsSync(join(folder, ".git", "config"))
     ? Effect.void
     : ensureFolder(folder).pipe(
         Effect.andThen(gitConfigWrite(folder, env, ["init", "-q"])),

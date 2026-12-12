@@ -14,7 +14,7 @@ import {
   remoteOf2,
   statusOf2,
   sync2
-} from "./pgxc8ary.js";
+} from "./m1zw9cr4.js";
 import"./8h1nya2t.js";
 import"./1m3b21tp.js";
 import"./gxn9v0c7.js";
