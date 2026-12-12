@@ -534,6 +534,12 @@ describe("instruction sources", () => {
       }).toEqual({ family, found: true })
       expect({
         family,
+        found: assignments.includes(
+          "taking the task names from the project's manifest or task list, never a guess",
+        ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
         found:
           assignments.includes("`lease run -- <command>`") &&
           assignments.includes("that already takes the lease itself"),
@@ -551,7 +557,7 @@ describe("instruction sources", () => {
     }
   })
 
-  test("have every root create a needed worktree before reading the files to change and work only there, with the cloud primary-checkout rule kept", () => {
+  test("have every root create the work branch's worktree before reading the repo when on the base, default or an assigned branch, and work only there, with the cloud primary-checkout rule kept", () => {
     for (const family of FAMILIES) {
       const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
       const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
@@ -561,7 +567,13 @@ describe("instruction sources", () => {
           "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
         ),
       }).toEqual({ family, found: true })
-      expect({ family, found: identity.includes("worktree") }).toEqual({ family, found: true })
+      expect({
+        family,
+        found:
+          /on the base, default or an assigned branch, or to work in a worktree, create the conventional branch/i.test(
+            identity,
+          ),
+      }).toEqual({ family, found: true })
       expect({
         family,
         found: identity.includes("read, edit, commit and push only there"),

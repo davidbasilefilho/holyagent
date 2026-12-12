@@ -1072,6 +1072,7 @@ describe("agents", () => {
       "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
       "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
       "run the build or generator task and the formatter that the change affects",
+      "taking the task names from the project's manifest or task list, never a guess",
       "A gate that already takes the lease itself",
       "runs directly, not wrapped again",
     ])
@@ -1347,10 +1348,10 @@ describe("agents", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
       "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
-      "create the conventional branch there, then read, edit, commit and push only there",
+      "on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there",
       "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
-      "it is never a default; park it when the user is away",
+      "never a default; park it when the user is away",
       "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "search no tags or remote refs",
       "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
