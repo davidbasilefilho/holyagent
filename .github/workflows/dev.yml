@@ -34,7 +34,7 @@ jobs:
       contents: read
       id-token: write
     outputs:
-      # A newer protected dev head replaced this commit before any npm write, so nothing was published.
+      # A newer protected dev head replaced this commit before this run wrote to npm itself.
       superseded: ${{ steps.publish.outputs.superseded }}
     steps:
       - name: Check out
@@ -110,7 +110,7 @@ jobs:
       - name: Install verification dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Reconcile the previous protected dev prerelease
-        # A superseded run published nothing, and the newer head's run reconciles its own
+        # A superseded run wrote nothing itself, and the newer head's run reconciles its own
         # predecessor. A head that moved to a descendant of this commit after this run's npm write
         # does not fail either reconciliation: that head's run waits for this one and publishes next.
         if: ${{ needs.publish.outputs.superseded != 'true' }}

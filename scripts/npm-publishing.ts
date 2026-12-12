@@ -54,8 +54,8 @@ const PACKAGE_DIRECTORIES: ReadonlyArray<string> = [
 export class PublishError extends Data.TaggedError("PublishError")<{ readonly detail: string }> {}
 
 /**
- * A newer commit replaced this run's commit as the protected dev head before the run wrote to npm.
- * The run publishes nothing, and the newer head's own run publishes the dev channel.
+ * A newer commit replaced this run's commit as the protected dev head before the run itself wrote
+ * to npm. The run publishes nothing more, and the newer head's own run publishes the dev channel.
  */
 export class Superseded extends Data.TaggedError("Superseded")<{ readonly head: string }> {}
 
