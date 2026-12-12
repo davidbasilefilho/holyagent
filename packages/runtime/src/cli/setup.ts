@@ -731,9 +731,12 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           (target === "claude" || target === undefined) &&
           (booleanFlag(args, "cloud") || inCloudSession(env))
         // A cloud run leaves a record of its outcome for the next session to read: its script ends
-        // in `|| true`, so a failure would otherwise go unseen.
+        // in `|| true`, so a failure would otherwise go unseen. Only the environment's script writes
+        // it: a run from inside a session (Claude Code sets CLAUDECODE=1 for its commands) would
+        // replace a failed script run with its own clean one.
+        const scriptRun = cloudRun && env.CLAUDECODE !== "1"
         const finish = (report: Report) =>
-          cloudRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo")
+          scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo")
             ? recordCloudRun(env, version, report.lines).pipe(Effect.as(printed(report, "claude")))
             : Effect.succeed(printed(report, cloudRun ? "claude" : undefined))
         const resolved = yield* resolveScope(

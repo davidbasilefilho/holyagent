@@ -7181,6 +7181,8 @@ var remoteProblem = (url) => {
     return "the URL has whitespace or control characters";
   if (url.startsWith("-"))
     return "the URL starts with a dash";
+  if (/[^A-Za-z0-9._~:/@%+=,-]/.test(url))
+    return "the URL has a character a shell would read, such as $, `, ;, |, & or a quote";
   if (/^[a-z][a-z0-9+.-]*::/i.test(url))
     return "remote helper transports are not allowed";
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
@@ -7300,7 +7302,8 @@ var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env
       ...process.execArgv,
       script,
       ...ADOPT_COMMAND.split(" "),
-      url
+      url,
+      "--adopt"
     ],
     env: { ...context.env, HOLYAGENT_HOST: context.harness },
     stdin: "ignore",

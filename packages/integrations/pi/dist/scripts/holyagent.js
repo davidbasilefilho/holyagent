@@ -29093,6 +29093,8 @@ var FORMS = "give an https:// or ssh:// URL, or user@host:path", remoteProblem =
     return "the URL has whitespace or control characters";
   if (url.startsWith("-"))
     return "the URL starts with a dash";
+  if (/[^A-Za-z0-9._~:/@%+=,-]/.test(url))
+    return "the URL has a character a shell would read, such as $, `, ;, |, & or a quote";
   if (/^[a-z][a-z0-9+.-]*::/i.test(url))
     return "remote helper transports are not allowed";
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
@@ -29250,7 +29252,8 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
       ...process.execArgv,
       script,
       ...ADOPT_COMMAND.split(" "),
-      url
+      url,
+      "--adopt"
     ],
     env: { ...context.env, HOLYAGENT_HOST: context.harness },
     stdin: "ignore",
@@ -48218,6 +48221,7 @@ var exports_repository = {};
 __export(exports_repository, {
   TelemetryFailed: () => TelemetryFailed,
   adoptRemote: () => adoptRemote,
+  adoptRemoteInBackground: () => adoptRemoteInBackground,
   branchOf: () => branchOf,
   clearRemote: () => clearRemote,
   neutralFolder: () => neutralFolder,
@@ -48292,7 +48296,10 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   yield* gitOk("remote", folder, env, ["remote", "add", "origin", url]);
   rmSync5(join55(folder, SYNCED_FILE), { force: true });
   return true;
-}), clearRemote = (folder, env) => gen2(function* () {
+}), adoptRemoteInBackground = (folder, env, url) => adoptRemote(folder, env, url).pipe(catch_2((error) => saveOutcome(folder, {
+  at: new Date().toISOString(),
+  error: `the remote chosen at setup could not be set: ${error.message}`
+}).pipe(as2(false)))), clearRemote = (folder, env) => gen2(function* () {
   if (!existsSync6(join55(folder, ".git")))
     return false;
   if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
@@ -49452,7 +49459,8 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       surface
     }) => gen2(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => cloudRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as2(printed(report, "claude"))) : succeed6(printed(report, cloudRun ? "claude" : undefined));
+      const scriptRun = cloudRun && env.CLAUDECODE !== "1";
+      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as2(printed(report, "claude"))) : succeed6(printed(report, cloudRun ? "claude" : undefined));
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });
@@ -51160,7 +51168,7 @@ var init_telemetry = __esm(() => {
         "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
         "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
       ],
-      flags: {},
+      flags: { adopt: "boolean" },
       stateless: true,
       positionals: 1,
       run: (call) => gen2(function* () {
@@ -51171,8 +51179,11 @@ var init_telemetry = __esm(() => {
             message: `Not a usable remote: ${problem}`,
             hint: "Give an https or ssh git URL without credentials, or user@host:path."
           });
-        const { setRemote } = yield* repository2();
-        yield* setRemote(folderOf2(call), call.env, url);
+        const { setRemote, adoptRemoteInBackground } = yield* repository2();
+        if (booleanFlag(call.args, "adopt"))
+          yield* adoptRemoteInBackground(folderOf2(call), call.env, url);
+        else
+          yield* setRemote(folderOf2(call), call.env, url);
         const shown = yield* status2(call);
         return shown.autosync ? shown : {
           ...shown,

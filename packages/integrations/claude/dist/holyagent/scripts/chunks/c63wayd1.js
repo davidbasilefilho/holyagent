@@ -94,7 +94,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./ghtyzstd.js";
+} from "./rntjrfsg.js";
 import"./bq01n3sr.js";
 import {
   inCloudSession,
@@ -156,7 +156,7 @@ import {
   remoteProblem,
   writeSharedRemote,
   clearSharedRemote
-} from "./gxkacfrt.js";
+} from "./we73dqgf.js";
 import {
   harnessOf,
   telemetryFolder
@@ -5132,7 +5132,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./py3xg55m.js"));
+var repository = () => promise(() => import("./4tn2xky1.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5792,7 +5792,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       surface
     }) => gen(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
-      const finish = (report) => cloudRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as(printed(report, "claude"))) : succeed3(printed(report, cloudRun ? "claude" : undefined));
+      const scriptRun = cloudRun && env.CLAUDECODE !== "1";
+      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as(printed(report, "claude"))) : succeed3(printed(report, cloudRun ? "claude" : undefined));
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });

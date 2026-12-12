@@ -41,11 +41,11 @@ import {
   remoteProblem,
   githubRepository,
   adoptableRemote
-} from "./gxkacfrt.js";
+} from "./we73dqgf.js";
 import {
   optedOut,
   SYNCED_FILE
-} from "./qt979g3k.js";
+} from "./vfj4f9a8.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -61,6 +61,7 @@ import {
   flatMap,
   andThen,
   map3,
+  as,
   asVoid,
   catch_,
   catchDefect,
@@ -236,6 +237,10 @@ var adoptRemote2 = (folder, env, url) => gen(function* () {
   rmSync(join(folder, SYNCED_FILE), { force: true });
   return true;
 });
+var adoptRemoteInBackground2 = (folder, env, url) => adoptRemote2(folder, env, url).pipe(catch_((error) => saveOutcome(folder, {
+  at: new Date().toISOString(),
+  error: `the remote chosen at setup could not be set: ${error.message}`
+}).pipe(as(false))));
 var clearRemote2 = (folder, env) => gen(function* () {
   if (!existsSync(join(folder, ".git")))
     return false;
@@ -891,4 +896,4 @@ var sync2 = (folder, env) => gen(function* () {
   return { committed: changed, pushed: true, ...reported };
 });
 
-export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, clearRemote2, remoteOf2, statusOf2, sync2 };
+export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, adoptRemoteInBackground2, clearRemote2, remoteOf2, statusOf2, sync2 };

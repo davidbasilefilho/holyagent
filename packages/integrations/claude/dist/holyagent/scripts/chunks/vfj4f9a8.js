@@ -12,7 +12,7 @@ import {
 } from "./gxn9v0c7.js";
 import {
   adoptableRemote
-} from "./gxkacfrt.js";
+} from "./we73dqgf.js";
 import {
   version
 } from "./zkea5x6j.js";
@@ -103,7 +103,8 @@ var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env
       ...process.execArgv,
       script,
       ...ADOPT_COMMAND.split(" "),
-      url
+      url,
+      "--adopt"
     ],
     env: { ...context.env, HOLYAGENT_HOST: context.harness },
     stdin: "ignore",

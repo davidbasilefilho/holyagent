@@ -122,7 +122,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/ghtyzstd.js";
+} from "./chunks/rntjrfsg.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -135,7 +135,7 @@ import {
 import"./chunks/bd27m906.js";
 import {
   remoteProblem
-} from "./chunks/gxkacfrt.js";
+} from "./chunks/we73dqgf.js";
 import {
   harnessOf,
   telemetryFolder
@@ -144,7 +144,7 @@ import"./chunks/gxn9v0c7.js";
 import {
   commandName,
   recordRun
-} from "./chunks/qt979g3k.js";
+} from "./chunks/vfj4f9a8.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -1653,7 +1653,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/abkcjz4x.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/c63wayd1.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2251,10 +2251,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/py3xg55m.js"));
+var repository = () => promise(() => import("./chunks/4tn2xky1.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/w55d63e6.js")),
+  promise(() => import("./chunks/wk969w1j.js")),
   promise(() => import("./chunks/87pjtbad.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2343,7 +2343,7 @@ var TELEMETRY_SUBCOMMANDS = [
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
-    flags: {},
+    flags: { adopt: "boolean" },
     stateless: true,
     positionals: 1,
     run: (call) => gen(function* () {
@@ -2354,8 +2354,11 @@ var TELEMETRY_SUBCOMMANDS = [
           message: `Not a usable remote: ${problem}`,
           hint: "Give an https or ssh git URL without credentials, or user@host:path."
         });
-      const { setRemote } = yield* repository();
-      yield* setRemote(folderOf(call), call.env, url);
+      const { setRemote, adoptRemoteInBackground } = yield* repository();
+      if (booleanFlag(call.args, "adopt"))
+        yield* adoptRemoteInBackground(folderOf(call), call.env, url);
+      else
+        yield* setRemote(folderOf(call), call.env, url);
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,

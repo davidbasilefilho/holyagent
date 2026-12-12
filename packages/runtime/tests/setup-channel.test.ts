@@ -225,6 +225,19 @@ describe("the record of a cloud setup run", () => {
     expect((await readJson(recordFile()))["failed"]).toEqual([])
   })
 
+  test("a run from inside a session never replaces the record of the environment's script", async () => {
+    await installPrograms(home)
+    await publicCli(["setup", "claude", "--cloud", "--non-interactive", "--channel", "dev"], {
+      probe: QUOTA_SPENT,
+    })
+    const failed = await readJson(recordFile())
+    const inSession = await publicCli([...CLOUD, "--channel", "dev"], {
+      env: { CLAUDECODE: "1", CLAUDE_CODE_REMOTE: "true" },
+    })
+    expect(inSession.code, inSession.stdout + inSession.stderr).toBe(0)
+    expect(await readJson(recordFile())).toEqual(failed)
+  })
+
   test("a dry run, an undo and a run outside the cloud leave no record", async () => {
     await publicCli([...CLOUD, "--dry-run"])
     await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"])

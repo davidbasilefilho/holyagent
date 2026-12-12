@@ -364,6 +364,25 @@ export const adoptRemote = (
   })
 
 /**
+ * {@link adoptRemote} for the process a recording run starts in the background: it never fails,
+ * because nobody waits for it, and a failure is kept as the last sync's outcome so that `telemetry`
+ * shows why the remote chosen at setup is missing instead of reporting nothing.
+ */
+export const adoptRemoteInBackground = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+  url: string,
+) =>
+  adoptRemote(folder, env, url).pipe(
+    Effect.catch((error) =>
+      saveOutcome(folder, {
+        at: new Date().toISOString(),
+        error: `the remote chosen at setup could not be set: ${error.message}`,
+      }).pipe(Effect.as(false)),
+    ),
+  )
+
+/**
  * Removes the `origin` remote, so that no later sync sends anything; the records stay. Does nothing
  * when the folder is not a repository yet or has no remote, and resolves to whether one was
  * removed.

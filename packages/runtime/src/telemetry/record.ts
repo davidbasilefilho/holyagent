@@ -192,7 +192,8 @@ const ADOPT_RETRY_MS = 5 * 60 * 1000
  * so the hot hook bundles carry none, and a slow or failing git can neither delay nor fail it. The
  * plugin's data folder is named for the marketplace and does not exist yet when a cloud
  * environment's setup script sets the remote, so the hooks' repository takes it from the first run
- * that may start it (see {@link startsSync}); the process is `telemetry remote <url>`. A repository
+ * that may start it (see {@link startsSync}); the process is `telemetry remote <url> --adopt`,
+ * which keeps an origin set meanwhile and leaves a failure for `telemetry` to show. A repository
  * with an `origin` keeps it: nothing starts then. Two small file reads decide, and one start is
  * held back for {@link ADOPT_RETRY_MS} so that runs which begin together start it once.
  */
@@ -212,6 +213,7 @@ const adoptSoon = (folder: string, context: RunContext, script: string) =>
                 script,
                 ...ADOPT_COMMAND.split(" "),
                 url,
+                "--adopt",
               ],
               env: { ...context.env, HOLYAGENT_HOST: context.harness },
               stdin: "ignore",

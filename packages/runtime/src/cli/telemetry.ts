@@ -149,7 +149,9 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now",
     ],
-    flags: {},
+    // --adopt is the background run a recording run starts with the remote chosen at setup: it keeps
+    // an origin the repository already has and keeps a failure for `telemetry` to show.
+    flags: { adopt: "boolean" },
     stateless: true,
     positionals: 1,
     run: (call) =>
@@ -161,8 +163,10 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
             message: `Not a usable remote: ${problem}`,
             hint: "Give an https or ssh git URL without credentials, or user@host:path.",
           })
-        const { setRemote } = yield* repository()
-        yield* setRemote(folderOf(call), call.env, url)
+        const { setRemote, adoptRemoteInBackground } = yield* repository()
+        if (booleanFlag(call.args, "adopt"))
+          yield* adoptRemoteInBackground(folderOf(call), call.env, url)
+        else yield* setRemote(folderOf(call), call.env, url)
         const shown = yield* status(call)
         return shown.autosync
           ? shown
