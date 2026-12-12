@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxkkewd5-snqt",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-holyagent-s-own-definition-of-merge",
+  "objective": "Make HolyAgent's own definition of merge-ready (root instructions of every model family and the babysit skill) require good code quality on the final head as well as passing CI and resolved bot and human reviews, done efficiently and without extra mandatory ceremony, and make the instructions' precedence consistent: mergeability first, then the user's standards, then HolyAgent's, then the agent's own defaults.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-merge-ready, branch feat/merge-ready-quality from dev; instruction sources under packages/runtime/src/instructions (requirements tree, family files, coverage) and the babysit skill sources; load the repository skills requirements and instruction-writing (and holyagent:instruction-writing) before editing"
+  ],
+  "constraints": [
+    "The maintainer's words, verbatim: 'a definição do merge ready no holyagent (não no repo, no holyagent em si) deve ser não só ci, bot reviews e human reviews passando como também a qualidade do código em si está boa. daí de acordo com as fontes do theo, tem que achar uma maneira de fazer isso de maneira eficiente e não restritiva' and 'qualidade engloba: mergeability (tem que dar uma validada nas instruções do holyagent pra ver se tudo está de acordo com primeiramente mergeability, depois os padrões do usuário, holyagent, agente sla, veja de forma eficiente de acordo com as fontes do theo e pessoal do claude) legibilidade, organização, otimização, segurança, talvez outras coisas'",
+    "Theo's sources are his list of overthought things (compaction strategies, memory systems, model routing, subagent roles, token efficiency, harnesses): trust the model, add no fixed step that does not pay for itself. Follow Anthropic's published guidance on writing instructions for Claude (clear intent with the reason, say what to do, no needless rules)",
+    "No fixed checklist ritual, no review-round count, no new mandatory reviewer: one read of the whole PR diff on the final head, proportional to risk (the root for a small diff, the existing independent reviewer for a large or risky one), reusing a valid review of the same head and re-reading only the delta after a later push; a taste or optional finding never holds a PR",
+    "No version-control writes; generated plugin rebuilt with bunx --no-install mise run build; the Claude root core keeps its character budget"
+  ],
+  "criteria": [
+    {
+      "text": "Every family's root and the babysit skill define merge-ready as: applicable CI green, bot and human review threads resolved or answered, and the final head's code quality good, where quality covers mergeability first (the target repository's CI, protection, review bar and conventions), then readability, organization, optimization, security and correctness with tests where behavior changed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The quality check is efficient: one proportional read of the whole PR diff on the final head, reuse of a valid review of the same head, delta-only after a later push, findings fixed before calling the PR merge-ready, and taste or optional findings never hold it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "An audit of the instruction sources finds every statement of precedence and makes them agree on mergeability first, then the user's standards, then HolyAgent's defaults, then the agent's own defaults, with the report listing each place checked and each change",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A requirement id for the merge-ready definition is added to the requirements tree and covered in every family by the coverage table and its test, and the instruction tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run build and the instruction and plugin tests pass, and the full verify passes or its failures are shown to be pre-existing",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-merge-ready"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T15:23:58.170Z"
+}
