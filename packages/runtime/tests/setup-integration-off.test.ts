@@ -25,7 +25,13 @@ import { Shell } from "../src/setup/shell.ts"
 import { initialState, press, rowsOf } from "../src/setup/tui/model.ts"
 import { runInteractive } from "../src/setup/tui/session.ts"
 import type { Choices, Offer, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
-import { fakeShell, fixturePiProbe, installPrograms, scratch } from "./setup-fixture.ts"
+import {
+  fakeShell,
+  fixturePiProbe,
+  installPrograms,
+  scratch,
+  writePiProbeExecutable,
+} from "./setup-fixture.ts"
 
 let base: string
 let home: string
@@ -851,6 +857,24 @@ describe("turning Pi off", () => {
       const lines = await removeThem(shell, false, { HOLYAGENT_T3_HOSTED: "1" })
       expect(removals(shell)).toEqual([])
       expect(lines.join("\n")).toContain("the configured T3 Pi Binary path is invalid")
+    })
+
+    test("a Pi only T3 supplies is still found from a plain shell when PATH has none", async () => {
+      await seed()
+      const bin = join(base, "t3bin")
+      await writePiProbeExecutable(bin)
+      await put(join(home, "t3", "userdata", "settings.json"), {
+        providerInstances: {
+          pi: { driver: "pi", enabled: true, config: { binaryPath: join(bin, "pi") } },
+        },
+      })
+      const empty = join(base, "empty-path")
+      await mkdir(empty, { recursive: true })
+      // No pi on PATH and no T3 marker: T3's own binary is the fallback.
+      const shell = fakeShell({ commands: [] })
+      const lines = await removeThem(shell, false, { PATH: empty })
+      expect(removed(shell), lines.join("\n")).toEqual([`${join(bin, "pi")} remove npm:pkg-a`])
+      expect(await recordedPackages()).not.toContain("npm:pkg-a@^1.2.3")
     })
   })
 

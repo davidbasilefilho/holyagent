@@ -852,13 +852,16 @@ export const removePiPackages = Effect.fn("removePiPackages")(function* (
     ? recordedFiles
     : [...recordedFiles, { file: scopeFile, packages: [] as ReadonlyArray<string> }]
   const lines: Array<string> = []
-  // The verified launcher, probed once for the run when the first removal needs it.
-  // T3 Code's own Pi binary is a candidate only on the T3 surface, as in setup: elsewhere a
-  // broken T3 setting must not block a removal, nor T3's binary run it.
-  const probe = probePiHost(env, {
-    cwd: options.cwd,
-    ...(piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}),
-  }).pipe(Effect.result)
+  // The verified launcher, probed once for the run when the first removal needs it. On the T3
+  // surface T3 Code's own Pi binary decides, as in setup. Elsewhere PATH comes first, so a broken
+  // T3 setting cannot block a removal, and T3's binary is the fallback when PATH has no Pi, so a
+  // Pi that only T3 supplies can still be turned off from a plain shell.
+  const t3Probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) })
+  const probe = (
+    piExecutionSurface(env) === "t3"
+      ? t3Probe
+      : probePiHost(env, { cwd: options.cwd }).pipe(Effect.catch(() => t3Probe))
+  ).pipe(Effect.result)
   let launcher: Effect.Success<typeof probe> | undefined
   const verifiedLauncher = Effect.gen(function* () {
     launcher ??= yield* probe

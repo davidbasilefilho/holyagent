@@ -8038,10 +8038,8 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
   const recordedFiles = yield* listRecordedPackages(env);
   const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
   const lines = [];
-  const probe = probePiHost(env, {
-    cwd: options.cwd,
-    ...piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
-  }).pipe(result);
+  const t3Probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) });
+  const probe = (piExecutionSurface(env) === "t3" ? t3Probe : probePiHost(env, { cwd: options.cwd }).pipe(catch_(() => t3Probe))).pipe(result);
   let launcher;
   const verifiedLauncher = gen(function* () {
     launcher ??= yield* probe;
@@ -9991,7 +9989,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./bwwwjd8n.js"));
+var setupCommands = () => promise(() => import("./y0k79sk6.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

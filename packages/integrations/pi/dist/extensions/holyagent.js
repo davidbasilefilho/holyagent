@@ -21896,10 +21896,8 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
   const recordedFiles = yield* listRecordedPackages(env);
   const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
   const lines = [];
-  const probe = probePiHost(env, {
-    cwd: options.cwd,
-    ...piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
-  }).pipe(result2);
+  const t3Probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) });
+  const probe = (piExecutionSurface(env) === "t3" ? t3Probe : probePiHost(env, { cwd: options.cwd }).pipe(catch_2(() => t3Probe))).pipe(result2);
   let launcher;
   const verifiedLauncher = gen2(function* () {
     launcher ??= yield* probe;
