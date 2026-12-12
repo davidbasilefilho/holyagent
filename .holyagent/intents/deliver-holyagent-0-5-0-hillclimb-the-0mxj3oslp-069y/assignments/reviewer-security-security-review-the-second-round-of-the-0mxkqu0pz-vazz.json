@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxkqu0pz-vazz",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "security-review-the-second-round-of-the",
+  "objective": "Security-review the second round of the auto-reconcile change (14fecb0f..df7edf96 on ci/auto-reconcile) and confirm the earlier findings are closed without new holes",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-ci-auto-reconcile; diff file /home/user/holyagent-work/reconcile-round2.diff (git diff 14fecb0f df7edf96); read context in .github/workflows/reconcile.yml, scripts/reconcile-*.ts, docs/development.md and AGENTS.md at df7edf96; earlier findings in /home/user/holyagent-work/reports2/fogk.md (security) and 8nip.md (code)"
+  ],
+  "constraints": [
+    "Read-only: no version-control writes, no GitHub settings or API writes",
+    "The two-App split (fogk F1) is held for the maintainer's decision; judge only whether the docs state the residual trust accurately"
+  ],
+  "criteria": [
+    {
+      "text": "Each repaired finding (fogk F2, F3; 8nip O1, O3b, O4, O6, O7; doc corrections F1c, O2, O5) is closed at df7edf96, judged from the code and tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No new path lets PR or branch content run with the App token, push anything but the checked content-free merge to dev, or leak the credential, traced source to sink",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The docs' trust, rotation and recovery statements match what the workflow and scripts actually do",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkotmag-dxoh"
+  ],
+  "createdAt": "2026-12-12T18:23:41.351Z"
+}
