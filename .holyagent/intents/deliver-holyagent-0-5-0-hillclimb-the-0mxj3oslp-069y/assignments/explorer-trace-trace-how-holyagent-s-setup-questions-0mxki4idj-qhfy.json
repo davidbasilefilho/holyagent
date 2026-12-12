@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mxki4idj-qhfy",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "slug": "trace-how-holyagent-s-setup-questions",
+  "objective": "Trace how HolyAgent's setup questions (the telemetry questions added in #281 and every other setup prompt or recorded setup answer) are asked, saved and re-asked across sessions on origin/dev, in a local terminal, in a claude.ai cloud session (fresh container each session, setup run from the environment's setup script) and through the setup skill, and where the SessionStart notice decides to load the setup skill.",
+  "state": "Ready",
+  "scope": [
+    "Read-only, on the dev worktree /home/user/holyagent-release (at origin/dev)"
+  ],
+  "constraints": [
+    "Read only; no edits, no version-control writes"
+  ],
+  "criteria": [
+    {
+      "text": "Names where each setup answer is stored (file and key) and which scope, and whether that store survives a new cloud session",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Names the condition that makes setup, the setup skill or the SessionStart notice ask again, with file and line, and whether a session that already answered is asked again",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Names what a cloud session sees when the environment's setup script line carries no answers and no saved config exists, and whether the setup skill is loaded then",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Proposes the smallest change that saves the answers so a new session asks only when they are missing, and loads the setup skill when the environment lacks the answers or its settings, with the files it would touch",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "source-trace"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-release"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T14:19:54.248Z"
+}
