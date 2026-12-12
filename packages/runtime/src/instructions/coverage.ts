@@ -231,7 +231,8 @@ const EXISTING_COVERAGE = {
     "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "the reviews that the work’s risk, the user or repository policy call for",
+      phrase:
+        "a standing authorization to merge when ready covers every later PR of the same delivery",
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
     "R-SECTIONS": {
@@ -648,7 +649,8 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "the reviews that the work’s risk, the user or repository policy call for",
+      phrase:
+        "a standing authorization to merge when ready covers every later PR of the same delivery",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -1066,7 +1068,8 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGEWAIT": {
       section: "root/version-control.md",
-      phrase: "the reviews that the work’s risk, the user or repository policy call for",
+      phrase:
+        "a standing authorization to merge when ready covers every later PR of the same delivery",
     },
     "R-COMMIT-OWNER": {
       section: "root/version-control.md",
@@ -1652,6 +1655,10 @@ const ORCHESTRATION_COVERAGE = {
   "R-DELIVER": {
     section: "root/version-control.md",
     phrase: "with credit to its author",
+  },
+  "R-MERGE-READY": {
+    section: "root/version-control.md",
+    phrase: "a taste or optional finding never holds it",
   },
   "R-PR-TAKEOVER": {
     carriedBy: "packages/runtime/src/instructions/babysit.md",

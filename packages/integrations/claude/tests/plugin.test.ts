@@ -754,8 +754,9 @@ describe("agents", () => {
   test("the precedence has one source file that the root core and the specialist text embed, and every prompt carries it once", () => {
     const source = read(CLAUDE, PRECEDENCE_FILE.replace("../", "")).trim()
     expect(source).toContain("1. mergeability in the target repository")
-    expect(source).toContain("2. project patterns;")
-    expect(source).toContain("3. HolyAgent defaults.")
+    expect(source).toContain("2. user and project standards;")
+    expect(source).toContain("3. HolyAgent defaults;")
+    expect(source).toContain("4. your own defaults.")
     expect(source).toContain("does not waive a rule that needs the user's approval")
     expect(ROOT_CORE_FILES).toContain(PRECEDENCE_FILE)
     expect(ROOT_CORE).toContain(source)
@@ -877,10 +878,12 @@ describe("agents", () => {
   test("the root checks the current head, required protections and authorization before merging", () => {
     const content = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
-      "Call a PR merge-ready once its current head passes the applicable gates and the reviews that the work’s risk, the user or repository policy call for are done",
+      "A PR is merge-ready when, on its final head, the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good",
+      "Judge that with one read of the whole PR diff on that head, sized to the risk",
+      "Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling it ready; a taste or optional finding never holds it",
       "Merge only within authorization already given or newly granted",
       "Recheck head, approvals, checks and protections before merging",
-      "Otherwise leave it unmerged and report what is missing",
+      "a PR that is not merge-ready stays unmerged, with what is missing reported",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
       "a PR waiting for authorization or a readiness condition with its exact reason",
@@ -890,9 +893,13 @@ describe("agents", () => {
     expect(babysit).toContain(
       "once the current head and all applicable reviews and gates are ready",
     )
+    expect(babysit).toContain(
+      "the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good",
+    )
+    expect(babysit).toContain("A taste or optional finding never holds it")
     expect(babysit).not.toContain("merging still needs the user's approval")
     const requirements = REQUIREMENTS
-    for (const id of ["R-NOASK", "R-MERGEWAIT"])
+    for (const id of ["R-NOASK", "R-MERGEWAIT", "R-MERGE-READY"])
       expect({ id, found: requirements.includes(`- ${id}:`) }).toEqual({ id, found: true })
   })
 
