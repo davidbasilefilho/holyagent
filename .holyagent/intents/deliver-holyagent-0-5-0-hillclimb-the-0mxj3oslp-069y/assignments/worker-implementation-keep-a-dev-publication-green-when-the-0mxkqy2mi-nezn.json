@@ -1,0 +1,60 @@
+{
+  "id": "assignment-0mxkqy2mi-nezn",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-a-dev-publication-green-when-the",
+  "objective": "Keep a dev publication green when the protected dev head moves to a descendant after this run's npm write, while a non-descendant head still fails",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-dev-publish (branch fix/dev-publish-moved-head from dev c0c07c34). Reproduction: Dev run 48989920455 (commit aab888fa). Its publish job (id 150684704955, step 'Publish package') published both packages, then failed with 'npm publish already succeeded but the protected dev head could not be reconfirmed; inspect before retrying', because PR 21e3e38d landed on dev during the ~7 minute publication. The prerelease job (id 150687223367) then failed in 'Reconcile the previous protected dev prerelease' ('The protected dev head moved') and in 'Require a successful current publication'. The same happened in run 48943494766. Read the logs with gh api repos/davidbasilefilho/holyagent/actions/jobs/<id>/logs. Code: scripts/npm-publishing.ts (currentProtectedDev postcheck after a successful dev publish, beforeDevWrite, settlePublication), scripts/dev-prerelease-recovery.ts and .github/workflows/dev.yml (publish and prerelease jobs). Dev runs are serialized by the concurrency group dev-<ref> with cancel-in-progress false, so the next run publishes the newer head after this one ends."
+  ],
+  "constraints": [
+    "The pre-write check stays: a head that moved to a descendant before any write still ends the run as superseded, and a head that is not a descendant (or cannot be compared) fails, before and after the write",
+    "Never downgrade or overwrite an immutable npm version, and keep the dev dist-tag moving forward only; keep every existing action pinned to its full SHA",
+    "No version-control writes and no GitHub or npm writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "After a successful dev npm write, a protected dev head that moved to a descendant of this run's commit is accepted: the publish step exits 0 and the prerelease job reconciles this run's prerelease without failing, while the next serialized run publishes the newer head",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A head that is not a descendant of this run's commit, or that cannot be compared, still fails before and after the write, and a head that moved before any write still ends the run as superseded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests reproduce the moved-after-write case for the publish script and the prerelease reconciliation, fail on the current dev code and pass with the fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "docs/npm-publishing.md describes the moved-after-write outcome if it documents the head checks",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "test-output",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "scripts/npm-publishing.ts",
+    "scripts/npm-publishing.test.ts",
+    "scripts/dev-prerelease-recovery.ts",
+    "scripts/dev-prerelease-recovery.test.ts",
+    ".github/workflows/dev.yml",
+    "scripts/workflows.test.ts",
+    "docs/npm-publishing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T18:26:50.442Z"
+}
