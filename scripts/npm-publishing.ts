@@ -192,14 +192,6 @@ const readProtectedDev = (
 const headMoved = () =>
   new PublishError({ detail: "The dev head moved; this build may not set the dev channel" })
 
-const currentProtectedDev = (
-  context: TagContext,
-  request: (url: string, init: RequestInit) => Promise<Response>,
-) =>
-  readProtectedDev(context, request).pipe(
-    Effect.flatMap((head) => (head === context.commit ? Effect.void : Effect.fail(headMoved()))),
-  )
-
 // GitHub compares base...head: "ahead" means the head contains the base and adds commits to it.
 const descendsFrom = (
   context: TagContext,
@@ -231,6 +223,33 @@ const descendsFrom = (
   )
 
 /**
+ * The protected dev head when it moved to a descendant of this run's commit, or undefined while it
+ * is still the commit. Any other head, or one that cannot be compared, is a failure.
+ */
+const movedDescendant = (
+  context: TagContext,
+  request: (url: string, init: RequestInit) => Promise<Response>,
+) =>
+  Effect.gen(function* () {
+    const head = yield* readProtectedDev(context, request)
+    if (head === context.commit) return undefined
+    if (!/^[a-f0-9]{40}$/.test(head)) return yield* headMoved()
+    if (yield* descendsFrom(context, head, request)) return head
+    return yield* headMoved()
+  })
+
+/**
+ * Confirm, after this run wrote to npm or found its version there, that the protected dev head is
+ * this run's commit or a descendant of it. A newer commit can land during the publication; its own
+ * run waits for this one and publishes it next, so the dev channel only moves forward. Any other
+ * head, or one that cannot be compared, is a failure.
+ */
+const currentProtectedDev = (
+  context: TagContext,
+  request: (url: string, init: RequestInit) => Promise<Response>,
+) => movedDescendant(context, request).pipe(Effect.asVoid)
+
+/**
  * Confirm, before any npm write, that this run's commit is still the protected dev head. A head
  * that has moved to a descendant of the commit supersedes the run; any other head, or one that
  * cannot be compared, is a failure.
@@ -239,13 +258,11 @@ const beforeDevWrite = (
   context: TagContext,
   request: (url: string, init: RequestInit) => Promise<Response>,
 ) =>
-  Effect.gen(function* () {
-    const head = yield* readProtectedDev(context, request)
-    if (head === context.commit) return
-    if (!/^[a-f0-9]{40}$/.test(head)) return yield* headMoved()
-    if (yield* descendsFrom(context, head, request)) return yield* new Superseded({ head })
-    return yield* headMoved()
-  })
+  movedDescendant(context, request).pipe(
+    Effect.flatMap((head) =>
+      head === undefined ? Effect.void : Effect.fail(new Superseded({ head })),
+    ),
+  )
 
 /** Read the public dev channel without permitting a registry write. */
 export const readDevChannel = (
@@ -385,7 +402,11 @@ const observeStandalone = (
     })
   })
 
-/** Publishes a fresh packed artifact or verifies an immutable publication on the current dev head. */
+/**
+ * Publishes a fresh packed artifact or verifies an immutable publication on the current dev head.
+ * `afterWrite` says an earlier package of the same run is already on npm: a dev head that moved to
+ * a descendant of the run's commit no longer supersedes the run, which finishes its pair.
+ */
 export const publishArtifact = (
   path: string,
   tag: string,
@@ -394,6 +415,7 @@ export const publishArtifact = (
   request: (url: string, init: RequestInit) => Promise<Response> = fetch,
   waitForReadback: Effect.Effect<void> = Effect.sleep("15 seconds"),
   verify: typeof verifyDevPublication = verifyDevPublication,
+  afterWrite = false,
 ) =>
   Effect.gen(function* () {
     if (!path || !/^[a-z][a-z0-9-]*$/.test(tag))
@@ -428,7 +450,8 @@ export const publishArtifact = (
         return yield* new PublishError({
           detail: `Registry lookup failed: ${lookup.stderr || lookup.stdout}`,
         })
-      if (tag === "dev") yield* beforeDevWrite(context, request)
+      if (tag === "dev")
+        yield* afterWrite ? currentProtectedDev(context, request) : beforeDevWrite(context, request)
       const published = yield* run([
         "publish",
         path,
@@ -524,26 +547,14 @@ export const reportSuperseded = (error: Superseded, output: string | undefined) 
   })
 
 /**
- * Settle a publication for the workflow. A superseded run is reported as skipped only when
- * `allowSuperseded` holds, which the workflow grants to the first package of a step alone: once
- * that package is written, a head that moves before the next one is a partial write and fails.
+ * Settle a publication for the workflow: a superseded run is reported as skipped. Only a package
+ * published without `afterWrite` can be superseded, which the workflow grants to the first package
+ * of a step alone.
  */
 export const settlePublication = (
   publication: Effect.Effect<void, PublishError | Superseded | Schema.SchemaError>,
-  allowSuperseded: boolean,
   output: string | undefined,
-) =>
-  publication.pipe(
-    Effect.catchTag("Superseded", (error) =>
-      allowSuperseded
-        ? reportSuperseded(error, output)
-        : Effect.fail(
-            new PublishError({
-              detail: `The dev head moved to ${error.head} after this run wrote an earlier package; inspect before retrying`,
-            }),
-          ),
-    ),
-  )
+) => publication.pipe(Effect.catchTag("Superseded", (error) => reportSuperseded(error, output)))
 
 if (import.meta.main) {
   const [path = "", tag = "", releaseTag = "", mode = ""] = Bun.argv.slice(2)
@@ -555,8 +566,16 @@ if (import.meta.main) {
   }
   await Effect.runPromise(
     settlePublication(
-      publishArtifact(path, tag, context),
-      mode !== "--after-write",
+      publishArtifact(
+        path,
+        tag,
+        context,
+        npm,
+        fetch,
+        Effect.sleep("15 seconds"),
+        verifyDevPublication,
+        mode === "--after-write",
+      ),
       process.env["GITHUB_OUTPUT"],
     ).pipe(
       Effect.catch((error) =>

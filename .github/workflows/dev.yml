@@ -73,7 +73,8 @@ jobs:
           # main package refuses an existing version, so it must be the last step that can fail.
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
           # Only the first package may end the run as superseded, before anything is written; after
-          # it, a moved head is a partial write and fails.
+          # it, a head that moves before the second write is a partial write and fails. Once a
+          # package is written, a head that moved to a descendant is accepted and any other head fails.
           if grep -qx 'superseded=true' "$GITHUB_OUTPUT"; then exit 0; fi
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write
       - name: Transfer published package
@@ -107,8 +108,9 @@ jobs:
       - name: Install verification dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Reconcile the previous protected dev prerelease
-        # A superseded run's commit is no longer the dev head, which this reconciliation requires;
-        # the newer head's run reconciles its own predecessor.
+        # A superseded run published nothing, and the newer head's run reconciles its own
+        # predecessor. A head that moved to a descendant of this commit after this run's npm write
+        # does not fail either reconciliation: that head's run waits for this one and publishes next.
         if: ${{ needs.publish.outputs.superseded != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}

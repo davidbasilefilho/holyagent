@@ -234,7 +234,7 @@ describe("publication authority", () => {
     )
     expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
     expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
-    // It requires the run's commit to be the dev head, which a superseded run's commit is not.
+    // A superseded run published nothing, and the newer head's run reconciles its own predecessor.
     expect(previous?.if).toBe("${{ needs.publish.outputs.superseded != 'true' }}")
     const current = release?.steps?.find(
       ({ name }) => name === "Reconcile the current protected dev prerelease",
