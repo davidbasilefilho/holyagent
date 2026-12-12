@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mxkrjela-p96b",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-dev-publication-fix-commit",
+  "objective": "Review the dev-publication fix (commit cf1338f on fix/dev-publish-moved-head) for correctness, regressions and publication safety",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-dev-publish; range c0c07c34..cf1338f; diff file /home/user/holyagent-work/dev-publish.diff. Background: Dev run 48989920455 published both npm packages, then failed because dev moved to a newer commit during the 7-minute publication; the prerelease job then failed too. The fix accepts a protected dev head that descends from the run's commit after the write, in scripts/npm-publishing.ts and scripts/dev-prerelease-recovery.ts. Runs are serialized by the dev-<ref> concurrency group with cancel-in-progress false."
+  ],
+  "constraints": [
+    "Read-only: no version-control, GitHub or npm writes"
+  ],
+  "criteria": [
+    {
+      "text": "A head that descends from the run's commit is accepted only after this run's first write, and a non-descendant, uncomparable or unprotected head still fails before and after any write; a head that moved before any write still ends the run as superseded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No path lets an older run move the npm dev dist-tag backwards, overwrite an immutable version, or create or reconcile a prerelease for a commit other than its own",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new tests cover the moved-after-write publish, the resumed publication and the prerelease reconciliation, and would fail without the fix",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/npm-publishing.md and the dev.yml comments match the new behavior",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkqy2mi-nezn"
+  ],
+  "createdAt": "2026-12-12T18:43:25.726Z"
+}
