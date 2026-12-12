@@ -5,7 +5,7 @@
   "roleTask": "Librarian.research",
   "slug": "find-out-what-https-aube-sh-is-and-how",
   "objective": "Find out what https://aube.sh/ is and how it could serve HolyAgent's Bun-based repository and its GitHub Actions CI, from authoritative sources",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Start at https://aube.sh/ and follow its official docs, repository, changelog and license. Context: HolyAgent (github.com/davidbasilefilho/holyagent) is a Bun monorepo whose commands live in mise.toml (bunx --no-install mise run build|verify; Bun runtime, bun install --frozen-lockfile with bun.lock, bun test --parallel, Oxlint/tsrs, Oxfmt). CI is GitHub Actions: .github/workflows/validation.yml (check runs the full suite on Linux, windows and macos run OS-sensitive tests, installers, branch-model, version) is called by pr.yml on PRs and by dev.yml and stable.yml on pushes before npm publication. A separate analysis found the same tree validated several times (PR, push to dev, release PR, push to main) and flaky tests blocking publication. Write the report to /home/user/holyagent-work/research/aube.md as well as returning it."
   ],
@@ -41,5 +41,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T18:33:31.644Z"
+  },
   "createdAt": "2026-12-12T18:33:25.991Z"
 }
