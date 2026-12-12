@@ -72,11 +72,13 @@ jobs:
           # The standalone package first: a rerun accepts it when it is already published, while the
           # main package refuses an existing version, so it must be the last step that can fail.
           bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"
-          # Only the first package may end the run as superseded, before anything is written; after
-          # it, a head that moves before the second write is a partial write and fails. Once a
-          # package is written, a head that moved to a descendant is accepted and any other head fails.
+          # A head that moved to a descendant supersedes a run that has written nothing. The first
+          # command records written=true in $GITHUB_OUTPUT only when it ran npm publish itself, and
+          # the second reads it: once this run wrote a package, a descendant head is accepted so the
+          # pair finishes, while a rerun that wrote nothing is superseded and cannot move dev back.
+          # Any head that is not a descendant fails.
           if grep -qx 'superseded=true' "$GITHUB_OUTPUT"; then exit 0; fi
-          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write
+          bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"
       - name: Transfer published package
         if: ${{ steps.publish.outputs.superseded != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

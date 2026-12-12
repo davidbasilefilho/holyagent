@@ -257,7 +257,7 @@ describe("publication authority", () => {
     )
   })
 
-  test("only the first package of the dev publish step may end the run as superseded", () => {
+  test("the dev publish step runs both packages beside one output file and claims no write", () => {
     const dev = parse(".github/workflows/dev.yml") as {
       jobs: Record<
         string,
@@ -270,10 +270,13 @@ describe("publication authority", () => {
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.startsWith("bun ") || line.startsWith("if "))
+    // The second command learns that this run wrote the first package from `written=true` in the
+    // step's output file, which the first command records only when it ran npm publish itself. An
+    // argument that claimed a write would let a rerun that wrote nothing move dev back.
     expect(lines).toEqual([
       'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"',
       "if grep -qx 'superseded=true' \"$GITHUB_OUTPUT\"; then exit 0; fi",
-      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write',
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"',
     ])
   })
 

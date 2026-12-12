@@ -293,6 +293,20 @@ const github = (token: string) => {
   return { read, observe }
 }
 
+/**
+ * Confirm the protected dev head with GitHub reads: the run's commit as the head of `dev`, or a
+ * head that GitHub's `compare/<commit>...<head>` reports as "ahead" of it, which is a descendant.
+ */
+export const confirmProtectedDev = (current: string, read: ReturnType<typeof github>["read"]) =>
+  confirmDevHead(
+    current,
+    read("branches/dev", Dev).pipe(Effect.map(({ commit }) => commit.sha)),
+    (head) =>
+      read(`compare/${current}...${head}`, Comparison).pipe(
+        Effect.map(({ status }) => status === "ahead"),
+      ),
+  )
+
 const exactVersion = (commit: string) =>
   Effect.gen(function* () {
     const raw = yield* local(
@@ -372,14 +386,7 @@ const main = (kind: string, input: string, dryRun: boolean) =>
     )
       return yield* fail("Recovery runs only in the official protected dev workflow")
     const gh = github(token)
-    const confirmCurrentDev = confirmDevHead(
-      current,
-      gh.read("branches/dev", Dev).pipe(Effect.map(({ commit }) => commit.sha)),
-      (head) =>
-        gh
-          .read(`compare/${current}...${head}`, Comparison)
-          .pipe(Effect.map(({ status }) => status === "ahead")),
-    )
+    const confirmCurrentDev = confirmProtectedDev(current, gh.read)
     yield* confirmCurrentDev
     const seen = yield* local($`git rev-parse HEAD`, "Cannot read the checked-out SHA")
     if (seen.trim() !== current)

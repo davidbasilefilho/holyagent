@@ -290,15 +290,24 @@ export const readDevChannel = (
     Effect.map(({ dev }) => dev),
   )
 
+// A dev version carries its commit's UTC time (capture group 3), so it orders the dev builds.
+const DEV_VERSION =
+  /^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\.(?:[01]\d|2[0-3])-[0-5]\d-[0-5]\d)\.g[a-f0-9]{7}$/
+
 const isDevArtifact = (name: string, version: string, tag: string, context: TagContext) =>
   tag === "dev" &&
   name === "holyagent" &&
   context.repository === "davidbasilefilho/holyagent" &&
   context.tag === `holyagent-${version}` &&
-  /^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)-dev\.\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\.([01]\d|2[0-3])-[0-5]\d-[0-5]\d\.g[a-f0-9]{7}$/.test(
-    version,
-  ) &&
+  DEV_VERSION.test(version) &&
   version.endsWith(`.g${context.commit.slice(0, 7)}`)
+
+/** Whether `channel` is a dev build made after `version`, which the dev channel cannot go back to. */
+const isNewerDev = (channel: string | undefined, version: string) => {
+  const stamp = channel === undefined ? undefined : DEV_VERSION.exec(channel)?.[3]
+  const own = DEV_VERSION.exec(version)?.[3]
+  return stamp !== undefined && own !== undefined && stamp > own
+}
 
 const exactStagedConflict = (result: NpmResult, name: string, version: string) => {
   const lines = result.stderr.split(/\r?\n/)
@@ -347,8 +356,17 @@ const observeDevPublication = (
     const expected = { repository: context.repository, commit: context.commit, version }
     for (let attempt = 0; attempt < readbackAttempts; attempt++) {
       if (attempt > 0) yield* waitForReadback
-      yield* currentProtectedDev(context, request)
-      if ((yield* readDevChannel("holyagent", request)) !== version) continue
+      const head = yield* movedDescendant(context, request)
+      const channel = yield* readDevChannel("holyagent", request)
+      if (channel !== version) {
+        // A newer head's run waits for this one, so the channel can still reach this version; once
+        // a build made after it holds the channel, this version never will.
+        if (head !== undefined && isNewerDev(channel, version))
+          return yield* new PublishError({
+            detail: `The npm dev channel already holds ${channel}, made after ${version}; the dev head moved to ${head}, so this build may not set the dev channel`,
+          })
+        continue
+      }
       const confirmed = yield* verify(path, expected).pipe(
         Effect.as(true),
         Effect.catch((error) =>
@@ -404,8 +422,12 @@ const observeStandalone = (
 
 /**
  * Publishes a fresh packed artifact or verifies an immutable publication on the current dev head.
- * `afterWrite` says an earlier package of the same run is already on npm: a dev head that moved to
- * a descendant of the run's commit no longer supersedes the run, which finishes its pair.
+ * It resolves to whether this call wrote the package with `npm publish`, which an existing or
+ * staged version found by this call does not.
+ *
+ * `afterWrite` says this same run wrote an earlier package: a dev head that moved to a descendant
+ * of the run's commit no longer supersedes the run, which finishes its pair. A run that wrote
+ * nothing is superseded by such a head, so a stale rerun cannot move the dev channel backwards.
  */
 export const publishArtifact = (
   path: string,
@@ -461,10 +483,13 @@ export const publishArtifact = (
         ...(tag === "dev" ? ["--ignore-scripts"] : []),
       ])
       if (published.exitCode !== 0) {
-        if (standalone && exactStagedConflict(published, manifest.name, manifest.version))
-          return yield* observeStandalone(path, spec, manifest, run, waitForReadback)
-        if (canResume && exactStagedConflict(published, manifest.name, manifest.version))
-          return yield* observeDevPublication(
+        // An earlier attempt staged this version, so this call wrote nothing.
+        if (standalone && exactStagedConflict(published, manifest.name, manifest.version)) {
+          yield* observeStandalone(path, spec, manifest, run, waitForReadback)
+          return false
+        }
+        if (canResume && exactStagedConflict(published, manifest.name, manifest.version)) {
+          yield* observeDevPublication(
             path,
             manifest.version,
             context,
@@ -472,6 +497,8 @@ export const publishArtifact = (
             waitForReadback,
             verify,
           )
+          return false
+        }
         return yield* new PublishError({
           detail: `npm publish failed: ${published.stderr || published.stdout}`,
         })
@@ -494,7 +521,7 @@ export const publishArtifact = (
           const visible = yield* readDevChannel(manifest.name, request).pipe(Effect.option)
           if (visible._tag === "Some" && visible.value === manifest.version) {
             yield* postcheck
-            return
+            return true
           }
         }
         return yield* new PublishError({
@@ -502,16 +529,18 @@ export const publishArtifact = (
             "npm publish already succeeded but dev was not confirmed within the readback window; inspect before retrying",
         })
       }
-      return
+      return true
     }
     const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
     // A repeated run finds the standalone package already published: it is the same artifact when the
-    // registry's integrity is the tarball's.
-    if (standalone)
-      return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
+    // registry's integrity is the tarball's. Another run wrote it, so this call wrote nothing.
+    if (standalone) {
+      yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
+      return false
+    }
     if (canResume) {
       yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
-      return yield* observeDevPublication(
+      yield* observeDevPublication(
         path,
         manifest.version,
         context,
@@ -519,45 +548,96 @@ export const publishArtifact = (
         waitForReadback,
         verify,
       )
+      return false
     }
     return yield* new PublishError({
       detail: `Cannot reuse existing ${spec}: trusted provenance cannot currently be established. Investigate the registry and release state before proceeding; no tag changes were made.`,
     })
   })
 
+// The step output file is how one command of the publish step tells the next, and the workflow,
+// what it did.
+const WRITTEN = "written=true"
+
+const appendOutput = (output: string | undefined, line: string, what: string) =>
+  output
+    ? Effect.tryPromise({
+        try: async () => {
+          const file = Bun.file(output)
+          const existing = (await file.exists()) ? await file.text() : ""
+          await Bun.write(file, `${existing}${line}\n`)
+        },
+        catch: (cause) => new PublishError({ detail: `Cannot record ${what}: ${String(cause)}` }),
+      })
+    : Effect.void
+
 /**
  * Report a superseded run as a skipped publication: print a notice and set the step output
  * `superseded=true`, so the workflow skips the steps that need a fresh publication.
  */
 export const reportSuperseded = (error: Superseded, output: string | undefined) =>
-  Effect.gen(function* () {
-    yield* Console.log(
-      `::notice::The protected dev head moved to ${error.head}; this run publishes nothing and the newer run publishes dev`,
-    )
-    if (!output) return
-    yield* Effect.tryPromise({
-      try: async () => {
-        const file = Bun.file(output)
-        const existing = (await file.exists()) ? await file.text() : ""
-        await Bun.write(file, `${existing}superseded=true\n`)
-      },
-      catch: (cause) =>
-        new PublishError({ detail: `Cannot record the superseded run: ${String(cause)}` }),
-    })
-  })
+  Console.log(
+    `::notice::The protected dev head moved to ${error.head}; this run publishes nothing and the newer run publishes dev`,
+  ).pipe(Effect.andThen(appendOutput(output, "superseded=true", "the superseded run")))
 
 /**
- * Settle a publication for the workflow: a superseded run is reported as skipped. Only a package
- * published without `afterWrite` can be superseded, which the workflow grants to the first package
- * of a step alone.
+ * Whether an earlier command of this step recorded that this run itself wrote a package with `npm
+ * publish`. A claim from the caller is not evidence: only the recorded write is.
+ */
+export const wroteEarlier = (output: string | undefined) =>
+  output
+    ? Effect.tryPromise({
+        try: async () => {
+          const file = Bun.file(output)
+          return (await file.exists()) && (await file.text()).split(/\r?\n/).includes(WRITTEN)
+        },
+        catch: (cause) =>
+          new PublishError({ detail: `Cannot read the step output: ${String(cause)}` }),
+      })
+    : Effect.succeed(false)
+
+/**
+ * Settle a publication for the workflow: a package this call wrote is recorded as the step output
+ * `written=true`, which makes a later head that moved to a descendant acceptable for the next
+ * package, and a superseded run is reported as skipped.
  */
 export const settlePublication = (
-  publication: Effect.Effect<void, PublishError | Superseded | Schema.SchemaError>,
+  publication: Effect.Effect<boolean, PublishError | Superseded | Schema.SchemaError>,
   output: string | undefined,
-) => publication.pipe(Effect.catchTag("Superseded", (error) => reportSuperseded(error, output)))
+) =>
+  publication.pipe(
+    Effect.flatMap((wrote) =>
+      wrote ? appendOutput(output, WRITTEN, "the written package") : Effect.void,
+    ),
+    Effect.catchTag("Superseded", (error) => reportSuperseded(error, output)),
+  )
+
+/**
+ * One command of the workflow's publish step. Whether this run already wrote a package is read from
+ * the step's output file, where the command that wrote it recorded it, and a package this command
+ * writes is recorded there for the next one.
+ */
+export const runPublishStep = (
+  path: string,
+  tag: string,
+  context: TagContext,
+  output: string | undefined,
+  run: NpmRunner = npm,
+  request: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  waitForReadback: Effect.Effect<void> = Effect.sleep("15 seconds"),
+  verify: typeof verifyDevPublication = verifyDevPublication,
+) =>
+  wroteEarlier(output).pipe(
+    Effect.flatMap((afterWrite) =>
+      settlePublication(
+        publishArtifact(path, tag, context, run, request, waitForReadback, verify, afterWrite),
+        output,
+      ),
+    ),
+  )
 
 if (import.meta.main) {
-  const [path = "", tag = "", releaseTag = "", mode = ""] = Bun.argv.slice(2)
+  const [path = "", tag = "", releaseTag = ""] = Bun.argv.slice(2)
   const context = {
     repository: process.env["GITHUB_REPOSITORY"] ?? "",
     commit: process.env["GITHUB_SHA"] ?? "",
@@ -565,19 +645,7 @@ if (import.meta.main) {
     tag: releaseTag,
   }
   await Effect.runPromise(
-    settlePublication(
-      publishArtifact(
-        path,
-        tag,
-        context,
-        npm,
-        fetch,
-        Effect.sleep("15 seconds"),
-        verifyDevPublication,
-        mode === "--after-write",
-      ),
-      process.env["GITHUB_OUTPUT"],
-    ).pipe(
+    runPublishStep(path, tag, context, process.env["GITHUB_OUTPUT"]).pipe(
       Effect.catch((error) =>
         Console.error(
           `npm publication failed: ${error instanceof PublishError ? error.detail : String(error)}`,
