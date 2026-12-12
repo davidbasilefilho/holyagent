@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxkszdan-rx3u",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-root-ask-through-the-question",
+  "objective": "Make the root ask through the question tool before any action that needs the user's approval, settings changes included, without adding questions to work that needs none",
+  "state": "Ready",
+  "scope": [
+    "Bug seen on 0.4.5: the user had created a crates.io account and asked to get everything ready; the root said it would apply repository settings it judged safe (squash-only merges, a read-only token, publishing environments); the user replied 'faça pergunta com o que precisa do meu ok' (ask with a question for what needs my ok) and the root kept applying them without asking. Asking through the question tool for anything that needs approval is a root invariant.",
+    "Diagnosis to confirm from the current Claude root and its sources under packages/runtime/src/instructions: the approval list names merging, publishing, deploying, credentials, security settings, third-party messages and destructive steps but not repository, organization or account settings in general; the rule for a user who asked to be asked covers ambiguity only; 'your own judgement decides first' and 'do it as requested without asking again' read a broad request as authorization. Fix the cause in the requirements and every family, not only Claude."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Changes to repository, organization, account or platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) are named among the actions that need the user's approval, asked with the question tool before they run, and a broad request such as getting everything ready grants none, in the requirements and every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When the user asks, in any words, to be asked for what needs their ok, every action needing approval waits for their answer through the question tool, and that instruction outranks the defaults that discourage asking, in the requirements and every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Work that needs no approval still proceeds without a question, and the existing no-ask defaults keep their wording outside the approval gate",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests pin the settings approval gate, the asked-to-be-asked rule and its precedence in every family and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The report quotes the 0.4.5 wording that let the root skip the question and says whether the cause was wording, placement or priority",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify pass, the requirement coverage table stays complete and the Claude root stays within its context limit",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "packages/runtime/tests",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [
+    "assignment-0mxkrojkk-ok02"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T19:23:50.160Z"
+}
