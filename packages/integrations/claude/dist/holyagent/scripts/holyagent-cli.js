@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/vfv9hz5b.js";
+} from "./chunks/1xecfhs4.js";
 import {
   StateIo,
   io,
@@ -122,41 +122,41 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/gpj5x2vw.js";
+} from "./chunks/p8hcfcc1.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/pmaks0fm.js";
+} from "./chunks/5503jw3h.js";
 import {
   Usage
-} from "./chunks/9kys9r6c.js";
+} from "./chunks/vmx2wmc4.js";
 import"./chunks/bd27m906.js";
 import {
-  remoteProblem
-} from "./chunks/09sb4wjq.js";
-import"./chunks/x1daf0tb.js";
+  remoteProblem,
+  writeSharedRemote
+} from "./chunks/1m3b21tp.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/q8ehd0wc.js";
 import"./chunks/gxn9v0c7.js";
 import {
   commandName,
   recordRun
-} from "./chunks/hp4jf4px.js";
+} from "./chunks/8h1nya2t.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/9tdfx4t4.js";
 import"./chunks/6wm1b8am.js";
 import {
-  spawn
-} from "./chunks/40xk4zkv.js";
-import {
   version
 } from "./chunks/zkea5x6j.js";
 import {
-  harnessOf,
-  telemetryFolder
-} from "./chunks/xj8qh9c1.js";
+  spawn
+} from "./chunks/40xk4zkv.js";
 import {
   isNone,
   isSome,
@@ -1631,7 +1631,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/7348f64h.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/23myjerr.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1642,7 +1642,7 @@ var CODEX_CLOUD_SETUP = {
         cloudActivation: "unverified",
         steps: [
           "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-          `Either add the one pinned line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+          `Either add the one line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
           "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
           "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
           "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
@@ -1654,7 +1654,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/mjyxj98y.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/2g8qrzej.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2252,11 +2252,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/d857rg8e.js"));
+var repository = () => promise(() => import("./chunks/3px8gtxz.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/r6eyrmqm.js")),
-  promise(() => import("./chunks/qekvyh1e.js"))
+  promise(() => import("./chunks/j19ad9cs.js")),
+  promise(() => import("./chunks/gzfrwezc.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2312,7 +2312,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6rjcxyff.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/8m36jwjw.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/3zvzfrn4.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -2341,10 +2341,11 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
+      "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
       "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
-    flags: {},
+    flags: { adopt: "boolean" },
     stateless: true,
     positionals: 1,
     run: (call) => gen(function* () {
@@ -2355,8 +2356,13 @@ var TELEMETRY_SUBCOMMANDS = [
           message: `Not a usable remote: ${problem}`,
           hint: "Give an https or ssh git URL without credentials, or user@host:path."
         });
-      const { setRemote } = yield* repository();
-      yield* setRemote(folderOf(call), call.env, url);
+      const { setRemote, adoptRemoteInBackground } = yield* repository();
+      if (booleanFlag(call.args, "adopt"))
+        yield* adoptRemoteInBackground(folderOf(call), call.env, url);
+      else {
+        yield* setRemote(folderOf(call), call.env, url);
+        yield* writeSharedRemote(call.env, url);
+      }
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,
@@ -2417,7 +2423,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/35r30hs2.js")),
+  promise(() => import("./chunks/8ad665zp.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/akggwrqc.js"));

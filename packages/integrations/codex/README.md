@@ -45,7 +45,7 @@ The `holyagent-cli telemetry context` command measures the root text of the prof
 
 **Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested. An agent following a Cloud route proceeds and reports that the route is untested.
 
-Use the environment's Install script, with either the [one pinned setup line](../../../docs/install/codex-cloud.md#the-setup-script-line) or the [installer in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
+Use the environment's Install script, with either the [one setup line](../../../docs/install/codex-cloud.md#the-setup-script-line) or the [installer in your existing personal environment](../../../docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment). Verify native discovery and use separately in a new managed task. The local `CODEX_HOME` setup above does not configure Cloud.
 
 ## Select the profile in T3 Code
 

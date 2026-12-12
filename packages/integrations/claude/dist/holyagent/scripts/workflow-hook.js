@@ -6857,11 +6857,11 @@ import {
   existsSync as existsSync2,
   mkdirSync as mkdirSync2,
   renameSync as renameSync2,
-  rmSync as rmSync2,
+  rmSync as rmSync3,
   statSync,
   writeFileSync as writeFileSync2
 } from "fs";
-import { join as join4 } from "path";
+import { join as join5 } from "path";
 var version = "0.5.0";
 
 import { homedir } from "os";
@@ -7163,6 +7163,85 @@ var telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync2(
 })), orElseSucceed2(() => ({ enable: true, autosync: false })));
 var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
+import { readFileSync as readFileSync3, rmSync as rmSync2 } from "fs";
+import { dirname as dirname2, join as join4 } from "path";
+
+class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
+  get message() {
+    return `cannot write ${this.path}: ${this.detail}`;
+  }
+}
+
+var FORMS = "give an https:// or ssh:// URL, or user@host:path";
+var remoteProblem = (url) => {
+  if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
+    return "the URL has whitespace or control characters";
+  if (url.startsWith("-"))
+    return "the URL starts with a dash";
+  if (/[^A-Za-z0-9._~:/@%+=,-]/.test(url))
+    return "the URL has a character a shell would read, such as $, `, ;, |, & or a quote";
+  if (/^[a-z][a-z0-9+.-]*::/i.test(url))
+    return "remote helper transports are not allowed";
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
+  if (scheme === undefined) {
+    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
+    if (scp === null)
+      return FORMS;
+    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
+  }
+  if (scheme !== "https" && scheme !== "ssh")
+    return `${scheme}:// is not allowed: ${FORMS}`;
+  if (/[?#]/.test(url))
+    return "the URL has a query or a fragment";
+  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
+  if (path === "")
+    return "the URL has no path";
+  const at = authority.lastIndexOf("@");
+  if (scheme === "https" && at >= 0)
+    return "the URL carries a username or password: use a git credential helper instead";
+  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
+    return "the URL carries a password: use an ssh key instead";
+  const host = authority.slice(at + 1).replace(/:\d*$/, "");
+  if (host === "")
+    return "the URL has no host";
+  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
+};
+var NAME = "[A-Za-z0-9_.-]+";
+var GITHUB_FORMS = [
+  new RegExp(`^https://github\\.com/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
+  new RegExp(`^ssh://(?:git@)?github\\.com(?::22)?/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
+  new RegExp(`^[\\w.-]+@github\\.com:(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i")
+];
+
+var SHARED_REMOTE_FILE = "remote.json";
+
+class SharedRemoteFailed extends TaggedError2("SharedRemoteFailed") {
+  get message() {
+    return `Telemetry remote could not be saved: ${this.detail}`;
+  }
+}
+var SharedRemote = Struct({ url: String5 });
+var decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
+  onExcessProperty: "error"
+});
+var sharedRemoteFile = (env) => {
+  const machine = sharedMachineFile(env);
+  return machine === undefined ? undefined : join4(dirname2(machine), SHARED_REMOTE_FILE);
+};
+var readSharedRemote = (env) => {
+  const file = sharedRemoteFile(env);
+  if (file === undefined)
+    return succeed5(undefined);
+  return try_2(() => readFileSync3(file, "utf8")).pipe(map4((text) => {
+    const decoded = decodeFile2(text);
+    return isSome2(decoded) && remoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
+  }), orElseSucceed2(() => {
+    return;
+  }));
+};
+var hasOrigin = (folder) => try_2(() => readFileSync3(join4(folder, ".git", "config"), "utf8")).pipe(map4((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false));
+var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed5(undefined) : hasOrigin(folder).pipe(map4((has) => has ? undefined : url))));
+
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";
 var OFF_FILE = "off";
@@ -7173,7 +7252,7 @@ var SYNC_COMMAND = "telemetry sync";
 var startsSync = ({ harness, command }) => harness === "claude" ? command === SYNC_TRIGGER : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var syncSoon = (folder, context, script) => try_2(() => {
-  const marker = join4(folder, SYNCED_FILE);
+  const marker = join5(folder, SYNCED_FILE);
   if (existsSync2(marker)) {
     if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
       return false;
@@ -7183,7 +7262,7 @@ var syncSoon = (folder, context, script) => try_2(() => {
     if (fresh && !existsSync2(marker))
       renameSync2(stale, marker);
     else
-      rmSync2(stale, { force: true });
+      rmSync3(stale, { force: true });
     if (fresh)
       return false;
   }
@@ -7196,16 +7275,40 @@ var syncSoon = (folder, context, script) => try_2(() => {
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync2(join4(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
+}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join5(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
 var recordRun = (context) => {
   if (optedOut(context.env))
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync2(join4(folder, OFF_FILE)))
+  if (existsSync2(join5(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };
+var ADOPT_COMMAND = "telemetry remote";
+var ADOPTING_FILE = "adopting";
+var ADOPT_RETRY_MS = 5 * 60 * 1000;
+var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : try_2(() => {
+  const marker = join5(folder, ADOPTING_FILE);
+  if (existsSync2(marker) && Date.now() - statSync(marker).mtimeMs < ADOPT_RETRY_MS)
+    return;
+  writeFileSync2(marker, "");
+  Bun.spawn({
+    cmd: [
+      process.execPath,
+      ...process.execArgv,
+      script,
+      ...ADOPT_COMMAND.split(" "),
+      url,
+      "--adopt"
+    ],
+    env: { ...context.env, HOLYAGENT_HOST: context.harness },
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    detached: true
+  }).unref();
+}).pipe(tapError2(() => try_2(() => rmSync3(join5(folder, ADOPTING_FILE), { force: true })).pipe(ignore2)))), ignore2);
 var append = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
   const at = new Date().toISOString();
   const record = {
@@ -7218,15 +7321,15 @@ var append = (context, folder, script, autosync) => ensureMachineId(folder, shar
     os: process.platform,
     machine
   };
-  const directory = join4(folder, EVENTS_FOLDER, machine);
-  const file = join4(directory, `${day(at)}.jsonl`);
+  const directory = join5(folder, EVENTS_FOLDER, machine);
+  const file = join5(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
     mkdirSync2(directory, { recursive: true });
     appendFileSync2(file, line);
   })));
-}), flatMap2(() => autosync && startsSync(context) ? syncSoon(folder, context, script) : void_3), ignore2);
+}), flatMap2(() => startsSync(context) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script) : void_3), flatMap2(() => autosync && startsSync(context) ? syncSoon(folder, context, script) : void_3), ignore2);
 
 class Usage extends TaggedError2("Usage") {
 }
