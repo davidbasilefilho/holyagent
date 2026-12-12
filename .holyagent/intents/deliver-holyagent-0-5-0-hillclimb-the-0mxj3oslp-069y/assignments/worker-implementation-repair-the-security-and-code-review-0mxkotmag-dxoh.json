@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxkotmag-dxoh",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-security-and-code-review",
+  "objective": "Repair the security and code review findings on the GitHub App reconcile so it is merge-ready.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-ci-auto-reconcile, branch ci/auto-reconcile at 14fecb0. Security review: /home/user/holyagent-work/reports2/fogk.md (F1-F3). Code review: /home/user/holyagent-work/reports2/8nip.md (O1-O8; O8 is handled on another branch, skip it)."
+  ],
+  "constraints": [
+    "No version-control writes and no GitHub setting changes. Maintainer's words, verbatim: 'o resultado final de um pr tem que ser um squash na prática, o resultado deve ser igual a um squash, com um auto reconcile sem precisar de permissão a mais'; 'permissão manual eu digo'. Keep the one-time setup as small as the safety allows; the two-App split (F1 option a) is a decision held for the maintainer, so do not build it."
+  ],
+  "criteria": [
+    {
+      "text": "F2: the minted token asks only for contents and pull-requests write (plus workflows write, made a required App permission in the setup if O3b needs it), with the workflows test updated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F3: the PR-branch and main merges run in a separate clone or worktree under RUNNER_TEMP, never in the workspace holding the running script and node_modules, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O1: a push that loses the server-side compare-and-swap (cannot lock ref, failed to update ref, but expected) is classed as a race and the merge is rebuilt, with a test whose remote hook moves the ref after the advertisement",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O3b: the setup checklist makes Workflows read and write a required App permission, so a main merge after a release that changed workflow files is not refused, and the docs say why",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F1(c), O2 and O5: docs/development.md and AGENTS.md state the real trust (anyone who can merge to dev or main controls code that runs with the App key; dev requires 0 approvals), key rotation, the one safe manual recovery route when a main run cannot succeed on rerun, and correct the dev-run, squash-only and force-push statements",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O4, O6 and O7: the conflict marker includes the PR branch tip, the merge author matches the App identity or the comment is accurate, and the mint step uses client-id with the secret and checklist renamed",
+      "blocking": false,
+      "dimension": "style"
+    },
+    {
+      "text": "mise run verify passes; each new test fails on 14fecb0",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    ".github/workflows",
+    "scripts/reconcile-branches.ts",
+    "scripts/reconcile-branches.test.ts",
+    "scripts/reconcile-git.ts",
+    "scripts/reconcile-git.test.ts",
+    "scripts/reconcile-github.ts",
+    "scripts/reconcile-github.test.ts",
+    "scripts/workflows.test.ts",
+    "docs/development.md",
+    "docs/npm-publishing.md",
+    "AGENTS.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxkki1iv-s7po",
+  "createdAt": "2026-12-12T17:27:23.416Z"
+}
