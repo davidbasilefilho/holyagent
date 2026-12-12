@@ -955,7 +955,19 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                               turnOffReport({ env, cwd, args }, harness, false).pipe(
                                 Effect.map((report): Report => ({
                                   ok: report.ok,
-                                  lines: [written, ...report.lines],
+                                  lines: [
+                                    written,
+                                    ...report.lines,
+                                    // The chooser shows no off row for what is off, so name the
+                                    // command that runs the undo again.
+                                    ...(report.ok
+                                      ? []
+                                      : [
+                                          hint(
+                                            `${INTEGRATION_LABELS[harness]}: ${integrationSwitch(harness)} is already off, so part of what it takes back stays; run \`holyagent settings set ${integrationSwitch(harness)} off\` to try again`,
+                                          ),
+                                        ]),
+                                  ],
                                 })),
                               ),
                             ),

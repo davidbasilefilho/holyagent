@@ -582,6 +582,27 @@ export const undoPiToolSettings = Effect.fn("undoPiToolSettings")(function* (
   return lines
 })
 
+/**
+ * The Pi tool settings files of the project at `cwd` (its `.pi` folder, at project and local scope)
+ * that the setup record holds keys for: what turning Pi off leaves in place, since the project's
+ * files may be shared and only `setup --undo --scope project` in the project edits them. A file
+ * that is also a user-scope file, when `cwd` is the home directory, is left to the user-scope undo.
+ * Reads the record only. Fails with SetupFailure when the record cannot be read.
+ */
+export const recordedProjectToolSettings = Effect.fn("recordedProjectToolSettings")(function* (
+  env: Env,
+  cwd: string,
+) {
+  const placed = (scope: Scope) =>
+    new Set(KNOWN_FILES.flatMap((logical) => locate(env, cwd, scope, logical) ?? []))
+  const user = placed("user")
+  const held: Array<string> = []
+  for (const file of placed("project")) {
+    if (!user.has(file) && (yield* readRecorded(env, file)).length > 0) held.push(file)
+  }
+  return held
+})
+
 /** The command that writes the missing settings, for doctor's hint. */
 const fixFor = (scope: Scope) =>
   scope === "user" ? "run `holyagent setup`" : `run \`holyagent setup --scope ${scope}\``

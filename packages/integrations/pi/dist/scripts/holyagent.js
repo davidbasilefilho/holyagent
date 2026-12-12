@@ -22820,7 +22820,7 @@ var PACKAGE_DEFAULTS, valueAt3 = (node, path) => path.reduce((current, key) => i
   return { targets, unplaced };
 }, resolveTarget, planAt = (env, cwd, scope, form, choices, providers) => loadPiConfig(env, cwd, scope, choices, providers).pipe(map5((config) => config.pi.enable ? planFor(env, cwd, scope, config, form) : undefined), orElseSucceed2(() => {
   return;
-})), piDisabledAt = (env, cwd, scope, choices) => loadPiConfig(env, cwd, scope, choices).pipe(map5((config) => !config.pi.enable), orElseSucceed2(() => false)), label2 = "tool settings", mergeTarget, REVERTABLE, revertFile, revertUnplanned, installPiToolSettings, undoPiToolSettings, fixFor = (scope) => scope === "user" ? "run `holyagent setup`" : `run \`holyagent setup --scope ${scope}\``, checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* () {
+})), piDisabledAt = (env, cwd, scope, choices) => loadPiConfig(env, cwd, scope, choices).pipe(map5((config) => !config.pi.enable), orElseSucceed2(() => false)), label2 = "tool settings", mergeTarget, REVERTABLE, revertFile, revertUnplanned, installPiToolSettings, undoPiToolSettings, recordedProjectToolSettings, fixFor = (scope) => scope === "user" ? "run `holyagent setup`" : `run \`holyagent setup --scope ${scope}\``, checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* () {
   if (!(yield* piInUse(env, { cwd, ...t3Settings === undefined ? {} : { t3Settings } })))
     return [];
   const plan = yield* planAt(env, cwd, scope, form);
@@ -23040,6 +23040,16 @@ var init_pi_settings = __esm(() => {
       }).pipe(catchTag2("SetupFailure", (error) => succeed6([`! ${label2}: ${error.message}`]))));
     }
     return lines;
+  });
+  recordedProjectToolSettings = fn2("recordedProjectToolSettings")(function* (env, cwd) {
+    const placed = (scope) => new Set(KNOWN_FILES.flatMap((logical) => locate2(env, cwd, scope, logical) ?? []));
+    const user = placed("user");
+    const held = [];
+    for (const file of placed("project")) {
+      if (!user.has(file) && (yield* readRecorded(env, file)).length > 0)
+        held.push(file);
+    }
+    return held;
   });
 });
 
@@ -23861,7 +23871,10 @@ var init_pi_install = __esm(() => {
     const recordedFiles = yield* listRecordedPackages(env);
     const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
     const lines = [];
-    const probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) }).pipe(result2);
+    const probe = probePiHost(env, {
+      cwd: options.cwd,
+      ...piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
+    }).pipe(result2);
     let launcher;
     const verifiedLauncher = gen2(function* () {
       launcher ??= yield* probe;
@@ -23885,9 +23898,12 @@ var init_pi_install = __esm(() => {
       const flag = projectLevel ? " -l" : "";
       const taken = [];
       const forget = [];
+      const accounted = new Set;
       for (const source of packages) {
         const parsed = parseNpmSource(source);
-        if (listed.includes(source)) {
+        const entry = listed.find((item) => item === source || isAbsolute12(source) && piLocalSourcePath(env, file, item.trim()) === resolve13(source));
+        if (entry !== undefined) {
+          accounted.add(entry);
           taken.push({ source, argument: parsed === undefined ? source : `npm:${parsed.name}` });
           continue;
         }
@@ -23899,7 +23915,7 @@ var init_pi_install = __esm(() => {
         const recordedNames = new Set(packages.map((source) => parseNpmSource(source)?.name ?? source));
         for (const entry of listed) {
           const name = parseNpmSource(entry)?.name;
-          if (recordedNames.has(name ?? entry))
+          if (accounted.has(entry) || recordedNames.has(name ?? entry))
             continue;
           if (!isHolyagentSource(entry) && !(name !== undefined && MANAGED_NAMES.has(name)))
             continue;
@@ -24357,6 +24373,7 @@ var projectScopes, turnOffIntegration;
 var init_integration_off = __esm(() => {
   init_dist();
   init_pi_install();
+  init_pi_settings();
   init_record2();
   init_scope();
   init_settings4();
@@ -24399,11 +24416,14 @@ var init_integration_off = __esm(() => {
         lines: [...undone.lines, ...scopes]
       };
     }
+    const held = yield* recordedProjectToolSettings(env, options.cwd).pipe(catchTag2("SetupFailure", () => succeed6([])));
+    const projectLines = held.map((file) => hint(`Pi project settings: ${file} holds keys setup recorded and stays, since the project may share it; \`holyagent setup pi --undo --scope project\` in ${options.cwd} takes them back`));
     if (!undone.ok)
       return {
         ok: false,
         lines: [
           ...undone.lines,
+          ...projectLines,
           hint("pi packages: left installed, because undoing the Pi settings above failed; fix that, then turn Pi off again")
         ]
       };
@@ -24414,7 +24434,7 @@ var init_integration_off = __esm(() => {
     }).pipe(catchTag2("SetupFailure", (error) => succeed6([`! pi packages: ${error.message}`])));
     return {
       ok: !packages.some((line) => line.startsWith("! ")),
-      lines: [...undone.lines, ...packages]
+      lines: [...undone.lines, ...projectLines, ...packages]
     };
   });
 });
@@ -46477,6 +46497,10 @@ var init_setup2 = __esm(() => {
         lines.push(`- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`);
         continue;
       }
+      if (path === "AGENTS.md" && (current.includes(rootBlockStart) || current.includes(rootBlockEnd))) {
+        lines.push(`~ ${label(path)}: kept (it holds a managed block that setup has no record of writing, so it is your own file; remove the block by hand)`);
+        continue;
+      }
       if (digest(current) !== recorded) {
         lines.push(`~ ${label(path)}: kept (changed since setup wrote it; remove it by hand)`);
         continue;
@@ -49264,7 +49288,13 @@ var CacheTtlFlag, SwitchFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => 
               },
               off: (harness, dryRun) => dryRun ? turnOffReport({ env, cwd, args }, harness, true) : writeSwitchOff({ env, root }, harness).pipe(flatMap2((written) => turnOffReport({ env, cwd, args }, harness, false).pipe(map5((report) => ({
                 ok: report.ok,
-                lines: [written, ...report.lines]
+                lines: [
+                  written,
+                  ...report.lines,
+                  ...report.ok ? [] : [
+                    hint(`${INTEGRATION_LABELS[harness]}: ${integrationSwitch(harness)} is already off, so part of what it takes back stays; run \`holyagent settings set ${integrationSwitch(harness)} off\` to try again`)
+                  ]
+                ]
               })))), catch_2((error) => succeed6({
                 ok: false,
                 lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]

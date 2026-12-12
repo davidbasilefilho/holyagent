@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./v8zdeh0h.js";
+} from "./x2c2chr0.js";
 import"./bq01n3sr.js";
 import {
   inCloudSession,
@@ -4022,6 +4022,10 @@ var undoCodex = fn("undoCodex")(function* (options) {
       lines.push(`- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`);
       continue;
     }
+    if (path === "AGENTS.md" && (current.includes(rootBlockStart) || current.includes(rootBlockEnd))) {
+      lines.push(`~ ${label(path)}: kept (it holds a managed block that setup has no record of writing, so it is your own file; remove the block by hand)`);
+      continue;
+    }
     if (digest(current) !== recorded) {
       lines.push(`~ ${label(path)}: kept (changed since setup wrote it; remove it by hand)`);
       continue;
@@ -5795,7 +5799,13 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
               },
               off: (harness, dryRun) => dryRun ? turnOffReport({ env, cwd, args }, harness, true) : writeSwitchOff({ env, root }, harness).pipe(flatMap((written) => turnOffReport({ env, cwd, args }, harness, false).pipe(map3((report) => ({
                 ok: report.ok,
-                lines: [written, ...report.lines]
+                lines: [
+                  written,
+                  ...report.lines,
+                  ...report.ok ? [] : [
+                    hint(`${INTEGRATION_LABELS[harness]}: ${integrationSwitch(harness)} is already off, so part of what it takes back stays; run \`holyagent settings set ${integrationSwitch(harness)} off\` to try again`)
+                  ]
+                ]
               })))), catch_((error) => succeed3({
                 ok: false,
                 lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]

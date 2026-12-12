@@ -26,6 +26,7 @@ import {
   loadPiConfig,
   parseNpmSource,
   piAgentDirectory,
+  piExecutionSurface,
   piPresenceFiles,
   piSettingsFiles,
   piSettingsSources,
@@ -826,16 +827,18 @@ export interface PiRemoveOptions {
  * remove` may do, with the launcher setup verifies for its own installs ({@link probePiHost}, found
  * once and only when a removal is due; never a bare `pi` from PATH). A package recorded as
  * installed by setup ({@link addRecordedPackage}) is removed only while its settings file still
- * lists the very source setup installed; one the file lists at another version or spelling, or no
- * longer lists, is forgotten and left (`~` for the changed one, `=` for the gone one), because it
- * is the user's now. A managed or HolyAgent package of the scope's file that setup never recorded
- * (an install of an earlier setup, say) stays too, with a `~` line naming the command to remove it
- * by hand. The record of a handled package is dropped after a real run, never on a dry run, and a
- * failing `pi remove` keeps it. A project file (`.pi/settings.json`) behind a symlink is refused
- * with a `!` line and its packages stay, so a repository cannot point a removal at a file outside
- * it. A file that fails is a `!` line for that file and the others still run: so is a settings file
- * that cannot be read, a launcher that cannot be verified and a record that cannot be written. A
- * record that cannot be read at all is a SetupFailure.
+ * lists the very source setup installed (for a recorded absolute path, the entry that resolves to
+ * it: Pi stores a local path relative to the settings folder, and `pi remove` gets the absolute
+ * path); one the file lists at another version or spelling, or no longer lists, is forgotten and
+ * left (`~` for the changed one, `=` for the gone one), because it is the user's now. A managed or
+ * HolyAgent package of the scope's file that setup never recorded (an install of an earlier setup,
+ * say) stays too, with a `~` line naming the command to remove it by hand. The record of a handled
+ * package is dropped after a real run, never on a dry run, and a failing `pi remove` keeps it. A
+ * project file (`.pi/settings.json`) behind a symlink is refused with a `!` line and its packages
+ * stay, so a repository cannot point a removal at a file outside it. A file that fails is a `!`
+ * line for that file and the others still run: so is a settings file that cannot be read, a
+ * launcher that cannot be verified and a record that cannot be written. A record that cannot be
+ * read at all is a SetupFailure.
  */
 export const removePiPackages = Effect.fn("removePiPackages")(function* (
   env: Env,
@@ -850,9 +853,12 @@ export const removePiPackages = Effect.fn("removePiPackages")(function* (
     : [...recordedFiles, { file: scopeFile, packages: [] as ReadonlyArray<string> }]
   const lines: Array<string> = []
   // The verified launcher, probed once for the run when the first removal needs it.
-  const probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) }).pipe(
-    Effect.result,
-  )
+  // T3 Code's own Pi binary is a candidate only on the T3 surface, as in setup: elsewhere a
+  // broken T3 setting must not block a removal, nor T3's binary run it.
+  const probe = probePiHost(env, {
+    cwd: options.cwd,
+    ...(piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}),
+  }).pipe(Effect.result)
   let launcher: Effect.Success<typeof probe> | undefined
   const verifiedLauncher = Effect.gen(function* () {
     launcher ??= yield* probe
@@ -887,11 +893,21 @@ export const removePiPackages = Effect.fn("removePiPackages")(function* (
       const flag = projectLevel ? " -l" : ""
       const taken: Array<{ readonly source: string; readonly argument: string }> = []
       const forget: Array<string> = []
+      // The entries of the file that a recorded source accounts for.
+      const accounted = new Set<string>()
       for (const source of packages) {
         const parsed = parseNpmSource(source)
         // Only the source setup installed counts: a file that lists the package at another
         // specifier (a newer range, an exact release) has been edited since, and is the user's.
-        if (listed.includes(source)) {
+        // Pi stores an npm source as given but rewrites a local path relative to the settings
+        // folder, so a recorded absolute path is the entry that resolves to it.
+        const entry = listed.find(
+          (item) =>
+            item === source ||
+            (isAbsolute(source) && piLocalSourcePath(env, file, item.trim()) === resolve(source)),
+        )
+        if (entry !== undefined) {
+          accounted.add(entry)
           taken.push({ source, argument: parsed === undefined ? source : `npm:${parsed.name}` })
           continue
         }
@@ -914,7 +930,7 @@ export const removePiPackages = Effect.fn("removePiPackages")(function* (
         )
         for (const entry of listed) {
           const name = parseNpmSource(entry)?.name
-          if (recordedNames.has(name ?? entry)) continue
+          if (accounted.has(entry) || recordedNames.has(name ?? entry)) continue
           if (!isHolyagentSource(entry) && !(name !== undefined && MANAGED_NAMES.has(name)))
             continue
           lines.push(

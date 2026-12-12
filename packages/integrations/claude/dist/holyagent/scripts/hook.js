@@ -26355,6 +26355,16 @@ var undoPiToolSettings = fn2("undoPiToolSettings")(function* (env, options) {
   }
   return lines;
 });
+var recordedProjectToolSettings = fn2("recordedProjectToolSettings")(function* (env, cwd) {
+  const placed = (scope) => new Set(KNOWN_FILES.flatMap((logical) => locate2(env, cwd, scope, logical) ?? []));
+  const user = placed("user");
+  const held = [];
+  for (const file of placed("project")) {
+    if (!user.has(file) && (yield* readRecorded(env, file)).length > 0)
+      held.push(file);
+  }
+  return held;
+});
 var fixFor = (scope) => scope === "user" ? "run `holyagent setup`" : `run \`holyagent setup --scope ${scope}\``;
 var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* () {
   if (!(yield* piInUse(env, { cwd, ...t3Settings === undefined ? {} : { t3Settings } })))
@@ -27208,7 +27218,10 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
   const recordedFiles = yield* listRecordedPackages(env);
   const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
   const lines = [];
-  const probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) }).pipe(result2);
+  const probe = probePiHost(env, {
+    cwd: options.cwd,
+    ...piExecutionSurface(env) === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
+  }).pipe(result2);
   let launcher;
   const verifiedLauncher = gen2(function* () {
     launcher ??= yield* probe;
@@ -27232,9 +27245,12 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     const flag = projectLevel ? " -l" : "";
     const taken = [];
     const forget = [];
+    const accounted = new Set;
     for (const source of packages) {
       const parsed = parseNpmSource(source);
-      if (listed.includes(source)) {
+      const entry = listed.find((item) => item === source || isAbsolute12(source) && piLocalSourcePath(env, file, item.trim()) === resolve13(source));
+      if (entry !== undefined) {
+        accounted.add(entry);
         taken.push({ source, argument: parsed === undefined ? source : `npm:${parsed.name}` });
         continue;
       }
@@ -27246,7 +27262,7 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
       const recordedNames = new Set(packages.map((source) => parseNpmSource(source)?.name ?? source));
       for (const entry of listed) {
         const name = parseNpmSource(entry)?.name;
-        if (recordedNames.has(name ?? entry))
+        if (accounted.has(entry) || recordedNames.has(name ?? entry))
           continue;
         if (!isHolyagentSource(entry) && !(name !== undefined && MANAGED_NAMES.has(name)))
           continue;
@@ -27713,11 +27729,14 @@ var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, 
       lines: [...undone.lines, ...scopes]
     };
   }
+  const held = yield* recordedProjectToolSettings(env, options.cwd).pipe(catchTag2("SetupFailure", () => succeed6([])));
+  const projectLines = held.map((file) => hint(`Pi project settings: ${file} holds keys setup recorded and stays, since the project may share it; \`holyagent setup pi --undo --scope project\` in ${options.cwd} takes them back`));
   if (!undone.ok)
     return {
       ok: false,
       lines: [
         ...undone.lines,
+        ...projectLines,
         hint("pi packages: left installed, because undoing the Pi settings above failed; fix that, then turn Pi off again")
       ]
     };
@@ -27728,7 +27747,7 @@ var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, 
   }).pipe(catchTag2("SetupFailure", (error) => succeed6([`! pi packages: ${error.message}`])));
   return {
     ok: !packages.some((line) => line.startsWith("! ")),
-    lines: [...undone.lines, ...packages]
+    lines: [...undone.lines, ...projectLines, ...packages]
   };
 });
 

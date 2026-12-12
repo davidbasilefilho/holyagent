@@ -19,7 +19,7 @@ import { chooseForm } from "../src/setup/form.ts"
 import { type Integration, integrationEnabled } from "../src/setup/integration.ts"
 import { loadPiConfig } from "../src/setup/pi-check.ts"
 import { installPiPackages, removePiPackages } from "../src/setup/pi-install.ts"
-import { addRecordedPackage, listRecordedPackages } from "../src/setup/record.ts"
+import { addRecorded, addRecordedPackage, listRecordedPackages } from "../src/setup/record.ts"
 import type { Scope } from "../src/setup/scope.ts"
 import { Shell } from "../src/setup/shell.ts"
 import { initialState, press, rowsOf } from "../src/setup/tui/model.ts"
@@ -557,6 +557,31 @@ describe("turning Codex off", () => {
     expect(report.lines.join("\n")).not.toContain("Codex AGENTS.md")
   })
 
+  test("a receipt an older build wrote for an AGENTS.md it left as the user's keeps that file", async () => {
+    // Released builds recorded the file's own digest in the "left alone" case too: the managed
+    // markers are in the file, and the receipt has no block key.
+    await codexProfile()
+    const mine = `my own notes\n\n${BLOCK_START}\nI rewrote this block\n${BLOCK_END}\n`
+    await put(join(codexHome(), "AGENTS.md"), mine)
+    const receiptPath = join(codexHome(), "holyagent", "setup-v1.json")
+    const receipt = await readJson(receiptPath)
+    expect(receipt.files["AGENTS.md#holyagent-block"]).toBeUndefined()
+    receipt.files["AGENTS.md"] = sha(mine)
+    await put(receiptPath, receipt)
+
+    const dry = await undo(true)
+    expect(dry.lines.join("\n")).toMatch(/^~ Codex AGENTS\.md: kept \(it holds a managed block/m)
+    const report = await undo()
+    expect(report.ok).toBe(true)
+    expect(report.lines.join("\n")).toMatch(/^~ Codex AGENTS\.md: kept \(it holds a managed block/m)
+    expect(report.lines.join("\n")).not.toMatch(/^- Codex AGENTS\.md/m)
+    expect(await readFile(join(codexHome(), "AGENTS.md"), "utf8")).toBe(mine)
+    // What setup did write whole still goes.
+    await expect(
+      readFile(join(codexHome(), "agents/holyagent-root.toml"), "utf8"),
+    ).rejects.toThrow()
+  })
+
   test("a dry run writes nothing", async () => {
     await codexProfile({ block: true })
     const names = [
@@ -657,9 +682,13 @@ describe("turning Pi off", () => {
       "npm:mine@1.0.0",
     )
   }
-  const removeThem = (shell: ReturnType<typeof fakeShell>, dryRun: boolean) =>
+  const removeThem = (
+    shell: ReturnType<typeof fakeShell>,
+    dryRun: boolean,
+    extra: Record<string, string> = {},
+  ) =>
     Effect.runPromise(
-      removePiPackages(env(), { scope: "user", cwd: project, dryRun }).pipe(
+      removePiPackages(env(extra), { scope: "user", cwd: project, dryRun }).pipe(
         Effect.provide(shell.layer),
       ),
     )
@@ -739,6 +768,38 @@ describe("turning Pi off", () => {
     expect(report.lines.join("\n")).toContain("ctx7: left installed")
   })
 
+  test("keys setup recorded in the project's own .pi settings stay, with a ~ line naming the command that takes them back", async () => {
+    const file = join(project, ".pi", "settings.json")
+    await put(file, { quietStartup: true })
+    await Effect.runPromise(addRecorded(env(), file, [{ path: ["quietStartup"], value: true }]))
+    const shell = fakeShell({ commands: ["pi"] })
+    const report = await Effect.runPromise(
+      turnOffIntegration(env(), "pi", { dryRun: false, cwd: project }).pipe(
+        Effect.provide(shell.layer),
+      ),
+    )
+    expect(report.lines.join("\n")).toContain(
+      `~ Pi project settings: ${file} holds keys setup recorded and stays`,
+    )
+    expect(report.lines.join("\n")).toContain("`holyagent setup pi --undo --scope project`")
+    expect(await readJson(file)).toEqual({ quietStartup: true })
+    // The command it names takes them back.
+    const undone = await cli(["setup", "pi", "--undo", "--scope", "project", "--non-interactive"])
+    expect(undone.code, undone.output + undone.stderr).toBe(0)
+    expect(await readJson(file)).toEqual({})
+  })
+
+  test("a project with no recorded Pi keys gets no such line", async () => {
+    await put(join(project, ".pi", "settings.json"), { quietStartup: true })
+    const shell = fakeShell({ commands: ["pi"] })
+    const report = await Effect.runPromise(
+      turnOffIntegration(env(), "pi", { dryRun: false, cwd: project }).pipe(
+        Effect.provide(shell.layer),
+      ),
+    )
+    expect(report.lines.join("\n")).not.toContain("Pi project settings")
+  })
+
   test("runs the launcher setup verified, probed once for the run, never a bare pi from PATH", async () => {
     await seed()
     const other = join(project, ".pi", "settings.json")
@@ -765,6 +826,56 @@ describe("turning Pi off", () => {
     expect(removals(shell)).toEqual([])
     expect(lines.some((line) => line.startsWith("! pi packages: Pi was not verified"))).toBe(true)
     expect(await recordedPackages()).toContain("npm:pkg-a@^1.2.3")
+  })
+
+  describe("T3 Code's own Pi binary", () => {
+    // An empty Binary path is invalid: wherever T3's settings are read, no launcher is accepted.
+    const brokenT3 = () =>
+      put(join(home, "t3", "userdata", "settings.json"), {
+        providerInstances: { pi: { driver: "pi", enabled: true, config: { binaryPath: "" } } },
+      })
+
+    test("a broken T3 setting does not block the removal for the CLI", async () => {
+      await seed()
+      await brokenT3()
+      const shell = fakeShell({ commands: ["pi"] })
+      const lines = await removeThem(shell, false)
+      expect(removed(shell)).toEqual(["/fake/bin/pi remove npm:pkg-a"])
+      expect(lines.join("\n")).not.toContain("T3 Pi Binary path")
+    })
+
+    test("on the T3 surface the T3 setting still decides which Pi runs", async () => {
+      await seed()
+      await brokenT3()
+      const shell = fakeShell({ commands: ["pi"] })
+      const lines = await removeThem(shell, false, { HOLYAGENT_T3_HOSTED: "1" })
+      expect(removals(shell)).toEqual([])
+      expect(lines.join("\n")).toContain("the configured T3 Pi Binary path is invalid")
+    })
+  })
+
+  test("a package setup recorded by its absolute path is matched to the relative path Pi wrote, and removed by that path", async () => {
+    const source = join(home, "pkg", "holyagent")
+    await Effect.runPromise(addRecordedPackage(env(), piSettings(), source))
+    // Pi stores a local source relative to the settings folder (`pi install <abs>` writes this).
+    await listPackages("../pkg/holyagent")
+    const shell = fakeShell({ commands: ["pi"] })
+    const lines = await removeThem(shell, false)
+    expect(removed(shell)).toEqual([`/fake/bin/pi remove ${source}`])
+    expect(lines.join("\n")).toContain(`pi ${source}: removed with pi remove ${source}`)
+    // The entry that was just taken is not also reported as one setup never recorded.
+    expect(lines.join("\n")).not.toMatch(/did not record|nothing to remove/)
+    expect(await recordedPackages()).toEqual([])
+  })
+
+  test("a relative entry that is another folder than the recorded one stays", async () => {
+    const source = join(home, "pkg", "holyagent")
+    await Effect.runPromise(addRecordedPackage(env(), piSettings(), source))
+    await listPackages("../elsewhere/holyagent")
+    const shell = fakeShell({ commands: ["pi"] })
+    const lines = await removeThem(shell, false)
+    expect(removals(shell)).toEqual([])
+    expect(lines.join("\n")).toContain(`pi ${source}: no longer listed`)
   })
 
   test("a dry run does not probe the launcher either", async () => {
@@ -1150,8 +1261,10 @@ describe("the chooser's switches", () => {
   const chooser = (
     switches: Partial<Record<Integration, boolean>>,
     extra: ReadonlyArray<string> = [],
+    host: Partial<Parameters<typeof run>[1]> = {},
   ) =>
     cli(["setup", "--skip-ctx7", ...extra], {
+      ...host,
       terminal: { stdin: true, stdout: true },
       setupTui: () =>
         Effect.succeed({
@@ -1196,6 +1309,28 @@ describe("the chooser's switches", () => {
     expect(await exists(join(codexHome(), "AGENTS.md"))).toBe(false)
     expect(await readJson(userConfig())).toEqual({ codex: { enable: false } })
     expect(await enabled("codex")).toBe(false)
+  })
+
+  test("when the undo fails partway there, the report says the switch is already off and names the command that tries again", async () => {
+    // A launcher that cannot be found fails only the real run: the review never probes it.
+    await Effect.runPromise(addRecordedPackage(env(), piSettings(), "npm:pkg-a@^1.2.3"))
+    await listPackages("npm:pkg-a@^1.2.3")
+    const nowhere = join(base, "no-bin")
+    await mkdir(nowhere)
+    const result = await chooser({ pi: false }, [], { env: env({ PATH: nowhere }) })
+    // The summary names the failure and points at the full report.
+    const file = /Full report: (.+)$/m.exec(result.output)?.[1]
+    expect(file, result.output).toBeDefined()
+    const output = await readFile(file ?? "", "utf8")
+    expect(output).toContain("Pi was not verified")
+    expect(output).toMatch(
+      /~ Pi: pi\.enable is already off, .*run `holyagent settings set pi\.enable off` to try again/,
+    )
+    // The switch is written and the package stays recorded, so the command it names finishes the job.
+    expect(await enabled("pi")).toBe(false)
+    expect(
+      (await Effect.runPromise(listRecordedPackages(env()))).flatMap(({ packages }) => packages),
+    ).toEqual(["npm:pkg-a@^1.2.3"])
   })
 
   test("a dry run there says what it would take back and writes no switch and no file", async () => {

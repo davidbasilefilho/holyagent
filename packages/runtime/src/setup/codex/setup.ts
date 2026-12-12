@@ -1889,10 +1889,12 @@ const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
  * job. `config.toml` is never recorded (the Codex CLI and setup's host announcement write it), so
  * the `HOLYAGENT_HOST` entry, the marketplace and plugin registrations and Codex's plugin cache
  * stay, named in a `~` line for the user to remove. An `AGENTS.md` that setup kept as the user
- * wrote it is not in the receipt, so it stays whole. The folders it empties are taken only inside
- * `holyagent/`: `agents/` is Codex's, so it stays. Honors `dryRun` by writing nothing. Fails with
- * StartupStageError when the profile or the receipt cannot be read, when the receipt names an
- * unsafe path (checked before anything is removed), or when a file changes while it runs.
+ * wrote it is not in the receipt, so it stays whole; so does one that an older build's receipt
+ * claims while it holds the managed markers and the receipt has no block key. The folders it
+ * empties are taken only inside `holyagent/`: `agents/` is Codex's, so it stays. Honors `dryRun` by
+ * writing nothing. Fails with StartupStageError when the profile or the receipt cannot be read,
+ * when the receipt names an unsafe path (checked before anything is removed), or when a file
+ * changes while it runs.
  */
 export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOptions) {
   if (!isAbsolute(options.home)) return yield* fail("--codex-home must be an absolute path")
@@ -1967,6 +1969,18 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
       }
       lines.push(
         `- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`,
+      )
+      continue
+    }
+    if (
+      path === "AGENTS.md" &&
+      (current.includes(rootBlockStart) || current.includes(rootBlockEnd))
+    ) {
+      // Setup writes the file whole only without the markers. A receipt that claims a file holding
+      // them and has no block key is an older build's "left as the user wrote it" case, so the
+      // file is the user's.
+      lines.push(
+        `~ ${label(path)}: kept (it holds a managed block that setup has no record of writing, so it is your own file; remove the block by hand)`,
       )
       continue
     }
