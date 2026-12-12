@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0mxkrk8a4-ps71",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "slug": "identify-the-jdx-tool-the-maintainer",
+  "objective": "Identify the jdx tool the maintainer calls 'mr boxington' and find which tools are worth using to speed up a Bun/npm monorepo's GitHub Actions CI, from authoritative sources",
+  "state": "Ready",
+  "scope": [
+    "The maintainer asked (Portuguese, translated): 'is caching in CI optimized? is there a library worth using to improve CI performance, something like jdx's mr boxington but for npm?'. First identify what 'mr boxington' is: search jdx's GitHub (github.com/jdx), mise.jdx.dev, jdx.dev and related posts; it may be a nickname, a misremembered name or a product name; report the candidates with evidence and say if nothing matches. Then survey CI speed-ups that apply to HolyAgent: a Bun monorepo (bun install --frozen-lockfile, bun.lock, bun test --parallel), mise (jdx/mise-action) and hk, oxlint/oxfmt/tsrs, GitHub Actions jobs on ubuntu, windows and macos, with the full suite on Linux and OS-sensitive tests on Windows and macOS. Cover: Bun install cache (~/.bun/install/cache) and node_modules caching, mise-action's own cache, actions/cache patterns, task-result caching (Turborepo, Nx, moon, Wireit or similar, and whether any work with bun test), faster or cached runners (Blacksmith, Depot, Namespace, BuildJet, GitHub larger runners), and test sharding. Write the report to the reply only (no file)."
+  ],
+  "constraints": [
+    "Read-only research; cite a URL for every fact and label inference"
+  ],
+  "criteria": [
+    {
+      "text": "Identifies what 'mr boxington' most likely refers to, with evidence, or states that no source matches and lists the closest candidates",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Lists the CI speed-up options that fit a Bun and mise monorepo on GitHub Actions, each with what it caches or speeds up, setup cost, pricing, supply-chain or permission concerns and fit with Bun, cited",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Recommends at most three options ranked by expected gain for HolyAgent, separating sourced facts from inference",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T18:44:04.204Z"
+}
