@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxkwrney-h7hv",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-round-2-of-the-state-mode-change",
+  "objective": "Repair round 2 of the state-mode change: make the home-directory rewrite keep acceptance working, make the Kimi session-context test independent of the checkout path, and apply the optional wording fixes the round-2 review found.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-state-trigger, branch fix/state-mode-trigger at 2eafe10d (it now includes dev; committed; edit on top, no VCS writes). Round-2 review with file, line and fix for each finding: /home/user/holyagent-work/reports2/ug4i.md. Your previous report: /home/user/holyagent-work/reports2/mmyl.md.",
+    "Root decisions. R2-1: move the rewrite so acceptance matching sees the text as written: apply the home-to-~ swap after the criterion and evidence-label matching, to the stored result text and support strings only, never to the evidence keys (the review's option a, in core close and accept, or an equivalent that keeps keys and declared criterion text matching); keep the CLI and native tools behaving the same; add a regression test where a criterion and an evidence label name the home directory, in prose and JSON reports, on close and accept, that fails on 2eafe10d. R2-2: make the Pi extension test 'a session role gets the core and the status' independent of the checkout path (a fixed install root for its fixture), so it passes in a checkout path longer than 44 characters; change no budget or limit. R2-4: drop the sentence about the CLI writing the home directory as ~ from all six shared/records.md files and the requirement, since the code enforces it. R2-3: reword docs/hooks.md so Pi is described as a host whose session start does not carry the line. Nits: fold the state-mode skill's one-sentence 'records' stub into the previous section; attach 'generically (the capability, not the machine)' only to hardware, installed software and personal details."
+  ],
+  "constraints": [
+    "packages/runtime/tests is owned by another running writer; put new tests in packages/core/tests or packages/integrations/pi/tests. If an existing file under packages/runtime/tests must change, stop and report which file and why instead of editing it.",
+    "The Claude core is at 8,400 of 8,400: any core growth needs an offsetting cut of owned text, never a limit or headroom change."
+  ],
+  "criteria": [
+    {
+      "text": "A criterion or evidence label that names the home directory is accepted on close and accept, in prose and JSON reports, while stored result and support text still write the home directory as ~, with a regression test that fails on 2eafe10d",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Pi extension test of the Kimi session role passes in a checkout path longer than 44 characters, with no budget or limit changed",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "R2-3, R2-4 and the two wording nits are applied as the root decided",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify pass and the requirement coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/core/src",
+    "packages/core/tests",
+    "packages/runtime/src/hooks",
+    "packages/runtime/src/cli/core.ts",
+    "packages/runtime/src/native",
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/setup/codex",
+    "packages/integrations",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-state-trigger"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxkucits-mmyl",
+  "createdAt": "2026-12-12T21:09:48.490Z"
+}
