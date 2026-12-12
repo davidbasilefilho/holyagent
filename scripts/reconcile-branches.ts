@@ -18,14 +18,7 @@ import {
   resolve,
   treeOf,
 } from "./reconcile-git.ts"
-import {
-  type ApiError,
-  type CheckRun,
-  type GitHubApi,
-  makeGitHub,
-  type Pull,
-  type RequiredCheck,
-} from "./reconcile-github.ts"
+import { type ApiError, type GitHubApi, makeGitHub, type Pull } from "./reconcile-github.ts"
 
 /** A reconciliation cannot proceed safely; the run fails so a person looks at it. */
 export class ReconcileError extends Data.TaggedError("ReconcileError")<{
@@ -50,24 +43,21 @@ export type Failure = ReconcileError | GitError | ApiError
 
 const fail = (detail: string) => Effect.fail(new ReconcileError({ detail }))
 
-/** What a reconciliation needs: the clone, GitHub, and how long to wait for checks. */
+/** What a reconciliation needs: the clone, GitHub and the link back to the run. */
 export interface Context {
   readonly repository: string
   readonly repo: GitRepo
   readonly api: GitHubApi
-  readonly sleep: (milliseconds: number) => Effect.Effect<void>
-  readonly pollMs: number
-  readonly waitMs: number
   readonly runUrl?: string
+  /**
+   * Runs once per push attempt, after the reconcile commit exists and before the last look at `dev`
+   * and the push, which is where a real race with another push to `dev` lands. A run leaves it
+   * unset; tests use it to move `dev` at that moment.
+   */
+  readonly beforePush?: Effect.Effect<void>
 }
 
 const fullSha = /^[0-9a-f]{40}$/
-
-/** The check outcomes GitHub counts as passing for a required status check. */
-const passing = new Set(["success", "skipped", "neutral"])
-
-/** How many times the reconcile pull request is brought up to date and merged again. */
-const mergeRounds = 4
 
 const footer = (ctx: Context) =>
   ctx.runUrl === undefined
@@ -86,7 +76,10 @@ const needBranch = (ctx: Context, name: string) =>
 /** What `reconcileMainIntoDev` did. */
 export type MainOutcome =
   | { readonly _tag: "AlreadyReconciled" }
-  | { readonly _tag: "Reconciled"; readonly pull: number; readonly merge: string }
+  | { readonly _tag: "Reconciled"; readonly merge: string }
+
+/** How many times the merge is built again on a `dev` that moved before the push. */
+const pushAttempts = 3
 
 /** The one merged `dev` to `main` pull request whose result is the head of `main`. */
 const releasePull = (ctx: Context, main: string) =>
@@ -111,42 +104,9 @@ const releasePull = (ctx: Context, main: string) =>
   })
 
 /**
- * Walks the first-parent chain of the reconcile branch down to dev and refuses any commit that is
- * not a content-free merge: each must be a two-parent merge whose tree is one parent's tree and
- * whose second parent is `main` or a commit of dev. The branch then holds no content of its own.
- * Each step looks neutral next to one parent only, so this alone does not prove that merging the
- * branch leaves `dev` unchanged; `requireNeutral` does.
- */
-const verifyHistory = (ctx: Context, head: string, main: string, dev: string) =>
-  Effect.gen(function* () {
-    if (!(yield* isAncestor(ctx.repo, main, head)))
-      return yield* fail(`The reconcile branch ${head} does not contain main ${main}`)
-    let commit = head
-    for (let depth = 0; depth < 50; depth++) {
-      if (yield* isAncestor(ctx.repo, commit, dev)) return
-      const parents = yield* parentsOf(ctx.repo, commit)
-      const [first, second] = parents
-      if (parents.length !== 2 || first === undefined || second === undefined)
-        return yield* fail(`The reconcile branch holds ${commit}, which is not a merge commit`)
-      const [tree, firstTree, secondTree] = yield* Effect.all([
-        treeOf(ctx.repo, commit),
-        treeOf(ctx.repo, first),
-        treeOf(ctx.repo, second),
-      ])
-      if (tree !== firstTree && tree !== secondTree)
-        return yield* fail(`The reconcile branch holds ${commit}, which changes content`)
-      if (second !== main && !(yield* isAncestor(ctx.repo, second, dev)))
-        return yield* fail(`The reconcile branch holds ${commit}, which merges unknown history`)
-      commit = first
-    }
-    return yield* fail("The reconcile branch is longer than a reconcile branch can be")
-  })
-
-/**
  * Fails unless merging `head` into `dev` is a no-op: Git's own merge of the two must be clean and
- * have exactly `dev`'s tree. This is the invariant the reconcile pull request exists to keep, and
- * it holds for any history, so a branch someone else pushed under the reconcile name cannot revert
- * or add content however its commits are arranged.
+ * have exactly `dev`'s tree. This is the invariant the reconcile exists to keep, and it holds for
+ * any history, so the commit pushed to `dev` cannot revert or add content however it was made.
  */
 const requireNeutral = (ctx: Context, head: string, dev: string) =>
   Effect.gen(function* () {
@@ -154,94 +114,18 @@ const requireNeutral = (ctx: Context, head: string, dev: string) =>
     const merged = yield* git(ctx.repo, ["merge-tree", "--write-tree", dev, head])
     if (merged.code !== 0 || merged.stdout.split("\n")[0] !== tree)
       return yield* fail(
-        `Merging the reconcile branch ${head} into dev ${dev} would change dev's content; not merging it`,
+        `Merging the reconcile commit ${head} into dev ${dev} would change dev's content; not pushing it`,
       )
   })
 
 /**
- * Accepts a reconcile branch only when it is content-free merges and merging it leaves `dev` as it
- * is.
- */
-const verifyOwnBranch = (ctx: Context, head: string, main: string, dev: string) =>
-  verifyHistory(ctx, head, main, dev).pipe(Effect.andThen(requireNeutral(ctx, head, dev)))
-
-/** Merges the current dev into the reconcile branch, which must be clean and content-neutral. */
-const updateOwnBranch = (ctx: Context, head: string, branch: string, dev: string) =>
-  Effect.gen(function* () {
-    yield* checkout(ctx.repo, head)
-    const merged = yield* merge(ctx.repo, dev, `Merge branch 'dev' into ${branch}`)
-    if (merged._tag === "Conflict")
-      return yield* fail(`dev no longer merges cleanly into ${branch}: ${merged.files.join(", ")}`)
-    if ((yield* treeOf(ctx.repo, merged.commit)) !== (yield* treeOf(ctx.repo, dev)))
-      return yield* fail(`Merging dev into ${branch} changed content`)
-    const pushed = yield* push(ctx.repo, merged.commit, branch)
-    if (pushed._tag !== "Pushed")
-      return yield* fail(`Could not update ${branch}: ${pushed._tag} ${pushed.detail}`)
-    return merged.commit
-  })
-
-const requiredVerdict = (runs: ReadonlyArray<CheckRun>, required: RequiredCheck) => {
-  const matching = runs
-    .filter(
-      (run) =>
-        run.name === required.context &&
-        (required.integrationId === undefined || run.app?.id === required.integrationId),
-    )
-    .sort((a, b) => b.id - a.id)
-  const latest = matching[0]
-  if (latest === undefined || latest.status !== "completed")
-    return { _tag: "Pending", context: required.context } as const
-  if (latest.conclusion !== null && passing.has(latest.conclusion))
-    return { _tag: "Passed", context: required.context } as const
-  return {
-    _tag: "Failed",
-    context: required.context,
-    conclusion: latest.conclusion ?? "unknown",
-  } as const
-}
-
-/**
- * Polls the check runs of a commit until every required check passed. A check that concluded badly,
- * or that is still missing when the budget ends, fails; the pull request is left open.
- */
-export const awaitChecks = (ctx: Context, sha: string, required: ReadonlyArray<RequiredCheck>) =>
-  Effect.gen(function* () {
-    const attempts = Math.max(1, Math.ceil(ctx.waitMs / ctx.pollMs))
-    for (let attempt = 1; ; attempt++) {
-      const runs = yield* ctx.api.checkRuns(sha)
-      const verdicts = required.map((check) => requiredVerdict(runs, check))
-      const failed = verdicts.find((verdict) => verdict._tag === "Failed")
-      if (failed !== undefined)
-        return yield* fail(
-          `The required check ${failed.context} concluded ${failed.conclusion} on ${sha}; the reconcile pull request stays open`,
-        )
-      const pending = verdicts.filter((verdict) => verdict._tag === "Pending")
-      if (pending.length === 0) return
-      if (attempt >= attempts)
-        return yield* fail(
-          `Timed out waiting for ${pending.map((verdict) => verdict.context).join(", ")} on ${sha}; the reconcile pull request stays open`,
-        )
-      yield* ctx.sleep(ctx.pollMs)
-    }
-  })
-
-const reconcileBody = (ctx: Context, release: Pull, main: string, tree: string) =>
-  [
-    `Makes \`main\` an ancestor of \`dev\` again after the squash merge of #${release.number} (\`${main.slice(0, 12)}\`), without changing \`dev\`'s tree.`,
-    "",
-    `\`main\`'s tree (\`${tree.slice(0, 12)}\`) equals the tree of the released \`dev\` head \`${release.head.sha.slice(0, 12)}\`, so the merge uses \`-s ours\`. Checked: \`git diff\` between \`dev\` and this branch is empty, and \`main\` and the released head are both ancestors of the result.`,
-    "",
-    "Merges with a merge commit once the required checks pass, pinned to the head checked here.",
-    "",
-    footer(ctx),
-  ].join("\n")
-
-/**
- * After a squash into `main`, makes `main` an ancestor of `dev` without changing `dev`: verifies
- * that `main`'s tree is the tree of the released `dev` head, merges `main` into `dev` with `-s
- * ours` on a reconcile branch, opens the pull request, waits for the required checks and merges it
- * with a merge commit pinned to the checked head. It is idempotent and driven by the current heads,
- * not by the event: a rerun reuses the branch and pull request it finds.
+ * After a squash into `main`, makes `main` an ancestor of `dev` without changing `dev`, and opens
+ * no pull request. It verifies that `main`'s tree is the tree of the released `dev` head, merges
+ * `main` into the current `dev` with `-s ours`, checks that Git's merge of that commit and the
+ * latest `dev` has exactly `dev`'s tree, and pushes it to `dev` as a plain fast-forward, never
+ * forced. If `dev` moved first, the push is refused and the merge is built again on the new `dev`.
+ * It is idempotent and driven by the current heads, not by the event: a run that finds `main`
+ * already in `dev` does nothing.
  */
 export const reconcileMainIntoDev = (ctx: Context) =>
   Effect.gen(function* () {
@@ -268,106 +152,47 @@ export const reconcileMainIntoDev = (ctx: Context) =>
       return yield* fail(
         `main's tree ${mainTree} differs from the tree ${releasedTree} of the released dev head ${released}; main holds content dev never had, so an ours merge would drop it. A person must reconcile`,
       )
-    if (!(yield* isAncestor(repo, released, dev)))
-      return yield* fail(`The released dev head ${released} is not part of dev's history`)
 
-    const rules = yield* ctx.api.rules("dev")
-    if (rules.mergeMethods !== undefined && !rules.mergeMethods.includes("merge"))
-      return yield* fail(
-        "The rules for dev do not allow merge commits; enable the merge method in the dev ruleset (and merge commits on the repository)",
-      )
-    if (rules.checks.length === 0)
-      return yield* fail(
-        "The rules for dev require no status checks; refusing to merge unvalidated",
-      )
+    for (let attempt = 1; attempt <= pushAttempts; attempt++) {
+      if (!(yield* isAncestor(repo, released, dev)))
+        return yield* fail(`The released dev head ${released} is not part of dev's history`)
 
-    const branch = `reconcile/main-${main.slice(0, 12)}`
-    let head = yield* fetchBranch(repo, branch)
-    if (head === undefined) {
       yield* checkout(repo, dev)
       const created = yield* mergeOurs(
         repo,
         main,
         `chore: reconcile main into dev after the release squash (#${release.number})`,
       )
-      const unchanged = yield* git(repo, ["diff", "--quiet", dev, created])
-      if (unchanged.code !== 0)
+      if ((yield* treeOf(repo, created)) !== (yield* treeOf(repo, dev)))
         return yield* fail("The -s ours merge changed dev's content; not pushing it")
-      const pushed = yield* push(repo, created, branch)
-      if (pushed._tag === "Pushed") head = created
-      else if (pushed._tag === "Raced") head = yield* needBranch(ctx, branch)
-      else return yield* fail(`Could not push ${branch}: ${pushed._tag} ${pushed.detail}`)
-    }
-    yield* verifyOwnBranch(ctx, head, main, dev)
+      if (ctx.beforePush !== undefined) yield* ctx.beforePush
 
-    const known = yield* ctx.api.pullsFromBranch(branch, "dev")
-    const mine = known.filter(
-      (pull) => pull.head.ref === branch && pull.head.repo?.id === pull.base.repo?.id,
-    )
-    if (mine.some((pull) => pull.merged_at !== null))
-      return yield* fail(`A pull request from ${branch} was merged but main is not in dev`)
-    let pull = mine.find((candidate) => candidate.state === "open")
-    if (pull === undefined) {
-      if (mine.length > 0)
-        return yield* fail(
-          `The pull request from ${branch} was closed without merging; reopen it or delete the branch to try again`,
-        )
-      pull = yield* ctx.api.createPull({
-        head: branch,
-        base: "dev",
-        title: "chore: reconcile main into dev after the release squash",
-        body: reconcileBody(ctx, release, main, mainTree),
-      })
-    }
-    const number = pull.number
-
-    for (let round = 1; round <= mergeRounds; round++) {
-      head = yield* needBranch(ctx, branch)
-      dev = yield* needBranch(ctx, "dev")
-      yield* verifyOwnBranch(ctx, head, main, dev)
-      const current = yield* ctx.api.pull(number)
-      if (current.state !== "open" || current.base.ref !== "dev")
-        return yield* fail(`Pull request #${number} is no longer an open pull request into dev`)
-      if (current.head.sha !== head) {
-        // GitHub has not caught up with a push, or the branch moved: look again.
-        yield* ctx.sleep(ctx.pollMs)
-        continue
-      }
-      yield* awaitChecks(ctx, head, rules.checks)
-      if ((yield* needBranch(ctx, branch)) !== head) continue
-
-      // The checks can take an hour, in which dev may have moved. GitHub merges into the dev of that
-      // instant, so the content check is made again against the latest dev, right before the merge.
-      dev = yield* needBranch(ctx, "dev")
-      yield* requireNeutral(ctx, head, dev)
-      const outcome = yield* ctx.api.merge(number, {
-        sha: head,
-        method: "merge",
-        title: `chore: reconcile main into dev after the release squash (#${release.number})`,
-      })
-      if (outcome.merged) {
+      // The check that matters is against the dev of this instant, not the one the commit was made
+      // from; the push below is refused if dev moved after it.
+      const latest = yield* needBranch(ctx, "dev")
+      yield* requireNeutral(ctx, created, latest)
+      const pushed = yield* push(repo, created, "dev")
+      if (pushed._tag === "Pushed") {
         const after = yield* needBranch(ctx, "dev")
         if (!(yield* isAncestor(repo, main, after)))
-          return yield* fail(`Merged #${number} but main is still not an ancestor of dev`)
-        yield* Console.log(`Merged #${number}: main is now an ancestor of dev ${after}`)
-        return {
-          _tag: "Reconciled",
-          pull: number,
-          merge: outcome.sha,
-        } as const satisfies MainOutcome
+          return yield* fail(`Pushed ${created} but main is still not an ancestor of dev`)
+        yield* Console.log(`Pushed ${created}: main is now an ancestor of dev ${after}`)
+        return { _tag: "Reconciled", merge: created } as const satisfies MainOutcome
       }
-      if (/not allowed|merge commits are not/i.test(outcome.message))
+      if (pushed._tag === "Protected")
         return yield* fail(
-          `GitHub refuses merge commits: ${outcome.message}. Enable merge commits on the repository`,
+          `GitHub refused the push to dev: ${pushed.detail}. The GitHub App must be an always bypass actor on the dev ruleset (docs/development.md, Reconciling after a squash)`,
         )
-      yield* Console.log(
-        `Round ${round}: GitHub did not merge #${number} (${outcome.status}): ${outcome.message}`,
-      )
+      if (pushed._tag === "Refused") return yield* fail(`Could not push to dev: ${pushed.detail}`)
+
+      yield* Console.log(`Attempt ${attempt}: dev moved before the push; deciding again`)
       dev = yield* needBranch(ctx, "dev")
-      if (!(yield* isAncestor(repo, dev, head))) yield* updateOwnBranch(ctx, head, branch, dev)
-      else yield* ctx.sleep(ctx.pollMs)
+      if (yield* isAncestor(repo, main, dev)) {
+        yield* Console.log(`main ${main} is now an ancestor of dev ${dev}`)
+        return { _tag: "AlreadyReconciled" } as const satisfies MainOutcome
+      }
     }
-    return yield* fail(`Could not merge #${number} after ${mergeRounds} rounds`)
+    return yield* fail(`dev kept moving; main is not in dev after ${pushAttempts} attempts`)
   })
 
 // --- dev into open pull requests ------------------------------------------------------------
@@ -411,7 +236,6 @@ const ineligible = (pull: Pull): string | undefined => {
   if (branch === "main" || branch === "dev" || branch === "HEAD")
     return "its branch is a protected release branch"
   if (branch === stateBranch) return "its branch is the HolyAgent state branch"
-  if (branch.startsWith("reconcile/")) return "it is a reconcile branch"
   if (/^release\/[^/]+\/integration$/.test(branch)) return "its branch is protected"
   return undefined
 }
@@ -614,9 +438,10 @@ const tokenShape = /^[\x21-\x7e]{20,255}$/
 
 /**
  * Runs the reconciliation for a push to `main` or `dev`. The environment is read and checked first:
- * `RECONCILE_TOKEN` (a token that is not the workflow token, because pushes and pull requests made
- * with that one start no workflows, so the required checks would never run), `GITHUB_REPOSITORY`,
- * and optionally `GITHUB_SERVER_URL` and `GITHUB_RUN_ID` for the link in comments.
+ * `RECONCILE_TOKEN` (the GitHub App installation token the workflow mints; the workflow token would
+ * not do, because a push made with it starts no workflows and cannot bypass the `dev` ruleset),
+ * `GITHUB_REPOSITORY`, and optionally `GITHUB_SERVER_URL` and `GITHUB_RUN_ID` for the link in
+ * comments.
  */
 export const main = (
   args: ReadonlyArray<string>,
@@ -631,7 +456,7 @@ export const main = (
     const token = env["RECONCILE_TOKEN"] ?? ""
     if (!tokenShape.test(token))
       return yield* fail(
-        "RECONCILE_TOKEN is not set. Pushes and pull requests made with the workflow token start no workflows, so the required checks would never run; add a token that is not GITHUB_TOKEN (see docs/development.md, Reconciling after a squash)",
+        "RECONCILE_TOKEN is not set. It is the GitHub App installation token the workflow mints; the workflow token cannot push to dev or start the required checks (see docs/development.md, Reconciling after a squash)",
       )
     const repository = env["GITHUB_REPOSITORY"] ?? ""
     if (
@@ -665,9 +490,6 @@ export const main = (
       repository,
       repo,
       api: makeGitHub({ repository, token }),
-      sleep: (milliseconds) => Effect.sleep(milliseconds),
-      pollMs: 30_000,
-      waitMs: 75 * 60_000,
       ...(runUrl === undefined ? {} : { runUrl }),
     }
     if (branch === "main") yield* reconcileMainIntoDev(ctx)

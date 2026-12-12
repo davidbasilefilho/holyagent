@@ -7,7 +7,6 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import {
-  awaitChecks,
   conflictComment,
   type Context,
   main,
@@ -15,15 +14,7 @@ import {
   reconcileMainIntoDev,
 } from "./reconcile-branches.ts"
 import { authHeaderSecret, fetchBranch, git, gitEnv } from "./reconcile-git.ts"
-import {
-  type CheckRun,
-  type GitHubApi,
-  type MergeOutcome,
-  type MergeRequest,
-  type NewPull,
-  type Pull,
-  type RequiredCheck,
-} from "./reconcile-github.ts"
+import { type GitHubApi, type Pull } from "./reconcile-github.ts"
 
 const identity = { name: "Fixture", email: "fixture@example.com" }
 const env = gitEnv(identity)
@@ -47,18 +38,6 @@ const commit = async (dir: string, files: Record<string, string>, message: strin
   await g(dir, "commit", "-q", "-m", message)
   return g(dir, "rev-parse", "HEAD")
 }
-
-const requiredChecks: RequiredCheck[] = ["check", "windows", "installers", "branch-model"].map(
-  (context) => ({ context, integrationId: 15368 }),
-)
-
-const run = (id: number, name: string, conclusion: string | null): CheckRun => ({
-  id,
-  name,
-  status: conclusion === null ? "in_progress" : "completed",
-  conclusion,
-  app: { id: 15368 },
-})
 
 const pullOf = (input: {
   number: number
@@ -87,12 +66,11 @@ interface Sandbox {
   readonly remote: string
   readonly seed: string
   readonly runner: string
-  readonly github: string
 }
 
 /**
- * A bare remote, the maintainer's clone (`seed`, which builds the history), a clone standing for
- * GitHub's own merges and the runner's clone, made last so it sees the whole history.
+ * A bare remote, the maintainer's clone (`seed`, which builds the history) and the runner's clone,
+ * made last so it sees the whole history.
  */
 const sandbox = async (): Promise<Sandbox> => {
   const root = await mkdtemp(join(tmpdir(), "reconcile-"))
@@ -102,13 +80,12 @@ const sandbox = async (): Promise<Sandbox> => {
   await g(root, "init", "-q", "--bare", "-b", "main", remote)
   await g(root, "init", "-q", "-b", "main", seed)
   await g(seed, "remote", "add", "origin", remote)
-  return { root, remote, seed, runner: join(root, "runner"), github: join(root, "github") }
+  return { root, remote, seed, runner: join(root, "runner") }
 }
 
 const publish = async (box: Sandbox) => {
   await g(box.seed, "push", "-q", "--all", "origin")
   await g(box.root, "clone", "-q", box.remote, box.runner)
-  await g(box.root, "clone", "-q", box.remote, box.github)
 }
 
 const remoteSha = (box: Sandbox, branch: string) =>
@@ -138,33 +115,22 @@ interface FakeState {
   merged: Pull[]
   commitPulls: Map<string, Pull[]>
   comments: Map<number, string[]>
-  created: NewPull[]
-  merges: Array<{ number: number; request: MergeRequest }>
-  checked: string[]
-  rules: { checks: RequiredCheck[]; mergeMethods?: string[] }
-  runs: (sha: string) => CheckRun[]
-  /** Called before each merge; may change the world and return a refusal. */
-  beforeMerge?: (round: number) => Promise<MergeOutcome | undefined>
   /** Called each time a pull request is read; may change the world. */
   onPull?: (read: number, number: number) => Promise<Partial<Pull> | undefined>
 }
 
-/** An in-memory GitHub; its merge does what GitHub does to the bare remote. */
+/**
+ * An in-memory GitHub. It has no way to open or merge a pull request: the reconcile has no such
+ * operation to call.
+ */
 const fakeGitHub = (box: Sandbox) => {
   const state: FakeState = {
     pulls: [],
     merged: [],
     commitPulls: new Map(),
     comments: new Map(),
-    created: [],
-    merges: [],
-    checked: [],
-    rules: { checks: requiredChecks, mergeMethods: ["merge", "squash"] },
-    runs: () => requiredChecks.map((check, index) => run(index + 1, check.context, "success")),
   }
-  let nextNumber = 100
   let reads = 0
-  let mergeCalls = 0
   const fresh = async (pull: Pull): Promise<Pull> => {
     const head = (await remoteHas(box, pull.head.ref)) ? await remoteSha(box, pull.head.ref) : ""
     return { ...pull, head: { ...pull.head, sha: head } }
@@ -173,7 +139,6 @@ const fakeGitHub = (box: Sandbox) => {
     commitPulls: (sha) => Effect.succeed(state.commitPulls.get(sha) ?? []),
     openPulls: () => Effect.succeed(state.pulls.filter((pull) => pull.state === "open")),
     mergedPulls: () => Effect.succeed(state.merged),
-    pullsFromBranch: (head) => Effect.succeed(state.pulls.filter((pull) => pull.head.ref === head)),
     pull: (number) =>
       Effect.promise(async () => {
         const found = state.pulls.find((pull) => pull.number === number)
@@ -182,42 +147,11 @@ const fakeGitHub = (box: Sandbox) => {
         if (change !== undefined) Object.assign(found, change)
         return fresh(found)
       }),
-    createPull: (input) =>
-      Effect.promise(async () => {
-        state.created.push(input)
-        const created = await fresh(
-          pullOf({ number: nextNumber++, head: input.head, headSha: "", base: input.base }),
-        )
-        state.pulls.push(created)
-        return created
-      }),
     comments: (number) =>
       Effect.succeed((state.comments.get(number) ?? []).map((body, id) => ({ id, body }))),
     comment: (number, body) =>
       Effect.sync(() => {
         state.comments.set(number, [...(state.comments.get(number) ?? []), body])
-      }),
-    rules: () => Effect.succeed(state.rules),
-    checkRuns: (sha) =>
-      Effect.sync(() => {
-        state.checked.push(sha)
-        return state.runs(sha)
-      }),
-    merge: (number, request) =>
-      Effect.promise(async () => {
-        state.merges.push({ number, request })
-        const refusal = await state.beforeMerge?.(++mergeCalls)
-        if (refusal !== undefined) return refusal
-        const pull = state.pulls.find((candidate) => candidate.number === number)
-        if (pull === undefined) throw new Error(`no pull request ${number}`)
-        if ((await remoteSha(box, pull.head.ref)) !== request.sha)
-          return { merged: false, status: 409, message: "Head branch was modified" } as const
-        await g(box.github, "fetch", "-q", "origin")
-        await g(box.github, "checkout", "-q", "--detach", "origin/dev")
-        await g(box.github, "merge", "--no-ff", "-q", "-m", request.title, request.sha)
-        await g(box.github, "push", "-q", "origin", "HEAD:refs/heads/dev")
-        pull.state = "closed"
-        return { merged: true, sha: await g(box.github, "rev-parse", "HEAD") } as const
       }),
   }
   return { api, state }
@@ -227,9 +161,6 @@ const contextFor = (box: Sandbox, api: GitHubApi, overrides: Partial<Context> = 
   repository: "o/r",
   repo: { dir: box.runner, env },
   api,
-  sleep: () => Effect.void,
-  pollMs: 1,
-  waitMs: 5,
   runUrl: "https://github.com/o/r/actions/runs/1",
   ...overrides,
 })
@@ -264,8 +195,16 @@ const releasedHistory = async (box: Sandbox, mainExtra?: Record<string, string>)
 const releasePull = (squash: string, released: string) =>
   pullOf({ number: 10, head: "dev", headSha: released, base: "main", mergeSha: squash })
 
+/** The environment of a clone whose remote runs its own hooks: the fixture's turns hooks off. */
+const hooked = {
+  ...env,
+  GIT_CONFIG_COUNT: "1",
+  GIT_CONFIG_KEY_0: "commit.gpgsign",
+  GIT_CONFIG_VALUE_0: "false",
+}
+
 describe("main into dev", () => {
-  test("merges main into dev with -s ours through a reconcile pull request and leaves dev's tree alone", async () => {
+  test("pushes one content-free merge of main onto dev as a fast-forward, and opens no pull request", async () => {
     const box = await sandbox()
     const { squash, released, dev } = await releasedHistory(box)
     await publish(box)
@@ -274,24 +213,27 @@ describe("main into dev", () => {
 
     const outcome = await succeeds(reconcileMainIntoDev(contextFor(box, api)))
 
-    expect(outcome._tag).toBe("Reconciled")
-    const branch = `reconcile/main-${squash.slice(0, 12)}`
-    expect(state.created).toHaveLength(1)
-    expect(state.created[0]).toMatchObject({ head: branch, base: "dev" })
-    expect(branch).not.toMatch(/^release\/[^/]+\/integration$/)
-    expect(state.merges).toHaveLength(1)
-    expect(state.merges[0]?.request).toMatchObject({
-      method: "merge",
-      sha: await remoteSha(box, branch),
-    })
-    // Every required check was consulted on the exact head that was merged.
-    expect(state.checked).toContain(state.merges[0]?.request.sha ?? "")
+    const after = await remoteSha(box, "dev")
+    expect(outcome).toEqual({ _tag: "Reconciled", merge: after })
+    // One commit with exactly two parents: the dev it was made from, then main. Nothing was forced.
+    expect((await g(box.remote, "rev-list", "--parents", "-n", "1", after)).split(" ")).toEqual([
+      after,
+      dev,
+      squash,
+    ])
+    expect(await g(box.remote, "log", "-1", "--format=%s", after)).toBe(
+      "chore: reconcile main into dev after the release squash (#10)",
+    )
+    expect(await remoteIsAncestor(box, dev, "dev")).toBe(true)
     expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
     expect(await remoteIsAncestor(box, released, "dev")).toBe(true)
     // dev's content is exactly what it was before: no file changed by the reconcile.
     expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
-    // The branch itself changed nothing relative to the dev it was made from.
-    expect(await remoteTree(box, branch)).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
+    // No reconcile branch, so no pull request: only the two protected branches exist.
+    expect(await g(box.remote, "for-each-ref", "--format=%(refname)")).toBe(
+      "refs/heads/dev\nrefs/heads/main",
+    )
+    expect(await remoteSha(box, "main")).toBe(squash)
   })
 
   test("does nothing when main is already an ancestor of dev, and a rerun after success changes nothing", async () => {
@@ -306,41 +248,24 @@ describe("main into dev", () => {
     const again = await succeeds(reconcileMainIntoDev(contextFor(box, api)))
 
     expect(again._tag).toBe("AlreadyReconciled")
-    expect(state.created).toHaveLength(1)
-    expect(state.merges).toHaveLength(1)
     expect(await remoteSha(box, "dev")).toBe(before)
   })
 
-  test("a failed required check leaves the pull request open, and the rerun reuses it", async () => {
+  test("a run with main already in dev does not even look for the release pull request", async () => {
     const box = await sandbox()
-    const { squash, released } = await releasedHistory(box)
+    await commit(box.seed, { "a.txt": "1\n" }, "chore: base")
+    await g(box.seed, "branch", "dev")
     await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-    state.runs = () => [
-      run(1, "check", "success"),
-      run(2, "windows", "failure"),
-      run(3, "installers", "success"),
-      run(4, "branch-model", "success"),
-    ]
+    const { api } = fakeGitHub(box)
 
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(message).toContain("windows concluded failure")
-    expect(state.merges).toHaveLength(0)
-    expect(await remoteIsAncestor(box, squash, "dev")).toBe(false)
-
-    state.runs = () =>
-      requiredChecks.map((check, index) => run(index + 1, check.context, "success"))
     const outcome = await succeeds(reconcileMainIntoDev(contextFor(box, api)))
-    expect(outcome._tag).toBe("Reconciled")
-    expect(state.created).toHaveLength(1)
-    expect(state.merges).toHaveLength(1)
+
+    expect(outcome._tag).toBe("AlreadyReconciled")
   })
 
   test("refuses, before anything is pushed, when main's tree is not the released head's tree", async () => {
     const box = await sandbox()
-    const { squash, released } = await releasedHistory(box, { "extra.txt": "only on main\n" })
+    const { squash, released, dev } = await releasedHistory(box, { "extra.txt": "only on main\n" })
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.commitPulls.set(squash, [releasePull(squash, released)])
@@ -348,8 +273,8 @@ describe("main into dev", () => {
     const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
 
     expect(message).toContain("differs from the tree")
-    expect(state.created).toHaveLength(0)
-    expect(await remoteHas(box, `reconcile/main-${squash.slice(0, 12)}`)).toBe(false)
+    expect(await remoteSha(box, "dev")).toBe(dev)
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(false)
   })
 
   test.each([
@@ -375,7 +300,7 @@ describe("main into dev", () => {
     ],
   ])("refuses main's head when GitHub shows %s", async (_name, pulls) => {
     const box = await sandbox()
-    const { squash, released } = await releasedHistory(box)
+    const { squash, released, dev } = await releasedHistory(box)
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.commitPulls.set(squash, pulls(squash, released))
@@ -383,12 +308,12 @@ describe("main into dev", () => {
     const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
 
     expect(message).toContain("exactly one pull request from dev")
-    expect(state.created).toHaveLength(0)
+    expect(await remoteSha(box, "dev")).toBe(dev)
   })
 
   test("refuses a released head that is not part of dev, even when its tree matches", async () => {
     const box = await sandbox()
-    const { squash } = await releasedHistory(box)
+    const { squash, dev } = await releasedHistory(box)
     await publish(box)
     const { api, state } = fakeGitHub(box)
     // The squash commit itself has the tree of the release but was never on dev.
@@ -397,186 +322,101 @@ describe("main into dev", () => {
     const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
 
     expect(message).toContain("not part of dev's history")
-    expect(state.created).toHaveLength(0)
-  })
-
-  test("refuses before creating anything when the dev rules do not allow merge commits", async () => {
-    const box = await sandbox()
-    const { squash, released } = await releasedHistory(box)
-    await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-    state.rules = { checks: requiredChecks, mergeMethods: ["squash"] }
-
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(message).toContain("enable the merge method")
-    expect(await remoteHas(box, `reconcile/main-${squash.slice(0, 12)}`)).toBe(false)
-  })
-
-  test("brings the branch up to date and merges again when dev moves before the merge", async () => {
-    const box = await sandbox()
-    const { squash, released } = await releasedHistory(box)
-    await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-    state.beforeMerge = async (round) => {
-      if (round !== 1) return undefined
-      await g(box.seed, "checkout", "-q", "dev")
-      await commit(box.seed, { "d.txt": "d\n" }, "feat: four")
-      await g(box.seed, "push", "-q", "origin", "dev")
-      return {
-        merged: false,
-        status: 405,
-        message: "Base branch was modified. Review and try the merge again.",
-      }
-    }
-
-    const outcome = await succeeds(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(outcome._tag).toBe("Reconciled")
-    expect(state.merges).toHaveLength(2)
-    expect(state.merges[1]?.request.sha).not.toBe(state.merges[0]?.request.sha)
-    // The second head was checked again, and dev kept the commit that landed meanwhile.
-    expect(state.checked).toContain(state.merges[1]?.request.sha ?? "")
-    expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
-    expect(await g(box.remote, "show", "dev:d.txt")).toBe("d")
-  })
-
-  test("refuses a reconcile branch that holds content of its own", async () => {
-    const box = await sandbox()
-    const { squash, released } = await releasedHistory(box)
-    const branch = `reconcile/main-${squash.slice(0, 12)}`
-    await g(box.seed, "checkout", "-q", "-b", branch, "dev")
-    await g(box.seed, "merge", "-s", "ours", "--no-ff", "-q", "-m", "reconcile", squash)
-    await commit(box.seed, { "sneaky.txt": "not reviewed\n" }, "feat: sneak")
-    await g(box.seed, "checkout", "-q", "dev")
-    await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(message).toContain("not a merge commit")
-    expect(state.merges).toHaveLength(0)
-  })
-
-  test("refuses a reconcile branch made only of content-free merges that still reverts dev", async () => {
-    const box = await sandbox()
-    const { squash, released, dev } = await releasedHistory(box)
-    const ancient = await g(box.seed, "rev-parse", `${dev}~3`)
-    // M1 merges dev with an ancient dev commit but takes the ancient tree; M2 merges main and keeps
-    // M1's tree. Each commit looks content-free next to one parent, yet the result reverts dev.
-    const m1 = await g(
-      box.seed,
-      "commit-tree",
-      `${ancient}^{tree}`,
-      "-p",
-      dev,
-      "-p",
-      ancient,
-      "-m",
-      "Merge ancient",
-    )
-    const m2 = await g(
-      box.seed,
-      "commit-tree",
-      `${m1}^{tree}`,
-      "-p",
-      m1,
-      "-p",
-      squash,
-      "-m",
-      "Merge main",
-    )
-    await g(box.seed, "branch", `reconcile/main-${squash.slice(0, 12)}`, m2)
-    await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.commitPulls.set(squash, [releasePull(squash, released)])
-
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
-
-    expect(message).toContain("would change dev's content")
-    expect(state.created).toHaveLength(0)
-    expect(state.merges).toHaveLength(0)
     expect(await remoteSha(box, "dev")).toBe(dev)
   })
 
-  test("refuses to merge when dev changed under a verified branch while the checks ran", async () => {
+  test("refuses to push when Git's merge of the reconcile commit and dev would change dev's tree", async () => {
     const box = await sandbox()
     const { squash, released, dev } = await releasedHistory(box)
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.commitPulls.set(squash, [releasePull(squash, released)])
     let rewritten = ""
-    state.onPull = async (read) => {
-      if (read !== 1) return undefined
-      // dev is replaced by a history the verified branch does not hold: the branch passed every
-      // check against the old dev, but merging it now would mix both histories' content.
+    // dev is replaced by a history the commit does not hold, after the commit was made: it is
+    // content-free against the dev it was made from, but merging it into this dev would mix both
+    // histories' content.
+    const beforePush = Effect.promise(async () => {
       await g(box.seed, "checkout", "-q", "-B", "dev", `${dev}~3`)
       rewritten = await commit(box.seed, { "e.txt": "e\n" }, "feat: elsewhere")
       await g(box.seed, "push", "-q", "-f", "origin", "dev")
-      return undefined
-    }
+    })
 
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
+    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api, { beforePush })))
 
     expect(message).toContain("would change dev's content")
     expect(rewritten).not.toBe("")
-    expect(state.merges).toHaveLength(0)
     expect(await remoteSha(box, "dev")).toBe(rewritten)
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(false)
   })
 
-  test("a pull request closed without merging is not reopened", async () => {
+  test("builds the merge again on a dev that moved before the push, and keeps the commit that landed", async () => {
     const box = await sandbox()
     const { squash, released } = await releasedHistory(box)
     await publish(box)
     const { api, state } = fakeGitHub(box)
     state.commitPulls.set(squash, [releasePull(squash, released)])
-    state.runs = () => []
-    await failsWith(reconcileMainIntoDev(contextFor(box, api)))
-    for (const pull of state.pulls) pull.state = "closed"
+    let moved = ""
+    let calls = 0
+    const beforePush = Effect.promise(async () => {
+      if (++calls !== 1) return
+      await g(box.seed, "checkout", "-q", "dev")
+      moved = await commit(box.seed, { "d.txt": "d\n" }, "feat: four")
+      await g(box.seed, "push", "-q", "origin", "dev")
+    })
 
-    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api)))
+    const outcome = await succeeds(reconcileMainIntoDev(contextFor(box, api, { beforePush })))
 
-    expect(message).toContain("closed without merging")
-    expect(state.created).toHaveLength(1)
+    expect(outcome._tag).toBe("Reconciled")
+    expect(calls).toBe(2)
+    // The commit that landed meanwhile is in dev's history and its file is still there.
+    expect(await remoteIsAncestor(box, moved, "dev")).toBe(true)
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
+    expect(await g(box.remote, "show", "dev:d.txt")).toBe("d")
+    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${moved}^{tree}`))
   })
-})
 
-describe("waiting for the required checks", () => {
-  test("a missing check, or one pinned to another app, times out instead of passing", async () => {
+  test("gives up, without forcing anything, when dev keeps moving", async () => {
     const box = await sandbox()
-    await commit(box.seed, { "a.txt": "1\n" }, "chore: base")
+    const { squash, released } = await releasedHistory(box)
     await publish(box)
     const { api, state } = fakeGitHub(box)
-    state.runs = () => [
-      run(1, "check", "success"),
-      { ...run(2, "windows", "success"), app: { id: 1 } },
-      run(3, "installers", "success"),
-    ]
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+    let last = ""
+    let calls = 0
+    const beforePush = Effect.promise(async () => {
+      await g(box.seed, "checkout", "-q", "dev")
+      last = await commit(box.seed, { [`m${++calls}.txt`]: "m\n" }, `feat: moving ${calls}`)
+      await g(box.seed, "push", "-q", "origin", "dev")
+    })
+
+    const message = await failsWith(reconcileMainIntoDev(contextFor(box, api, { beforePush })))
+
+    expect(message).toContain("dev kept moving")
+    expect(calls).toBe(3)
+    expect(await remoteSha(box, "dev")).toBe(last)
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(false)
+  })
+
+  test("names the missing bypass when the dev ruleset refuses the push", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    await publish(box)
+    const hook = join(box.remote, "hooks", "pre-receive")
+    await writeFile(
+      hook,
+      "#!/bin/sh\necho 'remote: error: GH013: Repository rule violations found for refs/heads/dev.' >&2\nexit 1\n",
+    )
+    await chmod(hook, 0o755)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
 
     const message = await failsWith(
-      awaitChecks(contextFor(box, api), "a".repeat(40), requiredChecks),
+      reconcileMainIntoDev(contextFor(box, api, { repo: { dir: box.runner, env: hooked } })),
     )
 
-    expect(message).toContain("Timed out waiting for windows, branch-model")
-  })
-
-  test("takes the latest run of a name, and counts skipped as passing", async () => {
-    const box = await sandbox()
-    await commit(box.seed, { "a.txt": "1\n" }, "chore: base")
-    await publish(box)
-    const { api, state } = fakeGitHub(box)
-    state.runs = () => [
-      run(1, "check", "failure"),
-      run(5, "check", "success"),
-      run(2, "windows", "success"),
-      run(3, "installers", "success"),
-      run(4, "branch-model", "skipped"),
-    ]
-
-    await succeeds(awaitChecks(contextFor(box, api), "a".repeat(40), requiredChecks))
+    expect(message).toContain("always bypass actor")
+    expect(message).toContain("GH013")
+    expect(await remoteSha(box, "dev")).toBe(dev)
   })
 })
 
@@ -633,7 +473,7 @@ describe("dev into open pull requests", () => {
     expect(await remoteSha(box, "feature-b")).toBe(updated)
   })
 
-  test("leaves forks, other bases, reconcile branches and protected branches alone", async () => {
+  test("leaves forks, other bases and protected branches alone", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
     await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
@@ -642,7 +482,6 @@ describe("dev into open pull requests", () => {
     state.pulls = [
       pullOf({ number: 1, head: "fork-branch", headSha: base, repoId: 2 }),
       pullOf({ number: 2, head: "feature", headSha: base, base: "main" }),
-      pullOf({ number: 3, head: "reconcile/main-abc", headSha: base }),
       pullOf({ number: 4, head: "release/0.3.4/integration", headSha: base }),
       pullOf({ number: 5, head: "--upload-pack=x", headSha: base }),
       pullOf({ number: 6, head: "dev", headSha: base }),
@@ -652,7 +491,7 @@ describe("dev into open pull requests", () => {
 
     const outcomes = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
 
-    expect(outcomes.map((entry) => entry.result)).toEqual(Array(7).fill("skipped"))
+    expect(outcomes.map((entry) => entry.result)).toEqual(Array(6).fill("skipped"))
     expect(await remoteSha(box, "dev")).toBe(before)
     expect(await g(box.remote, "for-each-ref", "--format=%(refname)")).not.toContain("fork-branch")
   })
@@ -843,13 +682,6 @@ describe("dev into open pull requests", () => {
     await chmod(hook, 0o755)
     const { api, state } = fakeGitHub(box)
     state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
-    // The fixture environment turns hooks off for the clones; the remote's hook must run.
-    const hooked = {
-      ...env,
-      GIT_CONFIG_COUNT: "1",
-      GIT_CONFIG_KEY_0: "commit.gpgsign",
-      GIT_CONFIG_VALUE_0: "false",
-    }
     const ctx = contextFor(box, api, { repo: { dir: box.runner, env: hooked } })
 
     const outcomes = await succeeds(reconcileDevIntoPulls(ctx))
@@ -878,10 +710,11 @@ describe("the entry point", () => {
     }
   }
 
-  test("fails loudly without a token other than the workflow token, and names the reason", async () => {
+  test("fails loudly without the App installation token, and names the reason", async () => {
     const result = await run(["main"], { GITHUB_REPOSITORY: "o/r" })
     expect(result.exitCode).toBe(1)
     expect(result.errors.join("\n")).toContain("RECONCILE_TOKEN is not set")
+    expect(result.errors.join("\n")).toContain("GitHub App installation token")
   })
 
   test.each([[[]], [["feature"]], [["main", "dev"]]])("rejects the arguments %j", async (args) => {
@@ -969,6 +802,31 @@ describe("the Git environment", () => {
     expect(await failsWith(fetchBranch({ dir: box.runner, env: base, auth }, "main"))).toContain(
       "git fetch main failed",
     )
+  })
+
+  test("push reaches the remote with the credential-carrying environment", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+    const base = gitEnv(identity)
+    const count = Number(base["GIT_CONFIG_COUNT"])
+    // Only an environment that push really uses sends this remote's pushes to a path that does not
+    // exist; the fetches that precede the push still work.
+    const auth = {
+      ...base,
+      GIT_CONFIG_COUNT: String(count + 1),
+      [`GIT_CONFIG_KEY_${count}`]: "url./nonexistent/holyagent-remote.pushInsteadOf",
+      [`GIT_CONFIG_VALUE_${count}`]: box.remote,
+    }
+
+    const message = await failsWith(
+      reconcileMainIntoDev(contextFor(box, api, { repo: { dir: box.runner, env: base, auth } })),
+    )
+
+    expect(message).toContain("Could not push to dev")
+    expect(await remoteSha(box, "dev")).toBe(dev)
   })
 
   test("carries the token only as a header scoped to github.com and turns user config and hooks off", () => {

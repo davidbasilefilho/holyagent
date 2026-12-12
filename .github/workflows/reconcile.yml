@@ -1,12 +1,13 @@
 name: Reconcile
 
 # Keeps dev and the open pull requests into dev free of the conflicts a squash merge causes. After a
-# squash into main it merges main back into dev with `-s ours` through a pull request; after a squash
-# into dev it brings each open same-repository pull request up to date with dev. The logic is in
-# scripts/reconcile-branches.ts; docs/development.md ("Reconciling after a squash") has the rules and the
-# settings it needs. It is a workflow of its own so that a failure here never blocks or cancels a
-# publication, and it holds no write permission: the writes use RECONCILE_TOKEN, because a push or a
-# pull request made with the workflow token starts no workflow, so the required checks would never run.
+# squash into main it pushes the content-free `git merge -s ours` of main straight onto dev, with no
+# pull request; after a squash into dev it brings each open same-repository pull request up to date
+# with dev. The logic is in scripts/reconcile-branches.ts; docs/development.md ("Reconciling after a
+# squash") has the rules and the one-time settings it needs. It is a workflow of its own so that a
+# failure here never blocks or cancels a publication, and it holds no write permission: the writes use
+# a GitHub App installation token minted below, because a push made with the workflow token starts no
+# workflow and cannot bypass the dev ruleset, which the App does as its bypass actor.
 on:
   push:
     branches: [main, dev]
@@ -24,11 +25,10 @@ concurrency:
 jobs:
   reconcile:
     if: github.repository == 'davidbasilefilho/holyagent' && github.ref_protected
-    # Holds RECONCILE_TOKEN and restricts it to runs on main and dev; see docs/development.md.
+    # Holds APP_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see docs/development.md.
     environment: reconcile
     runs-on: ubuntu-latest
-    # A reconcile pull request waits for the required checks, the slowest of which takes about 30 minutes.
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,8 +39,18 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
+      # Minted last, so it lives only for the script. With no owner or repositories it covers this
+      # repository only, with the permissions the App was granted, and the action revokes it when the
+      # job ends. The numeric App ID goes in `app-id`; v3 deprecates that input in favor of the
+      # App's client ID, which the secret APP_ID does not hold.
+      - name: Mint the GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
       - name: Reconcile
         env:
-          RECONCILE_TOKEN: ${{ secrets.RECONCILE_TOKEN }}
+          RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ github.ref_name }}
         run: bun scripts/reconcile-branches.ts "$BRANCH"

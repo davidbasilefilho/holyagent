@@ -611,7 +611,14 @@ describe("reconcile.yml", () => {
         if?: string
         environment?: string
         permissions?: Record<string, string>
-        steps: Array<{ uses?: string; run?: string; env?: Record<string, string> }>
+        steps: Array<{
+          id?: string
+          name?: string
+          uses?: string
+          run?: string
+          with?: Record<string, unknown>
+          env?: Record<string, string>
+        }>
       }
     >
   }
@@ -625,7 +632,7 @@ describe("reconcile.yml", () => {
     expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
   })
 
-  test("holds no write permission: the writes use the environment's token", () => {
+  test("holds no write permission: the writes use a GitHub App token from the environment's secrets", () => {
     expect(workflow.permissions).toEqual({ contents: "read" })
     expect(job?.permissions).toBeUndefined()
     expect(job?.environment).toBe("reconcile")
@@ -634,19 +641,49 @@ describe("reconcile.yml", () => {
     )
   })
 
+  test("mints the App token with a pinned action, scoped to this repository, and only for the script", () => {
+    const steps = job?.steps ?? []
+    const mint = steps.find(({ uses }) => uses?.startsWith("actions/create-github-app-token@"))
+    // Pin and version comment are checked for every workflow above; this names the action itself.
+    expect(mint?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/)
+    expect(usesLines(read(file)).find(({ value }) => value === mint?.uses)?.comment).toMatch(
+      /^# v\d+\.\d+\.\d+$/,
+    )
+    // Exactly the two secrets and no owner, repositories or permission input: the token covers this
+    // repository only, with what the App was granted, and the action revokes it when the job ends.
+    expect(mint?.with).toEqual({
+      "app-id": "${{ secrets.APP_ID }}",
+      "private-key": "${{ secrets.APP_PRIVATE_KEY }}",
+    })
+    expect(mint?.id).toBe("app-token")
+    // Minted after the dependencies are installed, so it lives only for the script.
+    const names = steps.map(({ name }) => name)
+    expect(names.indexOf("Mint the GitHub App token")).toBe(names.length - 2)
+    expect(read(file)).not.toMatch(/skip-token-revoke|RECONCILE_TOKEN: \$\{\{ secrets\./)
+  })
+
   test("passes the branch and the token to the script through the environment only", () => {
     const steps = job?.steps ?? []
     const script = steps.find(({ run }) => run?.includes("scripts/reconcile-branches.ts"))
     expect(script?.run).toBe('bun scripts/reconcile-branches.ts "$BRANCH"')
     expect(script?.env).toEqual({
-      RECONCILE_TOKEN: "${{ secrets.RECONCILE_TOKEN }}",
+      RECONCILE_TOKEN: "${{ steps.app-token.outputs.token }}",
       BRANCH: "${{ github.ref_name }}",
     })
-    // No expression inside a script, and the token reaches no other step.
+    // No expression inside a script, the secrets reach only the mint step and the token only the
+    // script step.
     for (const step of steps) expect(step.run ?? "").not.toContain("${{")
+    expect(
+      steps.filter(({ with: inputs }) => JSON.stringify(inputs ?? {}).includes("secrets.")),
+    ).toHaveLength(1)
     expect(steps.filter(({ env }) => JSON.stringify(env ?? {}).includes("secrets."))).toHaveLength(
-      1,
+      0,
     )
+    expect(
+      steps
+        .filter((step) => JSON.stringify(step).includes("steps.app-token.outputs.token"))
+        .map(({ name }) => name),
+    ).toEqual([script?.name])
     expect(read(file)).not.toMatch(
       /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
     )
