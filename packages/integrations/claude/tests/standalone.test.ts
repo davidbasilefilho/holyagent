@@ -34,7 +34,7 @@ const pluginFiles = (name: string) =>
     .toSorted()
 
 /** The skills that need HolyAgent state, which stay in the root plugin. */
-const ROOT_INTERNAL = ["state-mode"]
+const ROOT_INTERNAL = ["methods", "state-mode"]
 
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {

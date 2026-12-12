@@ -5,7 +5,7 @@ import { Effect } from "effect"
 import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { ROUTES } from "../../../runtime/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
   type SkillFile,
@@ -85,10 +85,10 @@ const COUNT_WORDS: ReadonlyArray<string> = [
 ]
 
 /**
- * The description of the plugin, in the plugin and marketplace manifests. The specialist count is
+ * The description of the plugin, in the plugin and marketplace manifests. The base agent count is
  * the route table's, so the text cannot drift from the roster.
  */
-export const DESCRIPTION = `A root agent that plans work as Intents and Assignments and ${COUNT_WORDS[ROUTES.length] ?? String(ROUTES.length)} specialists it dispatches, with a CLI that keeps their state.`
+export const DESCRIPTION = `A root agent that plans work as Intents and Assignments and ${COUNT_WORDS[BASE_AGENTS.length] ?? String(BASE_AGENTS.length)} tiered base agents it dispatches, with a CLI that keeps their state.`
 
 const inPlugin = (path: string) => `${ROOT_PLUGIN_DIRECTORY}/${path}`
 
@@ -199,23 +199,19 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The seven hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result) and records the session's model. The model guard refuses an
- * Agent launch that would run on the root's own model, unless the root says in the prompt why; it
- * denies and adds no context, never allows a launch itself and has no `onFailure`, since a failure
- * of it should let the launch through, and its PostModelSwitch entry keeps the recorded model
- * current. The rules hook, on the first prompt of a main thread that did not get the rules at its
- * start (the session hook's output can arrive late or never), adds them once; in a claude.ai cloud
- * session, where the plugin's hooks can join after the first prompt, it also runs before each tool
- * that can act (the matcher leaves out the read-only ones), through the gate that exits elsewhere
- * without loading the CLI. Specialists already receive the version-control rules in their agent
- * file. The workflow hook runs `onFailure: block`, because a failure there would let an unvetted
- * workflow through unexamined. The PostToolUse hook for Agent records the agent of a dispatched
- * launch and reports its own failures to the root as context, since it authorizes nothing; the one
- * for the host's cloud-session tools notes each child cloud session the root creates, and says
- * nothing, so the Stop hook can wait for it. The Stop hook reminds the root of the Assignments its
- * session left Running, only when the host reports nothing running; it blocks nothing and a failure
- * in it is silent, so it has no `onFailure`.
+ * The six hooks. The session hook adds the state of the project (and, after a resume or compaction,
+ * the reconcile result). The rules hook, on the first prompt of a main thread that did not get the
+ * rules at its start (the session hook's output can arrive late or never), adds them once; in a
+ * claude.ai cloud session, where the plugin's hooks can join after the first prompt, it also runs
+ * before each tool that can act (the matcher leaves out the read-only ones), through the gate that
+ * exits elsewhere without loading the CLI. Specialists already receive the version-control rules in
+ * their agent file. The workflow hook runs `onFailure: block`, because a failure there would let an
+ * unvetted workflow through unexamined. The PostToolUse hook for Agent records the agent of a
+ * dispatched launch and reports its own failures to the root as context, since it authorizes
+ * nothing; the one for the host's cloud-session tools notes each child cloud session the root
+ * creates, and says nothing, so the Stop hook can wait for it. The Stop hook reminds the root of
+ * the Assignments its session left Running, only when the host reports nothing running; it blocks
+ * nothing and a failure in it is silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -233,13 +229,11 @@ const hooks = (): GeneratedFile => ({
           matcher: "Workflow",
           hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
         },
-        { matcher: "Agent", hooks: [hookCommand("model-guard")] },
         {
           matcher: RULES_GATE_MATCHER,
           hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
         },
       ],
-      PostModelSwitch: [{ hooks: [hookCommand("model-guard")] }],
       PostToolUse: [
         { matcher: "Agent", hooks: [hookCommand("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },

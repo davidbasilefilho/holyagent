@@ -1,7 +1,7 @@
 {
   "name": "holyagent",
   "version": "0.5.0",
-  "description": "A root agent that plans work as Intents and Assignments and eighteen specialists it dispatches, with a CLI that keeps their state.",
+  "description": "A root agent that plans work as Intents and Assignments and eight tiered base agents it dispatches, with a CLI that keeps their state.",
   "author": {
     "name": "davidbasilefilho"
   },

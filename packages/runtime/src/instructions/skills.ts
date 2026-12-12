@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { AgentKind, RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
@@ -379,7 +380,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations"],
+    roles: ["root", "Worker.operations", "writer", "visual"],
   },
   {
     name: "hillclimb",
@@ -393,13 +394,21 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
+      "reader",
+      "writer",
+      "visual",
     ],
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact"],
+    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"],
+  },
+  {
+    name: "methods",
+    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    roles: [...RoleTask.literals, ...AgentKind.literals],
   },
   {
     name: "state-mode",
@@ -422,6 +431,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -434,6 +445,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -446,6 +459,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
   {
@@ -458,6 +473,8 @@ export const OWNED_SKILLS: ReadonlyArray<{
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
     ],
   },
 ]

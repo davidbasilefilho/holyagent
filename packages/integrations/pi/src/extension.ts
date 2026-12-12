@@ -100,10 +100,9 @@ import {
   recordProviderFailure,
   recordProviderQuota,
   refuseProfileLaunch,
-  refuseSameModelLaunch,
 } from "./profile-gate.ts"
 import { providerServers, registerProviderServers } from "./provider-mcp.ts"
-export { refuseProfileLaunch, refuseSameModelLaunch } from "./profile-gate.ts"
+export { refuseProfileLaunch } from "./profile-gate.ts"
 import {
   isScreenAgent,
   refuseT3PreviewOutsideT3,
@@ -2170,10 +2169,6 @@ export const createExtension =
                 : undefined
             const refusal = refuseProfileLaunch(event, active, registry)
             if (refusal !== undefined) return refusal
-            // With profile routing inactive, a launch that names no model, or the root's, runs on
-            // the root's model: refused unless the prompt says why.
-            const sameModel = refuseSameModelLaunch(event, active, ctx.model)
-            if (sameModel !== undefined) return sameModel
             if (active && managed) {
               const reason = yield* checkProfileLaunch(
                 event.input,

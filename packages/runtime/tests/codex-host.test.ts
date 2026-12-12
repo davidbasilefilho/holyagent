@@ -18,6 +18,7 @@ import { agentHostOf, workflowsAvailable } from "../src/cli/config.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { CLAUDE_WORDS, CODEX_WORDS, launchedAgent, PI_WORDS, wordsFor } from "../src/domain/host.ts"
+import { ROUTES } from "../src/domain/route.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
@@ -147,10 +148,17 @@ describe("the codex host", () => {
     expect(PI_WORDS.workflowTool).toBe("subagent_workflow")
   })
 
-  test("each host launches a specialist under the name its setup gives the agent file", () => {
-    expect(launchedAgent("claude", "worker-implementation")).toBe("holyagent:worker-implementation")
+  test("each host launches a specialist under the name its setup gives the agent file: Claude the base agent of the role's kind and tier, Pi and Codex the role's own", () => {
+    expect(launchedAgent("claude", "worker-implementation")).toBe("holyagent:default-writer")
     expect(launchedAgent("pi", "worker-implementation")).toBe("worker-implementation")
     expect(launchedAgent("codex", "worker-implementation")).toBe("holyagent-worker-implementation")
+    for (const route of ROUTES) {
+      expect(launchedAgent("claude", route.agent)).toBe(`holyagent:${route.baseAgent}`)
+      expect(launchedAgent("pi", route.agent)).toBe(route.agent)
+      expect(launchedAgent("codex", route.agent)).toBe(`holyagent-${route.agent}`)
+    }
+    // A name that is already a base agent is launched as it is.
+    expect(launchedAgent("claude", "heavy-reader")).toBe("holyagent:heavy-reader")
   })
 })
 
@@ -228,7 +236,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
 
     await createIntent({})
     const claude = data(await cli(["assignment", "dispatch"], writer, {}))
-    expect(claude).toMatchObject({ agent: "holyagent:worker-implementation" })
+    expect(claude).toMatchObject({ agent: "holyagent:default-writer" })
     expect(claude).toHaveProperty("model")
   })
 

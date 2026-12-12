@@ -16,7 +16,19 @@ Without an explicit `pi.providers` list, Pi may select only providers already na
 
 Profiled dispatch records the intended launch, not an observed model. Because the host does not provide a trusted observed worker model, profiled workers are not reused. Existing unprofiled continuation remains unchanged.
 
-The route `assignment dispatch` prints is a measured recommendation, not a rule. The root text tells the root to start from it and to give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work and heavier for open-ended work, and never to default to its own model. Only the gate of an active profile on a managed Pi `agent` call enforces the saved dispatch, as described above.
+The route `assignment dispatch` prints is a measured recommendation, not a rule. The root text tells the root to start from it and to give each task the capability (read-only or writing), model and effort it needs, lighter for bounded work and heavier for open-ended work. On Pi and Codex, which keep one agent per role, a profile gate on a managed Pi `agent` call is the only thing that enforces the saved dispatch, as described above.
+
+## Claude Code base agents
+
+Claude Code ships eight base agents, not an agent per role. The capability is one of three: a reader (reads, searches, runs commands and uses the web, and cannot edit files), a writer (also edits inside its ownership paths) and a visual agent (a writer that also drives a browser or the screen). The tier is one of three: `light` runs haiku, `default` sonnet and `heavy` opus. The visual agent has no light tier, so the eight are `light-reader`, `default-reader`, `heavy-reader`, `light-writer`, `default-writer`, `heavy-writer`, `default-visual` and `heavy-visual`, launched as `holyagent:<tier>-<kind>`. Each carries the shared specialist conduct and the rules of its capability; the method of a kind of work (debugging, a code or security review, research, a render) is a reference of the `methods` skill that the brief's role points it to.
+
+The root text gives the choice as guidance by kind of work, with no benchmark numbers, and the same for effort:
+
+- `light` takes bounded work whose result is easy to check: a lookup, an edit at listed sites, a gate run, a build, a capture. `default` takes ordinary work that needs judgment: implementation, integration, debugging an unknown cause, a review, research across sources, visual work. `heavy` is for work that really needs it (a design with trade-offs across components, a subtle cross-cutting bug, a review where a miss is costly); the root starts on `default` and moves up when the evidence shows it falls short.
+- The root passes `effort` on each launch by how open-ended the task is, from `low` for a lookup to `xhigh` or `max` for an unknown cause. A base agent's own `high` applies only when a launch passes none.
+- No role maps to `heavy`. A dispatch prints the base agent that carries its role (`holyagent:default-writer`) with the model and effort of the role's route, and the launch hook accepts any base agent of that kind, so the root can raise or lower the tier without a new Assignment. The model and effort the Assignment records are the printed route's.
+
+The eighteen old role names (`worker-implementation` and the rest) stay for one version as aliases: each is an agent file that runs as the base agent of its role's kind and tier, so a resumed Intent or workflow that names one still launches. Dispatch prints the base agent, never the alias. The Assignment domain and its records are unchanged. No launch hook compares a launch's model with the root's: the base agents pin their tier's model, and heavy is the root's choice for work that needs it, not a default.
 
 ## Evidence for routing recommendations
 
