@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-the-review-findings-on-the-state",
   "objective": "Repair the review findings on the state-mode, legibility and portable-records change so every root keeps the meaning the cuts removed and the records rule agrees with the report rules",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-state-trigger, branch fix/state-mode-trigger at 78a44bb (committed; edit on top, no VCS writes). Review report with file, line and fix for each finding: /home/user/holyagent-work/reports2/uw2h.md. Your own earlier report: /home/user/holyagent-work/reports2/ok02.md.",
     "Root decisions on the open choices: B1-B3 and O1 restore the meaning; make room in the Claude core by tightening text you own (the new writing rule can lose words, not meaning) and other wording, never by changing STATUS_HEADROOM or any size limit. B4: keep the records rule and add one exception: a file the next role must open (a diff or log) may be named in the report; and make the CLI write the person's home directory as ~ in the free text it stores in state records (report text, evidence support, acceptance rationale), so a named local path carries no user name; leave operational and ownership path fields as they are. O4: keep the shared records rule and the description headline, reduce the state-mode skill section to a short pointer, and adjust R-PORTABLE-RECORDS to match. Keep the session-start and create notices; apply O6 wording and add 'load a skill' to the lines the root carries out (review note 3). O8: give the Pi native intent create the same notice. Apply O3, O5, O7, O9, O10. Leave O11 and O12 as they are; O2 only if room remains."
@@ -55,5 +55,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxkrojkk-ok02",
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T20:05:06.750Z"
+  },
   "createdAt": "2026-12-12T20:02:03.472Z"
 }
