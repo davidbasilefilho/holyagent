@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-saved-setup-answers-and",
   "objective": "Review the saved setup answers and release-channel change for correctness, regressions and maintainability before it merges into dev.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-setup-answers (cwd), branch feat/setup-answers; range origin/dev...HEAD (370bf4b5..f967d411); diff file /home/user/holyagent-work/reports2/setup-answers-review.diff (sources, tests, docs; generated dist excluded). Writer report: /home/user/holyagent-work/reports2/d0c8-final.md"
   ],
@@ -37,5 +37,10 @@
   "independentFrom": [
     "assignment-0mxkic42z-d0c8"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T16:37:02.112Z"
+  },
   "createdAt": "2026-12-12T16:36:53.454Z"
 }
