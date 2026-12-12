@@ -12,13 +12,20 @@ import type {
 } from "@holyagent/core/config/settings.ts"
 import { Effect } from "effect"
 
+import {
+  INTEGRATION_LABELS,
+  integrationEnabled,
+  integrationSwitch,
+  switchOf,
+} from "../setup/integration.ts"
+import type { Report } from "../setup/report.ts"
 import type { Tone } from "../setup/tui/theme.ts"
 import type { TerminalOutputLine } from "../setup/tui/types.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { clearMarker, markerSet, OFF_FILE } from "../telemetry/marker.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { type Call, type Command, Presented } from "./types.ts"
+import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
 type Core = typeof SettingsCore
 
@@ -35,7 +42,7 @@ export const SETTINGS_PERMISSION =
 
 const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
 
-const INTEGRATION_HINT = "Choose claude or pi."
+const INTEGRATION_HINT = "Choose claude, pi or codex."
 
 // The integration the values are resolved for: the `--integration` flag, else the host the process
 // runs for (`HOLYAGENT_HOST`); neither shows the shared values and lists each override.
@@ -82,7 +89,10 @@ const withMarker = (
 /** Removes the marker of every integration a `telemetry.enable` key turned on. */
 const clearMarkers = (call: Call, key: SettingKey) => {
   const [first] = key.segments
-  const named = first === "claude" || first === "pi" ? [first] : (["claude", "pi"] as const)
+  const named =
+    first === "claude" || first === "pi" || first === "codex"
+      ? [first]
+      : (["claude", "pi", "codex"] as const)
   return Effect.forEach(named, (harness) =>
     clearMarker(telemetryFolder(harness, call.env, Bun.main)),
   )
@@ -99,7 +109,7 @@ const view = (call: Call) =>
 const typeText = (type: SettingType): string => {
   switch (type.kind) {
     case "enum":
-      return type.values.join(" | ")
+      return [...type.values, ...(type.orFalse === true ? ["false"] : [])].join(" | ")
     case "number":
       return `${type.integer ? "integer" : "number"}${type.min === undefined ? "" : ` ${type.min} to ${type.max}`}`
     case "list":
@@ -273,7 +283,7 @@ const USAGES: ReadonlyArray<readonly [string, string]> = [
   ["settings", "show the groups of settings"],
   ["settings list|ls [group|prefix]", "list settings with their value and source"],
   ["settings get <key>", "show one setting's effective value and where it comes from"],
-  ["settings set <key> <value> [--project]", "change a setting"],
+  ["settings set <key> <value> [--project] [--dry-run]", "change a setting"],
   [
     "settings unset <key> [--project]",
     "remove a setting, so the next layer or the default applies",
@@ -288,8 +298,8 @@ const usageLines = (call: Call): ReadonlyArray<string> => {
 
 const ruleLines = (call: Call): ReadonlyArray<string> => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
+  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
+  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
 ]
@@ -405,6 +415,107 @@ const detailRecord = (
 const scopeOf = (call: Call): SettingScope =>
   booleanFlag(call.args, "project") ? "project" : "user"
 
+// Setup is loaded when an integration is switched, not before: the agent CLI avoids loading it.
+const setupCommands = () => Effect.promise(() => import("./setup.ts"))
+
+/**
+ * Takes an integration's switch out of the user file, so its default (on) applies; an explicit
+ * setup of an integration that is off does this before it runs. Fails like `settings unset`.
+ */
+export const clearSwitch = (call: Pick<Call, "env" | "root">, integration: Integration) =>
+  Effect.gen(function* () {
+    const settings = yield* core()
+    const key = yield* settings.requireSetting(integrationSwitch(integration))
+    return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key)
+  })
+
+/**
+ * Writes an integration's switch off in the user file, as `settings set <integration>.enable false`
+ * does before it takes anything back; the setup chooser's off row does the same. Returns the line
+ * that says so. Fails like `settings set`.
+ */
+export const writeSwitchOff = (call: Pick<Call, "env" | "root">, integration: Integration) =>
+  Effect.gen(function* () {
+    const settings = yield* core()
+    const key = yield* settings.requireSetting(integrationSwitch(integration))
+    const change = yield* settings.setSetting(
+      { env: call.env, root: call.root },
+      "user",
+      key,
+      false,
+    )
+    return `+ ${key.path} = false (user file: ${change.file})`
+  })
+
+// What a change to an integration's switch did, as one text for both surfaces: the line of the
+// change, then the lines of what turning it off took back or turning it on installed. A step that
+// failed is a `!` line and exits 1; the switch stays as written, so the same command can run again.
+const switchResult = (call: Call, head: string, report: Report) =>
+  new Verbatim(
+    `${[head, ...report.lines, ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : [])].join("\n")}\n`,
+    "",
+    report.ok ? 0 : 1,
+  )
+
+// `settings set <integration>.enable <value>`: writes the switch and then does what it means, in
+// the same command. Off takes back what that integration's setup recorded (a dry run only says what
+// it would take back and writes nothing, the switch included); on runs its setup unattended. A
+// project file's `pi.enable` changes what that project checks, so it takes nothing back.
+const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: boolean) =>
+  Effect.gen(function* () {
+    const settings = yield* core()
+    const scope = scopeOf(call)
+    const dryRun = booleanFlag(call.args, "dry-run")
+    const label = INTEGRATION_LABELS[integration]
+    const { turnOffReport, turnOnReport } = yield* setupCommands()
+    if (dryRun) {
+      if (on || scope !== "user")
+        return yield* new Usage({
+          message: "--dry-run previews turning an integration off in the user file",
+          hint: `Usage: ${program(call)} settings set ${key.path} false --dry-run`,
+        })
+      const { result } = yield* view(call)
+      return switchResult(
+        call,
+        `~ dry run: would set ${key.path} = false in the user file (${result.userPath}); nothing was written`,
+        yield* turnOffReport(call, integration, true),
+      )
+    }
+    const was = yield* integrationEnabled(call.env, integration, { scope: "user" })
+    const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, on)
+    const head = `+ ${key.path} = ${on} (${scope} file: ${change.file})`
+    if (scope === "project")
+      return switchResult(call, head, {
+        ok: true,
+        lines: [
+          `~ ${label} stays installed: a project switch only decides what this project checks; \`${program(call)} settings set ${key.path} ${on ? "false" : "true"}\` without --project is the user's own`,
+        ],
+      })
+    // Off runs even when the file already held it, so a command that failed halfway can be run again.
+    if (!on) return switchResult(call, head, yield* turnOffReport(call, integration, false))
+    return switchResult(
+      call,
+      head,
+      was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration),
+    )
+  })
+
+// An integration's switch removed from the user file turns the integration on, as `set ... on` does.
+const unsetSwitch = (call: Call, key: SettingKey, integration: Integration) =>
+  Effect.gen(function* () {
+    const settings = yield* core()
+    const { turnOnReport } = yield* setupCommands()
+    const scope = scopeOf(call)
+    const was = yield* integrationEnabled(call.env, integration, { scope: "user" })
+    const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key)
+    const head = `- ${key.path} removed from the ${scope} file (${change.file})`
+    return switchResult(
+      call,
+      head,
+      scope === "user" && !was ? yield* turnOnReport(call, integration) : { ok: true, lines: [] },
+    )
+  })
+
 // What a change did: the value that now applies, with a note when it is not the one that was set.
 const changeResult = (
   call: Call,
@@ -481,7 +592,7 @@ const KEY_USAGE = "settings get <key> [--integration <name>]"
 export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["settings", "set"],
-    usage: "settings set <key> <value> [--project]",
+    usage: "settings set <key> <value> [--project] [--dry-run]",
     summary: "Change a setting in the user's config file, or in the project's with --project",
     output:
       "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
@@ -489,9 +600,10 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
       "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
       "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
+      "claude.enable, pi.enable and codex.enable switch an integration (true by default). false, in the same command, takes back what that integration's setup wrote and recorded, only while the value is unchanged; a value the user changed, or setup never recorded, stays with a `~` line, and what other integrations share (the CLI, ctx7, the state branch, telemetry) stays. Doctor, setup's check and the session-start notice then skip the integration. true runs its setup again. --dry-run (false only, user file) says what would be taken back and writes nothing",
       SETTINGS_PERMISSION,
     ],
-    flags: { project: "boolean", ...PLAIN },
+    flags: { project: "boolean", "dry-run": "boolean", ...PLAIN },
     state: "peek",
     positionals: 2,
     run: (call) =>
@@ -499,6 +611,14 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
         const settings = yield* core()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "")
+        const integration = switchOf(key.path)
+        if (integration !== undefined && typeof value === "boolean")
+          return yield* setSwitch(call, key, integration, value)
+        if (booleanFlag(call.args, "dry-run"))
+          return yield* new Usage({
+            message: `--dry-run applies to turning an integration off, not to ${key.path}`,
+            hint: `Usage: ${program(call)} settings set <claude|pi|codex>.enable false --dry-run`,
+          })
         const scope = scopeOf(call)
         const change = yield* settings.setSetting(
           { env: call.env, root: call.root },
@@ -535,6 +655,8 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
       Effect.gen(function* () {
         const settings = yield* core()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
+        const integration = switchOf(key.path)
+        if (integration !== undefined) return yield* unsetSwitch(call, key, integration)
         const scope = scopeOf(call)
         const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key)
         return yield* changeResult(
@@ -585,7 +707,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     output:
       "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
     notes: [
-      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
+      "a group is telemetry, claude, pi, codex, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
       "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown",
     ],
     flags: { integration: "string", ...PLAIN },
@@ -633,7 +755,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     output: "the groups of settings with their key counts and the commands",
     notes: [
       ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
+      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi, codex) may override shared settings such as telemetry.enable",
       SETTINGS_PERMISSION,
     ],
     flags: { ...PLAIN },

@@ -7,7 +7,7 @@ import type { Assignment } from "../domain/assignment.ts"
 import { AgentId, AssignmentId } from "../domain/ids.ts"
 import { record } from "../domain/lifecycle.ts"
 import type { Project } from "../domain/project.ts"
-import { Effort, Model } from "../domain/route.ts"
+import { AgentKind, AgentModel, LaunchEffort, Tier } from "../domain/route.ts"
 import type { Registry } from "../domain/specialists.ts"
 import { hasCode, io, readText, commitFile, encodeJson } from "./files.ts"
 import { localFile } from "./layout.ts"
@@ -24,8 +24,11 @@ import { ensureLocalDirectory } from "./local.ts"
 export const LaunchNote = Schema.Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  /** The base agent the launch ran as, when the hook knew its type; absent in an older note. */
+  tier: Schema.optionalKey(Tier),
+  kind: Schema.optionalKey(AgentKind),
 })
 /** A decoded launch note. */
 export type LaunchNote = typeof LaunchNote.Type
@@ -119,6 +122,8 @@ export const overlayLaunches = (
         agentId: note.agentId,
         model: note.model,
         effort: note.effort,
+        ...(note.tier === undefined ? {} : { tier: note.tier }),
+        ...(note.kind === undefined ? {} : { kind: note.kind }),
       }).pipe(
         Effect.match({
           onFailure: () => undefined,

@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import { CODEX_STARTUP_NOTE } from "../src/setup/codex/assets.ts"
+import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/holyagent/agents/holyagent.md")
@@ -13,7 +13,7 @@ test("each root receives one recovery rule without giving it additional authorit
   const prompts = [
     await Bun.file(claude).text(),
     ...Object.values(PI_ROOT_PROMPTS),
-    CODEX_STARTUP_NOTE,
+    CODEX_ROOT_TEXT,
   ]
   for (const text of prompts) {
     expect(text.match(/^## Recover existing work$/gm)).toHaveLength(1)
@@ -25,22 +25,27 @@ test("each root receives one recovery rule without giving it additional authorit
 
 test("effective root guidance keeps independent work moving while rejecting overlapping authority", async () => {
   const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
-  for (const text of prompts) {
+  for (const text of [...prompts, CODEX_ROOT_TEXT]) {
     expect(text).toContain("Serialize only for a real dependency")
     expect(text).toContain("stop that dispatch")
     expect(text).toContain("Proceed with authorized direct or independent work")
-    expect(text).toContain("Use native steering for a material correction or handoff")
     expect(text).not.toContain("no polling, steering")
     expect(text).toContain("Recheck head, approvals, checks and protections before merging")
   }
-  expect(CODEX_STARTUP_NOTE).toContain("keep each review independent of the work it reviews")
-  expect(CODEX_STARTUP_NOTE).toContain(
-    "Recheck head, approvals, checks and protections before an authorized merge",
+  for (const text of prompts)
+    expect(text).toContain("Use native steering for a material correction or handoff")
+  // Codex words the steering with the tools it has.
+  expect(CODEX_ROOT_TEXT).toContain(
+    "Steer a running specialist with `send_input` or `followup_task` for a material correction or handoff",
   )
 })
 
 test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
-  const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
+  const prompts = [
+    await Bun.file(claude).text(),
+    ...Object.values(PI_ROOT_PROMPTS),
+    CODEX_ROOT_TEXT,
+  ]
   for (const text of prompts) {
     expect(text).toContain("each writer in its own git worktree")
     expect(text).toContain("removed by you after its PR merges")
@@ -55,7 +60,9 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     expect(text).toContain("for the end of a phase")
     expect(text).toContain("open Intents not in use by this session")
     expect(text).toContain("recommending continue, park or close")
-    expect(text).toContain("The hook only notifies; it closes nothing")
+    // Codex has no hook: its root reads the open Intents itself and the line about the hook is gone.
+    if (text !== CODEX_ROOT_TEXT)
+      expect(text).toContain("The hook only notifies; it closes nothing")
     const lower = text.toLowerCase()
     for (const section of ["what needs the user", "what changed", "what was found"])
       expect(lower).toContain(section)
@@ -64,20 +71,15 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     // Effort comes from the route: no root text asks a model to think hard or at maximum effort.
     expect(text).not.toMatch(/think (carefully|hard|harder|deeply)|maximum effort|max effort/i)
   }
-  expect(CODEX_STARTUP_NOTE).toContain("each writer in its own git worktree")
-  expect(CODEX_STARTUP_NOTE).toContain("heavy-check lease")
-  expect(CODEX_STARTUP_NOTE).toContain("open Intents not in use by this session")
-  expect(CODEX_STARTUP_NOTE).toContain("what needs the user, what changed, what was found")
-  expect(CODEX_STARTUP_NOTE).not.toMatch(
-    /think (carefully|hard|harder|deeply)|maximum effort|max effort/i,
-  )
+  expect(CODEX_ROOT_TEXT).toContain("At the start of a session, run `holyagent-cli status`")
+  expect(CODEX_ROOT_TEXT).not.toContain("SessionStart")
 })
 
 test("comparison and steering guidance reaches each root", async () => {
   const surfaces = {
     Claude: await Bun.file(claude).text(),
     ...PI_ROOT_PROMPTS,
-    "Codex startup": CODEX_STARTUP_NOTE,
+    "Codex root": CODEX_ROOT_TEXT,
   }
   for (const [surface, text] of Object.entries(surfaces)) {
     const sections = text.split(/^## Evidence and steering$/m)

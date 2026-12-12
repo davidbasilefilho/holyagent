@@ -1,0 +1,86 @@
+name: Reconcile
+
+# Keeps dev and the open pull requests into dev free of the conflicts a squash merge causes. After a
+# squash into main it pushes the content-free `git merge -s ours` of main straight onto dev, with no
+# pull request; after a squash into dev it brings each open same-repository pull request up to date
+# with dev. The logic is in scripts/reconcile-branches.ts; docs/development.md ("Reconciling after a
+# squash") has the rules and the one-time settings it needs. It is a workflow of its own so that a
+# failure here never blocks or cancels a publication, and it holds no write permission: the writes use
+# a GitHub App installation token minted below, because a push made with the workflow token starts no
+# workflow and cannot bypass the dev ruleset, which the App does as its bypass actor. The script does
+# its merges in a work tree under RUNNER_TEMP, so a branch's files never replace the script or its
+# modules in the workspace.
+on:
+  push:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+# One run per branch, queued behind a running one and never cancelled. A newer pending run replaces an
+# older pending one, which loses nothing: the script reads the current branch heads, not the event.
+# main and dev have separate groups so that a dev run can never replace a pending main run.
+concurrency:
+  group: reconcile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.repository == 'davidbasilefilho/holyagent' && github.ref_protected
+    # Holds APP_CLIENT_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see
+    # docs/development.md.
+    environment: reconcile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Whether the one-time App setup is done: a boolean, so the secret values still reach only the
+    # mint step.
+    env:
+      APP_CONFIGURED: ${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+    steps:
+      # Before the setup, a dev run only skips the pull request refresh, so it warns and passes
+      # instead of putting a red check on every push to dev. A main run fails: until main is merged
+      # into dev, the next release PR cannot pass the ancestry check.
+      - name: Report a missing App setup
+        if: env.APP_CONFIGURED != 'true'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          message="The reconcile environment has no APP_CLIENT_ID or APP_PRIVATE_KEY, so this run changed nothing. docs/development.md (Reconciling after a squash) has the one-time setup."
+          if [ "$BRANCH" = main ]; then
+            echo "::error title=Reconcile is not set up::$message"
+            exit 1
+          fi
+          echo "::warning title=Reconcile is not set up::$message"
+      - name: Check out
+        if: env.APP_CONFIGURED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up tools
+        if: env.APP_CONFIGURED == 'true'
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        if: env.APP_CONFIGURED == 'true'
+        run: bun install --frozen-lockfile --ignore-scripts
+      # Minted last, so it lives only for the script. With no owner or repositories it covers this
+      # repository only, and the permission inputs cut it down to what the script writes: branches
+      # and merges (contents), pull request comments (pull-requests) and, because a push that changes
+      # a workflow file is refused without it, workflows. The action revokes the token when the job
+      # ends.
+      - name: Mint the GitHub App token
+        id: app-token
+        if: env.APP_CONFIGURED == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Reconcile
+        if: env.APP_CONFIGURED == 'true'
+        env:
+          RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: bun scripts/reconcile-branches.ts "$BRANCH"

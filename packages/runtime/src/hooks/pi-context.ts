@@ -1,6 +1,13 @@
 import { Data, Effect, Schema } from "effect"
 
-import { bareContext, SESSION_REMINDER, sessionContext } from "../cli/sessioncontext.ts"
+import {
+  bareContext,
+  CONTEXT_BUDGET,
+  type IntentRequirements,
+  legacyContext,
+  SESSION_REMINDER,
+  sessionContext,
+} from "../cli/sessioncontext.ts"
 import type { PiFamily } from "../instructions/families.ts"
 import glmReminder from "../instructions/glm-5.4/session-reminder.md" with { type: "text" }
 import gpt62Reminder from "../instructions/gpt-6.2/session-reminder.md" with { type: "text" }
@@ -105,6 +112,8 @@ export interface ProjectState {
   readonly status: CommandOutput
   /** The `reconcile` result, read after a resume or a compaction only. */
   readonly reconcile?: CommandOutput
+  /** The requirements of the Intent in use, read after a resume or a compaction only. */
+  readonly requirements?: IntentRequirements
 }
 
 // The shared builder ends every context with the Claude reminder; the Pi reminder, or none for a
@@ -117,31 +126,46 @@ const withReminder = (text: string, replacement: string | undefined): string => 
 
 /**
  * The context a Pi session gets at its start or after a compaction, as the Claude `session-start`
- * hook builds it and within its character budget: the status, and the Running rows of the reconcile
- * result when given, led by the core of the root rules for a `session` role. A project with no
- * state folder (`state` undefined) gets nothing, except that a `session` role still gets the core,
- * as the Claude hook gives it to a main thread that is not the root. A `specialist` gets no
- * reminder, since the reminder restates root rules. `piRoot` fills the core's placeholder.
+ * hook builds it and within its character budget: the status, the Running rows of the reconcile
+ * result and the requirements of the Intent in use when given, led by the core of the root rules
+ * for a `session` role. A project with no state folder (`state` undefined) gets nothing, except
+ * that a `session` role still gets the core, as the Claude hook gives it to a main thread that is
+ * not the root, and that a root or `session` role in a project that holds only the `legacy` state
+ * folders (the names `legacyFoldersWithState` finds) is told to run `migrate`. A `session` role
+ * whose core leaves no room for the requirements within the budget gets the context without them. A
+ * `specialist` gets no reminder, since the reminder restates root rules, and no legacy notice,
+ * since the root converts the state. `piRoot` fills the core's placeholder.
  */
 export const piContext = (
   role: PiRole,
   piRoot: string,
   state: ProjectState | undefined,
   family: PiFamily = defaultFamily,
+  legacy: ReadonlyArray<string> = [],
 ): string | undefined => {
   const core = role === "session" ? piRootCore(piRoot, family) : undefined
   const closing = role === "specialist" ? undefined : PI_REMINDERS[family]
-  if (state === undefined)
+  if (state === undefined) {
+    if (legacy.length > 0 && role !== "specialist")
+      return withReminder(legacyContext(legacy, core), closing)
     return core === undefined ? undefined : withReminder(bareContext(core), closing)
+  }
   // Sized against the reminder it ends with, so a family reminder longer than Claude's cannot push
   // the whole past the budget.
-  return sessionContext(
-    state.status,
-    core,
-    state.reconcile,
-    undefined,
-    undefined,
-    undefined,
-    closing ?? "",
-  )
+  const build = (requirements: IntentRequirements | undefined) =>
+    sessionContext(
+      state.status,
+      core,
+      state.reconcile,
+      requirements,
+      undefined,
+      undefined,
+      closing ?? "",
+    )
+  // A specialist never gets the requirements: they restate the root's work, whoever calls this.
+  const requirements = role === "specialist" ? undefined : state.requirements
+  const text = build(requirements)
+  // A core that leaves no room for even the head of the requirements gets the context it would
+  // have without them: the budget holds before the requirements do.
+  return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text
 }

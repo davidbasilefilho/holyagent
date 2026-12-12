@@ -1,2 +1,0 @@
-- R-RAU: Classify each stated requirement as verified, discrepant or unverified from the implementing code, and note unrequested behavior.
-- R-RAU-WHOLE: When the Assignment gives an explicit range for a whole-codebase audit (the empty tree to HEAD for the whole base, or the base to HEAD for a branch), audit the requirements against that range in full rather than assuming a small diff.

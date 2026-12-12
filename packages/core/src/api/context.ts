@@ -23,6 +23,7 @@ export type Capability =
   | "intent.reopen"
   | "intent.use"
   | "assignment.create"
+  | "assignment.edit"
   | "assignment.dispatch"
   | "assignment.start"
   | "assignment.record"

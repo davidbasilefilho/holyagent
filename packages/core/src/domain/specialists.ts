@@ -4,14 +4,19 @@ import { type Assignment, relatedIds } from "./assignment.ts"
 import { SpecialistMismatch } from "./errors.ts"
 import { AgentId, AssignmentId } from "./ids.ts"
 import { Text, Timestamp } from "./primitives.ts"
-import { Effort, IntendedLaunch, Model, RoleTask } from "./route.ts"
+import { AgentModel, IntendedLaunch, LaunchEffort, RoleTask, Tier } from "./route.ts"
 
 /** What the registry remembers of one launched specialist, so the root can reuse it warm. */
 export const SpecialistEntry = Schema.Struct({
   agentId: AgentId,
   roleTask: RoleTask,
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  /**
+   * The tier of the base agent it was launched as, which warm reuse matches on. Absent for an entry
+   * kept before launches recorded it; its tier then reads from its model.
+   */
+  tier: Schema.optionalKey(Tier),
   /** A requested launch identity, not an observation of what the host ran. */
   intendedLaunch: Schema.optionalKey(IntendedLaunch),
   /** The Assignments it worked on, in the order they were bound. */
@@ -89,7 +94,12 @@ export const releaseSpecialist = (
 export const bindSpecialist = (
   registry: Registry,
   assignment: Assignment,
-  launch: { readonly agentId: string; readonly model: Model; readonly effort: Effort },
+  launch: {
+    readonly agentId: string
+    readonly model: AgentModel
+    readonly effort: LaunchEffort
+    readonly tier?: Tier | undefined
+  },
 ) =>
   Effect.gen(function* () {
     const known = registry.find((entry) => entry.agentId === launch.agentId)
@@ -102,6 +112,7 @@ export const bindSpecialist = (
           roleTask: assignment.roleTask,
           model: launch.model,
           effort: launch.effort,
+          ...(launch.tier === undefined ? {} : { tier: launch.tier }),
           ...(assignment.specialist?.intendedLaunch === undefined
             ? {}
             : { intendedLaunch: assignment.specialist.intendedLaunch }),

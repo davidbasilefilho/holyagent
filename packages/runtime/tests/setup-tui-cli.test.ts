@@ -197,10 +197,13 @@ describe("setup flags for the T3 choices", () => {
     },
   )
 
-  test("--worktrees off leaves new threads local and keeps device access on, without the interface", async () => {
+  test("--worktrees false leaves new threads local and keeps device access on, without the interface", async () => {
     await machine()
     const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli(["--worktrees", "off"], { terminal: TERMINAL, setupTui: shown.loader })
+    const result = await cli(["--worktrees", "false"], {
+      terminal: TERMINAL,
+      setupTui: shown.loader,
+    })
     expect(shown.loaded()).toBe(0)
     const written = await t3Settings()
     expect(written["defaultThreadEnvMode"]).toBeUndefined()
@@ -211,18 +214,31 @@ describe("setup flags for the T3 choices", () => {
     )
   })
 
-  test("--device-access off keeps worktrees on", async () => {
+  test("--device-access false keeps worktrees on", async () => {
     await machine()
-    await cli(["--device-access", "off"])
+    await cli(["--device-access", "false"])
     const written = await t3Settings()
     expect(written["defaultThreadEnvMode"]).toBe("worktree")
     expect(written["enableDeviceSupport"]).toBeUndefined()
     expect(written["enableAgentDeviceAccess"]).toBeUndefined()
   })
 
-  test("on makes the choice explicitly and both flags together apply both", async () => {
+  test("true makes the choice explicitly and both flags together apply both", async () => {
     await machine()
-    await cli(["--worktrees", "on", "--device-access", "on"])
+    await cli(["--worktrees", "true", "--device-access", "true"])
+    expect(await t3Settings()).toMatchObject({
+      defaultThreadEnvMode: "worktree",
+      enableDeviceSupport: true,
+    })
+  })
+
+  test("on and off, which 0.4.5 took, and yes and no stay accepted for both choices", async () => {
+    await machine()
+    await cli(["--worktrees", "off", "--device-access", "no"])
+    const off = await t3Settings()
+    expect(off["defaultThreadEnvMode"]).toBeUndefined()
+    expect(off["enableDeviceSupport"]).toBeUndefined()
+    await cli(["--worktrees", "yes", "--device-access", "on"])
     expect(await t3Settings()).toMatchObject({
       defaultThreadEnvMode: "worktree",
       enableDeviceSupport: true,
@@ -241,18 +257,20 @@ describe("setup flags for the T3 choices", () => {
     expect(tuiLine(result.stdout)).toBe("~ t3 tui: --no-tui was passed; using the line-based setup")
   })
 
-  test("a value other than on or off is refused with the usage", async () => {
+  test("a value other than true or false is refused with the usage", async () => {
     const result = await cli(["--worktrees", "maybe"])
     expect(result.code).not.toBe(0)
     expect(result.stderr).toContain("Invalid value for --worktrees: maybe")
-    expect(result.stderr).toContain("[--worktrees on|off] [--device-access on|off] [--no-tui]")
+    expect(result.stderr).toContain(
+      "[--worktrees true|false] [--device-access true|false] [--no-tui]",
+    )
   })
 
   test("the setup help documents the flags, the screen and its fallbacks", async () => {
     const result = await cli(["--help"])
     const text = result.stdout
-    expect(text).toContain("[--worktrees on|off] [--device-access on|off] [--no-tui]")
-    expect(text).toContain("--worktrees on|off and --device-access on|off make a choice")
+    expect(text).toContain("[--worktrees true|false] [--device-access true|false] [--no-tui]")
+    expect(text).toContain("--worktrees true|false and --device-access true|false make a choice")
     expect(text).toContain("--no-tui keeps the screen out")
     expect(text).toContain("the installed public CLI loads the renderer from its own package")
     expect(text).toContain("Esc or Ctrl-C cancels without writing")
@@ -646,7 +664,7 @@ describe("setup without the interface", () => {
   test.each([
     ["no terminal", [], undefined],
     ["--no-tui", ["--no-tui"], TERMINAL],
-    ["a capability flag", ["--todo", "off"], TERMINAL],
+    ["a capability flag", ["--todo", "false"], TERMINAL],
   ])("%s prints no interface line where the T3 part has no work", async (_, argv, terminal) => {
     await machine({ t3: false })
     const shown = interface_(() => Promise.reject(new Error("must not run")))
@@ -754,14 +772,14 @@ describe("setup with the interface", () => {
     expect(await Bun.file(join(home, ".holyagent", "config.json")).json()).toEqual({
       pi: { features: { todo: false } },
     })
-    expect(result.stdout).toContain("- capability todo: turned off")
+    expect(result.stdout).toContain("- capability todo: set to false")
     expect(result.stdout).not.toContain("t3 tui")
   })
 
   test("a capability flag applies directly and keeps the interface out", async () => {
     await machine()
     const shown = interface_(() => Promise.reject(new Error("must not run")))
-    const result = await cli(["--todo", "off"], { terminal: TERMINAL, setupTui: shown.loader })
+    const result = await cli(["--todo", "false"], { terminal: TERMINAL, setupTui: shown.loader })
     expect(shown.loaded()).toBe(0)
     expect(tuiLine(result.stdout)).toBe(
       "~ t3 tui: a choice flag was passed, so it applies directly; using the line-based setup",
@@ -936,7 +954,7 @@ describe("setup with the interface", () => {
           sha256: Bun.CryptoHasher.hash("sha256", zip, "hex"),
         }),
       }
-      const args = ["pi", "--device-access", "on"]
+      const args = ["pi", "--device-access", "true"]
       const reviewed = await cli(
         [...args, "--android-sdk-tools-zip", archive, "--dry-run"],
         options,
@@ -981,7 +999,7 @@ describe("setup with the interface", () => {
     })
     expect(result.code).not.toBe(0)
     expect(result.stderr).toContain(
-      "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access on",
+      "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access true",
     )
     expect(await t3Settings()).toEqual({})
     const unattended = await cli(
@@ -990,7 +1008,7 @@ describe("setup with the interface", () => {
         "--android-sdk-tools-zip",
         "C:\\placeholder.zip",
         "--device-access",
-        "on",
+        "true",
         "--non-interactive",
       ],
       { terminal: TERMINAL, publicEntry: true },
@@ -1017,7 +1035,7 @@ describe("setup with the interface", () => {
         packages: piPackages(config, undefined, "normal"),
       }),
     )
-    const result = await cli(["pi", "--no-tui", "--device-access", "on", "--form", "normal"], {
+    const result = await cli(["pi", "--no-tui", "--device-access", "true", "--form", "normal"], {
       env: { DISPLAY: ":0", PI_CODING_AGENT_DIR: pi },
       terminal: TERMINAL,
       publicEntry: true,

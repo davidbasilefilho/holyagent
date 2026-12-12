@@ -169,7 +169,7 @@ describe("provider MCP capabilities", () => {
   })
 
   test("web off or MCP off withholds the search tools; no provider, no tools", async () => {
-    const off = await decode({ pi: { providers: ["minimax"], features: { web: "off" } } })
+    const off = await decode({ pi: { providers: ["minimax"], features: { web: false } } })
     expect(toolArgs(off, "Librarian.research").tools.join(",")).not.toContain(
       "holyagent_minimax__web_search",
     )

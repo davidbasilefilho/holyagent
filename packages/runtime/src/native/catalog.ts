@@ -59,6 +59,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent park": reminderApproval,
   "intent resume": reminderResume,
   "assignment create": supported(assignment.schemas.create, assignment.create),
+  "assignment edit": supported(assignment.schemas.edit, assignment.edit),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
@@ -84,6 +85,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   migrate: supported(migrationSchema, migrate),
   "state mode": supported(overviewSchemas.stateMode, stateMode),
   "state branch": supported(overviewSchemas.stateBranch, stateBranch),
+  "state sync": {
+    kind: "unsupported",
+    reason:
+      "Syncing publishes the state branch to the remote, a remote publication without a native approval contract; run `holyagent-cli state sync`.",
+  },
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",

@@ -83,7 +83,7 @@ describe("a capability flag in setup", () => {
       pi: { features: { ask: false, todo: false }, codemode: { maxWorkers: 2 } },
     })
     expect(report.lines).toContain(
-      `- capability todo: turned off (pi.features.todo in ${userConfig()})`,
+      `- capability todo: set to false (pi.features.todo in ${userConfig()})`,
     )
     expect(piCommands(shell)).toContain("pi remove npm:@juicesharp/rpiv-todo")
   })
@@ -95,7 +95,7 @@ describe("a capability flag in setup", () => {
     const report = await runSetup(shell, { capabilities: { todo: true } })
     expect((await read(userConfig())) as object).toEqual({ pi: { features: { todo: true } } })
     expect(report.lines).toContain(
-      `+ capability todo: turned on (pi.features.todo in ${userConfig()})`,
+      `+ capability todo: set to true (pi.features.todo in ${userConfig()})`,
     )
     expect(piCommands(shell)).toEqual([`pi install ${TODO}`])
   })
@@ -110,7 +110,7 @@ describe("a capability flag in setup", () => {
     const off = withPi()
     const turnedOff = await runSetup(off, { capabilities: { fff: false } })
     expect(turnedOff.lines).toContain(
-      `- capability fff: turned off (pi.features.fff in ${userConfig()})`,
+      `- capability fff: set to false (pi.features.fff in ${userConfig()})`,
     )
     expect(piCommands(off)).toEqual([`pi remove ${FFF.replace(/@[^@/]+$/, "")}`])
     expect(await read(piFff)).toEqual({})
@@ -125,7 +125,7 @@ describe("a capability flag in setup", () => {
   test("a choice equal to what the config decides writes nothing, so a default is never frozen into the file", async () => {
     await write(globalSettings(), { packages: ALL })
     const report = await runSetup(withPi(), { capabilities: { todo: true } })
-    expect(report.lines).toContain("= capability todo: already on")
+    expect(report.lines).toContain("= capability todo: already true")
     expect(await Bun.file(userConfig()).exists()).toBe(false)
   })
 
@@ -136,7 +136,7 @@ describe("a capability flag in setup", () => {
     expect(await Bun.file(userConfig()).exists()).toBe(false)
     expect(shell.calls.filter((call) => call.command === "pi")).toEqual([])
     expect(report.lines).toContain(
-      `- capability todo: would turn off (pi.features.todo in ${userConfig()})`,
+      `- capability todo: would be set to false (pi.features.todo in ${userConfig()})`,
     )
     expect(report.lines.some((line) => line.includes("rpiv-todo: would remove"))).toBe(true)
   })
@@ -183,7 +183,7 @@ describe("a capability flag in setup", () => {
       for (const value of [false, true]) {
         const report = await runSetup(withPi(), { scope, capabilities: { autoReview: value } })
         if (!value) {
-          expect(report.lines).toContain("= capability auto-review: already off")
+          expect(report.lines).toContain("= capability auto-review: already false")
           continue
         }
         expect(report.ok).toBe(false)
@@ -280,7 +280,7 @@ describe("a capability flag in setup", () => {
         (line) => line.startsWith("! capabilities: ") && line.includes("is a symlink; refusing"),
       ),
     ).toBe(true)
-    expect(report.lines.some((line) => line.includes("would turn off"))).toBe(false)
+    expect(report.lines.some((line) => line.includes("would be set to false"))).toBe(false)
   })
 
   test("without Pi in use the choice is not applied, and the report says so", async () => {
@@ -361,14 +361,14 @@ const cli = (argv: ReadonlyArray<string>, env: Record<string, string> = {}) =>
   )
 
 describe("the setup command line", () => {
-  test("each capability of the registry has an on|off flag, which writes the config", async () => {
+  test("each capability of the registry has a true|false flag, which writes the config", async () => {
     for (const capability of CAPABILITIES) {
-      const word = capability.defaultOn ? "off" : "on"
+      const word = capability.defaultOn ? "false" : "true"
       const mark = capability.defaultOn ? "-" : "+"
       const result = await cli([`--${capability.name}`, word])
       expect(result.stderr).toBe("")
       expect(result.stdout).toContain(
-        `${mark} capability ${capability.name}: turned ${word} (pi.features.${capability.feature} in ${userConfig()})`,
+        `${mark} capability ${capability.name}: set to ${word} (pi.features.${capability.feature} in ${userConfig()})`,
       )
     }
     expect(
@@ -382,6 +382,25 @@ describe("the setup command line", () => {
     )
   })
 
+  test("on and off, which 0.4.5 took, and yes and no stay accepted to switch a capability, and the lines say true or false", async () => {
+    for (const [word, value] of [
+      ["off", false],
+      ["on", true],
+      ["no", false],
+      ["yes", true],
+    ] as const) {
+      const result = await cli(["--todo", word])
+      expect({ word, stderr: result.stderr }).toEqual({ word, stderr: "" })
+      expect(result.stdout).toContain(
+        `capability todo: set to ${value} (pi.features.todo in ${userConfig()})`,
+      )
+      expect(result.stdout).not.toMatch(/capability todo: [^\n]*\b(turned|on|off)\b/)
+      expect(await read(userConfig())).toEqual({ pi: { features: { todo: value } } })
+      const again = await cli(["--todo", word])
+      expect(again.stdout).toContain(`= capability todo: already ${value}`)
+    }
+  })
+
   test("--form headless names the form, and detection picks it where the machine has no display or CI is set", async () => {
     const named = await cli(["--form", "headless", "--dry-run"])
     expect(named.stdout).toContain("~ form: headless (set by --form headless)")
@@ -391,13 +410,13 @@ describe("the setup command line", () => {
     expect(normal.stdout).toContain("~ form: normal (set by --form normal)")
   })
 
-  test("a value other than on or off, an unknown form, and an undo with a capability flag are refused", async () => {
+  test("a value other than true or false, an unknown form, and an undo with a capability flag are refused", async () => {
     const bad = await cli(["--todo", "maybe"])
     expect(bad.code).not.toBe(0)
     expect(bad.stderr).toContain("Invalid value for --todo: maybe")
     const form = await cli(["--form", "sideways"])
     expect(form.stderr).toContain("Invalid value for --form: sideways")
-    const undo = await cli(["--undo", "--todo", "off"])
+    const undo = await cli(["--undo", "--todo", "false"])
     expect(undo.code).not.toBe(0)
     expect(undo.stderr).toContain("--undo takes no capability flag and no --form")
     expect(await Bun.file(userConfig()).exists()).toBe(false)
@@ -406,7 +425,7 @@ describe("the setup command line", () => {
   test("the help names every capability and the form flag", async () => {
     const help = (await cli(["--help"])).stdout
     for (const capability of CAPABILITIES) expect(help).toContain(capability.name)
-    expect(help).toContain("[--<capability> on|off] [--form headless|normal]")
+    expect(help).toContain("[--<capability> true|false] [--form headless|normal]")
     expect(help).toContain("--form headless|normal picks the form")
   })
 })

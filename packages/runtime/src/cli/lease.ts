@@ -25,6 +25,14 @@ const SIGNALS = [
 ] as const
 
 /**
+ * Set for the command a `lease run` starts, to the path of the lease it holds. A `lease run` that
+ * finds it in its environment runs inside that lease: the gates a repository wires through `lease
+ * run` (mise's check, lint and test) start under an outer `lease run ... verify`, and a second wait
+ * for the one heavy slot of a small machine would block on the slot its own parent holds, forever.
+ */
+export const HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD"
+
+/**
  * Runs the command with this process's terminal; the exit code is the command's. Where the system
  * has process groups the command leads its own, so that a signal reaches what it started too and
  * not the command alone.
@@ -32,7 +40,7 @@ const SIGNALS = [
 const inherited = (
   argv: ReadonlyArray<string>,
   call: { cwd: string; env: Record<string, string> },
-  lease: Lease,
+  lease: Lease | undefined,
 ) =>
   Effect.callback<number>((resume) => {
     const grouped = process.platform !== "win32"
@@ -50,7 +58,7 @@ const inherited = (
       const handler = () => {
         // Neither step throws, so the exit below always comes, even for a lease already gone.
         stop()
-        releaseLeaseSync(lease)
+        if (lease !== undefined) releaseLeaseSync(lease)
         process.exit(code)
       }
       process.once(signal, handler)
@@ -81,6 +89,7 @@ const leaseRun: Command = {
     "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
     "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
   ],
   flags: {},
   stateless: true,
@@ -96,36 +105,40 @@ const leaseRun: Command = {
           hint: "Usage: holyagent lease run -- <command> [arguments…]",
         })
       const waited: Array<string> = []
+      // Said at once on stderr on every surface, so a caller watching a long wait sees why it waits;
+      // the agent surface also returns it in the result.
       const onWait = (text: string) =>
         Effect.sync(() => {
           if (call.surface === "agent") waited.push(`${text}\n`)
-          else process.stderr.write(`holyagent: ${text}\n`)
+          process.stderr.write(`holyagent: ${text}\n`)
         })
-      const env = definedEnv(call.env)
-      return yield* withLease(
-        leaseDirectory(call.env, tmpdir()),
-        (lease) =>
-          call.surface === "agent"
-            ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(
-                Effect.map(
-                  (result) =>
-                    new Verbatim(
-                      new TextDecoder().decode(result.stdout),
-                      `${waited.join("")}${result.stderr}`,
-                      result.code,
-                    ),
-                ),
-                Effect.catchDefect((cause) =>
-                  Effect.succeed(
-                    new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}\n`, 127),
+      const run = (lease: Lease | undefined) => {
+        const env = definedEnv(
+          lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
+        )
+        return call.surface === "agent"
+          ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(
+              Effect.map(
+                (result) =>
+                  new Verbatim(
+                    new TextDecoder().decode(result.stdout),
+                    `${waited.join("")}${result.stderr}`,
+                    result.code,
                   ),
-                ),
-              )
-            : inherited(argv, { cwd: call.cwd, env }, lease).pipe(
-                Effect.map((code) => new Verbatim("", "", code)),
               ),
-        { onWait },
-      )
+              Effect.catchDefect((cause) =>
+                Effect.succeed(
+                  new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}\n`, 127),
+                ),
+              ),
+            )
+          : inherited(argv, { cwd: call.cwd, env }, lease).pipe(
+              Effect.map((code) => new Verbatim("", "", code)),
+            )
+      }
+      // Already inside a lease this process tree holds: run under it instead of waiting for it.
+      if ((call.env[HELD_LEASE_ENV] ?? "") !== "") return yield* run(undefined)
+      return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait })
     }),
 }
 

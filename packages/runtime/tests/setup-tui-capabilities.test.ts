@@ -116,7 +116,7 @@ describe("the setup interface, capability rows", () => {
     const text = screen.lines().join("\n")
     expect(text).toContain("CAPABILITIES")
     expect(text).toContain("- subagents")
-    expect(text).toContain("turned off (@tintinweb/pi-subagents removed)")
+    expect(text).toContain("set to false (@tintinweb/pi-subagents removed)")
     expect(text).toContain("= todo")
   })
 
@@ -206,7 +206,7 @@ describe("the capability helpers of the setup session", () => {
     })
   })
 
-  test("the review marks a switch turned on, turned off, unchanged, or not offered", () => {
+  test("the review marks a switch set to true, set to false, unchanged, or not offered", () => {
     const initial = { todo: true, ask: false, computerUse: true }
     const chosen = { todo: false, ask: true, computerUse: true, subagents: true }
     const lines = capabilityReview(initial, chosen, HEADLESS)
@@ -214,16 +214,16 @@ describe("the capability helpers of the setup session", () => {
     expect(byName["todo"]).toEqual({
       mark: "-",
       name: "todo",
-      detail: "turned off (@juicesharp/rpiv-todo removed)",
+      detail: "set to false (@juicesharp/rpiv-todo removed)",
     })
     expect(byName["ask"]).toMatchObject({ mark: "+" })
-    expect(byName["ask"]?.detail).toBe("turned on (@juicesharp/rpiv-ask-user-question)")
+    expect(byName["ask"]?.detail).toBe("set to true (@juicesharp/rpiv-ask-user-question)")
     expect(byName["subagents"]).toMatchObject({ mark: "+" })
     expect(byName["computer-use"]).toEqual({
       mark: "~",
       name: "computer-use",
       detail:
-        "on in the config; not offered in the headless form (it drives a graphical session and this machine has none)",
+        "true in the config; not offered in the headless form (it drives a graphical session and this machine has none)",
     })
     expect(byName["processes"]).toEqual(
       process.platform === "win32"
@@ -231,9 +231,9 @@ describe("the capability helpers of the setup session", () => {
             mark: "~",
             name: "processes",
             detail:
-              "off in the config; not offered in the headless form (its package does not support win32, only darwin, linux)",
+              "false in the config; not offered in the headless form (its package does not support win32, only darwin, linux)",
           }
-        : { mark: "=", name: "processes", detail: "stays off" },
+        : { mark: "=", name: "processes", detail: "stays false" },
     )
   })
 

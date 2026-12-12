@@ -3,6 +3,8 @@ import { Effect } from "effect"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { remoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
+import { writeSharedRemote } from "../telemetry/shared-remote.ts"
+import { setRecording } from "../telemetry/switch.ts"
 import { booleanFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
@@ -11,13 +13,7 @@ import { type Call, type Command, Verbatim } from "./types.ts"
 // the bundle of a hook that only records a run never loads it.
 const repository = () => Effect.promise(() => import("../telemetry/repository.ts"))
 
-// The settings module carries the config schema, so only `telemetry on` and `off` load it.
-const settings = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
-
 const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
-
-// The marker functions are small and need no git, so they load apart from the repository.
-const marker = () => Effect.promise(() => import("../telemetry/marker.ts"))
 
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
 // command carries them.
@@ -43,26 +39,6 @@ const topOf = (call: Call) =>
     return top
   })
 
-/**
- * Writes `telemetry.enable` in the user's config: the current integration's own override when the
- * file sets one (it would win over the shared value), else the shared setting. A project file is
- * not read: it never decides telemetry.
- */
-const writeEnable = (call: Call, on: boolean) =>
-  Effect.gen(function* () {
-    const core = yield* settings()
-    const integration = harnessOf(call.env)
-    const sources = { env: call.env, root: undefined }
-    const view = yield* core.settingsView(sources, integration)
-    const overridden =
-      view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !==
-      undefined
-    const key = yield* core.requireSetting(
-      overridden ? `${integration}.telemetry.enable` : "telemetry.enable",
-    )
-    yield* core.setSetting(sources, "user", key, on)
-  })
-
 const outcome = (last: NonNullable<TelemetryStatus["lastSync"]>): string => {
   if (last.error !== undefined) return `failed at ${last.at}: ${last.error}`
   if (last.branch === undefined) return `ok at ${last.at}`
@@ -72,7 +48,7 @@ const outcome = (last: NonNullable<TelemetryStatus["lastSync"]>): string => {
 }
 
 const show = (status: TelemetryStatus) => ({
-  recording: status.recording ? "on" : "off",
+  recording: status.recording,
   folder: status.folder,
   machine:
     status.machine === undefined
@@ -81,7 +57,7 @@ const show = (status: TelemetryStatus) => ({
         ? status.machine.id
         : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
-  autosync: status.autosync ? "on" : "off",
+  autosync: status.autosync,
   runs: status.runs,
   ...(status.lastRun === undefined ? {} : { lastRun: status.lastRun }),
   repository: status.repository ? "yes" : "made at the first sync",
@@ -123,11 +99,13 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
         const top = yield* topOf(call)
         const [{ loadRecords }, report] = yield* reporting()
         const folder = folderOf(call)
-        const { readMachineId } = yield* Effect.promise(() => import("../telemetry/machine.ts"))
+        const { readMachineId, sharedMachineFile } = yield* Effect.promise(
+          () => import("../telemetry/machine.ts"),
+        )
         const { telemetryMachineName } = yield* Effect.promise(
           () => import("../telemetry/setting.ts"),
         )
-        const id = yield* readMachineId(folder)
+        const id = yield* readMachineId(folder, sharedMachineFile(call.env))
         const self =
           id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id }
         const loaded = yield* loadRecords(folder, self)
@@ -169,10 +147,13 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now",
+      "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now",
     ],
-    flags: {},
+    // --adopt is the background run a recording run starts with the remote chosen at setup: it keeps
+    // an origin the repository already has and keeps a failure for `telemetry` to show.
+    flags: { adopt: "boolean" },
     stateless: true,
     positionals: 1,
     run: (call) =>
@@ -184,14 +165,21 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
             message: `Not a usable remote: ${problem}`,
             hint: "Give an https or ssh git URL without credentials, or user@host:path.",
           })
-        const { setRemote } = yield* repository()
-        yield* setRemote(folderOf(call), call.env, url)
+        const { setRemote, adoptRemoteInBackground } = yield* repository()
+        if (booleanFlag(call.args, "adopt"))
+          yield* adoptRemoteInBackground(folderOf(call), call.env, url)
+        else {
+          yield* setRemote(folderOf(call), call.env, url)
+          // Kept for the other harnesses too, so a repository with no origin adopts this URL and
+          // not the one saved before.
+          yield* writeSharedRemote(call.env, url)
+        }
         const shown = yield* status(call)
-        return shown.autosync === "on"
+        return shown.autosync
           ? shown
           : {
               ...shown,
-              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`,
+              hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`,
             }
       }),
   },
@@ -204,19 +192,8 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     stateless: true,
     positionals: 0,
     run: (call) =>
-      writeEnable(call, false).pipe(
-        Effect.as(undefined),
-        // A config that cannot take the setting (a key this version does not know, a file that is
-        // not JSON) must not keep recording on: the marker stops it, and `telemetry on` removes it.
-        Effect.catch((error) =>
-          marker().pipe(
-            Effect.flatMap(({ writeMarker }) => writeMarker(folderOf(call))),
-            Effect.as(
-              `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
-            ),
-          ),
-        ),
-        Effect.andThen((hint) =>
+      setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(
+        Effect.flatMap(({ hint }) =>
           status(call).pipe(
             Effect.map((shown) => (hint === undefined ? shown : { ...shown, hint })),
           ),
@@ -232,11 +209,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     stateless: true,
     positionals: 0,
     run: (call) =>
-      // The marker goes only once the setting is written, so a refused write leaves recording as
-      // it was.
-      writeEnable(call, true).pipe(
-        Effect.andThen(marker()),
-        Effect.flatMap(({ clearMarker }) => clearMarker(folderOf(call))),
+      setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(
         Effect.andThen(() => status(call)),
       ),
   },
@@ -244,10 +217,10 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
     summary:
-      "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+      "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour",
+      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour",
     ],
     flags: {},
     stateless: true,

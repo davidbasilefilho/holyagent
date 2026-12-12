@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { ROOT_SECTIONS } from "../../../integrations/claude/src/agents.ts"
 import { PI_ROOT_CORE, PI_ROOT_PLACEHOLDER } from "../../src/hooks/pi-context.ts"
 import { INSTRUCTIONS_PATH } from "../../src/instructions/skills.ts"
+import { CAPABILITIES, inventory } from "../../src/native/catalog.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS, PI_ROOT_SECTIONS } from "../../src/pi/root-prompt.ts"
 
 const ROOT_FOLDER = join(import.meta.dir, "../../..", "..", INSTRUCTIONS_PATH, "kimi-k3.1", "root")
@@ -67,6 +68,41 @@ describe("the Pi root prompt", () => {
       expect(prompt).toContain("`subagent_workflow`")
       expect(prompt).toContain("`agent`")
     }
+  })
+
+  test("the assembled prompt of every Pi family prefers the native tools and keeps the CLI for what they lack", () => {
+    const tools = new Set(inventory(true).map((name) => `holyagent_${name.replaceAll(" ", "_")}`))
+    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
+      expect({ family, dispatch: prompt.includes("`holyagent_assignment_dispatch`") }).toEqual({
+        family,
+        dispatch: true,
+      })
+      // Every native name the text gives is one the extension registers.
+      const named = [...prompt.matchAll(/`(holyagent_[a-z_]+)(?:\(|`)/g)].map((match) => match[1])
+      expect(named.length).toBeGreaterThan(0)
+      for (const name of named)
+        expect({ family, name, known: tools.has(name ?? "") }).toEqual({
+          family,
+          name,
+          known: true,
+        })
+      // The CLI stays the route without them and for the commands that have no native tool.
+      expect(prompt).toContain("holyagent-cli")
+      expect(prompt).toMatch(/`vcs`, `lease`, reminder controls, telemetry, setup and doctor/)
+    }
+    for (const command of [
+      "vcs pr",
+      "vcs commit",
+      "lease run",
+      "intent snooze",
+      "intent park",
+      "doctor",
+      "setup",
+    ])
+      expect({ command, native: CAPABILITIES[command]?.kind }).toEqual({
+        command,
+        native: "unsupported",
+      })
   })
 
   test("has no maintainers' notes and the history rules continue the version-control bullets", () => {

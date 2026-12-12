@@ -136,11 +136,15 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(text).toMatch(/blockers/i)
   })
 
-  test("bounds the outside-agent brief: fix inside the task's paths, report reserved decisions", async () => {
-    // The requirements keep this file empty; each family carries the brief text.
+  test("bounds the outside-agent brief: keep working, stop and report once checked", async () => {
+    // The requirements keep this file empty; each family's instruction-writing skill carries the brief rules.
     if (set === "requirements") return
-    const text = await section("instruction-guidelines")
-    expect(text).toMatch(/fix a bug met on the way inside the task's paths with a test/i)
-    expect(text).toMatch(/report a decision reserved for the user instead of making it/i)
+    const text = await Bun.file(
+      join(INSTRUCTIONS_ROOT, set, "skills", "instruction-writing", "SKILL.md"),
+    ).text()
+    expect(text).toMatch(/keep (?:working|going)/i)
+    expect(text).toMatch(/real check/i)
+    expect(text).toMatch(/stop and report/i)
+    expect((await section("instruction-guidelines")).trim().length).toBeGreaterThan(0)
   })
 })

@@ -116,8 +116,8 @@ All the sites are Next.js apps: the data is embedded in the HTML as `self.__next
 1. Compare a few `components.csv` rows with the rendered tables (step 2 toggle, step 3 table, step 4 QnA tab).
 2. Compare each `costUsd` with the rounded value the page shows.
 3. For every computed row, compare `computed_index` with `aa_published` and explain each gap of more than about 1 point component by component in the "Differences from AA's published rows" section of [routing-evidence.md](routing-evidence.md#differences-from-aas-published-rows).
-4. Regenerate the tables of the evidence page: `UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts`, then read the diff. Update by hand what the tables do not carry: the retrieval dates, "Missing from the primary sources", the prose numbers in the Claude Code, Native Codex and "Left for 0.4.6" sections, and the evidence strings of `packages/core/src/pi/domains.ts`.
-5. Run `bunx --no-install mise run test`. A route whose derived effort changed fails `routing-evidence.test.ts`; change the route table (and say so in the evidence page) or list it under "Left for 0.4.6", never edit the derivation to keep a route.
+4. Regenerate the tables of the evidence page: `UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts`, then read the diff. Update by hand what the tables do not carry: the retrieval dates, "Missing from the primary sources", the prose numbers in the Claude Code, Native Codex and "Routing decisions of 0.4.6" sections, and the evidence strings of `packages/core/src/pi/domains.ts`.
+5. Run `bunx --no-install mise run test`. A route whose derived effort changed fails `routing-evidence.test.ts`; change the route table (and say so in the evidence page) or record a maintainer decision in the evidence page beside the 0.4.6 decisions, never edit the derivation to keep a route.
 6. Run `bunx --no-install mise run verify`.
 
 ## If a source blocks or changes

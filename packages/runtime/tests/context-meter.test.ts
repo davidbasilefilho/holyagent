@@ -16,6 +16,7 @@ import {
   renderMeterText,
   STATUS_HEADROOM,
 } from "../src/instructions/meter.ts"
+import { CODEX_PROJECT_DOC_BYTES, CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 
 const ROOT = "/opt/holyagent/pi"
 const meter = contextMeter(ROOT)
@@ -26,15 +27,22 @@ const rowOf = (family: string) => {
 }
 
 describe("the context meter", () => {
-  test("lists every family once, with its harness, and the budget the tests use", () => {
-    expect(meter.rows.map(({ family }) => family).toSorted()).toEqual([...FAMILIES].toSorted())
+  test("lists every family once on each of its harnesses, and the budget the tests use", () => {
+    expect([...new Set(meter.rows.map(({ family }) => family))].toSorted()).toEqual(
+      [...FAMILIES].toSorted(),
+    )
+    const pairs = meter.rows.map(({ family, harness }) => `${family} on ${harness}`)
+    expect(new Set(pairs).size).toBe(pairs.length)
     expect(rowOf("claude-5.5").harness).toBe("claude")
     for (const family of ["kimi-k3.1", "gpt-6", "gpt-6.2"]) expect(rowOf(family).harness).toBe("pi")
     expect(meter.budget).toBe(CONTEXT_BUDGET)
     expect(meter.headroom).toBe(1000)
     for (const row of meter.rows) {
-      expect(row.budget).toBe(CONTEXT_BUDGET)
-      expect(row.staticLimit).toBe(CONTEXT_BUDGET - STATUS_HEADROOM)
+      // Codex injects no status, so its row keeps no headroom, and its limit counts bytes.
+      const codex = row.harness === "codex"
+      expect(row.budget).toBe(codex ? CODEX_PROJECT_DOC_BYTES : CONTEXT_BUDGET)
+      expect(row.unit).toBe(codex ? "bytes" : "characters")
+      expect(row.staticLimit).toBe(row.budget - (codex ? 0 : STATUS_HEADROOM))
     }
   })
 
@@ -60,6 +68,30 @@ describe("the context meter", () => {
       expect(row.total).toBe((piContext("session", ROOT, undefined, family) ?? "").length)
       expect(row.total).toBe(row.parts.reduce((sum, { chars }) => sum + chars, 0) + 2)
     }
+  })
+
+  test("sizes Codex's root text, the AGENTS.md of its profile, in bytes against project_doc_max_bytes", () => {
+    const row = meter.rows.find(({ harness }) => harness === "codex")
+    if (row === undefined) throw new Error("no row for the codex harness")
+    const bytes = new TextEncoder().encode(CODEX_ROOT_TEXT).length
+    expect(row.family).toBe("gpt-6.2")
+    expect(row.unit).toBe("bytes")
+    expect(row.parts).toEqual([{ part: "root text", chars: bytes }])
+    expect(row.total).toBe(bytes)
+    expect(row.budget).toBe(32 * 1024)
+    expect(row.staticLimit).toBe(32 * 1024)
+    // The row counts bytes, not characters: the text holds multi-byte characters, so the two differ.
+    expect(bytes).toBeGreaterThan(CODEX_ROOT_TEXT.length)
+    // The text carries most of the GPT-6.2 root, so the row reports its room or its excess, and the
+    // two agree: a negative remainder is exactly an over-limit row.
+    expect(row.remaining).toBe(32 * 1024 - bytes)
+    expect(row.withinLimit).toBe(row.remaining >= 0)
+    expect(
+      JSON.parse(renderMeterJson(meter)).rows.map((r: { harness: string }) => r.harness),
+    ).toContain("codex")
+    expect(renderMeterText(meter)).toContain(
+      `static total: ${bytes.toLocaleString("en-US")} of 32,768 bytes`,
+    )
   })
 
   test("the Claude parts without the cloud identity are the bare context of a main thread", () => {

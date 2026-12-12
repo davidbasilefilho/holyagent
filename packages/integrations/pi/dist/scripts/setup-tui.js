@@ -6925,9 +6925,20 @@ var RoleTask = Literals([
   "Reviewer.artifact"
 ]);
 var Model = Literals(["haiku", "sonnet"]);
+var Tier = Literals(["light", "default", "heavy"]);
+var AgentModel = Literals(["haiku", "sonnet", "opus"]);
+var TIER_MODELS = {
+  light: "haiku",
+  default: "sonnet",
+  heavy: "opus"
+};
+var AgentKind = Literals(["reader", "writer", "visual"]);
+var NO_LIGHT = new Set(["visual"]);
+var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
+var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
 var IntendedLaunch = Struct({
-  host: Literals(["pi", "claude"]),
+  host: Literals(["pi", "claude", "codex"]),
   provider: String5,
   model: String5,
   effort: String5,
@@ -6941,40 +6952,49 @@ var Independence = Literals([
   "IndependentReview"
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
-var spec = (role, task, model, effort, mutability, independence, capabilities = []) => ({ role, task, model, effort, mutability, independence, capabilities });
+var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
+var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "haiku", "xhigh", "ReadOnly", "DisjointWrites", [
+  "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "default", "xhigh", "ReadOnly", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites", [
     "Search"
   ]),
-  "Librarian.research": spec("Librarian", "research", "sonnet", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
-  "Worker.mechanical": spec("Worker", "mechanical", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.implementation": spec("Worker", "implementation", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
-  "Worker.integration": spec("Worker", "integration", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.operations": spec("Worker", "operations", "haiku", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
-  "Worker.validation": spec("Worker", "validation", "haiku", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
-  "Worker.debugging": spec("Worker", "debugging", "sonnet", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
-  "Worker.visual": spec("Worker", "visual", "sonnet", "xhigh", "ScopedWrite", "DisjointWrites", [
+  "Librarian.research": spec("Librarian", "research", "default", "xhigh", "ReadOnly", "DependenciesTerminal", ["Search"]),
+  "Worker.mechanical": spec("Worker", "mechanical", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.implementation": spec("Worker", "implementation", "default", "xhigh", "ScopedWrite", "DisjointWrites", ["Write"]),
+  "Worker.integration": spec("Worker", "integration", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.operations": spec("Worker", "operations", "light", "xhigh", "ScopedWrite", "DisjointWrites", ["Shell"]),
+  "Worker.validation": spec("Worker", "validation", "light", "xhigh", "ReadOnly", "DependenciesTerminal", ["Shell"]),
+  "Worker.debugging": spec("Worker", "debugging", "default", "xhigh", "ScopedWrite", "DependenciesTerminal", ["Write"]),
+  "Worker.visual": spec("Worker", "visual", "default", "xhigh", "ScopedWrite", "DisjointWrites", [
     "Write",
     "VisualInspection"
   ]),
-  "Reviewer.visual": spec("Reviewer", "visual", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
-  "Reviewer.code": spec("Reviewer", "code", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "sonnet", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
-  "Reviewer.audit": spec("Reviewer", "audit", "haiku", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.security": spec("Reviewer", "security", "sonnet", "xhigh", "ReadOnly", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "sonnet", "xhigh", "ReadOnly", "IndependentReview")
+  "Reviewer.visual": spec("Reviewer", "visual", "default", "xhigh", "ReadOnly", "IndependentReview", ["VisualInspection"]),
+  "Reviewer.code": spec("Reviewer", "code", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "default", "xhigh", "ReadOnly", "IndependentReview", ["Shell"]),
+  "Reviewer.audit": spec("Reviewer", "audit", "light", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.security": spec("Reviewer", "security", "default", "xhigh", "ReadOnly", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "xhigh", "ReadOnly", "IndependentReview")
 };
-var routeFor = (roleTask) => ({
-  roleTask,
-  agent: `${SPECS[roleTask].role}-${SPECS[roleTask].task}`.toLowerCase(),
-  ...SPECS[roleTask]
-});
+var routeFor = (roleTask) => {
+  const own = SPECS[roleTask];
+  const kind = kindOf(own);
+  return {
+    roleTask,
+    agent: `${own.role}-${own.task}`.toLowerCase(),
+    agentKind: kind,
+    baseAgent: `${own.tier}-${kind}`,
+    model: TIER_MODELS[own.tier],
+    ...own
+  };
+};
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
+var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
 var THINKING_RANK = {
@@ -6999,21 +7019,21 @@ var CODEX_ROUTES = {
   root: choice(SOL, "xhigh"),
   "Explorer.map": choice(SOL, "medium"),
   "Explorer.lookup": choice(SOL, "medium"),
-  "Explorer.trace": choice(SOL, "xhigh"),
+  "Explorer.trace": choice(SOL, "medium"),
   "Librarian.lookup": choice(SOL, "medium"),
   "Librarian.research": choice(TERRA, "xhigh"),
   "Worker.mechanical": choice(SOL, "medium"),
-  "Worker.implementation": choice(SOL, "xhigh"),
-  "Worker.integration": choice(SOL, "xhigh"),
+  "Worker.implementation": choice(SOL, "medium"),
+  "Worker.integration": choice(SOL, "medium"),
   "Worker.operations": choice(SOL, "medium"),
   "Worker.validation": choice(SOL, "medium"),
-  "Worker.debugging": choice(SOL, "xhigh"),
+  "Worker.debugging": choice(SOL, "medium"),
   "Worker.visual": choice(SOL, "xhigh"),
   "Reviewer.visual": choice(SOL, "xhigh"),
-  "Reviewer.code": choice(SOL, "xhigh"),
-  "Reviewer.testing": choice(SOL, "xhigh"),
-  "Reviewer.audit": choice(SOL, "xhigh"),
-  "Reviewer.security": choice(SOL, "xhigh"),
+  "Reviewer.code": choice(SOL, "medium"),
+  "Reviewer.testing": choice(SOL, "medium"),
+  "Reviewer.audit": choice(SOL, "medium"),
+  "Reviewer.security": choice(SOL, "medium"),
   "Reviewer.artifact": choice(TERRA, "xhigh")
 };
 
@@ -7148,17 +7168,17 @@ var MINIMAX_ROUTES = {
   "Librarian.lookup": choice2(MINIMAX_FLASH, "medium"),
   "Librarian.research": choice2(MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice2(MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice2(MINIMAX_STRONG, "max"),
-  "Worker.integration": choice2(MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice2(MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice2(MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice2(MINIMAX_FLASH, "medium"),
   "Worker.validation": choice2(MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice2(MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice2(MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice2(MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice2(MINIMAX_STRONG, "medium"),
-  "Reviewer.code": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.code": choice2(MINIMAX_STRONG, "xhigh"),
   "Reviewer.testing": choice2(MINIMAX_STRONG, "high"),
   "Reviewer.audit": choice2(MINIMAX_STRONG, "high"),
-  "Reviewer.security": choice2(MINIMAX_STRONG, "max"),
+  "Reviewer.security": choice2(MINIMAX_STRONG, "xhigh"),
   "Reviewer.artifact": choice2(MINIMAX_STRONG, "high")
 };
 
@@ -7174,17 +7194,17 @@ var ZAI_ROUTES = {
   "Librarian.lookup": choice3(ZAI_FLASH, "high"),
   "Librarian.research": choice3(ZAI_STRONG, "high"),
   "Worker.mechanical": choice3(ZAI_FLASH, "high"),
-  "Worker.implementation": choice3(ZAI_STRONG, "max"),
-  "Worker.integration": choice3(ZAI_STRONG, "max"),
+  "Worker.implementation": choice3(ZAI_STRONG, "high"),
+  "Worker.integration": choice3(ZAI_STRONG, "high"),
   "Worker.operations": choice3(ZAI_FLASH, "high"),
   "Worker.validation": choice3(ZAI_FLASH, "high"),
-  "Worker.debugging": choice3(ZAI_STRONG, "max"),
+  "Worker.debugging": choice3(ZAI_STRONG, "high"),
   "Worker.visual": choice3(ZAI_STRONG, "high"),
   "Reviewer.visual": choice3(ZAI_STRONG, "high"),
-  "Reviewer.code": choice3(ZAI_STRONG, "max"),
+  "Reviewer.code": choice3(ZAI_STRONG, "high"),
   "Reviewer.testing": choice3(ZAI_STRONG, "high"),
   "Reviewer.audit": choice3(ZAI_STRONG, "high"),
-  "Reviewer.security": choice3(ZAI_STRONG, "max"),
+  "Reviewer.security": choice3(ZAI_STRONG, "high"),
   "Reviewer.artifact": choice3(ZAI_STRONG, "high")
 };
 
@@ -7201,17 +7221,17 @@ var OPENCODE_GO_ROUTES = {
   "Librarian.lookup": choice4(GO_MINIMAX_FLASH, "medium"),
   "Librarian.research": choice4(GO_MINIMAX_STRONG, "high"),
   "Worker.mechanical": choice4(GO_MINIMAX_FLASH, "medium"),
-  "Worker.implementation": choice4(GO_MINIMAX_STRONG, "max"),
-  "Worker.integration": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.implementation": choice4(GO_MINIMAX_STRONG, "xhigh"),
+  "Worker.integration": choice4(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.operations": choice4(GO_MINIMAX_FLASH, "medium"),
   "Worker.validation": choice4(GO_MINIMAX_FLASH, "medium"),
-  "Worker.debugging": choice4(GO_MINIMAX_STRONG, "max"),
+  "Worker.debugging": choice4(GO_MINIMAX_STRONG, "xhigh"),
   "Worker.visual": choice4(GO_MINIMAX_STRONG, "medium"),
   "Reviewer.visual": choice4(GO_GLM_STRONG, "high"),
-  "Reviewer.code": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.code": choice4(GO_GLM_STRONG, "high"),
   "Reviewer.testing": choice4(GO_GLM_STRONG, "high"),
   "Reviewer.audit": choice4(GO_GLM_STRONG, "high"),
-  "Reviewer.security": choice4(GO_GLM_STRONG, "max"),
+  "Reviewer.security": choice4(GO_GLM_STRONG, "high"),
   "Reviewer.artifact": choice4(GO_GLM_STRONG, "high")
 };
 
@@ -7815,6 +7835,11 @@ var looksLikeCredential = (value) => CREDENTIAL_PREFIX.test(value) || OPAQUE_RUN
 var MACHINE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/;
 var isMachineName = (value) => MACHINE_NAME.test(value) && !looksLikeCredential(value);
 
+var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
@@ -7842,18 +7867,18 @@ var KIMI_ROUTES = {
   "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
   "Librarian.research": kimi(KIMI_ROOT, "high"),
   "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.implementation": kimi(KIMI_SPECIALIST, "max"),
-  "Worker.integration": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
+  "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
   "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
   "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-  "Worker.debugging": kimi(KIMI_SPECIALIST, "max"),
+  "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
   "Worker.visual": kimi(KIMI_ROOT, "high"),
   "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-  "Reviewer.code": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.testing": kimi(KIMI_SPECIALIST, "max"),
+  "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
   "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-  "Reviewer.security": kimi(KIMI_SPECIALIST, "max"),
-  "Reviewer.artifact": kimi(KIMI_ROOT, "max")
+  "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
+  "Reviewer.artifact": kimi(KIMI_ROOT, "high")
 };
 var PROVIDER_ROUTES = {
   "kimi-coding-global": KIMI_ROUTES,
@@ -7869,7 +7894,7 @@ var route = () => defaulted(Struct({
   thinking: optionalKey2(Thinking)
 }), {});
 var ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
-var WebMode = Literals(["provider", "pi-web-kit", "off"]);
+var WebMode = Literals(["provider", "pi-web-kit", false]);
 var CodemodeMode = Literals(["on", "only"]);
 var T3Scope = Literals(["global", "project"]);
 var Enabled = Boolean3;
@@ -7973,12 +7998,15 @@ var RoutingSettings = Struct({
   benchmarks: ArraySchema(RoutingBenchmark),
   maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
 });
-var ClaudeSection = defaulted(Struct(INTEGRATION_OVERRIDES), {});
+var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var Config = Struct({
+  releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
+  codex: CodexSection,
   routing: optionalKey2(RoutingSettings)
 });
 var ConfigFile = toEncoded2(Config);
@@ -8026,7 +8054,7 @@ var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
 var summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
     ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
   const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
@@ -8210,12 +8238,21 @@ var CAPABILITY_ROW = "capability:";
 var BROWSER_USE = "capability:browserUse";
 var tabs = ["pi", "claude", "codex"];
 var tabLabels = { pi: "Pi", claude: "Claude Code", codex: "Codex" };
+var INTEGRATION_ROWS = {
+  pi: "integrationPi",
+  claude: "integrationClaude",
+  codex: "integrationCodex"
+};
+var integrationOfRow = (row) => tabs.find((tab) => INTEGRATION_ROWS[tab] === row);
 var LABELS = {
   deviceAccess: "T3 Device Simulator",
   worktrees: "New threads in worktrees",
   enablePi: "Configure Pi",
   enableClaude: "Configure Claude Code",
   enableCodex: "Configure Codex",
+  integrationPi: "Pi integration",
+  integrationClaude: "Claude Code integration",
+  integrationCodex: "Codex integration",
   codexInAppBrowser: "Codex In-App Browser",
   codexBrowserExtension: "ChatGPT browser extension"
 };
@@ -8237,6 +8274,15 @@ var labelOf = (row, offer) => {
   return row.startsWith(CAPABILITY_ROW) ? capabilityOf(row, offer)?.name ?? row : LABELS[row];
 };
 var rowsOf = (offer, state) => {
+  const rows = harnessRowsOf(offer, state);
+  const integrations = state?.choices.integrations;
+  if (integrations === undefined || state?.choices.harnesses === undefined || offer.harnesses === undefined)
+    return rows;
+  if (state.tab === "codex" && offer.harnesses.codexHome === undefined)
+    return rows;
+  return integrations[state.tab] ? [INTEGRATION_ROWS[state.tab], ...rows] : [INTEGRATION_ROWS[state.tab]];
+};
+var harnessRowsOf = (offer, state) => {
   const selected = state?.choices.harnesses;
   if (selected !== undefined && offer.harnesses !== undefined) {
     if (state?.tab === "codex")
@@ -8311,6 +8357,17 @@ var toggled = (choices, row) => {
   const provider = PiProvider.literals.find((id) => row === `provider:${id}`);
   if (provider !== undefined)
     return toggleProvider(choices, provider);
+  const integration = integrationOfRow(row);
+  if (integration !== undefined) {
+    if (choices.integrations === undefined || choices.harnesses === undefined)
+      return choices;
+    const on = !choices.integrations[integration];
+    return {
+      ...choices,
+      integrations: { ...choices.integrations, [integration]: on },
+      harnesses: { ...choices.harnesses, [integration]: on }
+    };
+  }
   if (choices.harnesses !== undefined && (row === "enablePi" || row === "enableClaude" || row === "enableCodex")) {
     const key = row === "enablePi" ? "pi" : row === "enableClaude" ? "claude" : "codex";
     return { ...choices, harnesses: { ...choices.harnesses, [key]: !choices.harnesses[key] } };
@@ -8421,7 +8478,7 @@ var press = (state, rows, key, scroll = { page: 1, max: 0 }, offer) => {
         return {
           state: {
             ...state,
-            focus: row === "enablePi" ? 0 : state.focus,
+            focus: row === "enablePi" || integrationOfRow(row) !== undefined ? 0 : state.focus,
             choices: toggled(state.choices, row)
           }
         };
@@ -8598,6 +8655,8 @@ var hintLines = (text, width) => wrap(text, width).map((part) => [segment(part, 
 var hintOf = (row, offer) => {
   if (row === BROWSER_USE)
     return "Choose browsers and manage browser-use in its own menu.";
+  if (integrationOfRow(row) !== undefined)
+    return "Off takes back only what setup wrote and recorded for it when you apply, and doctor and setup skip it. On sets it up again.";
   if (row === "enablePi")
     return "Include Pi and T3 Code in the combined review.";
   if (row === "enableCodex")
@@ -8619,7 +8678,11 @@ var hintOf = (row, offer) => {
     return "";
   return capability.unavailable === undefined ? `${capability.description}.` : `${capability.description}. Not offered in this form: ${capability.unavailable}; the choice is kept in the config.`;
 };
-var isOn = (row, choices) => row === "enablePi" ? choices.harnesses?.pi === true : row === "enableCodex" ? choices.harnesses?.codex === true : row === "enableClaude" ? choices.harnesses?.claude === true : row === "deviceAccess" ? choices.deviceAccess : row === "worktrees" ? choices.worktrees : row.startsWith(CAPABILITY_ROW) && choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true;
+var isOn = (row, choices) => {
+  const integration = integrationOfRow(row);
+  return integration !== undefined ? choices.integrations?.[integration] === true : isRowOn(row, choices);
+};
+var isRowOn = (row, choices) => row === "enablePi" ? choices.harnesses?.pi === true : row === "enableCodex" ? choices.harnesses?.codex === true : row === "enableClaude" ? choices.harnesses?.claude === true : row === "deviceAccess" ? choices.deviceAccess : row === "worktrees" ? choices.worktrees : row.startsWith(CAPABILITY_ROW) && choices.capabilities[row.slice(CAPABILITY_ROW.length)] === true;
 var checkbox = (row, choices, offer) => {
   if (row === "codexInAppBrowser")
     return { box: "", word: "Built-in" };
@@ -8662,7 +8725,7 @@ var chooseLines = (state, context) => {
     blank
   ];
   const configCount = rows.filter((row) => !row.startsWith(CAPABILITY_ROW)).length;
-  const providerStart = rows[0] === "enablePi" ? 1 : 0;
+  const providerStart = rows.filter((row) => row === "enablePi" || integrationOfRow(row) !== undefined).length;
   const providerEnd = providerStart + rows.filter((row) => providerOf(row, offer) !== undefined).length;
   const button = [
     {
@@ -8686,7 +8749,7 @@ var chooseLines = (state, context) => {
     ...hintLines(`${g.horizontalArrows} change harness`, width)
   ];
   const choiceHint = (text) => combined === undefined ? hintLines(text, width) : wrap(text, width - 2).map((line) => [segment(`  ${line}`, "hint")]);
-  const unavailable = combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined ? "Codex setup is not available in this environment." : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false ? "Pi or T3 Code is unavailable on this host." : undefined;
+  const unavailable = combined !== undefined && state.tab === "codex" && offer.harnesses?.codexHome === undefined ? "Codex setup is not available in this environment." : combined !== undefined && state.tab === "pi" && offer.harnesses?.piAvailable === false && state.choices.integrations?.pi !== false ? "Pi or T3 Code is unavailable on this host." : undefined;
   return [
     ...tabsLine,
     ...chooseKeys(`${g.arrows} or j/k focus`, width),

@@ -17,6 +17,13 @@ const flagAt = (config: unknown, path: ReadonlyArray<string>): boolean | undefin
   return typeof value === "boolean" ? value : undefined
 }
 
+const resolved = (
+  config: unknown,
+  integration: string,
+  name: "enable" | "autosync",
+): boolean | undefined =>
+  flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name])
+
 /**
  * The effective value of a boolean telemetry setting for an integration, read from the user-level
  * config file alone: the integration's own `<integration>.telemetry.<name>` when it is set, else
@@ -33,13 +40,30 @@ export const telemetrySetting = (
   fallback: boolean,
 ): Effect.Effect<boolean> =>
   Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
-    Effect.map(
-      (config) =>
-        flagAt(config, [integration, "telemetry", name]) ??
-        flagAt(config, ["telemetry", name]) ??
-        fallback,
-    ),
+    Effect.map((config) => resolved(config, integration, name) ?? fallback),
     Effect.orElseSucceed(() => fallback),
+  )
+
+/** The two settings a run reads together; see {@link telemetryFlags}. */
+export interface TelemetryFlags {
+  /** `telemetry.enable`: recording is on. */
+  readonly enable: boolean
+  /** `telemetry.autosync`: the background sync is on. */
+  readonly autosync: boolean
+}
+
+/**
+ * {@link telemetryEnabled} and {@link telemetryAutosync} for an integration from one read of the user
+ * config, which is what a run that records and may start the sync needs: the file is read and
+ * parsed once, not once for each setting.
+ */
+export const telemetryFlags = (env: Env, integration: string): Effect.Effect<TelemetryFlags> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) => ({
+      enable: resolved(config, integration, "enable") ?? true,
+      autosync: resolved(config, integration, "autosync") ?? false,
+    })),
+    Effect.orElseSucceed(() => ({ enable: true, autosync: false })),
   )
 
 /** Whether the settings let this integration record runs: `telemetry.enable`, on by default. */
@@ -52,6 +76,27 @@ export const telemetryEnabled = (env: Env, integration: string): Effect.Effect<b
  */
 export const telemetryAutosync = (env: Env, integration: string): Effect.Effect<boolean> =>
   telemetrySetting(env, integration, "autosync", false)
+
+/**
+ * Whether the user config already holds the person's choice about recording: `telemetry.enable`, or
+ * an integration's own `telemetry.enable`, is a boolean there. Setup's telemetry questions are put
+ * once, while this is false, and the answers write `telemetry.enable`, so a later setup does not
+ * ask again. A missing, unreadable or invalid file reads as undecided.
+ */
+export const telemetryDecided = (env: Env): Effect.Effect<boolean> =>
+  Effect.try(() => JSON.parse(readFileSync(userConfigFile(env), "utf8")) as unknown).pipe(
+    Effect.map((config) =>
+      [undefined, "claude", "pi", "codex"].some(
+        (integration) =>
+          flagAt(config, [
+            ...(integration === undefined ? [] : [integration]),
+            "telemetry",
+            "enable",
+          ]) !== undefined,
+      ),
+    ),
+    Effect.orElseSucceed(() => false),
+  )
 
 /**
  * The machine name the person set in `telemetry.machineName` (user-level config, read like the

@@ -9,12 +9,16 @@ const FORMS = "give an https:// or ssh:// URL, or user@host:path"
  * percent-encoding), no query and no fragment: a credential helper or an ssh key serves the push.
  * An ssh host never starts with `-`, which ssh would read as an option. Returns the reason, or
  * undefined when the URL is usable. `telemetry remote` checks a new URL with it, and every sync
- * checks the URLs git would use again, so a remote set by other means is held to the same rule.
+ * checks the URLs git would use again, so a remote set by other means is held to the same rule. The
+ * URL can also be saved as a flag on a cloud environment's setup line, which a shell runs as root,
+ * so only characters that a shell treats as plain text are allowed.
  */
 export const remoteProblem = (url: string): string | undefined => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
     return "the URL has whitespace or control characters"
   if (url.startsWith("-")) return "the URL starts with a dash"
+  if (/[^A-Za-z0-9._~:/@%+=,-]/.test(url))
+    return "the URL has a character a shell would read, such as $, `, ;, |, & or a quote"
   if (/^[a-z][a-z0-9+.-]*::/i.test(url)) return "remote helper transports are not allowed"
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase()
   if (scheme === undefined) {

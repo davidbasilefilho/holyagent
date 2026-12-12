@@ -5,7 +5,14 @@ import { delimiter, dirname, join, relative } from "node:path"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import { CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN } from "../src/setup/codex/assets.ts"
+import { ROUTES } from "../src/domain/route.ts"
+import {
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  CODEX_ROOT_TEXT,
+} from "../src/setup/codex/assets.ts"
+import { codexSpecialistInstructions } from "../src/setup/codex/instructions.ts"
 import {
   CODEX_STARTUP_MARKETPLACE,
   legacyDirectCodexStartupConfig,
@@ -205,6 +212,21 @@ test("the packed public setup installs the evidence-first root rule and babysit 
   expect(babysit).toMatch(/If access is denied,.*keep that fact Unknown.*Continue independent/)
 }, 25_000)
 
+test("the packed public setup writes the assembled root text and each role's specialist text", async () => {
+  const output = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
+  expect(output.code, output.stdout + output.stderr).toBe(0)
+  const home = nativeHome()
+  const agents = await Bun.file(join(home, "AGENTS.md")).text()
+  // The managed block holds the root text, line endings aside.
+  expect(agents.replaceAll("\r\n", "\n")).toContain(CODEX_ROOT_TEXT.trimEnd())
+  for (const { agent } of ROUTES) {
+    const role = Bun.TOML.parse(
+      await Bun.file(join(home, "agents", `holyagent-${agent}.toml`)).text(),
+    ) as Record<string, string>
+    expect(role.developer_instructions, agent).toBe(codexSpecialistInstructions(agent))
+  }
+}, 25_000)
+
 test("default-profile TUI lists both conflicts and cancels without writing", async () => {
   const { config, instructions } = await conflictedProfile()
   // Setup reports the canonical profile. On macOS, TMPDIR itself may use a symlinked ancestor.
@@ -308,6 +330,44 @@ test("a failed native plugin check restores explicitly replaced AGENTS.md", asyn
   expect(failed.stdout).toContain("Restored the previous AGENTS.md")
   expect(await Bun.file(file).text()).toBe(marker)
 }, 25_000)
+
+// Codex adds `[shell_environment_policy.set]` variables to the environment of every command it
+// runs (ShellEnvironmentPolicyToml.set in codex-rs/config/src/shell_environment_policy.rs), which is
+// how the HolyAgent CLI learns that its caller is Codex.
+test("a fresh profile sets HOLYAGENT_HOST for the commands Codex runs, and a second run leaves it", async () => {
+  const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]
+  const config = join(nativeHome(), "config.toml")
+  const preview = await child([...args, "--dry-run"])
+  expect(preview.code, preview.stdout + preview.stderr).toBe(0)
+  expect(preview.stdout).toContain("Codex host: set HOLYAGENT_HOST=codex")
+  expect(await Bun.file(config).exists()).toBe(false)
+
+  const first = await child(args)
+  expect(first.code, first.stdout + first.stderr).toBe(0)
+  const written = await Bun.file(config).text()
+  expect(Bun.TOML.parse(written)).toMatchObject({
+    shell_environment_policy: { set: { HOLYAGENT_HOST: "codex" } },
+  })
+
+  const second = await child(args)
+  expect(second.code, second.stdout + second.stderr).toBe(0)
+  expect(second.stdout).toContain("HOLYAGENT_HOST=codex is already set")
+  expect(await Bun.file(config).text()).toBe(written)
+}, 40_000)
+
+test("a profile that sets HOLYAGENT_HOST to another value keeps it and says how to change it", async () => {
+  const config = join(nativeHome(), "config.toml")
+  const own = '[shell_environment_policy.set]\nHOLYAGENT_HOST = "pi"\n'
+  await Bun.write(config, own)
+  const applied = await child(["setup", "codex", "--non-interactive", "--skip-ctx7"])
+  expect(applied.code, applied.stdout + applied.stderr).toBe(0)
+  expect(applied.stdout).toContain("Codex host: left config.toml unchanged")
+  const after = await Bun.file(config).text()
+  expect(after.startsWith(own)).toBe(true)
+  expect(Bun.TOML.parse(after)).toMatchObject({
+    shell_environment_policy: { set: { HOLYAGENT_HOST: "pi" } },
+  })
+}, 30_000)
 
 const initLegacy = async () => {
   const args = ["setup", "codex", "--non-interactive", "--skip-ctx7"]

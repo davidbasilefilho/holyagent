@@ -4,20 +4,33 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/swgpy8br.js";
+} from "./chunks/1xecfhs4.js";
 import {
   StateIo,
+  io,
   hasCode,
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/25y7bt7d.js";
+} from "./chunks/w4r7p9k9.js";
 import {
-  RoleTask
-} from "./chunks/2cj7q1bb.js";
+  decodeUnknownEffect,
+  decodeUnknownOption,
+  Literal,
+  Unknown,
+  String2,
+  Struct,
+  Literals,
+  isPattern,
+  fromJsonString,
+  RoleTask,
+  AgentKind,
+  LaunchEffort
+} from "./chunks/3073gen3.js";
 import {
   stateDirectory
-} from "./chunks/ftjs0c31.js";
+} from "./chunks/3fp3c25e.js";
+import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -32,7 +45,10 @@ import {
   resumeIntent,
   Criterion,
   AssignmentState,
+  roleOfAssignment,
+  launchOfAssignment,
   runnerOf,
+  IMMUTABLE_ASSIGNMENT_FIELDS,
   DEFAULT_CONFIG,
   AGENT_HOSTS,
   CLAUDE_WORDS,
@@ -42,12 +58,21 @@ import {
   signalGroup,
   withLease,
   WorkTree,
+  withStateLock,
+  git,
+  BOOKKEEPING,
+  committing,
+  fetchEnvironment,
+  fetchRemoteBranch,
+  commitState,
   resolveState,
+  IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
   updateState,
   schemas,
   create,
+  edit,
   dispatch,
   start,
   record,
@@ -94,53 +119,44 @@ import {
   WithTrailer,
   Verbatim,
   Presented,
-  Streamed
-} from "./chunks/mgme4zfd.js";
-import"./chunks/zg88h5jg.js";
+  Streamed,
+  setRecording,
+  SETTINGS_COMMANDS
+} from "./chunks/mnk9fj1x.js";
+import"./chunks/bq01n3sr.js";
 import {
-  providerEnv,
   inCloudSession,
+  providerEnv,
   detectForm
-} from "./chunks/mt734bm3.js";
+} from "./chunks/5503jw3h.js";
 import {
   Usage
-} from "./chunks/fqmzxryc.js";
+} from "./chunks/vmx2wmc4.js";
+import"./chunks/bd27m906.js";
 import {
-  OFF_FILE2,
-  markerSet2,
-  clearMarker2
-} from "./chunks/bd27m906.js";
+  remoteProblem,
+  writeSharedRemote
+} from "./chunks/1m3b21tp.js";
 import {
   harnessOf,
-  telemetryFolder,
-  remoteProblem,
+  telemetryFolder
+} from "./chunks/q8ehd0wc.js";
+import"./chunks/gxn9v0c7.js";
+import {
   commandName,
   recordRun
-} from "./chunks/8wmhm57f.js";
-import"./chunks/bhr5s6nr.js";
-import"./chunks/b8k59341.js";
+} from "./chunks/8h1nya2t.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/953g7sb1.js";
+} from "./chunks/9tdfx4t4.js";
 import"./chunks/6wm1b8am.js";
+import {
+  version
+} from "./chunks/zkea5x6j.js";
 import {
   spawn
 } from "./chunks/40xk4zkv.js";
-import {
-  version
-} from "./chunks/e9sjzrvw.js";
-import {
-  decodeUnknownEffect,
-  decodeUnknownOption,
-  Literal,
-  Unknown,
-  String2,
-  Struct,
-  Literals,
-  isPattern,
-  fromJsonString
-} from "./chunks/xr9xmykb.js";
 import {
   isNone,
   isSome,
@@ -163,14 +179,15 @@ import {
   flatMap,
   andThen,
   map3,
-  as,
   catch_,
   catchTag,
   catchCause,
   catchDefect,
+  catchIf,
   mapError,
   ignore,
   orElseSucceed,
+  timeoutOption,
   timeoutOrElse,
   filterOrFail,
   provide,
@@ -180,10 +197,11 @@ import {
 } from "./chunks/2yc1n5w2.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
+var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
   return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
-    message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
+    message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
 };
@@ -196,9 +214,10 @@ var oneLine = (text) => text.replace(/\s+/g, " ").trim();
 var byId = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 var assignmentRow = (row) => ({
   id: row.id,
-  role: row.roleTask,
+  role: roleOfAssignment(row),
   rev: row.intentRevision,
   agent: runnerOf(row),
+  launch: launchOfAssignment(row) ?? null,
   objective: oneLine(row.objective)
 });
 var goalView = (goal) => present({
@@ -242,8 +261,8 @@ var statusFrom = (snapshot) => {
     ...present({
       inUse,
       goal: active?.goal === undefined ? undefined : goalView(active.goal),
-      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
-      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, objective }) => ({ id, role, rev, objective }))
+      running: mine.filter(isRunning).map(assignmentRow).map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
+      unaccepted: mine.filter(isUnaccepted).map(assignmentRow).map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective }))
     })
   };
 };
@@ -252,8 +271,9 @@ var reconcileRows = (rows, words) => {
   return {
     running: running.map((row) => ({
       id: row.id,
-      role: row.roleTask,
+      role: roleOfAssignment(row),
       agent: runnerOf(row),
+      launch: launchOfAssignment(row) ?? null,
       startedAt: row.specialist?.startedAt ?? null
     })),
     ...present({
@@ -276,11 +296,29 @@ var intentView = (intent, links) => present2({
   branches: links === undefined ? undefined : branchesOf(links, intent.id),
   pulls: links === undefined ? undefined : pullsOf(links, intent.id).map(({ number, url, branch, base }) => present2({ number, url, branch, base }))
 });
+var roleView = (assignment) => assignment.role === undefined ? roleOfAssignment(assignment) : present2({
+  says: roleOfAssignment(assignment),
+  name: assignment.role.name,
+  kind: assignment.role.kind,
+  focus: assignment.role.focus
+});
+var launchView = (assignment) => {
+  const { specialist } = assignment;
+  if (specialist === undefined)
+    return;
+  return specialist.tier === undefined || specialist.kind === undefined ? launchOfAssignment(assignment) : {
+    tier: specialist.tier,
+    kind: specialist.kind,
+    model: specialist.model,
+    effort: specialist.effort
+  };
+};
 var assignmentView = (assignment) => present2({
   id: assignment.id,
   intent: assignment.intentId,
   revision: assignment.intentRevision,
-  role: assignment.roleTask,
+  role: roleView(assignment),
+  task: assignment.roleTask,
   state: assignment.state,
   objective: assignment.objective,
   scope: assignment.scope,
@@ -295,6 +333,7 @@ var assignmentView = (assignment) => present2({
   serves: assignment.serves,
   screen: assignment.screen,
   agent: runnerOf(assignment) ?? undefined,
+  launch: launchView(assignment),
   startedAt: assignment.specialist?.startedAt,
   finishedAt: assignment.specialist?.finishedAt,
   result: assignment.result,
@@ -310,11 +349,13 @@ var assignmentView = (assignment) => present2({
 });
 var assignmentRow2 = (assignment) => ({
   id: assignment.id,
-  role: assignment.roleTask,
+  role: roleOfAssignment(assignment),
+  task: assignment.roleTask,
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
   agent: runnerOf(assignment),
+  launch: launchOfAssignment(assignment) ?? null,
   objective: oneLine2(assignment.objective)
 });
 var intentRow = (intent, inUse) => ({
@@ -357,7 +398,7 @@ var VCS_COMMANDS = [
     notes: [
       "state mode (holyagent state mode; with none chosen it is local): in branch, Intent state is committed on the state branch as it changes and a path under .holyagent/ is refused; in local it is in no commit and such a path is refused; in work the changed state files (not config.json unless named) are staged with the named paths; .holyagent/config.json, the project's settings, may be named in every mode",
       "a notice field appears when the commit carries a change of stateMode or stateBranch in .holyagent/config.json against the default branch; it says how to decide",
-      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
+      "the message is cleaned of agent attribution and refused when it talks about the user or the agent; an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex) is refused; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) it is the author that is checked, and the committer is left as the platform set it",
       "Git runs the repository's commit-msg hook when configured"
     ],
     flags: {},
@@ -391,7 +432,7 @@ var VCS_COMMANDS = [
     summary: "Set the commit author of this clone in its local git config (author.name and author.email), so a commit has the user as author and keeps the committer",
     notes: [
       "for a claude.ai cloud session: take the name, id and login from the GitHub connector's get_me, and pass the email as <id>+<login>@users.noreply.github.com",
-      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly the agent's own (the email noreply@anthropic.com, or the name Claude or Claude Code)"
+      "it writes only those two keys of .git/config, never a file of the repository, and refuses an identity that is exactly an agent's own (the email noreply@anthropic.com or noreply@openai.com, or the name Claude, Claude Code or Codex)"
     ],
     flags: {},
     raw: true,
@@ -446,8 +487,9 @@ var VCS_COMMANDS = [
     }).pipe(provide(call.vcs))
   }
 ];
-var DRAFT_FLAGS = "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
+var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
+  "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -464,11 +506,22 @@ var usages = {
     notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+    usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES
+    ]
+  },
+  "assignment edit": {
+    usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+    notes: [
+      "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
+      "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
+      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at."
     ]
   },
   "intent baseline": {
@@ -548,6 +601,47 @@ var goalFields = (args, usage) => gen(function* () {
     ...assumptions === undefined ? {} : { assumptions }
   };
 });
+var POSITION = /^[1-9]\d*$/;
+var REPLACEMENT = /^([1-9]\d*)=([\s\S]*)$/;
+var itemFlags = (name, withAdd = true) => ({
+  ...withAdd ? { [`add-${name}`]: many } : {},
+  [`remove-${name}`]: many,
+  [`remove-${name}-at`]: many,
+  [`replace-${name}`]: many
+});
+var itemEdit = (args, usage, name, options = {}) => gen(function* () {
+  const read = options.item ?? ((raw) => succeed3(raw));
+  const given = (flag) => (args.values[flag] ?? []).flatMap((raw) => options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw]);
+  const added = yield* forEach(given(`add-${name}`), read);
+  const byPosition = args.values[`remove-${name}-at`] ?? [];
+  if (byPosition.some((position) => !POSITION.test(position)))
+    return yield* invalid(usage, `--remove-${name}-at expects a position counted from 1, such as 2`);
+  const replaced = [];
+  for (const raw of args.values[`replace-${name}`] ?? []) {
+    const parts = REPLACEMENT.exec(raw);
+    if (parts === null)
+      return yield* invalid(usage, `--replace-${name} expects <position>=<new item>, such as 2=new text`);
+    replaced.push({ at: Number(parts[1]), with: yield* read(parts[2] ?? "") });
+  }
+  const removed = [...given(`remove-${name}`), ...byPosition.map(Number)];
+  return added.length + removed.length + replaced.length === 0 ? undefined : {
+    ...added.length === 0 ? {} : { add: added },
+    ...removed.length === 0 ? {} : { remove: removed },
+    ...replaced.length === 0 ? {} : { replace: replaced }
+  };
+});
+var flagOf = (field) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+var ID_REASON = "the id names the record to edit and never changes; give it as the first argument to choose which";
+var fixedFlags = (reasons) => ({
+  ...Object.fromEntries(Object.keys(reasons).map((field) => [flagOf(field), one])),
+  id: one
+});
+var refuseFixed = (args, usage, reasons) => {
+  const reason = (flag) => flag === "id" ? ID_REASON : reasons[flag];
+  const fields = ["id", ...Object.keys(reasons)];
+  const tried = fields.find((field) => args.values[flagOf(field)] !== undefined);
+  return tried === undefined ? void_ : fail3(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
+};
 var optionalIntentId = (args, usage) => gen(function* () {
   const [id, ...extra] = args.positionals;
   if (extra.length > 0)
@@ -578,11 +672,16 @@ var intentInput = (command, argv, usage) => gen(function* () {
       material: toggle,
       "clear-requirements": toggle,
       "edit-criterion": many,
-      "remove-criterion": many
+      "remove-criterion": many,
+      ...itemFlags("requirement"),
+      ...itemFlags("assumption", false),
+      ...fixedFlags(IMMUTABLE_INTENT_FIELDS)
     }
   }, usage);
   if (create)
     yield* withoutPositionals(args, usage);
+  else
+    yield* refuseFixed(args, usage, IMMUTABLE_INTENT_FIELDS);
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value(args, "objective");
   const requested = args.values["requirement"];
@@ -593,12 +692,18 @@ var intentInput = (command, argv, usage) => gen(function* () {
   if (clear && requested !== undefined)
     return yield* invalid(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
+  const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement");
+  const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption");
+  if (requirementEdit !== undefined && requirements !== undefined)
+    return yield* invalid(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && requirements === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid(usage, "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material");
+  if (objective === undefined && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid(usage, "Supply --objective, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...requirements === undefined ? {} : { requirements },
+    ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
+    ...assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit },
     ...goal
   };
   if (create)
@@ -611,6 +716,7 @@ var intentInput = (command, argv, usage) => gen(function* () {
 });
 var draftFlags = {
   "role-task": one,
+  role: one,
   objective: one,
   scope: many,
   constraint: many,
@@ -641,6 +747,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   }
   const roleTask = value(args, "role-task");
   const objective = value(args, "objective");
+  const role = value(args, "role");
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
     return yield* invalid(usage, "Missing --role-task");
@@ -661,6 +768,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, "--serves expects criterion ids such as c1,c3");
   const draft = {
     roleTask,
+    ...role === undefined ? {} : { role },
     objective,
     criteria,
     scope: list("scope"),
@@ -682,6 +790,68 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...args.switches.has("screen") ? { screen: true } : {}
   };
   return { argv: [], input: yield* decode(schemas.create, draft, usage) };
+});
+var EDIT_LISTS = [
+  { flag: "scope", field: "scope" },
+  { flag: "constraint", field: "constraints" },
+  { flag: "criterion", field: "criteria", options: { item: (raw) => decodeCriterionFlag(raw) } },
+  { flag: "evidence", field: "evidence" },
+  { flag: "ownership-path", field: "ownershipPaths" },
+  {
+    flag: "operational-path",
+    field: "operationalResources",
+    options: { item: (target) => succeed3({ kind: "local-path", target }) }
+  },
+  { flag: "dependency", field: "dependencies" },
+  { flag: "independent-from", field: "independentFrom" },
+  { flag: "serves", field: "serves", options: { commas: true } }
+];
+var decodeCriterionFlag = (raw) => {
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
+  return parts === null ? fail3(invalid("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] });
+};
+var assignmentEditInput = (argv, usage) => gen(function* () {
+  const args = yield* readAgentFlags(argv, {
+    objective: one,
+    role: one,
+    "follow-up-of": one,
+    "clear-follow-up-of": toggle,
+    screen: toggle,
+    "no-screen": toggle,
+    ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
+    ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS)
+  }, usage);
+  yield* refuseFixed(args, usage, IMMUTABLE_ASSIGNMENT_FIELDS);
+  const [rawId, ...extra] = args.positionals;
+  if (rawId === undefined || extra.length > 0)
+    return yield* invalid(usage, "Supply exactly one Assignment id");
+  const id = yield* decode(AssignmentId, rawId, usage);
+  const followUp = value(args, "follow-up-of");
+  if (followUp !== undefined && args.switches.has("clear-follow-up-of"))
+    return yield* invalid(usage, "Use either --follow-up-of or --clear-follow-up-of");
+  if (args.switches.has("screen") && args.switches.has("no-screen"))
+    return yield* invalid(usage, "Use either --screen or --no-screen");
+  const objective = value(args, "objective");
+  const role = value(args, "role");
+  const lists = {};
+  for (const { flag, field, options } of EDIT_LISTS) {
+    const edit = yield* itemEdit(args, usage, flag, options);
+    if (edit !== undefined)
+      lists[field] = edit;
+  }
+  const fields = {
+    ...objective === undefined ? {} : { objective },
+    ...role === undefined ? {} : { role },
+    ...lists,
+    ...followUp === undefined ? {} : { followUpOf: followUp },
+    ...args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {},
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...args.switches.has("no-screen") ? { screen: false } : {}
+  };
+  if (Object.keys(fields).length === 0)
+    return yield* invalid(usage, "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
+  yield* decode(schemas.edit, { ...fields, id }, usage);
+  return { argv: [id], input: fields };
 });
 var reportInput = (command, argv, usage) => gen(function* () {
   const close = command === "assignment close";
@@ -737,6 +907,8 @@ var adaptAgentInput = (path, argv) => {
     return baselineInput(argv, help.usage);
   if (path[0] === "intent")
     return intentInput(command, argv, help.usage);
+  if (command === "assignment edit")
+    return assignmentEditInput(argv, help.usage);
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
@@ -1022,9 +1194,9 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
-      const edit = yield* call.input(Struct(fields));
+      const edit2 = yield* call.input(Struct(fields));
       return intentView(yield* update(context, {
-        ...edit,
+        ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
       }));
@@ -1055,6 +1227,11 @@ var coreCommand = (name) => (call) => gen(function* () {
       const made = yield* create(context, yield* call.input(schemas.create));
       return { id: made.id, state: made.state };
     }
+    case "assignment edit": {
+      const { id: _id, ...fields } = schemas.edit.fields;
+      const edit2 = yield* call.input(Struct(fields));
+      return assignmentView(yield* edit(context, { ...edit2, id }));
+    }
     case "assignment dispatch": {
       const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError((error) => error instanceof InvalidDraft ? new InvalidDraft({
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
@@ -1081,7 +1258,20 @@ var coreCommand = (name) => (call) => gen(function* () {
           message: "Give exactly one of --agent and --failed",
           hint: "Usage: holyagent assignment record <id> (--agent <agentId> | --failed)"
         });
-      const found = yield* record(context, agent === undefined ? { id, failed: true } : { id, agent });
+      const type = stringFlag(call.args, "type");
+      const rawEffort = stringFlag(call.args, "effort");
+      if (agent === undefined && (type !== undefined || rawEffort !== undefined))
+        return yield* new Usage({
+          message: "--type and --effort go with --agent",
+          hint: "Usage: holyagent assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
+        });
+      const effort = rawEffort === undefined ? undefined : yield* choiceFlag(LaunchEffort, "effort", rawEffort, "assignment record <id> --agent <agentId> --effort low|medium|high|xhigh|max");
+      const found = yield* record(context, agent === undefined ? { id, failed: true } : {
+        id,
+        agent,
+        ...type === undefined ? {} : { type },
+        ...effort === undefined ? {} : { effort }
+      });
       return present2({ id, state: found.state, agent: found.specialist?.agentId });
     }
     case "assignment close": {
@@ -1127,9 +1317,14 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "assignment list": {
       const raw = stringFlag(call.args, "state");
       const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, "assignment list [--state <state>] [--all] [--full]");
+      const rawKind = stringFlag(call.args, "kind");
+      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual");
+      const role = stringFlag(call.args, "role");
       const found = yield* list(context, {
         all: booleanFlag(call.args, "all"),
-        ...state === undefined ? {} : { state }
+        ...state === undefined ? {} : { state },
+        ...kind === undefined ? {} : { kind },
+        ...role === undefined ? {} : { role }
       });
       return { assignments: found.map(full ? assignmentView : assignmentRow2) };
     }
@@ -1149,7 +1344,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         parallel: result.assignmentIds.length > 1 ? true : undefined,
         fallback: result.action === "workflow" ? present2({
           action: "subagent",
-          when: `only if the ${wordsFor(host).workflowTool} tool is disabled or unavailable`,
+          when: `only if ${wordsFor(host).workflowsUnavailable}`,
           assignments: result.fallback.assignmentIds,
           parallel: result.fallback.assignmentIds.length > 1 ? true : undefined,
           afterwards: result.fallback.afterwards
@@ -1219,26 +1414,37 @@ var coreCommand = (name) => (call) => gen(function* () {
   }
 });
 
-var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
+var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
+  "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];
+var LIST_FIELDS = "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves";
+var EDIT_SHAPE = `{objective?, role?: text, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`;
+var EDIT_NOTES = [
+  "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
+  "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
+  "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
+];
 var DISPATCH_NOTES = [
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
+var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
 var dispatchOutput = (words) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
+  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`
 });
 var recordHelp = (words) => ({
-  summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
+  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own). A continued agent keeps the launch it was recorded with",
     words.recordNote,
     ...words.agentIdNote === undefined ? [] : [words.agentIdNote]
   ]
@@ -1246,31 +1452,45 @@ var recordHelp = (words) => ({
 var closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
-  "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object"
+  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
 ];
-var reportsSummary = (words) => `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
-var reportsNotes = (words) => [
+var createSummary = (words) => `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`;
+var closeInput = (words) => `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`;
+var reportsSummary = (words) => words.journal === undefined ? "Not available under this host, which has no workflow journal: pass each report to assignment close" : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`;
+var reportsNotes = (words) => words.journal === undefined ? [] : [
   "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
   "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
 ];
-var RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)";
+var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
-var LIST_USAGE = "assignment list [--state <state>] [--all] [--full]";
+var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "create"],
     usage: "assignment create [--input <json>]",
-    summary: "Plan an Assignment as Ready without starting it (for plan and workflows)",
+    summary: createSummary(CLAUDE_WORDS),
+    forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
     notes: ["the draft rules are under assignment dispatch"],
     flags: { input: "string" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment create")
+  },
+  {
+    path: ["assignment", "edit"],
+    usage: "assignment edit <id> [--input <json>]",
+    summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
+    input: EDIT_SHAPE,
+    notes: EDIT_NOTES,
+    flags: { input: "string" },
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment edit")
   },
   {
     path: ["assignment", "dispatch"],
@@ -1307,7 +1527,7 @@ var ASSIGNMENT_COMMANDS = [
     usage: RECORD_USAGE,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
-    flags: { agent: "string", failed: "boolean" },
+    flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment record")
@@ -1316,9 +1536,9 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "close"],
     usage: CLOSE_USAGE,
     summary: "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input: "the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with `evidence:` and one `<criterion or evidence label>: <support>` line per blocking criterion and required label. With --report-json it is a JSON report object returned by an agent() that was given a schema ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)",
+    input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: closeNotes(words) }),
+    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
     flags: { outcome: "string", accept: "string", "report-json": "boolean" },
     positionals: 1,
     core: true,
@@ -1340,6 +1560,7 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "reports"],
+    hosts: ["claude", "pi"],
     usage: REPORTS_USAGE,
     summary: reportsSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),
@@ -1354,7 +1575,7 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
-    summary: "Show one Assignment as a line; --full shows everything",
+    summary: "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
     flags: { full: "boolean" },
     positionals: 1,
     core: true,
@@ -1363,8 +1584,8 @@ var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "list"],
     usage: LIST_USAGE,
-    summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --full shows everything",
-    flags: { state: "string", all: "boolean", full: "boolean" },
+    summary: "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
+    flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment list")
@@ -1387,7 +1608,7 @@ class CodexCloudProfileFailure extends TaggedError("CodexCloudProfileFailure") {
 var CODEX_CLOUD_SETUP = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  summary: "Prepare a Codex Cloud environment or configure its selected native profile (experimental, untested in Codex Cloud)",
   output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
     "With no flags or --instructions, show the environment preparation steps without writing files.",
@@ -1410,7 +1631,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/n9zkdy9v.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/23myjerr.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1421,8 +1642,9 @@ var CODEX_CLOUD_SETUP = {
         cloudActivation: "unverified",
         steps: [
           "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-          "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
-          "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+          `Either add the one line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+          "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+          "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
           "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
         ]
       };
@@ -1432,7 +1654,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/177f8taw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/0rtjmsf4.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1485,6 +1707,7 @@ var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
+var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES2 = [
   "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each"
 ];
@@ -1524,10 +1747,12 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       ...GOAL_NOTES2
     ],
     flags: { input: "string", material: "boolean" },
@@ -1670,6 +1895,7 @@ var SIGNALS = [
   ["SIGTERM", 143],
   ["SIGHUP", 129]
 ];
+var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
 var inherited = (argv, call, lease) => callback((resume) => {
   const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
@@ -1684,7 +1910,8 @@ var inherited = (argv, call, lease) => callback((resume) => {
   const handlers = SIGNALS.map(([signal, code]) => {
     const handler = () => {
       stop();
-      releaseLeaseSync(lease);
+      if (lease !== undefined)
+        releaseLeaseSync(lease);
       process.exit(code);
     };
     process.once(signal, handler);
@@ -1710,7 +1937,8 @@ var leaseRun = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result"
+    "the exit code is the command's (127 when it cannot start). On the agent CLI the command's stdout and stderr come back in the TOON result",
+    "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
   flags: {},
   stateless: true,
@@ -1728,13 +1956,17 @@ var leaseRun = {
       if (call.surface === "agent")
         waited.push(`${text}
 `);
-      else
-        process.stderr.write(`holyagent: ${text}
+      process.stderr.write(`holyagent: ${text}
 `);
     });
-    const env = definedEnv(call.env);
-    return yield* withLease(leaseDirectory(call.env, tmpdir()), (lease) => call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code))), { onWait });
+    const run = (lease) => {
+      const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
+      return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
+    };
+    if ((call.env[HELD_LEASE_ENV] ?? "") !== "")
+      return yield* run(undefined);
+    return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait });
   })
 };
 var LEASE_COMMANDS = [leaseRun];
@@ -1763,18 +1995,24 @@ var MIGRATE_COMMANDS = [
     run: coreCommand("migrate")
   }
 ];
-var planNotes = (words) => [
+
+var planNotes = (words) => words.workflowTool === undefined ? [
+  "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
+  ...words.launchNote === undefined ? [] : [words.launchNote],
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message}`
+] : [
   "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
   ...words.launchNote === undefined ? [] : [words.launchNote],
-  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where the ${words.workflowTool} tool is disabled or unavailable: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
+  `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`
 ];
+var planSummary = (words) => `Choose ${words.workflowTool === undefined ? "direct agents or warm continuations" : "direct agents, warm continuations or a workflow"} for the Ready Assignments of the Intent in use`;
 var OVERVIEW_COMMANDS = [
   {
     path: ["plan"],
     usage: "plan",
-    summary: "Choose direct agents, warm continuations or a workflow for the Ready Assignments of the Intent in use",
+    summary: planSummary(CLAUDE_WORDS),
     notes: planNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: planNotes(words) }),
+    forHost: (words) => ({ summary: planSummary(words), notes: planNotes(words) }),
     flags: {},
     positionals: 0,
     core: true,
@@ -1800,421 +2038,169 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-import { join } from "path";
-var core = () => promise(() => import("./chunks/r1mmky09.js"));
-var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
-var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
-var INTEGRATION_HINT = "Choose claude or pi.";
-var integrationOf = (call) => gen(function* () {
-  const { integrationOf: byName, INTEGRATIONS } = yield* core();
-  const given = stringFlag(call.args, "integration");
-  if (given === undefined)
-    return byName(call.env.HOLYAGENT_HOST);
-  const found = byName(given);
-  if (found === undefined)
-    return yield* new Usage({
-      message: `Unknown integration ${given}`,
-      hint: `${INTEGRATION_HINT} (${INTEGRATIONS.join(", ")}).`
-    });
-  return found;
-});
-var markerFolder = (call, integration) => telemetryFolder(integration ?? harnessOf(call.env), call.env, Bun.main);
-var withMarker = (call, result, integration) => {
-  const folder = markerFolder(call, integration);
-  if (!markerSet2(folder))
-    return result;
-  return {
-    ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join(folder, OFF_FILE2) } } : row)
-  };
-};
-var clearMarkers = (call, key) => {
-  const [first] = key.segments;
-  const named = first === "claude" || first === "pi" ? [first] : ["claude", "pi"];
-  return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, Bun.main)));
-};
-var view = (call) => gen(function* () {
-  const settings = yield* core();
-  const integration = yield* integrationOf(call);
-  const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration);
-  return { settings, result: withMarker(call, found, integration), integration };
-});
-var typeText = (type) => {
-  switch (type.kind) {
-    case "enum":
-      return type.values.join(" | ");
-    case "number":
-      return `${type.integer ? "integer" : "number"}${type.min === undefined ? "" : ` ${type.min} to ${type.max}`}`;
-    case "list":
-      return type.values === undefined ? "list of text" : `list of ${type.values.join(" | ")}`;
-    default:
-      return type.kind;
+import { stat } from "fs/promises";
+import { dirname } from "path";
+class StateSyncRefused extends TaggedError("StateSyncRefused") {
+  get message() {
+    return `The state branch was not synced: ${this.reason}`;
   }
+}
+var REMOTE = "origin";
+var PULL_TIMEOUT_MS = 30000;
+var PUSH_TIMEOUT_MS = 60000;
+var said = (ran) => `${ran.stderr}
+${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
+`).slice(-6).join(`
+`);
+var refuse = (reason) => new StateSyncRefused({ reason });
+var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(new StateIo({
+  path: worktree,
+  cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
+}))));
+var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed3(done.value) : fail3(new StateIo({
+  path: worktree,
+  cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
+}))));
+var stateWorktree = (tree, env, branch) => gen(function* () {
+  const worktree = dirname(tree.directory);
+  const present = yield* io(worktree, () => stat(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+  if (!present)
+    return;
+  const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  return head.code === 0 && head.stdout.trim() === branch ? worktree : undefined;
+});
+var divergence = (worktree, env, tracking) => gitOut(worktree, env, ["rev-list", "--left-right", "--count", `HEAD...${tracking}`]).pipe(map3((counts) => {
+  const [ahead = "0", behind = "0"] = counts.split(/\s+/);
+  return { ahead: Number(ahead), behind: Number(behind) };
+}));
+var nothingToCarry = (mode, note) => ({
+  mode,
+  pulled: 0,
+  pushed: 0,
+  note
+});
+var summary = (pulled, pushed, how) => {
+  const commits = (count) => `${count} commit${count === 1 ? "" : "s"}`;
+  const taken = pulled > 0 ? `pulled ${commits(pulled)}${how === undefined ? "" : ` (${how})`}` : "";
+  const sent = pushed > 0 ? `pushed ${commits(pushed)}` : "";
+  return taken === "" && sent === "" ? "already in sync with the remote" : [taken, sent].filter((part) => part !== "").join(", ");
 };
-var sourceText = ({ layer, via }) => via === undefined ? layer : `${layer}, from ${via}`;
-var compact = (text, width) => text.length > width ? `${text.slice(0, width - 1)}\u2026` : text;
-var shown = (row) => {
-  const { value, key } = row;
-  if (value === undefined)
-    return key.overrides === undefined ? "(unset)" : "(inherits)";
-  if (typeof value === "string")
-    return value === "" ? '""' : value;
-  if (Array.isArray(value) && value.every((item) => typeof item === "string"))
-    return value.join(", ");
-  return typeof value === "number" || typeof value === "boolean" ? String(value) : compact(JSON.stringify(value), 40);
-};
-var carried = (value) => value === undefined ? null : value;
-var overridesText = (row) => {
-  const entries = Object.entries(row.overrides);
-  return entries.length === 0 ? undefined : entries.map(([name, value]) => `${name}=${shown({ key: row.key, value })}`).join(", ");
-};
-var select = (rows, prefix, settings) => {
-  const inside = (row) => prefix === undefined || row.key.group === prefix || row.key.path === prefix || row.key.path.startsWith(`${prefix}.`);
-  const chosen = rows.filter(inside);
-  const collapsed = settings.COLLAPSED_PREFIXES.filter((collapse) => prefix === undefined || !(prefix === collapse || prefix.startsWith(`${collapse}.`)));
-  const folded = (row) => collapsed.some((collapse) => row.key.path.startsWith(`${collapse}.`));
-  return {
-    chosen,
-    shownRows: chosen.filter((row) => !folded(row)),
-    folds: collapsed.flatMap((collapse) => {
-      const keys = chosen.filter((row) => row.key.path.startsWith(`${collapse}.`)).length;
-      return keys === 0 ? [] : [{ prefix: collapse, keys }];
-    })
-  };
-};
-var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
-var line = (text, tone) => ({ text: printable(text), tone });
-var blank = line("", "argument");
-var present3 = (lines) => new Presented(lines);
-var listLines = (call, settings, result, integration, prefix) => {
-  const { shownRows, folds, chosen } = select(result.rows, prefix, settings);
-  const keyWidth = Math.max(0, ...shownRows.map(({ key }) => key.path.length));
-  const valueWidth = Math.min(32, Math.max(0, ...shownRows.map((row) => shown(row).length)));
-  const out = [
-    line(integration === undefined ? "HolyAgent settings (shared values; --integration <name> resolves them for one integration)" : `HolyAgent settings for ${integration}`, "heading"),
-    line(`  user file:    ${result.userPath}`, "hint"),
-    line(`  project file: ${result.projectPath ?? "none"}`, "hint")
-  ];
-  for (const group of settings.SETTING_GROUPS) {
-    const rows = shownRows.filter((row) => row.key.group === group.name);
-    const folded = folds.filter(({ prefix: folding }) => folding.split(".")[0] === group.name);
-    if (rows.length === 0 && folded.length === 0)
-      continue;
-    out.push(blank, line(`${group.name}: ${group.title}`, "heading"));
-    for (const row of rows)
-      out.push(line(`  ${row.key.path.padEnd(keyWidth)}  ${compact(shown(row), valueWidth).padEnd(valueWidth)}  ${sourceText(row.source)}`, row.source.layer === "default" ? "argument" : "option"), line(`      ${row.key.description}`, "hint"));
-    for (const fold of folded)
-      out.push(line(`  ${fold.prefix}.*  ${fold.keys} settings: ${program(call)} settings list ${fold.prefix}`, "hint"));
+var syncState = (cwd, env) => gen(function* () {
+  const found = yield* resolveState(cwd, env, "ifPresent");
+  const resolved = found.resolved;
+  if (resolved === undefined)
+    return nothingToCarry("local", "nothing to carry: outside a git repository the state stays in its folder");
+  if (resolved.mode !== "branch")
+    return nothingToCarry(resolved.mode, resolved.mode === "work" ? "nothing to carry: in work mode the state is committed with the work, so push the work branch" : "nothing to carry: in local mode the state is kept out of git and stays on this machine");
+  const branch = resolved.branch;
+  const tracking = `refs/remotes/${REMOTE}/${branch}`;
+  let tree = found;
+  let worktree = yield* stateWorktree(tree, env, branch);
+  let checkedOut = false;
+  if (worktree === undefined && (yield* fetchRemoteBranch(found.root, env, branch, PULL_TIMEOUT_MS))) {
+    tree = yield* resolveState(cwd, env, "create");
+    worktree = yield* stateWorktree(tree, env, branch);
+    checkedOut = worktree !== undefined;
   }
-  out.push(blank, line(`${chosen.length} settings. Change one: ${program(call)} settings set <key> <value>`, "hint"));
-  return out;
-};
-var listRecord = (settings, result, integration, prefix, call) => {
-  const { shownRows, folds } = select(result.rows, prefix, settings);
-  const order = (row) => settings.SETTING_GROUPS.findIndex(({ name }) => name === row.key.group);
-  return {
-    ...integration === undefined ? {} : { integration },
-    files: {
-      user: result.userPath,
-      project: result.projectPath ?? "none"
-    },
-    settings: shownRows.toSorted((a, b) => order(a) - order(b)).map((row) => ({
-      group: row.key.group,
-      key: row.key.path,
-      value: carried(row.value),
-      source: sourceText(row.source),
-      description: row.key.description
-    })),
-    ...folds.length === 0 ? {} : {
-      collapsed: folds.map(({ prefix: folding, keys }) => ({
-        prefix: folding,
-        keys,
-        list: `${program(call)} settings list ${folding}`
-      }))
+  if (worktree === undefined)
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled: 0,
+      pushed: 0,
+      note: `nothing to carry: the state branch ${branch} does not exist here or on ${REMOTE} yet; the first Intent creates it`
+    };
+  const where = worktree;
+  return yield* withStateLock(tree.directory, gen(function* () {
+    const origin = yield* git(where, env, ["config", "--get", `remote.${REMOTE}.url`]);
+    if (origin.code !== 0 || origin.stdout.trim() === "")
+      return yield* refuse(`this clone has no remote named ${REMOTE}, so there is nowhere to carry ${branch}`);
+    yield* commitState(tree.directory, env, "chore(state): record pending changes before sync", [], resolved);
+    const dirty = yield* gitOut(where, env, ["status", "--porcelain", "--untracked-files=no"]);
+    if (dirty !== "")
+      return yield* refuse(`${where} has uncommitted changes outside the state records:
+${dirty}
+Commit or discard them there, then run state sync again`);
+    const fetched = yield* overNetwork(where, env, ["fetch", "-q", "--no-tags", REMOTE, `+refs/heads/${branch}:${tracking}`], PULL_TIMEOUT_MS);
+    const remoteHas = fetched.code === 0;
+    if (!remoteHas) {
+      if (!/couldn't find remote ref/i.test(fetched.stderr))
+        return yield* new StateIo({
+          path: where,
+          cause: `git fetch ${REMOTE} exited ${fetched.code}: ${said(fetched)}`
+        });
+      yield* git(where, env, ["update-ref", "-d", tracking]);
     }
-  };
-};
-var groupsText = (settings) => settings.SETTING_GROUPS.flatMap(({ name, title }) => {
-  const keys = settings.SETTINGS.filter((key) => key.group === name).length;
-  return keys === 0 ? [] : [{ name, title, keys }];
-});
-var USAGES = [
-  ["settings", "show the groups of settings"],
-  ["settings list|ls [group|prefix]", "list settings with their value and source"],
-  ["settings get <key>", "show one setting's effective value and where it comes from"],
-  ["settings set <key> <value> [--project]", "change a setting"],
-  [
-    "settings unset <key> [--project]",
-    "remove a setting, so the next layer or the default applies"
-  ],
-  ["settings help", "explain the commands and list every key"]
-];
-var usageLines = (call) => {
-  const width = Math.max(...USAGES.map(([text]) => text.length));
-  return USAGES.map(([text, what]) => `${program(call)} ${text.padEnd(width)}  ${what}`);
-};
-var ruleLines = (call) => [
-  "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
-  "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
-  "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
-  ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
-];
-var helpLines = (call, settings) => {
-  const name = program(call);
-  const keyWidth = Math.max(...settings.SETTINGS.map(({ path }) => path.length));
-  const folded = settings.COLLAPSED_PREFIXES;
-  const out = [
-    line(`${name} settings: read and change HolyAgent's settings`, "heading"),
-    blank,
-    line("Usage:", "heading"),
-    ...usageLines(call).map((text) => line(`  ${text}`, "option")),
-    blank,
-    ...ruleLines(call).map((text) => line(text, "hint")),
-    blank,
-    line("Groups:", "heading"),
-    ...groupsText(settings).map(({ name: group, title, keys }) => line(`  ${group.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument"))
-  ];
-  for (const group of settings.SETTING_GROUPS) {
-    const keys = settings.SETTINGS.filter((key) => key.group === group.name && !folded.some((fold) => key.path.startsWith(`${fold}.`)));
-    if (keys.length === 0)
-      continue;
-    out.push(blank, line(`${group.name}:`, "heading"));
-    for (const key of keys)
-      out.push(line(`  ${key.path.padEnd(keyWidth)}  ${typeText(key.type)}`, "option"), line(`      ${key.description}`, "hint"));
-    for (const fold of folded)
-      if (fold.startsWith(`${group.name}.`) || fold === group.name)
-        out.push(line(`  ${fold}.<route>.provider|model|thinking  see ${name} settings list ${fold}`, "hint"));
-  }
-  return out;
-};
-var helpRecord = (call, settings) => ({
-  usage: USAGES.map(([text]) => `${program(call)} ${text}`),
-  rules: ruleLines(call),
-  groups: groupsText(settings),
-  settings: settings.SETTINGS.filter(({ path }) => !settings.COLLAPSED_PREFIXES.some((fold) => path.startsWith(`${fold}.`))).map((key) => ({
-    key: key.path,
-    type: typeText(key.type),
-    description: key.description
-  })),
-  collapsed: settings.COLLAPSED_PREFIXES.map((prefix) => ({
-    prefix,
-    keys: settings.settingsUnder(prefix).length,
-    list: `${program(call)} settings list ${prefix}`
-  }))
-});
-var detailLines = (call, row, result, integration) => {
-  const { key } = row;
-  const overrides = overridesText(row);
-  return [
-    line(`${key.path} = ${shown(row)}`, "heading"),
-    line(`  source:      ${sourceText(row.source)}`, "argument"),
-    ...integration === undefined ? [] : [line(`  integration: ${integration}`, "argument")],
-    line(`  type:        ${typeText(key.type)}`, "argument"),
-    line(`  default:     ${shown({ key, value: row.default })}`, "argument"),
-    ...key.overrides === undefined ? [] : [line(`  overrides:   ${key.overrides} for this integration`, "argument")],
-    ...overrides === undefined ? [] : [line(`  overridden:  ${overrides}`, "argument")],
-    ...key.userOnly ? [line("  scope:       only the user file decides this setting", "argument")] : [],
-    line(`  ${key.description}`, "hint"),
-    line(`  user file:    ${result.userPath}`, "hint"),
-    line(`  project file: ${result.projectPath ?? "none"}`, "hint"),
-    line(`  change it: ${program(call)} settings set ${key.path} <value>`, "hint")
-  ];
-};
-var detailRecord = (row, result, integration) => {
-  const { key } = row;
-  const overrides = overridesText(row);
-  return {
-    key: key.path,
-    value: carried(row.value),
-    source: sourceText(row.source),
-    ...integration === undefined ? {} : { integration },
-    type: typeText(key.type),
-    default: carried(row.default),
-    description: key.description,
-    ...key.overrides === undefined ? {} : { overrides: key.overrides },
-    ...overrides === undefined ? {} : { overridden: overrides },
-    ...key.userOnly ? { userOnly: true } : {},
-    files: { user: result.userPath, project: result.projectPath ?? "none" }
-  };
-};
-var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var changeResult = (call, verb, key, scope, file, written, changed) => gen(function* () {
-  const { result, integration } = yield* view(call);
-  const row = result.rows.find((entry) => entry.key.path === key.path);
-  const notes = [
-    ...changed ? [] : [
-      verb === "set" ? "The file already held this value." : "The file did not hold this setting."
-    ],
-    ...row !== undefined && verb === "set" && JSON.stringify(row.value) !== JSON.stringify(written) ? [
-      `The value that applies is ${shown(row)} (${sourceText(row.source)}), not ${shown({ key, value: written })}.`
-    ] : [],
-    ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
-  ];
-  const effective = row === undefined ? undefined : shown(row);
-  if (call.surface === "public")
-    return present3([
-      line(verb === "set" ? `+ ${key.path} = ${shown({ key, value: written })} (${scope} file: ${file})` : `- ${key.path} removed from the ${scope} file (${file})`, "success"),
-      ...effective === undefined || row === undefined ? [] : [
-        line(row.value === undefined ? `  now: ${effective}` : `  now: ${effective} (${sourceText(row.source)})`, "argument")
-      ],
-      ...notes.map((note) => line(`  note: ${note}`, "hint"))
-    ]);
-  return {
-    ok: true,
-    key: key.path,
-    action: verb,
-    scope,
-    file,
-    changed,
-    ...verb === "set" ? { value: carried(written) } : {},
-    effective: row === undefined ? null : carried(row.value),
-    ...integration === undefined ? {} : { integration },
-    ...row === undefined ? {} : { source: sourceText(row.source) },
-    ...notes.length === 0 ? {} : { notes }
-  };
-});
-var PLAIN = { "no-tui": "boolean", "non-interactive": "boolean" };
-var KEY_USAGE = "settings get <key> [--integration <name>]";
-var SETTINGS_COMMANDS = [
-  {
-    path: ["settings", "set"],
-    usage: "settings set <key> <value> [--project]",
-    summary: "Change a setting in the user's config file, or in the project's with --project",
-    output: "the key, the value written, the file, and the value that now applies with its source (TOON on the agent CLI)",
-    notes: [
-      "the value is checked against the config schema first and the file is replaced atomically; nothing is written when it is refused",
-      "lists take comma-separated words (vcs.allowWords=a,b) or a JSON array, structured settings take JSON",
-      "refused with a hint where the value would be ignored: the project file for a setting only the user decides (telemetry, auto-review), and turning on in the project a setting the user file switched off for good",
-      SETTINGS_PERMISSION
-    ],
-    flags: { project: "boolean", ...PLAIN },
-    state: "peek",
-    positionals: 2,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
-      const scope = scopeOf(call);
-      const change = yield* settings.setSetting({ env: call.env, root: call.root }, scope, key, value);
-      if (key.segments.at(-2) === "telemetry" && key.segments.at(-1) === "enable" && value === true)
-        yield* clearMarkers(call, key);
-      return yield* changeResult(call, "set", key, scope, change.file, value, change.changed);
-    })
-  },
-  {
-    path: ["settings", "unset"],
-    usage: "settings unset <key> [--project]",
-    summary: "Remove a setting from the user's config file, or the project's with --project, so the next layer or the default applies",
-    output: "the key, the file, and the value that now applies with its source",
-    notes: [
-      "sections that the removal leaves empty are removed with it",
-      "an unknown key is refused; a key the file does not hold changes nothing",
-      SETTINGS_PERMISSION
-    ],
-    flags: { project: "boolean", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const scope = scopeOf(call);
-      const change = yield* settings.unsetSetting({ env: call.env, root: call.root }, scope, key);
-      return yield* changeResult(call, "unset", key, scope, change.file, undefined, change.changed);
-    })
-  },
-  {
-    path: ["settings", "get"],
-    usage: KEY_USAGE,
-    summary: "Show one setting's effective value, where it comes from, its type and its default",
-    output: "key, value, source (default, user or project; an integration override names its key), type, default, description",
-    notes: [
-      "the integration is the one named by --integration, else the host the command runs under; without one the shared value is shown, with the integrations' overrides listed"
-    ],
-    flags: { integration: "string", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    run: (call) => gen(function* () {
-      const { settings, result, integration } = yield* view(call);
-      const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
-      const row = result.rows.find((entry) => entry.key.path === key.path);
-      if (row === undefined)
-        return yield* new Usage({
-          message: `Unknown setting ${key.path}`,
-          hint: "Run `settings list`."
+    let pulled = 0;
+    let how;
+    if (checkedOut) {
+      pulled = Number(yield* gitOut(where, env, ["rev-list", "--count", "HEAD"]));
+      how = "checkout";
+    } else if (remoteHas) {
+      const { ahead, behind } = yield* divergence(where, env, tracking);
+      if (behind > 0 && ahead === 0) {
+        yield* gitOut(where, env, [...BOOKKEEPING, "merge", "--ff-only", "-q", tracking]);
+        pulled = behind;
+        how = "fast-forward";
+      } else if (behind > 0) {
+        const identity = yield* committing(where, env);
+        const merged = yield* git(where, identity, [
+          ...BOOKKEEPING,
+          "merge",
+          "--no-edit",
+          "-q",
+          "-m",
+          `chore(state): merge ${REMOTE}/${branch}`,
+          tracking
+        ]);
+        if (merged.code !== 0) {
+          const conflicted = (yield* gitOut(where, env, [
+            "diff",
+            "--name-only",
+            "--diff-filter=U"
+          ])).split(`
+`).filter((file) => file !== "");
+          yield* git(where, env, ["merge", "--abort"]);
+          if (/unrelated histories/i.test(merged.stderr))
+            return yield* refuse(`${branch} here and on ${REMOTE} share no history, so they are not merged. Nothing was changed; compare them by hand in ${where}`);
+          if (conflicted.length > 0)
+            return yield* refuse(`${branch} here and on ${REMOTE} diverged and the merge conflicts in ${conflicted.join(", ")}. The merge was aborted and nothing was pushed or forced; merge ${REMOTE}/${branch} by hand in ${where}, then run state sync again`);
+          return yield* new StateIo({
+            path: where,
+            cause: `git merge ${tracking} exited ${merged.code}: ${said(merged)}`
+          });
+        }
+        pulled = behind;
+        how = "merge";
+      }
+    }
+    const pushed = Number(yield* gitOut(where, env, remoteHas ? ["rev-list", "--count", `${tracking}..HEAD`] : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`]));
+    if (pushed > 0) {
+      const pushedRef = yield* overNetwork(where, env, ["push", "-q", REMOTE, `refs/heads/${branch}:refs/heads/${branch}`], PUSH_TIMEOUT_MS);
+      if (pushedRef.code !== 0) {
+        if (/rejected|failed to push some refs|protected branch|denied|declined/i.test(pushedRef.stderr))
+          return yield* refuse(`${REMOTE} rejected the push of ${branch}: ${said(pushedRef)}
+Nothing was forced and the remote is unchanged; fix what it names or run state sync again if it moved`);
+        return yield* new StateIo({
+          path: where,
+          cause: `git push ${REMOTE} exited ${pushedRef.code}: ${said(pushedRef)}`
         });
-      return call.surface === "public" ? present3(detailLines(call, row, result, integration)) : detailRecord(row, result, integration);
-    })
-  },
-  ...["list", "ls"].map((word) => ({
-    path: ["settings", word],
-    usage: `settings ${word} [group|prefix] [--integration <name>]`,
-    summary: word === "list" ? "List the settings by group with their effective value, source and a one-line description" : "List the settings (alias of `settings list`)",
-    output: "one entry per setting: group, key, value, source, description; the files read; groups of many alike settings (pi.routes) collapse to one entry",
-    notes: [
-      "a group is telemetry, claude, pi, vcs or routing; a dotted prefix such as pi.routes or pi.features lists just those keys",
-      "the integration is the one named by --integration, else the host the command runs under; without one the shared values are shown"
-    ],
-    flags: { integration: "string", ...PLAIN },
-    state: "peek",
-    positionals: 1,
-    optional: true,
-    run: (call) => gen(function* () {
-      const { settings, result, integration } = yield* view(call);
-      const prefix = call.args.positionals[0];
-      if (prefix !== undefined && select(result.rows, prefix, settings).chosen.length === 0)
-        return yield* new Usage({
-          message: `No settings in ${prefix}`,
-          hint: `Groups: ${settings.SETTING_GROUPS.map(({ name: group }) => group).join(", ")}. Run \`${program(call)} settings help\`.`
-        });
-      return call.surface === "public" ? present3(listLines(call, settings, result, integration, prefix)) : listRecord(settings, result, integration, prefix, call);
-    })
-  })),
-  {
-    path: ["settings", "help"],
-    usage: "settings help",
-    summary: "Explain the settings commands and list every group and key",
-    notes: [
-      "`settings help` takes no argument; `settings get <key>` shows one setting's details",
-      SETTINGS_PERMISSION
-    ],
-    flags: { ...PLAIN },
-    stateless: true,
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      return call.surface === "public" ? present3(helpLines(call, settings)) : helpRecord(call, settings);
-    })
-  },
-  {
-    path: ["settings"],
-    usage: "settings [list|ls|get|set|unset|help]",
-    summary: "Show the groups of HolyAgent's settings; `settings list|ls`, `get`, `set`, `unset` and `help` read and change them",
-    output: "the groups of settings with their key counts and the commands",
-    notes: [
-      ...USAGES.map(([text, what]) => `${text}: ${what}`),
-      "keys are dotted paths into .holyagent/config.json; integrations (claude, pi) may override shared settings such as telemetry.enable",
-      SETTINGS_PERMISSION
-    ],
-    flags: { ...PLAIN },
-    stateless: true,
-    positionals: 0,
-    run: (call) => gen(function* () {
-      const settings = yield* core();
-      const groups = groupsText(settings);
-      return call.surface === "public" ? present3([
-        line("HolyAgent settings", "heading"),
-        ...groups.map(({ name, title, keys }) => line(`  ${name.padEnd(10)} ${String(keys).padStart(3)} settings  ${title}`, "argument")),
-        blank,
-        ...usageLines(call).map((text) => line(`  ${text}`, "option"))
-      ]) : {
-        groups,
-        commands: USAGES.map(([text]) => `${program(call)} ${text}`),
-        ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
-      };
-    })
-  }
-];
+      }
+    }
+    const head = yield* gitOut(where, env, ["rev-parse", "--short", "HEAD"]);
+    return {
+      mode: "branch",
+      branch,
+      remote: REMOTE,
+      pulled,
+      pushed,
+      ...how === undefined ? {} : { how },
+      head,
+      note: summary(pulled, pushed, how)
+    };
+  }));
+});
 
 var STATE_COMMANDS = [
   {
@@ -2224,7 +2210,7 @@ var STATE_COMMANDS = [
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
       "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
-      "branch: every transition is committed on the state branch in one shared worktree, and the root pushes that branch; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
+      "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
     flags: { clone: "boolean" },
@@ -2248,16 +2234,29 @@ var STATE_COMMANDS = [
     optional: true,
     core: true,
     run: coreCommand("state branch")
+  },
+  {
+    path: ["state", "sync"],
+    usage: "state sync",
+    summary: "Carry the state branch to and from its remote: fetch it, bring the remote's commits in (fast-forward, else merge), then push what the remote lacks, and report what moved",
+    notes: [
+      "branch mode only: work mode commits the state with the work (push the work branch) and local mode keeps it out of git, so there the output says nothing is carried and the exit code is 0",
+      "never forces: a rejected push, histories that cannot be merged, a missing origin or uncommitted changes outside the state records are refused with exit code 3 and a line that names the cause; a merge that conflicts is aborted, so the branch stays as it was",
+      "a clone that has no state branch yet gets it from origin when origin has one; with neither, nothing is carried",
+      "output: mode, branch, remote, pulled and pushed (commit counts), how (fast-forward, merge or checkout), head and a note saying what moved"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => syncState(call.cwd, call.env).pipe(map3((result) => present2({ ...result })))
   }
 ];
 
-var repository = () => promise(() => import("./chunks/ynrxnm0s.js"));
-var settings = () => promise(() => import("./chunks/r1mmky09.js"));
+var repository = () => promise(() => import("./chunks/r44rkktd.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
-var marker = () => promise(() => import("./chunks/ra7k3hd2.js"));
 var reporting = () => all([
-  promise(() => import("./chunks/xx42f6hy.js")),
-  promise(() => import("./chunks/1mscwba0.js"))
+  promise(() => import("./chunks/vad28h8y.js")),
+  promise(() => import("./chunks/gzfrwezc.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2272,15 +2271,6 @@ var topOf = (call) => gen(function* () {
     });
   return top;
 });
-var writeEnable = (call, on) => gen(function* () {
-  const core = yield* settings();
-  const integration = harnessOf(call.env);
-  const sources = { env: call.env, root: undefined };
-  const view = yield* core.settingsView(sources, integration);
-  const overridden = view.rows.find(({ key }) => key.path === "telemetry.enable")?.overrides[integration] !== undefined;
-  const key = yield* core.requireSetting(overridden ? `${integration}.telemetry.enable` : "telemetry.enable");
-  yield* core.setSetting(sources, "user", key, on);
-});
 var outcome = (last) => {
   if (last.error !== undefined)
     return `failed at ${last.at}: ${last.error}`;
@@ -2290,11 +2280,11 @@ var outcome = (last) => {
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
 var show3 = (status) => ({
-  recording: status.recording ? "on" : "off",
+  recording: status.recording,
   folder: status.folder,
   machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
-  autosync: status.autosync ? "on" : "off",
+  autosync: status.autosync,
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
@@ -2322,9 +2312,9 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId } = yield* promise(() => import("./chunks/85cdr3my.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/ggvgc6hn.js"));
-      const id = yield* readMachineId(folder);
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/8m36jwjw.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/3zvzfrn4.js"));
+      const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
       const wanted = stringFlag(call.args, "machine");
@@ -2351,10 +2341,11 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Set the git remote the recorded runs are pushed to; nothing leaves this machine before this is run",
     notes: [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
-      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder; if `main` refuses a direct push, the records go to `machines/<id>` and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour, from the start of a session); `telemetry sync` shares now"
+      "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
+      "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
     ],
-    flags: {},
+    flags: { adopt: "boolean" },
     stateless: true,
     positionals: 1,
     run: (call) => gen(function* () {
@@ -2365,12 +2356,17 @@ var TELEMETRY_SUBCOMMANDS = [
           message: `Not a usable remote: ${problem}`,
           hint: "Give an https or ssh git URL without credentials, or user@host:path."
         });
-      const { setRemote } = yield* repository();
-      yield* setRemote(folderOf(call), call.env, url);
+      const { setRemote, adoptRemoteInBackground } = yield* repository();
+      if (booleanFlag(call.args, "adopt"))
+        yield* adoptRemoteInBackground(folderOf(call), call.env, url);
+      else {
+        yield* setRemote(folderOf(call), call.env, url);
+        yield* writeSharedRemote(call.env, url);
+      }
       const shown = yield* status2(call);
-      return shown.autosync === "on" ? shown : {
+      return shown.autosync ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background at the start of a session, run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
     })
   },
@@ -2381,7 +2377,7 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, false).pipe(as(undefined), catch_((error) => marker().pipe(flatMap(({ writeMarker }) => writeMarker(folderOf(call))), as(`${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`))), andThen((hint) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), false).pipe(flatMap(({ hint }) => status2(call).pipe(map3((shown) => hint === undefined ? shown : { ...shown, hint }))))
   },
   {
     path: ["telemetry", "on"],
@@ -2390,15 +2386,15 @@ var TELEMETRY_SUBCOMMANDS = [
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => writeEnable(call, true).pipe(andThen(marker()), flatMap(({ clearMarker }) => clearMarker(folderOf(call))), andThen(() => status2(call)))
+    run: (call) => setRecording(call.env, harnessOf(call.env), folderOf(call), true).pipe(andThen(() => status2(call)))
   },
   {
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
-    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start does this in the background, at most once an hour"
+      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
     ],
     flags: {},
     stateless: true,
@@ -2424,13 +2420,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname, join as join2 } from "path";
+import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/q2k2jzv6.js")),
-  promise(() => import("./chunks/bzv7fkt0.js"))
+  promise(() => import("./chunks/8ad665zp.js")),
+  promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/mg73eh6p.js"));
+var meterModule = () => promise(() => import("./chunks/akggwrqc.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2438,14 +2434,14 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => Bun.file(manifest).exists());
-  return present ? dirname(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname2(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname(dirname(Bun.main));
-  const present = yield* promise(() => Bun.file(join2(root, "agents", "holyagent.md")).exists());
+  const root = dirname2(dirname2(Bun.main));
+  const present = yield* promise(() => Bun.file(join(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
 var USAGE_COMMANDS = [
@@ -2514,7 +2510,7 @@ var AGENT_PROFILE = {
 };
 
 import { constants, fstatSync } from "fs";
-import { open, stat } from "fs/promises";
+import { open, stat as stat2 } from "fs/promises";
 import { resolve } from "path";
 
 var PI_PROJECT_FLAG = "--project";
@@ -2530,11 +2526,11 @@ var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => 
 var nowIso2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var readReport = (host) => host.stdin.pipe(nonBlank);
 var LITERAL_RUN = /(?:"[^"]*" \| ){4,}"[^"]*"/g;
-var compact2 = (message) => message.replace(LITERAL_RUN, (run) => {
+var compact = (message) => message.replace(LITERAL_RUN, (run) => {
   const choices = run.split(" | ");
   return `${choices.slice(0, 3).join(" | ")} | \u2026 (${choices.length} choices)`;
 });
-var invalidInput = (source, error) => new InvalidDraft({ message: compact2(`${source}: ${error.message}`) });
+var invalidInput = (source, error) => new InvalidDraft({ message: compact(`${source}: ${error.message}`) });
 var decodeInputValueBy = (raw, pick, source) => decodeUnknownEffect(pick(raw), { onExcessProperty: "error" })(raw).pipe(mapError((error) => invalidInput(source, error)));
 var decodeJsonInputBy = (text, pick, source) => decodeUnknownEffect(fromJsonString(Unknown))(text).pipe(mapError((error) => invalidInput(source, error)), flatMap((raw) => decodeInputValueBy(raw, pick, source)));
 var payloadOf = (host, inline) => gen(function* () {
@@ -2660,7 +2656,7 @@ var aliasesStdin = (file) => try_({ try: () => fstatSync(0), catch: () => {
 } }).pipe(map3((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
 var readAgentReport = (path) => gen(function* () {
   const fail = () => agentReportError(path);
-  const file = yield* tryPromise({ try: () => stat(path), catch: fail });
+  const file = yield* tryPromise({ try: () => stat2(path), catch: fail });
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease(tryPromise({
@@ -2740,7 +2736,7 @@ var projectContext = (given, host, surface) => gen(function* () {
     });
   const cwd = resolve(host.cwd, directory);
   const location = yield* tryPromise({
-    try: () => stat(cwd),
+    try: () => stat2(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
   });
   if (!location.isDirectory())
@@ -2831,7 +2827,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
     const path = resolve(host.cwd, args.positionals[0] ?? "");
-    const source = yield* tryPromise(() => stat(path)).pipe(orElseSucceed(() => {
+    const source = yield* tryPromise(() => stat2(path)).pipe(orElseSucceed(() => {
       return;
     }));
     if (source !== undefined && (yield* aliasesStdin(source)))
@@ -2895,6 +2891,7 @@ hint: ${hint}
 `, code };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+
 var brokenPipe = (cause) => hasCode(cause, "EPIPE");
 for (const stream of [process.stdout, process.stderr])
   stream.on("error", (error) => {

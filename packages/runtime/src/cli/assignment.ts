@@ -1,21 +1,20 @@
 import { Effect } from "effect"
 
 import { CLAUDE_WORDS, type HostWords } from "../domain/host.ts"
-import { record } from "../domain/lifecycle.ts"
-import { findAssignment } from "../domain/project.ts"
-import { agentsFor, RoleTask, routeFor } from "../domain/route.ts"
-import type { Snapshot } from "../state/store.ts"
+import { RoleTask } from "../domain/route.ts"
+import { launchTransition } from "./agent-launch.ts"
 import { coreCommand } from "./core.ts"
-import { AgentMismatch } from "./errors.ts"
 import type { Call, Command } from "./types.ts"
 
-/** The plugin namespace the host knows the specialists under. */
-export const PLUGIN_NAMESPACE = "holyagent"
+// The launch transition lives apart from the command table so the Pi extension, which runs on
+// Node inside Pi, records launches without loading the commands.
+export { launchTransition, PLUGIN_NAMESPACE } from "./agent-launch.ts"
 
-const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
+const DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [{text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`
 
 const DRAFT_NOTES: ReadonlyArray<string> = [
   "required: roleTask, objective and criteria; unknown fields are refused",
+  "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -23,19 +22,38 @@ const DRAFT_NOTES: ReadonlyArray<string> = [
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets",
 ]
 
-const DISPATCH_NOTES: ReadonlyArray<string> = [
-  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
-  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the load average and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
+const LIST_FIELDS =
+  "scope, constraints, criteria, evidence, ownershipPaths, operationalResources, dependencies, independentFrom, serves"
+
+const EDIT_SHAPE = `{objective?, role?: text, <list>?: {add?: [item], remove?: [position|exactText], replace?: [{at: position, with: item}]}, followUpOf?: assignmentId|null, screen?: boolean} where <list> is ${LIST_FIELDS}; an item is text, a criterion {text, blocking, dimension}, an operational resource {kind: local-path, target: absolutePath}`
+
+const EDIT_NOTES: ReadonlyArray<string> = [
+  "only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against, so a Running or finished one is refused (stop it and plan a follow-up with followUpOf), and so is one planned against an older revision, which can no longer be dispatched",
+  "every field and list item is edited on its own, several in one call, applied together or not at all; give only what changes. A list takes add (appended in order), remove (a number is a position counted from 1, a string is the item's exact text) and replace (the item at a position); positions refer to the list as it was before the call. An edit that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused",
+  "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
+  "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment",
 ]
 
+const DISPATCH_NOTES: ReadonlyArray<string> = [
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
+]
+
+// A host without a workflow tool (Codex) launches every specialist straight through its agent tool.
+const launchRoute = (words: HostWords) =>
+  words.workflowTool === undefined
+    ? `to the ${words.agentTool} tool`
+    : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`
+
 const dispatchOutput = (words: HostWords) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when the ${words.workflowTool} tool is disabled or unavailable, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
+  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
 })
 
 const recordHelp = (words: HostWords) => ({
-  summary: `Record the launch of a dispatched Assignment (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>), or roll it back when the launch failed`,
+  summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own). A continued agent keeps the launch it was recorded with",
     words.recordNote,
     ...(words.agentIdNote === undefined ? [] : [words.agentIdNote]),
   ],
@@ -44,62 +62,39 @@ const recordHelp = (words: HostWords) => ({
 const closeNotes = (words: HostWords): ReadonlyArray<string> => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin; a workflow agent cannot be messaged, so draft a follow-up with followUpOf`,
-  "outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report from an inline workflow script is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object",
+  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
 ]
+
+const createSummary = (words: HostWords) =>
+  `Plan an Assignment as Ready without starting it (for plan${words.workflowTool === undefined ? "" : " and workflows"})`
+
+const closeInput = (words: HostWords) =>
+  `the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with \`evidence:\` and one \`<criterion or evidence label>: <support>\` line per blocking criterion and required label. With --report-json it is a JSON report object${words.workflowTool === undefined ? "" : " returned by an agent() that was given a schema"} ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)`
 
 const reportsSummary = (words: HostWords) =>
-  `Write the results of a ${words.journal} to report files named by Assignment id, and list them`
+  words.journal === undefined
+    ? "Not available under this host, which has no workflow journal: pass each report to assignment close"
+    : `Write the results of a ${words.journal} to report files named by Assignment id, and list them`
 
-const reportsNotes = (words: HostWords): ReadonlyArray<string> => [
-  "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
-  "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
-  "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
-  ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
-]
+const reportsNotes = (words: HostWords): ReadonlyArray<string> =>
+  words.journal === undefined
+    ? []
+    : [
+        "the journal is the run's journal.jsonl: `started` entries (key, agentId, label) and `result` entries (key, agentId, result) joined by key; label each agent() with its Assignment id so its report lands in <id>.md",
+        "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
+        "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
+        ...(words.reportsNote === undefined ? [] : [words.reportsNote]),
+      ]
 
-const RECORD_USAGE = "assignment record <id> (--agent <agentId> | --failed)"
+const RECORD_USAGE =
+  "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)"
 const CLOSE_USAGE =
   "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]"
-const LIST_USAGE = "assignment list [--state <state>] [--all] [--full]"
+const LIST_USAGE =
+  "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]"
 
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
-
-const withoutNamespace = (type: string | undefined): string | undefined =>
-  type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
-
-/**
- * The transition that records the launch of a Running Assignment: binds the agent id, or with none
- * returns the Assignment to Ready because the launch failed. The `record` command and the launch
- * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
- * type that was launched must be the one the Assignment's route names.
- */
-export const launchTransition = (
-  snapshot: Snapshot,
-  id: string,
-  agentId: string | undefined,
-  launchedAs?: { readonly type: string | undefined },
-) =>
-  Effect.gen(function* () {
-    const assignment = yield* findAssignment(snapshot.project, id)
-    const route = routeFor(assignment.roleTask)
-    const { model, effort } = route
-    // A screen Assignment may be launched as the agent file of either form; the one a machine
-    // uses is decided at dispatch, and a plain agent never carries the screen tools.
-    const agents = agentsFor(route, assignment.screen)
-    const launched = withoutNamespace(launchedAs?.type)
-    if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
-      return yield* new AgentMismatch({
-        expected: agents.join(" or "),
-        launched: launchedAs.type,
-      })
-    return yield* record(
-      snapshot.project,
-      snapshot.specialists,
-      id,
-      agentId === undefined ? { launched: false } : { launched: true, agentId, model, effort },
-    )
-  })
 
 /** Records the launch of a Running Assignment under the state lock (see {@link launchTransition}). */
 export const recordLaunch = (
@@ -117,13 +112,26 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["assignment", "create"],
     usage: "assignment create [--input <json>]",
-    summary: "Plan an Assignment as Ready without starting it (for plan and workflows)",
+    summary: createSummary(CLAUDE_WORDS),
+    forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
     notes: ["the draft rules are under assignment dispatch"],
     flags: { input: "string" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment create"),
+  },
+  {
+    path: ["assignment", "edit"],
+    usage: "assignment edit <id> [--input <json>]",
+    summary:
+      "Edit a Ready Assignment field by field, single list items included, without resending the record",
+    input: EDIT_SHAPE,
+    notes: EDIT_NOTES,
+    flags: { input: "string" },
+    positionals: 1,
+    core: true,
+    run: coreCommand("assignment edit"),
   },
   {
     path: ["assignment", "dispatch"],
@@ -162,7 +170,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: RECORD_USAGE,
     ...recordHelp(CLAUDE_WORDS),
     forHost: recordHelp,
-    flags: { agent: "string", failed: "boolean" },
+    flags: { agent: "string", type: "string", effort: "string", failed: "boolean" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment record"),
@@ -172,10 +180,9 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: CLOSE_USAGE,
     summary:
       "Finish an Assignment with the specialist's report on stdin; --accept also accepts it from the report's evidence block",
-    input:
-      "the specialist's report as raw text. Required for success; optional for the other outcomes, which store the outcome name when it is empty. With --accept it ends with `evidence:` and one `<criterion or evidence label>: <support>` line per blocking criterion and required label. With --report-json it is a JSON report object returned by an agent() that was given a schema ({status: done|partial|blocked, changed_paths, checks: [{command, exit}], blockers, notes, evidence: [{key, support}]}), which is stored as the text of such a report (fields beyond these are kept in it)",
+    input: closeInput(CLAUDE_WORDS),
     notes: closeNotes(CLAUDE_WORDS),
-    forHost: (words) => ({ notes: closeNotes(words) }),
+    forHost: (words) => ({ input: closeInput(words), notes: closeNotes(words) }),
     flags: { outcome: "string", accept: "string", "report-json": "boolean" },
     positionals: 1,
     core: true,
@@ -198,6 +205,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "reports"],
+    // Codex records no workflow journal to read reports from.
+    hosts: ["claude", "pi"],
     usage: REPORTS_USAGE,
     summary: reportsSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: reportsSummary(words), notes: reportsNotes(words) }),
@@ -213,7 +222,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["assignment", "show"],
     usage: "assignment show <id> [--full]",
-    summary: "Show one Assignment as a line; --full shows everything",
+    summary:
+      "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
     flags: { full: "boolean" },
     positionals: 1,
     core: true,
@@ -223,8 +233,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["assignment", "list"],
     usage: LIST_USAGE,
     summary:
-      "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --full shows everything",
-    flags: { state: "string", all: "boolean", full: "boolean" },
+      "List the Assignments of the Intent in use, a line each; --all lists every Intent's, --role keeps those whose role name or focus has the words, --kind those of a kind of work, --full shows everything",
+    flags: { state: "string", all: "boolean", role: "string", kind: "string", full: "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment list"),

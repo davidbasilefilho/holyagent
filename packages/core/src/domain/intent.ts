@@ -5,12 +5,14 @@ import {
   BaselineAlreadyRecorded,
   DuplicateRecord,
   IntentHasOpenWork,
+  InvalidDraft,
   InvalidTransition,
   NoGoalCriteria,
 } from "./errors.ts"
 import { BaselineInput, changeGoal, Goal, GoalDraftFields, GoalUpdateFields } from "./goal.ts"
 import { IntentId } from "./ids.ts"
 import { decodeInput } from "./input.ts"
+import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./list-edit.ts"
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireOpen } from "./project.ts"
 import { Parked, Snooze } from "./reminder.ts"
@@ -87,11 +89,36 @@ export const createIntent = (project: Project, input: IntentDraft) =>
     return { intent, intents: [intent] } satisfies Change & { intent: Intent }
   })
 
-/** A change to an open Intent. Only a `material` one moves the revision. */
+/**
+ * The fields of an Intent that never change through an update, with why. An input that carries one
+ * is refused with its reason (the id is not here: it only names the Intent to edit).
+ */
+export const IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision:
+    "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline",
+} as const
+
+/**
+ * A change to an open Intent. Only a `material` one moves the revision. Requirements are replaced
+ * as a whole by `requirements` or edited item by item by `editRequirements`, never both;
+ * assumptions are appended by `assumptions` and edited item by item by `editAssumptions`. The
+ * fields in {@link IMMUTABLE_INTENT_FIELDS} are accepted only to be refused with their reason.
+ */
 export const IntentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   requirements: Schema.optionalKey(TextList),
+  editRequirements: Schema.optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
+  editAssumptions: Schema.optionalKey(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
   material: Schema.Boolean,
 })
 /** A decoded Intent update. */
@@ -101,20 +128,63 @@ export type IntentUpdate = typeof IntentUpdate.Type
  * Edits an open Intent. A material change bumps the revision, which makes every Assignment written
  * against the old one stale; a wording fix leaves it. The name of its folder does not change. Any
  * change to the goal criteria is material and clears the baseline; one that is not marked so is
- * refused, as is editing or removing a user criterion without it. Assumptions are appended and are
- * not material.
+ * refused, as is editing or removing a user criterion without it. Assumptions are not material:
+ * they are appended, removed and replaced one at a time and leave the baseline alone. Requirements
+ * are replaced whole or edited one at a time (see {@link applyListEdit}); an edit is applied as a
+ * whole or not at all. A field that never changes (see {@link IMMUTABLE_INTENT_FIELDS}) is refused
+ * with its reason.
  */
 export const updateIntent = (project: Project, intentId: string, input: IntentUpdate) =>
   Effect.gen(function* () {
     const update = yield* decodeInput(IntentUpdate, input)
+    yield* refuseImmutable(update, IMMUTABLE_INTENT_FIELDS)
     const current = yield* findIntent(project, intentId)
     yield* requireOpen(current)
-    const goal = yield* changeGoal(current.id, current.goal, update, update.material)
+    if (update.requirements !== undefined && update.editRequirements !== undefined)
+      return yield* new InvalidDraft({
+        message:
+          "requirements replaces the whole list and editRequirements edits single items: give one of them",
+      })
+    const requirements =
+      update.editRequirements === undefined
+        ? (update.requirements ?? current.requirements)
+        : yield* applyListEdit(
+            "requirements",
+            current.requirements,
+            update.editRequirements,
+            (text) => text,
+          )
+    // The goal appends assumptions to the ones it holds, so an edited list becomes the ones it holds.
+    const edited =
+      update.editAssumptions === undefined
+        ? undefined
+        : yield* applyListEdit(
+            "assumptions",
+            current.goal?.assumptions ?? [],
+            update.editAssumptions,
+            (text) => text,
+          )
+    const held =
+      current.goal === undefined || edited === undefined
+        ? current.goal
+        : { ...current.goal, assumptions: edited }
+    const goal = yield* changeGoal(
+      current.id,
+      held,
+      {
+        ...update,
+        assumptions: [
+          ...(update.assumptions ?? []),
+          ...(current.goal === undefined && edited !== undefined ? edited : []),
+        ],
+      },
+      update.material,
+    )
     const { goal: _goal, ...rest } = current
     const intent: Intent = {
       ...rest,
       objective: update.objective ?? current.objective,
-      requirements: update.requirements ?? current.requirements,
+      requirements,
       revision: update.material ? current.revision + 1 : current.revision,
       ...(goal === undefined ? {} : { goal }),
     }
