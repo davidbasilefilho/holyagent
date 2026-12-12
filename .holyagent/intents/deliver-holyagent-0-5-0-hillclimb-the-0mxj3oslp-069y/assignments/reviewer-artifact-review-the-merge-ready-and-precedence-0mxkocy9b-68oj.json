@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "review-the-merge-ready-and-precedence",
   "objective": "Review the merge-ready and precedence instruction change for correctness, efficiency and consistency across model families before it merges into dev.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-merge-ready (cwd), branch feat/merge-ready-quality; range 370bf4b5..bb4bad3; diff file /home/user/holyagent-work/reports2/merge-ready-review.diff (sources, tests, docs; generated output excluded). Writer report with the final texts: /home/user/holyagent-work/reports2/snqt.md. Load holyagent:instruction-writing and the repository skills requirements and write-skills before judging."
   ],
@@ -32,5 +32,10 @@
   "independentFrom": [
     "assignment-0mxkkewd5-snqt"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T17:14:32.844Z"
+  },
   "createdAt": "2026-12-12T17:14:25.775Z"
 }
