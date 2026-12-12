@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -47,4 +47,18 @@ test("adopting and clearing the remote wait for a config another git process hol
   await holdLock()
   expect(await Effect.runPromise(clearRemote(folder, env))).toBe(true)
   expect(await origin()).toBe("")
+})
+
+test("a repository another run is still creating is made complete before the remote is set", async () => {
+  // A background adopt's `git init` has made `.git` and its folders but not yet HEAD or config.
+  const half = await mkdtemp(join(tmpdir(), "holyagent-half-init-"))
+  try {
+    await mkdir(join(half, ".git", "objects"), { recursive: true })
+    await mkdir(join(half, ".git", "refs"), { recursive: true })
+    await Effect.runPromise(setRemote(half, env, "https://example.invalid/a.git"))
+    const url = await $`git -C ${half} remote get-url origin`.nothrow().quiet()
+    expect(url.stdout.toString().trim()).toBe("https://example.invalid/a.git")
+  } finally {
+    await rm(half, { recursive: true, force: true })
+  }
 })
