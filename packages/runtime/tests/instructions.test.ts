@@ -515,7 +515,7 @@ describe("instruction sources", () => {
         family,
         stub: false,
       })
-      expect({ family, advice: /local mode|recommend|warn/i.test(sentence) }).toEqual({
+      expect({ family, advice: /local mode|recommend|warn/i.test(section) }).toEqual({
         family,
         advice: false,
       })

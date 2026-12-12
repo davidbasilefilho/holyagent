@@ -16490,14 +16490,17 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
   ];
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
+  const forms = (text) => [...new Set([text, fold(text)])];
   for (const key of keys)
-    name(normalizedKey(fold(key)), key);
+    for (const form of forms(key))
+      name(normalizedKey(form), key);
   const labels = new Map;
-  for (const { text } of assignment.criteria) {
-    const label = normalizedKey(labelOf(fold(text)));
-    if (label !== "")
-      labels.set(label, (labels.get(label) ?? new Set).add(text));
-  }
+  for (const { text } of assignment.criteria)
+    for (const form of forms(text)) {
+      const label = normalizedKey(labelOf(form));
+      if (label !== "")
+        labels.set(label, (labels.get(label) ?? new Set).add(text));
+    }
   for (const [label, texts] of labels)
     if (texts.size === 1)
       for (const text of texts)
@@ -16505,8 +16508,9 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
   for (const { id } of goal)
     name(normalizedKey(id), goalKey(id));
   for (const { id, text } of goal)
-    if (!known.has(normalizedKey(fold(text))))
-      name(normalizedKey(fold(text)), goalKey(id));
+    for (const form of forms(text))
+      if (!known.has(normalizedKey(form)))
+        name(normalizedKey(form), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {

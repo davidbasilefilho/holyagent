@@ -176,6 +176,36 @@ describe("a criterion or evidence label that names the home directory is still a
     await expectPortable(ctx, id)
   })
 
+  test("accept with the home known takes a result stored while it was not, which kept the raw path", async () => {
+    const ctx = context()
+    const id = await running(ctx)
+    await Effect.runPromise(
+      assignment.close({ ...ctx, env: {} }, { id, outcome: "success", report: prose() }),
+    )
+    await Effect.runPromise(assignment.accept(ctx, { id, rationale: `checked ${out()}` }))
+    const shown = JSON.parse(await stored(ctx, id)) as {
+      readonly acceptance: { readonly criteria: ReadonlyArray<{ criterion: string }> }
+    }
+    expect(shown.acceptance.criteria.map(({ criterion }) => criterion)).toEqual([
+      `The output exists at ${out()}`,
+    ])
+  })
+
+  test("a line for another path under the home directory supports nothing", async () => {
+    const ctx = context()
+    const id = await running(ctx)
+    const other = prose().replace(
+      `- The output exists at ${out()}`,
+      `- The output exists at ${join(home, "other.txt")}`,
+    )
+    const failure = await Effect.runPromise(
+      assignment
+        .close(ctx, { id, outcome: "success", report: other, accept: "checked" })
+        .pipe(Effect.flip),
+    )
+    expect(failure._tag).toBe("InsufficientAcceptance")
+  })
+
   test("a report that names neither key still fails the acceptance with the declared texts", async () => {
     const ctx = context()
     const id = await running(ctx)

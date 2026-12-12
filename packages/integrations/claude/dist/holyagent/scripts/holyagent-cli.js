@@ -123,7 +123,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/ds7k1pvn.js";
+} from "./chunks/sjm3ka61.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -1666,7 +1666,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/yehsktky.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/f8ztzesg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
