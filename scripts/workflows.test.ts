@@ -611,7 +611,9 @@ describe("reconcile.yml", () => {
         if?: string
         environment?: string
         permissions?: Record<string, string>
+        env?: Record<string, string>
         steps: Array<{
+          if?: string
           id?: string
           name?: string
           uses?: string
@@ -639,6 +641,28 @@ describe("reconcile.yml", () => {
     expect(job?.if).toBe(
       "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
     )
+  })
+
+  test("before the App setup, a dev run warns and passes, a main run fails, and nothing else runs", () => {
+    const steps = job?.steps ?? []
+    // A boolean of the two secrets, never their values.
+    expect(job?.env).toEqual({
+      APP_CONFIGURED: "${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}",
+    })
+    const [report, ...rest] = steps
+    expect(report?.name).toBe("Report a missing App setup")
+    expect(report?.if).toBe("env.APP_CONFIGURED != 'true'")
+    expect(report?.env).toEqual({ BRANCH: "${{ github.ref_name }}" })
+    expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
+    expect(report?.run).toContain("::error title=Reconcile is not set up::")
+    expect(report?.run).toContain("::warning title=Reconcile is not set up::")
+    expect(report?.run).toContain("docs/development.md")
+    // The error and its exit come before the warning, inside the main branch of the test.
+    const run = report?.run ?? ""
+    expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
+    expect(run.indexOf("exit 1")).toBeLessThan(run.indexOf("::warning"))
+    expect(rest.length).toBeGreaterThan(0)
+    for (const step of rest) expect(step.if).toBe("env.APP_CONFIGURED == 'true'")
   })
 
   test("mints the App token with a pinned action, scoped to this repository, and only for the script", () => {
