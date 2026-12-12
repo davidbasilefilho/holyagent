@@ -50,12 +50,57 @@ export const writeCompleteSettings = async (
 }
 
 /**
- * Makes a home directory look set up: `ctx7` in Bun's global bin directory and the required keys in
- * the user settings. The SessionStart hook then adds no setup line.
+ * Saves the person's answer about recording in the user config of a home, as setup's telemetry
+ * questions do: `telemetry.enable` is then a boolean there, and the SessionStart hook no longer
+ * asks.
+ */
+export const answerTelemetry = async (home: string, enable = true): Promise<void> => {
+  await mkdir(join(home, ".holyagent"), { recursive: true })
+  await writeFile(
+    join(home, ".holyagent", "config.json"),
+    JSON.stringify({ telemetry: { enable } }),
+  )
+}
+
+/** What a cloud setup run of the claude.ai environment's script leaves in the shared home. */
+export interface CloudRunFixture {
+  /** The channel the run recorded; null while none is chosen. Defaults to `latest`. */
+  readonly channel?: string | null
+  /** The `!` lines of its failed steps. */
+  readonly failed?: ReadonlyArray<string>
+  readonly version?: string
+}
+
+/**
+ * Writes the record a cloud setup run leaves in `~/.holyagent/cloud-setup.json`, as the script line
+ * of the environment does before Claude Code starts. A clean one with a channel adds nothing to the
+ * SessionStart line.
+ */
+export const writeCloudRun = async (home: string, run: CloudRunFixture = {}): Promise<void> => {
+  await mkdir(join(home, ".holyagent"), { recursive: true })
+  await writeFile(
+    join(home, ".holyagent", "cloud-setup.json"),
+    JSON.stringify({
+      at: "2026-12-12T00:00:00.000Z",
+      version: run.version ?? "0.5.0",
+      channel: run.channel === undefined ? "latest" : run.channel,
+      failed: run.failed ?? [],
+    }),
+  )
+}
+
+/**
+ * Makes a home directory look set up: `ctx7` in Bun's global bin directory, the required keys in
+ * the user settings, the answer about telemetry in the user config and the record of a clean cloud
+ * setup run. The SessionStart hook then adds no setup line.
  */
 export const completeSetup = async (home: string): Promise<void> => {
   await installPrograms(home)
   await writeCompleteSettings(join(home, ".claude"))
+  await answerTelemetry(home)
+  // A clean cloud setup run, so a test that runs in a cloud container (or sets
+  // CLAUDE_CODE_REMOTE) finds the environment's script as done as the settings.
+  await writeCloudRun(home)
 }
 
 /** A temporary directory, removed by the returned function. */

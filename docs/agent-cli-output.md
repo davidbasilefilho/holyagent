@@ -75,7 +75,7 @@ HolyCodex v0.16.12 is the precedent for shipping separate executables and valida
 
 ## Managed Codex Cloud setup
 
-The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a pinned line in the environment's Install script ([the line](install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
+The public `holyagent setup codex --cloud [--non-interactive] [--dry-run]` is the one-line route: a line in the environment's Install script ([the line](install/codex-cloud.md#the-setup-script-line)) prepares the profile at `CODEX_HOME`, else `~/.codex`, and prints report lines rather than TOON; like `setup claude --cloud`, it exits 0 beside a failed step so the environment still starts. The commands below are the agent CLI's older Install-script route, which stays beside it; both are untested in a real Codex Cloud environment.
 
 Use `holyagent-cli setup codex cloud` or `--instructions` for read-only preparation steps. With the verified Cloud startup profile already supplied in `CODEX_HOME`, use `--apply` for non-interactive native profile setup or `--apply --dry-run` to preview. A successful apply returns `profile-configured`, not managed runtime activation. See the [managed Cloud guide](install/codex-cloud.md).
 

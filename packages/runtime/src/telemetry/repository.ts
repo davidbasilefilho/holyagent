@@ -45,6 +45,7 @@ import {
   telemetryEnabled,
   telemetryMachineName,
 } from "./setting.ts"
+import { adoptableRemote } from "./shared-remote.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -264,6 +265,28 @@ const git = (
   args: ReadonlyArray<string>,
 ) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args])
 
+/**
+ * {@link git} for a command that writes the repository's config (`init` and `remote add`, `set-url`
+ * or `remove`): a recording run adopting the saved remote in the background may hold `config.lock`
+ * at that moment, and git then refuses at once instead of waiting, so the command is tried again a
+ * few times before its result counts.
+ */
+const gitConfigWrite = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+  args: ReadonlyArray<string>,
+  attempt = 1,
+): ReturnType<typeof git> =>
+  git(folder, env, args).pipe(
+    Effect.flatMap((result) =>
+      result.code !== 0 && attempt < 20 && result.stderr.includes("could not lock config file")
+        ? Effect.sleep("25 millis").pipe(
+            Effect.andThen(gitConfigWrite(folder, env, args, attempt + 1)),
+          )
+        : Effect.succeed(result),
+    ),
+  )
+
 const gitOk = (
   step: string,
   folder: string,
@@ -314,7 +337,19 @@ const writeInfoFiles = (folder: string) =>
 const ensureRepository = (folder: string, env: Readonly<Record<string, string | undefined>>) =>
   (existsSync(join(folder, ".git"))
     ? Effect.void
-    : ensureFolder(folder).pipe(Effect.andThen(gitOk("init", folder, env, ["init", "-q"])))
+    : ensureFolder(folder).pipe(
+        Effect.andThen(gitConfigWrite(folder, env, ["init", "-q"])),
+        Effect.flatMap((result) =>
+          result.code === 0
+            ? Effect.void
+            : Effect.fail(
+                new TelemetryFailed({
+                  step: "init",
+                  detail: result.stderr || `exit ${result.code}`,
+                }),
+              ),
+        ),
+      )
   ).pipe(Effect.andThen(writeInfoFiles(folder)))
 
 /**
@@ -340,9 +375,65 @@ export const setRemote = (
   Effect.gen(function* () {
     yield* ensureRepository(folder, env)
     const known = (yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0
-    yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url])
+    const added = known
+      ? false
+      : (yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url])).code === 0
+    // A run that adopts the saved remote may add `origin` between the two commands: then it is set.
+    if (!added) {
+      const set = yield* gitConfigWrite(folder, env, ["remote", "set-url", "origin", url])
+      if (set.code !== 0)
+        return yield* new TelemetryFailed({
+          step: "remote",
+          detail: set.stderr || `exit ${set.code}`,
+        })
+    }
     rmSync(join(folder, SYNCED_FILE), { force: true })
   })
+
+/**
+ * Gives a repository the remote chosen at setup (see `sharedRemoteFile`) when it has none: the
+ * repository is made first, an `origin` it already has is kept as it is, and the throttle marker is
+ * removed so that a sync starts at the next session. Resolves to whether the remote was added.
+ */
+export const adoptRemote = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+  url: string,
+) =>
+  Effect.gen(function* () {
+    yield* ensureRepository(folder, env)
+    if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0) return false
+    const added = yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url])
+    if (added.code !== 0) {
+      // An origin set meanwhile (by `telemetry remote`, beside this run) is kept, as one set before.
+      if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0) return false
+      return yield* new TelemetryFailed({
+        step: "remote",
+        detail: added.stderr || `exit ${added.code}`,
+      })
+    }
+    rmSync(join(folder, SYNCED_FILE), { force: true })
+    return true
+  })
+
+/**
+ * {@link adoptRemote} for the process a recording run starts in the background: it never fails,
+ * because nobody waits for it, and a failure is kept as the last sync's outcome so that `telemetry`
+ * shows why the remote chosen at setup is missing instead of reporting nothing.
+ */
+export const adoptRemoteInBackground = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+  url: string,
+) =>
+  adoptRemote(folder, env, url).pipe(
+    Effect.catch((error) =>
+      saveOutcome(folder, {
+        at: new Date().toISOString(),
+        error: `the remote chosen at setup could not be set: ${error.message}`,
+      }).pipe(Effect.as(false)),
+    ),
+  )
 
 /**
  * Removes the `origin` remote, so that no later sync sends anything; the records stay. Does nothing
@@ -353,9 +444,31 @@ export const clearRemote = (folder: string, env: Readonly<Record<string, string 
   Effect.gen(function* () {
     if (!existsSync(join(folder, ".git"))) return false
     if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code !== 0) return false
-    yield* gitOk("remote", folder, env, ["remote", "remove", "origin"])
+    const removed = yield* gitConfigWrite(folder, env, ["remote", "remove", "origin"])
+    if (removed.code !== 0)
+      return yield* new TelemetryFailed({
+        step: "remote",
+        detail: removed.stderr || `exit ${removed.code}`,
+      })
     return true
   })
+
+/**
+ * The `origin` URLs exactly as configured, credentials included and no `insteadOf` rewrite applied,
+ * which is the form a remote is added in: what setup compares a repository's remote with, to tell
+ * the remote it forgets from one the person set on their own. Empty when the folder is not a
+ * repository or has no remote.
+ */
+export const configuredRemotes = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<ReadonlyArray<string>> =>
+  existsSync(join(folder, ".git"))
+    ? git(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(
+        Effect.map((result) => (result.code === 0 ? result.stdout.split("\n") : [])),
+        Effect.map((urls) => urls.filter((url) => url !== "")),
+      )
+    : Effect.succeed([])
 
 /**
  * A remote URL without the credentials it may carry (the text before the last `@` of the
@@ -1470,6 +1583,9 @@ export const sync = (folder: string, env: Env) =>
       return { committed: false, pushed: false } satisfies SyncResult
     yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
+    // A repository with no remote takes the one chosen at setup, so this sync shares its runs.
+    const adoptable = yield* adoptableRemote(folder, env)
+    if (adoptable !== undefined) yield* adoptRemote(folder, env, adoptable).pipe(Effect.ignore)
     // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
     const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>
       attempt.pipe(

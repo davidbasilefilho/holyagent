@@ -55,9 +55,6 @@ import {
   isMachineName
 } from "./3naf2wy7.js";
 import {
-  package_default
-} from "./zkea5x6j.js";
-import {
   equals,
   getOrElse,
   fromNullishOr,
@@ -1071,6 +1068,12 @@ var managedCapabilityPackages = (definitions = CAPABILITIES) => [
   ...new Set(definitions.flatMap((capability) => CAPABILITY_FORMS.flatMap((form) => formContent(capability, form)?.packages ?? [])))
 ];
 
+var DEFAULT_RELEASE_CHANNEL = "latest";
+var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT_VERSION.test(value);
+var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
+var ReleaseChannel = String2.check(makeFilter((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed3(value)));
 var VcsSettings = Struct({
   api: optionalKey(Boolean2),
@@ -1233,6 +1236,7 @@ var RoutingSettings = Struct({
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var Config = Struct({
+  releaseChannel: optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
@@ -1267,6 +1271,7 @@ var userLocksOff = (user, path) => FINAL_OFF.some((entry) => entry.path.join("."
 var USER_ONLY = [
   ["pi", "features", "autoReview"],
   ["pi", "autoReview"],
+  ["releaseChannel"],
   ["telemetry"],
   ["claude", "telemetry"],
   ["pi", "telemetry"],
@@ -1767,9 +1772,12 @@ var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
-var CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup claude --cloud --non-interactive)`;
-var CODEX_CLOUD_SETUP_COMMAND = `(cd ~ && bunx --bun holyagent@${package_default.version} setup codex --cloud --non-interactive)`;
-var CLOUD_FIX = `add the line \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
+var cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`;
+var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`;
+var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
+var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
+var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
+var CLOUD_FIX = cloudFix();
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
@@ -2036,4 +2044,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, CLOUD_FIX, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };
+export { fileSystem, SettingRefused, ROLE_DOMAIN, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, isReleaseChannel, RELEASE_CHANNEL_RULE, ReleaseChannel, PiProvider, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, cmdExeArguments, isBatchFile, whichWith, pathKey, pathWithBunBin, shellRunEnvironment, comparableToolPath, isOutsideToolCheckouts, toolPathExclusions, findCommand, EMPTY_BUNFIG, Shell, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, PLUGIN_ID, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, mergeUserSettings, take, undoUserSettings, missingSettingKeys, compactionOverride };

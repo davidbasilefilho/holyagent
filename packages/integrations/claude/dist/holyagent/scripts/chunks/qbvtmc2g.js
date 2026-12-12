@@ -3,7 +3,7 @@
 import {
   Usage,
   refuseLinks
-} from "./9kys9r6c.js";
+} from "./vmx2wmc4.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -20,7 +20,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./vfv9hz5b.js";
+} from "./1xecfhs4.js";
 import"./w4r7p9k9.js";
 import"./3073gen3.js";
 import {
@@ -118,6 +118,10 @@ var walk = (ast, prefix) => {
   ];
 };
 var DESCRIPTIONS = [
+  [
+    "releaseChannel",
+    "The release the cloud setup lines run as root: latest (the default), dev or an exact version such as 0.5.0; latest and dev follow what is published, an exact version never changes"
+  ],
   [
     "telemetry.enable",
     "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository"

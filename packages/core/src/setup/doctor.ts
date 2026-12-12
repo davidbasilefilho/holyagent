@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect"
 
 import { inCloudSession } from "../vcs/identity.ts"
+import { savedChannel } from "./channel.ts"
 import { CTX7_MISE_UNVERIFIED, lookupCtx7 } from "./context7.ts"
 import type { Env } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
@@ -17,7 +18,7 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
-import { CLOUD_FIX, mergeUserSettings, missingSettingKeys } from "./settings.ts"
+import { cloudFix, mergeUserSettings, missingSettingKeys } from "./settings.ts"
 import { Shell } from "./shell.ts"
 import { asStep, installCtx7 } from "./steps.ts"
 import { checkT3Prerequisites, checkT3Settings, t3SettingsFile } from "./t3-settings.ts"
@@ -62,19 +63,19 @@ const checkCtx7 = (env: Env, fix = FIX) =>
  * The fix for failing settings; a scope other than user is named, or the fix would target user. In
  * a cloud session the user settings are the environment's setup script's to write.
  */
-const fixFor = (scope: Scope, cloud: boolean) =>
+const fixFor = (scope: Scope, cloud: boolean, channel: string | undefined) =>
   scope === "user"
     ? cloud
-      ? CLOUD_FIX
+      ? cloudFix(channel)
       : FIX
     : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``
 
-const checkSettings = (file: string, scope: Scope, cloud: boolean) =>
+const checkSettings = (file: string, scope: Scope, cloud: boolean, channel: string | undefined) =>
   missingSettingKeys(file, cloud, scope === "project").pipe(
     Effect.map((missing) =>
       missing.length === 0
         ? pass("settings", file)
-        : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor(scope, cloud)}`),
+        : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor(scope, cloud, channel)}`),
     ),
     Effect.catchTag("SetupFailure", (error) => Effect.succeed(fail("settings", error.message))),
   )
@@ -86,13 +87,18 @@ interface ClaudeTarget {
 }
 
 const checks = (env: Env, target: ClaudeTarget | undefined) =>
-  Effect.all([
-    checkBun,
-    checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-    ...(target === undefined
-      ? []
-      : [checkSettings(target.file, target.scope, inCloudSession(env))]),
-  ])
+  Effect.flatMap(savedChannel(env), (channel) =>
+    Effect.all([
+      checkBun,
+      checkCtx7(
+        env,
+        inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX,
+      ),
+      ...(target === undefined
+        ? []
+        : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
+    ]),
+  )
 
 /**
  * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability
@@ -109,7 +115,7 @@ const checks = (env: Env, target: ClaudeTarget | undefined) =>
  * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
  * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
  * session the plugin entries are not required, and a failing user settings or ctx7 line names the
- * environment setup script that fixes it from the next new session ({@link CLOUD_FIX}); `--fix`
+ * environment setup script that fixes it from the next new session ({@link cloudFix}); `--fix`
  * still repairs the files, which a running session does not reread. An integration that is off
  * (`claude.enable`, `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included
  * (Claude Code's settings check and repair, or every Pi check), and one `~` line at the end says it
