@@ -28,8 +28,8 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 - Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
-- Bring it to merge-ready: on its final head the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good (Code quality below), with nothing blocking the merge. Use the procedure below for the checks and reviews.
-- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
+- Bring it to merge-ready: on its final head the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good (Code quality below). Use the procedure below for the checks and reviews.
+- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery, follow-up pull requests it creates included.
 - Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
@@ -55,7 +55,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
 
-Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it, yours for a small diff and an independent review, where one is available, for a large or risky one. Judge mergeability first (the repository's CI, protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
+Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it: yours, or an independent review where the risk, the user or repository policy warrant one. Judge mergeability first (the repository's protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
@@ -306,8 +306,8 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 - Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
-- Bring it to merge-ready: on its final head the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good (Code quality below), with nothing blocking the merge. Use the procedure below for the checks and reviews.
-- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
+- Bring it to merge-ready: on its final head the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good (Code quality below). Use the procedure below for the checks and reviews.
+- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery, follow-up pull requests it creates included.
 - Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
@@ -333,7 +333,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
 
-Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it, yours for a small diff and an independent review, where one is available, for a large or risky one. Judge mergeability first (the repository's CI, protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
+Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it: yours, or an independent review where the risk, the user or repository policy warrant one. Judge mergeability first (the repository's protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
@@ -1703,7 +1703,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -1809,7 +1809,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -1915,7 +1915,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2021,7 +2021,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2127,7 +2127,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2233,7 +2233,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2390,7 +2390,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2496,7 +2496,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2652,7 +2652,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2758,7 +2758,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -2914,7 +2914,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -3079,7 +3079,7 @@ Finish the authorized work first, so that an approval the rules reserve is the l
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -3306,9 +3306,9 @@ The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its bra
 
 ### Merging
 
-A PR is merge-ready when, on its final head, the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good: mergeable first (the repository's CI, protection, review bar and conventions), then readable, well organized, efficient and secure, and correct with tests where behavior changed. Judge that with one read of the whole PR diff on that head, sized to the risk: yours for a small diff, an independent reviewer's for a large or risky one. Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling it ready; a taste or optional finding never holds it.
+A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good: mergeable first (the repository's protection, review bar and conventions), then readable, well organized, efficient and secure, and correct with tests where behavior changed. Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it.
 
-Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery, without asking again. Recheck head, approvals, checks and protections before merging. A PR that is not merge-ready stays unmerged, with what is missing reported. Choose the repository method first, then the user\u2019s choice, then HolyAgent\u2019s squash default. For an authorized stack, recheck each actual base.
+Merge only within authorization already given or newly granted: a standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. Recheck head, approvals, checks and protections before merging. A PR that is not merge-ready stays unmerged, with what is missing reported. Choose the repository method first, then the user\u2019s choice, then HolyAgent\u2019s squash default. For an authorized stack, recheck each actual base.
 
 ### Branch deletion
 
@@ -3427,7 +3427,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -3596,7 +3596,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -3766,7 +3766,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -3931,7 +3931,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -4095,7 +4095,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -4211,7 +4211,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -4318,7 +4318,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
@@ -4545,8 +4545,8 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 - Prove the change before opening the pull request: run the checks that exercise the changed behavior at its real entry point, and name any check you could not run.
 - Open the pull request ready for review against the intended base. Say what changed, why and how it was checked.
-- Bring it to merge-ready: on its final head the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good (Code quality below), with nothing blocking the merge. Use the procedure below for the checks and reviews.
-- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery.
+- Bring it to merge-ready: on its final head the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good (Code quality below). Use the procedure below for the checks and reviews.
+- Merge only when the user's words authorize it, and leave an unauthorized pull request open with the head and what remains. A standing request to merge when ready covers each later pull request of the same delivery, follow-up pull requests it creates included.
 - Take over a pull request someone else opened only when the user asks. Continue on its branch when you can push there, otherwise on a follow-up branch started from its head. Import the original commits intact: fetch the pull request head (\`git fetch origin pull/<n>/head\` on GitHub) and build on it, with no rebase, squash or amend of those commits and no copy of their diff into a new commit. Put each correction in a separate commit of its own on top, never folded into an original one. Preserve the original authorship and co-authors: the commit authors and every \`Co-authored-by\` trailer stay as they are, a squash merge message keeps those trailers, and the pull request text credits the original author.
 
 ## Follow it through
@@ -4572,7 +4572,7 @@ For a standalone push, follow its commit without assuming a PR or publication. F
 
 Bind the PR to its repository, source, base and exact head SHA. Read branch protections, required approvals and reviews, external findings, unresolved threads and mergeability. Verify reviewer claims against the exact revision, preserve review independence, fix material in-scope findings and record the evidence. Revalidate affected checks and reviews when the head or base changes. Do not reuse a green check or review from a different revision.
 
-Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it, yours for a small diff and an independent review, where one is available, for a large or risky one. Judge mergeability first (the repository's CI, protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
+Code quality: good code on the final head is part of merge-ready, and one read of the whole PR diff in proportion to the risk judges it: yours, or an independent review where the risk, the user or repository policy warrant one. Judge mergeability first (the repository's protection, review bar and conventions), then readability, organization, performance, security and correctness, with tests where behavior changed. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling the PR merge-ready. A taste or optional finding never holds it; this adds no checklist, review round or required reviewer.
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.

@@ -754,7 +754,7 @@ describe("agents", () => {
   test("the precedence has one source file that the root core and the specialist text embed, and every prompt carries it once", () => {
     const source = read(CLAUDE, PRECEDENCE_FILE.replace("../", "")).trim()
     expect(source).toContain("1. mergeability in the target repository")
-    expect(source).toContain("2. user and project standards;")
+    expect(source).toContain("2. user standards and project patterns;")
     expect(source).toContain("3. HolyAgent defaults;")
     expect(source).toContain("4. your own defaults.")
     expect(source).toContain("does not waive a rule that needs the user's approval")
@@ -878,9 +878,9 @@ describe("agents", () => {
   test("the root checks the current head, required protections and authorization before merging", () => {
     const content = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
-      "A PR is merge-ready when, on its final head, the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good",
-      "Judge that with one read of the whole PR diff on that head, sized to the risk",
-      "Reuse a valid review of the same head, re-read only what a later push changed and fix blocking findings before calling it ready; a taste or optional finding never holds it",
+      "A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good",
+      "Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one",
+      "a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it",
       "Merge only within authorization already given or newly granted",
       "Recheck head, approvals, checks and protections before merging",
       "a PR that is not merge-ready stays unmerged, with what is missing reported",
@@ -894,7 +894,7 @@ describe("agents", () => {
       "once the current head and all applicable reviews and gates are ready",
     )
     expect(babysit).toContain(
-      "the applicable CI is green, the bot and human review threads are resolved or answered, and the code is good",
+      "the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good",
     )
     expect(babysit).toContain("A taste or optional finding never holds it")
     expect(babysit).not.toContain("merging still needs the user's approval")

@@ -23,7 +23,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 When rules conflict, after the user's explicit instructions, apply this order:
 
 1. Mergeability in the target repository: its CI, branch protection, review bar and stated conventions.
-2. The user's and the project's standards.
+2. The user's standards and the project's patterns.
 3. HolyAgent's defaults.
 4. Your own defaults.
 
