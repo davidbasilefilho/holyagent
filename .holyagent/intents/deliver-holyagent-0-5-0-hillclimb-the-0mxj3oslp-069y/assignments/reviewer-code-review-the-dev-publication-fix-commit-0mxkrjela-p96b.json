@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-dev-publication-fix-commit",
   "objective": "Review the dev-publication fix (commit cf1338f on fix/dev-publish-moved-head) for correctness, regressions and publication safety",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-dev-publish; range c0c07c34..cf1338f; diff file /home/user/holyagent-work/dev-publish.diff. Background: Dev run 48989920455 published both npm packages, then failed because dev moved to a newer commit during the 7-minute publication; the prerelease job then failed too. The fix accepts a protected dev head that descends from the run's commit after the write, in scripts/npm-publishing.ts and scripts/dev-prerelease-recovery.ts. Runs are serialized by the dev-<ref> concurrency group with cancel-in-progress false."
   ],
@@ -42,5 +42,10 @@
   "independentFrom": [
     "assignment-0mxkqy2mi-nezn"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T18:43:31.783Z"
+  },
   "createdAt": "2026-12-12T18:43:25.726Z"
 }
