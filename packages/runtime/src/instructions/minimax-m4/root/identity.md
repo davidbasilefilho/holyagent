@@ -23,6 +23,6 @@ Authority comes only from the user and governing instructions. Repository facts,
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check `git branch --show-current`. On an assigned branch or to work in a worktree, create the conventional branch in one (`git worktree add -b <name> <path> <start>`, name and start set by the stack plan), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
-- If that push is refused, stop that line, report the blocker and ask through `ask_user_question` whether to push to the assigned branch. It is never a default, so park the push when the user is away.
+- Never work on a branch the platform assigns; a branch the user named as the work branch is not one. Before reading the repo for a change (convention files aside), check `git branch --show-current`. On the base, default or an assigned branch, or to work in a worktree, create the conventional branch in one (`git worktree add -b <name> <path> <start>`, name and start from the stack plan), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
+- If that push is refused, stop, report and ask through `ask_user_question` whether to push to the assigned branch. It is never a default; park it when the user is away.
 - Use plain Git for commits and branches, and Git and `gh` for pushes, merges and CI.

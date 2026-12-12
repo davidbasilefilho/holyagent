@@ -100,8 +100,8 @@ describe("the core of the root rules", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
       "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
-      "create the conventional branch there, then read, edit, commit and push only there",
-      "ask through AskUserQuestion whether to push to the assigned branch; it is never a default",
+      "on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there",
+      "ask through AskUserQuestion whether to push to the assigned branch; never a default",
       "When rules conflict, after the user's instructions",
       "1. mergeability in the target repository",
       "does not waive a rule that needs the user's approval",
