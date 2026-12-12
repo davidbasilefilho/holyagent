@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "rework-the-branch-reconcile-of-pr-267-so",
   "objective": "Rework the branch reconcile of PR #267 so it never merges a pull request with a merge commit: after each squash into main, authorized automation pushes the tree-preserving reconcile merge straight to dev, and dev is merged into open PR branches as before.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work only in the git worktree /home/user/holyagent-ci-auto-reconcile (branch ci/auto-reconcile, PR #267, open against dev). First merge origin/dev into it (git merge --no-edit origin/dev; resolve conflicts, rebuild generated files with mise run build). Files: .github/workflows/reconcile.yml, scripts/reconcile-branches.ts, scripts/reconcile-git.ts, scripts/reconcile-github.ts and their tests, scripts/workflows.test.ts, docs/development.md, docs/npm-publishing.md if it mentions the reconcile."
   ],
@@ -73,5 +73,6 @@
   "serves": [
     "c3"
   ],
+  "result": "stopped: Superseded: the maintainer accepted changing the repository merge settings once, so PR #267 keeps its reviewed design (a merge-commit reconcile PR into dev) and needs no rework.\n",
   "createdAt": "2026-12-11T15:39:22.273Z"
 }
