@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0mxk0a1fx-vm3h",
+  "intentId": "intent-0mxjfqq9y-d3al",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "remove-the-last-instruction-caused-extra",
+  "objective": "Remove the last instruction-caused extra steps found in round 3 of the headless comparison: reads before the worktree when starting on the base branch, guessed task names, and unclear test-timings handling in this repository.",
+  "state": "Ready",
+  "scope": [
+    "Work in the git worktree /home/user/holyagent-fix-eval-round3 (branch fix/eval-round3-findings from dev b46bb969; bun install is done). Read /home/user/holyagent-work/reports2/eval3-sipk.md first (findings, transcript lines, proposed fixes 1-3), then the requirements and instruction-writing skills as in the previous round. (1) The worktree rule now fires 'on an assigned branch or to work in a worktree'; in T1 the agent was on the base branch dev, read six files in the primary checkout, created the worktree later and hit three failed Edits. Make the rule fire when the current branch is the base, the default or an assigned branch: create the conventional branch's worktree before the first source read. Change it in the canonical requirement and all six families. (2) The new gate-order sentence names no task, so two runs guessed 'mise run format' (the task is fmt): add that the task names come from the project's manifest or task list, not a guess. (3) This repository's docs/development.md: say whether scripts/test-timings.json must be refreshed when a test file gets faster and that test:timings rewrites every entry, so agents stop splitting three ways (read mise.toml and the scripts that use the file to state what is true). Keep the Claude root fixed context within 8400 characters (8395 now) and the Pi core within its test budget by tightening nearby wording without dropping a requirement."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim): 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'. Standing rules: no friction or mandatory ceremony; generalization is essential, so phrase root changes for any project and harness, never for this repository or the eval tasks (item 3 is this repository's own docs, so it may be specific); nothing may make agents track usage, tokens or word limits.",
+    "Follow AGENTS.md and the requirements skill; run mise run build so dist regenerates (the root commits it). Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every family's root creates the conventional branch's worktree before the first source read when the current branch is the base, the default or an assigned branch",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family's gate-order rule says the task names come from the project's manifest or task list",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "docs/development.md states when scripts/test-timings.json is refreshed and what test:timings rewrites, matching mise.toml and the scripts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No existing requirement is dropped, the coverage table is complete, the Claude root fixed context stays within 8400 characters and the Pi core within its test budget",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run build and bunx --no-install mise run verify pass in the worktree",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations/claude/tests",
+    "packages/integrations/pi/tests",
+    "packages/integrations/codex/README.md",
+    "packages/runtime/tests/instructions.test.ts",
+    "packages/runtime/tests/requirements.test.ts",
+    "packages/runtime/tests/sessioncontext.test.ts",
+    "docs/development.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxjuc3y5-a7eo",
+  "serves": [
+    "c1",
+    "c2"
+  ],
+  "createdAt": "2026-12-12T06:00:19.150Z"
+}
