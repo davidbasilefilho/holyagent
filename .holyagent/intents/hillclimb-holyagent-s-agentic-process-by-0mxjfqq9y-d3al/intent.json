@@ -6,7 +6,8 @@
     "Maintainer (2026-12-11, verbatim): 'agentic process being more efficient não necessariamente significa token efficiency ... etapas adicionais desnecessárias, ou etapas que o agente faria por padrão que são ineficientes mas podem ser refinadas é algo muito mais importante hoje'; 'se ela puder fazer uma sessão ou outra teste para testar o agentic process do holyagent 0.4.5 e 0.5.0, além de ver o que deu errado em uma e o que deu errado em outra, e o que deu errado nas duas para arrumar e testar. tarefas não muito simples mas não muito complexas para não gastar completamente meu uso mas ter uma visão boa'; 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'isso é um hillclimb ... se conseguir melhorar a questão do hillclimb implícito, o que falei ali implicitamente devia ter virado um hillclimb, e feito isso iterativamente'. Approved in this session through the ask tool: run claude -p headless in this container with plugin 0.4.5 and dev's 0.5.0 on 3 medium tasks, compare, fix and repeat while there is a gain; no cloud session, main repository untouched."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Three headless rounds against the round 1 baseline. c4 met: hillclimb loaded on its own in 3/3 T4 runs with no false positive. c2: extra steps fell from 33 (0.5.0 r1, T1-T3) to 24 (r2) to 6 (r3); against 0.4.5, T3 13->1 and T4 15->3-6 fall outside noise, T1 6->5 within noise. c3 met: every outcome independently verified. Instruction-caused extras found in round 3 fixed in #289; what remains is environmental (missing /usr/bin/time), so no supported gain is left for another round. Fixes: #284, #285, #287, #289.",
   "goal": {
     "criteria": [
       {
