@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxjvbzyz-5egt",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "re-review-the-integration-off-switch",
+  "objective": "Re-review the integration off switch repair round: confirm each open finding is fixed without new over-removal, redirection or regression.",
+  "state": "Ready",
+  "scope": [
+    "Working directory: /home/user/holyagent-feat-integration-off (branch feat/integration-off-switch, head a3003f03). Round 2 of review: examine the repair commit, range 1bebaa95..a3003f03 (diff file /home/user/holyagent-work/reports2/off-repair.diff, generated dist excluded), plus the open findings ledger: the code review /home/user/holyagent-work/reports2/rev-off-l6qv.md (B1, B2, B3 blocking; I1, I3, I4, I5, I7 optional and now addressed; I6, I8 deliberately left) and the security review /home/user/holyagent-work/reports2/sec-off-zsya.md (findings 1-3). The writer's report is /home/user/holyagent-work/reports2/off-repair-35c5.md; judge the code, not the report. For each finding, mark fixed, not fixed or rejected with evidence; reuse or adapt the probes under /tmp/claude-0/s/668644498738/scratchpad/probe/ for B1-B3. Then look for new defects the repair introduced: anything removed that a record does not show HolyAgent wrote unchanged, a path a repository or symlink can redirect, the new FINAL_OFF entry for pi.enable, the projectRoots extraction, the verified-launcher probe, the AGENTS.md leave case now never overwritten on a second setup, and error paths."
+  ],
+  "constraints": [
+    "Read-only review. Maintainer's words (verbatim): 'desabilitar o pi ou qualquer integração devia reverter/remover as configurações gerenciadas pelo holyagent'."
+  ],
+  "criteria": [
+    {
+      "text": "Each of B1, B2, B3 and security findings 1-3 is marked fixed or not fixed with evidence from the code or a probe",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "New defects introduced by the repair are reported with file, line, scenario and severity, or none are found with the checks named",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxjo8mqw-35c5"
+  ],
+  "serves": [
+    "c3",
+    "c4"
+  ],
+  "createdAt": "2026-12-12T03:41:52.475Z"
+}
