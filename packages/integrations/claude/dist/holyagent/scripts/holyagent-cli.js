@@ -123,7 +123,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/33b4dsjb.js";
+} from "./chunks/ds7k1pvn.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -914,36 +914,6 @@ var adaptAgentInput = (path, argv) => {
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
 };
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
-  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
-  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
-};
-var swapperFor = (env) => {
-  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
-    const found = usableHome(home);
-    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
-  });
-  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
-  if (unique.length === 0)
-    return (text) => text;
-  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
-  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
-  return (text) => text.replace(pattern, "~");
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = swapperFor(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
-};
-
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var createStateModeNotice = (context) => gen(function* () {
@@ -1324,24 +1294,24 @@ var coreCommand = (name) => (call) => gen(function* () {
       const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown) : yield* call.input(Unknown).pipe(orElseSucceed(() => {
         return;
       })) : undefined;
-      const found = yield* close(context, homeAsTildeIn({
+      const found = yield* close(context, {
         id,
         outcome,
         ...accept2 === undefined ? {} : { accept: accept2 },
         ...report === undefined ? {} : { report },
         ...json === undefined ? {} : { reportJson: json }
-      }, ["accept", "report", "reportJson"], call.env));
+      });
       return { id, state: found.state, accepted: found.acceptance !== undefined };
     }
     case "assignment accept": {
       const rationale = yield* requiredFlag(call.args, "rationale", "assignment accept <id> --rationale <text>");
       const report = booleanFlag(call.args, "report") ? yield* call.text : undefined;
-      const found = yield* accept(context, homeAsTildeIn({
+      const found = yield* accept(context, {
         id,
         rationale,
         carryForward: booleanFlag(call.args, "carry-forward"),
         ...report === undefined ? {} : { report }
-      }, ["rationale", "report"], call.env));
+      });
       return present2({
         id,
         state: found.state,
@@ -1673,7 +1643,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/h31qnmn6.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/mbzcangm.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1696,7 +1666,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/dkhwc369.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/yehsktky.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2468,7 +2438,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/8ad665zp.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/m0shqxqx.js"));
+var meterModule = () => promise(() => import("./chunks/09c40d9a.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

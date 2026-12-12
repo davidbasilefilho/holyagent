@@ -15,7 +15,6 @@ import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
-import { homeAsTildeIn } from "../hooks/portable-records.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 
 /** Native operation availability; privilege is supplied only by the host adapter. */
@@ -75,19 +74,8 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
-  "assignment close": supported(
-    assignment.schemas.close,
-    (context, input: typeof assignment.schemas.close.Encoded) =>
-      assignment.close(
-        context,
-        homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
-      ),
-  ),
-  "assignment accept": supported(
-    assignment.schemas.accept,
-    (context, input: typeof assignment.schemas.accept.Encoded) =>
-      assignment.accept(context, homeAsTildeIn(input, ["rationale", "report"], context.env)),
-  ),
+  "assignment close": supported(assignment.schemas.close, assignment.close),
+  "assignment accept": supported(assignment.schemas.accept, assignment.accept),
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),

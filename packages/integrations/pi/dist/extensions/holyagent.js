@@ -12422,6 +12422,36 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   };
 });
 
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+var usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
+  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
+  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
+};
+var homeSwapper = (env) => {
+  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
+    const found = usableHome(home);
+    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
+  });
+  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
+  if (unique.length === 0)
+    return (text) => text;
+  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
+  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
+  return (text) => text.replace(pattern, "~");
+};
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var homeAsTildeIn = (input, keys, env) => {
+  const swap = homeSwapper(env);
+  const out = { ...input };
+  for (const key of keys)
+    if (out[key] !== undefined)
+      out[key] = mapStrings(out[key], swap);
+  return out;
+};
+
 import {
   link as link2,
   mkdir as mkdir3,
@@ -16453,7 +16483,7 @@ var labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
 };
-var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fold = (text) => text) => {
   const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
@@ -16461,10 +16491,10 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalizedKey(key), key);
+    name(normalizedKey(fold(key)), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalizedKey(labelOf(text));
+    const label = normalizedKey(labelOf(fold(text)));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -16475,8 +16505,8 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
   for (const { id } of goal)
     name(normalizedKey(id), goalKey(id));
   for (const { id, text } of goal)
-    if (!known.has(normalizedKey(text)))
-      name(normalizedKey(text), goalKey(id));
+    if (!known.has(normalizedKey(fold(text))))
+      name(normalizedKey(fold(text)), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -16858,7 +16888,7 @@ var record3 = (context, input) => gen2(function* () {
   })).pipe(map4(({ assignment }) => assignment)));
 });
 var close = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas.close, input);
+  const request = yield* decode3(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
   if (request.accept !== undefined && (request.outcome !== "success" || request.reportJson !== undefined && request.reportJson.status !== "done"))
@@ -16873,16 +16903,16 @@ var close = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
-    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
 var accept2 = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas.accept, input);
+  const request = yield* decode3(schemas.accept, homeAsTildeIn(input, ["rationale", "report"], context.env));
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map4(({ assignment }) => assignment)));
 });
@@ -20753,8 +20783,8 @@ var POWERSHELL_ENTRY = "+powershell";
 var CODEMODE_ENTRY = "+codemode";
 var CODEMODE_TOOL = "codemode";
 var CODEMODE_MAX_WORKERS_ENV = "PI_CODEMODE_MAX_WORKERS";
-var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
+var escapeRegExp2 = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp2).join(".*")}$`);
 var T3_TOOL = patternRegExp(`${T3_PREFIX}*`);
 var T3_VISUAL = T3_VISUAL_TOOLS.map(patternRegExp);
 var isDeactivatedT3Tool = (name) => T3_TOOL.test(name) && !T3_VISUAL.some((pattern) => pattern.test(name));
@@ -33119,7 +33149,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default = `## Writing
@@ -33490,7 +33520,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 var records_default2 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default2 = `## Writing
@@ -33818,7 +33848,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 var records_default3 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default3 = `## Writing
@@ -34129,7 +34159,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default4 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default4 = `## Writing
@@ -34449,7 +34479,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default5 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default5 = `## Writing
@@ -36801,36 +36831,6 @@ var registerLaunchRecord = (pi, options) => {
 
 import { Type as Type2 } from "typebox";
 
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp2 = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
-  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
-  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
-};
-var swapperFor = (env) => {
-  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
-    const found = usableHome(home);
-    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
-  });
-  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
-  if (unique.length === 0)
-    return (text) => text;
-  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
-  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp2).join("|")})${AFTER}`, flags);
-  return (text) => text.replace(pattern, "~");
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = swapperFor(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
-};
-
 var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map4((view) => !view.configured), orElseSucceed2(() => false));
 var createStateModeNotice = (context) => gen2(function* () {
@@ -36874,8 +36874,8 @@ var CAPABILITIES2 = {
   "assignment dispatch": supported(schemas.dispatch, dispatch2),
   "assignment start": supported(schemas.start, start),
   "assignment record": supported(schemas.record, record3),
-  "assignment close": supported(schemas.close, (context, input) => close(context, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env))),
-  "assignment accept": supported(schemas.accept, (context, input) => accept2(context, homeAsTildeIn(input, ["rationale", "report"], context.env))),
+  "assignment close": supported(schemas.close, close),
+  "assignment accept": supported(schemas.accept, accept2),
   "assignment reports": supported(schemas.reports, reports),
   "assignment show": supported(schemas.show, show),
   "assignment list": supported(schemas.list, list),

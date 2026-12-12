@@ -14,7 +14,7 @@ import {
   skillRouter,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./74xwm4xx.js";
+} from "./41ccz68k.js";
 import"./rmnb21s6.js";
 import {
   fillPackageRoot
@@ -389,7 +389,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default = `## Writing
@@ -760,7 +760,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 var records_default2 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default2 = `## Writing
@@ -1088,7 +1088,7 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 var records_default3 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default3 = `## Writing
@@ -1399,7 +1399,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default4 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default4 = `## Writing
@@ -1719,7 +1719,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 var records_default5 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 
 var writing_default5 = `## Writing

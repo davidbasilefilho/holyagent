@@ -502,17 +502,20 @@ describe("instruction sources", () => {
   test("every state-mode skill says the state is shared and may be public and points to the State records rule, and recommends no local mode for it", () => {
     for (const family of FAMILIES) {
       const skill = read(join(INSTRUCTIONS, family, "skills/state-mode/SKILL.md"))
-      for (const part of [
-        "## What records hold",
-        "The state is shared and may be public",
-        'as the "State records" rule says',
-      ])
-        expect({ family, part, found: skill.includes(part) }).toEqual({ family, part, found: true })
+      const sentence =
+        'The state is shared and may be public: write each record as the "State records" rule says.'
+      // The sentence closes the opening paragraph of the section on keeping state current; it has no
+      // section of its own.
       const section = skill.slice(
-        skill.indexOf("## What records hold"),
+        skill.indexOf("## Keeping state current"),
         skill.indexOf("## State durability"),
       )
-      expect({ family, advice: /local mode|recommend|warn/i.test(section) }).toEqual({
+      expect({ family, found: section.includes(sentence) }).toEqual({ family, found: true })
+      expect({ family, stub: skill.includes("## What records hold") }).toEqual({
+        family,
+        stub: false,
+      })
+      expect({ family, advice: /local mode|recommend|warn/i.test(sentence) }).toEqual({
         family,
         advice: false,
       })
@@ -543,7 +546,6 @@ describe("instruction sources", () => {
         "personal",
         "scratchpad path is local, so name the result, not the path",
         "a file the next role must open (a diff or log)",
-        "The CLI writes your home directory as `~` in the report, evidence and rationale text it stores",
         "generically (the capability, not the machine)",
       ])
         expect({ family, part, found: records.includes(part) }).toEqual({
@@ -551,6 +553,8 @@ describe("instruction sources", () => {
           part,
           found: true,
         })
+      // The CLI enforces the home directory rewrite, so the rule does not ask for it.
+      expect({ family, found: records.includes("`~`") }).toEqual({ family, found: false })
       expect({ family, advice: /local mode|recommend|warn/i.test(records) }).toEqual({
         family,
         advice: false,

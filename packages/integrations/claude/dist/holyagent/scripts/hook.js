@@ -21915,6 +21915,36 @@ var launchProfile = (route, facts, warm) => {
   };
 };
 
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+var usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
+  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
+  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
+};
+var homeSwapper = (env) => {
+  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
+    const found = usableHome(home);
+    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
+  });
+  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
+  if (unique.length === 0)
+    return (text) => text;
+  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
+  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
+  return (text) => text.replace(pattern, "~");
+};
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var homeAsTildeIn = (input, keys, env) => {
+  const swap = homeSwapper(env);
+  const out = { ...input };
+  for (const key of keys)
+    if (out[key] !== undefined)
+      out[key] = mapStrings(out[key], swap);
+  return out;
+};
+
 init_route();
 
 init_dist();
@@ -22867,7 +22897,7 @@ var labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
 };
-var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fold = (text) => text) => {
   const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
@@ -22875,10 +22905,10 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalizedKey(key), key);
+    name(normalizedKey(fold(key)), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalizedKey(labelOf(text));
+    const label = normalizedKey(labelOf(fold(text)));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -22889,8 +22919,8 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) =>
   for (const { id } of goal)
     name(normalizedKey(id), goalKey(id));
   for (const { id, text } of goal)
-    if (!known.has(normalizedKey(text)))
-      name(normalizedKey(text), goalKey(id));
+    if (!known.has(normalizedKey(fold(text))))
+      name(normalizedKey(fold(text)), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -23272,7 +23302,7 @@ var record3 = (context, input) => gen2(function* () {
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var close2 = (context, input) => gen2(function* () {
-  const request = yield* decode4(schemas.close, input);
+  const request = yield* decode4(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
   if (request.accept !== undefined && (request.outcome !== "success" || request.reportJson !== undefined && request.reportJson.status !== "done"))
@@ -23287,16 +23317,16 @@ var close2 = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
-    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 });
 var accept2 = (context, input) => gen2(function* () {
-  const request = yield* decode4(schemas.accept, input);
+  const request = yield* decode4(schemas.accept, homeAsTildeIn(input, ["rationale", "report"], context.env));
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 });
@@ -26251,8 +26281,8 @@ init_route();
 init_guardrails();
 
 init_settings();
-var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
+var escapeRegExp2 = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp2).join(".*")}$`);
 var T3_TOOL = patternRegExp(`${T3_PREFIX}*`);
 var T3_VISUAL = T3_VISUAL_TOOLS.map(patternRegExp);
 var toolSettings = (config, _profile = providerProfile(config), form = "normal", platform) => {
@@ -29634,36 +29664,6 @@ var Payload = Struct({
 init_dist();
 
 init_dist();
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp2 = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
-  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
-  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
-};
-var swapperFor = (env) => {
-  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
-    const found = usableHome(home);
-    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
-  });
-  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
-  if (unique.length === 0)
-    return (text) => text;
-  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
-  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp2).join("|")})${AFTER}`, flags);
-  return (text) => text.replace(pattern, "~");
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = swapperFor(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
-};
-
 init_process();
 init_dist();
 
@@ -30207,24 +30207,24 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown2) : yield* call.input(Unknown2).pipe(orElseSucceed2(() => {
         return;
       })) : undefined;
-      const found = yield* close2(context, homeAsTildeIn({
+      const found = yield* close2(context, {
         id,
         outcome,
         ...accept === undefined ? {} : { accept },
         ...report === undefined ? {} : { report },
         ...json === undefined ? {} : { reportJson: json }
-      }, ["accept", "report", "reportJson"], call.env));
+      });
       return { id, state: found.state, accepted: found.acceptance !== undefined };
     }
     case "assignment accept": {
       const rationale = yield* requiredFlag(call.args, "rationale", "assignment accept <id> --rationale <text>");
       const report = booleanFlag(call.args, "report") ? yield* call.text : undefined;
-      const found = yield* accept2(context, homeAsTildeIn({
+      const found = yield* accept2(context, {
         id,
         rationale,
         carryForward: booleanFlag(call.args, "carry-forward"),
         ...report === undefined ? {} : { report }
-      }, ["rationale", "report"], call.env));
+      });
       return present4({
         id,
         state: found.state,

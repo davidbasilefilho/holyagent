@@ -12,12 +12,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { homeAsTilde, homeAsTildeIn } from "@holyagent/core/domain/portable-text.ts"
 import { decode } from "@toon-format/toon"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { homeAsTilde, homeAsTildeIn } from "../src/hooks/portable-records.ts"
 import { executeNative } from "../src/native/catalog.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)

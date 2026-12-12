@@ -841,15 +841,15 @@ describe("agents", () => {
     for (const part of [
       "is shared and may be public",
       "repository-relative paths",
-      "no home, scratchpad or temp paths, hardware, installed software or personal details unless the task needs them",
+      "no home, scratchpad or temp paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine)",
       "a scratchpad path is local, so name the result, not the path",
       "a report may name a file the next role must open (a diff or log)",
-      "The CLI writes your home directory as `~` in the report, evidence and rationale text it stores",
-      "generically (the capability, not the machine)",
       "Keep the user's task requirements in their words",
     ])
       expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
     expect(source).not.toMatch(/local mode|warn|recommend/i)
+    // The CLI enforces the home directory rewrite, so the text does not ask for it.
+    expect(source).not.toContain("`~`")
     // It stays out of the core, which has to fit the session-start budget, and follows it directly.
     expect(ROOT_CORE_FILES).not.toContain(RECORDS_FILE)
     expect(ROOT_CORE).not.toContain(source)

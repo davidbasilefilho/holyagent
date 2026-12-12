@@ -13862,6 +13862,34 @@ var init_lifecycle = __esm(() => {
   });
 });
 
+var BEFORE, AFTER, escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
+  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
+  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
+}, homeSwapper = (env) => {
+  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
+    const found = usableHome(home);
+    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
+  });
+  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
+  if (unique.length === 0)
+    return (text) => text;
+  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
+  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
+  return (text) => text.replace(pattern, "~");
+}, mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value, homeAsTildeIn = (input, keys, env) => {
+  const swap = homeSwapper(env);
+  const out = { ...input };
+  for (const key of keys)
+    if (out[key] !== undefined)
+      out[key] = mapStrings(out[key], swap);
+  return out;
+};
+var init_portable_text = __esm(() => {
+  BEFORE = String.raw`(?<![\w.~-])`;
+  AFTER = String.raw`(?![\w-]|\.[\w-])`;
+});
+
 import { readFileSync, unlinkSync, watch } from "fs";
 import {
   link as link2,
@@ -17860,7 +17888,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
 }, labelOf = (text) => {
   const colon = text.indexOf(":");
   return colon > 0 ? text.slice(0, colon) : text;
-}, acceptanceFrom = (assignment, report, rationale, carryForward, goal = []) => {
+}, acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fold = (text) => text) => {
   const goalKey = (id) => `\x00goal:${id}`;
   const keys = [
     ...new Set([...assignment.criteria.map(({ text }) => text), ...assignment.evidence])
@@ -17868,10 +17896,10 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   const known = new Map;
   const name = (text, key) => known.set(text, (known.get(text) ?? new Set).add(key));
   for (const key of keys)
-    name(normalizedKey(key), key);
+    name(normalizedKey(fold(key)), key);
   const labels = new Map;
   for (const { text } of assignment.criteria) {
-    const label = normalizedKey(labelOf(text));
+    const label = normalizedKey(labelOf(fold(text)));
     if (label !== "")
       labels.set(label, (labels.get(label) ?? new Set).add(text));
   }
@@ -17882,8 +17910,8 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   for (const { id } of goal)
     name(normalizedKey(id), goalKey(id));
   for (const { id, text } of goal)
-    if (!known.has(normalizedKey(text)))
-      name(normalizedKey(text), goalKey(id));
+    if (!known.has(normalizedKey(fold(text))))
+      name(normalizedKey(fold(text)), goalKey(id));
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -18216,7 +18244,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
     } : { launched: false });
   })).pipe(map5(({ assignment }) => assignment)));
 }), close2 = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas.close, input);
+  const request = yield* decode3(schemas.close, homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env));
   if (request.report !== undefined && request.reportJson !== undefined)
     return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" });
   if (request.accept !== undefined && (request.outcome !== "success" || request.reportJson !== undefined && request.reportJson.status !== "done"))
@@ -18231,15 +18259,15 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = request.accept === undefined ? undefined : yield* findAssignment(snapshot.project, request.id);
-    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found));
+    const acceptance = found === undefined || request.accept === undefined ? undefined : yield* acceptanceFrom(found, result, request.accept, false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome, result, ...acceptance === undefined ? {} : { accept: acceptance } }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 }), accept2 = (context, input) => gen2(function* () {
-  const request = yield* decode3(schemas.accept, input);
+  const request = yield* decode3(schemas.accept, homeAsTildeIn(input, ["rationale", "report"], context.env));
   const at = yield* now;
   return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
     const found = yield* findAssignment(snapshot.project, request.id);
-    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found));
+    const acceptance = yield* acceptanceFrom(found, request.report ?? found.result ?? "", request.rationale, request.carryForward ?? false, yield* servedGoal(snapshot.project, found), homeSwapper(context.env));
     return request.report === undefined ? yield* accept(snapshot.project, request.id, acceptance) : yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, { outcome: "Succeeded", result: request.report, accept: acceptance }, at);
   })).pipe(map5(({ assignment }) => assignment)));
 }), show = (context, input) => gen2(function* () {
@@ -18323,6 +18351,7 @@ var init_assignment2 = __esm(() => {
   init_ids();
   init_launch();
   init_lifecycle();
+  init_portable_text();
   init_primitives();
   init_project();
   init_role();
@@ -22627,7 +22656,7 @@ var init_settings5 = __esm(() => {
   init_guardrails();
 });
 
-var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&"), patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`), T3_TOOL, T3_VISUAL, toolSettings = (config, _profile = providerProfile(config), form = "normal", platform) => {
+var escapeRegExp2 = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&"), patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp2).join(".*")}$`), T3_TOOL, T3_VISUAL, toolSettings = (config, _profile = providerProfile(config), form = "normal", platform) => {
   const { enable, features } = config.pi;
   if (!enable)
     return [];
@@ -32201,7 +32230,7 @@ Also capture, on iOS, increased contrast; on both, a refresh in progress, a shee
     },
     {
       path: "skills/state-mode/SKILL.md",
-      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## What records hold\n\nThe state is shared and may be public: write each record as the \"State records\" rule says.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
+      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
     },
     {
       path: "skills/tui-design/SKILL.md",
@@ -32609,7 +32638,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -32724,7 +32753,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -32839,7 +32868,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -32954,7 +32983,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33069,7 +33098,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33184,7 +33213,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33350,7 +33379,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33465,7 +33494,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33630,7 +33659,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33745,7 +33774,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -33910,7 +33939,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -34130,7 +34159,7 @@ Fix a bug, warning or stale local state you meet instead of reporting it as out 
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Recover existing work
 
@@ -34441,7 +34470,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -34619,7 +34648,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -34798,7 +34827,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -34972,7 +35001,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -35145,7 +35174,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -35270,7 +35299,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -35386,7 +35415,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -42669,7 +42698,7 @@ var init_precedence2 = () => {};
 
 var records_default = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 var init_records = () => {};
 
@@ -43063,7 +43092,7 @@ var init_precedence3 = () => {};
 
 var records_default2 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 var init_records2 = () => {};
 
@@ -43414,7 +43443,7 @@ var init_precedence4 = () => {};
 
 var records_default3 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 var init_records3 = () => {};
 
@@ -43748,7 +43777,7 @@ var init_precedence5 = () => {};
 
 var records_default4 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 var init_records4 = () => {};
 
@@ -44091,7 +44120,7 @@ var init_precedence6 = () => {};
 
 var records_default5 = `## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as \`~\` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 `;
 var init_records5 = () => {};
 
@@ -45079,36 +45108,6 @@ init_ids();
 
 init_route2();
 
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp2 = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
-  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
-  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
-};
-var swapperFor = (env) => {
-  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
-    const found = usableHome(home);
-    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
-  });
-  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
-  if (unique.length === 0)
-    return (text) => text;
-  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
-  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp2).join("|")})${AFTER}`, flags);
-  return (text) => text.replace(pattern, "~");
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var homeAsTildeIn = (input, keys, env) => {
-  const swap = swapperFor(env);
-  const out = { ...input };
-  for (const key of keys)
-    if (out[key] !== undefined)
-      out[key] = mapStrings(out[key], swap);
-  return out;
-};
-
 init_src();
 init_tree();
 init_dist();
@@ -45516,24 +45515,24 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown2) : yield* call.input(Unknown2).pipe(orElseSucceed2(() => {
         return;
       })) : undefined;
-      const found = yield* close2(context, homeAsTildeIn({
+      const found = yield* close2(context, {
         id,
         outcome,
         ...accept === undefined ? {} : { accept },
         ...report === undefined ? {} : { report },
         ...json === undefined ? {} : { reportJson: json }
-      }, ["accept", "report", "reportJson"], call.env));
+      });
       return { id, state: found.state, accepted: found.acceptance !== undefined };
     }
     case "assignment accept": {
       const rationale = yield* requiredFlag(call.args, "rationale", "assignment accept <id> --rationale <text>");
       const report = booleanFlag(call.args, "report") ? yield* call.text : undefined;
-      const found = yield* accept2(context, homeAsTildeIn({
+      const found = yield* accept2(context, {
         id,
         rationale,
         carryForward: booleanFlag(call.args, "carry-forward"),
         ...report === undefined ? {} : { report }
-      }, ["rationale", "report"], call.env));
+      });
       return present4({
         id,
         state: found.state,

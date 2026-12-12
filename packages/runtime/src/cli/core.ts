@@ -18,7 +18,6 @@ import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId } from "../domain/ids.ts"
 import { AgentKind, LaunchEffort } from "../domain/route.ts"
-import { homeAsTildeIn } from "../hooks/portable-records.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
@@ -254,21 +253,13 @@ export const coreCommand = (name: string) => (call: Call) =>
             ? yield* call.input(Schema.Unknown)
             : yield* call.input(Schema.Unknown).pipe(Effect.orElseSucceed(() => undefined))
           : undefined
-        // The report, its evidence and the acceptance rationale are free text a state record keeps.
-        const found = yield* assignment.close(
-          context,
-          homeAsTildeIn(
-            {
-              id,
-              outcome,
-              ...(accept === undefined ? {} : { accept }),
-              ...(report === undefined ? {} : { report }),
-              ...(json === undefined ? {} : { reportJson: json as never }),
-            },
-            ["accept", "report", "reportJson"],
-            call.env,
-          ),
-        )
+        const found = yield* assignment.close(context, {
+          id,
+          outcome,
+          ...(accept === undefined ? {} : { accept }),
+          ...(report === undefined ? {} : { report }),
+          ...(json === undefined ? {} : { reportJson: json as never }),
+        })
         return { id, state: found.state, accepted: found.acceptance !== undefined }
       }
       case "assignment accept": {
@@ -278,19 +269,12 @@ export const coreCommand = (name: string) => (call: Call) =>
           "assignment accept <id> --rationale <text>",
         )
         const report = booleanFlag(call.args, "report") ? yield* call.text : undefined
-        const found = yield* assignment.accept(
-          context,
-          homeAsTildeIn(
-            {
-              id,
-              rationale,
-              carryForward: booleanFlag(call.args, "carry-forward"),
-              ...(report === undefined ? {} : { report }),
-            },
-            ["rationale", "report"],
-            call.env,
-          ),
-        )
+        const found = yield* assignment.accept(context, {
+          id,
+          rationale,
+          carryForward: booleanFlag(call.args, "carry-forward"),
+          ...(report === undefined ? {} : { report }),
+        })
         return present({
           id,
           state: found.state,

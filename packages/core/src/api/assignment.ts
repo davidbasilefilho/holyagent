@@ -25,6 +25,7 @@ import {
   record as recordDomain,
   startDirect,
 } from "../domain/lifecycle.ts"
+import { homeAsTildeIn, homeSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { roleMatches } from "../domain/role.ts"
@@ -470,7 +471,13 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
-    const request = yield* decode(schemas.close, input)
+    // The report, its evidence and the rationale are free text a state record keeps, so they write
+    // the home directory as `~`. The acceptance matches the declared criteria and labels in the
+    // same form (`fold`), so a criterion that names the home directory is still accepted.
+    const request = yield* decode(
+      schemas.close,
+      homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
+    )
     if (request.report !== undefined && request.reportJson !== undefined)
       return yield* new InvalidDraft({ message: "Provide report or reportJson, not both" })
     if (
@@ -516,6 +523,7 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
                   request.accept,
                   false,
                   yield* servedGoal(snapshot.project, found),
+                  homeSwapper(context.env),
                 )
           return yield* closeAssignment(
             snapshot.project,
@@ -532,7 +540,12 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
 /** Accepts completed work using its stored or corrected report. */
 export const accept = (context: Context, input: typeof schemas.accept.Encoded) =>
   Effect.gen(function* () {
-    const request = yield* decode(schemas.accept, input)
+    // Written as in `close`: the stored report and the rationale carry `~`, and the declared
+    // criteria and labels are matched in the same form.
+    const request = yield* decode(
+      schemas.accept,
+      homeAsTildeIn(input, ["rationale", "report"], context.env),
+    )
     const at = yield* now
     return yield* withState(context, "assignment.accept", "ifPresent", ({ update }) =>
       update((snapshot) =>
@@ -544,6 +557,7 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
             request.rationale,
             request.carryForward ?? false,
             yield* servedGoal(snapshot.project, found),
+            homeSwapper(context.env),
           )
           return request.report === undefined
             ? yield* acceptDomain(snapshot.project, request.id, acceptance)

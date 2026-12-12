@@ -118,7 +118,9 @@ const labelOf = (text: string): string => {
  * every evidence label needs support; the failure lists the ones that have none. Each goal
  * criterion the Assignment serves (`goal`, with the Intent's live text) is named the same way by
  * its id or its full text, and needs support too; where its text is also an Assignment criterion or
- * label, only its id names it, so a line never supports both.
+ * label, only its id names it, so a line never supports both. `fold` rewrites the declared texts
+ * (criteria, labels and goal texts) the way the report was rewritten before it is matched, so a key
+ * the rewrite changed still names what it named; the acceptance keeps the declared texts.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
@@ -126,6 +128,7 @@ export const acceptanceFrom = (
   rationale: string,
   carryForward: boolean,
   goal: ReadonlyArray<{ readonly id: string; readonly text: string }> = [],
+  fold: (text: string) => string = (text) => text,
 ) => {
   // A goal key is its own, apart from every criterion text and evidence label.
   const goalKey = (id: string) => `\u0000goal:${id}`
@@ -135,10 +138,10 @@ export const acceptanceFrom = (
   const known = new Map<string, Set<string>>()
   const name = (text: string, key: string) =>
     known.set(text, (known.get(text) ?? new Set<string>()).add(key))
-  for (const key of keys) name(normalizedKey(key), key)
+  for (const key of keys) name(normalizedKey(fold(key)), key)
   const labels = new Map<string, Set<string>>()
   for (const { text } of assignment.criteria) {
-    const label = normalizedKey(labelOf(text))
+    const label = normalizedKey(labelOf(fold(text)))
     if (label !== "") labels.set(label, (labels.get(label) ?? new Set<string>()).add(text))
   }
   for (const [label, texts] of labels)
@@ -147,7 +150,7 @@ export const acceptanceFrom = (
   // line never supports both a goal criterion and an Assignment criterion or label.
   for (const { id } of goal) name(normalizedKey(id), goalKey(id))
   for (const { id, text } of goal)
-    if (!known.has(normalizedKey(text))) name(normalizedKey(text), goalKey(id))
+    if (!known.has(normalizedKey(fold(text)))) name(normalizedKey(fold(text)), goalKey(id))
   const supports = new Map<string, string>()
   const addSupport = (keys: ReadonlySet<string>, text: string) => {
     if (HAS_TEXT.test(text)) for (const key of keys) if (!supports.has(key)) supports.set(key, text)

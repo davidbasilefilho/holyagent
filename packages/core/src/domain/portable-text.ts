@@ -13,8 +13,14 @@ const usableHome = (home: string | undefined): string | undefined => {
   return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined
 }
 
-/** The function that writes the home directory of `env` as `~` in a text, or leaves it as it is. */
-const swapperFor = (env: Env): ((text: string) => string) => {
+/**
+ * The function that writes the person's home directory (`HOME`, else `USERPROFILE`, of `env`) as
+ * `~` in a text, so a local path named in free text that a state record stores carries no user
+ * name. Only the whole directory is replaced: a longer name that merely starts with it
+ * (`/home/user2`) and a path that contains it (`/mnt/home/user`) stay as they are. A home that is
+ * empty, relative or only a root gives the identity function.
+ */
+export const homeSwapper = (env: Env): ((text: string) => string) => {
   const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
     const found = usableHome(home)
     return found === undefined ? [] : [found, found.replaceAll("\\", "/")]
@@ -38,14 +44,8 @@ const mapStrings = (value: unknown, swap: (text: string) => string): unknown =>
           )
         : value
 
-/**
- * Writes the person's home directory (`HOME`, else `USERPROFILE`, of `env`) as `~` in every string
- * of a value, so a local path named in free text that a state record stores carries no user name.
- * Only the whole directory is replaced: a longer name that merely starts with it (`/home/user2`)
- * and a path that contains it (`/mnt/home/user`) stay as they are. A home that is empty, relative
- * or only a root leaves the value unchanged.
- */
-export const homeAsTilde = <A>(value: A, env: Env): A => mapStrings(value, swapperFor(env)) as A
+/** Applies {@link homeSwapper} to every string of a value and leaves the rest as it is. */
+export const homeAsTilde = <A>(value: A, env: Env): A => mapStrings(value, homeSwapper(env)) as A
 
 /**
  * Applies {@link homeAsTilde} to the named fields of an input and leaves its other fields, the
@@ -56,7 +56,7 @@ export const homeAsTildeIn = <A extends object>(
   keys: ReadonlyArray<keyof A>,
   env: Env,
 ): A => {
-  const swap = swapperFor(env)
+  const swap = homeSwapper(env)
   const out = { ...input }
   for (const key of keys)
     if (out[key] !== undefined) out[key] = mapStrings(out[key], swap) as A[typeof key]
