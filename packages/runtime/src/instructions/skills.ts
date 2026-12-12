@@ -412,7 +412,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "state-mode",
-    when: "a clone has no Intent yet, or work is resumed or handed off",
+    when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
     roles: ["root"],
   },
   {

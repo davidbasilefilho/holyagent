@@ -20,6 +20,8 @@ import glmVersionControl from "../instructions/glm-5.4/root/version-control.md" 
 import glmWorkflows from "../instructions/glm-5.4/root/workflows.md" with { type: "text" }
 import glmHistoryRules from "../instructions/glm-5.4/shared/history-rules.md" with { type: "text" }
 import glmPrecedence from "../instructions/glm-5.4/shared/precedence.md" with { type: "text" }
+import glmRecords from "../instructions/glm-5.4/shared/records.md" with { type: "text" }
+import glmWriting from "../instructions/glm-5.4/shared/writing.md" with { type: "text" }
 import gpt62Asking from "../instructions/gpt-6.2/root/asking.md" with { type: "text" }
 import gpt62Assignments from "../instructions/gpt-6.2/root/assignments.md" with { type: "text" }
 import gpt62Context from "../instructions/gpt-6.2/root/context.md" with { type: "text" }
@@ -41,6 +43,8 @@ import gpt62VersionControl from "../instructions/gpt-6.2/root/version-control.md
 import gpt62Workflows from "../instructions/gpt-6.2/root/workflows.md" with { type: "text" }
 import gpt62HistoryRules from "../instructions/gpt-6.2/shared/history-rules.md" with { type: "text" }
 import gpt62Precedence from "../instructions/gpt-6.2/shared/precedence.md" with { type: "text" }
+import gpt62Records from "../instructions/gpt-6.2/shared/records.md" with { type: "text" }
+import gpt62Writing from "../instructions/gpt-6.2/shared/writing.md" with { type: "text" }
 import gptAsking from "../instructions/gpt-6/root/asking.md" with { type: "text" }
 import gptAssignments from "../instructions/gpt-6/root/assignments.md" with { type: "text" }
 import gptContext from "../instructions/gpt-6/root/context.md" with { type: "text" }
@@ -62,6 +66,8 @@ import gptVersionControl from "../instructions/gpt-6/root/version-control.md" wi
 import gptWorkflows from "../instructions/gpt-6/root/workflows.md" with { type: "text" }
 import gptHistoryRules from "../instructions/gpt-6/shared/history-rules.md" with { type: "text" }
 import gptPrecedence from "../instructions/gpt-6/shared/precedence.md" with { type: "text" }
+import gptRecords from "../instructions/gpt-6/shared/records.md" with { type: "text" }
+import gptWriting from "../instructions/gpt-6/shared/writing.md" with { type: "text" }
 import kimiAsking from "../instructions/kimi-k3.1/root/asking.md" with { type: "text" }
 import kimiAssignments from "../instructions/kimi-k3.1/root/assignments.md" with { type: "text" }
 import kimiContext from "../instructions/kimi-k3.1/root/context.md" with { type: "text" }
@@ -83,6 +89,8 @@ import kimiVersionControl from "../instructions/kimi-k3.1/root/version-control.m
 import kimiWorkflows from "../instructions/kimi-k3.1/root/workflows.md" with { type: "text" }
 import kimiHistoryRules from "../instructions/kimi-k3.1/shared/history-rules.md" with { type: "text" }
 import kimiPrecedence from "../instructions/kimi-k3.1/shared/precedence.md" with { type: "text" }
+import kimiRecords from "../instructions/kimi-k3.1/shared/records.md" with { type: "text" }
+import kimiWriting from "../instructions/kimi-k3.1/shared/writing.md" with { type: "text" }
 import minimaxAsking from "../instructions/minimax-m4/root/asking.md" with { type: "text" }
 import minimaxAssignments from "../instructions/minimax-m4/root/assignments.md" with { type: "text" }
 import minimaxContext from "../instructions/minimax-m4/root/context.md" with { type: "text" }
@@ -104,6 +112,8 @@ import minimaxVersionControl from "../instructions/minimax-m4/root/version-contr
 import minimaxWorkflows from "../instructions/minimax-m4/root/workflows.md" with { type: "text" }
 import minimaxHistoryRules from "../instructions/minimax-m4/shared/history-rules.md" with { type: "text" }
 import minimaxPrecedence from "../instructions/minimax-m4/shared/precedence.md" with { type: "text" }
+import minimaxRecords from "../instructions/minimax-m4/shared/records.md" with { type: "text" }
+import minimaxWriting from "../instructions/minimax-m4/shared/writing.md" with { type: "text" }
 import {
   SKILL_ROUTER_MARKER,
   type SkillAccess,
@@ -121,9 +131,11 @@ import { piSkillAccess } from "./skills.ts"
 export const PI_ROOT_SECTIONS: ReadonlyArray<string> = [
   "identity.md",
   "../shared/precedence.md",
+  "../shared/writing.md",
   "delegating.md",
   "dispatch.md",
   "task-list.md",
+  "../shared/records.md",
   "recover-work.md",
   "user-messages.md",
   "evidence-and-steering.md",
@@ -164,6 +176,8 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "version-control.md": kimiVersionControl,
     "workflows.md": kimiWorkflows,
     "../shared/precedence.md": kimiPrecedence,
+    "../shared/writing.md": kimiWriting,
+    "../shared/records.md": kimiRecords,
     "../shared/history-rules.md": kimiHistoryRules,
   },
   "gpt-6": {
@@ -187,6 +201,8 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "version-control.md": gptVersionControl,
     "workflows.md": gptWorkflows,
     "../shared/precedence.md": gptPrecedence,
+    "../shared/writing.md": gptWriting,
+    "../shared/records.md": gptRecords,
     "../shared/history-rules.md": gptHistoryRules,
   },
   "gpt-6.2": {
@@ -210,6 +226,8 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "version-control.md": gpt62VersionControl,
     "workflows.md": gpt62Workflows,
     "../shared/precedence.md": gpt62Precedence,
+    "../shared/writing.md": gpt62Writing,
+    "../shared/records.md": gpt62Records,
     "../shared/history-rules.md": gpt62HistoryRules,
   },
   "minimax-m4": {
@@ -233,6 +251,8 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "version-control.md": minimaxVersionControl,
     "workflows.md": minimaxWorkflows,
     "../shared/precedence.md": minimaxPrecedence,
+    "../shared/writing.md": minimaxWriting,
+    "../shared/records.md": minimaxRecords,
     "../shared/history-rules.md": minimaxHistoryRules,
   },
   "glm-5.4": {
@@ -256,6 +276,8 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "version-control.md": glmVersionControl,
     "workflows.md": glmWorkflows,
     "../shared/precedence.md": glmPrecedence,
+    "../shared/writing.md": glmWriting,
+    "../shared/records.md": glmRecords,
     "../shared/history-rules.md": glmHistoryRules,
   },
 }

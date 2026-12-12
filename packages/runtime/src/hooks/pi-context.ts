@@ -45,6 +45,7 @@ const defaultFamily: PiFamily = "kimi-k3.1"
 const coreSections = [
   "identity.md",
   "../shared/precedence.md",
+  "../shared/writing.md",
   "delegating.md",
   "dispatch.md",
   "task-list.md",

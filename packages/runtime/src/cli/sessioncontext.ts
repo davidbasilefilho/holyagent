@@ -27,7 +27,7 @@ export const SESSION_REMINDER: string = reminder.trim()
  * fill in, as the host does in agent text only.
  */
 export const ROOT_TAKEOVER =
-  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules and is about 50 KB: read it in sections with `offset` and `limit`."
+  "Your first tool call in this session is Read of `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md`, before any answer, search or edit. It holds the root rules: read it in sections with `offset` and `limit`."
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A

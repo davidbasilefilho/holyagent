@@ -21,8 +21,10 @@ import {
 } from "../../../runtime/src/domain/route.ts"
 import {
   PRECEDENCE_FILE,
+  RECORDS_FILE,
   ROOT_CORE,
   ROOT_CORE_FILES,
+  WRITING_FILE,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import { REQUIREMENT_COVERAGE } from "../../../runtime/src/instructions/coverage.ts"
 import { parseRequirements } from "../../../runtime/src/instructions/requirements.ts"
@@ -812,6 +814,52 @@ describe("agents", () => {
         })
   })
 
+  test("the writing rule has one source file that the root core and the specialist text embed, names its two readers and sets no rule of one command per call", () => {
+    const source = read(CLAUDE, WRITING_FILE.replace("../", "")).trim()
+    for (const part of [
+      "the person following the work and the model that auto-approves actions, which approves only what it can read",
+      "a list only for parallel items",
+      "give a command plain paths, one step per line, readable over clever",
+    ])
+      expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
+    expect(source).not.toMatch(/one command (?:per|at a)|short commands/i)
+    expect(ROOT_CORE_FILES).toContain(WRITING_FILE)
+    expect(ROOT_CORE).toContain(source)
+    expect(SPECIALIST_SECTIONS).toContain(WRITING_FILE)
+    for (const name of ["holyagent", ...SPECIALISTS]) {
+      const text = agent(name)?.content ?? ""
+      expect({ agent: name, copies: text.split(source).length - 1 }).toEqual({
+        agent: name,
+        copies: 1,
+      })
+    }
+  })
+
+  test("the rule for state records has one source file that the root prompt, after its core, and the specialist text embed, says the state is shared and may be public and recommends no local mode", () => {
+    const source = read(CLAUDE, RECORDS_FILE.replace("../", "")).trim()
+    for (const part of [
+      "is shared and may be public",
+      "repository-relative paths",
+      "no home, scratchpad or temp paths, hardware, installed software or personal details unless the task needs them",
+      "a scratchpad path is local, so name the result, not the path",
+      "Keep the user's task requirements in their words",
+    ])
+      expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
+    expect(source).not.toMatch(/local mode|warn|recommend/i)
+    // It stays out of the core, which has to fit the session-start budget, and follows it directly.
+    expect(ROOT_CORE_FILES).not.toContain(RECORDS_FILE)
+    expect(ROOT_CORE).not.toContain(source)
+    expect(ROOT_SECTIONS[ROOT_CORE_FILES.length]).toBe(RECORDS_FILE)
+    expect(SPECIALIST_SECTIONS).toContain(RECORDS_FILE)
+    for (const name of ["holyagent", ...SPECIALISTS]) {
+      const text = agent(name)?.content ?? ""
+      expect({ agent: name, copies: text.split(source).length - 1 }).toEqual({
+        agent: name,
+        copies: 1,
+      })
+    }
+  })
+
   test("the code quality rules and the mergeability bar reach every specialist that writes or reviews code, and not a light reader or the root", () => {
     for (const name of SPECIALISTS) {
       const text = agent(name)?.content ?? ""
@@ -1101,7 +1149,7 @@ describe("agents", () => {
     expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
     expect(text).toContain("open one ordinary PR back to that base")
     expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
-    expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred)")
+    expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate)")
   })
 
   test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {
@@ -1447,7 +1495,7 @@ describe("agents", () => {
       "which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
       "cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence)",
       "Pushing commits onto an existing base needs the user's approval",
-      "Creating and pushing a convention-named base the remote lacks is no such push; pushing to an existing base is",
+      "Creating and pushing a convention-named base the remote lacks is no such push.",
       "`git diff <target>...HEAD` (the PR's actual target: the integration base, or its named predecessor in a required stack)",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })

@@ -27,6 +27,10 @@ Change one field or list item at a time instead of resending a record; several e
 - `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.
 - `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.
 
+## What records hold
+
+The state is shared and may be public: in `branch` and `work` mode it travels with the repository to collaborators and other machines. Write each record about the task, with repository-relative paths and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, said neutrally; a scratchpad path is local, so name the result, not the path. The user's requirements stay in their words when they concern the task.
+
 ## State durability
 
 In branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.

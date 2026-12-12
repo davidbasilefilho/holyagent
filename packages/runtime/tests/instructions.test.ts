@@ -464,7 +464,6 @@ describe("instruction sources", () => {
   test("the state-mode description keeps its triggers and adds editing a record and carrying the state branch", () => {
     const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
     for (const part of [
-      "before a clone's first Intent",
       "resuming or handing off work",
       "an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote",
       "the CLI's edit and sync commands, never by hand",
@@ -472,6 +471,86 @@ describe("instruction sources", () => {
     ])
       expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
     expect(description.length).toBeLessThan(1024)
+  })
+
+  test("the state-mode description names the moment and the signal that load it before the first Intent, and that the state may be public", () => {
+    const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
+    expect(description).toMatch(/^Use before running the first `intent create`/)
+    for (const part of [
+      "in a project whose state mode is unset",
+      "`holyagent-cli state mode` shows as `source: unset`",
+      "a session-start or intent-create line also reports",
+      "That state is shared and may be public, so records hold portable task content",
+      "repository-relative paths, with no home paths, machine details or personal data",
+    ])
+      expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
+    // The root's skill list names the same moment, so a root that reads only the list loads it too.
+    const listed = OWNED_SKILLS.find((skill) => skill.name === "state-mode")
+    expect(listed?.when).toContain("first `intent create` in a project whose state mode is unset")
+    expect(listed?.when).toContain("`source: unset`")
+  })
+
+  test("a skill whose situation begins before an action names that action in its description", () => {
+    expect(SKILL_DESCRIPTIONS.babysit).toContain("before opening its pull request")
+    expect(SKILL_DESCRIPTIONS.hillclimb).toMatch(/^Use before the first change when work is judged/)
+  })
+
+  test("every state-mode skill says the state is shared and may be public and what records hold, and recommends no local mode for it", () => {
+    for (const family of FAMILIES) {
+      const skill = read(join(INSTRUCTIONS, family, "skills/state-mode/SKILL.md"))
+      for (const part of [
+        "## What records hold",
+        "The state is shared and may be public",
+        "repository-relative paths and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them",
+        "a scratchpad path is local, so name the result, not the path",
+        "The user's requirements stay in their words when they concern the task",
+      ])
+        expect({ family, part, found: skill.includes(part) }).toEqual({ family, part, found: true })
+      const section = skill.slice(
+        skill.indexOf("## What records hold"),
+        skill.indexOf("## State durability"),
+      )
+      expect({ family, advice: /local mode|recommend|warn/i.test(section) }).toEqual({
+        family,
+        advice: false,
+      })
+    }
+  })
+
+  test("every family states the writing rule and the rule for state records once each, in a file the root and the specialists share", () => {
+    for (const family of FAMILIES) {
+      const writing = read(join(INSTRUCTIONS, family, "shared/writing.md"))
+      const records = read(join(INSTRUCTIONS, family, "shared/records.md"))
+      for (const part of [
+        "the model that auto-approves actions, which approves only what it can read",
+        "readable over clever",
+      ])
+        expect({ family, part, found: writing.includes(part) }).toEqual({
+          family,
+          part,
+          found: true,
+        })
+      expect({ family, found: /one command (?:per|at a)|short commands/i.test(writing) }).toEqual({
+        family,
+        found: false,
+      })
+      for (const part of [
+        "may be public",
+        "relative",
+        "scratchpad",
+        "personal",
+        "scratchpad path is local, so name the result, not the path",
+      ])
+        expect({ family, part, found: records.includes(part) }).toEqual({
+          family,
+          part,
+          found: true,
+        })
+      expect({ family, advice: /local mode|recommend|warn/i.test(records) }).toEqual({
+        family,
+        advice: false,
+      })
+    }
   })
 
   test("every state-mode skill keeps state current through the CLI's edit and sync commands and never by hand, with the reason", () => {

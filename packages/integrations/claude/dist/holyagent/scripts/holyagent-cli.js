@@ -66,6 +66,7 @@ import {
   fetchRemoteBranch,
   commitState,
   resolveState,
+  readStateMode,
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
@@ -122,7 +123,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/p8hcfcc1.js";
+} from "./chunks/mmwhb2wc.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -913,6 +914,8 @@ var adaptAgentInput = (path, argv) => {
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
 };
+var CREATE_STATE_MODE_NOTICE = "The state mode is unset, so this Intent is stored locally. Load the state-mode skill to choose where state lives.";
+var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var DETAIL_CHARS = 400;
 
 class ProviderNotReady extends TaggedError("ProviderNotReady") {
@@ -1180,8 +1183,12 @@ var coreCommand = (name) => (call) => gen(function* () {
   const id = call.args.positionals[0] ?? "";
   const full = booleanFlag(call.args, "full");
   switch (name) {
-    case "intent create":
-      return intentView(yield* create2(context, yield* call.input(schemas2.create)));
+    case "intent create": {
+      const created = yield* create2(context, yield* call.input(schemas2.create));
+      const unset = yield* stateModeUnset(call.cwd, call.env);
+      const only = unset && (yield* list2(context, {}).pipe(map3((found) => found.intents.length <= 1), orElseSucceed(() => false)));
+      return { ...intentView(created), ...only ? { notice: CREATE_STATE_MODE_NOTICE } : {} };
+    }
     case "intent show": {
       const found = yield* show2(context, id === "" ? {} : { id });
       return intentView(found, found.links);
@@ -1631,7 +1638,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/23myjerr.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/vzwny37w.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1654,7 +1661,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/2g8qrzej.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/1w5bp05b.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2426,7 +2433,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/8ad665zp.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/akggwrqc.js"));
+var meterModule = () => promise(() => import("./chunks/nw62q6jy.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
