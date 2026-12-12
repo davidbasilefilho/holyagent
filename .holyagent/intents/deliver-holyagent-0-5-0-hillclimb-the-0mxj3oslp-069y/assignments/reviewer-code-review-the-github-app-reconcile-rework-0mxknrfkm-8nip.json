@@ -33,6 +33,7 @@
     "assignment-0mxkki1iv-s7po"
   ],
   "specialist": {
+    "agentId": "a8f88229a106eddb6",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-12T16:57:48.406Z"

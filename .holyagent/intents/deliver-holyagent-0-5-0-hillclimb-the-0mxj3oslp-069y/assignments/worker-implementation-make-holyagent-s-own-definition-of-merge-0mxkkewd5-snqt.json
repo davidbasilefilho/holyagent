@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-holyagent-s-own-definition-of-merge",
   "objective": "Make HolyAgent's own definition of merge-ready (root instructions of every model family and the babysit skill) require good code quality on the final head as well as passing CI and resolved bot and human reviews, done efficiently and without extra mandatory ceremony, and make the instructions' precedence consistent: mergeability first, then the user's standards, then HolyAgent's, then the agent's own defaults.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-merge-ready, branch feat/merge-ready-quality from dev; instruction sources under packages/runtime/src/instructions (requirements tree, family files, coverage) and the babysit skill sources; load the repository skills requirements and instruction-writing (and holyagent:instruction-writing) before editing"
   ],
@@ -60,5 +60,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T16:58:11.812Z"
+  },
   "createdAt": "2026-12-12T15:23:58.170Z"
 }
