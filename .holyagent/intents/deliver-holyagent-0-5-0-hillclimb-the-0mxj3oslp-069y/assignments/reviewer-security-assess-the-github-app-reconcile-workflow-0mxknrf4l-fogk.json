@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxknrf4l-fogk",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-github-app-reconcile-workflow",
+  "objective": "Assess the GitHub App reconcile workflow for security vulnerabilities before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-ci-auto-reconcile (cwd), branch ci/auto-reconcile; range 0feffadd..14fecb0 (the rework commit on top of current dev merged in); diff file /home/user/holyagent-work/reports2/reconcile-review.diff. Also read origin/dev...HEAD for the whole branch (it adds the reconcile workflow). Writer report: /home/user/holyagent-work/reports2/s7po.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes, no GitHub setting changes. Maintainer's words, verbatim: 'o resultado final de um pr tem que ser um squash na prática, o resultado deve ser igual a um squash, com um auto reconcile sem precisar de permissão a mais'; 'permissão manual eu digo'; 'se o resultado final for um squash, não tem problema merge commit no processo ou reconcile'."
+  ],
+  "criteria": [
+    {
+      "text": "Trace the App token and private key from the reconcile environment secrets to every use (mint step, script env, git fetch and push) and report each path where untrusted input (PR titles, branch names, refs, commit content, a workflow_run from a fork) can run code with the token, push something other than the checked content-free merge, or leak the credential, with proof; a path with no exploit is listed as checked",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The workflow's triggers, permissions, environment limits and action pins give the bypass-capable credential to no job a pull request or fork can control, or the finding names how",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkki1iv-s7po"
+  ],
+  "createdAt": "2026-12-12T16:57:41.205Z"
+}
