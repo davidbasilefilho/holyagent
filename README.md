@@ -27,7 +27,7 @@ Report what you verified and what remains.
 <details>
 <summary>Managed Codex Cloud</summary>
 
-**Untested; pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested; testing and fixes are welcome as pull requests. An agent following a Cloud route proceeds and reports that the route is untested.
+**Experimental and untested; test and fix pull requests welcome.** The maintainer has not tested managed Codex Cloud and will not: testing the Codex Cloud setup is not worth losing his mind over. Earlier builds worked in local (native) Codex, which stays supported; only the Cloud routes are untested; testing and fixes are welcome as pull requests. An agent following a Cloud route proceeds and reports that the route is untested.
 
 1. Either add the [one pinned setup line](docs/install/codex-cloud.md#the-setup-script-line) to the **Install script** of your existing personal Cloud environment, or add the full HolyAgent installer there. Follow the [managed Codex Cloud guide](docs/install/codex-cloud.md#personal-account-prepare-the-existing-environment) to choose a package channel and check the preparation log and receipt.
 2. Save and publish or republish the prepared environment. Keep its existing sharing, access and **Start skill** settings.

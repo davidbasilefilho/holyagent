@@ -210,6 +210,8 @@ Versions follow ZeroVer, `0.X.Y`: the major stays 0, a minor bump advances X and
 
 ## Branches, CI and releases
 
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): summary`, with a lowercase type from `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`, an optional lowercase scope and `!` for a breaking change. Every pull request merges by squash, and the squash commit's message is the PR title, so the title is what lands in `dev` and `main`; `branch-model` refuses a PR whose title does not match. A release PR into `main` is titled `chore(release): HolyAgent <version>`.
+
 Work PRs target `dev` directly and merge by squash. Do not create stacked PRs in this repository; keep dependent changes in one work PR. The first PR of a release carries the version bump as its own commit (`mise run bump:patch` or `bump:minor`). The only source for a release PR into `main` is the same repository's protected `dev` branch, with a strictly newer version. The historical 0.3.4 integration, same-version publication repair and exact 0.4.0 promotion branches are no longer release routes. [AGENTS.md](../AGENTS.md) states the rules.
 
 ### Ancestry before promotion
@@ -220,14 +222,14 @@ Before an authorized release, check the source repository and ref on the exact P
 
 **Validation** (`.github/workflows/validation.yml`) runs on pull requests (opened, pushed to, reopened and edited, so a changed base is checked again). `stable.yml` (on `main`) and `dev.yml` (on `dev`) call it again on pushes to validate the exact commit being published. Its jobs and status check names are the job ids below.
 
-| Check          | Runs on              | Does                                                                                   |
-| -------------- | -------------------- | -------------------------------------------------------------------------------------- |
-| `check`        | PRs and calls        | The gates, generated artifact freshness, plugin validation and shellcheck              |
-| `windows`      | PRs and calls        | The OS-sensitive tests (`mise run test:os`) on `windows-latest`                        |
-| `macos`        | PRs and calls        | The OS-sensitive tests (`mise run test:os`) on macOS                                   |
-| `installers`   | PRs and calls        | Parses both installers                                                                 |
-| `branch-model` | PRs only             | Rejects forks and requires the PR into `main` to come from the current protected `dev` |
-| `version`      | PRs into `main` only | Compares the exact PR base and head and requires a strictly newer version              |
+| Check          | Runs on              | Does                                                                                                                          |
+| -------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `check`        | PRs and calls        | The gates, generated artifact freshness, plugin validation and shellcheck                                                     |
+| `windows`      | PRs and calls        | The OS-sensitive tests (`mise run test:os`) on `windows-latest`                                                               |
+| `macos`        | PRs and calls        | The OS-sensitive tests (`mise run test:os`) on macOS                                                                          |
+| `installers`   | PRs and calls        | Parses both installers                                                                                                        |
+| `branch-model` | PRs only             | Rejects forks, requires a Conventional Commits title and requires the PR into `main` to come from the current protected `dev` |
+| `version`      | PRs into `main` only | Compares the exact PR base and head and requires a strictly newer version                                                     |
 
 Both PR-only jobs reject a fork before checking out code. For PRs into `main`, `branch-model` checks the literal source ref and compares the event head SHA to the live protected `dev` SHA, without checkout. It fails if GitHub cannot confirm the match. A new push or edit cancels an older run for the same pull request, but never a push run called by `stable.yml` or `dev.yml`: cancelling that would fail the publish and leave the commit untagged. A job skipped by its `if` reports as passed, so `version` can be required on `main` and `branch-model` on every protected branch without blocking other PRs.
 

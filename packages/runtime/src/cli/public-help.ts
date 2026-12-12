@@ -28,7 +28,10 @@ const switches: Readonly<Record<string, string>> = {
 /** Switches whose text names what they act on, keyed by the `setup <target>` command they belong to. */
 const targetSwitches: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   claude: { cloud: "Write settings for a claude.ai cloud session: no plugin entries." },
-  codex: { cloud: "Prepare a Codex Cloud environment from its Install script, with no questions." },
+  codex: {
+    cloud:
+      "Prepare a Codex Cloud environment from its Install script, with no questions (experimental).",
+  },
 }
 
 /** The help text of a switch, from the target's own wording first. */
@@ -99,7 +102,7 @@ export const publicCommandHelp = (command: Command): string => {
                 "Codex Cloud: add this line to the environment's Install script. It uses CODEX_HOME, else ~/.codex.",
                 `  ${CODEX_CLOUD_SETUP_COMMAND}`,
                 "A failed step prints its ! line and a ~ cloud: note, and the run exits 0 so the environment still starts.",
-                "This route is untested in a real Codex Cloud environment.",
+                "This route is experimental and untested in a real Codex Cloud environment; test and fix pull requests are welcome.",
               ]
             : []
       : (command.notes?.length ?? 0) > 0
