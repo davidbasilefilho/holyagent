@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.security",
   "slug": "assess-the-integration-off-switch-for",
   "objective": "Assess the integration off switch for security: removals of files, settings and packages driven by setup records and configs must not be redirectable by an untrusted repository, a symlink or a crafted record.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd: /home/user/holyagent-feat-integration-off (head e0e34acd705a662552080a3abb9cb900ea6a310e). Range: 271ac5d34ed8c1d1e3391b0c6d16b8c0c260a702...HEAD; diff without generated output: /home/user/holyagent-work/off.diff; write map in /home/user/holyagent-work/reports2/off-4rmt-fixed.md. Trace each source an off run trusts (the Claude setup-records.json, the new Pi packages record, the Codex setup-v1.json receipt, the HolyAgent user and project configs, CODEX_HOME, PI_CODING_AGENT_DIR and other environment, the settings CLI arguments) to each sink (file deletion or rewrite, pi remove commands, config writes). Look for path traversal or absolute paths in records, symlink following outside the expected folders, a project-scope config or cloned repository that can turn a user's switch or choose what is removed, argument injection into pi remove, and TOCTOU between the digest check and the removal. Substantiate each finding with the path from source to sink and a probe in a temp HOME where practical; do not edit files."
   ],
@@ -25,5 +25,10 @@
   "independentFrom": [
     "assignment-0mxjho3oy-4rmt"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T00:09:51.426Z"
+  },
   "createdAt": "2026-12-12T00:09:43.706Z"
 }
