@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -11,6 +11,7 @@ import {
   type Context,
   main,
   reconcileDevIntoPulls,
+  reconcileIn,
   reconcileMainIntoDev,
 } from "./reconcile-branches.ts"
 import { authHeaderSecret, fetchBranch, git, gitEnv } from "./reconcile-git.ts"
@@ -375,6 +376,43 @@ describe("main into dev", () => {
     expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${moved}^{tree}`))
   })
 
+  test("builds the merge again when dev moves after the push began and the server's own compare-and-swap of the ref is lost", async () => {
+    const box = await sandbox()
+    const { squash, released } = await releasedHistory(box)
+    // A commit on top of dev that only a spare branch holds, so the remote has it when its hook
+    // moves dev there, after the ref advertisement the push was built from. The hook leaves the
+    // quarantine Git puts a push in, which forbids ref updates, as a second push to dev would.
+    await g(box.seed, "checkout", "-q", "-b", "spare", "dev")
+    const moved = await commit(box.seed, { "d.txt": "d\n" }, "feat: four")
+    await g(box.seed, "checkout", "-q", "dev")
+    await publish(box)
+    const hook = join(box.remote, "hooks", "pre-receive")
+    const marker = join(box.root, "hook-ran")
+    await writeFile(
+      hook,
+      `#!/bin/sh\n[ -e "${marker}" ] && exit 0\n: > "${marker}"\nenv -u GIT_QUARANTINE_PATH git update-ref refs/heads/dev ${moved}\n`,
+    )
+    await chmod(hook, 0o755)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+
+    const outcome = await succeeds(
+      reconcileMainIntoDev(contextFor(box, api, { repo: { dir: box.runner, env: hooked } })),
+    )
+
+    // The first push lost the race on the server ("cannot lock ref ... but expected") and was not
+    // taken for a refusal: the merge was built again on the dev that landed meanwhile.
+    expect(await Bun.file(marker).exists()).toBe(true)
+    expect(outcome._tag).toBe("Reconciled")
+    const after = await remoteSha(box, "dev")
+    expect((await g(box.remote, "rev-list", "--parents", "-n", "1", after)).split(" ")).toEqual([
+      after,
+      moved,
+      squash,
+    ])
+    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${moved}^{tree}`))
+  })
+
   test("gives up, without forcing anything, when dev keeps moving", async () => {
     const box = await sandbox()
     const { squash, released } = await releasedHistory(box)
@@ -649,6 +687,67 @@ describe("dev into open pull requests", () => {
     expect(await g(box.remote, "show", "feature-b:a.txt")).toBe("1\n2 dev\n3")
   })
 
+  test("decides again when the server's compare-and-swap of the branch is lost after the push began", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-b", base, { "b.txt": "b changed\n" })
+    // The author's next commit exists on the remote only on a spare branch until the hook moves
+    // feature-b there, after the advertisement of the push.
+    await g(box.seed, "checkout", "-q", "-b", "spare", "feature-b")
+    const late = await commit(box.seed, { "late.txt": "pushed meanwhile\n" }, "feat: late")
+    await g(box.seed, "checkout", "-q", "dev")
+    await publish(box)
+    const hook = join(box.remote, "hooks", "pre-receive")
+    const marker = join(box.root, "hook-ran")
+    await writeFile(
+      hook,
+      `#!/bin/sh\n[ -e "${marker}" ] && exit 0\n: > "${marker}"\nenv -u GIT_QUARANTINE_PATH git update-ref refs/heads/feature-b ${late}\n`,
+    )
+    await chmod(hook, 0o755)
+    const { api, state } = fakeGitHub(box)
+    state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+
+    const outcomes = await succeeds(
+      reconcileDevIntoPulls(contextFor(box, api, { repo: { dir: box.runner, env: hooked } })),
+    )
+
+    expect(await Bun.file(marker).exists()).toBe(true)
+    expect(outcomes.map((entry) => entry.result)).toEqual(["merged"])
+    // The author's commit is kept: the merge was rebuilt on it, and nothing was forced.
+    expect(await g(box.remote, "show", "feature-b:late.txt")).toBe("pushed meanwhile")
+    expect(await g(box.remote, "show", "feature-b:a.txt")).toBe("1\n2 dev\n3")
+  })
+
+  test("comments again when the author pushes to a branch that conflicts again, and not on a rerun of the same branch", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    const { head, squash } = await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    const tip = await prBranch(box, "feature-a", base, { "a.txt": "1\n2 branch\n3\n" })
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.pulls = [pullOf({ number: 3, head: "feature-a", headSha: tip })]
+    state.merged = [
+      pullOf({ number: 7, head: "squashed", headSha: head, state: "closed", mergeSha: squash }),
+    ]
+
+    const first = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
+    await g(box.seed, "checkout", "-q", "feature-a")
+    await commit(box.seed, { "a.txt": "1\n2 branch again\n3\n" }, "feat: still conflicting")
+    await g(box.seed, "push", "-q", "origin", "feature-a")
+    await g(box.seed, "checkout", "-q", "dev")
+    const second = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
+    const third = await succeeds(reconcileDevIntoPulls(contextFor(box, api)))
+
+    // The same files conflict each time, so only the branch tip tells the comments apart.
+    expect([first[0]?.result, second[0]?.result, third[0]?.result]).toEqual([
+      "conflict",
+      "conflict",
+      "conflict-known",
+    ])
+    expect(state.comments.get(3)).toHaveLength(2)
+  })
+
   test("pushes nothing when the pull request closed while the merge was prepared", async () => {
     const box = await sandbox()
     const base = await devHistory(box)
@@ -691,6 +790,101 @@ describe("dev into open pull requests", () => {
     state.pulls = [pullOf({ number: 4, head: "unrelated", headSha: "0".repeat(40) })]
     const message = await failsWith(reconcileDevIntoPulls(contextFor(box, api)))
     expect(message).toContain("#4")
+  })
+})
+
+describe("where the merges run", () => {
+  /** A folder that stands for RUNNER_TEMP, removed with the sandboxes. */
+  const tempFolder = async () => {
+    const folder = await mkdtemp(join(tmpdir(), "reconcile-temp-"))
+    roots.push(folder)
+    return folder
+  }
+
+  /** What the clone the process runs from holds: its commit and its work tree's changes. */
+  const workspaceOf = async (box: Sandbox) => ({
+    head: await g(box.runner, "rev-parse", "HEAD"),
+    status: await g(box.runner, "status", "--porcelain"),
+  })
+
+  test("a pull request branch is checked out in a work tree of its own, never in the workspace that holds the running script", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    // The branch carries its own copies of the script and of a module the workspace runs from.
+    const tip = await prBranch(box, "feature-b", base, {
+      "b.txt": "b changed\n",
+      "scripts/reconcile-branches.ts": "poisoned script\n",
+      "node_modules/pkg/index.js": "poisoned module\n",
+    })
+    await publish(box)
+    await Bun.write(join(box.runner, "sentinel.txt"), "the workspace's own file\n")
+    const before = await workspaceOf(box)
+    const temp = await tempFolder()
+    const { api, state } = fakeGitHub(box)
+    state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    // The work tree exists while the reconcile runs: the pull request is read again just before the
+    // push, after the merge was prepared.
+    let seenDuring: string[] = []
+    state.onPull = async () => {
+      seenDuring = await readdir(temp)
+      return undefined
+    }
+
+    await succeeds(reconcileIn("dev", contextFor(box, api), temp))
+
+    // The merge happened and was pushed from the work tree.
+    expect(await remoteSha(box, "feature-b")).not.toBe(tip)
+    expect(await g(box.remote, "show", "feature-b:scripts/reconcile-branches.ts")).toBe(
+      "poisoned script",
+    )
+    // The workspace is exactly what it was: same commit, same tracked files, the untracked file
+    // kept, and none of the branch's files in it.
+    expect(await workspaceOf(box)).toEqual(before)
+    expect(before.status).toBe("?? sentinel.txt")
+    expect(await Bun.file(join(box.runner, "sentinel.txt")).text()).toBe(
+      "the workspace's own file\n",
+    )
+    expect(await Bun.file(join(box.runner, "scripts/reconcile-branches.ts")).exists()).toBe(false)
+    expect(await Bun.file(join(box.runner, "node_modules/pkg/index.js")).exists()).toBe(false)
+    expect(await Bun.file(join(box.runner, "b.txt")).text()).not.toBe("b changed\n")
+    // The work tree is gone and the clone lists only itself.
+    expect(seenDuring).toHaveLength(1)
+    expect(await readdir(temp)).toEqual([])
+    expect((await g(box.runner, "worktree", "list", "--porcelain")).split("\n\n")).toHaveLength(1)
+  })
+
+  test("the main merge is built in a work tree too, and the workspace keeps its commit and files", async () => {
+    const box = await sandbox()
+    const { squash, released } = await releasedHistory(box)
+    await publish(box)
+    await Bun.write(join(box.runner, "sentinel.txt"), "the workspace's own file\n")
+    const before = await workspaceOf(box)
+    const temp = await tempFolder()
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+
+    await succeeds(reconcileIn("main", contextFor(box, api), temp))
+
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
+    expect(await workspaceOf(box)).toEqual(before)
+    expect(await Bun.file(join(box.runner, "sentinel.txt")).exists()).toBe(true)
+    expect(await readdir(temp)).toEqual([])
+  })
+
+  test("removes the work tree when the reconcile fails", async () => {
+    const box = await sandbox()
+    await releasedHistory(box)
+    await publish(box)
+    const temp = await tempFolder()
+    const { api } = fakeGitHub(box)
+
+    // No merged pull request from dev is known for main, so the run fails after the work tree exists.
+    const message = await failsWith(reconcileIn("main", contextFor(box, api), temp))
+
+    expect(message).toContain("exactly one pull request from dev")
+    expect(await readdir(temp)).toEqual([])
+    expect((await g(box.runner, "worktree", "list", "--porcelain")).split("\n\n")).toHaveLength(1)
   })
 })
 
@@ -740,6 +934,16 @@ describe("the entry point", () => {
     })
     expect(result.exitCode).toBe(1)
     expect(result.errors.join("\n")).toContain("is not dev")
+  })
+
+  test("rejects a RUNNER_TEMP that is not an absolute path, before any Git command", async () => {
+    const result = await run(["dev"], {
+      RECONCILE_TOKEN: "x".repeat(40),
+      GITHUB_REPOSITORY: "o/r",
+      RUNNER_TEMP: "relative/folder",
+    })
+    expect(result.exitCode).toBe(1)
+    expect(result.errors.join("\n")).toContain("RUNNER_TEMP is not an absolute path")
   })
 
   test("rejects a server other than github.com", async () => {

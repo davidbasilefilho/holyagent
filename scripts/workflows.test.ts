@@ -649,11 +649,16 @@ describe("reconcile.yml", () => {
     expect(usesLines(read(file)).find(({ value }) => value === mint?.uses)?.comment).toMatch(
       /^# v\d+\.\d+\.\d+$/,
     )
-    // Exactly the two secrets and no owner, repositories or permission input: the token covers this
-    // repository only, with what the App was granted, and the action revokes it when the job ends.
+    // The two secrets and the three permissions the script writes with, and no owner or repositories
+    // input: the token covers this repository only, cut down from the App's grant to branches and
+    // merges (contents), pull request comments (pull-requests) and workflow files (workflows, which
+    // GitHub requires to push a commit that changes one). The action revokes it when the job ends.
     expect(mint?.with).toEqual({
-      "app-id": "${{ secrets.APP_ID }}",
+      "client-id": "${{ secrets.APP_CLIENT_ID }}",
       "private-key": "${{ secrets.APP_PRIVATE_KEY }}",
+      "permission-contents": "write",
+      "permission-pull-requests": "write",
+      "permission-workflows": "write",
     })
     expect(mint?.id).toBe("app-token")
     // Minted after the dependencies are installed, so it lives only for the script.

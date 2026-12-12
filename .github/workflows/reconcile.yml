@@ -7,7 +7,9 @@ name: Reconcile
 # squash") has the rules and the one-time settings it needs. It is a workflow of its own so that a
 # failure here never blocks or cancels a publication, and it holds no write permission: the writes use
 # a GitHub App installation token minted below, because a push made with the workflow token starts no
-# workflow and cannot bypass the dev ruleset, which the App does as its bypass actor.
+# workflow and cannot bypass the dev ruleset, which the App does as its bypass actor. The script does
+# its merges in a work tree under RUNNER_TEMP, so a branch's files never replace the script or its
+# modules in the workspace.
 on:
   push:
     branches: [main, dev]
@@ -25,7 +27,8 @@ concurrency:
 jobs:
   reconcile:
     if: github.repository == 'davidbasilefilho/holyagent' && github.ref_protected
-    # Holds APP_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see docs/development.md.
+    # Holds APP_CLIENT_ID and APP_PRIVATE_KEY and restricts them to runs on main and dev; see
+    # docs/development.md.
     environment: reconcile
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -40,15 +43,19 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       # Minted last, so it lives only for the script. With no owner or repositories it covers this
-      # repository only, with the permissions the App was granted, and the action revokes it when the
-      # job ends. The numeric App ID goes in `app-id`; v3 deprecates that input in favor of the
-      # App's client ID, which the secret APP_ID does not hold.
+      # repository only, and the permission inputs cut it down to what the script writes: branches
+      # and merges (contents), pull request comments (pull-requests) and, because a push that changes
+      # a workflow file is refused without it, workflows. The action revokes the token when the job
+      # ends.
       - name: Mint the GitHub App token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ secrets.APP_ID }}
+          client-id: ${{ secrets.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Reconcile
         env:
           RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}

@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os"
+import { isAbsolute } from "node:path"
+
 import { Console, Data, Effect } from "effect"
 
 import {
@@ -17,6 +20,7 @@ import {
   push,
   resolve,
   treeOf,
+  withWorktree,
 } from "./reconcile-git.ts"
 import { type ApiError, type GitHubApi, makeGitHub, type Pull } from "./reconcile-github.ts"
 
@@ -278,9 +282,14 @@ const squashOnlyConflict = (ctx: Context, tip: string, dev: string, merged: Read
     return undefined
   })
 
-const conflictMarker = (files: ReadonlyArray<string>) => {
+/**
+ * The hidden marker of the conflict comment: it covers the conflicting files and the branch tip, so
+ * a rerun on the same branch does not post again, while a branch the author pushed to and that
+ * conflicts again gets a new comment.
+ */
+const conflictMarker = (tip: string, files: ReadonlyArray<string>) => {
   const hasher = new Bun.CryptoHasher("sha256")
-  hasher.update([...files].sort().join("\0"))
+  hasher.update([tip, ...[...files].sort()].join("\0"))
   return `<!-- reconcile-conflict:${hasher.digest("hex").slice(0, 16)} -->`
 }
 
@@ -347,7 +356,7 @@ const updatePull = (ctx: Context, pull: Pull, mergedPulls: ReadonlyArray<Pull>) 
       } else {
         const reason = yield* squashOnlyConflict(ctx, tip, dev, mergedPulls)
         if (reason !== undefined) {
-          const marker = conflictMarker(attemptMerge.files)
+          const marker = conflictMarker(tip, attemptMerge.files)
           const comments = yield* ctx.api.comments(pull.number)
           if (comments.some((comment) => comment.body?.includes(marker) === true))
             return outcome(
@@ -431,6 +440,22 @@ export const reconcileDevIntoPulls = (ctx: Context) =>
     return outcomes
   })
 
+// --- where the merges run -------------------------------------------------------------------
+
+/**
+ * Runs the reconciliation of `branch` in a work tree of its own under `tempRoot`, not in the clone
+ * the process runs from. A same-repository pull request branch is checked out and cleaned during
+ * the run, and its files can include a modified copy of this script or of `node_modules`; in the
+ * clone's own work tree they would replace the code the process runs and, later, loads while it
+ * holds the token. The work tree is removed afterwards.
+ */
+export const reconcileIn = (branch: "main" | "dev", ctx: Context, tempRoot: string) =>
+  withWorktree(ctx.repo, tempRoot, (repo) =>
+    branch === "main"
+      ? Effect.asVoid(reconcileMainIntoDev({ ...ctx, repo }))
+      : Effect.asVoid(reconcileDevIntoPulls({ ...ctx, repo })),
+  )
+
 // --- entry point ----------------------------------------------------------------------------
 
 const repositoryName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
@@ -441,7 +466,7 @@ const tokenShape = /^[\x21-\x7e]{20,255}$/
  * `RECONCILE_TOKEN` (the GitHub App installation token the workflow mints; the workflow token would
  * not do, because a push made with it starts no workflows and cannot bypass the `dev` ruleset),
  * `GITHUB_REPOSITORY`, and optionally `GITHUB_SERVER_URL` and `GITHUB_RUN_ID` for the link in
- * comments.
+ * comments and `RUNNER_TEMP` for the folder of the work tree the merges run in (`reconcileIn`).
  */
 export const main = (
   args: ReadonlyArray<string>,
@@ -466,6 +491,10 @@ export const main = (
       return yield* fail("GITHUB_REPOSITORY is not owner/name")
     if (env["GITHUB_SERVER_URL"] !== undefined && env["GITHUB_SERVER_URL"] !== "https://github.com")
       return yield* fail("Only github.com is supported")
+    // GitHub sets RUNNER_TEMP to a folder of the job; a person running the script by hand gets the
+    // system's temporary folder.
+    const tempRoot = env["RUNNER_TEMP"] ?? tmpdir()
+    if (!isAbsolute(tempRoot)) return yield* fail("RUNNER_TEMP is not an absolute path")
     const runId = env["GITHUB_RUN_ID"] ?? ""
     const runUrl = /^[0-9]{1,20}$/.test(runId)
       ? `https://github.com/${repository}/actions/runs/${runId}`
@@ -492,8 +521,7 @@ export const main = (
       api: makeGitHub({ repository, token }),
       ...(runUrl === undefined ? {} : { runUrl }),
     }
-    if (branch === "main") yield* reconcileMainIntoDev(ctx)
-    else yield* reconcileDevIntoPulls(ctx)
+    yield* reconcileIn(branch, ctx, tempRoot)
   }).pipe(
     Effect.catch((error: Failure | Usage) =>
       Console.error(`::error::${error._tag}: ${error.message.replace(/\s+/g, " ")}`).pipe(

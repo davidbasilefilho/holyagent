@@ -1,4 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises"
 import { devNull } from "node:os"
+import { join } from "node:path"
 
 import { $ } from "bun"
 import { Data, Effect } from "effect"
@@ -35,7 +37,10 @@ export interface GitIdentity {
   readonly email: string
 }
 
-/** The workflow's own identity, the one GitHub shows for the Actions bot. */
+/**
+ * The identity that authors the merge commits: the one GitHub shows for the Actions bot. The push
+ * itself is made by the GitHub App through its token, so the author of a merge is not the pusher.
+ */
 export const botIdentity: GitIdentity = {
   name: "github-actions[bot]",
   email: "41898282+github-actions[bot]@users.noreply.github.com",
@@ -181,6 +186,40 @@ export const fetchBranch = (repo: GitRepo, name: string) =>
     return yield* resolve(repo, `refs/remotes/origin/${name}`)
   })
 
+const removeFolder = (dir: string) =>
+  Effect.promise(() => rm(dir, { recursive: true, force: true }))
+
+/**
+ * Runs `use` in a work tree of its own, a detached checkout of the clone's `HEAD` in a new folder
+ * under `parent`, and removes it afterwards. The folder shares the clone's objects and remote, so a
+ * fetch still lands in the clone, but a branch's files are checked out and cleaned there and never
+ * in the clone's own work tree, which holds the running script and its modules.
+ */
+export const withWorktree = <A, E, R>(
+  repo: GitRepo,
+  parent: string,
+  use: (work: GitRepo) => Effect.Effect<A, E, R>,
+) =>
+  Effect.acquireUseRelease(
+    Effect.gen(function* () {
+      const dir = yield* Effect.tryPromise({
+        try: () => mkdtemp(join(parent, "reconcile-")),
+        catch: () => new GitError({ detail: `Cannot create a work folder in ${parent}` }),
+      })
+      yield* gitOut(repo, ["worktree", "add", "--quiet", "--detach", dir, "HEAD"]).pipe(
+        Effect.tapError(() => removeFolder(dir)),
+      )
+      return dir
+    }),
+    (dir) => use({ ...repo, dir }),
+    (dir) =>
+      git(repo, ["worktree", "remove", "--force", dir]).pipe(
+        Effect.andThen(removeFolder(dir)),
+        Effect.andThen(git(repo, ["worktree", "prune"])),
+        Effect.ignore,
+      ),
+  )
+
 /** Discards any half-finished merge and puts the work tree on the commit, detached and clean. */
 export const checkout = (repo: GitRepo, commit: string) =>
   Effect.gen(function* () {
@@ -226,7 +265,9 @@ export type PushResult =
 
 /**
  * Pushes `commit` to `refs/heads/<branch>` without force. A branch that moved or appeared since the
- * fetch is `Raced`, so the caller fetches and decides again; a protected branch or a refused
+ * fetch is `Raced`, so the caller fetches and decides again, whether the push was refused as not a
+ * fast-forward or lost the server's own compare-and-swap of the ref (`cannot lock ref ... but
+ * expected`, which a branch moving after the push began produces); a protected branch or a refused
  * workflow file is reported as such rather than as a crash.
  */
 export const push = (repo: GitRepo, commit: string, branch: string) =>
@@ -242,7 +283,11 @@ export const push = (repo: GitRepo, commit: string, branch: string) =>
     const output = result.stderr.trim()
     // One line, so no output of the remote can start a workflow command in the log.
     const detail = output.slice(-400).replace(/\s+/g, " ")
-    if (/non-fast-forward|fetch first|stale info|already exists/i.test(output))
+    if (
+      /non-fast-forward|fetch first|stale info|already exists|cannot lock ref|failed to update ref|but expected/i.test(
+        output,
+      )
+    )
       return { _tag: "Raced", detail } as const
     if (/GH006|GH013|protected branch|repository rule violations/i.test(output))
       return { _tag: "Protected", detail } as const
