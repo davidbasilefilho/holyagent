@@ -5,7 +5,7 @@
   "roleTask": "Worker.debugging",
   "slug": "find-and-fix-the-root-cause-of-the",
   "objective": "Find and fix the root cause of the intermittent exit 4 in the telemetry sync test 'a remote that diverged is merged, new records go on being merged, and a README the remote holds stays in git and out of the folder' (packages/runtime/tests/telemetry-sync.test.ts, line 401 on dev), which failed the dev push validation at 02a13dd and blocked the dev publication.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work in the worktree /home/user/holyagent-telemetry-sync (branch fix/telemetry-sync-diverged, from dev 02a13dd). The CI log of the failure is /home/user/holyagent-work/reports2/dev-check-02a13dd.log (search 'telemetry-sync'); the same tree passed on its PR run, so the failure is timing or environment dependent. Exit 4 means the sync failed: unreachable or disallowed remote, or a main merge that conflicted and was aborted (packages/runtime/src/cli/telemetry.ts:222). The test gives no stderr on that line. A related earlier race (two concurrent git init) was fixed in packages/runtime/src/telemetry/repository.ts; check whether the sync path has the same kind of race or a conflict that depends on timing (clock, file names, the sync's own run records)."
   ],
@@ -53,5 +53,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T20:47:16.709Z"
+  },
   "createdAt": "2026-12-12T20:45:11.868Z"
 }
