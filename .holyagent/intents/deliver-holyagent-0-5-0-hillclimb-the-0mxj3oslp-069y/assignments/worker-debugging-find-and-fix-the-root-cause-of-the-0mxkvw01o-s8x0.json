@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxkvw01o-s8x0",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "find-and-fix-the-root-cause-of-the",
+  "objective": "Find and fix the root cause of the intermittent exit 4 in the telemetry sync test 'a remote that diverged is merged, new records go on being merged, and a README the remote holds stays in git and out of the folder' (packages/runtime/tests/telemetry-sync.test.ts, line 401 on dev), which failed the dev push validation at 02a13dd and blocked the dev publication.",
+  "state": "Ready",
+  "scope": [
+    "Work in the worktree /home/user/holyagent-telemetry-sync (branch fix/telemetry-sync-diverged, from dev 02a13dd). The CI log of the failure is /home/user/holyagent-work/reports2/dev-check-02a13dd.log (search 'telemetry-sync'); the same tree passed on its PR run, so the failure is timing or environment dependent. Exit 4 means the sync failed: unreachable or disallowed remote, or a main merge that conflicted and was aborted (packages/runtime/src/cli/telemetry.ts:222). The test gives no stderr on that line. A related earlier race (two concurrent git init) was fixed in packages/runtime/src/telemetry/repository.ts; check whether the sync path has the same kind of race or a conflict that depends on timing (clock, file names, the sync's own run records)."
+  ],
+  "constraints": [
+    "Fix the cause in source, not the test's expectations; never skip, retry-wrap or loosen the test to get green. If the test itself is wrong, show why with evidence.",
+    "Follow AGENTS.md: Effect for effects and errors, Bun Shell for processes, JSDoc on exported items."
+  ],
+  "criteria": [
+    {
+      "text": "The root cause is established by a reproduction that fails before the fix and passes after it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A regression test fails without the fix and passes with it, and the failing assertion reports the sync's stderr",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The telemetry test files pass (bun test packages/runtime/tests/telemetry*.test.ts) and mise run verify passes",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The change stays within the telemetry sync source and its tests",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "reproduction",
+    "test-run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/tests"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-sync"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T20:45:11.868Z"
+}
