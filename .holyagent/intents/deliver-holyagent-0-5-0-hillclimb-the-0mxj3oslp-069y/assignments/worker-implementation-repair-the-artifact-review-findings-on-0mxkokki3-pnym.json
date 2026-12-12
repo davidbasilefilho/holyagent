@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0mxkokki3-pnym",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-artifact-review-findings-on",
+  "objective": "Repair the artifact-review findings on the merge-ready and precedence instruction text.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-merge-ready, branch feat/merge-ready-quality at bb4bad3 (your earlier change, committed). Review report: /home/user/holyagent-work/reports2/68oj.md (F1-F7). Load the repository skills requirements and holyagent:instruction-writing."
+  ],
+  "constraints": [
+    "No version-control writes. Same maintainer words as the original Assignment: good code is essential; no ceremony; precedence only breaks real conflicts; follow his intent with short, judgment-based wording. F3 is decided: keep the reconcile-PR removal (the GitHub App reconcile, which removes the reconcile PR, merges into dev first), but make 'every later PR of the same delivery' plainly cover follow-up PRs a delivery creates, generically."
+  ],
+  "criteria": [
+    {
+      "text": "F1 and F2: in every family, the requirement and babysit, merge-ready reads: applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good; the test pins follow",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F4, F5 and F7: no size threshold that makes a reviewer mandatory (the reviewer decision stays with the existing review rule), precedence level 2 reads the user's standards and the project's patterns, and the incremental-review clause and the doubled CI are shortened, with the Claude root core still within its limit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "F6: docs/decisions.md no longer says every change gets independent review",
+      "blocking": false,
+      "dimension": "style"
+    },
+    {
+      "text": "mise run build and mise run verify pass; the report quotes the full final text of the merge-ready definition and the precedence rule per family and in babysit, with file paths",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "docs/decisions.md",
+    "scripts/root-question-policy.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxkkewd5-snqt",
+  "createdAt": "2026-12-12T17:20:21.195Z"
+}
