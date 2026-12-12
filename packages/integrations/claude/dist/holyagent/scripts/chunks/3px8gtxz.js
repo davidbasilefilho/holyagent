@@ -10,15 +10,16 @@ import {
   adoptRemote2,
   adoptRemoteInBackground2,
   clearRemote2,
+  configuredRemotes2,
   remoteOf2,
   statusOf2,
   sync2
-} from "./ec2xbvr5.js";
-import"./vfj4f9a8.js";
-import"./we73dqgf.js";
+} from "./pgxc8ary.js";
+import"./8h1nya2t.js";
+import"./1m3b21tp.js";
 import"./gxn9v0c7.js";
 import"./bd27m906.js";
-import"./9bf03993.js";
+import"./q8ehd0wc.js";
 import"./3fp3c25e.js";
 import"./3073gen3.js";
 export {
@@ -27,6 +28,7 @@ export {
   adoptRemoteInBackground2 as adoptRemoteInBackground,
   branchOf2 as branchOf,
   clearRemote2 as clearRemote,
+  configuredRemotes2 as configuredRemotes,
   neutralFolder2 as neutralFolder,
   nullDevice2 as nullDevice,
   recordingAllowed2 as recordingAllowed,

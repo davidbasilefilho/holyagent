@@ -37,7 +37,9 @@ afterEach(() => removeAll())
 /** An environment whose search path holds nothing, so only the home's Bun bin directory counts. */
 const env = (extra: Record<string, string> = {}) => ({ HOME: home, PATH: project, ...extra })
 
-const files = (directory: string) => readdir(directory, { recursive: true })
+// Sorted: a recursive listing comes in no fixed order, and the tests compare two of them.
+const files = async (directory: string) =>
+  (await readdir(directory, { recursive: true })).toSorted()
 
 describe("the setup check of the SessionStart hook", () => {
   test("tells the root in one line to load the setup skill before the user's task when ctx7 and the keys are missing", async () => {
@@ -538,6 +540,22 @@ describe("hook session-start with the setup check", () => {
       expect(text).toContain("setup is incomplete")
       expect(text.split(CLOUD_SETUP_COMMAND)).toHaveLength(2)
       expect(text).not.toContain("no record that")
+    })
+
+    test("still reports a missing run when the setup notice is only a note that does not name the line", async () => {
+      await complete()
+      const file = join(home, ".claude", "settings.json")
+      const { autoCompactWindow: _window, ...withoutWindow } = (await Bun.file(
+        file,
+      ).json()) as Record<string, unknown>
+      await writeFile(file, JSON.stringify(withoutWindow))
+      // The compaction question is answered, so the missing window is a note, not a missing key.
+      await Effect.runPromise(recordCompactionAnswer(env(CLOUD), file, "keep"))
+      const text = await said()
+      expect(text).toContain("compacts at the model's default window")
+      expect(text).not.toContain("setup is incomplete")
+      expect(text).toContain("no record that the environment's setup script ran")
+      expect(text.split(CLOUD_SETUP_COMMAND)).toHaveLength(2)
     })
 
     test("says the channel is not chosen when the run recorded none, and asks through the setup skill", async () => {

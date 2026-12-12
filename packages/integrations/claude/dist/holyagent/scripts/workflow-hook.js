@@ -6855,11 +6855,11 @@ var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
   existsSync as existsSync2,
-  mkdirSync as mkdirSync3,
-  renameSync as renameSync3,
+  mkdirSync as mkdirSync2,
+  renameSync as renameSync2,
   rmSync as rmSync3,
   statSync,
-  writeFileSync as writeFileSync3
+  writeFileSync as writeFileSync2
 } from "fs";
 import { join as join5 } from "path";
 var version = "0.5.0";
@@ -7163,8 +7163,14 @@ var telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync2(
 })), orElseSucceed2(() => ({ enable: true, autosync: false })));
 var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
-import { mkdirSync as mkdirSync2, readFileSync as readFileSync3, renameSync as renameSync2, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "fs";
+import { readFileSync as readFileSync3, rmSync as rmSync2 } from "fs";
 import { dirname as dirname2, join as join4 } from "path";
+
+class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
+  get message() {
+    return `cannot write ${this.path}: ${this.detail}`;
+  }
+}
 
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
 var remoteProblem = (url) => {
@@ -7251,16 +7257,16 @@ var syncSoon = (folder, context, script) => try_2(() => {
     if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
       return false;
     const stale = `${marker}.${process.pid}`;
-    renameSync3(marker, stale);
+    renameSync2(marker, stale);
     const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS;
     if (fresh && !existsSync2(marker))
-      renameSync3(stale, marker);
+      renameSync2(stale, marker);
     else
       rmSync3(stale, { force: true });
     if (fresh)
       return false;
   }
-  writeFileSync3(marker, "", { flag: "wx" });
+  writeFileSync2(marker, "", { flag: "wx" });
   return true;
 }).pipe(orElseSucceed2(() => false), flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
   cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
@@ -7286,7 +7292,7 @@ var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env
   const marker = join5(folder, ADOPTING_FILE);
   if (existsSync2(marker) && Date.now() - statSync(marker).mtimeMs < ADOPT_RETRY_MS)
     return;
-  writeFileSync3(marker, "");
+  writeFileSync2(marker, "");
   Bun.spawn({
     cmd: [
       process.execPath,
@@ -7320,7 +7326,7 @@ var append = (context, folder, script, autosync) => ensureMachineId(folder, shar
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync3(directory, { recursive: true });
+    mkdirSync2(directory, { recursive: true });
     appendFileSync2(file, line);
   })));
 }), flatMap2(() => startsSync(context) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script) : void_3), flatMap2(() => autosync && startsSync(context) ? syncSoon(folder, context, script) : void_3), ignore2);

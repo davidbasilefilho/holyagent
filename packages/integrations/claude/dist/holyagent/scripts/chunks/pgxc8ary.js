@@ -19,7 +19,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./9bf03993.js";
+} from "./q8ehd0wc.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -41,11 +41,11 @@ import {
   remoteProblem,
   githubRepository,
   adoptableRemote
-} from "./we73dqgf.js";
+} from "./1m3b21tp.js";
 import {
   optedOut,
   SYNCED_FILE
-} from "./vfj4f9a8.js";
+} from "./8h1nya2t.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -69,7 +69,8 @@ import {
   tapError,
   ignore,
   orElseSucceed,
-  timeoutOrElse
+  timeoutOrElse,
+  sleep
 } from "./2yc1n5w2.js";
 
 import {
@@ -198,6 +199,7 @@ var IDENTITY = [
   "http.followRedirects=false"
 ];
 var git = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve(folder), ...IDENTITY, ...args]);
+var gitConfigWrite = (folder, env, args, attempt = 1) => git(folder, env, args).pipe(flatMap((result) => result.code !== 0 && attempt < 20 && result.stderr.includes("could not lock config file") ? sleep("25 millis").pipe(andThen(gitConfigWrite(folder, env, args, attempt + 1))) : succeed3(result)));
 var gitOk = (step, folder, env, args) => git(folder, env, args).pipe(flatMap((result) => result.code === 0 ? succeed3(result.stdout) : fail3(new TelemetryFailed2({ step, detail: result.stderr || `exit ${result.code}` }))));
 var ensureFolder = (folder) => try_({
   try: () => void mkdirSync(folder, { recursive: true }),
@@ -221,19 +223,38 @@ var writeInfoFiles = (folder) => try_({
   },
   catch: (cause) => new TelemetryFailed2({ step: "config", detail: String(cause) })
 });
-var ensureRepository = (folder, env) => (existsSync(join(folder, ".git")) ? void_ : ensureFolder(folder).pipe(andThen(gitOk("init", folder, env, ["init", "-q"])))).pipe(andThen(writeInfoFiles(folder)));
+var ensureRepository = (folder, env) => (existsSync(join(folder, ".git")) ? void_ : ensureFolder(folder).pipe(andThen(gitConfigWrite(folder, env, ["init", "-q"])), flatMap((result) => result.code === 0 ? void_ : fail3(new TelemetryFailed2({
+  step: "init",
+  detail: result.stderr || `exit ${result.code}`
+}))))).pipe(andThen(writeInfoFiles(folder)));
 var recordingAllowed2 = (folder, env) => optedOut(env) || markerSet2(folder) ? succeed3(false) : telemetryEnabled2(env, harnessOf(env));
 var setRemote2 = (folder, env, url) => gen(function* () {
   yield* ensureRepository(folder, env);
   const known = (yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0;
-  yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url]);
+  const added = known ? false : (yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url])).code === 0;
+  if (!added) {
+    const set = yield* gitConfigWrite(folder, env, ["remote", "set-url", "origin", url]);
+    if (set.code !== 0)
+      return yield* new TelemetryFailed2({
+        step: "remote",
+        detail: set.stderr || `exit ${set.code}`
+      });
+  }
   rmSync(join(folder, SYNCED_FILE), { force: true });
 });
 var adoptRemote2 = (folder, env, url) => gen(function* () {
   yield* ensureRepository(folder, env);
   if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0)
     return false;
-  yield* gitOk("remote", folder, env, ["remote", "add", "origin", url]);
+  const added = yield* gitConfigWrite(folder, env, ["remote", "add", "origin", url]);
+  if (added.code !== 0) {
+    if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0)
+      return false;
+    return yield* new TelemetryFailed2({
+      step: "remote",
+      detail: added.stderr || `exit ${added.code}`
+    });
+  }
   rmSync(join(folder, SYNCED_FILE), { force: true });
   return true;
 });
@@ -246,9 +267,16 @@ var clearRemote2 = (folder, env) => gen(function* () {
     return false;
   if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code !== 0)
     return false;
-  yield* gitOk("remote", folder, env, ["remote", "remove", "origin"]);
+  const removed = yield* gitConfigWrite(folder, env, ["remote", "remove", "origin"]);
+  if (removed.code !== 0)
+    return yield* new TelemetryFailed2({
+      step: "remote",
+      detail: removed.stderr || `exit ${removed.code}`
+    });
   return true;
 });
+var configuredRemotes2 = (folder, env) => existsSync(join(folder, ".git")) ? git(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map3((result) => result.code === 0 ? result.stdout.split(`
+`) : []), map3((urls) => urls.filter((url) => url !== ""))) : succeed3([]);
 var scrub = (url) => url.replace(/\/\/[^/]*@/, "//");
 var urlsOf = (folder, env) => gen(function* () {
   const lines = (text) => text.split(`
@@ -896,4 +924,4 @@ var sync2 = (folder, env) => gen(function* () {
   return { committed: changed, pushed: true, ...reported };
 });
 
-export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, adoptRemoteInBackground2, clearRemote2, remoteOf2, statusOf2, sync2 };
+export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, adoptRemoteInBackground2, clearRemote2, configuredRemotes2, remoteOf2, statusOf2, sync2 };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, readdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -9,6 +9,7 @@ import { version } from "../../../package.json" with { type: "json" }
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { run } from "../src/cli/program.ts"
 import { channelStep } from "../src/cli/setup-channel.ts"
+import { cloudRunNotice } from "../src/setup/cloud-run.ts"
 import { TelemetryPrompt } from "../src/telemetry/choices.ts"
 import { installPrograms, scratch } from "./setup-fixture.ts"
 
@@ -147,17 +148,49 @@ describe("a run that gives no channel", () => {
     expect((await readJson(recordFile()))["channel"]).toBeNull()
   })
 
-  test("started as bunx holyagent@dev or @latest, it saves that channel itself", async () => {
+  test("started as bunx holyagent@dev or @latest, it names that release but saves nothing, so the person is still asked", async () => {
     for (const selector of ["dev", "latest"]) {
       const result = await publicCli(CLOUD, bunx(selector))
       expect(result.code, result.stdout + result.stderr).toBe(0)
       expect(result.stdout).toContain(
-        `+ channel: saved ${selector} (the release this run was started as)`,
+        `~ channel: not chosen yet (this run was started as holyagent@${selector}, which is not saved); the cloud setup line runs latest.`,
       )
-      expect((await readJson(configFile()))["releaseChannel"]).toBe(selector)
-      expect((await readJson(recordFile()))["channel"]).toBe(selector)
-      await Bun.write(configFile(), "{}")
+      expect(result.stdout).not.toContain("+ channel:")
+      expect(existsSync(configFile())).toBe(false)
+      expect((await readJson(recordFile()))["channel"]).toBeNull()
+      // The next session's SessionStart line is the cue that asks: no answer is on record.
+      expect(
+        await Effect.runPromise(
+          cloudRunNotice(environment({ CLAUDE_CODE_REMOTE: "true" }), undefined),
+        ),
+      ).toContain("release channel of the environment's setup line is not chosen")
     }
+  })
+
+  test("a config that cannot be written never fails a run for a release it only detected, and a given answer still fails", async () => {
+    await mkdir(dirname(configFile()), { recursive: true })
+    await writeFile(configFile(), JSON.stringify({ unknownKey: true }))
+    for (const selector of ["dev", "latest"]) {
+      const result = await publicCli(
+        ["setup", "claude", "--non-interactive", "--skip-ctx7"],
+        bunx(selector),
+      )
+      expect({ selector, code: result.code, text: result.stdout + result.stderr }).toEqual({
+        selector,
+        code: 0,
+        text: expect.not.stringContaining("! channel"),
+      })
+    }
+    const given = await publicCli([
+      "setup",
+      "claude",
+      "--non-interactive",
+      "--skip-ctx7",
+      "--channel",
+      "dev",
+    ])
+    expect(given.code).toBe(1)
+    expect(given.stdout).toContain("! channel: could not save dev")
   })
 
   test("started as bunx holyagent@<version>, it cannot tell, so it asks", async () => {
@@ -245,10 +278,11 @@ describe("the record of a cloud setup run", () => {
     expect(existsSync(recordFile())).toBe(false)
   })
 
-  test("a record that cannot be written never fails the run", async () => {
+  test("a record that cannot be written never fails the run and leaves no temporary file behind", async () => {
     await mkdir(recordFile(), { recursive: true })
     const result = await publicCli(CLOUD)
     expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readdir(dirname(recordFile()))).toEqual(["cloud-setup.json"])
   })
 })
 

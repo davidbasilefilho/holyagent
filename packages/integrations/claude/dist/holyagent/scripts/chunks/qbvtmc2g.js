@@ -3,7 +3,7 @@
 import {
   Usage,
   refuseLinks
-} from "./bp8md8z9.js";
+} from "./vmx2wmc4.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -20,7 +20,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./jngejv0t.js";
+} from "./1xecfhs4.js";
 import"./w4r7p9k9.js";
 import"./3073gen3.js";
 import {

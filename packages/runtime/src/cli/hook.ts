@@ -179,7 +179,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           const incomplete = yield* setupNotice(call.env, call.cwd)
           const notices = [
             incomplete,
-            yield* cloudRunNotice(call.env, incomplete !== undefined),
+            yield* cloudRunNotice(call.env, incomplete),
             yield* telemetryNotice(call.env),
             yield* cloudCheckoutNotice(call),
           ]

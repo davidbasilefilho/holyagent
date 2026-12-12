@@ -6,9 +6,9 @@ import { Context, Effect, Option } from "effect"
 import { homeDirectory } from "../setup/environment.ts"
 import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
 import { Shell, type ShellResult } from "../setup/shell.ts"
-import { type Harness, telemetryFolder } from "./folder.ts"
+import { type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
 import { remoteProblem } from "./remote.ts"
-import { clearSharedRemote, writeSharedRemote } from "./shared-remote.ts"
+import { clearSharedRemote, readSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -186,6 +186,28 @@ const setUrl = (env: Env, folder: string, url: string, made: string | undefined,
     ),
   )
 
+/**
+ * Removes the `origin` of one harness's repository when it is one of `urls`, the remote being
+ * forgotten; a repository whose `origin` is another remote keeps it. A failure is a `!` line: a
+ * repository left pushing is what the person asked to stop.
+ */
+const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRun: boolean) =>
+  Effect.gen(function* () {
+    const { clearRemote, configuredRemotes } = yield* repository()
+    const folder = telemetryFolder(harness, env, Bun.main)
+    if (!(yield* configuredRemotes(folder, env)).some((url) => urls.includes(url))) return []
+    if (dryRun)
+      return [hint(`telemetry: would remove the remote from the ${harness} repository too`)]
+    yield* clearRemote(folder, env)
+    return [skipped(`telemetry: remote removed from the ${harness} repository too`)]
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed([
+        `! telemetry: could not remove the remote from the ${harness} repository: ${reason(error)}`,
+      ]),
+    ),
+  )
+
 const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boolean) => {
   if (choice.kind === "url") return setUrl(env, folder, choice.url, undefined, dryRun)
   if (choice.kind === "create") {
@@ -204,8 +226,13 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
     )
   }
   return Effect.gen(function* () {
-    const { remoteOf, clearRemote } = yield* repository()
+    const { remoteOf, clearRemote, configuredRemotes } = yield* repository()
     const current = yield* remoteOf(folder, env)
+    // The remote to forget: the one kept for the other harnesses, read before it is removed, and
+    // this repository's own. A harness that adopted it has it as `origin`, and keeps pushing to it
+    // unless that goes too; one whose `origin` is another remote keeps it.
+    const kept = yield* readSharedRemote(env)
+    const urls = [...(yield* configuredRemotes(folder, env)), ...(kept === undefined ? [] : [kept])]
     // `none` also forgets the remote kept for the other harnesses, so none of them adopts it again.
     const forgotten = dryRun
       ? []
@@ -215,13 +242,21 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
             Effect.succeed([`! telemetry: could not forget the shared remote: ${error.detail}`]),
           ),
         )
-    if (current === undefined) return [present("telemetry: no remote is set"), ...forgotten]
-    if (dryRun) return [hint(`telemetry: would remove the remote ${current}`)]
-    yield* clearRemote(folder, env)
-    return [
-      skipped(`telemetry: remote ${current} removed; the records stay on this machine`),
-      ...forgotten,
-    ]
+    const own =
+      current === undefined
+        ? [present("telemetry: no remote is set")]
+        : dryRun
+          ? [hint(`telemetry: would remove the remote ${current}`)]
+          : yield* clearRemote(folder, env).pipe(
+              Effect.as([
+                skipped(`telemetry: remote ${current} removed; the records stay on this machine`),
+              ]),
+            )
+    const others = yield* Effect.forEach(
+      HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder),
+      (harness) => forgetIn(env, harness, urls, dryRun),
+    )
+    return [...own, ...others.flat(), ...forgotten]
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed([`! telemetry: could not remove the remote: ${reason(error)}`]),

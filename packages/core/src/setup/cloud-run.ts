@@ -1,13 +1,14 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
 import { userConfigFile } from "../config/user-file.ts"
 import { inCloudSession } from "../vcs/identity.ts"
+import { writeFileAtomic } from "./atomic-file.ts"
 import { savedChannel } from "./channel.ts"
 import { integrationEnabled } from "./integration.ts"
-import { cloudFix } from "./settings.ts"
+import { cloudFix, namesCloudSetupLine } from "./settings.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -52,9 +53,9 @@ const tidy = (line: string): string => {
 
 /**
  * Records the outcome of a cloud setup run: the release that ran, the saved channel (null while
- * none is chosen) and the `!` lines of its report, which are the failed steps. The file is written
- * whole under a temporary name and put in place in one step. A failure to write is ignored: the run
- * must still exit 0, and the next session then reports a missing run.
+ * none is chosen, whatever release the run was started as) and the `!` lines of its report, which
+ * are the failed steps. The file is written whole (see {@link writeFileAtomic}). A failure to write
+ * is ignored: the run must still exit 0, and the next session then reports a missing run.
  */
 export const recordCloudRun = (
   env: Env,
@@ -72,13 +73,7 @@ export const recordCloudRun = (
           .slice(0, MAX_LINES)
           .map(tidy),
       }
-      const file = cloudRunFile(env)
-      const temporary = `${file}.${process.pid}`
-      return Effect.try(() => {
-        mkdirSync(dirname(file), { recursive: true })
-        writeFileSync(temporary, JSON.stringify(run))
-        renameSync(temporary, file)
-      })
+      return writeFileAtomic(cloudRunFile(env), JSON.stringify(run))
     }),
     Effect.ignore,
   )
@@ -96,8 +91,9 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
  * fails, or never starts, would otherwise go unseen:
  *
  * - No record: the script did not run `holyagent setup claude --cloud` in this container, or ran a
- *   release that keeps none; the line names the script's line, unless the setup check already did
- *   (`covered`);
+ *   release that keeps none; the line names the script's line, unless the setup notice of the same
+ *   start (`setup`) already does: a notice that only reports a compaction override or the default
+ *   window leaves it out;
  * - A record with failed steps: the line names them (their own `!` text carries each fix) and tells
  *   the root to load the setup skill;
  * - A clean record with no channel chosen: the line says the script runs `latest` and that the setup
@@ -106,13 +102,16 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
  *
  * Reads two small files and writes nothing; with the Claude Code integration off it says nothing.
  */
-export const cloudRunNotice = (env: Env, covered: boolean): Effect.Effect<string | undefined> =>
+export const cloudRunNotice = (
+  env: Env,
+  setup: string | undefined,
+): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
     if (!inCloudSession(env) || !(yield* integrationEnabled(env, "claude"))) return undefined
     const skill = "Load the holyagent:setup skill before the user's task."
     const run = yield* readCloudRun(env)
     if (run === undefined)
-      return covered
+      return setup !== undefined && namesCloudSetupLine(setup)
         ? undefined
         : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`
     if (run.failed.length > 0)

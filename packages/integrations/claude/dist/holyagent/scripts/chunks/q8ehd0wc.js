@@ -31,6 +31,7 @@ import {
 
 import { homedir } from "os";
 import { isAbsolute, join, resolve } from "path";
+var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
 var set = (value) => {
   const trimmed = value?.trim();
@@ -223,4 +224,4 @@ var claudeMachineId2 = (env) => harnessOf(env) === "claude" ? succeed3(undefined
 });
 var MACHINE_META_FILE2 = "meta.json";
 
-export { EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };
+export { HARNESSES, EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };

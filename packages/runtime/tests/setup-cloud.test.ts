@@ -377,12 +377,21 @@ describe("the cloud command the environment runs", () => {
         `(cd ~ && bunx --bun holyagent@${channel} setup claude --cloud --non-interactive --channel ${channel}) || true`,
       )
       expect(cloudSetupLine("codex", channel)).toBe(
-        `(cd ~ && bunx --bun holyagent@${channel} setup codex --cloud --non-interactive --channel ${channel}) || true`,
+        `(cd ~ && bunx --bun holyagent@${channel} setup codex --cloud --non-interactive --channel ${channel})`,
       )
     }
     expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
-      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive) || true",
+      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)",
     )
+  })
+
+  test("only the Claude Code line ends in `|| true`: nothing records or reports a failed Codex run, so its script fails visibly", () => {
+    expect(cloudSetupLine("claude")).toEndWith(") || true")
+    for (const line of [
+      CODEX_CLOUD_SETUP_COMMAND,
+      cloudSetupLine("codex", "dev", "--telemetry true"),
+    ])
+      expect(line).not.toContain("|| true")
   })
 
   test("carries the other saved answers inside the subshell, before the closing parenthesis", () => {

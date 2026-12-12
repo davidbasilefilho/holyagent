@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./jngejv0t.js";
+} from "./1xecfhs4.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -94,7 +94,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./rntjrfsg.js";
+} from "./p8hcfcc1.js";
 import"./bq01n3sr.js";
 import {
   inCloudSession,
@@ -129,17 +129,24 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./hhhk26vr.js";
+} from "./5503jw3h.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./bp8md8z9.js";
+} from "./vmx2wmc4.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
+import {
+  writeFileAtomic,
+  remoteProblem,
+  readSharedRemote,
+  writeSharedRemote,
+  clearSharedRemote
+} from "./1m3b21tp.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -153,14 +160,10 @@ import {
   codexRoleFiles
 } from "./3fmh7ts7.js";
 import {
-  remoteProblem,
-  writeSharedRemote,
-  clearSharedRemote
-} from "./we73dqgf.js";
-import {
+  HARNESSES,
   harnessOf,
   telemetryFolder
-} from "./9bf03993.js";
+} from "./q8ehd0wc.js";
 import {
   telemetryDecided2
 } from "./gxn9v0c7.js";
@@ -2693,7 +2696,6 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
   return report;
 });
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { dirname as dirname4, join as join5 } from "path";
 var MAX_LINES = 3;
 var MAX_LINE = 200;
@@ -2718,13 +2720,7 @@ var recordCloudRun = (env, version, lines) => savedChannel(env).pipe(flatMap((ch
     channel: channel ?? null,
     failed: lines.filter((line) => line.startsWith("! ")).slice(0, MAX_LINES).map(tidy)
   };
-  const file = cloudRunFile(env);
-  const temporary = `${file}.${process.pid}`;
-  return try_(() => {
-    mkdirSync(dirname4(file), { recursive: true });
-    writeFileSync(temporary, JSON.stringify(run));
-    renameSync(temporary, file);
-  });
+  return writeFileAtomic(cloudRunFile(env), JSON.stringify(run));
 }), ignore);
 import { randomUUID } from "crypto";
 import {
@@ -5132,7 +5128,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./4tn2xky1.js"));
+var repository = () => promise(() => import("./3px8gtxz.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5218,6 +5214,18 @@ var setUrl = (env, folder, url, made, dryRun) => gen(function* () {
     ...saved
   ];
 }).pipe(catch_((error) => succeed3([`! telemetry: could not set the remote: ${reason2(error)}`])));
+var forgetIn = (env, harness, urls, dryRun) => gen(function* () {
+  const { clearRemote, configuredRemotes } = yield* repository();
+  const folder = telemetryFolder(harness, env, Bun.main);
+  if (!(yield* configuredRemotes(folder, env)).some((url) => urls.includes(url)))
+    return [];
+  if (dryRun)
+    return [hint(`telemetry: would remove the remote from the ${harness} repository too`)];
+  yield* clearRemote(folder, env);
+  return [skipped(`telemetry: remote removed from the ${harness} repository too`)];
+}).pipe(catch_((error) => succeed3([
+  `! telemetry: could not remove the remote from the ${harness} repository: ${reason2(error)}`
+])));
 var remoteLines = (env, folder, choice, dryRun) => {
   if (choice.kind === "url")
     return setUrl(env, folder, choice.url, undefined, dryRun);
@@ -5229,18 +5237,16 @@ var remoteLines = (env, folder, choice, dryRun) => {
     return createRepository(env).pipe(flatMap((created) => ("problem" in created) ? succeed3([created.problem]) : setUrl(env, folder, created.url, created.slug, false)));
   }
   return gen(function* () {
-    const { remoteOf, clearRemote } = yield* repository();
+    const { remoteOf, clearRemote, configuredRemotes } = yield* repository();
     const current = yield* remoteOf(folder, env);
+    const kept = yield* readSharedRemote(env);
+    const urls = [...yield* configuredRemotes(folder, env), ...kept === undefined ? [] : [kept]];
     const forgotten = dryRun ? [] : yield* clearSharedRemote(env).pipe(as([]), catch_((error) => succeed3([`! telemetry: could not forget the shared remote: ${error.detail}`])));
-    if (current === undefined)
-      return [present("telemetry: no remote is set"), ...forgotten];
-    if (dryRun)
-      return [hint(`telemetry: would remove the remote ${current}`)];
-    yield* clearRemote(folder, env);
-    return [
-      skipped(`telemetry: remote ${current} removed; the records stay on this machine`),
-      ...forgotten
-    ];
+    const own = current === undefined ? [present("telemetry: no remote is set")] : dryRun ? [hint(`telemetry: would remove the remote ${current}`)] : yield* clearRemote(folder, env).pipe(as([
+      skipped(`telemetry: remote ${current} removed; the records stay on this machine`)
+    ]));
+    const others = yield* forEach(HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder), (harness) => forgetIn(env, harness, urls, dryRun));
+    return [...own, ...others.flat(), ...forgotten];
   }).pipe(catch_((error) => succeed3([`! telemetry: could not remove the remote: ${reason2(error)}`])));
 };
 var applyTelemetryChoices = fn("applyTelemetryChoices")(function* (env, harness, choices, dryRun) {
@@ -5399,25 +5405,23 @@ var askChannel = fn("askChannel")(function* () {
 });
 
 import { realpathSync } from "fs";
-var settings2 = () => promise(() => import("./f0zp87sc.js"));
+var settings2 = () => promise(() => import("./qbvtmc2g.js"));
 var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`;
+var notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`);
 var channelStep = fn("channelStep")(function* (step) {
   const { env, choice, dryRun } = step;
   const saved = yield* savedChannel(env);
   const asked = choice === undefined && saved === undefined && step.ask === true && !dryRun ? yield* askChannel() : undefined;
-  const roots = step.installedPackageRoot === undefined ? [] : [
-    step.installedPackageRoot,
-    yield* try_(() => realpathSync(step.installedPackageRoot)).pipe(orElseSucceed(() => step.installedPackageRoot))
-  ];
-  const detected = choice === undefined && saved === undefined ? bunxReleaseChannel(env, roots) : undefined;
-  const wanted = choice ?? asked ?? detected;
-  if (wanted === undefined)
-    return {
-      lines: saved === undefined && step.remind === true ? [
-        hint("channel: not chosen yet; the cloud setup line runs latest. Choose with --channel latest|dev|<version>")
-      ] : [],
-      ok: true
-    };
+  const wanted = choice ?? asked;
+  if (wanted === undefined) {
+    if (saved !== undefined || step.remind !== true)
+      return { lines: [], ok: true };
+    const roots = step.installedPackageRoot === undefined ? [] : [
+      step.installedPackageRoot,
+      yield* try_(() => realpathSync(step.installedPackageRoot)).pipe(orElseSucceed(() => step.installedPackageRoot))
+    ];
+    return { lines: [notChosen(bunxReleaseChannel(env, roots))], ok: true };
+  }
   if (wanted === saved)
     return {
       lines: choice === undefined ? [] : [present(`channel: ${wanted} is already saved`)],
@@ -5425,13 +5429,12 @@ var channelStep = fn("channelStep")(function* (step) {
     };
   if (dryRun)
     return { lines: [hint(`channel: would save ${wanted}`)], ok: true };
-  const source = choice !== undefined ? "" : detected !== undefined ? " (the release this run was started as)" : "";
   return yield* gen(function* () {
     const core = yield* settings2();
     const key = yield* core.requireSetting("releaseChannel");
     yield* core.setSetting({ env, root: undefined }, "user", key, wanted);
     return {
-      lines: [added(`channel: saved ${wanted}${source}; ${implication(wanted)}`)],
+      lines: [added(`channel: saved ${wanted}; ${implication(wanted)}`)],
       ok: true
     };
   }).pipe(catch_((error) => succeed3({
@@ -5480,7 +5483,7 @@ var TELEMETRY_FLAGS = {
 var TELEMETRY_NOTES = [
   "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. A run started as `bunx holyagent@latest` or `@dev` saves that channel itself while none is saved, and interactive setup asks once"
+  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once"
 ];
 var TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask";
 var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
@@ -5573,7 +5576,7 @@ var codexCommand = {
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
     ...TELEMETRY_NOTES,
     TELEMETRY_ASK_NOTE,
-    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from failing the environment's script). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Experimental: Codex Cloud's use of that profile is untested, and test and fix pull requests are welcome; see docs/install/codex-cloud.md.`
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it runs latest, or the release you chose with --channel, from the home directory; a failed run fails the script, and its log shows why). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Experimental: Codex Cloud's use of that profile is untested, and test and fix pull requests are welcome; see docs/install/codex-cloud.md.`
   ],
   flags: {
     "codex-home": "string",
@@ -5595,14 +5598,7 @@ var codexCommand = {
     const form = yield* formOf(args, env, CODEX_USAGE);
     const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
     const channel = yield* channelChoice(args, CODEX_USAGE);
-    const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(flatMap((applied) => withChannel(applied, {
-      env,
-      choice: channel,
-      dryRun,
-      ask,
-      remind: booleanFlag(args, "cloud"),
-      ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
-    })));
+    const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })));
     const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap((report) => withTelemetryStep(report)), map3(printed));
     if (booleanFlag(args, "cloud")) {
       const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
@@ -5813,6 +5809,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
           hint: `Usage: holyagent ${usage}`
         });
       const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf(env);
+      let claudeApplied = false;
       const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
         env,
         harness: telemetryHarness,
@@ -5824,7 +5821,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         env,
         choice: channel,
         dryRun: booleanFlag(args, "dry-run"),
-        ask,
+        ask: ask && claudeApplied,
         remind: cloudRun || telemetryHarness === "claude" && !t3Workflow,
         ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
       })));
@@ -5879,6 +5876,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       let piReviewGeneration = 0;
       const apply = (choices, chosen, notes = [], selected) => gen(function* () {
         const selectedTarget = selected?.target ?? target;
+        if (selectedTarget === "claude" && selected?.dryRun !== true)
+          claudeApplied = true;
         const capture = selected?.reviewPiProfile === "capture";
         const generation = capture ? ++piReviewGeneration : piReviewGeneration;
         if (capture)

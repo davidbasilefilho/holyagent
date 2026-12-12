@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { chmod, mkdir, symlink, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { $ } from "bun"
@@ -15,6 +15,7 @@ import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.t
 import { askTelemetryChoices, TelemetryPrompt } from "../src/telemetry/choices.ts"
 import { telemetryFolder } from "../src/telemetry/folder.ts"
 import { recordRun } from "../src/telemetry/record.ts"
+import { adoptableRemote } from "../src/telemetry/shared-remote.ts"
 import { scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
@@ -289,6 +290,104 @@ describe("setup telemetry flags", () => {
     })
   })
 
+  describe("the remote kept for every harness of the machine", () => {
+    const url = "https://example.com/me/records.git"
+    const saved = () => join(home, ".holyagent", "telemetry", "remote.json")
+    /** A command of the CLI as a harness runs it, such as the background run that adopts the remote. */
+    const hostCli = (argv: ReadonlyArray<string>, harness: "claude" | "pi" | "codex" = "claude") =>
+      Effect.runPromise(
+        run(argv, {
+          cwd: home,
+          env: environment({ HOLYAGENT_HOST: harness }),
+          stdin: Effect.die("telemetry commands read no input"),
+        }),
+      )
+
+    test("--telemetry-remote none also removes the origin another harness adopted, and keeps one that is its own", async () => {
+      expect((await publicCli([...CLAUDE, "--telemetry-remote", url])).code).toBe(0)
+      // Pi's repository had none and takes the saved remote, as the run a Pi command starts does.
+      const adopted = await hostCli(["telemetry", "remote", url, "--adopt"], "pi")
+      expect(adopted.code, adopted.stdout + adopted.stderr).toBe(0)
+      expect(await originOf(folderOf("pi"))).toBe(url)
+      // Codex's repository has an origin the person set there, which is no business of this setup.
+      const own = "git@example.com:me/own.git"
+      await mkdir(folderOf("codex"), { recursive: true })
+      await $`git init -q ${folderOf("codex")}`.quiet()
+      await $`git -C ${folderOf("codex")} remote add origin ${own}`.quiet()
+
+      const dry = await publicCli([...CLAUDE, "--dry-run", "--telemetry-remote", "none"])
+      expect(dry.code, dry.stdout + dry.stderr).toBe(0)
+      expect(await originOf(folderOf("pi"))).toBe(url)
+      expect(existsSync(saved())).toBe(true)
+
+      const none = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
+      expect(none.code, none.stdout + none.stderr).toBe(0)
+      expect(none.stdout).toContain("- telemetry: remote removed from the pi repository too")
+      expect(none.stdout).not.toContain("codex")
+      expect(existsSync(saved())).toBe(false)
+      expect(await originOf(folderOf("claude"))).toBeUndefined()
+      expect(await originOf(folderOf("pi"))).toBeUndefined()
+      expect(await originOf(folderOf("codex"))).toBe(own)
+    })
+
+    test("--telemetry-remote none removes what another harness adopted even when this harness has no origin", async () => {
+      expect((await publicCli([...CLAUDE, "--telemetry-remote", url])).code).toBe(0)
+      expect((await hostCli(["telemetry", "remote", url, "--adopt"], "pi")).code).toBe(0)
+      await $`git -C ${folderOf("claude")} remote remove origin`.quiet()
+      const none = await publicCli([...CLAUDE, "--telemetry-remote", "none"])
+      expect(none.code, none.stdout + none.stderr).toBe(0)
+      expect(await originOf(folderOf("pi"))).toBeUndefined()
+      expect(existsSync(saved())).toBe(false)
+    })
+
+    test("telemetry remote <url> saves the URL for the other harnesses too, and the adopting run leaves the saved one as it is", async () => {
+      expect((await publicCli([...CLAUDE, "--telemetry-remote", url])).code).toBe(0)
+      const other = "https://example.com/me/other.git"
+      const set = await hostCli(["telemetry", "remote", other])
+      expect(set.code, set.stdout + set.stderr).toBe(0)
+      expect(await Bun.file(saved()).json()).toEqual({ url: other })
+      // A harness with no origin now adopts the new URL, not the one setup first saved.
+      expect(await Effect.runPromise(adoptableRemote(folderOf("pi"), environment()))).toBe(other)
+      expect((await hostCli(["telemetry", "remote", other, "--adopt"], "pi")).code).toBe(0)
+      expect(await originOf(folderOf("pi"))).toBe(other)
+      expect(await Bun.file(saved()).json()).toEqual({ url: other })
+    })
+
+    test.skipIf(process.platform === "win32")(
+      "a run that added the origin beside `telemetry remote` neither fails it nor is reported as a failure",
+      async () => {
+        // The first `git remote add origin` of each case is preceded by the same command from another
+        // process, as when the run that adopts the saved remote starts while `telemetry remote` runs.
+        const marker = join(home, "bin", "git.raced")
+        await writeFile(
+          join(home, "bin", "git"),
+          `#!/bin/sh\ncase " $* " in\n  *" remote add origin "*)\n    if [ ! -e "${marker}" ]; then : > "${marker}"; "${GIT}" "$@" >/dev/null 2>&1; fi ;;\nesac\nexec "${GIT}" "$@"\n`,
+        )
+        await chmod(join(home, "bin", "git"), 0o755)
+
+        const set = await hostCli(["telemetry", "remote", url], "pi")
+        expect(set.code, set.stdout + set.stderr).toBe(0)
+        expect(await originOf(folderOf("pi"))).toBe(url)
+
+        await rm(marker)
+        const adopted = await hostCli(["telemetry", "remote", url, "--adopt"], "codex")
+        expect(adopted.code, adopted.stdout + adopted.stderr).toBe(0)
+        expect(await originOf(folderOf("codex"))).toBe(url)
+        // A failure of the adoption is what `telemetry` shows as the last outcome: there is none.
+        expect(existsSync(join(folderOf("codex"), "push.json"))).toBe(false)
+      },
+    )
+
+    test("a saved remote that cannot be written is a `!` line and leaves no temporary file behind", async () => {
+      await mkdir(saved(), { recursive: true })
+      const result = await publicCli([...CLAUDE, "--telemetry-remote", url])
+      expect(result.stdout).toContain(
+        "! telemetry: could not keep the remote for the other repositories",
+      )
+      expect(await readdir(dirname(saved()))).toEqual(["remote.json"])
+    })
+  })
+
   test("a remote that `telemetry remote` would refuse is a usage error and writes nothing", async () => {
     for (const bad of ["http://example.com/me/r", "file:///tmp/r", "/tmp/r", "https://u:p@h/r"]) {
       const result = await publicCli([...CLAUDE, "--telemetry-remote", bad])
@@ -538,8 +637,6 @@ const interactive = async (
         }
       },
     } as unknown as SetupTuiModule)
-  // The release channel is answered, so these tests count the telemetry questions alone.
-  await Bun.write(config(), JSON.stringify({ releaseChannel: "latest", ...(await readConfig()) }))
   const prompt = scripted(answers)
   const result = await Effect.runPromise(
     run(
@@ -547,6 +644,42 @@ const interactive = async (
       {
         cwd: home,
         env: piMachine(),
+        stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
+        terminal: { stdin: true, stdout: true },
+        setupTui: screen,
+      },
+      "public",
+    ).pipe(Effect.provideService(TelemetryPrompt, prompt.service)),
+  )
+  return { result, asked: prompt.asked }
+}
+
+/**
+ * The public setup of a machine whose screen applies the chosen harnesses and closes, in a
+ * terminal, with the questions answered from `answers`.
+ */
+const screenApplying = async (
+  harnesses: { readonly pi: boolean; readonly claude: boolean; readonly codex: boolean },
+  answers: ReadonlyArray<string | undefined>,
+) => {
+  const screen: SetupTuiLoader = () =>
+    Effect.succeed({
+      runSetupTui: async (input: TuiInput) => {
+        const choices: Choices = { ...input.initial, harnesses }
+        await input.review(choices)
+        return {
+          _tag: "Applied",
+          applied: await input.apply(choices, new AbortController().signal),
+        }
+      },
+    } as unknown as SetupTuiModule)
+  const prompt = scripted(answers)
+  const result = await Effect.runPromise(
+    run(
+      ["setup", "--skip-ctx7", "--form", "headless"],
+      {
+        cwd: home,
+        env: environment({ T3CODE_HOME: join(home, "t3") }),
         stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
         terminal: { stdin: true, stdout: true },
         setupTui: screen,
@@ -636,8 +769,22 @@ describe("interactive setup asks the telemetry questions once", () => {
       const { asked } = await interactive([], [flag])
       expect(asked, flag).toEqual([])
     }
-    // Only the release channel the helper answered; nothing about telemetry is written.
-    expect(await readConfig()).toEqual({ releaseChannel: "latest" })
+    // Nothing is written: Pi's setup asks no release channel either.
+    expect(await readConfig()).toEqual({})
+  })
+
+  test("asks the release channel after Claude Code was applied and never after Pi, which has no cloud", async () => {
+    const pi = await interactive(["", ""])
+    expect(pi.result.code, pi.result.stdout + pi.result.stderr).toBe(0)
+    expect(pi.asked.filter((question) => question.includes("Release channel"))).toEqual([])
+    expect(await readConfig()).not.toHaveProperty("releaseChannel")
+    expect(await reportOf(pi.result.stdout)).not.toContain("channel")
+    // The screen that applies Claude Code puts it once; the telemetry answers are saved already.
+    const claude = await screenApplying({ pi: false, claude: true, codex: false }, ["2"])
+    expect(claude.result.code, claude.result.stdout + claude.result.stderr).toBe(0)
+    expect(claude.asked).toHaveLength(1)
+    expect(claude.asked[0]).toContain("Release channel")
+    expect(await readConfig()).toMatchObject({ releaseChannel: "dev" })
   })
 })
 

@@ -1772,7 +1772,8 @@ var removeRecorded = fn("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
-var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`}) || true`;
+var cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`;
+var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`;
 var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;

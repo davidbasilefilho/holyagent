@@ -17242,9 +17242,10 @@ var schemas3 = {
   })
 };
 import { readFileSync } from "node:fs";
-var savedChannel = (env) => try_2(() => JSON.parse(readFileSync(userConfigFile(env), "utf8"))).pipe(map4((config) => {
-  const value = typeof config === "object" && config !== null && !Array.isArray(config) ? config["releaseChannel"] : undefined;
-  return typeof value === "string" && isReleaseChannel(value) ? value : undefined;
+var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String5) })));
+var savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map4((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
 }));
@@ -17847,7 +17848,8 @@ var removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
 
 var MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
 var PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
-var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`}) || true`;
+var cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`;
+var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`;
 var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;

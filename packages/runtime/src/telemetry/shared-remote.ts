@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { Data, Effect, Option, Schema } from "effect"
 
+import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { sharedMachineFile } from "./machine.ts"
 import { remoteProblem } from "./remote.ts"
 
@@ -60,9 +61,9 @@ export const readSharedRemote = (env: Env): Effect.Effect<string | undefined> =>
 }
 
 /**
- * Saves the remote for every harness of this machine: the file is written whole under a temporary
- * name and put in place in one step, so a run that reads it meanwhile sees the old file or the new
- * one. A no-op when the environment names no home.
+ * Saves the remote for every harness of this machine: the file is written whole (see
+ * {@link writeFileAtomic}), so a run that reads it meanwhile sees the old file or the new one. A
+ * no-op when the environment names no home.
  */
 export const writeSharedRemote = (
   env: Env,
@@ -70,15 +71,9 @@ export const writeSharedRemote = (
 ): Effect.Effect<void, SharedRemoteFailed> => {
   const file = sharedRemoteFile(env)
   if (file === undefined) return Effect.void
-  const temporary = `${file}.${process.pid}`
-  return Effect.try({
-    try: () => {
-      mkdirSync(dirname(file), { recursive: true })
-      writeFileSync(temporary, JSON.stringify({ url }))
-      renameSync(temporary, file)
-    },
-    catch: (cause) => new SharedRemoteFailed({ detail: String(cause) }),
-  })
+  return writeFileAtomic(file, JSON.stringify({ url })).pipe(
+    Effect.mapError((error) => new SharedRemoteFailed({ detail: error.detail })),
+  )
 }
 
 /** Forgets the saved remote, as `--telemetry-remote none` does; nothing happens when there is none. */

@@ -167,6 +167,13 @@ describe("setup codex --cloud", () => {
     expect(written.profiles).toMatchObject({ mine: { model: "x" } })
   })
 
+  test("says nothing about the release channel, which only the Claude Code cloud line follows", async () => {
+    const result = await publicCli(CLOUD)
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).not.toContain("channel:")
+    expect(await present(home, ".holyagent", "config.json")).toBe(false)
+  })
+
   test("the public help gives each target its own --cloud text, with the Codex line and exit rule", async () => {
     const codex = await publicCli(["setup", "codex", "--help"])
     expect(codex.code).toBe(0)
@@ -174,6 +181,8 @@ describe("setup codex --cloud", () => {
     expect(codex.stdout).toContain("Codex Cloud environment")
     expect(codex.stdout).not.toContain("claude.ai")
     expect(codex.stdout).toContain(CODEX_CLOUD_SETUP_COMMAND)
+    // No record or report exists for a Codex run, so its line does not hide a failed bunx.
+    expect(codex.stdout).not.toContain("|| true")
     expect(codex.stdout).toContain("the run exits 0")
     expect(codex.stdout).toContain("experimental")
     expect(codex.stdout).toContain("test and fix pull requests are welcome")
@@ -282,9 +291,9 @@ describe("a failed step in a cloud setup run", () => {
 })
 
 describe("CODEX_CLOUD_SETUP_COMMAND", () => {
-  test("runs latest from the home directory, and a failed run does not fail the script", () => {
+  test("runs latest from the home directory, and a failed run fails the script, which its log shows", () => {
     expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
-      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive) || true",
+      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive)",
     )
   })
 })

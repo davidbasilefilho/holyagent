@@ -154,7 +154,7 @@ const TELEMETRY_FLAGS = {
 const TELEMETRY_NOTES = [
   "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. A run started as `bunx holyagent@latest` or `@dev` saves that channel itself while none is saved, and interactive setup asks once",
+  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once",
 ] as const
 
 /** Says when the terminal setup asks the telemetry questions; the Claude Code skill asks its own. */
@@ -334,7 +334,7 @@ const codexCommand: Command = {
     "--dry-run never installs or writes. --form headless and --non-interactive keep line-based setup without opening the extension store.",
     ...TELEMETRY_NOTES,
     TELEMETRY_ASK_NOTE,
-    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from failing the environment's script). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Experimental: Codex Cloud's use of that profile is untested, and test and fix pull requests are welcome; see docs/install/codex-cloud.md.`,
+    `--cloud prepares a Codex Cloud environment from the script it runs before the agent starts, with no questions: add \`${CODEX_CLOUD_SETUP_COMMAND}\` to the environment's Install script (it runs latest, or the release you chose with --channel, from the home directory; a failed run fails the script, and its log shows why). It applies the profile and plugin like the steps above to CODEX_HOME when the environment sets one, else ~/.codex, uses the platform's Codex CLI and never installs or updates Codex. A failed step prints its \`!\` line and a \`~ cloud:\` note, and the run still exits 0 so that a failed step cannot fail the environment's script; read its log for \`!\` lines, because Codex caches the container once the script has run. Without --cloud a failed step exits 1. Experimental: Codex Cloud's use of that profile is untested, and test and fix pull requests are welcome; see docs/install/codex-cloud.md.`,
   ],
   flags: {
     "codex-home": "string",
@@ -357,19 +357,11 @@ const codexCommand: Command = {
       const form = yield* formOf(args, env, CODEX_USAGE)
       const telemetry = yield* telemetryChoices(args, CODEX_USAGE)
       const channel = yield* channelChoice(args, CODEX_USAGE)
-      // The answers asked once: telemetry, then the release channel.
+      // The telemetry answers are asked once. The release channel is saved when --channel gives it
+      // and is never asked: the line it picks is Claude Code's, and Codex Cloud has its own.
       const withTelemetryStep = (report: Report, ask = false) =>
         withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(
-          Effect.flatMap((applied) =>
-            withChannel(applied, {
-              env,
-              choice: channel,
-              dryRun,
-              ask,
-              remind: booleanFlag(args, "cloud"),
-              ...(installedPackageRoot === undefined ? {} : { installedPackageRoot }),
-            }),
-          ),
+          Effect.flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })),
         )
       const direct = () =>
         codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(
@@ -769,7 +761,10 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           })
         const telemetryHarness: Harness =
           target === "claude" || target === "pi" ? target : harnessOf(env)
-        // The answers asked once: telemetry, then the release channel.
+        // The answers asked once: telemetry, then the release channel, which only Claude Code's
+        // setup asks about: it picks the line of a claude.ai environment, and Pi has no cloud. The
+        // screen applies one harness at a time, so the question follows an apply of Claude Code.
+        let claudeApplied = false
         const withTelemetryStep = (report: Report, ask = false) =>
           withTelemetry(report, {
             env,
@@ -791,7 +786,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                     env,
                     choice: channel,
                     dryRun: booleanFlag(args, "dry-run"),
-                    ask,
+                    ask: ask && claudeApplied,
                     // A cloud run says what it runs when nothing is chosen; the skill takes its cue
                     // from the same line, as for telemetry.
                     remind: cloudRun || (telemetryHarness === "claude" && !t3Workflow),
@@ -892,6 +887,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         ) =>
           Effect.gen(function* () {
             const selectedTarget = selected?.target ?? target
+            if (selectedTarget === "claude" && selected?.dryRun !== true) claudeApplied = true
             const capture = selected?.reviewPiProfile === "capture"
             const generation = capture ? ++piReviewGeneration : piReviewGeneration
             if (capture) reviewedPiProfile = undefined

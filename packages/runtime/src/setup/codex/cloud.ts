@@ -205,7 +205,7 @@ export const exportCodexCloud = Effect.fn("exportCodexCloud")(function* (
     cloudActivation: "unverified",
     nextSteps: [
       "Inspect the portable manifest and skill entries in the local archive.",
-      "For managed Cloud setup, use the Install script of the existing personal environment: the one pinned holyagent setup codex --cloud line or the installer. Run holyagent-cli setup codex cloud --instructions for both procedures.",
+      "For managed Cloud setup, use the Install script of the existing personal environment: the one holyagent setup codex --cloud line or the installer. Run holyagent-cli setup codex cloud --instructions for both procedures.",
       "Export does not install anything or verify native loading in a managed task.",
     ],
   }

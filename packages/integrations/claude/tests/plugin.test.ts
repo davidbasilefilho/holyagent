@@ -596,7 +596,7 @@ describe("the setup skill", () => {
   })
 
   test("it asks which release the cloud line runs, says what each means, and builds the line from the answer", () => {
-    expect(text).toContain("The release channel, once, when SessionStart said it is not chosen")
+    expect(text).toContain("the release channel, once, when SessionStart said it is not chosen")
     expect(text).toContain("`latest, the newest stable release (recommended)`")
     expect(text).toContain("`dev, the newest prerelease`")
     expect(text).toContain("an exact version never changes")

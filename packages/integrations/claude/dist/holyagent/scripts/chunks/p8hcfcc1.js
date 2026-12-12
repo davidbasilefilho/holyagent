@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./jngejv0t.js";
+} from "./1xecfhs4.js";
 import {
   StateIo,
   CorruptRecord,
@@ -218,14 +218,14 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./hhhk26vr.js";
+} from "./5503jw3h.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./bp8md8z9.js";
+} from "./vmx2wmc4.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -244,7 +244,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./9bf03993.js";
+} from "./q8ehd0wc.js";
 import {
   equals,
   none,
@@ -6829,9 +6829,10 @@ var pr = (context, root, state, input) => gen(function* () {
   });
 });
 import { readFileSync as readFileSync2 } from "fs";
-var savedChannel = (env) => try_(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map3((config) => {
-  const value = typeof config === "object" && config !== null && !Array.isArray(config) ? config["releaseChannel"] : undefined;
-  return typeof value === "string" && isReleaseChannel(value) ? value : undefined;
+var decodeConfig = decodeUnknownOption(fromJsonString(Struct({ releaseChannel: optionalKey(String2) })));
+var savedChannel = (env) => try_(() => readFileSync2(userConfigFile(env), "utf8")).pipe(map3((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed(() => {
   return;
 }));
@@ -9759,7 +9760,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./f0zp87sc.js"));
+var core = () => promise(() => import("./qbvtmc2g.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -9997,7 +9998,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./c63wayd1.js"));
+var setupCommands = () => promise(() => import("./2g8qrzej.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10239,7 +10240,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./f0zp87sc.js"));
+var settings = () => promise(() => import("./qbvtmc2g.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();

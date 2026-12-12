@@ -8,7 +8,7 @@ import {
 } from "./3073gen3.js";
 import {
   sharedMachineFile2
-} from "./9bf03993.js";
+} from "./q8ehd0wc.js";
 import {
   isSome,
   TaggedError,
@@ -16,8 +16,12 @@ import {
   void_,
   try_,
   flatMap,
+  andThen,
   map3,
-  orElseSucceed
+  mapError,
+  ignore,
+  orElseSucceed,
+  ensuring
 } from "./2yc1n5w2.js";
 
 var FORMS = "give an https:// or ssh:// URL, or user@host:path";
@@ -71,8 +75,31 @@ var githubRepository = (url) => {
   return;
 };
 
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
-import { dirname, join } from "path";
+import { readFileSync, rmSync as rmSync2 } from "fs";
+import { dirname as dirname2, join } from "path";
+
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
+import { dirname } from "path";
+class AtomicWriteFailed extends TaggedError("AtomicWriteFailed") {
+  get message() {
+    return `cannot write ${this.path}: ${this.detail}`;
+  }
+}
+var writeFileAtomic = (file, text) => {
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
+  const step = (run) => try_({
+    try: run,
+    catch: (cause) => new AtomicWriteFailed({
+      path: file,
+      detail: cause instanceof Error ? cause.message : String(cause)
+    })
+  });
+  return step(() => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(temporary, text);
+  }).pipe(andThen(step(() => renameSync(temporary, file))), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)));
+};
+
 var SHARED_REMOTE_FILE = "remote.json";
 
 class SharedRemoteFailed extends TaggedError("SharedRemoteFailed") {
@@ -86,7 +113,7 @@ var decodeFile = decodeUnknownOption(fromJsonString(SharedRemote), {
 });
 var sharedRemoteFile = (env) => {
   const machine = sharedMachineFile2(env);
-  return machine === undefined ? undefined : join(dirname(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join(dirname2(machine), SHARED_REMOTE_FILE);
 };
 var readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
@@ -103,26 +130,18 @@ var writeSharedRemote = (env, url) => {
   const file = sharedRemoteFile(env);
   if (file === undefined)
     return void_;
-  const temporary = `${file}.${process.pid}`;
-  return try_({
-    try: () => {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(temporary, JSON.stringify({ url }));
-      renameSync(temporary, file);
-    },
-    catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
-  });
+  return writeFileAtomic(file, JSON.stringify({ url })).pipe(mapError((error) => new SharedRemoteFailed({ detail: error.detail })));
 };
 var clearSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
   if (file === undefined)
     return void_;
   return try_({
-    try: () => rmSync(file, { force: true }),
+    try: () => rmSync2(file, { force: true }),
     catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
   });
 };
 var hasOrigin = (folder) => try_(() => readFileSync(join(folder, ".git", "config"), "utf8")).pipe(map3((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed(() => false));
 var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap((url) => url === undefined ? succeed3(undefined) : hasOrigin(folder).pipe(map3((has) => has ? undefined : url))));
 
-export { remoteProblem, githubRepository, writeSharedRemote, clearSharedRemote, adoptableRemote };
+export { writeFileAtomic, remoteProblem, githubRepository, readSharedRemote, writeSharedRemote, clearSharedRemote, adoptableRemote };
