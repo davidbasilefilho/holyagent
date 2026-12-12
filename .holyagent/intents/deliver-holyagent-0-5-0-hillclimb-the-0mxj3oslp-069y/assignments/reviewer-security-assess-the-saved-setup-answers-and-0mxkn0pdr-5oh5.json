@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxkn0pdr-5oh5",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-saved-setup-answers-and",
+  "objective": "Assess the saved setup answers and release-channel change for security vulnerabilities before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-setup-answers (cwd), branch feat/setup-answers; range origin/dev...HEAD (370bf4b5..f967d411); diff file /home/user/holyagent-work/reports2/setup-answers-review.diff (sources, tests, docs; generated dist excluded). Writer report: /home/user/holyagent-work/reports2/d0c8-final.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Maintainer's words, verbatim: 'tem que ser gravadas as respostas do usuário para que não repita as perguntas cada sessão, e se não tem as respostas numa sessão nova ela pergunta'; 'porque raios ficaria fixada. tem que pedir pro usuário e salvar a preferência'; 'o padrão tem que ser a tag latest'; 'mas pergunta pro usuário'. No friction or mandatory ceremony that worsens results."
+  ],
+  "criteria": [
+    {
+      "text": "Trace every value that reaches a command run as root or a spawned process (the release channel in the cloud setup line, the saved telemetry remote URL passed to git and the detached telemetry remote process, the cloud-setup.json record read at SessionStart) from its source to the sink, and report each exploitable path with its proof; a path with no exploit is listed as checked",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Files written to the shared HolyAgent home (remote.json, cloud-setup.json, the adopting marker) cannot be used to inject commands, escape their folder or hide a failure, or the finding names how",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkic42z-d0c8"
+  ],
+  "createdAt": "2026-12-12T16:36:54.783Z"
+}
