@@ -9989,7 +9989,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./y0k79sk6.js"));
+var setupCommands = () => promise(() => import("./6qa0px83.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

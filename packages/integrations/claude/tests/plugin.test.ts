@@ -716,7 +716,7 @@ describe("agents", () => {
       "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
       "that line is not the answer",
-      "update_plan",
+      "TaskCreate/TaskUpdate",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
   })
@@ -942,7 +942,7 @@ describe("agents", () => {
     for (const rule of [
       "Keep Intent and Assignment records current",
       "mid-turn",
-      "Mention is not authorization",
+      "mention is not authorization",
     ])
       expect({ rule, count: reminder.split(rule).length - 1 }).toEqual({ rule, count: 1 })
     for (const rule of [
@@ -1063,15 +1063,29 @@ describe("agents", () => {
     expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
     expect(text).toContain("open one ordinary PR back to that base")
     expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
-    expect(text).toContain(
-      "Keep a task list (TaskCreate/TaskUpdate or update_plan, loaded first if deferred)",
+    expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred)")
+  })
+
+  test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {
+    const text = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    for (const part of [
+      "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
+      "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
+      "run the build or generator task and the formatter that the change affects",
+      "A gate that already takes the lease itself",
+      "runs directly, not wrapped again",
+    ])
+      expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
+    // The trigger sits in the opening rules the session-start core carries, before the skill routing.
+    expect(text.indexOf("Load `hillclimb` before the first change")).toBeLessThan(
+      text.indexOf("Before changing anything, load `hillclimb`"),
     )
   })
 
   test("the language rule is stated by the root and the specialists, and nothing contradicts it", () => {
     const root = agent("holyagent")?.content ?? ""
     expect(root).toContain("in English by default unless the target repository's convention")
-    expect(root).toContain("in the language of the user's latest message")
+    expect(root).toContain("in the user's latest language")
     for (const name of SPECIALISTS)
       expect(agent(name)?.content).toContain(
         "in English unless the repository's convention says otherwise",
@@ -1332,11 +1346,11 @@ describe("agents", () => {
     const text = agent("holyagent")?.content ?? ""
     for (const part of [
       "Never work on a branch the platform assigns",
-      "Before reading files to change, check `git branch --show-current`",
+      "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
       "create the conventional branch there, then read, edit, commit and push only there",
       "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
-      "it is never a default, so park it when the user is away",
+      "it is never a default; park it when the user is away",
       "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "search no tags or remote refs",
       "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
@@ -1394,7 +1408,7 @@ describe("agents", () => {
       "which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it)",
       "cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence)",
       "Pushing commits onto an existing base needs the user's approval",
-      "Creating and pushing a convention-named base absent remotely is not such a push; pushing commits to an existing base is",
+      "Creating and pushing a convention-named base the remote lacks is no such push; pushing to an existing base is",
       "`git diff <target>...HEAD` (the PR's actual target: the integration base, or its named predecessor in a required stack)",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })

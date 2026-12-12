@@ -61,8 +61,8 @@ describe("the core of the root rules", () => {
     const core = ROOT_CORE
     for (const part of [
       "AskUserQuestion",
-      "For worker or repository state, check available evidence first",
-      "Unknown proves neither active nor inactive",
+      "For worker or repository state, check evidence first",
+      "unknown proves neither active nor inactive",
       "Keep concurrency safeguards and ask only for actionable user decisions or information",
       "never assume consent",
       "confirms it gone",
@@ -81,7 +81,7 @@ describe("the core of the root rules", () => {
   })
 
   test("says the default, user-facing agent of every session is the root, whatever it started as", () => {
-    expect(ROOT_CORE).toContain("Every session's default, user-facing agent is the root")
+    expect(ROOT_CORE).toContain("It is every session's default user-facing agent")
     expect(ROOT_CORE).toContain("whatever it started as")
   })
 
@@ -99,7 +99,7 @@ describe("the core of the root rules", () => {
   test("carries the branch rule and the precedence a root needs before its first action", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
-      "Before reading files to change, check `git branch --show-current`",
+      "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
       "create the conventional branch there, then read, edit, commit and push only there",
       "ask through AskUserQuestion whether to push to the assigned branch; it is never a default",
       "When rules conflict, after the user's instructions",
@@ -135,7 +135,13 @@ describe("the core of the root rules", () => {
 
   test("sets the language rule: English for repository artifacts, the user's latest language for the user", () => {
     expect(ROOT_CORE).toContain("in English by default unless the target repository's convention")
-    expect(ROOT_CORE).toContain("in the language of the user's latest message")
+    expect(ROOT_CORE).toContain("in the user's latest language")
+  })
+
+  test("names the measurable-target case that loads hillclimb among the opening rules", () => {
+    expect(ROOT_CORE).toContain(
+      "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
+    )
   })
 })
 
