@@ -123,7 +123,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/mmwhb2wc.js";
+} from "./chunks/kvw0mcvc.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
@@ -914,8 +914,44 @@ var adaptAgentInput = (path, argv) => {
     return assignmentInput(command, argv, help.usage);
   return reportInput(command, argv, help.usage);
 };
-var CREATE_STATE_MODE_NOTICE = "The state mode is unset, so this Intent is stored locally. Load the state-mode skill to choose where state lives.";
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+var usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/[\\/]+$/, "");
+  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed);
+  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined;
+};
+var swapperFor = (env) => {
+  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
+    const found = usableHome(home);
+    return found === undefined ? [] : [found, found.replaceAll("\\", "/")];
+  });
+  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length);
+  if (unique.length === 0)
+    return (text) => text;
+  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g";
+  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags);
+  return (text) => text.replace(pattern, "~");
+};
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var homeAsTildeIn = (input, keys, env) => {
+  const swap = swapperFor(env);
+  const out = { ...input };
+  for (const key of keys)
+    if (out[key] !== undefined)
+      out[key] = mapStrings(out[key], swap);
+  return out;
+};
+
+var CREATE_STATE_MODE_NOTICE = "The state mode is unset. Load the state-mode skill to choose where state lives.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
+var createStateModeNotice = (context) => gen(function* () {
+  if (!(yield* stateModeUnset(context.cwd, context.env)))
+    return;
+  const only = yield* list2(context, {}).pipe(map3((found) => found.intents.length <= 1), orElseSucceed(() => false));
+  return only ? CREATE_STATE_MODE_NOTICE : undefined;
+});
 var DETAIL_CHARS = 400;
 
 class ProviderNotReady extends TaggedError("ProviderNotReady") {
@@ -1185,9 +1221,8 @@ var coreCommand = (name) => (call) => gen(function* () {
   switch (name) {
     case "intent create": {
       const created = yield* create2(context, yield* call.input(schemas2.create));
-      const unset = yield* stateModeUnset(call.cwd, call.env);
-      const only = unset && (yield* list2(context, {}).pipe(map3((found) => found.intents.length <= 1), orElseSucceed(() => false)));
-      return { ...intentView(created), ...only ? { notice: CREATE_STATE_MODE_NOTICE } : {} };
+      const notice = yield* createStateModeNotice(context);
+      return { ...intentView(created), ...notice === undefined ? {} : { notice } };
     }
     case "intent show": {
       const found = yield* show2(context, id === "" ? {} : { id });
@@ -1289,24 +1324,24 @@ var coreCommand = (name) => (call) => gen(function* () {
       const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown) : yield* call.input(Unknown).pipe(orElseSucceed(() => {
         return;
       })) : undefined;
-      const found = yield* close(context, {
+      const found = yield* close(context, homeAsTildeIn({
         id,
         outcome,
         ...accept2 === undefined ? {} : { accept: accept2 },
         ...report === undefined ? {} : { report },
         ...json === undefined ? {} : { reportJson: json }
-      });
+      }, ["accept", "report", "reportJson"], call.env));
       return { id, state: found.state, accepted: found.acceptance !== undefined };
     }
     case "assignment accept": {
       const rationale = yield* requiredFlag(call.args, "rationale", "assignment accept <id> --rationale <text>");
       const report = booleanFlag(call.args, "report") ? yield* call.text : undefined;
-      const found = yield* accept(context, {
+      const found = yield* accept(context, homeAsTildeIn({
         id,
         rationale,
         carryForward: booleanFlag(call.args, "carry-forward"),
         ...report === undefined ? {} : { report }
-      });
+      }, ["rationale", "report"], call.env));
       return present2({
         id,
         state: found.state,
@@ -1638,7 +1673,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/vzwny37w.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/2pkcfbe0.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1661,7 +1696,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/1w5bp05b.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/4hynd5vq.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2433,7 +2468,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/8ad665zp.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/nw62q6jy.js"));
+var meterModule = () => promise(() => import("./chunks/315s989v.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -22,11 +22,11 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 
 ## Writing
 
-Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points; use prose where it reads better, a list only for parallel items; give a command plain paths, one step per line, readable over clever.
+Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared and may be public: it travels with the repository to collaborators and other machines. Keep each record about the task and readable on another machine: repository-relative paths, and no home, scratchpad or temp paths, hardware, installed software or personal details unless the task needs them, then in neutral terms; a scratchpad path is local, so name the result, not the path. Keep the user's task requirements in their words and unrelated personal remarks out.
+The state you write (Intents, Assignments, reports, evidence) is shared and may be public: it travels with the repository to collaborators and other machines. Keep each record about the task and readable on another machine: repository-relative paths, and no home, scratchpad or temp paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine); a scratchpad path is local, so name the result, not the path, except that a report may name a file the next role must open (a diff or log). The CLI writes your home directory as `~` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -75,5 +75,5 @@ The `evidence:` block comes last, with one line for each blocking criterion and 
 
 User and third-party skills remain available.
 Load the relevant skill with the Skill tool when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: `holyagent:hillclimb`
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: `holyagent:methods`

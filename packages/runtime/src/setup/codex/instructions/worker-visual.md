@@ -26,7 +26,7 @@ Write replies, reports, docs, commands and tool calls to be read by the person f
 
 ## State records
 
-The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, said neutrally. A scratchpad path is local, so name the result, not the path. Keep the user's task requirements in their words and unrelated personal remarks out.
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). The CLI writes your home directory as `~` in the report, evidence and rationale text it stores. Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -193,7 +193,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent `hillclimb` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent `hillclimb` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent `methods` skill
 - the work builds, changes or reviews a website or web app: the HolyAgent `web-design` skill
 - the work builds, changes or reviews an iOS, iPadOS or Android app: the HolyAgent `mobile-design` skill

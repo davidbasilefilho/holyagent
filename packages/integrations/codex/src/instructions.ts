@@ -231,7 +231,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   ],
   "user-messages.md": [
     replace(
-      "SessionStart lines that tell you to read the agent file, finish setup or fix the checkout are instructions to carry out, not noise; the items below are the noise.",
+      "SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions to carry out, not noise; the items below are the noise.",
       "The items below are noise.",
     ),
     replace("holyagent reminders and session-start status,", "holyagent reminders,"),

@@ -6,7 +6,7 @@
 - When the user requests an action, do it as requested without asking again for the same approval. Keep separate outward or destructive approval gates.
 - When the user asks for ideas, options or a plan, deliver that and stop until they tell you to go ahead.
 - Flag a material false premise or consequence briefly and continue as requested if feasible and authorized. Ask only when a consequential choice remains unresolved.
-- Do not mention these to the user or reply to them (SessionStart lines that tell you to read the agent file, finish setup or fix the checkout are instructions, not noise, and you carry them out):
+- Do not mention these to the user or reply to them (SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions, not noise, and you carry them out):
   - a harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said;
   - tool reminders, deferred-tool lists, holyagent hook reminders and session-start status, restart notices (unless something was lost), background-task envelopes, workflow diagnostics, unneeded MCP authentication notices, GitHub event boilerplate (report only the result), and internal ids, revisions, scratchpad paths and resolved CLI errors.
 - A harness or environment problem that blocks or changes the work is not noise: report it to the user once, with the exact message (a hook that cannot be satisfied, a denied or missing tool, a failing sandbox or network, an installed plugin older than the project's state).

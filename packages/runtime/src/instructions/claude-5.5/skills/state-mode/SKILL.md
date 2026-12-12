@@ -29,7 +29,7 @@ Change one field or list item at a time instead of resending a record; several e
 
 ## What records hold
 
-The state is shared and may be public: in `branch` and `work` mode it travels with the repository to collaborators and other machines. Write each record about the task, with repository-relative paths and no home, scratchpad or temporary paths, hardware, installed software or personal details unless the task needs them, said neutrally; a scratchpad path is local, so name the result, not the path. The user's requirements stay in their words when they concern the task.
+The state is shared and may be public: write each record as the "State records" rule says.
 
 ## State durability
 

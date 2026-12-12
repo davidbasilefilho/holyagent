@@ -819,7 +819,7 @@ describe("agents", () => {
     for (const part of [
       "the person following the work and the model that auto-approves actions, which approves only what it can read",
       "a list only for parallel items",
-      "give a command plain paths, one step per line, readable over clever",
+      "give commands plain paths, one step per line, readable over clever",
     ])
       expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
     expect(source).not.toMatch(/one command (?:per|at a)|short commands/i)
@@ -842,6 +842,9 @@ describe("agents", () => {
       "repository-relative paths",
       "no home, scratchpad or temp paths, hardware, installed software or personal details unless the task needs them",
       "a scratchpad path is local, so name the result, not the path",
+      "a report may name a file the next role must open (a diff or log)",
+      "The CLI writes your home directory as `~` in the report, evidence and rationale text it stores",
+      "generically (the capability, not the machine)",
       "Keep the user's task requirements in their words",
     ])
       expect({ part, found: source.includes(part) }).toEqual({ part, found: true })
@@ -1149,7 +1152,7 @@ describe("agents", () => {
     expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
     expect(text).toContain("open one ordinary PR back to that base")
     expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
-    expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate)")
+    expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred)")
   })
 
   test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {

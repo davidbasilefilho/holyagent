@@ -184,8 +184,9 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             yield* telemetryNotice(call.env),
             yield* cloudCheckoutNotice(call),
           ]
-          // The state-mode line, while no layer chose a mode and the project holds no Intent.
-          const unset = yield* stateModeUnset(call.cwd, call.env)
+          // The state-mode line shows while no layer chose a mode and the project holds no Intent.
+          // Reading the mode spawns git, so each path below reads it only once the line can show.
+          const modeUnset = stateModeUnset(call.cwd, call.env)
           const joined = (extra: boolean) =>
             [...notices, extra ? SESSION_STATE_MODE_NOTICE : undefined]
               .filter((text) => text !== undefined)
@@ -195,7 +196,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             // Nothing to show or convert: a main thread that lacks the root rules gets them, and an
             // incomplete setup is the only other thing worth saying.
             if (found.length === 0) {
-              const notice = joined(unset)
+              const notice = joined(yield* modeUnset)
               if (core === undefined)
                 return notice === undefined
                   ? NOTHING
@@ -214,13 +215,14 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // notice of other sessions' Intents.
           const snapshot = yield* readOpenState(call.directory)
           // An unset project with only closed Intents has already begun; the line stays out of it.
+          // The full read and the mode, which spawns git, come only when no Intent is open.
           const noIntent =
-            unset &&
             snapshot.project.intents.length === 0 &&
             (yield* readState(call.directory).pipe(
               Effect.map((all) => all.project.intents.length === 0),
               Effect.orElseSucceed(() => false),
-            ))
+            )) &&
+            (yield* modeUnset)
           const notice = joined(noIntent)
           const resumed = RESUMED.has(payload.source)
           const touched = isSessionId(payload.session_id)

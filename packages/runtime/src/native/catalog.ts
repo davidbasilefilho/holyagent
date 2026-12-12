@@ -15,6 +15,9 @@ import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
+import { homeAsTildeIn } from "../hooks/portable-records.ts"
+import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
   | {
@@ -47,7 +50,16 @@ const reminderResume = {
 
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
-  "intent create": supported(intent.schemas.create, intent.create),
+  "intent create": supported(
+    intent.schemas.create,
+    (context, input: typeof intent.schemas.create.Encoded) =>
+      // The host has no session-start line, so the result says which skill to load while the mode is unset.
+      Effect.gen(function* () {
+        const created = yield* intent.create(context, input)
+        const notice = yield* createStateModeNotice(context)
+        return notice === undefined ? created : { ...created, notice }
+      }),
+  ),
   "intent show": supported(intent.schemas.show, intent.show),
   "intent list": supported(intent.schemas.list, intent.list),
   "intent update": supported(intent.schemas.update, intent.update),
@@ -63,8 +75,19 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
-  "assignment close": supported(assignment.schemas.close, assignment.close),
-  "assignment accept": supported(assignment.schemas.accept, assignment.accept),
+  "assignment close": supported(
+    assignment.schemas.close,
+    (context, input: typeof assignment.schemas.close.Encoded) =>
+      assignment.close(
+        context,
+        homeAsTildeIn(input, ["accept", "report", "reportJson"], context.env),
+      ),
+  ),
+  "assignment accept": supported(
+    assignment.schemas.accept,
+    (context, input: typeof assignment.schemas.accept.Encoded) =>
+      assignment.accept(context, homeAsTildeIn(input, ["rationale", "report"], context.env)),
+  ),
   "assignment reports": supported(assignment.schemas.reports, assignment.reports),
   "assignment show": supported(assignment.schemas.show, assignment.show),
   "assignment list": supported(assignment.schemas.list, assignment.list),

@@ -18,7 +18,8 @@ import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId } from "../domain/ids.ts"
 import { AgentKind, LaunchEffort } from "../domain/route.ts"
-import { CREATE_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
+import { homeAsTildeIn } from "../hooks/portable-records.ts"
+import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { detectForm } from "../setup/form.ts"
@@ -99,14 +100,8 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "intent create": {
         const created = yield* intent.create(context, yield* call.input(intent.schemas.create))
         // While no layer chose the state mode, the first Intent's result says which skill to load.
-        const unset = yield* stateModeUnset(call.cwd, call.env)
-        const only =
-          unset &&
-          (yield* intent.list(context, {}).pipe(
-            Effect.map((found) => found.intents.length <= 1),
-            Effect.orElseSucceed(() => false),
-          ))
-        return { ...intentView(created), ...(only ? { notice: CREATE_STATE_MODE_NOTICE } : {}) }
+        const notice = yield* createStateModeNotice(context)
+        return { ...intentView(created), ...(notice === undefined ? {} : { notice }) }
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
@@ -259,13 +254,21 @@ export const coreCommand = (name: string) => (call: Call) =>
             ? yield* call.input(Schema.Unknown)
             : yield* call.input(Schema.Unknown).pipe(Effect.orElseSucceed(() => undefined))
           : undefined
-        const found = yield* assignment.close(context, {
-          id,
-          outcome,
-          ...(accept === undefined ? {} : { accept }),
-          ...(report === undefined ? {} : { report }),
-          ...(json === undefined ? {} : { reportJson: json as never }),
-        })
+        // The report, its evidence and the acceptance rationale are free text a state record keeps.
+        const found = yield* assignment.close(
+          context,
+          homeAsTildeIn(
+            {
+              id,
+              outcome,
+              ...(accept === undefined ? {} : { accept }),
+              ...(report === undefined ? {} : { report }),
+              ...(json === undefined ? {} : { reportJson: json as never }),
+            },
+            ["accept", "report", "reportJson"],
+            call.env,
+          ),
+        )
         return { id, state: found.state, accepted: found.acceptance !== undefined }
       }
       case "assignment accept": {
@@ -275,12 +278,19 @@ export const coreCommand = (name: string) => (call: Call) =>
           "assignment accept <id> --rationale <text>",
         )
         const report = booleanFlag(call.args, "report") ? yield* call.text : undefined
-        const found = yield* assignment.accept(context, {
-          id,
-          rationale,
-          carryForward: booleanFlag(call.args, "carry-forward"),
-          ...(report === undefined ? {} : { report }),
-        })
+        const found = yield* assignment.accept(
+          context,
+          homeAsTildeIn(
+            {
+              id,
+              rationale,
+              carryForward: booleanFlag(call.args, "carry-forward"),
+              ...(report === undefined ? {} : { report }),
+            },
+            ["rationale", "report"],
+            call.env,
+          ),
+        )
         return present({
           id,
           state: found.state,
