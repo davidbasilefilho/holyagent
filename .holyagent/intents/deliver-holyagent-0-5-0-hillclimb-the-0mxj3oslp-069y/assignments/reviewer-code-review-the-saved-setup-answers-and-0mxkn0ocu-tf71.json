@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxkn0ocu-tf71",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-saved-setup-answers-and",
+  "objective": "Review the saved setup answers and release-channel change for correctness, regressions and maintainability before it merges into dev.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-setup-answers (cwd), branch feat/setup-answers; range origin/dev...HEAD (370bf4b5..f967d411); diff file /home/user/holyagent-work/reports2/setup-answers-review.diff (sources, tests, docs; generated dist excluded). Writer report: /home/user/holyagent-work/reports2/d0c8-final.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Maintainer's words, verbatim: 'tem que ser gravadas as respostas do usuário para que não repita as perguntas cada sessão, e se não tem as respostas numa sessão nova ela pergunta'; 'porque raios ficaria fixada. tem que pedir pro usuário e salvar a preferência'; 'o padrão tem que ser a tag latest'; 'mas pergunta pro usuário'. No friction or mandatory ceremony that worsens results."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names file and line, the failing input or state and the wrong result, with a reproduction or source trace; behavior that is correct is not reported",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing setup, doctor, SessionStart and telemetry behavior outside the new answers is unchanged, or each change is named with its evidence",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Duplication, needless complexity or friction added to the setup flow (for example the channel question asked of local users with no cloud use) is reported with its cost",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkic42z-d0c8"
+  ],
+  "createdAt": "2026-12-12T16:36:53.454Z"
+}
