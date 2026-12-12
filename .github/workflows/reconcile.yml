@@ -32,15 +32,36 @@ jobs:
     environment: reconcile
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Whether the one-time App setup is done: a boolean, so the secret values still reach only the
+    # mint step.
+    env:
+      APP_CONFIGURED: ${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
     steps:
+      # Before the setup, a dev run only skips the pull request refresh, so it warns and passes
+      # instead of putting a red check on every push to dev. A main run fails: until main is merged
+      # into dev, the next release PR cannot pass the ancestry check.
+      - name: Report a missing App setup
+        if: env.APP_CONFIGURED != 'true'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          message="The reconcile environment has no APP_CLIENT_ID or APP_PRIVATE_KEY, so this run changed nothing. docs/development.md (Reconciling after a squash) has the one-time setup."
+          if [ "$BRANCH" = main ]; then
+            echo "::error title=Reconcile is not set up::$message"
+            exit 1
+          fi
+          echo "::warning title=Reconcile is not set up::$message"
       - name: Check out
+        if: env.APP_CONFIGURED == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up tools
+        if: env.APP_CONFIGURED == 'true'
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - name: Install dependencies
+        if: env.APP_CONFIGURED == 'true'
         run: bun install --frozen-lockfile --ignore-scripts
       # Minted last, so it lives only for the script. With no owner or repositories it covers this
       # repository only, and the permission inputs cut it down to what the script writes: branches
@@ -49,6 +70,7 @@ jobs:
       # ends.
       - name: Mint the GitHub App token
         id: app-token
+        if: env.APP_CONFIGURED == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.APP_CLIENT_ID }}
@@ -57,6 +79,7 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
       - name: Reconcile
+        if: env.APP_CONFIGURED == 'true'
         env:
           RECONCILE_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ github.ref_name }}
