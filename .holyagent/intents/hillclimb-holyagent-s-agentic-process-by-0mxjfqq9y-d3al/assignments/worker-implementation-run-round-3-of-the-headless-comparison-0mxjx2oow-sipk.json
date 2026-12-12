@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxjx2oow-sipk",
+  "intentId": "intent-0mxjfqq9y-d3al",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "run-round-3-of-the-headless-comparison",
+  "objective": "Run round 3 of the headless comparison with dev's build after the round 2 fixes, and report per run every step a correct first attempt would not need and whether hillclimb loaded on its own.",
+  "state": "Ready",
+  "scope": [
+    "Reuse the harness in /home/user/holyagent-work/eval as round 2 left it (read /home/user/holyagent-work/reports2/eval2-ajgz.md first). Build plugins/050r3 from dev at 3bcff3594780a80486d5cfa9f121c215ff49df89 the same way as plugins/050r2; it adds the hillclimb trigger for a stated target on a measurable outcome in the opening rules and skill description, worktree before orientation reads, build and formatter before the first full gate, spelled vcs pr flags and direct runs of gates that take the lease themselves. Run with plugins/050r3: T1, T3 and T4 exactly as in round 2, plus a second T4 sample, plus one T4 variant whose prompt drops only the 'user is away' sentence (to see whether user-busy crowds out hillclimb). Skip T2 (no extra steps left to remove). Keep every run in its own PID and mount namespace with bash as PID 1, every remote a local bare repo, and delete per-run checkouts after keeping transcripts, collect/ and verify output. Record the round 2 columns and hillclimb_loaded_on_its_own per run, verify each outcome independently as in round 2, and compare against round 2's 050r2 rows and round 1's 045 rows: which round 2 findings (worktree after reads, gate order, vcs pr --help, lease wrapping, hand iteration on T4) stopped and which new ones appeared. n=1 per cell; say where a difference is within run-to-run variance."
+  ],
+  "constraints": [
+    "Maintainer's words (verbatim, 2026-12-11): 'problemas, erros, erro no entendimento -> ineficiencia, porque adiciona uma etapa a mais do que fazer corretamente de primeira'; 'tarefas não muito simples mas não muito complexas para não gastar completamente meu uso mas ter uma visão boa'; 'se conseguir melhorar a questão do hillclimb implícito, o que falei ali implicitamente devia ter virado um hillclimb'. Approved: run claude -p headless in this container; no cloud session; the main repository untouched. Do not edit HolyAgent source; propose fixes in the report. Copy no secrets. Make no version-control writes outside the per-run local repositories."
+  ],
+  "criteria": [
+    {
+      "text": "T1, T3, two T4 samples and the T4 variant run with dev's current build, each in its own mount and PID namespace, and every run completes or is recorded as stuck with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A results table gives per run the round 2 columns plus whether hillclimb loaded on its own, and compares each task against round 2's and round 1's rows",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A findings list names each extra step with class, transcript evidence and cause, and says which round 2 findings stopped and which new ones appeared",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Nothing outside /home/user/holyagent-work/eval changes and nothing is pushed to a real remote",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "results-table",
+    "findings",
+    "transcripts"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/eval"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxjp2130-ajgz",
+  "serves": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "createdAt": "2026-12-12T04:30:37.184Z"
+}
