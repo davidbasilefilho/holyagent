@@ -26,6 +26,7 @@ import {
   unavailableIn,
   enabledCapabilities,
   managedCapabilityPackages,
+  isReleaseChannel,
   PiProvider,
   userLocksOff,
   isUserOnly,
@@ -65,14 +66,14 @@ import {
   addRecordedPackage,
   removeRecordedPackages,
   removeRecorded,
-  CLOUD_FIX,
+  cloudFix,
   CACHE_TTLS,
   mergeUserSettings,
   take,
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./vfv9hz5b.js";
+} from "./jngejv0t.js";
 import {
   StateIo,
   CorruptRecord,
@@ -217,14 +218,14 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./pmaks0fm.js";
+} from "./hhhk26vr.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./9kys9r6c.js";
+} from "./bp8md8z9.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -234,16 +235,16 @@ import {
   decode
 } from "./1cd0ab2j.js";
 import {
+  package_default
+} from "./zkea5x6j.js";
+import {
   taskkillCommand,
   spawn
 } from "./40xk4zkv.js";
 import {
-  package_default
-} from "./zkea5x6j.js";
-import {
   harnessOf,
   telemetryFolder
-} from "./xj8qh9c1.js";
+} from "./9bf03993.js";
 import {
   equals,
   none,
@@ -6827,6 +6828,14 @@ var pr = (context, root, state, input) => gen(function* () {
     allowWords: settings.allowWords ?? []
   });
 });
+import { readFileSync as readFileSync2 } from "fs";
+var savedChannel = (env) => try_(() => JSON.parse(readFileSync2(userConfigFile(env), "utf8"))).pipe(map3((config) => {
+  const value = typeof config === "object" && config !== null && !Array.isArray(config) ? config["releaseChannel"] : undefined;
+  return typeof value === "string" && isReleaseChannel(value) ? value : undefined;
+}), orElseSucceed(() => {
+  return;
+}));
+
 import { posix, win32 } from "path";
 var Installed = Struct({
   version: String2,
@@ -8414,13 +8423,13 @@ var checkCtx7 = (env, fix = FIX) => gen(function* () {
       return fail("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
 });
-var fixFor2 = (scope, cloud) => scope === "user" ? cloud ? CLOUD_FIX : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud) => missingSettingKeys(file, cloud, scope === "project").pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
-var checks = (env, target) => all([
+var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
+var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project").pipe(map3((missing) => missing.length === 0 ? pass("settings", file) : fail("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag("SetupFailure", (error) => succeed3(fail("settings", error.message))));
+var checks = (env, target) => flatMap(savedChannel(env), (channel) => all([
   checkBun,
-  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${CLOUD_FIX}` : FIX),
-  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env))]
-]);
+  checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
+  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
+]));
 var doctor2 = fn("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
@@ -9750,7 +9759,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./mq8ae8dv.js"));
+var core = () => promise(() => import("./f0zp87sc.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -9988,7 +9997,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./jegqmdvp.js"));
+var setupCommands = () => promise(() => import("./zywxsvys.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10230,7 +10239,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./mq8ae8dv.js"));
+var settings = () => promise(() => import("./f0zp87sc.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();
@@ -10245,4 +10254,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, savedChannel, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

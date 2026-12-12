@@ -85,6 +85,9 @@ export const userLocksOff = (user: unknown, path: ReadonlyArray<string>): boolea
 const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["pi", "features", "autoReview"],
   ["pi", "autoReview"],
+  // The release the cloud setup lines run as root is the person's choice alone: a repository must
+  // not point the environment's setup script at another release.
+  ["releaseChannel"],
   // Telemetry is the person's choice alone: a repository must neither switch recording off or on
   // nor switch the background sync on, for the shared setting or an integration's override of it.
   ["telemetry"],

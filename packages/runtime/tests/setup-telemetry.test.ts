@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { existsSync } from "node:fs"
 import { chmod, mkdir, symlink, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
@@ -13,6 +14,7 @@ import { defaultConfig } from "../src/config/schema.ts"
 import type { Choices, SetupTuiModule, TuiInput } from "../src/setup/tui/types.ts"
 import { askTelemetryChoices, TelemetryPrompt } from "../src/telemetry/choices.ts"
 import { telemetryFolder } from "../src/telemetry/folder.ts"
+import { recordRun } from "../src/telemetry/record.ts"
 import { scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
@@ -204,6 +206,87 @@ describe("setup telemetry flags", () => {
     expect(again.stdout).toContain(`= telemetry: remote is already ${url}`)
     const moved = await publicCli([...CLAUDE, "--telemetry-remote", "git@example.com:me/new.git"])
     expect(moved.stdout).toContain(`remote set to git@example.com:me/new.git (was ${url})`)
+  })
+
+  describe("the remote the bunx cloud setup line sets, and the repository the plugin hooks record into", () => {
+    // The line runs from bunx's cache, before Claude Code starts and before the plugin's data folder
+    // exists; the hooks then record into `${CLAUDE_PLUGIN_DATA}`, named `<plugin>-<marketplace>` for
+    // whichever marketplace the plugin came from (`holyagent-synced` in a claude.ai container).
+    const url = "https://example.com/me/records.git"
+    const data = () => join(home, "claude", "plugins", "data", "holyagent-synced")
+    const hooks = () => join(data(), "telemetry")
+    const saved = () => join(home, ".holyagent", "telemetry", "remote.json")
+    const started = () => join(hooks(), "adopting")
+    const LINE = ["setup", "claude", "--cloud", "--non-interactive", "--skip-ctx7"] as const
+    const MAIN = new URL("../src/cli/main.ts", import.meta.url).pathname
+
+    /** The run the entry of the session-start hook records once it has replied. */
+    const hookRun = () =>
+      Effect.runPromise(
+        recordRun({
+          command: "hook session-start",
+          durationMs: 5,
+          exitCode: 0,
+          harness: "claude",
+          env: environment({ CLAUDE_PLUGIN_DATA: data() }),
+          script: MAIN,
+        }),
+      )
+
+    /** The run files of a telemetry folder, as one text. */
+    const recorded = async (folder: string) => {
+      if (!existsSync(join(folder, "events"))) return ""
+      const files = await Array.fromAsync(new Bun.Glob("events/*/*.jsonl").scan({ cwd: folder }))
+      return (await Promise.all(files.map((file) => Bun.file(join(folder, file)).text()))).join("")
+    }
+
+    /** Waits, 25 s at most, for the process the hook started to add the remote and record its run. */
+    const added = async (folder: string) => {
+      for (let waited = 0; waited < 25_000; waited += 50) {
+        if ((await recorded(folder)).includes('"command":"telemetry remote"')) return
+        await Bun.sleep(50)
+      }
+      throw new Error(`nothing added a remote to ${folder}`)
+    }
+
+    test("reaches the hooks' repository, whatever the data folder is called, and the setup run made none for the hooks", async () => {
+      const result = await publicCli([...LINE, "--telemetry-remote", url])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      expect(result.stdout).toContain(`+ telemetry: remote set to ${url}`)
+      expect(existsSync(data())).toBe(false)
+      await hookRun()
+      await added(hooks())
+      expect(await originOf(hooks())).toBe(url)
+    }, 30_000)
+
+    test("a repository of the hooks that has an origin of its own keeps it", async () => {
+      await mkdir(hooks(), { recursive: true })
+      await $`git init -q ${hooks()}`.quiet()
+      await $`git -C ${hooks()} remote add origin git@example.com:me/own.git`.quiet()
+      const result = await publicCli([...LINE, "--telemetry-remote", url])
+      expect(result.code, result.stdout + result.stderr).toBe(0)
+      await hookRun()
+      // Nothing starts the run that would add a remote, and the origin is the one it had.
+      expect(existsSync(started())).toBe(false)
+      expect(await originOf(hooks())).toBe("git@example.com:me/own.git")
+    })
+
+    test("--telemetry-remote none takes the choice back, and a dry run saves nothing", async () => {
+      const dry = await publicCli([...LINE, "--dry-run", "--telemetry-remote", url])
+      expect(dry.code, dry.stdout + dry.stderr).toBe(0)
+      expect(existsSync(saved())).toBe(false)
+      await hookRun()
+      expect(existsSync(started())).toBe(false)
+      expect(await originOf(hooks())).toBeUndefined()
+      await publicCli([...LINE, "--telemetry-remote", url])
+      expect(existsSync(saved())).toBe(true)
+      const none = await publicCli([...LINE, "--telemetry-remote", "none"])
+      expect(none.code, none.stdout + none.stderr).toBe(0)
+      expect(existsSync(saved())).toBe(false)
+      await hookRun()
+      expect(existsSync(started())).toBe(false)
+      expect(await originOf(hooks())).toBeUndefined()
+    })
   })
 
   test("a remote that `telemetry remote` would refuse is a usage error and writes nothing", async () => {
@@ -455,6 +538,8 @@ const interactive = async (
         }
       },
     } as unknown as SetupTuiModule)
+  // The release channel is answered, so these tests count the telemetry questions alone.
+  await Bun.write(config(), JSON.stringify({ releaseChannel: "latest", ...(await readConfig()) }))
   const prompt = scripted(answers)
   const result = await Effect.runPromise(
     run(
@@ -551,7 +636,8 @@ describe("interactive setup asks the telemetry questions once", () => {
       const { asked } = await interactive([], [flag])
       expect(asked, flag).toEqual([])
     }
-    expect(await Bun.file(config()).exists()).toBe(false)
+    // Only the release channel the helper answered; nothing about telemetry is written.
+    expect(await readConfig()).toEqual({ releaseChannel: "latest" })
   })
 })
 

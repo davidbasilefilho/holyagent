@@ -266,6 +266,8 @@ test.skipIf(!posix)(
       // After the screen closes, setup asks the telemetry questions once; take the recommended answers.
       ["Record how HolyAgent runs on this machine?", "\r"],
       ["Where should the records be shared?", "\r"],
+      // Then the release channel the cloud setup lines run, once; take the recommended `latest`.
+      ["Which release should it run?", "\r"],
     ] as const
     let stage = 0
     let offset = 0

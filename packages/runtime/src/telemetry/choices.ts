@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline"
 
+import { isReleaseChannel, RELEASE_CHANNEL_RULE } from "@holyagent/core/config/release-channel.ts"
 import { Context, Effect, Option } from "effect"
 
 import { homeDirectory } from "../setup/environment.ts"
@@ -7,6 +8,7 @@ import { added, failed, hint, present, type Report, skipped } from "../setup/rep
 import { Shell, type ShellResult } from "../setup/shell.ts"
 import { type Harness, telemetryFolder } from "./folder.ts"
 import { remoteProblem } from "./remote.ts"
+import { clearSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -147,6 +149,17 @@ const autosyncLines = (env: Env, harness: Harness, on: boolean, dryRun: boolean)
   )
 }
 
+/** The `!` line when the remote could not be kept for the other harnesses, else no line. */
+const saveSharedRemote = (env: Env, url: string) =>
+  writeSharedRemote(env, url).pipe(
+    Effect.as([] as ReadonlyArray<string>),
+    Effect.catch((error) =>
+      Effect.succeed([
+        `! telemetry: could not keep the remote for the other repositories: ${error.detail}`,
+      ]),
+    ),
+  )
+
 /** Sets the remote to a URL that setup checked, through the same rule as `telemetry remote`. */
 const setUrl = (env: Env, folder: string, url: string, made: string | undefined, dryRun: boolean) =>
   Effect.gen(function* () {
@@ -154,13 +167,18 @@ const setUrl = (env: Env, folder: string, url: string, made: string | undefined,
     if (problem !== undefined) return [`! telemetry: not a usable remote: ${problem}`]
     const { remoteOf, setRemote } = yield* repository()
     const current = yield* remoteOf(folder, env)
-    if (current === url) return [present(`telemetry: remote is already ${url}`)]
+    // Kept for every harness of this machine too: the repository the hooks record into is named
+    // for the marketplace and does not exist when a cloud environment's setup script runs, so it
+    // takes the remote from here when it first records.
+    const saved = dryRun ? [] : yield* saveSharedRemote(env, url)
+    if (current === url) return [present(`telemetry: remote is already ${url}`), ...saved]
     if (dryRun) return [hint(`telemetry: would set the remote to ${url}`)]
     yield* setRemote(folder, env, url)
     return [
       added(
         `telemetry: ${made === undefined ? "remote set to" : `created private repository ${made} and set the remote to`} ${url}${current === undefined ? "" : ` (was ${current})`}`,
       ),
+      ...saved,
     ]
   }).pipe(
     Effect.catch((error) =>
@@ -188,10 +206,22 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
   return Effect.gen(function* () {
     const { remoteOf, clearRemote } = yield* repository()
     const current = yield* remoteOf(folder, env)
-    if (current === undefined) return [present("telemetry: no remote is set")]
+    // `none` also forgets the remote kept for the other harnesses, so none of them adopts it again.
+    const forgotten = dryRun
+      ? []
+      : yield* clearSharedRemote(env).pipe(
+          Effect.as([] as ReadonlyArray<string>),
+          Effect.catch((error) =>
+            Effect.succeed([`! telemetry: could not forget the shared remote: ${error.detail}`]),
+          ),
+        )
+    if (current === undefined) return [present("telemetry: no remote is set"), ...forgotten]
     if (dryRun) return [hint(`telemetry: would remove the remote ${current}`)]
     yield* clearRemote(folder, env)
-    return [skipped(`telemetry: remote ${current} removed; the records stay on this machine`)]
+    return [
+      skipped(`telemetry: remote ${current} removed; the records stay on this machine`),
+      ...forgotten,
+    ]
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed([`! telemetry: could not remove the remote: ${reason(error)}`]),
@@ -379,4 +409,50 @@ const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: 
     },
     notes,
   } satisfies TelemetryAnswers
+})
+
+/** An exact version for the release channel, asked until it is a channel. */
+const askVersion = (ask: Ask) =>
+  Effect.gen(function* () {
+    let problem: string | undefined
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const text = yield* ask(
+        `${problem === undefined ? "" : `Not usable: ${problem}.\n`}Version (such as 0.5.0): `,
+      )
+      const version = text?.trim()
+      if (version === undefined || version === "") return undefined
+      if (isReleaseChannel(version)) return version
+      problem = RELEASE_CHANNEL_RULE
+    }
+    return undefined
+  })
+
+const channelQuestion = (ask: Ask) =>
+  Effect.gen(function* () {
+    const picked = yield* choose(
+      ask,
+      "Release channel: a cloud environment's setup line runs `bunx holyagent@<channel>` as root each time a container starts. Which release should it run?",
+      [
+        "latest: the newest stable release, followed at every start (recommended)",
+        "dev: the newest prerelease, followed at every start",
+        "An exact version: it stays that release until you change it",
+      ],
+    )
+    if (picked === undefined) return undefined
+    return picked === 0 ? "latest" : picked === 1 ? "dev" : yield* askVersion(ask)
+  })
+
+/**
+ * Puts the release channel question to the person, once, in the terminal setup: `latest`, `dev` or
+ * an exact version, the recommended `latest` first, an empty answer taking it. Resolves to the
+ * channel, or undefined at the end of the input or after answers that are none of the choices; the
+ * caller then leaves the setting as it was. The {@link TelemetryPrompt} service replaces the
+ * terminal for tests.
+ */
+export const askChannel = Effect.fn("askChannel")(function* () {
+  const service = yield* Effect.serviceOption(TelemetryPrompt)
+  if (Option.isSome(service)) return yield* channelQuestion(service.value.ask)
+  // Nobody answers on a process whose own streams are not a terminal, whatever the caller claims.
+  if (process.stdin.isTTY !== true || process.stdout.isTTY !== true) return undefined
+  return yield* withTerminal(channelQuestion)
 })

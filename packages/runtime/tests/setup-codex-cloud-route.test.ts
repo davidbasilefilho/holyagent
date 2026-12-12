@@ -4,7 +4,6 @@ import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
-import root from "../../../package.json" with { type: "json" }
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { CODEX_CLOUD_SETUP_COMMAND } from "../../core/src/setup/settings.ts"
 import { run } from "../src/cli/program.ts"
@@ -281,9 +280,9 @@ describe("a failed step in a cloud setup run", () => {
 })
 
 describe("CODEX_CLOUD_SETUP_COMMAND", () => {
-  test("pins this package version and runs from the home directory", () => {
+  test("runs latest from the home directory, and a failed run does not fail the script", () => {
     expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
-      `(cd ~ && bunx --bun holyagent@${root.version} setup codex --cloud --non-interactive)`,
+      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive) || true",
     )
   })
 })

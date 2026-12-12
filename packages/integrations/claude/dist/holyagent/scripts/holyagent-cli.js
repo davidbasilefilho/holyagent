@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/vfv9hz5b.js";
+} from "./chunks/jngejv0t.js";
 import {
   StateIo,
   io,
@@ -122,41 +122,40 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/0k6t9qhz.js";
+} from "./chunks/h5c2ez8m.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/pmaks0fm.js";
+} from "./chunks/hhhk26vr.js";
 import {
   Usage
-} from "./chunks/9kys9r6c.js";
+} from "./chunks/bp8md8z9.js";
 import"./chunks/bd27m906.js";
 import {
   remoteProblem
-} from "./chunks/09sb4wjq.js";
-import"./chunks/x1daf0tb.js";
+} from "./chunks/gxkacfrt.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/9bf03993.js";
 import"./chunks/gxn9v0c7.js";
 import {
   commandName,
   recordRun
-} from "./chunks/hp4jf4px.js";
+} from "./chunks/qt979g3k.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/9tdfx4t4.js";
 import"./chunks/6wm1b8am.js";
 import {
-  spawn
-} from "./chunks/40xk4zkv.js";
-import {
   version
 } from "./chunks/zkea5x6j.js";
 import {
-  harnessOf,
-  telemetryFolder
-} from "./chunks/xj8qh9c1.js";
+  spawn
+} from "./chunks/40xk4zkv.js";
 import {
   isNone,
   isSome,
@@ -1642,7 +1641,7 @@ var CODEX_CLOUD_SETUP = {
         cloudActivation: "unverified",
         steps: [
           "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-          `Either add the one pinned line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+          `Either add the one line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
           "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
           "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
           "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task."
@@ -1654,7 +1653,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/jegqmdvp.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/zywxsvys.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2252,11 +2251,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/d857rg8e.js"));
+var repository = () => promise(() => import("./chunks/py3xg55m.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/r6eyrmqm.js")),
-  promise(() => import("./chunks/qekvyh1e.js"))
+  promise(() => import("./chunks/w55d63e6.js")),
+  promise(() => import("./chunks/87pjtbad.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2312,7 +2311,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6rjcxyff.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/t43k0ke5.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/3zvzfrn4.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -2417,7 +2416,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/35r30hs2.js")),
+  promise(() => import("./chunks/dj8kzqhx.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/akggwrqc.js"));

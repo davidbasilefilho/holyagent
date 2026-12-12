@@ -1315,6 +1315,72 @@ describe("one machine id across harnesses that share a remote", () => {
   })
 })
 
+describe("the remote chosen at setup, kept for every repository of the machine", () => {
+  /** The file setup keeps the choice in, beside the shared machine id. */
+  const savedRemote = (on: Machine) => join(on.home, ".holyagent", "telemetry", "remote.json")
+  const save = async (on: Machine, url: string) => {
+    await mkdir(join(on.home, ".holyagent", "telemetry"), { recursive: true })
+    await writeFile(savedRemote(on), JSON.stringify({ url }))
+  }
+  /** Waits, 25 s at most, for the process a run started to add the remote and record its own run. */
+  const added = async (folder: string) => {
+    for (let waited = 0; waited < 25_000; waited += 50) {
+      if ((await recordsIn(folder)).some(({ command }) => command === "telemetry remote")) return
+      await Bun.sleep(50)
+    }
+    throw new Error(`nothing added a remote to ${folder}`)
+  }
+
+  test("a repository with no origin adopts it from a run, and one with an origin keeps its own", async () => {
+    const desk = await machine("desk")
+    const url = sshUrl(remote)
+    const own = "git@example.com:me/own.git"
+    expect((await cli(desk, ["telemetry", "remote", own], { env: codexOf(desk) })).code).toBe(0)
+    await save(desk, url)
+    // A command of Claude Code that is not the session-start hook starts nothing: hot hooks run in
+    // bundles that carry no git, and the sync adopts it for them.
+    await cli(desk, ["telemetry"])
+    expect(existsSync(join(desk.folder, "adopting"))).toBe(false)
+    expect((await cli(desk, ["telemetry"], { env: piOf(desk) })).code).toBe(0)
+    await added(piFolder(desk))
+    expect(await git(piFolder(desk), "remote", "get-url", "origin")).toBe(url)
+    // Codex's repository had an origin of its own, and a run of Codex starts nothing.
+    expect((await cli(desk, ["telemetry"], { env: codexOf(desk) })).code).toBe(0)
+    expect(existsSync(join(codexFolder(desk), "adopting"))).toBe(false)
+    expect(await git(codexFolder(desk), "remote", "get-url", "origin")).toBe(own)
+  })
+
+  test("a repository that is not made yet is made with the remote by the first run", async () => {
+    const desk = await machine("desk")
+    const url = sshUrl(remote)
+    await save(desk, url)
+    expect(existsSync(join(piFolder(desk), ".git"))).toBe(false)
+    expect((await cli(desk, ["telemetry"], { env: piOf(desk) })).code).toBe(0)
+    await added(piFolder(desk))
+    expect(await git(piFolder(desk), "remote", "get-url", "origin")).toBe(url)
+  })
+
+  test("a sync adopts it before it commits, so that very run shares the records", async () => {
+    const desk = await machine("desk")
+    await cli(desk, ["telemetry"])
+    await save(desk, sshUrl(remote))
+    const synced = await sync(desk)
+    expect([synced.code, synced.stderr]).toEqual([0, ""])
+    const id = await idOf(desk)
+    expect((await filesAt(remote, "main")).some((name) => name.startsWith(`events/${id}/`))).toBe(
+      true,
+    )
+  })
+
+  test("a saved remote that fails the rule of `telemetry remote` is ignored", async () => {
+    const desk = await machine("desk")
+    await save(desk, "file:///tmp/somewhere")
+    expect((await cli(desk, ["telemetry"], { env: piOf(desk) })).code).toBe(0)
+    expect(existsSync(join(piFolder(desk), "adopting"))).toBe(false)
+    expect(await git(piFolder(desk), "remote", "get-url", "origin")).toBe("")
+  })
+})
+
 /** Every record in the run files of a telemetry folder, as parsed lines. */
 const recordsIn = async (folder: string) =>
   (

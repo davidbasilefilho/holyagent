@@ -15,6 +15,7 @@ import { version } from "../../../../package.json" with { type: "json" }
 import { EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryFlags } from "./setting.ts"
+import { adoptableRemote } from "./shared-remote.ts"
 
 export { EVENTS_FOLDER } from "./folder.ts"
 
@@ -176,6 +177,59 @@ export const recordRun = (context: RunContext): Effect.Effect<void> => {
   )
 }
 
+/** The run that sets a remote, which never starts the adoption of one. */
+const ADOPT_COMMAND = "telemetry remote"
+
+/** The file inside the telemetry folder whose modification time is the last start of an adoption. */
+export const ADOPTING_FILE = "adopting"
+
+/** How long an adoption that started is left alone before a run tries it again. */
+const ADOPT_RETRY_MS = 5 * 60 * 1000
+
+/**
+ * Gives the repository the remote chosen at setup (see `sharedRemoteFile`) when it has none, in a
+ * process of its own, as {@link syncSoon} starts the sync: the run that records stays free of git,
+ * so the hot hook bundles carry none, and a slow or failing git can neither delay nor fail it. The
+ * plugin's data folder is named for the marketplace and does not exist yet when a cloud
+ * environment's setup script sets the remote, so the hooks' repository takes it from the first run
+ * that may start it (see {@link startsSync}); the process is `telemetry remote <url>`. A repository
+ * with an `origin` keeps it: nothing starts then. Two small file reads decide, and one start is
+ * held back for {@link ADOPT_RETRY_MS} so that runs which begin together start it once.
+ */
+const adoptSoon = (folder: string, context: RunContext, script: string) =>
+  adoptableRemote(folder, context.env).pipe(
+    Effect.flatMap((url) =>
+      url === undefined
+        ? Effect.void
+        : Effect.try(() => {
+            const marker = join(folder, ADOPTING_FILE)
+            if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < ADOPT_RETRY_MS) return
+            writeFileSync(marker, "")
+            Bun.spawn({
+              cmd: [
+                process.execPath,
+                ...process.execArgv,
+                script,
+                ...ADOPT_COMMAND.split(" "),
+                url,
+              ],
+              env: { ...context.env, HOLYAGENT_HOST: context.harness },
+              stdin: "ignore",
+              stdout: "ignore",
+              stderr: "ignore",
+              detached: true,
+            }).unref()
+          }).pipe(
+            Effect.tapError(() =>
+              Effect.try(() => rmSync(join(folder, ADOPTING_FILE), { force: true })).pipe(
+                Effect.ignore,
+              ),
+            ),
+          ),
+    ),
+    Effect.ignore,
+  )
+
 const append = (
   context: RunContext,
   folder: string,
@@ -207,6 +261,11 @@ const append = (
         ),
       )
     }),
+    Effect.flatMap(() =>
+      startsSync(context) && context.command !== ADOPT_COMMAND
+        ? adoptSoon(folder, context, script)
+        : Effect.void,
+    ),
     Effect.flatMap(() =>
       autosync && startsSync(context) ? syncSoon(folder, context, script) : Effect.void,
     ),

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -6,7 +7,12 @@ import { Effect } from "effect"
 import { Context7ProbeTransport } from "../../core/src/setup/ctx7-anonymous.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
+import { setupNotice } from "../src/setup/check.ts"
+import {
+  CLOUD_SETUP_COMMAND,
+  CODEX_CLOUD_SETUP_COMMAND,
+  cloudSetupLine,
+} from "../src/setup/settings.ts"
 import { installPrograms, scratch } from "./setup-fixture.ts"
 
 let home: string
@@ -354,13 +360,65 @@ describe("holyagent doctor in a claude.ai cloud session", () => {
 })
 
 describe("the cloud command the environment runs", () => {
-  test("names the version this build ships, never latest, and runs from the home directory", () => {
-    const { version } = require("../../../package.json") as { version: string }
-    expect(CLOUD_SETUP_COMMAND).toContain(`holyagent@${version} setup claude --cloud`)
-    expect(CLOUD_SETUP_COMMAND).not.toContain("@latest")
+  test("runs latest by default, from the home directory, and names no version a release could outdate", () => {
+    expect(CLOUD_SETUP_COMMAND).toBe(
+      "(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive) || true",
+    )
+    expect(CLOUD_SETUP_COMMAND).not.toMatch(/holyagent@\d/)
     // bunx reads bunfig.toml and .npmrc from the working directory, which may be a checkout.
     expect(CLOUD_SETUP_COMMAND).toMatch(/^\(cd ~ && bunx /)
-    expect(CLOUD_SETUP_COMMAND).toEndWith(")")
+    // A failed run must not stop the session from starting: the notice reports it instead.
+    expect(CLOUD_SETUP_COMMAND).toEndWith(") || true")
+  })
+
+  test("follows each channel the person can choose, and states the answer as --channel", () => {
+    for (const channel of ["latest", "dev", "0.5.0", "0.5.1-dev.20261212.ab12cd3"]) {
+      expect(cloudSetupLine("claude", channel)).toBe(
+        `(cd ~ && bunx --bun holyagent@${channel} setup claude --cloud --non-interactive --channel ${channel}) || true`,
+      )
+      expect(cloudSetupLine("codex", channel)).toBe(
+        `(cd ~ && bunx --bun holyagent@${channel} setup codex --cloud --non-interactive --channel ${channel}) || true`,
+      )
+    }
+    expect(CODEX_CLOUD_SETUP_COMMAND).toBe(
+      "(cd ~ && bunx --bun holyagent@latest setup codex --cloud --non-interactive) || true",
+    )
+  })
+
+  test("carries the other saved answers inside the subshell, before the closing parenthesis", () => {
+    expect(cloudSetupLine("claude", "dev", "--telemetry true --telemetry-autosync false")).toBe(
+      "(cd ~ && bunx --bun holyagent@dev setup claude --cloud --non-interactive --channel dev --telemetry true --telemetry-autosync false) || true",
+    )
+    expect(cloudSetupLine("claude", undefined, "--telemetry false")).toBe(
+      "(cd ~ && bunx --bun holyagent@latest setup claude --cloud --non-interactive --telemetry false) || true",
+    )
+  })
+
+  test("the setup notice and doctor in a cloud session print the line of the saved channel", async () => {
+    const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
+    const saved = async (value: string | undefined) => {
+      await mkdir(join(home, ".holyagent"), { recursive: true })
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify(value === undefined ? {} : { releaseChannel: value }),
+      )
+    }
+    for (const channel of [undefined, "latest", "dev", "0.5.0"]) {
+      await saved(channel)
+      const line = cloudSetupLine("claude", channel)
+      const notice = await Effect.runPromise(setupNotice(environment(CLOUD), home))
+      expect({ channel, text: notice }).toEqual({ channel, text: expect.stringContaining(line) })
+      const doctor = await internalCli(["doctor"], CLOUD)
+      expect({ channel, text: doctor.stdout }).toEqual({
+        channel,
+        text: expect.stringContaining(line),
+      })
+    }
+    // A saved value that is no channel is not trusted: the default line stands.
+    await saved("^0.5.0")
+    expect(await Effect.runPromise(setupNotice(environment(CLOUD), home))).toContain(
+      CLOUD_SETUP_COMMAND,
+    )
   })
 })
 

@@ -3,13 +3,14 @@ import { basename } from "node:path"
 import { Effect, Option } from "effect"
 
 import { inCloudSession } from "../vcs/identity.ts"
+import { savedChannel } from "./channel.ts"
 import { managedCtx7Bin } from "./context7.ts"
 import { type Env, userFiles } from "./environment.ts"
 import { integrationEnabled, integrationOffText } from "./integration.ts"
 import { projectSettingsFiles } from "./scope.ts"
 import {
-  CLOUD_FIX,
   CLOUD_WINDOW_NOTE,
+  cloudFix,
   COMPACTION_KEYS,
   compactionAnswered,
   compactionKept,
@@ -29,13 +30,13 @@ import { findCommand } from "./shell.ts"
  * task. It reads files and looks commands up and nothing more: no process is spawned, nothing is
  * installed and nothing is written. In a claude.ai cloud session the plugin entries are not
  * required (claude.ai installs the plugin); the line then also names the fix, adding
- * {@link CLOUD_FIX}'s environment setup script, which takes effect from the next new session. A
- * file that is not a JSON object, or a record that cannot be read, is not reported, since setup
- * cannot repair it. A project file whose compaction question was answered (the keys written, or
- * kept out of the shared settings) counts as holding the compaction keys. When the user settings
- * override HolyAgent's compaction window (a larger per-model `autoCompactWindow`,
- * `autoCompactEnabled: false` or a larger `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`,
- * see {@link compactionOverride}), one more sentence suggests `/autocompact auto all` and offers
+ * {@link cloudFix}'s environment setup script, which takes effect from the next new session. A file
+ * that is not a JSON object, or a record that cannot be read, is not reported, since setup cannot
+ * repair it. A project file whose compaction question was answered (the keys written, or kept out
+ * of the shared settings) counts as holding the compaction keys. When the user settings override
+ * HolyAgent's compaction window (a larger per-model `autoCompactWindow`, `autoCompactEnabled:
+ * false` or a larger `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`, see
+ * {@link compactionOverride}), one more sentence suggests `/autocompact auto all` and offers
  * `--compaction keep`, alone when setup is otherwise complete; a window that holds adds nothing,
  * and neither does an override once a `keep` answer is recorded for the user settings or the local
  * settings of the session folder. The root `agent` counts like every other key: a user settings
@@ -95,8 +96,8 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
         return yield* compactionWindowDefaulted(env, userFiles(env).settings, others)
       }).pipe(Effect.orElseSucceed(() => false))
     : Effect.succeed(false)
-  const checked = Effect.all([gapsFound, override, windowless]).pipe(
-    Effect.map(([keys, overridden, defaulted]) => {
+  const checked = Effect.all([gapsFound, override, windowless, savedChannel(env)]).pipe(
+    Effect.map(([keys, overridden, defaulted, channel]) => {
       const lacks = [
         ...(Option.isNone(ctx7) ? ["ctx7"] : []),
         ...(keys.length === 0 ? [] : ["user settings keys"]),
@@ -106,7 +107,7 @@ export const setupNotice = (env: Env, cwd?: string): Effect.Effect<string | unde
         lacks.length === 0
           ? undefined
           : cloud
-            ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${CLOUD_FIX}. ${skill}`
+            ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}`
             : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`
       const note =
         overridden === undefined

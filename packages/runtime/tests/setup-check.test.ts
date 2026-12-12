@@ -8,8 +8,15 @@ import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
 import { recordCompactionAnswer, recordGitAnswer } from "../src/setup/record.ts"
-import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
-import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
+import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "../src/setup/settings.ts"
+import {
+  answerTelemetry,
+  completeSetup,
+  installPrograms,
+  scratch,
+  writeCloudRun,
+  writeCompleteSettings,
+} from "./setup-fixture.ts"
 
 let home: string
 let project: string
@@ -339,6 +346,7 @@ describe("hook session-start with the setup check", () => {
       .additionalContext
 
   test("adds exactly one line naming the setup skill when the root has nothing else to say", async () => {
+    await answerTelemetry(home)
     const result = await sessionStart({})
     expect(result.code).toBe(0)
     const text = context(result.stdout)
@@ -353,10 +361,108 @@ describe("hook session-start with the setup check", () => {
   })
 
   test("stays silent when only includeGitInstructions is unset and unanswered", async () => {
-    await installPrograms(home)
-    const file = await writeCompleteSettings(join(home, ".claude"))
+    await completeSetup(home)
+    const file = join(home, ".claude", "settings.json")
     expect(await Bun.file(file).json()).not.toHaveProperty("includeGitInstructions")
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+  })
+
+  describe("the telemetry line", () => {
+    /** A setup that is complete in everything but the person's answer about telemetry. */
+    const unanswered = async (cloud = false) => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { cloud })
+      if (cloud) await writeCloudRun(home)
+    }
+
+    test("is one line that names the setup skill while the choice is not saved, and is gone once it is, whatever it is", async () => {
+      await unanswered()
+      const result = await sessionStart({})
+      expect(result.code).toBe(0)
+      const text = context(result.stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("telemetry is not chosen yet")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).not.toContain("setup is incomplete")
+      expect(text).not.toContain("environment's setup script")
+      for (const answer of [true, false]) {
+        await answerTelemetry(home, answer)
+        expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+      }
+    })
+
+    test("an answer given for one integration counts, and a config that holds none still asks", async () => {
+      await unanswered()
+      await mkdir(join(home, ".holyagent"), { recursive: true })
+      const config = join(home, ".holyagent", "config.json")
+      await writeFile(config, JSON.stringify({ telemetry: { autosync: true } }))
+      expect(context((await sessionStart({})).stdout)).toContain("telemetry is not chosen yet")
+      await writeFile(config, JSON.stringify({ claude: { telemetry: { enable: false } } }))
+      expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+    })
+
+    test("HOLYAGENT_TELEMETRY=off is a choice, and with the Claude Code integration off the hook says only that", async () => {
+      await unanswered()
+      expect(await sessionStart({ HOLYAGENT_TELEMETRY: "off" })).toEqual({
+        stdout: "",
+        stderr: "",
+        code: 0,
+      })
+      await mkdir(join(home, ".holyagent"), { recursive: true })
+      await writeFile(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ claude: { enable: false } }),
+      )
+      const text = context((await sessionStart({})).stdout)
+      expect(text).toContain("claude.enable true")
+      expect(text).not.toContain("telemetry is not chosen yet")
+    })
+
+    test("comes after the setup line, one line each, when both are due", async () => {
+      const text = context((await sessionStart({})).stdout)
+      expect(text.split("\n\n")).toHaveLength(2)
+      expect(text.indexOf("setup is incomplete")).toBeLessThan(
+        text.indexOf("telemetry is not chosen yet"),
+      )
+    })
+
+    test("in a cloud session says the answers are saved on the environment's setup script, and a script line that carries them ends it", async () => {
+      await unanswered(true)
+      const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("telemetry is not chosen yet")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).toContain("line of the claude.ai environment's setup script")
+      // The script line, with the flags the skill saved on it, runs in a fresh container.
+      const script = await Effect.runPromise(
+        run(
+          [
+            "setup",
+            "claude",
+            "--cloud",
+            "--non-interactive",
+            "--skip-ctx7",
+            "--channel",
+            "latest",
+            "--telemetry",
+            "false",
+          ],
+          {
+            cwd: project,
+            env: stateEnv({ CLAUDE_CODE_REMOTE: "true" }),
+            terminal: { stdin: false, stdout: false },
+            stdin: Effect.die("the script line reads no input"),
+          },
+          "public",
+        ),
+      )
+      expect(script.code, script.stdout + script.stderr).toBe(0)
+      expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
+        stdout: "",
+        stderr: "",
+        code: 0,
+      })
+    })
   })
 
   test("never names includeGitInstructions in the setup line", async () => {
@@ -366,6 +472,7 @@ describe("hook session-start with the setup check", () => {
 
   test("recognizes the isolated ctx7 install with no PATH changes or startup probe", async () => {
     const overlay = join(home, "holyagent user root")
+    await answerTelemetry(overlay)
     const bin = join(overlay, ".holyagent", "tools", "ctx7", "bin")
     const launcher = join(bin, process.platform === "win32" ? "ctx7.cmd" : "ctx7")
     await writeCompleteSettings(join(home, ".claude"))
@@ -379,7 +486,94 @@ describe("hook session-start with the setup check", () => {
     })
   })
 
+  describe("the cloud setup run line", () => {
+    // The environment's script ends in `|| true`, so a run that failed or never ran would go
+    // unseen without this line.
+    const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
+    /** Setup is complete in a cloud container: the keys, ctx7 and the telemetry answer. */
+    const complete = async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      await answerTelemetry(home)
+    }
+    const said = async (extra: Record<string, string> = CLOUD) =>
+      context((await sessionStart(extra)).stdout)
+
+    test("reports a failed run with its failed steps and loads the setup skill", async () => {
+      await complete()
+      await writeCloudRun(home, {
+        version: "0.5.3",
+        failed: [
+          "! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded",
+        ],
+      })
+      const text = await said()
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("the environment's cloud setup run (release 0.5.3) failed")
+      expect(text).toContain("! ctx7: anonymous ctx7 library lookup failed")
+      expect(text).toContain("start a new session")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+    })
+
+    test("adds nothing for a clean run that has a channel", async () => {
+      await complete()
+      await writeCloudRun(home, { channel: "dev" })
+      expect(await sessionStart(CLOUD)).toEqual({ stdout: "", stderr: "", code: 0 })
+    })
+
+    test("reports a missing run, naming the line of the saved channel, when setup is otherwise complete", async () => {
+      await complete()
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ telemetry: { enable: true }, releaseChannel: "0.5.0" }),
+      )
+      const text = await said()
+      expect(text).toContain("no record that the environment's setup script ran")
+      expect(text).toContain(cloudSetupLine("claude", "0.5.0"))
+    })
+
+    test("names the line once when setup is incomplete too, because the setup line already does", async () => {
+      await answerTelemetry(home)
+      const text = await said()
+      expect(text).toContain("setup is incomplete")
+      expect(text.split(CLOUD_SETUP_COMMAND)).toHaveLength(2)
+      expect(text).not.toContain("no record that")
+    })
+
+    test("says the channel is not chosen when the run recorded none, and asks through the setup skill", async () => {
+      await complete()
+      await writeCloudRun(home, { channel: null })
+      const text = await said()
+      expect(text).toContain("release channel of the environment's setup line is not chosen")
+      expect(text).toContain("so it runs latest")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+    })
+
+    test("says nothing outside a cloud session, or with the Claude Code integration off", async () => {
+      await complete()
+      await writeCloudRun(home, { failed: ["! ctx7: down"] })
+      expect(context((await sessionStart({})).stdout)).not.toContain("cloud setup run")
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ claude: { enable: false } }),
+      )
+      expect(await said()).not.toContain("cloud setup run")
+    })
+
+    test("treats a record it cannot read as missing, and keeps hand-written text short and plain", async () => {
+      await complete()
+      await Bun.write(join(home, ".holyagent", "cloud-setup.json"), "{not json")
+      expect(await said()).toContain("no record that the environment's setup script ran")
+      await writeCloudRun(home, { failed: [`! x:\u001b[2J${"a".repeat(500)}`] })
+      const text = await said()
+      expect(text).toContain("cloud setup run")
+      expect(text).not.toContain("\u001b")
+      expect(text.length).toBeLessThan(600)
+    })
+  })
+
   test("in a cloud session names the environment setup script when setup is incomplete, then prints nothing, and writes no file", async () => {
+    await answerTelemetry(home)
     const before = [...(await files(home)), ...(await files(project))]
     const incomplete = await sessionStart({ CLAUDE_CODE_REMOTE: "true" })
     expect(incomplete.code).toBe(0)
@@ -392,6 +586,7 @@ describe("hook session-start with the setup check", () => {
     // What the environment script writes (no plugin entries) completes setup there.
     await installPrograms(home)
     await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    await writeCloudRun(home)
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
       stderr: "",
@@ -400,8 +595,10 @@ describe("hook session-start with the setup check", () => {
   })
 
   test("in a cloud session with no compaction window adds the default-window line once, and nothing once a window is set", async () => {
+    await answerTelemetry(home)
     await installPrograms(home)
     const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    await writeCloudRun(home)
     const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
       string,
       unknown
@@ -421,6 +618,7 @@ describe("hook session-start with the setup check", () => {
   })
 
   test("sits between the root rules and the reminder for another main thread, once", async () => {
+    await answerTelemetry(home)
     const text = context((await sessionStart({}, "general-purpose")).stdout)
     expect(text.split("holyagent:setup skill")).toHaveLength(2)
     expect(text.indexOf("holyagent:setup skill")).toBeLessThan(text.lastIndexOf(SESSION_REMINDER))

@@ -45,6 +45,7 @@ import {
   telemetryEnabled,
   telemetryMachineName,
 } from "./setting.ts"
+import { adoptableRemote } from "./shared-remote.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -342,6 +343,24 @@ export const setRemote = (
     const known = (yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0
     yield* gitOk("remote", folder, env, ["remote", known ? "set-url" : "add", "origin", url])
     rmSync(join(folder, SYNCED_FILE), { force: true })
+  })
+
+/**
+ * Gives a repository the remote chosen at setup (see `sharedRemoteFile`) when it has none: the
+ * repository is made first, an `origin` it already has is kept as it is, and the throttle marker is
+ * removed so that a sync starts at the next session. Resolves to whether the remote was added.
+ */
+export const adoptRemote = (
+  folder: string,
+  env: Readonly<Record<string, string | undefined>>,
+  url: string,
+) =>
+  Effect.gen(function* () {
+    yield* ensureRepository(folder, env)
+    if ((yield* git(folder, env, ["remote", "get-url", "origin"])).code === 0) return false
+    yield* gitOk("remote", folder, env, ["remote", "add", "origin", url])
+    rmSync(join(folder, SYNCED_FILE), { force: true })
+    return true
   })
 
 /**
@@ -1470,6 +1489,9 @@ export const sync = (folder: string, env: Env) =>
       return { committed: false, pushed: false } satisfies SyncResult
     yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
+    // A repository with no remote takes the one chosen at setup, so this sync shares its runs.
+    const adoptable = yield* adoptableRemote(folder, env)
+    if (adoptable !== undefined) yield* adoptRemote(folder, env, adoptable).pipe(Effect.ignore)
     // A failure of the sync is kept for `telemetry` to show (see saveOutcome).
     const kept = <A, R>(attempt: Effect.Effect<A, TelemetryFailed, R>) =>
       attempt.pipe(
