@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxkugrah-9pn1",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "incrementally-review-the-repair-of-the",
+  "objective": "Incrementally review the repair of the dev publication's moved-head handling against the open blocker and findings of the previous review",
+  "state": "Running",
+  "scope": [
+    "Working directory /home/user/holyagent-dev-publish, branch fix/dev-publish-moved-head. Previous review (round 1, range c0c07c34..cf1338f1): /home/user/holyagent-work/reports2/p96b.md, with its blocker (a stale re-run that wrote nothing could accept a descendant head and publish an older holyagent under the dev tag; reproduction /tmp/claude-0/s/668644498738/scratchpad/rr/run.ts) and optional findings 2-5. This round's range: cf1338f1..9965b853, diff /tmp/claude-0/s/668644498738/scratchpad/dev-publish-round2.diff. Read the whole files where the delta needs context.",
+    "Findings ledger: blocker B1 (stale re-run) open; optional 2 (fail fast), 3 (dev.yml comment), 4 (compare wiring tests) claimed fixed; optional 5 (positional parameters, every compare failure reported as head moved) left open on purpose."
+  ],
+  "constraints": [
+    "Read-only; run the targeted tests and the round-1 reproduction against this head if useful"
+  ],
+  "criteria": [
+    {
+      "text": "The round-1 blocker is verified fixed or still open on this head, with the evidence (a test run, the reproduction or a source trace)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The delta is checked for new defects in the publication path (a good run that could now fail or be superseded, a written package not recorded, a rerun that publishes twice), each with file, line, severity and fix",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "report"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkrvha3-jo4v"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T20:05:21.065Z"
+  },
+  "createdAt": "2026-12-12T20:05:21.065Z"
+}
