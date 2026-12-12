@@ -39,6 +39,7 @@
     "assignment-0mxkotmag-dxoh"
   ],
   "specialist": {
+    "agentId": "a00cd65a3c3b05a2d",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-12T18:23:47.752Z"
