@@ -20,6 +20,7 @@ const object = open({ sha: Schema.String, type: Schema.String })
 const GitRef = open({ object })
 const GitTag = open({ object })
 const Dev = open({ protected: Schema.Literal(true), commit: open({ sha: Schema.String }) })
+const Comparison = open({ status: Schema.String })
 const Release = open({
   tag_name: Schema.String,
   draft: Schema.Boolean,
@@ -138,6 +139,30 @@ export const verifyOriginalDevRun = (
         return yield* fail(`Original dev attempt lacks an exact completed result for ${name}`)
     }
   })
+
+/**
+ * Accept the protected dev head when it is the run's commit or a descendant of it. A newer commit
+ * can land while this run publishes; its own run waits for this one and publishes it next, so this
+ * run's prerelease is still the one to record. Any other head, or one that cannot be compared, ends
+ * the reconciliation. `isAhead` tells whether the head adds commits to the run's commit (GitHub's
+ * compare status "ahead").
+ */
+export const confirmDevHead = (
+  current: string,
+  readHead: Effect.Effect<string, RecoveryError>,
+  isAhead: (head: string) => Effect.Effect<boolean, RecoveryError>,
+): Effect.Effect<void, RecoveryError> =>
+  readHead.pipe(
+    Effect.flatMap((head) => {
+      if (head === current) return Effect.void
+      const moved = () => new RecoveryError({ detail: "The protected dev head moved" })
+      if (!shaPattern.test(head)) return Effect.fail(moved())
+      return isAhead(head).pipe(
+        Effect.mapError(moved),
+        Effect.flatMap((ahead) => (ahead ? Effect.void : Effect.fail(moved()))),
+      )
+    }),
+  )
 
 /** Read-only release observations and narrowly scoped GitHub write steps. */
 export interface DevReleaseIO {
@@ -268,6 +293,20 @@ const github = (token: string) => {
   return { read, observe }
 }
 
+/**
+ * Confirm the protected dev head with GitHub reads: the run's commit as the head of `dev`, or a
+ * head that GitHub's `compare/<commit>...<head>` reports as "ahead" of it, which is a descendant.
+ */
+export const confirmProtectedDev = (current: string, read: ReturnType<typeof github>["read"]) =>
+  confirmDevHead(
+    current,
+    read("branches/dev", Dev).pipe(Effect.map(({ commit }) => commit.sha)),
+    (head) =>
+      read(`compare/${current}...${head}`, Comparison).pipe(
+        Effect.map(({ status }) => status === "ahead"),
+      ),
+  )
+
 const exactVersion = (commit: string) =>
   Effect.gen(function* () {
     const raw = yield* local(
@@ -347,13 +386,7 @@ const main = (kind: string, input: string, dryRun: boolean) =>
     )
       return yield* fail("Recovery runs only in the official protected dev workflow")
     const gh = github(token)
-    const confirmCurrentDev = gh
-      .read("branches/dev", Dev)
-      .pipe(
-        Effect.flatMap(({ commit }) =>
-          commit.sha === current ? Effect.void : fail("The protected dev head moved"),
-        ),
-      )
+    const confirmCurrentDev = confirmProtectedDev(current, gh.read)
     yield* confirmCurrentDev
     const seen = yield* local($`git rev-parse HEAD`, "Cannot read the checked-out SHA")
     if (seen.trim() !== current)

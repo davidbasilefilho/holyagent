@@ -14204,7 +14204,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve16(folder), ...IDENTITY, ...args]), gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && result.stderr.includes("could not lock config file") ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve16(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync5(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -14218,7 +14218,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync6(join47(folder, ".git")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
+}), ensureRepository = (folder, env) => (existsSync6(join47(folder, ".git", "HEAD")) && existsSync6(join47(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
   step: "init",
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf(env)), setRemote = (folder, env, url) => gen2(function* () {
@@ -14931,6 +14931,7 @@ var init_repository = __esm(() => {
     "-c",
     "http.followRedirects=false"
   ];
+  CONCURRENT_WRITE = /could not lock config file|\.lock': File exists|cannot copy '[^']*' to '[^']*': File exists/;
   INFO_FILES = {
     attributes: `* -filter -diff -text -ident merge=text
 `,
@@ -30588,14 +30589,14 @@ Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user
 
 For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information. Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion, recommended option first; never in prose. If deferred, load it with ToolSearch \`select:AskUserQuestion\`; only if the host has none, ask one concise question in the final message. Continue independent work and never assume consent.
 
-Finish authorized work through verification and the follow-ups your delivery creates (a release squash's reconcile PR) without asking; announcing a doable next step is no reason to stop.
+Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
 Fix a bug, warning or stale local state you meet (a specialist's finding, a stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision, or a \`vcs\` project-settings warning, waits as a question. If blocked, preserve unfinished work and name the blocker.
 `;
 
 var precedence_default = `## Precedence
 
-When rules conflict, after the user's instructions: 1. mergeability in the target repository (CI, branch protection, review bar, stated conventions); 2. project patterns; 3. HolyAgent defaults. A repository's convention does not waive a rule that needs the user's approval.
+When rules conflict, after the user's instructions: 1. mergeability in the target repository (CI, branch protection, review bar, conventions); 2. user standards and project patterns; 3. HolyAgent defaults; 4. your own defaults. A repository's convention does not waive a rule that needs the user's approval.
 `;
 
 var writing_default = `## Writing
