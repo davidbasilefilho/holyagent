@@ -7,7 +7,7 @@ import { fileSystem } from "../ports/filesystem.ts"
 import { CONFIG_FILE, stateDirectory } from "../state/layout.ts"
 import type { Env } from "./environment.ts"
 import { hint } from "./report.ts"
-import type { Scope } from "./scope.ts"
+import { projectRoots, type Scope } from "./scope.ts"
 
 /** An integration with an on/off switch in the HolyAgent config. */
 export type Integration = "claude" | "pi" | "codex"
@@ -43,21 +43,32 @@ const SwitchesFile = Schema.fromJsonString(
   }),
 )
 
+// What a config file says about one switch: whether the file could be read at all (the first
+// project folder with a config file is the project's, as the loader picks it) and the value it sets.
 const writtenIn = (path: string, integration: Integration) =>
   fileSystem.pipe(
     Effect.flatMap((fs) => Effect.tryPromise(() => fs.readFile(path, "utf8"))),
-    Effect.flatMap(Schema.decodeUnknownEffect(SwitchesFile)),
-    Effect.map((file): boolean | undefined => file[integration]?.enable),
-    Effect.orElseSucceed((): boolean | undefined => undefined),
+    Effect.flatMap((text) =>
+      Schema.decodeUnknownEffect(SwitchesFile)(text).pipe(
+        Effect.map((file): boolean | undefined => file[integration]?.enable),
+        Effect.orElseSucceed((): boolean | undefined => undefined),
+        Effect.map((value) => ({ read: true, value })),
+      ),
+    ),
+    Effect.orElseSucceed(() => ({ read: false, value: undefined as boolean | undefined })),
   )
 
 /**
  * Whether an integration is on. The switch defaults to on, so an install that never set it keeps
  * every check. `claude.enable` and `codex.enable` are the user file's alone, as are the settings
- * that decide what setup takes back from the user's own files; `pi.enable` is read as the Pi steps
- * read it, from the user's file only at scope `user` and with the project's over it at the others
- * (`scope` and `cwd`). A config that cannot be read counts as on: the check that needs the config
- * reports it, and a broken file must not silence a check or leave an integration half off.
+ * that decide what setup takes back from the user's own files. `pi.enable` is read as the Pi steps
+ * read it: from the user's file only at scope `user`, and at the others with a project's value over
+ * the user's, except that the user's off is final, as for the settings in `FINAL_OFF` of the loader
+ * (a repository cannot turn Pi back on for a user who turned it off). The project's file is the
+ * config of the first folder that has one, among the folders a session in `cwd` finds a project in
+ * ({@link projectRoots}: `cwd`, then the top of its repository). A config that cannot be read
+ * counts as on: the check that needs the config reports it, and a broken file must not silence a
+ * check or leave an integration half off.
  */
 export const integrationEnabled = (
   env: Env,
@@ -65,15 +76,15 @@ export const integrationEnabled = (
   options: { readonly scope?: Scope; readonly cwd?: string } = {},
 ): Effect.Effect<boolean> =>
   Effect.gen(function* () {
-    const user = yield* writtenIn(userConfigFile(env), integration)
-    const project =
-      integration === "pi" && (options.scope ?? "user") !== "user"
-        ? yield* writtenIn(
-            join(stateDirectory(options.cwd ?? process.cwd()), CONFIG_FILE),
-            integration,
-          )
-        : undefined
-    return project ?? user ?? true
+    const user = (yield* writtenIn(userConfigFile(env), integration)).value
+    if (integration !== "pi" || (options.scope ?? "user") === "user") return user ?? true
+    // The user's off stays off whatever a project says.
+    if (user === false) return false
+    for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
+      const project = yield* writtenIn(join(stateDirectory(root), CONFIG_FILE), integration)
+      if (project.read) return project.value ?? user ?? true
+    }
+    return user ?? true
   })
 
 /** What says an integration is off: what skips it and how to turn it back on. */

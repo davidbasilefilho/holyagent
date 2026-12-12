@@ -61,7 +61,7 @@ import { telemetryDecided } from "../telemetry/setting.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
-import { clearSwitch } from "./settings.ts"
+import { clearSwitch, writeSwitchOff } from "./settings.ts"
 import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
 const CacheTtlFlag = Schema.Literals(CACHE_TTLS)
@@ -944,7 +944,28 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                       claude: yield* integrationEnabled(env, "claude"),
                       codex: yield* integrationEnabled(env, "codex"),
                     },
-                    off: (harness, dryRun) => turnOffReport({ env, cwd, args }, harness, dryRun),
+                    // Off writes the switch first, as `settings set <x>.enable off` does, so doctor
+                    // and the session-start notice skip what was just taken back; a dry run writes
+                    // nothing.
+                    off: (harness, dryRun) =>
+                      dryRun
+                        ? turnOffReport({ env, cwd, args }, harness, true)
+                        : writeSwitchOff({ env, root }, harness).pipe(
+                            Effect.flatMap((written) =>
+                              turnOffReport({ env, cwd, args }, harness, false).pipe(
+                                Effect.map((report): Report => ({
+                                  ok: report.ok,
+                                  lines: [written, ...report.lines],
+                                })),
+                              ),
+                            ),
+                            Effect.catch((error) =>
+                              Effect.succeed<Report>({
+                                ok: false,
+                                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`],
+                              }),
+                            ),
+                          ),
                     on: (harness) =>
                       clearSwitch({ env, root }, harness).pipe(
                         Effect.map((): Report => ({

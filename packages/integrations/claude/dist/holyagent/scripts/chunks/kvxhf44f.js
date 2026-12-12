@@ -1255,7 +1255,8 @@ var merge = (base, override) => isRecord(base) && isRecord(override) ? {
 var FINAL_OFF = [
   { path: ["pi", "features", "computerUse"], off: false },
   { path: ["pi", "features", "web"], off: "off" },
-  { path: ["pi", "t3", "deviceAccess"], off: false }
+  { path: ["pi", "t3", "deviceAccess"], off: false },
+  { path: ["pi", "enable"], off: false }
 ];
 var valueAt = (value, path) => path.reduce((node, key) => isRecord(node) ? node[key] : undefined, value);
 var setAt = (value, path, leaf) => {
@@ -1629,19 +1630,22 @@ var applyDefaults = (existing, defaults) => {
   return { merged, entries: [...entries.values()] };
 };
 
-import { join as join4, resolve } from "path";
+import { isAbsolute as isAbsolute2, join as join4, resolve } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
 var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
   path: NonEmptyArray(String2),
   value: Unknown
 });
+var NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
+var isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute2(source));
+var PackageSource = String2.check(makeFilter((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
 var RecordFile = Struct({
   files: Record(String2, Struct({
     keys: ArraySchema(RecordedKey),
     gitInstructions: optionalKey(Literals(GIT_ANSWERS)),
     compaction: optionalKey(Literals(COMPACTION_ANSWERS)),
-    packages: optionalKey(ArraySchema(String2))
+    packages: optionalKey(ArraySchema(PackageSource))
   }))
 });
 var recordPath = (env) => join4(userFiles(env).claudeDir, "holyagent", "setup-records.json");
@@ -1716,6 +1720,10 @@ var listRecordedPackages = fn("listRecordedPackages")(function* (env) {
   return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
 });
 var addRecordedPackage = fn("addRecordedPackage")(function* (env, file, source) {
+  if (!isPackageSource(source))
+    return yield* new SetupFailure({
+      message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
+    });
   const files = yield* load(env);
   const key = keyOf(file);
   const earlier = files[key]?.packages ?? [];

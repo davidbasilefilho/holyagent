@@ -12345,7 +12345,8 @@ var init_load = __esm(() => {
   FINAL_OFF = [
     { path: ["pi", "features", "computerUse"], off: false },
     { path: ["pi", "features", "web"], off: "off" },
-    { path: ["pi", "t3", "deviceAccess"], off: false }
+    { path: ["pi", "t3", "deviceAccess"], off: false },
+    { path: ["pi", "enable"], off: false }
   ];
   USER_ONLY = [
     ["pi", "features", "autoReview"],
@@ -12581,68 +12582,7 @@ var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (t
   return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
 }, show3 = (value) => JSON.stringify(value) ?? String(value), pass = (name, detail) => `ok   ${name}: ${detail}`, fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
 
-var version = "0.5.0", package_default;
-var init_package = __esm(() => {
-  package_default = {
-    name: "holyagent",
-    version,
-    private: true,
-    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
-    license: "Apache-2.0",
-    bin: {
-      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
-    },
-    workspaces: [
-      "packages/*",
-      "packages/integrations/*"
-    ],
-    type: "module",
-    scripts: {
-      "bump:minor": "mise run bump:minor",
-      "bump:patch": "mise run bump:patch",
-      prepare: "bun scripts/prepare-dev.ts",
-      build: "mise run build",
-      check: "mise run check",
-      fmt: "mise run fmt",
-      "fmt:check": "mise run fmt:check",
-      lint: "mise run lint",
-      "lint:fix": "mise run lint:fix",
-      test: "mise run test",
-      verify: "mise run verify"
-    },
-    devDependencies: {
-      "@anthropic-ai/claude-code": "^2.0.0",
-      "@opentui/core": "^0.9.0",
-      "@opentui/solid": "^0.9.0",
-      "@types/bun": "^1.0.0",
-      effect: "^4.0.0",
-      "eslint-plugin-jsdoc": "^65.0.0",
-      oxfmt: "^0.82.0",
-      oxlint: "^1.0.0",
-      "solid-js": "^1.0.0",
-      tsrs: "^7.1.0-beta.tsrs3"
-    },
-    pi: {
-      extensions: [
-        "./packages/integrations/pi/dist/extensions"
-      ],
-      prompts: [
-        "./packages/integrations/pi/dist/prompts"
-      ],
-      subagents: {
-        agents: [
-          "./packages/integrations/pi/dist/agents"
-        ]
-      }
-    },
-    trustedDependencies: [
-      "@anthropic-ai/claude-code"
-    ]
-  };
-});
-
-import { basename as basename6, dirname as dirname9, join as join24 } from "path";
+import { basename as basename6, dirname as dirname9, join as join23 } from "path";
 var JsonObjectText, strict2, empty4, fileOperation = (path, what, run) => tryPromise2({
   try: run,
   catch: (cause) => new SetupFailure({
@@ -12674,7 +12614,7 @@ var JsonObjectText, strict2, empty4, fileOperation = (path, what, run) => tryPro
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join24(dirname9(target), `.${basename6(target)}.${process.pid}.tmp`);
+  const temporary = join23(dirname9(target), `.${basename6(target)}.${process.pid}.tmp`);
   yield* fileOperation(dirname9(target), "write", () => fs.mkdir(dirname9(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
@@ -12739,8 +12679,69 @@ var init_json_file = __esm(() => {
   empty4 = {};
 });
 
-import { join as join27, resolve as resolve9 } from "path";
-var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, RecordFile, recordPath = (env) => join27(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve9(file), load = (env) => gen2(function* () {
+var version = "0.5.0", package_default;
+var init_package = __esm(() => {
+  package_default = {
+    name: "holyagent",
+    version,
+    private: true,
+    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
+    license: "Apache-2.0",
+    bin: {
+      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
+      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
+    },
+    workspaces: [
+      "packages/*",
+      "packages/integrations/*"
+    ],
+    type: "module",
+    scripts: {
+      "bump:minor": "mise run bump:minor",
+      "bump:patch": "mise run bump:patch",
+      prepare: "bun scripts/prepare-dev.ts",
+      build: "mise run build",
+      check: "mise run check",
+      fmt: "mise run fmt",
+      "fmt:check": "mise run fmt:check",
+      lint: "mise run lint",
+      "lint:fix": "mise run lint:fix",
+      test: "mise run test",
+      verify: "mise run verify"
+    },
+    devDependencies: {
+      "@anthropic-ai/claude-code": "^2.0.0",
+      "@opentui/core": "^0.9.0",
+      "@opentui/solid": "^0.9.0",
+      "@types/bun": "^1.0.0",
+      effect: "^4.0.0",
+      "eslint-plugin-jsdoc": "^65.0.0",
+      oxfmt: "^0.82.0",
+      oxlint: "^1.0.0",
+      "solid-js": "^1.0.0",
+      tsrs: "^7.1.0-beta.tsrs3"
+    },
+    pi: {
+      extensions: [
+        "./packages/integrations/pi/dist/extensions"
+      ],
+      prompts: [
+        "./packages/integrations/pi/dist/prompts"
+      ],
+      subagents: {
+        agents: [
+          "./packages/integrations/pi/dist/agents"
+        ]
+      }
+    },
+    trustedDependencies: [
+      "@anthropic-ai/claude-code"
+    ]
+  };
+});
+
+import { isAbsolute as isAbsolute8, join as join24, resolve as resolve9 } from "path";
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute8(source)), PackageSource, RecordFile, recordPath = (env) => join24(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf = (file) => resolve9(file), load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
   if (Object.keys(raw).length === 0)
@@ -12776,12 +12777,14 @@ var init_record = __esm(() => {
     path: NonEmptyArray(String6),
     value: Unknown2
   });
+  NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
+  PackageSource = String6.check(makeFilter2((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
   RecordFile = Struct({
     files: Record(String6, Struct({
       keys: ArraySchema(RecordedKey),
       gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
       compaction: optionalKey2(Literals(COMPACTION_ANSWERS)),
-      packages: optionalKey2(ArraySchema(String6))
+      packages: optionalKey2(ArraySchema(PackageSource))
     }))
   });
   readRecorded = fn2("readRecorded")(function* (env, file) {
@@ -12828,6 +12831,10 @@ var init_record = __esm(() => {
     return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
   });
   addRecordedPackage = fn2("addRecordedPackage")(function* (env, file, source) {
+    if (!isPackageSource(source))
+      return yield* new SetupFailure({
+        message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
+      });
     const files = yield* load(env);
     const key = keyOf(file);
     const earlier = files[key]?.packages ?? [];
@@ -13130,7 +13137,7 @@ var init_settings2 = __esm(() => {
   });
 });
 
-import { dirname as dirname10, isAbsolute as isAbsolute9, join as join30, relative as relative3, resolve as resolve11, sep as sep5 } from "path";
+import { dirname as dirname10, isAbsolute as isAbsolute9, join as join25, relative as relative3, resolve as resolve10, sep as sep5 } from "path";
 var SCOPES, within = (parent, child) => {
   const path = relative3(parent, child);
   return path === "" || path !== ".." && !path.startsWith(`..${sep5}`) && !isAbsolute9(path);
@@ -13141,7 +13148,7 @@ var SCOPES, within = (parent, child) => {
 })), isSymlink = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2({
   try: () => fs.lstat(path),
   catch: (cause) => cause
-})), map5((stats) => stats.isSymbolicLink()), catch_2((error) => error.code === "ENOENT" || error.code === "ENOTDIR" ? succeed6(false) : fail5(new SetupFailure({ message: `cannot inspect ${path}: ${error.message}` })))), refuseLinks, claudeFolder, fileName = (scope) => scope === "project" ? "settings.json" : "settings.local.json", settingsFile, projectSettingsFiles, enablement, repositoryControl, installedScope;
+})), map5((stats) => stats.isSymbolicLink()), catch_2((error) => error.code === "ENOENT" || error.code === "ENOTDIR" ? succeed6(false) : fail5(new SetupFailure({ message: `cannot inspect ${path}: ${error.message}` })))), refuseLinks, claudeFolder, fileName = (scope) => scope === "project" ? "settings.json" : "settings.local.json", settingsFile, projectRoots, projectSettingsFiles, enablement, repositoryControl, installedScope;
 var init_scope = __esm(() => {
   init_dist();
   init_filesystem();
@@ -13156,7 +13163,7 @@ var init_scope = __esm(() => {
       return;
     const parts = relative3(cwd, file).split(sep5);
     for (let depth = 1;depth <= parts.length; depth++) {
-      const path = join30(cwd, ...parts.slice(0, depth));
+      const path = join25(cwd, ...parts.slice(0, depth));
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
           message: `${path} is a symlink; refusing to ${action} through it in the ${scope} scope. Replace it with a real ${depth === parts.length ? "file" : "folder"} and run again`
@@ -13168,19 +13175,19 @@ var init_scope = __esm(() => {
     const shell = yield* Shell;
     const top = yield* shell.run("git", ["rev-parse", "--show-toplevel"], { cwd });
     const line = top.stdout.trim();
-    const named = top.exitCode === 0 && line !== "" ? resolve11(line) : undefined;
+    const named = top.exitCode === 0 && line !== "" ? resolve10(line) : undefined;
     const realTop = named === undefined ? undefined : yield* real(named);
     const realCwd = yield* real(cwd);
-    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join30(named, ".git")));
+    const trusted = named !== undefined && realTop !== undefined && realCwd !== undefined && within(realTop, realCwd) && (yield* present2(join25(named, ".git")));
     const root = trusted ? named : cwd;
     const notice = trusted ? undefined : named === undefined ? `not inside a git repository; using ${cwd}` : `git names ${named} as the top-level, which is not the current directory or an ancestor holding a .git entry; using ${cwd}`;
-    return { folder: join30(root, ".claude"), root, trusted, notice };
+    return { folder: join25(root, ".claude"), root, trusted, notice };
   });
   settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
     if (scope === "user")
       return { file: userFiles(env).settings };
     const { folder, notice } = yield* claudeFolder(cwd);
-    const file = join30(folder, fileName(scope));
+    const file = join25(folder, fileName(scope));
     for (const path of [folder, file]) {
       if (yield* isSymlink(path)) {
         return yield* new SetupFailure({
@@ -13190,10 +13197,10 @@ var init_scope = __esm(() => {
     }
     return { file, ...notice === undefined ? {} : { notice } };
   });
-  projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
-    const roots = [resolve11(cwd)];
-    for (let folder = resolve11(cwd);; folder = dirname10(folder)) {
-      if (yield* present2(join30(folder, ".git"))) {
+  projectRoots = fn2("projectRoots")(function* (cwd) {
+    const roots = [resolve10(cwd)];
+    for (let folder = resolve10(cwd);; folder = dirname10(folder)) {
+      if (yield* present2(join25(folder, ".git"))) {
         if (folder !== roots[0])
           roots.push(folder);
         break;
@@ -13201,9 +13208,13 @@ var init_scope = __esm(() => {
       if (dirname10(folder) === folder)
         break;
     }
+    return roots;
+  });
+  projectSettingsFiles = fn2("projectSettingsFiles")(function* (cwd) {
+    const roots = yield* projectRoots(cwd);
     return roots.flatMap((root) => [
-      join30(root, ".claude", "settings.json"),
-      join30(root, ".claude", "settings.local.json")
+      join25(root, ".claude", "settings.json"),
+      join25(root, ".claude", "settings.local.json")
     ]);
   });
   enablement = fn2("enablement")(function* (folder, file) {
@@ -13234,7 +13245,7 @@ var init_scope = __esm(() => {
     const own = yield* identity2(file);
     if (own !== undefined) {
       for (const entry of tracked) {
-        if ((yield* identity2(join30(root, entry))) === own)
+        if ((yield* identity2(join25(root, entry))) === own)
           return "git tracks it";
       }
     }
@@ -13246,7 +13257,7 @@ var init_scope = __esm(() => {
         if (component === folderName || seen.has(component))
           continue;
         seen.add(component);
-        if ((yield* identity2(join30(root, component))) === home)
+        if ((yield* identity2(join25(root, component))) === home)
           return `git tracks ${component} as ${folderName}`;
       }
     }
@@ -13259,8 +13270,8 @@ var init_scope = __esm(() => {
   });
   installedScope = fn2("installedScope")(function* (cwd) {
     const { folder, root, trusted } = yield* claudeFolder(cwd);
-    const local = join30(folder, fileName("local"));
-    const project = join30(folder, fileName("project"));
+    const local = join25(folder, fileName("local"));
+    const project = join25(folder, fileName("project"));
     const notices = [];
     const found = yield* enablement(folder, local);
     if (found === "enabled") {
@@ -13285,7 +13296,7 @@ var init_scope = __esm(() => {
 });
 
 import { homedir as homedir3 } from "os";
-import { isAbsolute as isAbsolute12, join as join39, resolve as resolve15 } from "path";
+import { isAbsolute as isAbsolute13, join as join39, resolve as resolve15 } from "path";
 var EVENTS_FOLDER = "events", set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -13294,7 +13305,7 @@ var EVENTS_FOLDER = "events", set = (value) => {
   return host === "pi" || host === "codex" ? host : "claude";
 }, claudeData = (env, script) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
-  if (given !== undefined && isAbsolute12(given))
+  if (given !== undefined && isAbsolute13(given))
     return given;
   const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
   if (cached?.claude !== undefined)
@@ -14048,8 +14059,8 @@ import {
   statSync as statSync3,
   writeFileSync as writeFileSync4
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname15, isAbsolute as isAbsolute13, join as join45, resolve as resolve16 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute13(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
+import { delimiter as delimiter3, dirname as dirname15, isAbsolute as isAbsolute14, join as join45, resolve as resolve16 } from "path";
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute14(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
     if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
@@ -23586,7 +23597,8 @@ init_dist();
 init_user_file();
 init_filesystem();
 init_layout();
-import { join as join23 } from "path";
+init_scope();
+import { join as join26 } from "path";
 var INTEGRATION_LABELS = {
   claude: "Claude Code",
   pi: "Pi",
@@ -23599,13 +23611,21 @@ var SwitchesFile = fromJsonString2(Struct({
   pi: optionalKey2(Switch),
   codex: optionalKey2(Switch)
 }));
-var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2(decodeUnknownEffect2(SwitchesFile)), map5((file) => file[integration]?.enable), orElseSucceed2(() => {
+var writtenIn = (path, integration) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.readFile(path, "utf8"))), flatMap2((text) => decodeUnknownEffect2(SwitchesFile)(text).pipe(map5((file) => file[integration]?.enable), orElseSucceed2(() => {
   return;
-}));
+}), map5((value) => ({ read: true, value })))), orElseSucceed2(() => ({ read: false, value: undefined })));
 var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
-  const user = yield* writtenIn(userConfigFile(env), integration);
-  const project = integration === "pi" && (options.scope ?? "user") !== "user" ? yield* writtenIn(join23(stateDirectory(options.cwd ?? process.cwd()), CONFIG_FILE), integration) : undefined;
-  return project ?? user ?? true;
+  const user = (yield* writtenIn(userConfigFile(env), integration)).value;
+  if (integration !== "pi" || (options.scope ?? "user") === "user")
+    return user ?? true;
+  if (user === false)
+    return false;
+  for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
+    const project = yield* writtenIn(join26(stateDirectory(root), CONFIG_FILE), integration);
+    if (project.read)
+      return project.value ?? user ?? true;
+  }
+  return user ?? true;
 });
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
@@ -23614,7 +23634,7 @@ init_dist();
 init_package();
 init_capabilities();
 init_load();
-import { join as join29, resolve as resolve10 } from "path";
+import { join as join30, resolve as resolve11 } from "path";
 
 init_capabilities();
 init_pi_packages2();
@@ -23646,7 +23666,7 @@ init_pi_packages2();
 init_version_range();
 init_environment2();
 init_json_file();
-import { isAbsolute as isAbsolute8, join as join25 } from "path";
+import { isAbsolute as isAbsolute10, join as join27 } from "path";
 var BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
 var BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
 var BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
@@ -23676,9 +23696,9 @@ var browseDataDirectory = (env) => {
   if (home !== undefined)
     return home;
   const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
-  return join25(data !== undefined && isAbsolute8(data) ? data : join25(homeDirectory2(env), ".local", "share"), "browse");
+  return join27(data !== undefined && isAbsolute10(data) ? data : join27(homeDirectory2(env), ".local", "share"), "browse");
 };
-var browsePairingFile = (env) => join25(browseDataDirectory(env), "browser-tokens.json");
+var browsePairingFile = (env) => join27(browseDataDirectory(env), "browser-tokens.json");
 var Open = Record(String6, Unknown2);
 var Pairing = StructWithRest(Struct({
   token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
@@ -23727,7 +23747,7 @@ var BROWSE_EXTENSION_IDS = [
 var browserDirectories = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
   if (platform === "darwin") {
-    const support = join25(home, "Library", "Application Support");
+    const support = join27(home, "Library", "Application Support");
     return [
       ["Google Chrome", "Google/Chrome"],
       ["Google Chrome Beta", "Google/Chrome Beta"],
@@ -23739,22 +23759,22 @@ var browserDirectories = (env, platform = process.platform) => {
       ["Vivaldi", "Vivaldi"],
       ["Helium", "net.imput.helium"],
       ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join25(support, folder) }));
+    ].map(([name = "", folder = ""]) => ({ name, directory: join27(support, folder) }));
   }
   if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join25(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join25(home, "AppData", "Roaming");
+    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join27(home, "AppData", "Local");
+    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join27(home, "AppData", "Roaming");
     return [
-      { name: "Google Chrome", directory: join25(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join25(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join25(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join25(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join25(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join25(roaming, "Opera Software", "Opera Stable") }
+      { name: "Google Chrome", directory: join27(local, "Google", "Chrome", "User Data") },
+      { name: "Microsoft Edge", directory: join27(local, "Microsoft", "Edge", "User Data") },
+      { name: "Brave", directory: join27(local, "BraveSoftware", "Brave-Browser", "User Data") },
+      { name: "Vivaldi", directory: join27(local, "Vivaldi", "User Data") },
+      { name: "Helium", directory: join27(local, "imput", "Helium", "User Data") },
+      { name: "Opera", directory: join27(roaming, "Opera Software", "Opera Stable") }
     ];
   }
   const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute8(configured) ? configured : join25(home, ".config");
+  const config = configured !== undefined && isAbsolute10(configured) ? configured : join27(home, ".config");
   return [
     ["Google Chrome", "google-chrome"],
     ["Google Chrome Beta", "google-chrome-beta"],
@@ -23765,7 +23785,7 @@ var browserDirectories = (env, platform = process.platform) => {
     ["Opera", "opera"],
     ["Vivaldi", "vivaldi"],
     ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join25(config, folder) }));
+  ].map(([name = "", folder = ""]) => ({ name, directory: join27(config, folder) }));
 };
 var LocalState = fromJsonString2(StructWithRest(Struct({
   profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
@@ -23781,14 +23801,14 @@ var isDisabled = (setting) => {
   return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
 };
 var findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join25(directory, "Local State"));
+  const state = yield* readOptional(join27(directory, "Local State"));
   const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
   const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
   const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
   const found = yield* forEach2(profiles, (profile) => gen2(function* () {
     if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
       return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join25(directory, profile, file)).pipe(map5((text) => {
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join27(directory, profile, file)).pipe(map5((text) => {
       if (text === undefined)
         return;
       const parsed = decodeUnknownOption2(Preferences)(text, {
@@ -23913,7 +23933,7 @@ init_json_file();
 import { constants as constants5 } from "fs";
 import { mkdtemp as mkdtemp2, rm as rm14, writeFile as writeFile6 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
-import { join as join26, posix as posix5, win32 as win326 } from "path";
+import { join as join28, posix as posix5, win32 as win326 } from "path";
 
 import { posix as posix4, win32 as win325 } from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
@@ -24333,7 +24353,7 @@ var hasRpc = (text) => {
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 };
 var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join26(tmpdir4(), "holyagent-pi-probe-")),
+  try: () => mkdtemp2(join28(tmpdir4(), "holyagent-pi-probe-")),
   catch: () => fail9("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
   const childEnv = isolatedEnv(env, directory, searchPath, windows);
@@ -24357,7 +24377,7 @@ var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => ac
     return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
   if (requireAgentDir && !options.has("--agent-dir"))
     return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join26(directory, "probe.mjs");
+  const extension = join28(directory, "probe.mjs");
   yield* tryPromise2({
     try: () => writeFile6(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
     catch: () => fail9("could not stage the disposable Pi probe extension")
@@ -24398,7 +24418,7 @@ var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
 init_shell();
 
 init_dist();
-import { join as join28 } from "path";
+import { join as join29 } from "path";
 init_filesystem();
 init_files();
 
@@ -25369,8 +25389,8 @@ var checkT3Prerequisites = (env, piUsed) => gen2(function* () {
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
 });
-var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join28(nativeUserHome(env), ".t3");
-var t3SettingsFile = (env) => join28(t3Home(env), "userdata", "settings.json");
+var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join29(nativeUserHome(env), ".t3");
+var t3SettingsFile = (env) => join29(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
@@ -25404,7 +25424,7 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
     const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-    const simulator = join28(developer, "Platforms", "iPhoneSimulator.platform");
+    const simulator = join29(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory2(simulator))
       return `Xcode (${developer})`;
   }
@@ -25827,8 +25847,8 @@ var piAgentDirectory = (env, cwd = process.cwd()) => {
   const home = nativeUserHome(env);
   const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
-    return join29(home, ".pi", "agent");
-  return resolve10(cwd, normalizePiProfilePath(set, home));
+    return join30(home, ".pi", "agent");
+  return resolve11(cwd, normalizePiProfilePath(set, home));
 };
 var verifyPiAgentDirectory = (env, cwd) => try_2({
   try: () => {
@@ -25854,7 +25874,7 @@ var piSettingsSources = (file) => gen2(function* () {
   }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
   return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
 });
-var piSettingsFiles = (env, cwd) => [join29(piAgentDirectory(env, cwd), "settings.json"), join29(cwd, ".pi", "settings.json")];
+var piSettingsFiles = (env, cwd) => [join30(piAgentDirectory(env, cwd), "settings.json"), join30(cwd, ".pi", "settings.json")];
 var piPresenceFiles = (env, cwd, scope) => {
   const [globalFile, projectFile] = piSettingsFiles(env, cwd);
   return scope === "user" ? [globalFile] : [globalFile, projectFile];
@@ -26546,7 +26566,7 @@ init_cmd();
 import { execFile as execFile2 } from "child_process";
 import { lstat as lstat10, mkdir as mkdir10, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm15 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
-import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute10, join as join34, posix as posix8, relative as relative4, win32 as win3211 } from "path";
+import { delimiter as delimiter2, dirname as dirname11, isAbsolute as isAbsolute11, join as join34, posix as posix8, relative as relative4, win32 as win3211 } from "path";
 import { promisify as promisify2 } from "util";
 init_environment2();
 init_errors3();
@@ -26642,7 +26662,7 @@ var transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PRO
     ["NODE_USE_ENV_PROXY", "1"]
   ] : [];
 }));
-var absolute = (path) => isAbsolute10(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path));
+var absolute = (path) => isAbsolute11(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path));
 var system = (env) => firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
 var systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
 var smokeEnvironment = (env, directory, search) => {
@@ -26748,7 +26768,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
     });
     if (excluded === undefined || !isOutsideToolCheckouts(pathApi, paths) || paths.some((candidate) => excluded.some((root) => {
       const within = relative4(root, candidate);
-      return within === "" || within !== ".." && !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute10(within);
+      return within === "" || within !== ".." && !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute11(within);
     })))
       return yield* fail10("ctx7 resolves inside the checkout; use a trusted installation");
     const node = yield* shell.which("node", { strict: { cwd, excludeCheckout: true } });
@@ -26790,7 +26810,7 @@ init_dist();
 init_package();
 init_capabilities();
 import { createHash as createHash7, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute11, join as join35, relative as relative5, resolve as resolve13 } from "path";
+import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute12, join as join35, relative as relative5, resolve as resolve13 } from "path";
 init_filesystem();
 init_environment2();
 init_errors3();
@@ -26820,7 +26840,7 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
   });
-  if (!isAbsolute11(path) || !installedLayout(path))
+  if (!isAbsolute12(path) || !installedLayout(path))
     return yield* invalid;
   const root = resolve13(path);
   const physical = yield* realPath(root);
@@ -26832,7 +26852,7 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   return { root, physical, version: String(manifest.version) };
 });
 var piLocalSourcePath = (env, file, source) => {
-  if (isAbsolute11(source))
+  if (isAbsolute12(source))
     return resolve13(source);
   if (/^(?:[a-z][a-z0-9+.-]*:|[^/\\]+@[^/\\]+:)/i.test(source))
     return;
@@ -27188,12 +27208,25 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
   const recordedFiles = yield* listRecordedPackages(env);
   const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
   const lines = [];
-  for (const { file, packages } of files) {
-    const projectLevel = basename7(dirname12(file)) === ".pi";
+  const probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) }).pipe(result2);
+  let launcher;
+  const verifiedLauncher = gen2(function* () {
+    launcher ??= yield* probe;
+    return launcher;
+  });
+  const removeFrom = (file, packages) => gen2(function* () {
+    const projectLevel = basename7(dirname12(file)) === ".pi" && file !== resolve13(globalFile);
+    if (projectLevel) {
+      const refused = yield* refuseLinks(dirname12(dirname12(file)), "project", file, "remove a package").pipe(result2);
+      if (refused._tag === "Failure") {
+        lines.push(`! pi packages: ${refused.failure.message}; its packages stay`);
+        return;
+      }
+    }
     const read = yield* piSettingsSources(file).pipe(result2);
     if (read._tag === "Failure") {
       lines.push(`! pi packages: ${read.failure.message}; its packages stay`);
-      continue;
+      return;
     }
     const listed = read.success;
     const flag = projectLevel ? " -l" : "";
@@ -27201,9 +27234,8 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     const forget = [];
     for (const source of packages) {
       const parsed = parseNpmSource(source);
-      const live = parsed === undefined ? listed.find((entry) => entry === source) : listed.find((entry) => listsAtPin([entry], source));
-      if (live !== undefined) {
-        taken.push({ source, argument: parsed === undefined ? live : `npm:${parsed.name}` });
+      if (listed.includes(source)) {
+        taken.push({ source, argument: parsed === undefined ? source : `npm:${parsed.name}` });
         continue;
       }
       forget.push(source);
@@ -27221,18 +27253,20 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
         lines.push(hint(`pi ${entry}: kept in ${file} (setup did not record installing it; remove it by hand with pi remove ${name === undefined ? entry : `npm:${name}`}${flag})`));
       }
     }
-    const piMissing = taken.length > 0 && !options.dryRun && isNone2(yield* shell.which("pi"));
-    if (piMissing)
-      lines.push(`! pi packages: pi not found on PATH, so the packages setup installed into ${file} stay; install Pi, then turn Pi off again`);
-    for (const { source, argument } of piMissing ? [] : taken) {
+    const pi = taken.length > 0 && !options.dryRun ? yield* verifiedLauncher : undefined;
+    if (pi?._tag === "Failure")
+      lines.push(`! pi packages: Pi was not verified (${pi.failure.message}), so the packages setup installed into ${file} stay; install or repair Pi (\`holyagent doctor\` names the command), then turn Pi off again`);
+    for (const { source, argument } of taken) {
       const args = ["remove", argument, ...projectLevel ? ["-l"] : []];
       const command = `pi ${args.join(" ")}`;
       if (options.dryRun) {
         lines.push(skipped(`pi ${source}: would remove with ${command} (dry run, nothing run)`));
         continue;
       }
+      if (pi?._tag !== "Success")
+        continue;
       yield* reportSetupActivity(`Removing ${argument}`);
-      const result = yield* shell.run("pi", args, {
+      const result = yield* runVerifiedPi(shell, env, pi.success, args, {
         cwd: projectLevel ? dirname12(dirname12(file)) : homeDirectory2(env),
         env: {
           PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname12(file)
@@ -27246,7 +27280,9 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     }
     if (!options.dryRun)
       yield* removeRecordedPackages(env, file, forget);
-  }
+  });
+  for (const { file, packages } of files)
+    yield* removeFrom(file, packages).pipe(catchTag2("SetupFailure", (error) => sync2(() => void lines.push(`! pi packages: ${file}: ${error.message}`))));
   return lines;
 });
 
@@ -27636,6 +27672,30 @@ var doctor = fn2("doctor")(function* (env, options) {
 var doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 
 init_dist();
+init_record();
+init_scope();
+init_settings2();
+var projectScopes = fn2("turnOffProjectScopes")(function* (env, options) {
+  const lines = [];
+  const recorded = (scope) => gen2(function* () {
+    const target = yield* settingsFile(env, scope, options.cwd);
+    return { ...target, held: (yield* readRecorded(env, target.file)).length > 0 };
+  }).pipe(result2);
+  const local = yield* recorded("local");
+  if (local._tag === "Failure")
+    lines.push(hint(`Claude Code local settings: ${local.failure.message}; not checked`));
+  else if (local.success.held) {
+    if (local.success.notice !== undefined)
+      lines.push(hint(`local settings: ${local.success.notice}`));
+    lines.push(...yield* asStep("local settings", undoUserSettings({ env, file: local.success.file, dryRun: options.dryRun })));
+  }
+  const project = yield* recorded("project");
+  if (project._tag === "Failure")
+    lines.push(hint(`Claude Code project settings: ${project.failure.message}; not checked`));
+  else if (project.success.held)
+    lines.push(hint(`Claude Code project settings: ${project.success.file} holds keys setup recorded and stays, since the project's collaborators share it; \`holyagent setup claude --undo --scope project\` takes them back`));
+  return lines;
+});
 var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, options) {
   const undone = yield* setup(env, {
     subagentCacheTtl: "1h",
@@ -27646,15 +27706,28 @@ var turnOffIntegration = fn2("turnOffIntegration")(function* (env, integration, 
     scope: "user",
     cwd: options.cwd
   });
-  if (integration === "claude")
-    return undone;
+  if (integration === "claude") {
+    const scopes = yield* projectScopes(env, options);
+    return {
+      ok: undone.ok && !scopes.some((line) => line.startsWith("! ")),
+      lines: [...undone.lines, ...scopes]
+    };
+  }
+  if (!undone.ok)
+    return {
+      ok: false,
+      lines: [
+        ...undone.lines,
+        hint("pi packages: left installed, because undoing the Pi settings above failed; fix that, then turn Pi off again")
+      ]
+    };
   const packages = yield* removePiPackages(env, {
     scope: "user",
     cwd: options.cwd,
     dryRun: options.dryRun
   }).pipe(catchTag2("SetupFailure", (error) => succeed6([`! pi packages: ${error.message}`])));
   return {
-    ok: undone.ok && !packages.some((line) => line.startsWith("! ")),
+    ok: !packages.some((line) => line.startsWith("! ")),
     lines: [...undone.lines, ...packages]
   };
 });

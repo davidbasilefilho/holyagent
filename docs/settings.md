@@ -38,7 +38,7 @@ Values are read by type: booleans as `true`, `false`, `on` or `off`; numbers as 
 ## Where a value comes from
 
 1. The project's `.holyagent/config.json` wins over your user file, key by key, and the default fills the rest. `get` and `list` print the source: `default`, `user` or `project`.
-2. Settings that only your user file decides ignore a project value: `telemetry.*`, each integration's `telemetry` override, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`). A setting you switched off for good in your user file (`pi.features.computerUse`, `pi.features.web` as `off`, `pi.t3.deviceAccess`) cannot be turned on by the project. `set --project` refuses both with a hint instead of writing a value that would be ignored.
+2. Settings that only your user file decides ignore a project value: `telemetry.*`, each integration's `telemetry` override, and auto-review (`pi.features.autoReview`, `pi.autoReview.*`). A setting you switched off for good in your user file (`pi.enable`, `pi.features.computerUse`, `pi.features.web` as `off`, `pi.t3.deviceAccess`) cannot be turned on by the project; a project can still turn `pi.enable` off for itself. `set --project` refuses both with a hint instead of writing a value that would be ignored.
 3. **An integration's override wins for that integration.** Where an integration section holds a shared key (`claude.telemetry.enable` over `telemetry.enable`), the override applies when that integration is the one in use. `get` then names the key it came from, for example `user, from claude.telemetry.enable`.
 
 ## Safety

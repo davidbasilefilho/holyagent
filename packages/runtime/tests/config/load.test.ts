@@ -254,6 +254,7 @@ describe("the pi and vcs sections", () => {
 
 describe("a user-level off is final", () => {
   const OFF = [
+    ["pi.enable", { enable: false }, { enable: true }],
     [
       "pi.features.computerUse",
       { features: { computerUse: false } },
@@ -335,17 +336,15 @@ describe("a user-level off is final", () => {
       await setup({
         user: JSON.stringify({
           pi: {
-            enable: false,
             features: { todo: false, subagents: false },
             t3: { worktrees: false },
           },
         }),
         project: JSON.stringify({
-          pi: { enable: true, features: { todo: true, subagents: true }, t3: { worktrees: true } },
+          pi: { features: { todo: true, subagents: true }, t3: { worktrees: true } },
         }),
       }),
     )
-    expect(config.pi.enable).toBe(true)
     expect(config.pi.features).toMatchObject({ todo: true, subagents: true })
     expect(config.pi.t3.worktrees).toBe(true)
   })

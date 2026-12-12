@@ -28,7 +28,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./6zqd6man.js";
+} from "./kvxhf44f.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -86,8 +86,9 @@ import {
   Presented,
   writeTelemetrySetting,
   setRecording,
-  clearSwitch
-} from "./k6g137a6.js";
+  clearSwitch,
+  writeSwitchOff
+} from "./v8zdeh0h.js";
 import"./bq01n3sr.js";
 import {
   inCloudSession,
@@ -122,14 +123,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./hpggv3pj.js";
+} from "./85sq7knz.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./vrh3khpf.js";
+} from "./sc8h748e.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -2696,7 +2697,17 @@ import {
   writeFile as writeFile2
 } from "fs/promises";
 import { tmpdir as tmpdir2 } from "os";
-import { basename as basename2, dirname as dirname4, isAbsolute as isAbsolute3, join as join6, posix as posix4, resolve, sep, win32 as win326 } from "path";
+import {
+  basename as basename2,
+  dirname as dirname4,
+  isAbsolute as isAbsolute3,
+  join as join6,
+  posix as posix4,
+  relative,
+  resolve,
+  sep,
+  win32 as win326
+} from "path";
 
 import { mkdtemp as mkdtemp3 } from "fs/promises";
 import { isAbsolute as isAbsolute2, join as join5 } from "path";
@@ -3429,13 +3440,13 @@ var replaceProfileText = fn("replaceExistingCodexProfileText")(function* (home, 
     yield* io(lockPath, () => rm3(lockPath, { force: true })).pipe(ignore);
   }));
 });
-var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content) {
+var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
   if (expected === content)
     return;
   const path = yield* inside(home, relativePath);
   yield* io(path, () => mkdir3(dirname4(path), { recursive: true }));
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail2(`Profile changed during setup: ${path}`);
+    return yield* fail2(`Profile changed ${during}: ${path}`);
   if (expected === undefined) {
     yield* io(path, () => writeFile2(path, content, { flag: "wx", mode: 384 }));
     return;
@@ -3444,7 +3455,7 @@ var store = fn("writeOwnedCodexSetupFile")(function* (home, relativePath, expect
   yield* io(path, () => writeFile2(next, content, { flag: "wx", mode: 384 }));
   yield* gen(function* () {
     if ((yield* read(home, relativePath)) !== expected)
-      return yield* fail2(`Profile changed during setup: ${path}`);
+      return yield* fail2(`Profile changed ${during}: ${path}`);
     yield* io(path, () => rename2(next, path));
   }).pipe(ensuring(io(next, () => rm3(next, { force: true })).pipe(ignore)));
 });
@@ -3617,7 +3628,7 @@ var setupCodex = fn("setupCodex")(function* (env, options) {
   yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
   const receiptText = (preserveDelegation) => `${JSON.stringify({
     version: 1,
-    files: Object.fromEntries(assets.flatMap(({ path, content, rootBlockDigest }) => [
+    files: Object.fromEntries(assets.flatMap(({ path, content, rootBlockDigest, rootAction }) => rootAction === "leave" ? [] : [
       [path, digest(content)],
       ...rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest]]
     ])),
@@ -3934,12 +3945,18 @@ var withoutRootBlock = (before) => {
     block: before.slice(start, stop)
   };
 };
+var WHILE_OFF = "while turning Codex off";
+var withinFolder = (folder, path) => {
+  const from = relative(folder, path);
+  return from === "" || from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute3(from);
+};
 var dropOwnedFile = fn("dropOwnedCodexSetupFile")(function* (home, relativePath, expected) {
   const path = yield* inside(home, relativePath);
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail2(`Profile changed during setup: ${path}`);
+    return yield* fail2(`Profile changed ${WHILE_OFF}: ${path}`);
   yield* io(path, () => rm3(path));
-  for (let parent = dirname4(path);parent !== home && parent.startsWith(home); parent = dirname4(parent)) {
+  const own = join6(home, "holyagent");
+  for (let parent = dirname4(path);withinFolder(own, parent); parent = dirname4(parent)) {
     const emptied = yield* tryPromise(() => rmdir(parent)).pipe(as(true), orElseSucceed(() => false));
     if (!emptied)
       break;
@@ -3969,6 +3986,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
     return { ok: true, lines };
   }
   const receipt = yield* receiptFor(text);
+  yield* forEach(Object.keys(receipt.files).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside(home, path), { discard: true }).pipe(mapError(({ detail }) => fail2(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
   const heldBack = (path) => path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ? config.includes(CODEX_MARKETPLACE) : path === "root-only-models.json" && config.includes(path);
   const remaining = {};
   const blockDigest = receipt.files[rootBlockReceipt];
@@ -3999,7 +4017,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
         if (split.text.trim() === "")
           yield* dropOwnedFile(home, path, current);
         else
-          yield* store(home, path, current, split.text);
+          yield* store(home, path, current, split.text, WHILE_OFF);
       }
       lines.push(`- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`);
       continue;
@@ -4022,7 +4040,7 @@ var undoCodex = fn("undoCodex")(function* (options) {
     if (Object.keys(remaining).length === 0)
       yield* dropOwnedFile(home, receiptFile2, text);
     else
-      yield* store(home, receiptFile2, text, next);
+      yield* store(home, receiptFile2, text, next, WHILE_OFF);
   }
   lines.push(`- ${label(receiptFile2)}: ${Object.keys(remaining).length === 0 ? outcome("removed", "would remove (dry run, nothing written)") : outcome("kept the entries still needed", "would keep the entries still needed")}`);
   notes();
@@ -5775,7 +5793,13 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
                 claude: yield* integrationEnabled(env, "claude"),
                 codex: yield* integrationEnabled(env, "codex")
               },
-              off: (harness, dryRun) => turnOffReport({ env, cwd, args }, harness, dryRun),
+              off: (harness, dryRun) => dryRun ? turnOffReport({ env, cwd, args }, harness, true) : writeSwitchOff({ env, root }, harness).pipe(flatMap((written) => turnOffReport({ env, cwd, args }, harness, false).pipe(map3((report) => ({
+                ok: report.ok,
+                lines: [written, ...report.lines]
+              })))), catch_((error) => succeed3({
+                ok: false,
+                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]
+              }))),
               on: (harness) => clearSwitch({ env, root }, harness).pipe(map3(() => ({
                 ok: true,
                 lines: [

@@ -16,7 +16,17 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { basename, dirname, isAbsolute, join, posix, resolve, sep, win32 } from "node:path"
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+  win32,
+} from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
@@ -1062,12 +1072,13 @@ const store = Effect.fn("writeOwnedCodexSetupFile")(function* (
   relativePath: string,
   expected: string | undefined,
   content: string,
+  during = "during setup",
 ) {
   if (expected === content) return
   const path = yield* inside(home, relativePath)
   yield* io(path, () => mkdir(dirname(path), { recursive: true }))
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail(`Profile changed during setup: ${path}`)
+    return yield* fail(`Profile changed ${during}: ${path}`)
   if (expected === undefined) {
     yield* io(path, () => writeFile(path, content, { flag: "wx", mode: 0o600 }))
     return
@@ -1076,7 +1087,7 @@ const store = Effect.fn("writeOwnedCodexSetupFile")(function* (
   yield* io(path, () => writeFile(next, content, { flag: "wx", mode: 0o600 }))
   yield* Effect.gen(function* () {
     if ((yield* read(home, relativePath)) !== expected)
-      return yield* fail(`Profile changed during setup: ${path}`)
+      return yield* fail(`Profile changed ${during}: ${path}`)
     yield* io(path, () => rename(next, path))
   }).pipe(Effect.ensuring(io(next, () => rm(next, { force: true })).pipe(Effect.ignore)))
 })
@@ -1341,10 +1352,16 @@ export const setupCodex = Effect.fn("setupCodex")(function* (env: Env, options: 
       {
         version: 1,
         files: Object.fromEntries(
-          assets.flatMap(({ path, content, rootBlockDigest }) => [
-            [path, digest(content)],
-            ...(rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest]]),
-          ]),
+          // An AGENTS.md that setup left as the user wrote it is not setup's to take back, so the
+          // receipt does not claim it: turning Codex off would otherwise delete the user's file.
+          assets.flatMap(({ path, content, rootBlockDigest, rootAction }) =>
+            rootAction === "leave"
+              ? []
+              : [
+                  [path, digest(content)],
+                  ...(rootBlockDigest === undefined ? [] : [[rootBlockReceipt, rootBlockDigest]]),
+                ],
+          ),
         ),
         ...(preserveDelegation ? { preserveDelegation: true } : {}),
       },
@@ -1831,6 +1848,15 @@ const withoutRootBlock = (before: string): { text: string; block: string } | und
   }
 }
 
+// What the off switch says when a file changes under it, in place of setup's wording.
+const WHILE_OFF = "while turning Codex off"
+
+// Whether `path` is `folder` or inside it, both absolute.
+const withinFolder = (folder: string, path: string): boolean => {
+  const from = relative(folder, path)
+  return from === "" || (from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute(from))
+}
+
 const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
   home: string,
   relativePath: string,
@@ -1838,14 +1864,12 @@ const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
 ) {
   const path = yield* inside(home, relativePath)
   if ((yield* read(home, relativePath)) !== expected)
-    return yield* fail(`Profile changed during setup: ${path}`)
+    return yield* fail(`Profile changed ${WHILE_OFF}: ${path}`)
   yield* io(path, () => rm(path))
-  // Take the folders setup made too, up to the profile, while they are empty.
-  for (
-    let parent = dirname(path);
-    parent !== home && parent.startsWith(home);
-    parent = dirname(parent)
-  ) {
+  // Take the folders setup made too while they are empty, but only in HolyAgent's own `holyagent`
+  // folder: `agents/` is Codex's, and an empty one may be the user's.
+  const own = join(home, "holyagent")
+  for (let parent = dirname(path); withinFolder(own, parent); parent = dirname(parent)) {
     const emptied = yield* Effect.tryPromise(() => rmdir(parent)).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false),
@@ -1864,9 +1888,11 @@ const dropOwnedFile = Effect.fn("dropOwnedCodexSetupFile")(function* (
  * receipt keeps their entries, and turning off again after the registration is gone finishes the
  * job. `config.toml` is never recorded (the Codex CLI and setup's host announcement write it), so
  * the `HOLYAGENT_HOST` entry, the marketplace and plugin registrations and Codex's plugin cache
- * stay, named in a `~` line for the user to remove. Honors `dryRun` by writing nothing. Fails with
- * StartupStageError when the profile or the receipt cannot be read, or a file changes while it
- * runs.
+ * stay, named in a `~` line for the user to remove. An `AGENTS.md` that setup kept as the user
+ * wrote it is not in the receipt, so it stays whole. The folders it empties are taken only inside
+ * `holyagent/`: `agents/` is Codex's, so it stays. Honors `dryRun` by writing nothing. Fails with
+ * StartupStageError when the profile or the receipt cannot be read, when the receipt names an
+ * unsafe path (checked before anything is removed), or when a file changes while it runs.
  */
 export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOptions) {
   if (!isAbsolute(options.home)) return yield* fail("--codex-home must be an absolute path")
@@ -1894,6 +1920,17 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
     return { ok: true, lines }
   }
   const receipt = yield* receiptFor(text)
+  // Every path the receipt names that setup writes is checked before the first removal: an unsafe
+  // entry (a `..` piece, a symlinked folder) stops the run with the profile untouched, not halfway.
+  yield* Effect.forEach(
+    Object.keys(receipt.files).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)),
+    (path) => inside(home, path),
+    { discard: true },
+  ).pipe(
+    Effect.mapError(({ detail }) =>
+      fail(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`),
+    ),
+  )
   const heldBack = (path: string) =>
     path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`)
       ? config.includes(CODEX_MARKETPLACE)
@@ -1926,7 +1963,7 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
       }
       if (!options.dryRun) {
         if (split.text.trim() === "") yield* dropOwnedFile(home, path, current)
-        else yield* store(home, path, current, split.text)
+        else yield* store(home, path, current, split.text, WHILE_OFF)
       }
       lines.push(
         `- ${label(path)}: ${outcome("removed the managed block, kept your instructions", "would remove the managed block and keep your instructions (dry run, nothing written)")}`,
@@ -1951,7 +1988,7 @@ export const undoCodex = Effect.fn("undoCodex")(function* (options: CodexUndoOpt
       2,
     )}\n`
     if (Object.keys(remaining).length === 0) yield* dropOwnedFile(home, receiptFile, text)
-    else yield* store(home, receiptFile, text, next)
+    else yield* store(home, receiptFile, text, next, WHILE_OFF)
   }
   lines.push(
     `- ${label(receiptFile)}: ${

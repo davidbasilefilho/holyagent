@@ -72,7 +72,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./6zqd6man.js";
+} from "./kvxhf44f.js";
 import {
   StateIo,
   CorruptRecord,
@@ -217,13 +217,14 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./hpggv3pj.js";
+} from "./85sq7knz.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
-  settingsFile
-} from "./vrh3khpf.js";
+  settingsFile,
+  projectRoots
+} from "./sc8h748e.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -6921,13 +6922,21 @@ var SwitchesFile = fromJsonString(Struct({
   pi: optionalKey(Switch),
   codex: optionalKey(Switch)
 }));
-var writtenIn = (path, integration) => fileSystem.pipe(flatMap((fs) => tryPromise(() => fs.readFile(path, "utf8"))), flatMap(decodeUnknownEffect(SwitchesFile)), map3((file) => file[integration]?.enable), orElseSucceed(() => {
+var writtenIn = (path, integration) => fileSystem.pipe(flatMap((fs) => tryPromise(() => fs.readFile(path, "utf8"))), flatMap((text) => decodeUnknownEffect(SwitchesFile)(text).pipe(map3((file) => file[integration]?.enable), orElseSucceed(() => {
   return;
-}));
+}), map3((value) => ({ read: true, value })))), orElseSucceed(() => ({ read: false, value: undefined })));
 var integrationEnabled = (env, integration, options = {}) => gen(function* () {
-  const user = yield* writtenIn(userConfigFile(env), integration);
-  const project = integration === "pi" && (options.scope ?? "user") !== "user" ? yield* writtenIn(join18(stateDirectory(options.cwd ?? process.cwd()), CONFIG_FILE), integration) : undefined;
-  return project ?? user ?? true;
+  const user = (yield* writtenIn(userConfigFile(env), integration)).value;
+  if (integration !== "pi" || (options.scope ?? "user") === "user")
+    return user ?? true;
+  if (user === false)
+    return false;
+  for (const root of yield* projectRoots(options.cwd ?? process.cwd())) {
+    const project = yield* writtenIn(join18(stateDirectory(root), CONFIG_FILE), integration);
+    if (project.read)
+      return project.value ?? user ?? true;
+  }
+  return user ?? true;
 });
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
@@ -8019,12 +8028,25 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
   const recordedFiles = yield* listRecordedPackages(env);
   const files = recordedFiles.some((entry) => entry.file === scopeFile) ? recordedFiles : [...recordedFiles, { file: scopeFile, packages: [] }];
   const lines = [];
-  for (const { file, packages } of files) {
-    const projectLevel = basename6(dirname8(file)) === ".pi";
+  const probe = probePiHost(env, { cwd: options.cwd, t3Settings: t3SettingsFile(env) }).pipe(result);
+  let launcher;
+  const verifiedLauncher = gen(function* () {
+    launcher ??= yield* probe;
+    return launcher;
+  });
+  const removeFrom = (file, packages) => gen(function* () {
+    const projectLevel = basename6(dirname8(file)) === ".pi" && file !== resolve8(globalFile);
+    if (projectLevel) {
+      const refused = yield* refuseLinks(dirname8(dirname8(file)), "project", file, "remove a package").pipe(result);
+      if (refused._tag === "Failure") {
+        lines.push(`! pi packages: ${refused.failure.message}; its packages stay`);
+        return;
+      }
+    }
     const read = yield* piSettingsSources(file).pipe(result);
     if (read._tag === "Failure") {
       lines.push(`! pi packages: ${read.failure.message}; its packages stay`);
-      continue;
+      return;
     }
     const listed = read.success;
     const flag = projectLevel ? " -l" : "";
@@ -8032,9 +8054,8 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
     const forget = [];
     for (const source of packages) {
       const parsed = parseNpmSource(source);
-      const live = parsed === undefined ? listed.find((entry) => entry === source) : listed.find((entry) => listsAtPin([entry], source));
-      if (live !== undefined) {
-        taken.push({ source, argument: parsed === undefined ? live : `npm:${parsed.name}` });
+      if (listed.includes(source)) {
+        taken.push({ source, argument: parsed === undefined ? source : `npm:${parsed.name}` });
         continue;
       }
       forget.push(source);
@@ -8052,18 +8073,20 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
         lines.push(hint(`pi ${entry}: kept in ${file} (setup did not record installing it; remove it by hand with pi remove ${name === undefined ? entry : `npm:${name}`}${flag})`));
       }
     }
-    const piMissing = taken.length > 0 && !options.dryRun && isNone(yield* shell.which("pi"));
-    if (piMissing)
-      lines.push(`! pi packages: pi not found on PATH, so the packages setup installed into ${file} stay; install Pi, then turn Pi off again`);
-    for (const { source, argument } of piMissing ? [] : taken) {
+    const pi = taken.length > 0 && !options.dryRun ? yield* verifiedLauncher : undefined;
+    if (pi?._tag === "Failure")
+      lines.push(`! pi packages: Pi was not verified (${pi.failure.message}), so the packages setup installed into ${file} stay; install or repair Pi (\`holyagent doctor\` names the command), then turn Pi off again`);
+    for (const { source, argument } of taken) {
       const args = ["remove", argument, ...projectLevel ? ["-l"] : []];
       const command = `pi ${args.join(" ")}`;
       if (options.dryRun) {
         lines.push(skipped(`pi ${source}: would remove with ${command} (dry run, nothing run)`));
         continue;
       }
+      if (pi?._tag !== "Success")
+        continue;
       yield* reportSetupActivity(`Removing ${argument}`);
-      const result2 = yield* shell.run("pi", args, {
+      const result2 = yield* runVerifiedPi(shell, env, pi.success, args, {
         cwd: projectLevel ? dirname8(dirname8(file)) : homeDirectory(env),
         env: {
           PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname8(file)
@@ -8077,7 +8100,9 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
     }
     if (!options.dryRun)
       yield* removeRecordedPackages(env, file, forget);
-  }
+  });
+  for (const { file, packages } of files)
+    yield* removeFrom(file, packages).pipe(catchTag("SetupFailure", (error) => sync3(() => void lines.push(`! pi packages: ${file}: ${error.message}`))));
   return lines;
 });
 
@@ -8463,6 +8488,27 @@ var doctor2 = fn("doctor")(function* (env, options) {
 });
 var doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 
+var projectScopes = fn("turnOffProjectScopes")(function* (env, options) {
+  const lines = [];
+  const recorded = (scope) => gen(function* () {
+    const target = yield* settingsFile(env, scope, options.cwd);
+    return { ...target, held: (yield* readRecorded(env, target.file)).length > 0 };
+  }).pipe(result);
+  const local = yield* recorded("local");
+  if (local._tag === "Failure")
+    lines.push(hint(`Claude Code local settings: ${local.failure.message}; not checked`));
+  else if (local.success.held) {
+    if (local.success.notice !== undefined)
+      lines.push(hint(`local settings: ${local.success.notice}`));
+    lines.push(...yield* asStep("local settings", undoUserSettings({ env, file: local.success.file, dryRun: options.dryRun })));
+  }
+  const project = yield* recorded("project");
+  if (project._tag === "Failure")
+    lines.push(hint(`Claude Code project settings: ${project.failure.message}; not checked`));
+  else if (project.success.held)
+    lines.push(hint(`Claude Code project settings: ${project.success.file} holds keys setup recorded and stays, since the project's collaborators share it; \`holyagent setup claude --undo --scope project\` takes them back`));
+  return lines;
+});
 var turnOffIntegration = fn("turnOffIntegration")(function* (env, integration, options) {
   const undone = yield* setup2(env, {
     subagentCacheTtl: "1h",
@@ -8473,15 +8519,28 @@ var turnOffIntegration = fn("turnOffIntegration")(function* (env, integration, o
     scope: "user",
     cwd: options.cwd
   });
-  if (integration === "claude")
-    return undone;
+  if (integration === "claude") {
+    const scopes = yield* projectScopes(env, options);
+    return {
+      ok: undone.ok && !scopes.some((line) => line.startsWith("! ")),
+      lines: [...undone.lines, ...scopes]
+    };
+  }
+  if (!undone.ok)
+    return {
+      ok: false,
+      lines: [
+        ...undone.lines,
+        hint("pi packages: left installed, because undoing the Pi settings above failed; fix that, then turn Pi off again")
+      ]
+    };
   const packages = yield* removePiPackages(env, {
     scope: "user",
     cwd: options.cwd,
     dryRun: options.dryRun
   }).pipe(catchTag("SetupFailure", (error) => succeed3([`! pi packages: ${error.message}`])));
   return {
-    ok: undone.ok && !packages.some((line) => line.startsWith("! ")),
+    ok: !packages.some((line) => line.startsWith("! ")),
     lines: [...undone.lines, ...packages]
   };
 });
@@ -9675,7 +9734,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./cw0b9yv0.js"));
+var core = () => promise(() => import("./mnmb0ndk.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -9829,7 +9888,7 @@ var usageLines = (call) => {
 };
 var ruleLines = (call) => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
+  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []
@@ -9913,11 +9972,17 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./y2p152w5.js"));
+var setupCommands = () => promise(() => import("./9jy7tvx0.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
   return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key);
+});
+var writeSwitchOff = (call, integration) => gen(function* () {
+  const settings = yield* core();
+  const key = yield* settings.requireSetting(integrationSwitch(integration));
+  const change = yield* settings.setSetting({ env: call.env, root: call.root }, "user", key, false);
+  return `+ ${key.path} = false (user file: ${change.file})`;
 });
 var switchResult = (call, head, report) => new Verbatim(`${[head, ...report.lines, ...call.surface === "agent" ? [SETTINGS_PERMISSION] : []].join(`
 `)}
@@ -10149,7 +10214,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./cw0b9yv0.js"));
+var settings = () => promise(() => import("./mnmb0ndk.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();
@@ -10164,4 +10229,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

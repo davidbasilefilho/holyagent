@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 
 import { Effect, Schema } from "effect"
 
@@ -37,6 +37,24 @@ const RecordedKey = Schema.Struct({
   value: Schema.Unknown,
 })
 
+// What `pi install` is given as a source: `npm:<name>[@<specifier>]` for a registry package, or the
+// absolute directory of the installed HolyAgent package. `pi remove` later receives the entry as an
+// argument, so a record that holds anything else (an option such as `--approve`, say) is refused
+// when it is read, never run.
+const NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/
+
+/** Whether a recorded Pi package entry is a source setup could have installed. */
+const isPackageSource = (source: string): boolean =>
+  !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute(source))
+
+const PackageSource = Schema.String.check(
+  Schema.makeFilter((source: string) =>
+    isPackageSource(source)
+      ? undefined
+      : "a package must be npm:<name>[@<specifier>] or an absolute path",
+  ),
+)
+
 const RecordFile = Schema.Struct({
   files: Schema.Record(
     Schema.String,
@@ -44,7 +62,7 @@ const RecordFile = Schema.Struct({
       keys: Schema.Array(RecordedKey),
       gitInstructions: Schema.optionalKey(Schema.Literals(GIT_ANSWERS)),
       compaction: Schema.optionalKey(Schema.Literals(COMPACTION_ANSWERS)),
-      packages: Schema.optionalKey(Schema.Array(Schema.String)),
+      packages: Schema.optionalKey(Schema.Array(PackageSource)),
     }),
   ),
 })
@@ -216,13 +234,18 @@ export const listRecordedPackages = Effect.fn("listRecordedPackages")(function* 
 /**
  * Records that setup installed the package `source` into the Pi settings file `file`, so turning Pi
  * off can take it back out; a source already recorded stays once. Fails with SetupFailure when the
- * record cannot be decoded or written.
+ * source is not one the record accepts (`npm:<name>[@<specifier>]` or an absolute path), or when
+ * the record cannot be decoded or written.
  */
 export const addRecordedPackage = Effect.fn("addRecordedPackage")(function* (
   env: Env,
   file: string,
   source: string,
 ) {
+  if (!isPackageSource(source))
+    return yield* new SetupFailure({
+      message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`,
+    })
   const files = yield* load(env)
   const key = keyOf(file)
   const earlier = files[key]?.packages ?? []

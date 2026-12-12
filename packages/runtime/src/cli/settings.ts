@@ -298,7 +298,7 @@ const usageLines = (call: Call): ReadonlyArray<string> => {
 
 const ruleLines = (call: Call): ReadonlyArray<string> => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
-  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess).",
+  "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=off, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
   "A value is checked against the config schema before the file is written, and the file is replaced atomically.",
   ...(call.surface === "agent" ? [SETTINGS_PERMISSION] : []),
@@ -427,6 +427,24 @@ export const clearSwitch = (call: Pick<Call, "env" | "root">, integration: Integ
     const settings = yield* core()
     const key = yield* settings.requireSetting(integrationSwitch(integration))
     return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key)
+  })
+
+/**
+ * Writes an integration's switch off in the user file, as `settings set <integration>.enable off`
+ * does before it takes anything back; the setup chooser's off row does the same. Returns the line
+ * that says so. Fails like `settings set`.
+ */
+export const writeSwitchOff = (call: Pick<Call, "env" | "root">, integration: Integration) =>
+  Effect.gen(function* () {
+    const settings = yield* core()
+    const key = yield* settings.requireSetting(integrationSwitch(integration))
+    const change = yield* settings.setSetting(
+      { env: call.env, root: call.root },
+      "user",
+      key,
+      false,
+    )
+    return `+ ${key.path} = false (user file: ${change.file})`
   })
 
 // What a change to an integration's switch did, as one text for both surfaces: the line of the
