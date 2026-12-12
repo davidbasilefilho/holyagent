@@ -1,0 +1,43 @@
+{
+  "id": "assignment-0mxktw7p9-uw2h",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "independently-review-the-state-mode",
+  "objective": "Independently review the state-mode trigger, legibility and portable state records change to HolyAgent's model-read instructions against its requirements and the instruction-writing rules",
+  "state": "Running",
+  "scope": [
+    "Working directory /home/user/holyagent-state-trigger, branch fix/state-mode-trigger, range c0c07c34..78a44bb (base is dev at c0c07c34). Diff of sources, tests and docs without generated output: /tmp/claude-0/s/668644498738/scratchpad/state-trigger-review.diff. Generated output under packages/integrations/*/dist and packages/runtime/src/setup/codex can be read to confirm what ships.",
+    "Requirements the change must meet (maintainer's words where quoted): the state-mode skill loads before a project's first Intent ('o problema é a descrição'), with the same timing gap closed in other skills; legibility of replies, reports, docs, commands and every tool call, for the person and for the model that auto-approves actions, grouping points and using lists only where items are parallel, with no rule of short commands one per call; the state branch is public by design for collaboration, so the agent must know records are shared and may be public and write portable task content (repo-relative paths, no home paths, machine details, installed software or unrelated personal data), with no warning or local-mode recommendation at mode choice; no friction or mandatory ceremony; nothing that makes agents track usage, tokens or word limits",
+    "Also judge the cuts made to the Claude and Kimi root cores to stay within their size limits: whether any cut removed a meaning the root still needs or made a rule ambiguous (for example a rule that now could be read as covering something else)"
+  ],
+  "constraints": [
+    "Read-only: change no file; load the holyagent:instruction-writing skill and apply its audit criteria"
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names file, line, the text, why it fails a requirement or the instruction-writing rules, severity (blocking or optional) and a concrete fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every cut to the Claude and Kimi root cores is checked against the previous text for lost meaning or new ambiguity, with a verdict per cut",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "report"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkrojkk-ok02"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T19:49:22.558Z"
+  },
+  "createdAt": "2026-12-12T19:49:22.558Z"
+}
