@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxknx2rd-51fk",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-the-code-review-findings-on-the",
+  "objective": "Repair the code-review findings on the saved setup answers and release channel so the change is merge-ready.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-setup-answers, branch feat/setup-answers at 03d6711 (the change plus a security-fix commit: shell metacharacters refused in remote URLs, cloud record written only by the environment script when CLAUDECODE is not 1, background adoption via 'telemetry remote <url> --adopt'). Review report with reproductions: /home/user/holyagent-work/reports2/tf71.md (B1, B2, O1-O11). Security report: /home/user/holyagent-work/reports2/5oh5.md."
+  ],
+  "constraints": [
+    "No version-control writes. Maintainer's words, verbatim: 'tem que ser gravadas as respostas do usuário para que não repita as perguntas cada sessão, e se não tem as respostas numa sessão nova ela pergunta'; 'porque raios ficaria fixada. tem que pedir pro usuário e salvar a preferência'; 'o padrão tem que ser a tag latest'; 'mas pergunta pro usuário'. No friction or mandatory ceremony that worsens results. Docs under docs/ belong to another writer right now: do not edit them; list in your report every doc sentence your changes make wrong (B1 in docs/setup-surfaces.md and the stale 'pinned' wording in docs/decisions.md are handled by the root)."
+  ],
+  "criteria": [
+    {
+      "text": "B2 and O1: setup --telemetry-remote none removes origin from every harness repository whose origin is the URL being forgotten, and telemetry remote <url> also updates the saved shared remote, with tests that adopt in a second harness first and fail on the current code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O2, O4 and O5: a channel detected from bunx is used for the printed line and the run but is not saved unasked, so the person is still asked (the not-chosen cue fires) and a config that cannot be written never fails the run for a detected channel; only --channel or an answer saves it, with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O6: the Codex Cloud line does not end in || true (no record or report exists for Codex), and the cloudSetupLine comment is accurate, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O7: the channel question and the channel-not-chosen hint are limited to Claude Code setup (Pi has no cloud; Codex Cloud has its own pinned flow), with tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O8: the missing-record line is suppressed only when the setup notice actually names the cloud setup line, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "O10 and O11: one atomic write helper that removes its temp file on failure replaces the copies; channel.ts decodes the config through Schema or records why not; INSTALL.md and README.md no longer say the cloud line is pinned",
+      "blocking": false,
+      "dimension": "style"
+    },
+    {
+      "text": "mise run build and mise run verify pass on the final tree; each new test fails on 03d6711",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli",
+    "packages/runtime/src/setup",
+    "packages/runtime/tests",
+    "packages/core/src/setup",
+    "packages/core/src/config",
+    "README.md",
+    "INSTALL.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T17:02:05.113Z"
+}
