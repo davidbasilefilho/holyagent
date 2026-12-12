@@ -11691,7 +11691,7 @@ var CAPABILITY_FORMS, BILLION_CONTEXT_FILE = "~/.config/billion-context/billion-
 }, formNeeds = (capability, form) => {
   const content = formContent(capability, form);
   return content === undefined ? [] : [...capability.needs, ...content.needs ?? []];
-}, serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools", FEATURE_PACKAGES, hostPlatform = () => `${process.platform}-${process.arch}`, unavailableIn = (capability, form, platform = hostPlatform()) => {
+}, serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools", FEATURE_PACKAGES, hostPlatform = () => `${process.platform}-${process.arch}`, unavailableIn = (capability, form, platform = hostPlatform()) => {
   const entry = capability.forms[form];
   if ("unavailable" in entry)
     return entry.unavailable;
@@ -12187,7 +12187,7 @@ var init_schema = __esm(() => {
     "opencode-go": OPENCODE_GO_ROUTES
   };
   ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
-  WebMode = Literals(["provider", "pi-web-kit", "off"]);
+  WebMode = Literals(["provider", "pi-web-kit", false]);
   CodemodeMode = Literals(["on", "only"]);
   T3Scope = Literals(["global", "project"]);
   Enabled = Boolean3;
@@ -12314,7 +12314,7 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
     return value;
   const entries = Object.entries(value);
   return Object.fromEntries(rest.length === 0 ? entries.filter(([name]) => name !== key) : entries.map(([name, item]) => [name, name === key ? withoutAt(item, rest) : item]));
-}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(withoutNullVcs), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
+}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value, current = (value) => withLegacyWords(withoutNullVcs(value)), readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
   const userPath = userConfigFile(env);
   const user = yield* readConfigFile(userPath);
   let project;
@@ -12332,7 +12332,7 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
   const written = yield* decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(mergeFiles(user ?? {}, project ?? {})).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   const config = yield* decodeUnknownEffect2(Config)(written).pipe(mapError2((error) => new ConfigInvalid({ path: projectPath ?? userPath, reason: error.message })));
   return { config, written };
-}), loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers)), loadConfig = (sources) => loadConfigWithSource(sources).pipe(map5(({ config }) => config)), decodeConfigFile = (path, value) => decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(withoutNullVcs(value)).pipe(mapError2((error) => new ConfigInvalid({ path, reason: error.message })));
+}), loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers)), loadConfig = (sources) => loadConfigWithSource(sources).pipe(map5(({ config }) => config)), decodeConfigFile = (path, value) => decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })(current(value)).pipe(mapError2((error) => new ConfigInvalid({ path, reason: error.message })));
 var init_load = __esm(() => {
   init_dist();
   init_filesystem();
@@ -12344,7 +12344,7 @@ var init_load = __esm(() => {
   init_user_file();
   FINAL_OFF = [
     { path: ["pi", "features", "computerUse"], off: false },
-    { path: ["pi", "features", "web"], off: "off" },
+    { path: ["pi", "features", "web"], off: false },
     { path: ["pi", "t3", "deviceAccess"], off: false },
     { path: ["pi", "enable"], off: false }
   ];
@@ -13662,6 +13662,18 @@ var init_remote = __esm(() => {
   ];
 });
 
+var ALIASES, booleanFromText = (text) => ALIASES.get(text.trim().toLowerCase());
+var init_boolean = __esm(() => {
+  ALIASES = new Map([
+    ["true", true],
+    ["false", false],
+    ["on", true],
+    ["off", false],
+    ["yes", true],
+    ["no", false]
+  ]);
+});
+
 var exports_settings = {};
 __export(exports_settings, {
   COLLAPSED_PREFIXES: () => COLLAPSED_PREFIXES,
@@ -13699,8 +13711,16 @@ var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => i
     }
     case "Literal":
       return { kind: "enum", values: [String(ast.literal)] };
-    case "Union":
-      return ast.types.every((member) => member._tag === "Literal") ? { kind: "enum", values: ast.types.map((member) => String(member.literal)) } : { kind: "json" };
+    case "Union": {
+      if (!ast.types.every((member) => member._tag === "Literal"))
+        return { kind: "json" };
+      const words = ast.types.flatMap((member) => member.literal === false ? [] : [member]);
+      return {
+        kind: "enum",
+        values: words.map((member) => String(member.literal)),
+        ...words.length < ast.types.length ? { orFalse: true } : {}
+      };
+    }
     case "Arrays": {
       const item = ast.rest[0] ?? ast.elements[0];
       if (item?._tag === "String")
@@ -13774,15 +13794,15 @@ var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => i
     projectPath: layers.projectPath,
     integration
   };
-}), BOOLEANS, bad = (key, text, expected) => new Usage({
+}), bad = (key, text, expected) => new Usage({
   message: `${JSON.stringify(text)} is not a valid value for ${key.path}`,
   hint: `${key.path} takes ${expected}. Run \`holyagent settings help\` for every setting.`
 }), parseSettingValue = (key, text) => {
   const { type } = key;
   switch (type.kind) {
     case "boolean": {
-      const value = BOOLEANS[text.trim().toLowerCase()];
-      return value === undefined ? fail5(bad(key, text, "true, false, on or off")) : succeed6(value);
+      const value = booleanFromText(text);
+      return value === undefined ? fail5(bad(key, text, "true or false")) : succeed6(value);
     }
     case "number": {
       const value = text.trim() === "" ? Number.NaN : Number(text);
@@ -13790,7 +13810,9 @@ var INTEGRATIONS, integrationOf = (name) => INTEGRATIONS.find((integration) => i
       return within ? succeed6(value) : fail5(bad(key, text, `${type.integer ? "a whole number" : "a number"}${type.min === undefined ? "" : ` from ${type.min} to ${type.max}`}`));
     }
     case "enum":
-      return type.values.includes(text) ? succeed6(text) : fail5(bad(key, text, `one of ${type.values.join(", ")}`));
+      if (type.orFalse === true && booleanFromText(text) === false)
+        return succeed6(false);
+      return type.values.includes(text) ? succeed6(text) : fail5(bad(key, text, `one of ${[...type.values, ...type.orFalse === true ? ["false"] : []].join(", ")}`));
     case "string":
       return succeed6(text);
     case "list": {
@@ -13903,6 +13925,7 @@ var init_settings3 = __esm(() => {
   init_json_file();
   init_scope();
   init_layout();
+  init_boolean();
   init_capabilities();
   init_errors2();
   init_load();
@@ -13929,7 +13952,7 @@ var init_settings3 = __esm(() => {
     ],
     [
       "telemetry.autosync",
-      "Sync the recorded runs with the telemetry remote in the background; off until you opt in"
+      "Sync the recorded runs with the telemetry remote in the background; false until you opt in"
     ],
     [
       "telemetry.machineName",
@@ -13948,15 +13971,15 @@ var init_settings3 = __esm(() => {
     ["vcs.stateBranch", "The state branch's name, used in branch mode"],
     [
       "claude.enable",
-      "Whether the Claude Code integration is on; off takes back what its setup recorded, and doctor and the SessionStart notice skip it"
+      "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it"
     ],
     [
       "pi.enable",
-      "Whether the Pi integration is on; off takes back what its setup recorded, and doctor and setup skip it"
+      "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
     ],
     [
       "codex.enable",
-      "Whether the Codex integration is on; off takes back what its setup recorded, and doctor and setup skip it"
+      "Whether the Codex integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
     ],
     ["pi.provider", "The default Pi model provider"],
     ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
@@ -13964,7 +13987,7 @@ var init_settings3 = __esm(() => {
     ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
     ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
     ["pi.routes.*.thinking", "The reasoning level of this route; unset uses the provider's table"],
-    ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit or off"],
+    ["pi.features.web", "How a Pi session reaches the web: provider, pi-web-kit, or false for none"],
     ["pi.codemode.mode", "Whether codemode sits beside other tools (on) or replaces them (only)"],
     ["pi.codemode.maxWorkers", "The most codemode workers that run at once"],
     [
@@ -13996,14 +14019,6 @@ var init_settings3 = __esm(() => {
     };
   });
   COLLAPSED_PREFIXES = ["pi.routes"];
-  BOOLEANS = {
-    true: true,
-    on: true,
-    yes: true,
-    false: false,
-    off: false,
-    no: false
-  };
 });
 
 var exports_marker = {};
@@ -16136,7 +16151,7 @@ var PI_WORDS = {
   recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable off both are left out and the specialist inherits the session's"
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
@@ -21953,7 +21968,7 @@ var enabledPiProviders = (config) => config.pi.providers === undefined ? [
 ] : orchestrationOrder(config.pi.providers);
 var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
 var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
-var webChoice = (_profile, mode) => mode === "off" ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
+var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
   source: "pi-web-kit",
   tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
@@ -23627,7 +23642,7 @@ var integrationEnabled = (env, integration, options = {}) => gen2(function* () {
   }
   return user ?? true;
 });
-var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} on\` turns it back on`;
+var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 init_dist();
@@ -24975,10 +24990,10 @@ var inside2 = (path, parent, full) => {
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
-var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
+var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
 var psLiteral = (text) => `'${text.replaceAll("'", "''")}'`;
 var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`;
-var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`);
+var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
   const path = platform === "win32" ? win3210 : posix7;
@@ -26531,8 +26546,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
   const existingProviders = enabledPiProviders(config);
   const providers = wanted === undefined || config.pi.providers !== undefined && wanted.providers.length === existingProviders.length && wanted.providers.every((provider) => existingProviders.includes(provider)) ? undefined : wanted;
   const changed = chosen.filter(({ capability, value }) => current[capability.feature] !== value);
-  const word = (value) => value ? "on" : "off";
-  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${word(value)}`));
+  const lines = chosen.filter(({ capability, value }) => current[capability.feature] === value).map(({ capability, value }) => present(`capability ${capability.name}: already ${value}`));
   if (changed.length === 0 && providers === undefined)
     return lines;
   const file = capabilityConfigFile(env, options.cwd, options.scope);
@@ -26565,7 +26579,7 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
       added(`Pi model providers: ${options.dryRun ? "would enable" : "enabled"} ${providers.providers.join(", ")} (${file})`)
     ],
     ...changed.map(({ capability, value }) => {
-      const text = `capability ${capability.name}: ${options.dryRun ? "would turn" : "turned"} ${word(value)} (pi.features.${capability.feature} in ${file})`;
+      const text = `capability ${capability.name}: ${options.dryRun ? "would be set to" : "set to"} ${value} (pi.features.${capability.feature} in ${file})`;
       return value ? added(text) : skipped(text);
     })
   ];
@@ -27012,7 +27026,7 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const shell = yield* Shell;
   const config = yield* loadPiConfig(env, options.cwd, options.scope, options.choices, options.providers);
   if (!config.pi.enable)
-    return [skipped("pi packages: pi.enable is off in the HolyAgent config")];
+    return [skipped("pi packages: pi.enable is false in the HolyAgent config")];
   if (options.requireVerifiedPi === true && options.verifiedPi === undefined)
     return yield* new SetupFailure({
       message: "Pi was enabled after setup started. Rerun setup to verify its executable"
@@ -37913,11 +37927,11 @@ var outcome = (last) => {
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
 var show4 = (status) => ({
-  recording: status.recording ? "on" : "off",
+  recording: status.recording,
   folder: status.folder,
   machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
-  autosync: status.autosync ? "on" : "off",
+  autosync: status.autosync,
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
@@ -37991,7 +38005,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const { setRemote } = yield* repository();
       yield* setRemote(folderOf(call), call.env, url);
       const shown = yield* status2(call);
-      return shown.autosync === "on" ? shown : {
+      return shown.autosync ? shown : {
         ...shown,
         hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
       };
@@ -38018,10 +38032,10 @@ var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "sync"],
     usage: "telemetry sync",
-    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is on",
+    summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync on, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
+      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
     ],
     flags: {},
     stateless: true,

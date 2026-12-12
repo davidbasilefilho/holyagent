@@ -123,14 +123,14 @@ const stubGh = async (options: GhOptions = {}) => {
 }
 
 describe("setup telemetry flags", () => {
-  test("--telemetry on|off writes telemetry.enable and says so, and a repeat changes nothing", async () => {
-    const off = await publicCli([...CLAUDE, "--telemetry", "off"])
+  test("--telemetry true|false writes telemetry.enable and says so, and a repeat changes nothing", async () => {
+    const off = await publicCli([...CLAUDE, "--telemetry", "false"])
     expect(off.code, off.stdout + off.stderr).toBe(0)
     expect(off.stdout).toContain("+ telemetry: recording is off (telemetry.enable false)")
     expect(await readConfig()).toEqual({ telemetry: { enable: false } })
-    const again = await publicCli([...CLAUDE, "--telemetry", "off"])
+    const again = await publicCli([...CLAUDE, "--telemetry", "false"])
     expect(again.stdout).toContain("= telemetry: recording is already off")
-    const on = await publicCli([...CLAUDE, "--telemetry", "on"])
+    const on = await publicCli([...CLAUDE, "--telemetry", "true"])
     expect(on.code, on.stdout + on.stderr).toBe(0)
     expect(on.stdout).toContain("+ telemetry: recording is on (telemetry.enable true)")
     expect(await readConfig()).toEqual({ telemetry: { enable: true } })
@@ -139,19 +139,39 @@ describe("setup telemetry flags", () => {
   test("--telemetry off falls back to the marker when the config cannot take it, as `telemetry off` does", async () => {
     await mkdir(join(home, ".holyagent"), { recursive: true })
     await writeFile(config(), "not json")
-    const result = await publicCli([...CLAUDE, "--telemetry", "off"])
+    const result = await publicCli([...CLAUDE, "--telemetry", "false"])
     expect(result.stdout).toContain("Recording is stopped with a marker file instead")
     expect(await Bun.file(join(folderOf("claude"), "off")).exists()).toBe(true)
   })
 
-  test("--telemetry-autosync on|off writes telemetry.autosync", async () => {
-    const on = await publicCli([...CLAUDE, "--telemetry-autosync", "on"])
+  test("--telemetry-autosync true|false writes telemetry.autosync", async () => {
+    const on = await publicCli([...CLAUDE, "--telemetry-autosync", "true"])
     expect(on.code, on.stdout + on.stderr).toBe(0)
     expect(on.stdout).toContain("+ telemetry: background sync is on (telemetry.autosync true)")
     expect(await readConfig()).toEqual({ telemetry: { autosync: true } })
-    const off = await publicCli([...CLAUDE, "--telemetry-autosync", "off"])
+    const off = await publicCli([...CLAUDE, "--telemetry-autosync", "false"])
     expect(off.stdout).toContain("+ telemetry: background sync is off (telemetry.autosync false)")
     expect(await readConfig()).toEqual({ telemetry: { autosync: false } })
+  })
+
+  test("on and off, which 0.4.5 took, and yes and no stay accepted for both flags", async () => {
+    for (const [word, value] of [
+      ["off", false],
+      ["on", true],
+      ["no", false],
+      ["yes", true],
+    ] as const) {
+      const result = await publicCli([...CLAUDE, "--telemetry", word, "--telemetry-autosync", word])
+      expect({ word, code: result.code, err: result.stderr }).toEqual({ word, code: 0, err: "" })
+      expect(await readConfig()).toEqual({ telemetry: { enable: value, autosync: value } })
+    }
+  })
+
+  test("the usage names true|false for the flags, not on|off", async () => {
+    const bad = await publicCli([...CLAUDE, "--telemetry", "maybe"])
+    expect(bad.stderr + bad.stdout).toContain("[--telemetry true|false]")
+    expect(bad.stderr + bad.stdout).toContain("[--telemetry-autosync true|false]")
+    expect(bad.stderr + bad.stdout).not.toMatch(/--telemetry(-autosync)? on\|off/)
   })
 
   test("an omitted flag changes nothing that is set and prints nothing about telemetry", async () => {
@@ -206,7 +226,7 @@ describe("setup telemetry flags", () => {
     expect(again.stdout).toContain("= telemetry: no remote is set")
   })
 
-  test("a value other than on or off is refused with the usage", async () => {
+  test("a value other than true or false is refused with the usage", async () => {
     for (const flag of ["--telemetry", "--telemetry-autosync"]) {
       const result = await publicCli([...CLAUDE, flag, "maybe"])
       expect(result.code).toBe(2)
@@ -215,7 +235,7 @@ describe("setup telemetry flags", () => {
   })
 
   test("--undo takes no telemetry flag", async () => {
-    const result = await publicCli(["setup", "claude", "--undo", "--telemetry", "off"])
+    const result = await publicCli(["setup", "claude", "--undo", "--telemetry", "false"])
     expect(result.code).toBe(2)
     expect(result.stderr + result.stdout).toContain("--undo takes no telemetry flag")
   })
@@ -226,11 +246,11 @@ describe("setup telemetry flags", () => {
       ...CLAUDE,
       "--dry-run",
       "--telemetry",
-      "off",
+      "false",
       "--telemetry-remote",
       "create",
       "--telemetry-autosync",
-      "on",
+      "true",
     ])
     expect(result.code, result.stdout + result.stderr).toBe(0)
     expect(result.stdout).toContain("~ telemetry: would turn recording off")
@@ -250,7 +270,7 @@ describe("setup telemetry flags", () => {
       "--non-interactive",
       "--skip-ctx7",
       "--telemetry",
-      "off",
+      "false",
     ])
     expect(pi.stdout).toContain("+ telemetry: recording is off")
     expect(await readConfig()).toEqual({ pi: { telemetry: { enable: false } } })
@@ -263,7 +283,7 @@ describe("setup telemetry flags", () => {
       "--telemetry-remote",
       url,
       "--telemetry-autosync",
-      "on",
+      "true",
     ])
     expect(codex.code, codex.stdout + codex.stderr).toBe(0)
     expect(codex.stdout).toContain(`+ telemetry: remote set to ${url}`)
@@ -283,7 +303,7 @@ describe.skipIf(process.platform === "win32")(
 
     test("runs gh only when chosen, makes it private and sets it as the remote", async () => {
       const calls = await stubGh()
-      await publicCli([...CLAUDE, "--telemetry", "on"])
+      await publicCli([...CLAUDE, "--telemetry", "true"])
       expect(await calls()).toEqual([])
       const result = await publicCli(CREATE)
       expect(result.code, result.stdout + result.stderr).toBe(0)
@@ -343,7 +363,13 @@ describe.skipIf(process.platform === "win32")(
 
     test("a failed creation does not stop the other choices or the rest of setup", async () => {
       await stubGh({ signedIn: false })
-      const result = await publicCli([...CREATE, "--telemetry", "on", "--telemetry-autosync", "on"])
+      const result = await publicCli([
+        ...CREATE,
+        "--telemetry",
+        "true",
+        "--telemetry-autosync",
+        "true",
+      ])
       expect(result.stdout).toContain("+ telemetry: recording is on")
       expect(result.stdout).toContain("+ telemetry: background sync is on")
       expect(result.stdout).toContain("! telemetry: gh is not signed in")
@@ -514,7 +540,7 @@ describe("interactive setup asks the telemetry questions once", () => {
   })
 
   test("a telemetry flag is the answer: nothing is asked, and only what the flag names changes", async () => {
-    const { result, asked } = await interactive([], ["--telemetry-autosync", "on"])
+    const { result, asked } = await interactive([], ["--telemetry-autosync", "true"])
     expect(asked).toEqual([])
     expect(await reportOf(result.stdout)).toContain("+ telemetry: background sync is on")
     expect((await readConfig())["telemetry"]).toEqual({ autosync: true })

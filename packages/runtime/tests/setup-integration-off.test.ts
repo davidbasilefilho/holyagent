@@ -1320,7 +1320,7 @@ describe("the chooser's switches", () => {
     expect(await enabled("claude")).toBe(false)
     const read = await cli(["settings", "get", "claude.enable"])
     expect(read.output).toContain("claude.enable = false")
-    // Doctor and the session-start notice then skip it, as after `settings set claude.enable off`.
+    // Doctor and the session-start notice then skip it, as after `settings set claude.enable false`.
     const notice = await Effect.runPromise(setupNotice(env(), project))
     expect(notice).toContain("Claude Code integration is off (claude.enable)")
     expect(notice).not.toContain("setup is incomplete")
@@ -1348,7 +1348,7 @@ describe("the chooser's switches", () => {
     const output = await readFile(file ?? "", "utf8")
     expect(output).toContain("Pi was not verified")
     expect(output).toMatch(
-      /~ Pi: pi\.enable is already off, .*run `holyagent settings set pi\.enable off` to try again/,
+      /~ Pi: pi\.enable is already false, .*run `holyagent settings set pi\.enable false` to try again/,
     )
     // The switch is written and the package stays recorded, so the command it names finishes the job.
     expect(await enabled("pi")).toBe(false)

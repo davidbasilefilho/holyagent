@@ -75,7 +75,7 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./kvxhf44f.js";
+} from "./vfv9hz5b.js";
 import {
   hasCode,
   firstNonEmpty,
@@ -240,7 +240,7 @@ var enabledPiProviders = (config) => config.pi.providers === undefined ? [
 ] : orchestrationOrder(config.pi.providers);
 var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS[provider].env)));
 var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
-var webChoice = (_profile, mode) => mode === "off" ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
+var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools } : {
   source: "pi-web-kit",
   tools: [...PROVIDERS["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
@@ -1575,10 +1575,10 @@ var inside2 = (path, parent, full) => {
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
-var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access on --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
+var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
 var psLiteral = (text) => `'${text.replaceAll("'", "''")}'`;
 var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`;
-var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access on to install missing packages. HolyAgent never supplies answers.`);
+var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`);
 var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
 var androidSdkLocation = (env, platform) => {
   const path = platform === "win32" ? win327 : posix5;

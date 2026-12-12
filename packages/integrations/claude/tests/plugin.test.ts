@@ -578,7 +578,7 @@ describe("the setup skill", () => {
   })
 
   test("it names the switch that turns the Claude integration off and what it takes back", () => {
-    expect(text).toContain("`holyagent settings set claude.enable off`")
+    expect(text).toContain("`holyagent settings set claude.enable false`")
     expect(text).toContain("the current project's local scope")
   })
 

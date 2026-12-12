@@ -207,12 +207,13 @@ export const capabilityReview = (
       return {
         mark: "~",
         name,
-        detail: `${now ? "on" : "off"} in the config; not offered in the ${form.form} form (${reason})`,
+        detail: `${now} in the config; not offered in the ${form.form} form (${reason})`,
       }
-    if (now === was) return { mark: "=", name, detail: now ? `stays on (${names})` : "stays off" }
+    if (now === was)
+      return { mark: "=", name, detail: now ? `stays true (${names})` : "stays false" }
     return now
-      ? { mark: "+", name, detail: `turned on (${names})` }
-      : { mark: "-", name, detail: `turned off (${names} removed)` }
+      ? { mark: "+", name, detail: `set to true (${names})` }
+      : { mark: "-", name, detail: `set to false (${names} removed)` }
   })
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -234,7 +235,7 @@ const lineOf = (unit: T3UnitPreview): ReviewLine => {
 
 const choiceLine = (name: string, unit: T3UnitPreview | undefined): ReviewLine =>
   unit === undefined
-    ? { mark: "-", name, detail: "off; nothing written" }
+    ? { mark: "-", name, detail: "false; nothing written" }
     : lineOf({ ...unit, name })
 
 /**
@@ -393,7 +394,7 @@ const CODEX_BROWSER_HANDOFF = "ChatGPT browser extension: close this screen to c
 /**
  * Offers the capability switches and the T3 choices in the interface when Pi is in use (and setup
  * is not an undo or in a cloud session) and there is something to choose: a capability row for each
- * registry entry while the config loads with `pi.enable` on, and the T3 rows when the T3 part of
+ * registry entry while the config loads with `pi.enable` true, and the T3 rows when the T3 part of
  * setup has work. It falls back to the line-based setup when a flag or the terminal rules the
  * interface out (with one note saying why, unless the T3 part has no work and the capability rows
  * are all there was to show). Public setup also stops if the selected renderer cannot load, start,

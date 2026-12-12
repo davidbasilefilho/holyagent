@@ -197,9 +197,11 @@ const ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [k
 
 /**
  * How a session reaches the web: `provider` permits installed native tools, `pi-web-kit` explicitly
- * loads the fallback package, and `off` has no web tools. No mode enables a provider's tools.
+ * loads the fallback package, and `false` has no web tools (a 0.4.5 config file spells that
+ * `"off"`, which still reads as `false`, see `withLegacyWords` in `load.ts`). No mode enables a
+ * provider's tools.
  */
-export const WebMode = Schema.Literals(["provider", "pi-web-kit", "off"])
+export const WebMode = Schema.Literals(["provider", "pi-web-kit", false])
 /** One web mode. */
 export type WebMode = typeof WebMode.Type
 

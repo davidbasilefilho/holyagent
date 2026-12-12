@@ -440,7 +440,7 @@ describe("holyagent doctor, Pi checks", () => {
     expect(lineNamed(passing, "pi package")).toBe(`ok   pi package: listed in ${projectSettings()}`)
   })
 
-  test("pi.enable off in the config runs no Pi check and no process", async () => {
+  test("pi.enable false in the config runs no Pi check and no process", async () => {
     await setConfig({ pi: { enable: false } })
     const shell = fakeShell({ commands: ["bun", "ctx7", "pi"] })
     const report = await check(shell)
@@ -558,7 +558,7 @@ describe("holyagent doctor, Pi checks", () => {
 
     await setProjectConfig({ pi: { enable: false } })
     expect(piLines(await check(shellWith())).length).toBe(3 + PI_LINES_OK.length)
-    // With pi.enable off in the project's config, project and local scope print no Pi line at all.
+    // With pi.enable false in the project's config, project and local scope print no Pi line at all.
     for (const scope of ["project", "local"] as const) {
       const report = await check(shellWith(), { scope })
       expect(report.lines.filter((line) => /^\S+\s+pi( |:)/.test(line))).toEqual([])
@@ -1055,13 +1055,13 @@ describe("holyagent setup, Pi packages", () => {
     expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
   })
 
-  test("does nothing while pi.enable is off", async () => {
+  test("does nothing while pi.enable is false", async () => {
     await setConfig({ pi: { enable: false } })
     await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES] })
     const shell = withPi()
     const report = await runSetup(shell)
     expect(shell.calls).toEqual([])
-    expect(piStep(report)).toEqual(["- pi packages: pi.enable is off in the HolyAgent config"])
+    expect(piStep(report)).toEqual(["- pi packages: pi.enable is false in the HolyAgent config"])
   })
 
   test("a dry run says what it would run and runs nothing", async () => {
@@ -1113,7 +1113,7 @@ describe("holyagent setup, Pi packages", () => {
     await runSetup(scoped, { scope: "project" })
     expect(piCommands(scoped)).toEqual([])
     expect(piStep(await runSetup(withPi(), { scope: "project" }))).toEqual([
-      "- pi packages: pi.enable is off in the HolyAgent config",
+      "- pi packages: pi.enable is false in the HolyAgent config",
     ])
   })
 

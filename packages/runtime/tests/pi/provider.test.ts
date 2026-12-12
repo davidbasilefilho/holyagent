@@ -114,7 +114,7 @@ describe("the provider profile", () => {
     expect(providerSource(DEFAULT_CONFIG)).not.toContain("^")
   })
 
-  test("selecting the provider loads its pinned extension; pi.enable off loads nothing", () => {
+  test("selecting the provider loads its pinned extension; pi.enable false loads nothing", () => {
     expect(piPackages(DEFAULT_CONFIG)[0]).toBe(providerSource(DEFAULT_CONFIG))
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(piPackages(off)).not.toContain(providerSource(DEFAULT_CONFIG))

@@ -592,7 +592,7 @@ describe("the specialists", () => {
       ...config,
       pi: { ...config.pi, features: { ...config.pi.features, ...features } },
     })
-    expect(agentTools(withFeatures({ web: "off" }), librarian).join()).not.toContain("web")
+    expect(agentTools(withFeatures({ web: false }), librarian).join()).not.toContain("web")
     expect(agentTools(withFeatures({ web: "pi-web-kit" }), librarian)).toContain(
       "ext:pi-web-kit/web_search",
     )

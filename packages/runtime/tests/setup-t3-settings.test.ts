@@ -892,7 +892,7 @@ describe("holyagent doctor, T3 Code settings", () => {
     expect(await readText(settingsFile())).toBe("{ nope")
   })
 
-  test("prints nothing without a T3 home folder, with pi.enable off or without Pi", async () => {
+  test("prints nothing without a T3 home folder, with pi.enable false or without Pi", async () => {
     await machine({ t3: false })
     expect(t3Lines(await runDoctor())).toEqual([])
     await machine()

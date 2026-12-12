@@ -485,16 +485,16 @@ interface Collected {
   /** Alias eligibility requires successful user and project configuration reads. */
   readonly aliases?: true
   /**
-   * False once the config is read and `pi.enable` is off, which adds no context and no settings;
+   * False once the config is read and `pi.enable` is false, which adds no context and no settings;
    * only the root's prompt and exclusions remain, unless the user's own config is off.
    */
   readonly enabled?: false
   /** Both user and merged Pi configuration were read successfully and enabled. */
   readonly nativeEnabled?: true
   /**
-   * True once the user-level config, read alone, has `pi.enable` off: the only thing that switches
-   * the tool gates off. A project's config cannot, since a cloned repository would then lift the
-   * guard.
+   * True once the user-level config, read alone, has `pi.enable` false: the only thing that
+   * switches the tool gates off. A project's config cannot, since a cloned repository would then
+   * lift the guard.
    */
   readonly gatesOff?: true
   readonly delivery?: Delivery
@@ -505,7 +505,7 @@ interface Collected {
   readonly homeNotice?: Delivery
   /**
    * The process-wide variables the config decides (`PI_CODEMODE_MAX_WORKERS`), present once the
-   * config is read and `pi.enable` is on.
+   * config is read and `pi.enable` is true.
    */
   readonly environment?: Readonly<Record<string, string>>
   /**
@@ -531,19 +531,22 @@ interface Collected {
   readonly justBash?: true
   /**
    * The MCP servers a screen specialist registers (see `registerScreenServers`), present for a
-   * specialist once the config is read and `pi.enable` is on: those of the capabilities the form of
-   * the machine offers.
+   * specialist once the config is read and `pi.enable` is true: those of the capabilities the form
+   * of the machine offers.
    */
   readonly screenServers?: ReadonlyArray<McpServer>
   /**
    * The official provider MCP servers (MiniMax, Z.ai) a specialist registers for its role, present
-   * for a specialist once the config is read and `pi.enable` is on (see
+   * for a specialist once the config is read and `pi.enable` is true (see
    * `registerProviderServers`).
    */
   readonly providerServers?: ReadonlyArray<ProviderMcpServer>
-  /** True for the root once the config is read and `pi.enable` is on: it gets the root prompt. */
+  /** True for the root once the config is read and `pi.enable` is true: it gets the root prompt. */
   readonly rootPrompt?: true
-  /** The root's tool selection, present for the root once the config is read and `pi.enable` is on. */
+  /**
+   * The root's tool selection, present for the root once the config is read and `pi.enable` is
+   * true.
+   */
   readonly tools?: Pick<ToolArgs, "tools" | "excludeTools">
   /** The config the provider checks read, present for the root after a collection that ended well. */
   readonly config?: Config
@@ -561,19 +564,19 @@ interface Held {
   current: AbortController | undefined
   pending: Promise<Collected | undefined> | undefined
   /**
-   * True once a collection has read the user-level config and found `pi.enable` off. A config that
-   * could not be read, and a project config that says off alone, leave the gates on.
+   * True once a collection has read the user-level config and found `pi.enable` false. A config
+   * that could not be read, and a project config that says off alone, leave the gates on.
    */
   gatesOff: boolean
   /**
-   * True once a collection has found the root with `pi.enable` on or off in a project's config
+   * True once a collection has found the root with `pi.enable` true or false in a project's config
    * alone: every run gets the root prompt. Only the user's `pi.enable: false` takes it away.
    */
   rootPrompt: boolean
   /**
    * The patterns of the tools the root may not call: the defaults' from the session's start, then
    * the union of the defaults', the user's and the merged config's, or the defaults' when the
-   * config cannot be read. Empty for every other session and with the user's `pi.enable` off.
+   * config cannot be read. Empty for every other session and with the user's `pi.enable` false.
    */
   excluded: ReadonlyArray<string>
   /**
@@ -704,7 +707,7 @@ export const refusePrematureWebFallback = (
   active: ReadonlyArray<string>,
 ): ToolCallEventResult | undefined => {
   const native = event.toolName === "moonshot_search" || event.toolName === "moonshot_fetch"
-  if (native && (mode === "off" || !active.includes(event.toolName)))
+  if (native && (mode === false || !active.includes(event.toolName)))
     return { block: true, reason: "Native web tool is off or inactive in this session." }
   if (!WEB_KIT_TOOLS.includes(event.toolName)) return undefined
   if (mode !== "pi-web-kit")
@@ -1752,7 +1755,7 @@ export const createExtension =
         if (noServerTold) return undefined
         noServerTold = true
         return notice(
-          "no MCP server of the screen capability is registered (pi.features.mcp or browser-use is off); work without browser tools and report that they are missing",
+          "no MCP server of the screen capability is registered (pi.features.mcp or pi.features.browserUse is false); work without browser tools and report that they are missing",
         )
       }
       const { failures, registered } = registerScreenServers(

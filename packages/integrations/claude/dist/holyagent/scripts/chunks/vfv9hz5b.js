@@ -1050,7 +1050,7 @@ var formNeeds = (capability, form) => {
   const content = formContent(capability, form);
   return content === undefined ? [] : [...capability.needs, ...content.needs ?? []];
 };
-var serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools";
+var serversWithheld = (capability, form, features) => features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0 ? undefined : "pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools";
 var FEATURE_PACKAGES = Object.fromEntries(CAPABILITIES.flatMap((capability) => {
   const [first] = formContent(capability, "normal")?.packages ?? [];
   return first === undefined ? [] : [[capability.feature, first]];
@@ -1126,7 +1126,7 @@ var route = () => defaulted(Struct({
   thinking: optionalKey(Thinking)
 }), {});
 var ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
-var WebMode = Literals(["provider", "pi-web-kit", "off"]);
+var WebMode = Literals(["provider", "pi-web-kit", false]);
 var CodemodeMode = Literals(["on", "only"]);
 var T3Scope = Literals(["global", "project"]);
 var Enabled = Boolean2;
@@ -1254,7 +1254,7 @@ var merge = (base, override) => isRecord(base) && isRecord(override) ? {
 } : override;
 var FINAL_OFF = [
   { path: ["pi", "features", "computerUse"], off: false },
-  { path: ["pi", "features", "web"], off: "off" },
+  { path: ["pi", "features", "web"], off: false },
   { path: ["pi", "t3", "deviceAccess"], off: false },
   { path: ["pi", "enable"], off: false }
 ];
@@ -1287,7 +1287,9 @@ var withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(ke
 var mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge(user, withoutUserOnly(project)));
 var JsonValue = fromJsonString(Unknown);
 var withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value;
-var readConfigFile = (path) => readText(path).pipe(flatMap((text) => text === undefined ? succeed3(undefined) : decodeUnknownEffect(JsonValue)(text).pipe(map3(withoutNullVcs), flatMap(decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })), mapError((error) => new ConfigInvalid({ path, reason: error.message })))));
+var withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value;
+var current = (value) => withLegacyWords(withoutNullVcs(value));
+var readConfigFile = (path) => readText(path).pipe(flatMap((text) => text === undefined ? succeed3(undefined) : decodeUnknownEffect(JsonValue)(text).pipe(map3(current), flatMap(decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })), mapError((error) => new ConfigInvalid({ path, reason: error.message })))));
 var readConfigLayers = ({ projectDirectories, env = process.env }) => gen(function* () {
   const userPath = userConfigFile(env);
   const user = yield* readConfigFile(userPath);
@@ -1310,7 +1312,7 @@ var mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen(functi
 });
 var loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap(mergeConfigLayers));
 var loadConfig = (sources) => loadConfigWithSource(sources).pipe(map3(({ config }) => config));
-var decodeConfigFile = (path, value) => decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(withoutNullVcs(value)).pipe(mapError((error) => new ConfigInvalid({ path, reason: error.message })));
+var decodeConfigFile = (path, value) => decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })(current(value)).pipe(mapError((error) => new ConfigInvalid({ path, reason: error.message })));
 
 import { constants, realpathSync as realpathSync2 } from "fs";
 import { delimiter, dirname, isAbsolute, join as join2, posix, win32 } from "path";

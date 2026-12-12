@@ -84,7 +84,7 @@ test("explicit fallback remains available when native exposure is unknown or dis
   expect(
     refusePrematureWebFallback(
       { toolName: "moonshot_search" },
-      "off",
+      false,
       ["moonshot_search"],
       ["moonshot_search"],
     )?.block,

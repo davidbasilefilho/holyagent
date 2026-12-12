@@ -7889,7 +7889,7 @@ var route = () => defaulted(Struct({
   thinking: optionalKey2(Thinking)
 }), {});
 var ROUTE_FIELDS = Object.fromEntries(Object.keys(KIMI_ROUTES).map((key) => [key, route()]));
-var WebMode = Literals(["provider", "pi-web-kit", "off"]);
+var WebMode = Literals(["provider", "pi-web-kit", false]);
 var CodemodeMode = Literals(["on", "only"]);
 var T3Scope = Literals(["global", "project"]);
 var Enabled = Boolean3;
@@ -8048,7 +8048,7 @@ var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
 var summarizeResult = (result, dryRun) => {
   const changes = [
     ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|turned off|would turn off)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
     ...subjects(result.lines.filter(isReplacement), "~ ")
   ];
   const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
