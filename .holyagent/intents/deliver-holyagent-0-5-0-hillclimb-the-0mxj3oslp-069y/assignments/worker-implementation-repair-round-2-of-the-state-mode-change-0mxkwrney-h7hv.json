@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-round-2-of-the-state-mode-change",
   "objective": "Repair round 2 of the state-mode change: make the home-directory rewrite keep acceptance working, make the Kimi session-context test independent of the checkout path, and apply the optional wording fixes the round-2 review found.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-state-trigger, branch fix/state-mode-trigger at 2eafe10d (it now includes dev; committed; edit on top, no VCS writes). Round-2 review with file, line and fix for each finding: /home/user/holyagent-work/reports2/ug4i.md. Your previous report: /home/user/holyagent-work/reports2/mmyl.md.",
     "Root decisions. R2-1: move the rewrite so acceptance matching sees the text as written: apply the home-to-~ swap after the criterion and evidence-label matching, to the stored result text and support strings only, never to the evidence keys (the review's option a, in core close and accept, or an equivalent that keeps keys and declared criterion text matching); keep the CLI and native tools behaving the same; add a regression test where a criterion and an evidence label name the home directory, in prose and JSON reports, on close and accept, that fails on 2eafe10d. R2-2: make the Pi extension test 'a session role gets the core and the status' independent of the checkout path (a fixed install root for its fixture), so it passes in a checkout path longer than 44 characters; change no budget or limit. R2-4: drop the sentence about the CLI writing the home directory as ~ from all six shared/records.md files and the requirement, since the code enforces it. R2-3: reword docs/hooks.md so Pi is described as a host whose session start does not carry the line. Nits: fold the state-mode skill's one-sentence 'records' stub into the previous section; attach 'generically (the capability, not the machine)' only to hardware, installed software and personal details."
@@ -60,5 +60,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxkucits-mmyl",
+  "specialist": {
+    "agentId": "ab3e68c40e843a38a",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-12T21:09:54.902Z"
+  },
   "createdAt": "2026-12-12T21:09:48.490Z"
 }
