@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0mxkrojkk-ok02",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-state-mode-skill-load-before-a",
+  "objective": "Make the state-mode skill load before a project's first Intent, adaptively and with no extra step, and close the same trigger gap in any other skill",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-state-trigger (branch fix/state-mode-trigger from dev). Failure seen in a HolyAgent 0.4.5 session in another repository: the root ran its first intent create without loading holyagent:state-mode, so state began in local mode without the choice the skill makes (ask, or settle by a signal), and the root read the skill only after the maintainer asked, then migrated to branch mode. The maintainer's words: 'tem que resolver no 0.5.0' and 'o problema é a descrição'. The catalog description is in packages/runtime/src/instructions/skill-catalog.ts (it already says 'Use before a clone's first Intent', yet it did not trigger); the root's skill list entry comes from packages/runtime/src/instructions/skills.ts ('a clone has no Intent yet...'); the SessionStart context is built in packages/runtime/src/cli/sessioncontext.ts and hooks; intent create is in packages/runtime/src/cli/intent.ts; state mode resolution is in packages/runtime/src/cli/state.ts and core state code. Load the instruction-writing and write-skills skills for the description text, and the requirements skill if a requirement changes. Rebuild with mise run build."
+  ],
+  "constraints": [
+    "Primary fix: the description names the concrete moment and signal, so a model about to run its first intent create in a project whose state mode is unset loads the skill first; keep it general across harnesses and families",
+    "No new mandatory step or refusal when the mode is already chosen; anything shown at session start or by intent create appears only while the project's state mode is unset, in one short line",
+    "Keep the Claude root's static context within its limit (the context-meter test); add nothing that makes agents track usage, tokens or word limits",
+    "No version-control writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "The state-mode description says to load it before running the first intent create in a project whose state mode is unset (and when resuming or handing off), naming the observable signal, in the catalog and every generated integration",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "While a project's state mode is unset and it holds no Intent, the SessionStart context and the intent create result each carry one short line that names the state-mode skill; neither appears once a mode is chosen",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every other published skill description is audited for a situation that begins before the action it should precede, and each real gap found is fixed the same way; the report lists each skill with its verdict",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests pin the new description wording and show the session-start and intent-create lines appear only while the mode is unset, failing without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build and mise run verify pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "test-output",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/cli",
+    "packages/runtime/src/hooks",
+    "packages/runtime/tests",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-12T18:47:25.461Z"
+}
