@@ -1,0 +1,40 @@
+{
+  "id": "assignment-0mxkxlzdn-f2hx",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-round-3-of-the-state-mode-change",
+  "objective": "Review round 3 of the state-mode change: verify R2-1 to R2-4 and the nits against the repair, and check the repair delta, above all the new core acceptance fold, for new defects.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-state-trigger (branch fix/state-mode-trigger). Range under review: 2eafe10d..f79b826, diff file /home/user/holyagent-work/reports2/state-trigger-round3.diff (source, tests and docs; generated dist excluded). Your round-2 report and findings ledger: /home/user/holyagent-work/reports2/ug4i.md. The writer's report: /home/user/holyagent-work/reports2/h7hv.md. I applied two pin updates in packages/runtime/tests/instructions.test.ts and moved packages/runtime/tests/portable-records.test.ts to import from core, deleting the runtime shim. The writer notes a pre-existing limit: the Kimi Pi session core embeds the install path twice, so the session context exceeds its cap for install paths over about 70 characters; say whether that degrades gracefully or breaks, with evidence, as a separate pre-existing finding."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each round-2 finding R2-1 to R2-4 and the two nits is verified fixed or still open on this head, with file and line evidence",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The repair delta has no new defect, in particular in the core acceptance fold (a criterion, label or goal text matched in both raw and ~ form, keys stored raw, no acceptance that should fail now passing), each finding with file, line, severity and fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The pre-existing Kimi install-path limit is characterized as graceful or breaking, with evidence",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxkwrney-h7hv"
+  ],
+  "followUpOf": "assignment-0mxkw0k22-ug4i",
+  "createdAt": "2026-12-12T21:33:23.675Z"
+}
