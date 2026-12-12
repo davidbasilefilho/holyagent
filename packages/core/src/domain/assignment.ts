@@ -26,7 +26,16 @@ import {
   requireOpen,
 } from "./project.ts"
 import { Snooze } from "./reminder.ts"
-import { Effort, IntendedLaunch, isWriter, Model, RoleTask } from "./route.ts"
+import { AssignmentRole, roleOf, roleText, UNKNOWN } from "./role.ts"
+import {
+  AgentKind,
+  AgentModel,
+  IntendedLaunch,
+  isWriter,
+  LaunchEffort,
+  RoleTask,
+  Tier,
+} from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
 
 /** What a mergeability check looks at. */
@@ -68,13 +77,20 @@ export type Acceptance = typeof Acceptance.Type
 /**
  * The specialist an Assignment runs on. The agent id is known once the launch is recorded. Direct
  * work, which the root does itself, has none: `direct` marks it, and `model` and `effort` are the
- * route's pins, not a launch.
+ * route's pins, not a launch. A recorded launch holds what it really ran as: its `model` (opus
+ * included) and `effort`, and the `tier` and `kind` of its base agent. A record from before
+ * launches were kept this way, and a launch recorded without its agent type, has no tier or kind,
+ * which reads as unknown.
  */
 export const Specialist = Schema.Struct({
   agentId: Schema.optionalKey(AgentId),
   direct: Schema.optionalKey(Schema.Literal(true)),
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  /** The tier of the base agent the launch ran as; absent when unknown. */
+  tier: Schema.optionalKey(Tier),
+  /** The kind of the base agent the launch ran as; absent when unknown. */
+  kind: Schema.optionalKey(AgentKind),
   /** The requested route is not an observed host model. */
   intendedLaunch: Schema.optionalKey(IntendedLaunch),
   startedAt: Timestamp,
@@ -114,6 +130,11 @@ export const AssignmentDraft = Schema.Struct({
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  /**
+   * The role the agent will have, in the root's own words: `security reviewer for the setup undo
+   * paths` (see {@link roleOf}). Absent, the role is derived from the role task.
+   */
+  role: Schema.optionalKey(Text),
   objective: Text,
   scope: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   constraints: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
@@ -144,6 +165,8 @@ const fields = {
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  /** The role the agent has, stated by the root or derived; absent in a record made before roles. */
+  role: Schema.optionalKey(AssignmentRole),
   slug: Slug,
   objective: Text,
   state: AssignmentState,
@@ -186,6 +209,29 @@ export const Assignment = Schema.Struct(fields).check(
 )
 /** A persisted Assignment. */
 export type Assignment = typeof Assignment.Type
+
+/**
+ * The role of an Assignment in natural words, or `unknown` for a record made before roles were
+ * kept.
+ */
+export const roleOfAssignment = (assignment: Pick<Assignment, "role">): string =>
+  assignment.role === undefined ? UNKNOWN : roleText(assignment.role)
+
+/**
+ * The launch of an Assignment as its views show it, such as `heavy-writer opus high`: the base
+ * agent, its model and the effort it ran at. `direct` for work the root did itself, `unknown` for a
+ * launch recorded without its base agent (an older record), and nothing for work not started.
+ */
+export const launchOfAssignment = (
+  assignment: Pick<Assignment, "specialist">,
+): string | undefined => {
+  const { specialist } = assignment
+  if (specialist === undefined) return undefined
+  if (specialist.direct === true) return "direct"
+  return specialist.tier === undefined || specialist.kind === undefined
+    ? UNKNOWN
+    : `${specialist.tier}-${specialist.kind} ${specialist.model} ${specialist.effort}`
+}
 
 /** Who runs an Assignment, as its views show it: the agent id, `direct` for the root, else none. */
 export const runnerOf = (assignment: Assignment): string | null =>
@@ -299,6 +345,7 @@ export const createAssignment = (
       intentId: draft.intentId,
       intentRevision: draft.intentRevision,
       roleTask: draft.roleTask,
+      role: roleOf(draft.roleTask, draft.role),
       slug: slugOf(draft.objective),
       objective: draft.objective,
       state: "Ready",
@@ -347,12 +394,13 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
  * `criteria`, `evidence`, `ownershipPaths`, `operationalResources`, `dependencies`,
  * `independentFrom`, `serves`) takes the edits of {@link ListEdit}: items added, and items removed
  * or replaced by position or exact text, without resending the list. `followUpOf` takes the id of
- * the Assignment it follows up, or null to clear it, and `screen` turns the capability on or off.
- * The fields in {@link IMMUTABLE_ASSIGNMENT_FIELDS} are accepted only to be refused with their
- * reason.
+ * the Assignment it follows up, or null to clear it, `role` restates the agent's role in words (see
+ * {@link roleOf}), and `screen` turns the capability on or off. The fields in
+ * {@link IMMUTABLE_ASSIGNMENT_FIELDS} are accepted only to be refused with their reason.
  */
 export const AssignmentEdit = Schema.Struct({
   objective: Schema.optionalKey(Text),
+  role: Schema.optionalKey(Text),
   scope: Schema.optionalKey(listEdit(Text)),
   constraints: Schema.optionalKey(listEdit(Text)),
   criteria: Schema.optionalKey(listEdit(Criterion)),
@@ -407,6 +455,7 @@ export const editAssignment = (project: Project, assignmentId: string, rawInput:
     yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS)
     const editable = [
       input.objective,
+      input.role,
       input.scope,
       input.constraints,
       input.criteria,
@@ -516,6 +565,7 @@ export const editAssignment = (project: Project, assignmentId: string, rawInput:
     const edited: Assignment = {
       ...kept,
       objective: input.objective ?? current.objective,
+      ...(input.role === undefined ? {} : { role: roleOf(current.roleTask, input.role) }),
       scope,
       constraints,
       criteria: [firstCriterion, ...otherCriteria],

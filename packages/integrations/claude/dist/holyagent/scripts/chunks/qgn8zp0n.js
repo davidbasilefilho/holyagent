@@ -4,7 +4,7 @@ import {
   RoleTask,
   AgentKind,
   ROUTES
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 import {
   CODEX_ROUTES
 } from "./rmnb21s6.js";
@@ -3021,7 +3021,7 @@ Finish the authorized work first, so that an approval the rules reserve is the l
 
 ## Branches and commits
 
-- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before the first commit, check \`git branch --show-current\`. On an assigned branch, first create the conventional branch in a worktree (\`git worktree add -b <name> <path> <start>\`, name and start set by the stack plan), then commit and push only there. Name it by the repo's convention (AGENTS.md or CONTRIBUTING, else \`git ls-remote --heads\`), never a platform or random name.
+- Never work on a branch the platform assigns: a cloud session starts on one the platform created, such as \`claude/<name>\`, whose name carries no meaning; a branch the user named as the work branch is not one. Before reading files to change, check \`git branch --show-current\`. On an assigned branch or to work in a worktree, create the conventional branch in one (\`git worktree add -b <name> <path> <start>\`, name and start set by the stack plan), then read, edit, commit and push only there. Name it by the repo's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches), never a platform or random name.
 - If that push is refused, stop that line, report the blocker and ask whether to push to the assigned branch. It is never a default, so park the push when the user is away.
 - Use plain Git for commits, branches, pushes and merges, and \`gh\` for CI. Use the user's configured author and follow the Version control rules.
 
@@ -3053,7 +3053,7 @@ Use \`holyagent-cli <command>\` for Intents and Assignments; \`holyagent-cli hel
 
 Every Assignment goes through \`assignment dispatch\`:
 
-1. Run \`assignment dispatch\` with the draft's typed flags or \`--id <id>\` for a Ready Assignment. It writes the brief and returns a \`prompt\` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
+1. Run \`assignment dispatch\` with the draft's typed flags (\`--role\` states the role the agent will have) or \`--id <id>\` for a Ready Assignment. It writes the brief and returns a \`prompt\` value alongside the agent, model and effort or the warm agent. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
 2. Launch each specialist with \`spawn_agent\`, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so start it without your history: pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. \`spawn_agent\` records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns, also for a continued agent (\`--failed\` on launch failure).
 3. Close with \`assignment close <id> --outcome <o> --report-file <path>\`. Use the original report file, or save the notice's report text verbatim if no file exists. Add \`--accept "<rationale>"\` once its evidence holds.
 
@@ -3293,7 +3293,7 @@ Keep Intent and Assignment records current while you work, not at the end. Updat
 
 - In the same step as each push, open the pushed branch's PR ready for review (or update it with \`vcs pr --update <n>\`), so nothing stays only local. Each PR's head passes the gates, whether it targets the integration base or an explicitly required predecessor. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
 - Branch names follow the repository's convention, which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval.
-- Without a convention for work branches, use \`exp/<experiment>/<type>/<change>\` for work with no published version and \`release/<version>/<type>/<change>\` when the repository has tags or releases, keeping the project's real version string. A name grants no merge, release or deploy authority.
+- Without a convention for work branches, use \`exp/<experiment>/<type>/<change>\` for work with no published version and \`release/<version>/<type>/<change>\` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
 
 ### PR text
 

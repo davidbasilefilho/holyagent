@@ -65,6 +65,14 @@ export const Tier = Schema.Literals(["light", "default", "heavy"])
 export type Tier = typeof Tier.Type
 
 /**
+ * The model alias of a base agent: a {@link Model} for the tiers the route table uses, or opus for
+ * the heavy tier. It is what a launch records, since the root may launch any tier.
+ */
+export const AgentModel = Schema.Literals(["haiku", "sonnet", "opus"])
+/** One base agent model alias. */
+export type AgentModel = typeof AgentModel.Type
+
+/**
  * The model alias each tier runs on, the one place the tiers' models are named. Claude Code's agent
  * files, the route table and the tests all read it.
  */
@@ -72,10 +80,11 @@ export const TIER_MODELS = {
   light: "haiku",
   default: "sonnet",
   heavy: "opus",
-} as const satisfies Readonly<Record<Tier, string>>
+} as const satisfies Readonly<Record<Tier, AgentModel>>
 
-/** The model alias of a base agent: a {@link Model} for the tiers the route table uses, or opus. */
-export type AgentModel = (typeof TIER_MODELS)[Tier]
+/** The tier whose model is `model`, the inverse of {@link TIER_MODELS}. */
+export const tierOfModel = (model: AgentModel): Tier =>
+  Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default"
 
 /**
  * What a base agent can do. A `reader` reads, searches, runs commands and uses the web and never
@@ -109,10 +118,28 @@ export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap(
     .map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })),
 )
 
+/** The base agent called `name`, such as `heavy-writer`; undefined for any other name. */
+export const baseAgentNamed = (name: string): BaseAgent | undefined =>
+  BASE_AGENTS.find((agent) => agent.name === name)
+
 /** Reasoning effort a specialist is pinned to. */
 export const Effort = Schema.Literals(["medium", "high", "xhigh"])
 /** One effort level. */
 export type Effort = typeof Effort.Type
+
+/**
+ * The reasoning effort a launch ran at: the levels the root may pass to a base agent, which reach
+ * from `low` to `max` and so beyond the {@link Effort} the route table pins.
+ */
+export const LaunchEffort = Schema.Literals(["low", "medium", "high", "xhigh", "max"])
+/** One effort level of a launch. */
+export type LaunchEffort = typeof LaunchEffort.Type
+
+/**
+ * The effort the agent file of a Claude Code base agent runs at when its launch passes none. The
+ * generated agent files read it, so a launch without an effort is recorded as it really ran.
+ */
+export const BASE_AGENT_EFFORT: LaunchEffort = "high"
 
 /** A planned profile launch; this records intent, not the model observed by the host. */
 export const IntendedLaunch = Schema.Struct({

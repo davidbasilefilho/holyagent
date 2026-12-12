@@ -4,7 +4,7 @@ import {
   String2,
   isPattern,
   routeFor
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 
 import { join } from "path";
 

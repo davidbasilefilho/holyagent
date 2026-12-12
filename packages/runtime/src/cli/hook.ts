@@ -273,11 +273,13 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "agent-launch",
-    "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) and say so; on failure ask the root to record it; nothing for any other launch",
+    "PostToolUse for Agent: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so; on failure ask the root to record it; nothing for any other launch",
     (payload, call) =>
       recordedLaunch({
         prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
         type: payload.tool_input?.subagent_type,
+        effort: payload.tool_input?.effort,
+        host: "claude",
         agentId: launchedAgent(payload.tool_response),
         cwd: call.cwd,
         env: call.env,

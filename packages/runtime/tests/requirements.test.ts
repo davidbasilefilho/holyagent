@@ -141,7 +141,7 @@ describe("commit workflow by harness", () => {
   test("requires the commit wrapper only in Claude Code and scopes author setup to its web sessions", async () => {
     const claude = folderOf("claude-5.5")
     expect(await Bun.file(join(claude, "root/identity.md")).text()).toContain(
-      "Claude Code: commit with `holyagent-cli vcs commit`",
+      "Claude Code: commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
     )
     expect(await Bun.file(join(claude, "session-cloud-identity.md")).text()).toContain(
       "holyagent-cli vcs identity --name",

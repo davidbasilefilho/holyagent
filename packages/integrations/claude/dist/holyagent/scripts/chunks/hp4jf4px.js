@@ -4,10 +4,10 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./hhcegtcv.js";
+} from "./x1daf0tb.js";
 import {
   telemetryFlags2
-} from "./r6dpzp8z.js";
+} from "./gxn9v0c7.js";
 import {
   version
 } from "./zkea5x6j.js";

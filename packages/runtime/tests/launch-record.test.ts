@@ -1,0 +1,304 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { mkdtemp, realpath, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { assignment, intent, makeContext } from "@holyagent/core"
+import { agentTypeName, launchProfile, passedEffort } from "@holyagent/core/domain/launch.ts"
+import { Effect, Schema } from "effect"
+
+import { recordedLaunch } from "../src/cli/agent-launch.ts"
+import { launchOfAssignment } from "../src/domain/assignment.ts"
+import { BASE_AGENT_EFFORT, routeFor, TIER_MODELS, tierOfModel } from "../src/domain/route.ts"
+import { LaunchNote } from "../src/state/launches.ts"
+import { TELEMETRY_OFF } from "./fixtures.ts"
+
+describe("what a launch ran as", () => {
+  const writer = routeFor("Worker.implementation")
+
+  test("a heavy launch is recorded on opus with the effort it passed", () => {
+    expect(
+      launchProfile(writer, { type: "holyagent:heavy-writer", effort: "max", host: "claude" }),
+    ).toEqual({ tier: "heavy", kind: "writer", model: "opus", effort: "max" })
+    expect(TIER_MODELS.heavy).toBe("opus")
+    expect(tierOfModel("opus")).toBe("heavy")
+  })
+
+  test("a launch that passed no effort ran at the agent file's own", () => {
+    expect(launchProfile(writer, { type: "default-writer" })).toEqual({
+      tier: "default",
+      kind: "writer",
+      model: "sonnet",
+      effort: BASE_AGENT_EFFORT,
+    })
+    expect(
+      launchProfile(routeFor("Explorer.lookup"), { type: "holyagent:light-reader" }),
+    ).toMatchObject({ tier: "light", kind: "reader", model: "haiku" })
+  })
+
+  test("an effort that is no level counts as none, a level in any case counts", () => {
+    expect(passedEffort(" XHigh ")).toBe("xhigh")
+    expect(passedEffort("low")).toBe("low")
+    for (const value of ["ultra", "", 3, null, undefined, {}])
+      expect(passedEffort(value)).toBeUndefined()
+    expect(launchProfile(writer, { type: "default-writer", effort: "ultra" }).effort).toBe(
+      BASE_AGENT_EFFORT,
+    )
+  })
+
+  test("a role-named agent is the route's tier and kind, at the host's own default effort", () => {
+    expect(launchProfile(writer, { type: "worker-implementation", host: "claude" })).toEqual({
+      tier: "default",
+      kind: "writer",
+      model: "sonnet",
+      effort: BASE_AGENT_EFFORT,
+    })
+    expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toMatchObject({
+      tier: "default",
+      effort: writer.effort,
+    })
+    expect(launchProfile(routeFor("Explorer.map"), { type: "explorer-map" })).toMatchObject({
+      tier: "light",
+      kind: "reader",
+      model: "haiku",
+    })
+  })
+
+  test("a launch that says nothing of its agent is as the route pins it, with no base agent", () => {
+    expect(launchProfile(writer, {})).toEqual({ model: "sonnet", effort: writer.effort })
+    expect(launchProfile(writer, { effort: "low" })).toEqual({ model: "sonnet", effort: "low" })
+  })
+
+  test("a continued specialist keeps what it ran as", () => {
+    const warm = {
+      agentId: "agent-1",
+      roleTask: "Worker.implementation",
+      model: "opus",
+      effort: "high",
+      tier: "heavy",
+      assignments: [],
+      related: [],
+      paths: [],
+      running: false,
+    } as const
+    expect(launchProfile(writer, {}, warm)).toEqual({
+      tier: "heavy",
+      kind: "writer",
+      model: "opus",
+      effort: "high",
+    })
+    expect(launchProfile(writer, { type: "default-writer" }, warm)).toMatchObject({
+      tier: "default",
+    })
+  })
+
+  test("the plugin namespace is not part of the agent type", () => {
+    expect(agentTypeName("holyagent:heavy-writer")).toBe("heavy-writer")
+    expect(agentTypeName("heavy-writer")).toBe("heavy-writer")
+  })
+
+  test("a launch note written before tiers still decodes, and a new one keeps them", () => {
+    const old = {
+      assignmentId: "assignment-0mxjo9ar4-jdvl",
+      agentId: "agent-1",
+      model: "sonnet",
+      effort: "xhigh",
+    } as const
+    const decode = Schema.decodeUnknownSync(LaunchNote, { onExcessProperty: "error" })
+    expect(decode(old)).toEqual(old)
+    const fresh = { ...old, model: "opus", effort: "max", tier: "heavy", kind: "writer" } as const
+    expect(decode(fresh)).toEqual(fresh)
+  })
+})
+
+let folder: string
+let home: string
+beforeEach(async () => {
+  folder = await realpath(await mkdtemp(join(tmpdir(), "holyagent-launch-")))
+  home = await realpath(await mkdtemp(join(tmpdir(), "holyagent-launch-home-")))
+})
+afterEach(() =>
+  Promise.all([
+    rm(folder, { recursive: true, force: true, maxRetries: 5 }),
+    rm(home, { recursive: true, force: true, maxRetries: 5 }),
+  ]),
+)
+
+const env = () => ({ HOME: home, ...TELEMETRY_OFF })
+
+const context = () =>
+  Effect.runPromise(
+    makeContext({
+      cwd: folder,
+      env: env(),
+      host: "claude",
+      authorize: () => true,
+      deferRouting: true,
+    }),
+  )
+
+type Context = Awaited<ReturnType<typeof context>>
+
+/** Dispatches a reviewer (no ownership paths, never held back by the budget). */
+const dispatched = (ctx: Context, over: Record<string, unknown> = {}) =>
+  Effect.runPromise(
+    assignment.dispatch(ctx, {
+      roleTask: "Reviewer.code",
+      objective: "Check the parser",
+      criteria: [{ text: "reviewed", blocking: true, dimension: "behavior" }],
+      ...over,
+    } as never),
+  )
+
+/** The hook's recording of a launch of a dispatched Assignment, as Claude reports the call. */
+const launched = (
+  prompt: string,
+  type: string,
+  effort: unknown,
+  agentId: string,
+  host: "claude" | undefined = "claude",
+) =>
+  Effect.runPromise(
+    recordedLaunch({
+      prompt,
+      type,
+      effort,
+      ...(host === undefined ? {} : { host }),
+      agentId,
+      cwd: folder,
+      env: env(),
+    }),
+  )
+
+const shown = (ctx: Context, id: string) => Effect.runPromise(assignment.show(ctx, { id }))
+
+const closed = (ctx: Context, id: string) =>
+  Effect.runPromise(assignment.close(ctx, { id, outcome: "success", report: "done" }))
+
+describe("the launch hook records what the launch ran as", () => {
+  test("a heavy launch with a passed effort is recorded as opus at that effort", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+
+    const note = await launched(started.prompt, "holyagent:heavy-reader", "xhigh", "agent-heavy")
+
+    expect(note).toBe(`holyagent: recorded agent agent-heavy for ${started.assignment.id}.`)
+    const found = await shown(ctx, started.assignment.id)
+    expect(found.specialist).toMatchObject({
+      agentId: "agent-heavy",
+      model: "opus",
+      effort: "xhigh",
+      tier: "heavy",
+      kind: "reader",
+    })
+    expect(launchOfAssignment(found)).toBe("heavy-reader opus xhigh")
+  })
+
+  test("a launch that passed no effort is recorded at the agent file's own", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+
+    await launched(started.prompt, "holyagent:light-reader", undefined, "agent-light")
+
+    expect((await shown(ctx, started.assignment.id)).specialist).toMatchObject({
+      model: "haiku",
+      effort: BASE_AGENT_EFFORT,
+      tier: "light",
+      kind: "reader",
+    })
+  })
+
+  test("an agent of another kind than the Assignment's is refused and nothing is recorded", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+
+    const note = await launched(started.prompt, "holyagent:heavy-writer", "high", "agent-wrong")
+
+    expect(note).toContain("AgentMismatch")
+    expect((await shown(ctx, started.assignment.id)).specialist?.agentId).toBeUndefined()
+  })
+
+  test("a record by hand names the agent type and effort, or keeps the base agent unknown", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const first = await dispatched(ctx)
+    const second = await dispatched(ctx, { objective: "Check the lexer" })
+
+    await Effect.runPromise(
+      assignment.record(ctx, {
+        id: first.assignment.id,
+        agent: "agent-hand",
+        type: "holyagent:heavy-reader",
+        effort: "low",
+      }),
+    )
+    await Effect.runPromise(
+      assignment.record(ctx, { id: second.assignment.id, agent: "agent-bare" }),
+    )
+
+    const byHand = await shown(ctx, first.assignment.id)
+    expect(byHand.specialist).toMatchObject({ model: "opus", effort: "low", tier: "heavy" })
+    const bare = await shown(ctx, second.assignment.id)
+    expect(bare.specialist?.tier).toBeUndefined()
+    expect(launchOfAssignment(bare)).toBe("unknown")
+  })
+
+  test("a record by hand refuses an agent type that cannot run the Assignment", async () => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const started = await dispatched(ctx)
+
+    const failure = await Effect.runPromise(
+      Effect.flip(
+        assignment.record(ctx, {
+          id: started.assignment.id,
+          agent: "agent-x",
+          type: "heavy-writer",
+        }),
+      ),
+    )
+
+    expect(String((failure as { message?: unknown }).message)).toContain("heavy-writer")
+  })
+})
+
+describe("warm reuse matches on the recorded tier and effort", () => {
+  /** Launches and finishes a reviewer, then dispatches a follow-up of it, and says how it runs. */
+  const followUp = async (type: string, effort: unknown) => {
+    const ctx = await context()
+    await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
+    const first = await dispatched(ctx)
+    await launched(first.prompt, type, effort, "agent-warm")
+    await closed(ctx, first.assignment.id)
+    const again = await dispatched(ctx, {
+      objective: "Check the lexer",
+      followUpOf: first.assignment.id,
+    })
+    return again.directive
+  }
+
+  test("continues a specialist launched on the route's tier and effort", async () => {
+    // Reviewer.code runs on the default tier at xhigh.
+    expect(await followUp("holyagent:default-reader", "xhigh")).toMatchObject({
+      action: "continue",
+      agentId: "agent-warm",
+    })
+  })
+
+  test("does not continue a heavy launch for work routed to the default tier", async () => {
+    expect(await followUp("holyagent:heavy-reader", "xhigh")).toMatchObject({
+      action: "spawn",
+      reason: "no specialist of the same tier and effort",
+    })
+  })
+
+  test("does not continue a launch that ran at another effort", async () => {
+    expect(await followUp("holyagent:default-reader", "medium")).toMatchObject({
+      action: "spawn",
+      reason: "no specialist of the same tier and effort",
+    })
+  })
+})

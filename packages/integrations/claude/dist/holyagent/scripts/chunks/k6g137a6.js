@@ -72,7 +72,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./cd8v2g5c.js";
+} from "./6zqd6man.js";
 import {
   StateIo,
   CorruptRecord,
@@ -90,7 +90,7 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./hecg6w13.js";
+} from "./w4r7p9k9.js";
 import {
   is,
   decodeUnknownEffect,
@@ -121,16 +121,23 @@ import {
   fromJsonString,
   NumberFromString,
   RoleTask,
-  Model,
-  Effort,
+  Tier,
+  AgentModel,
+  TIER_MODELS,
+  tierOfModel,
+  AgentKind,
+  baseAgentNamed,
+  LaunchEffort,
+  BASE_AGENT_EFFORT,
   IntendedLaunch,
   routeFor,
   agentFor,
+  agentsFor,
   isHeadlessScreenAgent,
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./bz3gdwsy.js";
+} from "./3073gen3.js";
 import {
   Slug,
   slugOf,
@@ -149,7 +156,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./jm82fz12.js";
+} from "./3fp3c25e.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -159,7 +166,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./5annz3tv.js";
+} from "./bq01n3sr.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -210,13 +217,13 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./4kb8gbd6.js";
+} from "./hpggv3pj.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./2ezwbdc9.js";
+} from "./vrh3khpf.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -840,6 +847,31 @@ var resumeIntent = (project, intentId) => gen(function* () {
 });
 var DAY_MS = 24 * 60 * 60 * 1000;
 
+var AssignmentRole = Struct({
+  name: Text,
+  kind: AgentKind,
+  focus: optionalKey(Text)
+});
+var FOCUS_JOINER = /^(\S.*?)\s+for\s+(\S.*)$/;
+var roleText = (role) => role.focus === undefined ? role.name : `${role.name} for ${role.focus}`;
+var roleOf = (roleTask, statement) => {
+  const route = routeFor(roleTask);
+  const said = statement?.replace(/\s+/g, " ").trim();
+  if (said === undefined || said === "")
+    return { name: `${route.task} ${route.role}`.toLowerCase(), kind: route.agentKind };
+  const [, name, focus] = FOCUS_JOINER.exec(said) ?? [];
+  return name === undefined || focus === undefined ? { name: said, kind: route.agentKind } : { name, kind: route.agentKind, focus };
+};
+var UNKNOWN = "unknown";
+var roleMatches = (role, filter) => {
+  if (filter.kind === undefined && filter.words === undefined)
+    return true;
+  if (role === undefined)
+    return false;
+  const words = filter.words?.trim().toLowerCase();
+  return (filter.kind === undefined || role.kind === filter.kind) && (words === undefined || words === "" || roleText(role).toLowerCase().includes(words));
+};
+
 var Dimension = Literals([
   "behavior",
   "regressions",
@@ -864,8 +896,10 @@ var Acceptance = Struct({
 var Specialist = Struct({
   agentId: optionalKey(AgentId),
   direct: optionalKey(Literal(true)),
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey(Tier),
+  kind: optionalKey(AgentKind),
   intendedLaunch: optionalKey(IntendedLaunch),
   startedAt: Timestamp,
   finishedAt: optionalKey(Timestamp),
@@ -886,6 +920,7 @@ var AssignmentDraft = Struct({
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  role: optionalKey(Text),
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
@@ -904,6 +939,7 @@ var fields = {
   intentId: IntentId,
   intentRevision: Revision,
   roleTask: RoleTask,
+  role: optionalKey(AssignmentRole),
   slug: Slug,
   objective: Text,
   state: AssignmentState,
@@ -937,6 +973,15 @@ var coherenceProblem = (row) => {
   return;
 };
 var Assignment = Struct(fields).check(makeFilter((row) => coherenceProblem(row)));
+var roleOfAssignment = (assignment) => assignment.role === undefined ? UNKNOWN : roleText(assignment.role);
+var launchOfAssignment = (assignment) => {
+  const { specialist } = assignment;
+  if (specialist === undefined)
+    return;
+  if (specialist.direct === true)
+    return "direct";
+  return specialist.tier === undefined || specialist.kind === undefined ? UNKNOWN : `${specialist.tier}-${specialist.kind} ${specialist.model} ${specialist.effort}`;
+};
 var runnerOf = (assignment) => assignment.specialist?.agentId ?? (assignment.specialist?.direct === true ? "direct" : null);
 var relatedIds = (assignment) => [
   ...assignment.dependencies,
@@ -995,6 +1040,7 @@ var createAssignment = (project, rawDraft, rawCreation) => gen(function* () {
     intentId: draft.intentId,
     intentRevision: draft.intentRevision,
     roleTask: draft.roleTask,
+    role: roleOf(draft.roleTask, draft.role),
     slug: slugOf(draft.objective),
     objective: draft.objective,
     state: "Ready",
@@ -1027,6 +1073,7 @@ var IMMUTABLE_ASSIGNMENT_FIELDS = {
 };
 var AssignmentEdit = Struct({
   objective: optionalKey(Text),
+  role: optionalKey(Text),
   scope: optionalKey(listEdit(Text)),
   constraints: optionalKey(listEdit(Text)),
   criteria: optionalKey(listEdit(Criterion)),
@@ -1063,6 +1110,7 @@ var editAssignment = (project, assignmentId, rawInput) => gen(function* () {
   yield* refuseImmutable(input, IMMUTABLE_ASSIGNMENT_FIELDS);
   const editable = [
     input.objective,
+    input.role,
     input.scope,
     input.constraints,
     input.criteria,
@@ -1119,6 +1167,7 @@ var editAssignment = (project, assignmentId, rawInput) => gen(function* () {
   const edited = {
     ...kept,
     objective: input.objective ?? current.objective,
+    ...input.role === undefined ? {} : { role: roleOf(current.roleTask, input.role) },
     scope,
     constraints,
     criteria: [firstCriterion, ...otherCriteria],
@@ -1254,8 +1303,8 @@ var STAGES = [
     (entry, c) => entry.screen === true === (c.assignment.screen === true)
   ],
   [
-    "specialist with the same model and effort",
-    (entry, c) => entry.model === c.model && entry.effort === c.effort
+    "specialist of the same tier and effort",
+    (entry, c) => (entry.tier ?? tierOfModel(entry.model)) === c.tier && entry.effort === c.effort
   ],
   [
     "specialist inside the cache window",
@@ -1291,7 +1340,7 @@ var directiveFor = (assignment, registry, now, config) => {
     };
   const candidate = {
     assignment,
-    model: route.model,
+    tier: route.tier,
     effort: route.effort,
     now: Date.parse(now),
     ttlMs: config.ttlMinutes * 60000
@@ -1370,6 +1419,33 @@ var CODEX_WORDS = {
 var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
+var NAMESPACE_PREFIX = "holyagent:";
+var agentTypeName = (type) => type.startsWith(NAMESPACE_PREFIX) ? type.slice(NAMESPACE_PREFIX.length) : type;
+var passedEffort = (value) => {
+  const level = typeof value === "string" ? value.trim().toLowerCase() : value;
+  return is(LaunchEffort)(level) ? level : undefined;
+};
+var launchProfile = (route, facts, warm) => {
+  if (warm !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
+    return {
+      ...warm.tier === undefined ? {} : { tier: warm.tier, kind: route.agentKind },
+      model: warm.model,
+      effort: warm.effort
+    };
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type);
+  const base = name === undefined ? undefined : baseAgentNamed(name);
+  const passed = passedEffort(facts.effort);
+  const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
+  const kind = base?.kind ?? (name === undefined ? undefined : route.agentKind);
+  const fileEffort = base !== undefined || facts.host === "claude" ? BASE_AGENT_EFFORT : route.effort;
+  return {
+    ...tier === undefined ? {} : { tier },
+    ...kind === undefined ? {} : { kind },
+    model: tier === undefined ? route.model : TIER_MODELS[tier],
+    effort: passed ?? (name === undefined ? route.effort : fileEffort)
+  };
+};
+
 var targetsOf = (assignment) => (assignment.operationalResources ?? []).map(({ target }) => target);
 var comparable = (path) => path.replaceAll("\\", "/").replace(/\/+$/, "");
 var overlappingTarget = (targets, others) => targets.find((target) => others.some((other) => pathsOverlap(comparable(target), comparable(other))));
@@ -1434,8 +1510,9 @@ var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, wo
 var SpecialistEntry = Struct({
   agentId: AgentId,
   roleTask: RoleTask,
-  model: Model,
-  effort: Effort,
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey(Tier),
   intendedLaunch: optionalKey(IntendedLaunch),
   assignments: ArraySchema(AssignmentId),
   related: ArraySchema(AssignmentId),
@@ -1470,6 +1547,7 @@ var bindSpecialist = (registry, assignment, launch) => gen(function* () {
         roleTask: assignment.roleTask,
         model: launch.model,
         effort: launch.effort,
+        ...launch.tier === undefined ? {} : { tier: launch.tier },
         ...assignment.specialist?.intendedLaunch === undefined ? {} : { intendedLaunch: assignment.specialist.intendedLaunch },
         assignments: [assignment.id],
         related: relatedIds(assignment),
@@ -1514,6 +1592,7 @@ var dispatch2 = (project, registry, assignmentId, now, config, workTree, site = 
     return yield* over;
   const directive = directiveFor(assignment, warm, now, config);
   const route = routeFor(assignment.roleTask);
+  const continued = directive.action === "continue" ? warm.find((entry) => entry.agentId === directive.agentId) : undefined;
   const running = {
     ...assignment,
     state: "Running",
@@ -1521,6 +1600,7 @@ var dispatch2 = (project, registry, assignmentId, now, config, workTree, site = 
       ...directive.action === "continue" ? { agentId: directive.agentId } : {},
       model: route.model,
       effort: route.effort,
+      ...continued?.tier === undefined ? {} : { tier: continued.tier, kind: route.agentKind },
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
@@ -1568,8 +1648,10 @@ var Launch = Union([
   Struct({
     launched: Literal(true),
     agentId: AgentId,
-    model: Model,
-    effort: Effort
+    model: AgentModel,
+    effort: LaunchEffort,
+    tier: optionalKey(Tier),
+    kind: optionalKey(AgentKind)
   }),
   Struct({ launched: Literal(false) })
 ]);
@@ -1601,13 +1683,16 @@ var record2 = (project, registry, assignmentId, input) => gen(function* () {
   }
   const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken);
   const bound = yield* bindSpecialist(base, assignment, launch);
+  const { tier: _tier, kind: _kind, ...pins } = assignment.specialist;
   const recorded = {
     ...assignment,
     specialist: {
-      ...assignment.specialist,
+      ...pins,
       agentId: launch.agentId,
       model: launch.model,
-      effort: launch.effort
+      effort: launch.effort,
+      ...launch.tier === undefined ? {} : { tier: launch.tier },
+      ...launch.kind === undefined ? {} : { kind: launch.kind }
     }
   };
   return { assignment: recorded, assignments: [recorded], registry: bound };
@@ -4763,8 +4848,10 @@ import { join as join12 } from "path";
 var LaunchNote = Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
-  model: Model,
-  effort: Effort
+  model: AgentModel,
+  effort: LaunchEffort,
+  tier: optionalKey(Tier),
+  kind: optionalKey(AgentKind)
 });
 var launchesFolder = (directory) => localFile(directory, "launches");
 var noteFile = (directory, assignmentId) => join12(launchesFolder(directory), `${assignmentId}.json`);
@@ -4797,7 +4884,9 @@ var overlayLaunches = (project, registry, pending) => gen(function* () {
       launched: true,
       agentId: note.agentId,
       model: note.model,
-      effort: note.effort
+      effort: note.effort,
+      ...note.tier === undefined ? {} : { tier: note.tier },
+      ...note.kind === undefined ? {} : { kind: note.kind }
     }).pipe(match2({
       onFailure: () => {
         return;
@@ -5718,7 +5807,12 @@ var schemas = {
   dispatch: Union([Reference2, Draft]),
   start: Reference2,
   record: Union([
-    Struct({ id: AssignmentId, agent: String2 }),
+    Struct({
+      id: AssignmentId,
+      agent: String2,
+      type: optionalKey(String2),
+      effort: optionalKey(LaunchEffort)
+    }),
     Struct({ id: AssignmentId, failed: Literal(true) })
   ]),
   close: Struct({
@@ -5737,7 +5831,9 @@ var schemas = {
   show: Reference2,
   list: Struct({
     state: optionalKey(AssignmentState),
-    all: optionalKey(Boolean2)
+    all: optionalKey(Boolean2),
+    role: optionalKey(String2),
+    kind: optionalKey(AgentKind)
   }),
   reports: Struct({ source: String2 })
 };
@@ -5886,6 +5982,10 @@ var record = (context, input) => gen(function* () {
     const route = routeFor(found.roleTask);
     if ("agent" in request) {
       const agent = request.agent;
+      if (request.type !== undefined && !agentsFor(route, found.screen).includes(agentTypeName(request.type)))
+        return yield* new InvalidDraft({
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`
+        });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
       if (!/\S/.test(agent) || context.host === "pi" && !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:")) || context.host === "pi" && prefix === "workflow:" || context.host === "codex" && prefix !== undefined || prefix !== undefined && (pieces.length !== 2 || !/^\S+$/.test(pieces[0] ?? "") || pieces[1] !== request.id) || agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
@@ -5893,7 +5993,11 @@ var record = (context, input) => gen(function* () {
           message: context.host === "codex" && prefix !== undefined ? "Codex has no workflow: record an agent as the id spawn_agent returns, as it is" : context.host === "pi" && prefix === "workflow:" ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent` : prefix !== undefined ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}` : context.host !== "codex" && agent.startsWith("pi:") ? "A pi agent is recorded as pi:<agent-id>" : context.host === "codex" ? "Under the codex host an agent is recorded as the id spawn_agent returns, as it is" : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
         });
     }
-    return yield* record2(snapshot.project, snapshot.specialists, request.id, "agent" in request ? { launched: true, agentId: request.agent, model: route.model, effort: route.effort } : { launched: false });
+    return yield* record2(snapshot.project, snapshot.specialists, request.id, "agent" in request ? {
+      launched: true,
+      agentId: request.agent,
+      ...launchProfile(route, { type: request.type, effort: request.effort, host: context.host }, snapshot.specialists.find((entry) => entry.agentId === request.agent))
+    } : { launched: false });
   })).pipe(map3(({ assignment }) => assignment)));
 });
 var close = (context, input) => gen(function* () {
@@ -5934,7 +6038,7 @@ var list = (context, input) => gen(function* () {
   return yield* withState(context, "assignment.list", "ifPresent", ({ directory, read }) => gen(function* () {
     const snapshot = yield* read(directory);
     const id = request.all ? undefined : (yield* resolveIntent(snapshot)).id;
-    return snapshot.project.assignments.filter((row) => (id === undefined || row.intentId === id) && (request.state === undefined || row.state === request.state)).toSorted((a, b) => a.id.localeCompare(b.id));
+    return snapshot.project.assignments.filter((row) => (id === undefined || row.intentId === id) && (request.state === undefined || row.state === request.state) && roleMatches(row.role, { kind: request.kind, words: request.role })).toSorted((a, b) => a.id.localeCompare(b.id));
   }));
 });
 var reports = (context, input) => gen(function* () {
@@ -9571,7 +9675,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./p7pw4914.js"));
+var core = () => promise(() => import("./cw0b9yv0.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -9809,7 +9913,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./fgb759zf.js"));
+var setupCommands = () => promise(() => import("./y2p152w5.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10045,7 +10149,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./p7pw4914.js"));
+var settings = () => promise(() => import("./cw0b9yv0.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();
@@ -10060,4 +10164,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, SETTINGS_COMMANDS };

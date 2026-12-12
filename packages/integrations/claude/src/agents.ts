@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import {
   type AgentKind,
+  BASE_AGENT_EFFORT,
   BASE_AGENTS,
   type BaseAgent,
   ROLE_PURPOSES,
@@ -485,9 +486,10 @@ const rootAgent = async (): Promise<GeneratedFile> => {
 /**
  * The effort a base agent, and the alias of an old role name, runs at when the launch passes none:
  * the root passes the effort of each launch by how open-ended the task is, so this is only the
- * fallback.
+ * fallback. The launch record reads the same value ({@link BASE_AGENT_EFFORT}), so a launch without
+ * an effort is recorded as it ran.
  */
-const BASE_EFFORT = "high"
+const BASE_EFFORT = BASE_AGENT_EFFORT
 
 /**
  * The head of a Claude agent file: a base agent's, or an alias's with its own name, model and

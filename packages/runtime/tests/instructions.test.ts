@@ -468,6 +468,68 @@ describe("instruction sources", () => {
     }
   })
 
+  test("have every root create a needed worktree before reading the files to change and work only there, with the cloud primary-checkout rule kept", () => {
+    for (const family of FAMILIES) {
+      const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
+      const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
+      expect({
+        family,
+        found: /Before reading (the )?files to change, check `git branch --show-current`/.test(
+          identity,
+        ),
+      }).toEqual({ family, found: true })
+      expect({ family, found: identity.includes("worktree") }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: identity.includes("read, edit, commit and push only there"),
+      }).toEqual({ family, found: true })
+      expect({ family, found: identity.includes("Before the first commit") }).toEqual({
+        family,
+        found: false,
+      })
+      expect({
+        family,
+        found: control.includes(
+          "leave the primary checkout on the assigned branch at its start commit",
+        ),
+      }).toEqual({ family, found: true })
+    }
+  })
+
+  test("have every root say where the branch name convention is read and settle the fallback names without searching tags or remote refs", () => {
+    for (const family of FAMILIES) {
+      const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
+      const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))
+      expect({
+        family,
+        found:
+          /\(CONTRIBUTING, AGENTS\.md,? (or )?CLAUDE\.md, else (the names of its )?recent branch(es)?\)/.test(
+            identity,
+          ),
+      }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: /(search no|without searching) tags or remote refs/.test(`${identity}\n${plan}`),
+      }).toEqual({ family, found: true })
+      expect({ family, found: /ls-remote/.test(`${identity}\n${plan}`) }).toEqual({
+        family,
+        found: false,
+      })
+    }
+  })
+
+  test("give the Claude root the vcs commit invocation where it first names the command, and no other root names it", () => {
+    const first = (family: Family) => read(join(INSTRUCTIONS, family, "root/identity.md"))
+    expect(first("claude-5.5")).toContain(
+      "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
+    )
+    expect(read(join(INSTRUCTIONS, "claude-5.5", "root/version-control.md"))).not.toContain(
+      "vcs --help",
+    )
+    for (const family of FAMILIES.filter((name) => name !== "claude-5.5"))
+      expect({ family, found: /vcs commit/.test(first(family)) }).toEqual({ family, found: false })
+  })
+
   test("refer to no skill that has been folded into the root rules or the CLI help", () => {
     for (const path of FILES)
       expect({

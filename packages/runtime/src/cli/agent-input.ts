@@ -22,8 +22,9 @@ export interface AgentInputHelp {
 }
 
 const DRAFT_FLAGS =
-  "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
+  "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
 const DRAFT_NOTES = [
+  "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -55,7 +56,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "assignment edit": {
     usage:
-      "assignment edit <id> [--objective <text>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+      "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -354,6 +355,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
 
 const draftFlags = {
   "role-task": one,
+  role: one,
   objective: one,
   scope: many,
   constraint: many,
@@ -399,6 +401,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     }
     const roleTask = value(args, "role-task")
     const objective = value(args, "objective")
+    const role = value(args, "role")
     const givenCriteria = args.values["criterion"]
     if (roleTask === undefined) return yield* invalid(usage, "Missing --role-task")
     if (objective === undefined) return yield* invalid(usage, "Missing --objective")
@@ -423,6 +426,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       return yield* invalid(usage, "--serves expects criterion ids such as c1,c3")
     const draft = {
       roleTask,
+      ...(role === undefined ? {} : { role }),
       objective,
       criteria,
       scope: list("scope"),
@@ -487,6 +491,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
       argv,
       {
         objective: one,
+        role: one,
         "follow-up-of": one,
         "clear-follow-up-of": toggle,
         screen: toggle,
@@ -507,6 +512,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
     if (args.switches.has("screen") && args.switches.has("no-screen"))
       return yield* invalid(usage, "Use either --screen or --no-screen")
     const objective = value(args, "objective")
+    const role = value(args, "role")
     const lists: Record<string, unknown> = {}
     for (const { flag, field, options } of EDIT_LISTS) {
       const edit = yield* itemEdit(args, usage, flag, options)
@@ -514,6 +520,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
     }
     const fields = {
       ...(objective === undefined ? {} : { objective }),
+      ...(role === undefined ? {} : { role }),
       ...lists,
       ...(followUp === undefined ? {} : { followUpOf: followUp }),
       ...(args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {}),
@@ -523,7 +530,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
     if (Object.keys(fields).length === 0)
       return yield* invalid(
         usage,
-        "Supply at least one field to change: --objective, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen",
+        "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen",
       )
     yield* decode(assignment.schemas.edit, { ...fields, id }, usage)
     return { argv: [id], input: fields }

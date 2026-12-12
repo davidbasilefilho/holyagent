@@ -1332,12 +1332,14 @@ describe("agents", () => {
     const text = agent("holyagent")?.content ?? ""
     for (const part of [
       "Never work on a branch the platform assigns",
-      "Before the first commit, check `git branch --show-current`",
-      "first create the conventional branch",
-      "commit and push only there",
+      "Before reading files to change, check `git branch --show-current`",
+      "create the conventional branch there, then read, edit, commit and push only there",
       "If the push is refused, stop, report and ask through AskUserQuestion whether to push to the assigned branch",
       "a branch the user named as the work branch is not one",
-      "it is never a default, so park the push when the user is away",
+      "it is never a default, so park it when the user is away",
+      "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
+      "search no tags or remote refs",
+      "commit with `holyagent-cli vcs commit -m <headline> [-m <body>] -- <paths…>`",
       "a decision the rules reserve for the user's answer (pushing to the platform-assigned branch, approvals) is parked, never defaulted",
       "never work around a refused push",
       "`exp/<experiment>/<type>/<change>` for work with no published version",
@@ -1351,6 +1353,8 @@ describe("agents", () => {
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
     for (const part of [
       "use it as the work branch",
+      "flags in `holyagent-cli vcs --help`",
+      "Before the first commit, check `git branch --show-current`",
       "may have pushed",
       "cloud sessions may push only",
       "When the platform assigns a branch",
