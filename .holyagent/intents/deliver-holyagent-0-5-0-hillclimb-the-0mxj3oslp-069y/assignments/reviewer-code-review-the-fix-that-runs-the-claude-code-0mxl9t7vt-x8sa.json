@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxl9t7vt-x8sa",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "slug": "review-the-fix-that-runs-the-claude-code",
+  "objective": "Review the fix that runs the Claude Code visual reviewer as a read-only inspector, against the merge-ready bar.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-visual-reviewer (branch fix/visual-reviewer-read-only, committed at d59e741, deps installed; leave it unchanged). Range: 73b90bc6..d59e741. Diff file (generated dist and manifests excluded): /home/user/holyagent-work/visual-r1.diff. The writer's report: /home/user/holyagent-work/reports2/unxh.md. The findings it repairs: B1 in /home/user/holyagent-work/reports2/assignment-0mxl7es0l-a2en.md, F3 and F4 in /home/user/holyagent-work/reports2/assignment-0mxl7etax-oxev.md.",
+    "Check that Reviewer.visual on Claude resolves only to agents with the 0.4.5 read-only allowlist (no Write, Edit, Bash, Monitor), that Worker.visual and every writer route keep their tools, that the new inspector kind is consistent across core routing, the Claude build, Pi, Codex, the root routing text and the requirements, that removing the root skill router and hillclimb from readers drops nothing a role needs, and that the count and docs edits are accurate. Run the targeted tests of the changed modules; the root runs the full suite."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every changed file is reviewed against the merge-ready bar, and each finding gives file, line, severity (blocking or optional), a concrete failure scenario and a fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each blocking finding is backed by a reproduction, a failing test or a source trace",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxl91j88-unxh"
+  ],
+  "createdAt": "2026-12-13T03:14:56.681Z"
+}
