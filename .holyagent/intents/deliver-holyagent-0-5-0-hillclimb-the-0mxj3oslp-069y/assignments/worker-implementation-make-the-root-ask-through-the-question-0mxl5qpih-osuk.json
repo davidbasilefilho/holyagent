@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "make-the-root-ask-through-the-question",
   "objective": "Make the root ask through the question tool before any action that needs the user's approval, settings changes included, without adding questions to work that needs none",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-approval-question, branch fix/root-approval-question from dev 9fdeca65 (it includes the state-mode, legibility and merge-ready changes). Make no version-control writes; report changed paths.",
     "Bug seen on 0.4.5: the user had created a crates.io account and asked to get everything ready; the root said it would apply repository settings it judged safe (squash-only merges, a read-only token, publishing environments); the user replied 'faça pergunta com o que precisa do meu ok' (ask with a question for what needs my ok) and the root kept applying them without asking. The maintainer calls asking through the question tool for anything that needs approval a root invariant.",
@@ -66,5 +66,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T01:21:09.733Z"
+  },
   "createdAt": "2026-12-13T01:21:01.098Z"
 }
