@@ -13756,8 +13756,9 @@ var init_budget = __esm(() => {
   };
 });
 
-var NAMESPACE_PREFIX = "holyagent:", CODEX_PREFIX = "holyagent-", agentTypeName = (type) => {
-  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value));
+var NAMESPACE_PREFIX = "holyagent:", CODEX_PREFIX = "holyagent-", agentTypeName = (type, host) => {
+  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX];
+  const prefix = prefixes.find((value) => type.startsWith(value));
   return prefix === undefined ? type : type.slice(prefix.length);
 }, passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
@@ -13769,7 +13770,7 @@ var NAMESPACE_PREFIX = "holyagent:", CODEX_PREFIX = "holyagent-", agentTypeName 
       model: warm.model,
       effort: warm.effort
     };
-  const name = facts.type === undefined ? undefined : agentTypeName(facts.type);
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
   const base = name === undefined ? undefined : baseAgentNamed(name);
   const passed = passedEffort(facts.effort);
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
@@ -14254,7 +14255,8 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
         return lease;
       if (!announced) {
         announced = true;
-        yield* (options.onWait ?? (() => void_3))(`waiting for a heavy-check slot: ${reading.heavyChecks} of ${slots} in use on ${reading.cores} cores`);
+        const inUse = yield* liveLeases(directory).pipe(orElseSucceed2(() => reading.heavyChecks));
+        yield* (options.onWait ?? (() => void_3))(`waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`);
       }
       yield* watching.wait;
     }
@@ -18458,7 +18460,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
     if ("agent" in request) {
       const agent = request.agent;
       const launchable = agentsFor(route, found.screen);
-      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
+      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
           message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
         });
@@ -27649,7 +27651,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () 
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
   const agents = agentsFor(route, assignment.screen);
-  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type);
+  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
   if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
     return yield* new AgentMismatch({
       expected: agents.join(" or "),
@@ -37213,6 +37215,7 @@ ${cleanedBelow}
 });
 
 import { tmpdir as tmpdir7 } from "os";
+import { dirname as dirname18, resolve as resolve15 } from "path";
 var SIGNALS2, HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD", inherited = (argv, call, lease) => callback2((resume) => {
   const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
@@ -37292,10 +37295,11 @@ var init_lease2 = __esm(() => {
         return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
 `, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map5((code) => new Verbatim("", "", code)));
       };
+      const directory = leaseDirectory(call.env, tmpdir7());
       const held = call.env[HELD_LEASE_ENV] ?? "";
-      if (held !== "" && (yield* isLiveLease(held)))
+      if (held !== "" && dirname18(resolve15(held)) === resolve15(directory) && (yield* isLiveLease(held)))
         return yield* run(undefined);
-      return yield* withLease(leaseDirectory(call.env, tmpdir7()), run, { onWait });
+      return yield* withLease(directory, run, { onWait });
     })
   };
   LEASE_COMMANDS = [leaseRun];
@@ -39462,7 +39466,7 @@ var init_text = __esm(() => {
 
 import { lstat as lstat12, mkdir as mkdir13, mkdtemp as mkdtemp5, readdir as readdir11, rename as rename9, rm as rm17, stat as stat8, writeFile as writeFile7 } from "fs/promises";
 import { userInfo as userInfo2 } from "os";
-import { basename as basename10, dirname as dirname18, join as join49, posix as posix11, win32 as win3215 } from "path";
+import { basename as basename10, dirname as dirname19, join as join49, posix as posix11, win32 as win3215 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : posix11, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
@@ -39518,7 +39522,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   return;
 }), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false))), isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function", importPackagedTui = (bundle) => gen2(function* () {
   const preload = yield* try_2({
-    try: () => Bun.resolveSync("@opentui/solid/preload", dirname18(bundle)),
+    try: () => Bun.resolveSync("@opentui/solid/preload", dirname19(bundle)),
     catch: (cause) => unavailable3("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
@@ -39575,7 +39579,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
-  const parent = dirname18(directory);
+  const parent = dirname19(directory);
   const prefix = `.${basename10(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir11(parent));
@@ -39585,7 +39589,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join49(dirname18(directory), `.${basename10(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join49(dirname19(directory), `.${basename10(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
@@ -39607,7 +39611,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
-  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname18(directory)])
+  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname19(directory)])
     yield* privateFolder(folder, uid, true);
   yield* privateFolder(directory, uid, false);
   if (!(yield* installed(directory, packages, lock))) {
@@ -39639,8 +39643,8 @@ var init_load3 = __esm(() => {
   STALE_AFTER_MS = 60 * 60 * 1000;
 });
 
-import { dirname as dirname19, join as join50 } from "path";
-var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join50(dirname19(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
+import { dirname as dirname20, join as join50 } from "path";
+var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join50(dirname20(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
   present(`${NAME2}: ${plan.state}`),
   ...(plan.profiles?.length ?? 0) === 0 ? [] : [
     present(`${NAME2}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
@@ -39856,7 +39860,7 @@ var init_browse_setup = __esm(() => {
   })));
 });
 
-import { dirname as dirname20, join as join51 } from "path";
+import { dirname as dirname21, join as join51 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
   init_dist();
@@ -39867,7 +39871,7 @@ var init_browser_preferences = __esm(() => {
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
   readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-    const file = join51(dirname20(userConfigFile(env)), "browse-selection.json");
+    const file = join51(dirname21(userConfigFile(env)), "browse-selection.json");
     const { value, text } = yield* readJsonObjectSnapshot(file);
     if (text === undefined)
       return { file, text, browsers: undefined };
@@ -46082,12 +46086,12 @@ import {
 import { tmpdir as tmpdir8 } from "os";
 import {
   basename as basename11,
-  dirname as dirname21,
+  dirname as dirname22,
   isAbsolute as isAbsolute16,
   join as join53,
   posix as posix12,
   relative as relative8,
-  resolve as resolve15,
+  resolve as resolve16,
   sep as sep8,
   win32 as win3217
 } from "path";
@@ -46101,7 +46105,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve15(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join53(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail11(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat13(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail11(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join53(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail11(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat13(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail11(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
   catch: () => fail11("Invalid Codex config.toml; left it unchanged")
 }), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
@@ -46246,7 +46250,7 @@ var init_setup2 = __esm(() => {
     { path: ["plugin", "list"], flags: ["json", "marketplace"] }
   ];
   canonicalProfile = fn2("canonicalCodexSetupProfile")(function* (candidate) {
-    const target = resolve15(candidate);
+    const target = resolve16(candidate);
     const root = yield* statOptional(target);
     if (root !== undefined && !root.isDirectory())
       return yield* fail11(`Not a real profile directory: ${target}`);
@@ -46254,7 +46258,7 @@ var init_setup2 = __esm(() => {
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
       suffix.unshift(basename11(ancestor));
-      ancestor = dirname21(ancestor);
+      ancestor = dirname22(ancestor);
     }
     return join53(yield* io3(ancestor, () => realpath9(ancestor)), ...suffix);
   });
@@ -46287,7 +46291,7 @@ var init_setup2 = __esm(() => {
     const allowed = new Set(expected.map(({ path }) => path));
     const directories = new Set([root]);
     for (const { path } of expected)
-      for (let parent = dirname21(path);parent !== root; parent = dirname21(parent))
+      for (let parent = dirname22(path);parent !== root; parent = dirname22(parent))
         directories.add(parent);
     for (const directory of directories) {
       const absolute = yield* inside3(home, directory);
@@ -46319,7 +46323,7 @@ var init_setup2 = __esm(() => {
     return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
   });
   priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
-    const oldHome = dirname21(dirname21(market));
+    const oldHome = dirname22(dirname22(market));
     const expected = join53(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
@@ -46665,7 +46669,7 @@ var init_setup2 = __esm(() => {
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
     const lockPath = yield* inside3(home, delegationLock);
     const path = yield* inside3(home, name);
-    yield* io3(lockPath, () => mkdir14(dirname21(lockPath), { recursive: true, mode: 448 }));
+    yield* io3(lockPath, () => mkdir14(dirname22(lockPath), { recursive: true, mode: 448 }));
     yield* acquireUseRelease2(io3(lockPath, () => open8(lockPath, "wx", 384)).pipe(mapError2(() => fail11("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
       const original = yield* statOptional(path);
       const windows = process.platform === "win32";
@@ -46730,7 +46734,7 @@ var init_setup2 = __esm(() => {
     if (expected === content)
       return;
     const path = yield* inside3(home, relativePath);
-    yield* io3(path, () => mkdir14(dirname21(path), { recursive: true }));
+    yield* io3(path, () => mkdir14(dirname22(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail11(`Profile changed ${during}: ${path}`);
     if (expected === undefined) {
@@ -46767,7 +46771,7 @@ var init_setup2 = __esm(() => {
     if (!isAbsolute16(options.home))
       return yield* fail11("--codex-home must be an absolute path");
     const home = yield* canonicalProfile(options.home);
-    if (home === dirname21(home))
+    if (home === dirname22(home))
       return yield* fail11("Choose a dedicated Codex profile, not a filesystem root");
     const freshProfile = (yield* statOptional(home)) === undefined;
     const version = options.version ?? CODEX_ASSET_VERSION;
@@ -47058,7 +47062,7 @@ var init_setup2 = __esm(() => {
             const legacyPath = yield* inside3(home, asset.path);
             const backupRelative = join53(backupRoot, asset.path);
             const backup = yield* inside3(home, backupRelative);
-            yield* io3(backup, () => mkdir14(dirname21(backup), { recursive: true, mode: 448 }));
+            yield* io3(backup, () => mkdir14(dirname22(backup), { recursive: true, mode: 448 }));
             if ((yield* read2(home, asset.path)) !== asset.content)
               return yield* fail11("The legacy skill changed. Review it before migrating.");
             yield* gen2(function* () {
@@ -47066,7 +47070,7 @@ var init_setup2 = __esm(() => {
               const removed = yield* gen2(function* () {
                 if ((yield* read2(home, backupRelative)) !== asset.content)
                   return yield* fail11("The legacy skill was edited during migration.");
-                yield* io3(legacyPath, () => rmdir3(dirname21(legacyPath)));
+                yield* io3(legacyPath, () => rmdir3(dirname22(legacyPath)));
               }).pipe(result2);
               if (removed._tag === "Failure") {
                 const restored = yield* io3(legacyPath, () => linkFile(backup, legacyPath)).pipe(result2);
@@ -47089,7 +47093,7 @@ var init_setup2 = __esm(() => {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
               const backup = asset.conflict ? yield* inside3(home, join53(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
-                yield* io3(backup, () => mkdir14(dirname21(backup), { recursive: true, mode: 448 }));
+                yield* io3(backup, () => mkdir14(dirname22(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
               rootWrite = { before: asset.before, after: asset.content };
               if (backup !== undefined) {
@@ -47216,7 +47220,7 @@ var init_setup2 = __esm(() => {
       return yield* fail11(`Profile changed ${WHILE_OFF}: ${path}`);
     yield* io3(path, () => rm18(path));
     const own = join53(home, "holyagent");
-    for (let parent = dirname21(path);withinFolder(own, parent); parent = dirname21(parent)) {
+    for (let parent = dirname22(path);withinFolder(own, parent); parent = dirname22(parent)) {
       const emptied = yield* tryPromise2(() => rmdir3(parent)).pipe(as2(true), orElseSucceed2(() => false));
       if (!emptied)
         break;
@@ -47399,7 +47403,7 @@ var browserSubject = (detail, mark) => {
 };
 
 import { lstat as lstat14, mkdir as mkdir15, mkdtemp as mkdtemp8, writeFile as writeFile9 } from "fs/promises";
-import { dirname as dirname22, join as join54, resolve as resolve16 } from "path";
+import { dirname as dirname23, join as join54, resolve as resolve17 } from "path";
 
 class SetupResult {
   title;
@@ -47449,7 +47453,7 @@ var init_result_file = __esm(() => {
   init_load2();
   init_text();
   saveSetupResult = fn2("saveSetupResult")(function* (report, dryRun, env) {
-    const directory = resolve16(dirname22(userConfigFile(env)), "setup-reports");
+    const directory = resolve17(dirname23(userConfigFile(env)), "setup-reports");
     const title = resultHeadline(report.ok, dryRun);
     const sections = summarizeResult(report, dryRun);
     const code = report.ok ? 0 : 1;
@@ -48463,7 +48467,7 @@ import {
   statSync as statSync3,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname23, isAbsolute as isAbsolute17, join as join55, resolve as resolve17 } from "path";
+import { delimiter as delimiter3, dirname as dirname24, isAbsolute as isAbsolute17, join as join55, resolve as resolve18 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute17(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -48490,7 +48494,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve17(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve18(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
   try: () => void mkdirSync5(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
@@ -48675,7 +48679,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 `;
     if (existsSync6(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync7(file, "utf8") === body)
       return;
-    mkdirSync5(dirname23(file), { recursive: true });
+    mkdirSync5(dirname24(file), { recursive: true });
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
@@ -48812,7 +48816,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
     const file = join55(folder, path);
-    mkdirSync5(dirname23(file), { recursive: true });
+    mkdirSync5(dirname24(file), { recursive: true });
     const text = existsSync6(file) ? readFileSync7(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
@@ -50835,7 +50839,7 @@ var init_settings9 = __esm(() => {
 });
 
 import { stat as stat10 } from "fs/promises";
-import { dirname as dirname24 } from "path";
+import { dirname as dirname25 } from "path";
 var StateSyncRefused, REMOTE = "origin", PULL_TIMEOUT_MS = 30000, PUSH_TIMEOUT_MS = 60000, said = (ran) => `${ran.stderr}
 ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
 `).slice(-6).join(`
@@ -50846,7 +50850,7 @@ ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
   path: worktree,
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 })))), stateWorktree = (tree, env, branch) => gen2(function* () {
-  const worktree = dirname24(tree.directory);
+  const worktree = dirname25(tree.directory);
   const present = yield* io(worktree, () => stat10(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
@@ -53963,7 +53967,7 @@ var init_meter = __esm(() => {
   PI_FAMILIES = Object.keys(PI_REMINDERS);
 });
 
-import { dirname as dirname25, join as join60 } from "path";
+import { dirname as dirname26, join as join60 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var usageModules = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load5(), exports_load2))),
@@ -53975,12 +53979,12 @@ var usageModules = () => all2([
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise2(() => Bun.file(manifest).exists());
-  return present ? dirname25(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname26(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
 }), claudeRootOf = (call) => gen2(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname25(dirname25(Bun.main));
+  const root = dirname26(dirname26(Bun.main));
   const present = yield* promise2(() => Bun.file(join60(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 }), USAGE_COMMANDS;
@@ -54559,7 +54563,7 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat15, realpath as realpath10, stat as stat11, writeFile as writeFile10 } from "fs/promises";
-import { basename as basename13, dirname as dirname26, extname, isAbsolute as isAbsolute18, join as join61, relative as relative9, resolve as resolve18, sep as sep10 } from "path";
+import { basename as basename13, dirname as dirname27, extname, isAbsolute as isAbsolute18, join as join61, relative as relative9, resolve as resolve19, sep as sep10 } from "path";
 var failed5 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
@@ -54632,7 +54636,7 @@ var init_cloud = __esm(() => {
         return join61(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
         return yield* failed5(failure);
-      const parent = dirname26(ancestor);
+      const parent = dirname27(ancestor);
       if (parent === ancestor)
         return yield* failed5(failure);
       missing.unshift(basename13(ancestor));
@@ -54642,11 +54646,11 @@ var init_cloud = __esm(() => {
   destination = fn2("codexCloudArchiveDestination")(function* (env, cwd, output) {
     if (!isOrdinaryZip(output))
       return yield* failed5("Choose a local .zip file after --output.");
-    const requested = resolve18(cwd, output);
+    const requested = resolve19(cwd, output);
     if (!isOrdinaryZip(requested))
       return yield* failed5("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath10(dirname26(requested)),
+      try: () => realpath10(dirname27(requested)),
       catch: () => failed5("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
@@ -54662,8 +54666,8 @@ var init_cloud = __esm(() => {
     const homes = new Set([
       join61(homeDirectory2(env), ".codex"),
       join61(nativeUserHome(env), ".codex"),
-      resolve18(env["HOLYAGENT_HOME"] || join61(homeDirectory2(env), ".holyagent"), "codex"),
-      ...configuredHome === undefined ? [] : [resolve18(cwd, configuredHome)]
+      resolve19(env["HOLYAGENT_HOME"] || join61(homeDirectory2(env), ".holyagent"), "codex"),
+      ...configuredHome === undefined ? [] : [resolve19(cwd, configuredHome)]
     ]);
     for (const home of homes) {
       if (inside4(home, requested))
@@ -54861,7 +54865,7 @@ var init_context8 = __esm(() => {
 
 import { constants as constants11, fstatSync } from "fs";
 import { open as open9, stat as stat12 } from "fs/promises";
-import { resolve as resolve19 } from "path";
+import { resolve as resolve20 } from "path";
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
 ${plainText(output.label)}:
 ${plainText(output.text)}
@@ -55028,7 +55032,7 @@ ${plainText(output.text)}
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve19(host.cwd, directory);
+  const cwd = resolve20(host.cwd, directory);
   const location = yield* tryPromise2({
     try: () => stat12(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -55117,9 +55121,9 @@ ${plainText(output.text)}
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve19(host.cwd, adapted.reportFile));
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve20(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve19(host.cwd, args.positionals[0] ?? "");
+    const path = resolve20(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise2(() => stat12(path)).pipe(orElseSucceed2(() => {
       return;
     }));

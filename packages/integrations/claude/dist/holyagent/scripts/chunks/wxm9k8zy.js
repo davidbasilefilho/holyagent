@@ -1425,8 +1425,9 @@ var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "c
 
 var NAMESPACE_PREFIX = "holyagent:";
 var CODEX_PREFIX = "holyagent-";
-var agentTypeName = (type) => {
-  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value));
+var agentTypeName = (type, host) => {
+  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX];
+  const prefix = prefixes.find((value) => type.startsWith(value));
   return prefix === undefined ? type : type.slice(prefix.length);
 };
 var passedEffort = (value) => {
@@ -1440,7 +1441,7 @@ var launchProfile = (route, facts, warm) => {
       model: warm.model,
       effort: warm.effort
     };
-  const name = facts.type === undefined ? undefined : agentTypeName(facts.type);
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
   const base = name === undefined ? undefined : baseAgentNamed(name);
   const passed = passedEffort(facts.effort);
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
@@ -1936,7 +1937,8 @@ var acquireLease = (directory, options = {}) => gen(function* () {
         return lease;
       if (!announced) {
         announced = true;
-        yield* (options.onWait ?? (() => void_))(`waiting for a heavy-check slot: ${reading.heavyChecks} of ${slots} in use on ${reading.cores} cores`);
+        const inUse = yield* liveLeases(directory).pipe(orElseSucceed(() => reading.heavyChecks));
+        yield* (options.onWait ?? (() => void_))(`waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`);
       }
       yield* watching.wait;
     }
@@ -6029,7 +6031,7 @@ var record = (context, input) => gen(function* () {
     if ("agent" in request) {
       const agent = request.agent;
       const launchable = agentsFor(route, found.screen);
-      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
+      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
           message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
         });
@@ -10044,7 +10046,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./hyjmf0vb.js"));
+var setupCommands = () => promise(() => import("./mavzdh8c.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

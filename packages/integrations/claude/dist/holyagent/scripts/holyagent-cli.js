@@ -124,7 +124,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/243vgg8e.js";
+} from "./chunks/wxm9k8zy.js";
 import"./chunks/v6sqpcnp.js";
 import {
   inCloudSession,
@@ -1668,7 +1668,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/hyjmf0vb.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/mavzdh8c.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1904,6 +1904,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { tmpdir } from "os";
+import { dirname, resolve } from "path";
 var SIGNALS = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -1978,10 +1979,11 @@ var leaseRun = {
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
 `, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
     };
+    const directory = leaseDirectory(call.env, tmpdir());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    if (held !== "" && (yield* isLiveLease(held)))
+    if (held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held)))
       return yield* run(undefined);
-    return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait });
+    return yield* withLease(directory, run, { onWait });
   })
 };
 var LEASE_COMMANDS = [leaseRun];
@@ -2054,7 +2056,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { stat } from "fs/promises";
-import { dirname } from "path";
+import { dirname as dirname2 } from "path";
 class StateSyncRefused extends TaggedError("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -2077,7 +2079,7 @@ var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config"
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
-  const worktree = dirname(tree.directory);
+  const worktree = dirname2(tree.directory);
   const present = yield* io(worktree, () => stat(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
   if (!present)
     return;
@@ -2435,7 +2437,7 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname2, join } from "path";
+import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
   promise(() => import("./chunks/nh8y0p8d.js")),
@@ -2449,13 +2451,13 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => Bun.file(manifest).exists());
-  return present ? dirname2(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname3(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname2(dirname2(Bun.main));
+  const root = dirname3(dirname3(Bun.main));
   const present = yield* promise(() => Bun.file(join(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
@@ -2526,7 +2528,7 @@ var AGENT_PROFILE = {
 
 import { constants, fstatSync } from "fs";
 import { open, stat as stat2 } from "fs/promises";
-import { resolve } from "path";
+import { resolve as resolve2 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -2749,7 +2751,7 @@ var projectContext = (given, host, surface) => gen(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve(host.cwd, directory);
+  const cwd = resolve2(host.cwd, directory);
   const location = yield* tryPromise({
     try: () => stat2(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -2839,9 +2841,9 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve2(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve(host.cwd, args.positionals[0] ?? "");
+    const path = resolve2(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise(() => stat2(path)).pipe(orElseSucceed(() => {
       return;
     }));

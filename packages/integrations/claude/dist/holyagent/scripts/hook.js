@@ -21885,8 +21885,9 @@ init_dist();
 init_route();
 var NAMESPACE_PREFIX = "holyagent:";
 var CODEX_PREFIX = "holyagent-";
-var agentTypeName = (type) => {
-  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value));
+var agentTypeName = (type, host) => {
+  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX];
+  const prefix = prefixes.find((value) => type.startsWith(value));
   return prefix === undefined ? type : type.slice(prefix.length);
 };
 var passedEffort = (value) => {
@@ -21900,7 +21901,7 @@ var launchProfile = (route, facts, warm) => {
       model: warm.model,
       effort: warm.effort
     };
-  const name = facts.type === undefined ? undefined : agentTypeName(facts.type);
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
   const base = name === undefined ? undefined : baseAgentNamed(name);
   const passed = passedEffort(facts.effort);
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier);
@@ -23290,7 +23291,7 @@ var record3 = (context, input) => gen2(function* () {
     if ("agent" in request) {
       const agent = request.agent;
       const launchable = agentsFor(route, found.screen);
-      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
+      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type, context.host)))
         return yield* new InvalidDraft({
           message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
         });
@@ -29533,7 +29534,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () 
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
   const agents = agentsFor(route, assignment.screen);
-  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type);
+  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
   if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
     return yield* new AgentMismatch({
       expected: agents.join(" or "),

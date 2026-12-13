@@ -1,4 +1,5 @@
 import { tmpdir } from "node:os"
+import { dirname, resolve } from "node:path"
 
 import {
   isLiveLease,
@@ -141,10 +142,17 @@ const leaseRun: Command = {
       }
       // Already inside a lease this process tree holds: run under it instead of waiting for it. The
       // variable counts only while the lease it names is held: a process that outlived its lease
-      // keeps the variable, and must queue for a slot like any other.
+      // keeps the variable, and must queue for a slot like any other. Only a lease of this machine's
+      // lease folder counts, so a file merely named like one elsewhere cannot skip the queue.
+      const directory = leaseDirectory(call.env, tmpdir())
       const held = call.env[HELD_LEASE_ENV] ?? ""
-      if (held !== "" && (yield* isLiveLease(held))) return yield* run(undefined)
-      return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait })
+      if (
+        held !== "" &&
+        dirname(resolve(held)) === resolve(directory) &&
+        (yield* isLiveLease(held))
+      )
+        return yield* run(undefined)
+      return yield* withLease(directory, run, { onWait })
     }),
 }
 

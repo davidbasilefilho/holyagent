@@ -433,7 +433,10 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
           if ("agent" in request) {
             const agent = request.agent
             const launchable = agentsFor(route, found.screen)
-            if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
+            if (
+              request.type !== undefined &&
+              !launchable.includes(agentTypeName(request.type, context.host))
+            )
               return yield* new InvalidDraft({
                 message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
                   // Codex runs the role's profile only, under the name setup writes for it.

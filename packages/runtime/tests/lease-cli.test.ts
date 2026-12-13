@@ -127,10 +127,13 @@ describe("lease run", () => {
     const dead = join(leases, "heavy-5.lease")
     // A holder that has ended: a process id no live process has.
     await writeFile(dead, "2147483646\n")
+    // A live holder's file, but outside the lease folder: the name alone does not make it a lease.
+    await writeFile(join(base, "heavy-0.lease"), `${process.pid}\n`)
     for (const stale of [
       join(leases, "heavy-3.lease"), // released: the file is gone
       dead, // its holder died
       join(base, "notes.txt"), // not a lease at all
+      join(base, "heavy-0.lease"), // named like one, outside the lease folder
       "x",
     ]) {
       const stalled = decode(

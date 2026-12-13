@@ -365,8 +365,13 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
         if (lease !== undefined) return lease
         if (!announced) {
           announced = true
+          // Counted again after the failed attempt: a contender that took a slot in between would
+          // otherwise leave the message with the count from before it.
+          const inUse = yield* liveLeases(directory).pipe(
+            Effect.orElseSucceed(() => reading.heavyChecks),
+          )
           yield* (options.onWait ?? (() => Effect.void))(
-            `waiting for a heavy-check slot: ${reading.heavyChecks} of ${slots} in use on ${reading.cores} cores`,
+            `waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`,
           )
         }
         yield* watching.wait

@@ -42,7 +42,8 @@ export const launchTransition = (
     // A screen Assignment may be launched as the agent file of either form; the one a machine
     // uses is decided at dispatch, and a plain agent never carries the screen tools.
     const agents = agentsFor(route, assignment.screen)
-    const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type)
+    const launched =
+      launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host)
     if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
       return yield* new AgentMismatch({
         expected: agents.join(" or "),
