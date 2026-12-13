@@ -1,16 +1,15 @@
 import { realpathSync } from "node:fs"
 
+import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
 import { Effect } from "effect"
 
 import { bunxReleaseChannel } from "../../../core/src/setup/package-runner.ts"
 import { savedChannel } from "../setup/channel.ts"
+import { errorMessage } from "../setup/errors.ts"
 import { added, hint, present, type Report } from "../setup/report.ts"
 import { askChannel } from "../telemetry/choices.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
-
-// The settings module carries the config schema, so only a run that writes the channel loads it.
-const settings = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
 
 /** What one setup run does about the release channel. */
 export interface ChannelStep {
@@ -84,7 +83,7 @@ export const channelStep = Effect.fn("channelStep")(function* (step: ChannelStep
     } satisfies Report
   if (dryRun) return { lines: [hint(`channel: would save ${wanted}`)], ok: true } satisfies Report
   return yield* Effect.gen(function* () {
-    const core = yield* settings()
+    const core = yield* loadSettings()
     const key = yield* core.requireSetting("releaseChannel")
     yield* core.setSetting({ env, root: undefined }, "user", key, wanted)
     return {
@@ -94,9 +93,7 @@ export const channelStep = Effect.fn("channelStep")(function* (step: ChannelStep
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed({
-        lines: [
-          `! channel: could not save ${wanted}: ${error instanceof Error ? error.message : String(error)}`,
-        ],
+        lines: [`! channel: could not save ${wanted}: ${errorMessage(error)}`],
         ok: false,
       } satisfies Report),
     ),

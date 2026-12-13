@@ -23,11 +23,13 @@ import { harnessOf, telemetryFolder } from "../src/telemetry/folder.ts"
 import { MAX_FILE_BYTES } from "../src/telemetry/limits.ts"
 import { ensureMachineId, readMachineId } from "../src/telemetry/machine.ts"
 import { commandName, recordRun, type RunRecord } from "../src/telemetry/record.ts"
+import { remoteProblem, savedRemoteProblem } from "../src/telemetry/remote.ts"
 import {
   telemetryAutosync,
   telemetryEnabled,
   telemetryMachineName,
 } from "../src/telemetry/setting.ts"
+import { writeSharedRemote } from "../src/telemetry/shared-remote.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 
 setDefaultTimeout(PROCESS_TIMEOUT_MS)
@@ -329,7 +331,7 @@ describe("the telemetry commands", () => {
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
   })
 
-  test("`remote` refuses a URL a shell would read, because it can go on a setup line run as root", async () => {
+  test("`remote` refuses a URL that cannot be saved as plain text on a setup line run as root, and says which characters", async () => {
     for (const url of [
       "https://example.test/r$(id).git",
       "https://example.test/r`id`.git",
@@ -338,12 +340,44 @@ describe("the telemetry commands", () => {
       "ssh://git@example.test/p&&id",
       "git@example.test:o/r'x",
       'git@example.test:o/r"x',
+      "https://[2001:db8::1]/team/r.git",
+      "https://example.test/team/r(1).git",
+      "https://münchen.example/team/r.git",
     ]) {
       const result = await cli(["telemetry", "remote", url])
       expect(result.code, url).toBe(2)
-      expect(result.stderr, url).toContain("a character a shell would read")
+      expect(result.stderr, url).toContain("cannot be saved as plain text on a setup line")
     }
     expect(existsSync(join(telemetry(), ".git"))).toBe(false)
+  })
+
+  test("a URL git can use is allowed to a sync, and only a URL that can also be saved on a setup line is saved", () => {
+    for (const url of [
+      "https://[2001:db8::1]/team/r.git",
+      "ssh://git@[2001:db8::1]:22/team/r.git",
+      "https://example.test/team/r(1).git",
+      "https://example.test/team/r!.git",
+      "https://münchen.example/team/r.git",
+    ]) {
+      expect(remoteProblem(url), url).toBeUndefined()
+      expect(savedRemoteProblem(url), url).toContain("cannot be saved as plain text")
+    }
+    for (const url of [
+      "https://example.test/team/r.git",
+      "ssh://git@example.test:2222/team/r.git",
+      "git@example.test:team/r.git",
+    ]) {
+      expect(remoteProblem(url), url).toBeUndefined()
+      expect(savedRemoteProblem(url), url).toBeUndefined()
+    }
+    // What git or the account could misuse is refused by both.
+    for (const url of [
+      "ext::sh -c id",
+      "-oProxyCommand=id",
+      "file:///tmp/x",
+      "https://u:p@h/r.git",
+    ])
+      expect(remoteProblem(url), url).toBeDefined()
   })
 
   test("`remote --adopt` keeps an origin the repository has, and a failure shows in `telemetry`", async () => {
@@ -739,6 +773,65 @@ describe("the background sync under Pi and Codex", () => {
       ).toEqual(["synced"])
     } finally {
       rename.mockRestore()
+      spawn.mockRestore()
+    }
+  })
+
+  test("runs that begin together start one adoption of the saved remote, also when one stalled between its check and its claim", async () => {
+    await autosync(false)
+    const env = {
+      HOME: root,
+      USERPROFILE: root,
+      HOLYAGENT_HOST: "pi",
+      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_TELEMETRY: "on",
+    }
+    await Effect.runPromise(writeSharedRemote(env, "https://example.com/me/records.git"))
+    const marker = join(hosts.pi.folder(), "adopting")
+    const run = () =>
+      Effect.runPromise(
+        recordRun({
+          command: "telemetry",
+          durationMs: 1,
+          exitCode: 0,
+          harness: "pi",
+          env,
+          script: join(root, "holyagent-cli.js"),
+        }),
+      )
+    const real = nodeFs.existsSync
+    let raced = false
+    // Another run claims the marker while this one is between its check (no marker) and its claim.
+    const exists = spyOn(nodeFs, "existsSync").mockImplementation(((path: nodeFs.PathLike) => {
+      if (!raced && path === marker) {
+        raced = true
+        nodeFs.writeFileSync(marker, "")
+        return false
+      }
+      return real(path)
+    }) as typeof nodeFs.existsSync)
+    const spawn = spyOn(Bun, "spawn").mockImplementation(
+      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+    )
+    try {
+      await run()
+      expect(raced).toBe(true)
+      // The other run's claim stands, so only that run starts the adoption.
+      expect(spawn).not.toHaveBeenCalled()
+      exists.mockRestore()
+      await run()
+      expect(spawn).not.toHaveBeenCalled()
+      // Once the claim is stale, one run takes it and starts one adoption.
+      const old = new Date(Date.now() - 6 * 60_000)
+      utimesSync(marker, old, old)
+      await run()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(1)
+      expect(
+        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("adopting")),
+      ).toEqual(["adopting"])
+    } finally {
+      exists.mockRestore()
       spawn.mockRestore()
     }
   })

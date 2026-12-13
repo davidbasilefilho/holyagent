@@ -9,6 +9,7 @@ import {
   acquireLease,
   busyCoresBetween,
   type CpuTimes,
+  isLiveLease,
   leaseDirectory,
   liveLeases,
   readMachine,
@@ -112,6 +113,26 @@ describe("heavy-check lease", () => {
     const again = await run(acquireLease(directory))
     expect(again.slot).toBe(0)
     await run(releaseLease(again))
+  })
+
+  test("a path counts as a held lease only while a live holder beats it", async () => {
+    const lease = await run(acquireLease(directory))
+    expect(await run(isLiveLease(lease.path))).toBe(true)
+    // A file that is no heavy-check lease is never one, whoever wrote it.
+    await writeFile(join(directory, "notes.lease"), `${process.pid}\n`)
+    expect(await run(isLiveLease(join(directory, "notes.lease")))).toBe(false)
+    expect(await run(isLiveLease(""))).toBe(false)
+    // A holder that died, a file nobody touched for too long and a file that is gone are not.
+    const child = Bun.spawn([process.execPath, "-e", ""])
+    await child.exited
+    const dead = join(directory, "heavy-7.lease")
+    await writeFile(dead, `${child.pid}\n`)
+    expect(await run(isLiveLease(dead))).toBe(false)
+    const old = new Date(Date.now() - STALE_MS - 5_000)
+    await utimes(lease.path, old, old)
+    expect(await run(isLiveLease(lease.path))).toBe(false)
+    await run(releaseLease(lease))
+    expect(await run(isLiveLease(lease.path))).toBe(false)
   })
 
   test("the machine is read at use time, with the heavy checks of the lease folder", async () => {

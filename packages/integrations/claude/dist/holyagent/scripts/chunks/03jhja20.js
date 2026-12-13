@@ -30,8 +30,6 @@ var remoteProblem = (url) => {
     return "the URL has whitespace or control characters";
   if (url.startsWith("-"))
     return "the URL starts with a dash";
-  if (/[^A-Za-z0-9._~:/@%+=,-]/.test(url))
-    return "the URL has a character a shell would read, such as $, `, ;, |, & or a quote";
   if (/^[a-z][a-z0-9+.-]*::/i.test(url))
     return "remote helper transports are not allowed";
   const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
@@ -58,6 +56,7 @@ var remoteProblem = (url) => {
     return "the URL has no host";
   return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
 };
+var savedRemoteProblem = (url) => remoteProblem(url) ?? (/[^A-Za-z0-9._~:/@%+=,-]/.test(url) ? "the URL has a character that cannot be saved as plain text on a setup line (only letters, digits and . _ ~ : / @ % + = , - can), such as $, `, ;, |, &, a quote, a bracket, a parenthesis or a letter outside ASCII" : undefined);
 var NAME = "[A-Za-z0-9_.-]+";
 var GITHUB_FORMS = [
   new RegExp(`^https://github\\.com/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
@@ -121,7 +120,7 @@ var readSharedRemote = (env) => {
     return succeed3(undefined);
   return try_(() => readFileSync(file, "utf8")).pipe(map3((text) => {
     const decoded = decodeFile(text);
-    return isSome(decoded) && remoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
+    return isSome(decoded) && savedRemoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
   }), orElseSucceed(() => {
     return;
   }));
@@ -144,4 +143,4 @@ var clearSharedRemote = (env) => {
 var hasOrigin = (folder) => try_(() => readFileSync(join(folder, ".git", "config"), "utf8")).pipe(map3((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed(() => false));
 var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap((url) => url === undefined ? succeed3(undefined) : hasOrigin(folder).pipe(map3((has) => has ? undefined : url))));
 
-export { writeFileAtomic, remoteProblem, githubRepository, readSharedRemote, writeSharedRemote, clearSharedRemote, adoptableRemote };
+export { writeFileAtomic, remoteProblem, savedRemoteProblem, githubRepository, readSharedRemote, writeSharedRemote, clearSharedRemote, adoptableRemote };

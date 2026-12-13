@@ -12,7 +12,7 @@ import {
 } from "./fpb08pdh.js";
 import {
   adoptableRemote
-} from "./nhwyb6mj.js";
+} from "./03jhja20.js";
 import {
   version
 } from "./zkea5x6j.js";
@@ -55,14 +55,13 @@ var commandName = (argv, commands) => {
   return found === undefined ? "unknown" : found.path.join(" ");
 };
 var day = (at) => at.slice(0, 10);
-var syncSoon = (folder, context, script) => try_(() => {
-  const marker = join(folder, SYNCED_FILE);
+var claimStart = (marker, intervalMs) => try_(() => {
   if (existsSync(marker)) {
-    if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS)
+    if (Date.now() - statSync(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync(marker, stale);
-    const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS;
+    const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
     if (fresh && !existsSync(marker))
       renameSync(stale, marker);
     else
@@ -72,7 +71,8 @@ var syncSoon = (folder, context, script) => try_(() => {
   }
   writeFileSync(marker, "", { flag: "wx" });
   return true;
-}).pipe(orElseSucceed(() => false), flatMap((claimed) => claimed ? try_(() => Bun.spawn({
+}).pipe(orElseSucceed(() => false));
+var syncSoon = (folder, context, script) => claimStart(join(folder, SYNCED_FILE), SYNC_INTERVAL_MS).pipe(flatMap((claimed) => claimed ? try_(() => Bun.spawn({
   cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
   env: { ...context.env, HOLYAGENT_HOST: context.harness },
   stdin: "ignore",
@@ -92,27 +92,21 @@ var recordRun = (context) => {
 var ADOPT_COMMAND = "telemetry remote";
 var ADOPTING_FILE = "adopting";
 var ADOPT_RETRY_MS = 5 * 60 * 1000;
-var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap((url) => url === undefined ? void_ : try_(() => {
-  const marker = join(folder, ADOPTING_FILE);
-  if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < ADOPT_RETRY_MS)
-    return;
-  writeFileSync(marker, "");
-  Bun.spawn({
-    cmd: [
-      process.execPath,
-      ...process.execArgv,
-      script,
-      ...ADOPT_COMMAND.split(" "),
-      url,
-      "--adopt"
-    ],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
-    detached: true
-  }).unref();
-}).pipe(tapError(() => try_(() => rmSync(join(folder, ADOPTING_FILE), { force: true })).pipe(ignore)))), ignore);
+var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap((url) => url === undefined ? void_ : claimStart(join(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap((claimed) => claimed ? try_(() => Bun.spawn({
+  cmd: [
+    process.execPath,
+    ...process.execArgv,
+    script,
+    ...ADOPT_COMMAND.split(" "),
+    url,
+    "--adopt"
+  ],
+  env: { ...context.env, HOLYAGENT_HOST: context.harness },
+  stdin: "ignore",
+  stdout: "ignore",
+  stderr: "ignore",
+  detached: true
+}).unref()).pipe(tapError(() => try_(() => rmSync(join(folder, ADOPTING_FILE), { force: true })).pipe(ignore))) : void_))), ignore);
 var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => {
   const at = new Date().toISOString();
   const record = {

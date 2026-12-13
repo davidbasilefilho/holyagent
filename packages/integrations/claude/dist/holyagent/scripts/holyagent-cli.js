@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/pjqn2tqz.js";
+} from "./chunks/0vd70cvs.js";
 import {
   StateIo,
   io,
@@ -12,7 +12,7 @@ import {
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/gygbz58r.js";
+} from "./chunks/jamwndcz.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -53,6 +53,7 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor,
+  isLiveLease,
   leaseDirectory,
   releaseLeaseSync,
   signalGroup,
@@ -123,21 +124,21 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/jhnt6jqq.js";
+} from "./chunks/wxm9k8zy.js";
 import"./chunks/v6sqpcnp.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/pk1pqpw4.js";
+} from "./chunks/pdtzasa2.js";
 import {
   Usage
-} from "./chunks/xxmcbwps.js";
+} from "./chunks/pcy2thsp.js";
 import"./chunks/bd27m906.js";
 import {
-  remoteProblem,
+  savedRemoteProblem,
   writeSharedRemote
-} from "./chunks/nhwyb6mj.js";
+} from "./chunks/03jhja20.js";
 import {
   harnessOf,
   telemetryFolder
@@ -146,11 +147,12 @@ import"./chunks/fpb08pdh.js";
 import {
   commandName,
   recordRun
-} from "./chunks/mj80p00x.js";
+} from "./chunks/8xtf5d3v.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/bvt612kt.js";
+} from "./chunks/w94rqxfj.js";
+import"./chunks/0sncb949.js";
 import"./chunks/6wm1b8am.js";
 import {
   version
@@ -1330,7 +1332,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       const raw = stringFlag(call.args, "state");
       const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, "assignment list [--state <state>] [--all] [--full]");
       const rawKind = stringFlag(call.args, "kind");
-      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual");
+      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual|inspector");
       const role = stringFlag(call.args, "role");
       const found = yield* list(context, {
         all: booleanFlag(call.args, "all"),
@@ -1478,7 +1480,7 @@ var reportsNotes = (words) => words.journal === undefined ? [] : [
 ];
 var RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)";
 var CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]";
-var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]";
+var LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]";
 var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
@@ -1643,7 +1645,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/n3zqh1s7.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/cgw7yj0a.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1666,7 +1668,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/kn9hppw7.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/mavzdh8c.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1902,6 +1904,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { tmpdir } from "os";
+import { dirname, resolve } from "path";
 var SIGNALS = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -1976,9 +1979,11 @@ var leaseRun = {
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
 `, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
     };
-    if ((call.env[HELD_LEASE_ENV] ?? "") !== "")
+    const directory = leaseDirectory(call.env, tmpdir());
+    const held = call.env[HELD_LEASE_ENV] ?? "";
+    if (held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held)))
       return yield* run(undefined);
-    return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait });
+    return yield* withLease(directory, run, { onWait });
   })
 };
 var LEASE_COMMANDS = [leaseRun];
@@ -2051,7 +2056,7 @@ var OVERVIEW_COMMANDS = [
 ];
 
 import { stat } from "fs/promises";
-import { dirname } from "path";
+import { dirname as dirname2 } from "path";
 class StateSyncRefused extends TaggedError("StateSyncRefused") {
   get message() {
     return `The state branch was not synced: ${this.reason}`;
@@ -2074,7 +2079,7 @@ var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config"
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
-  const worktree = dirname(tree.directory);
+  const worktree = dirname2(tree.directory);
   const present = yield* io(worktree, () => stat(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
   if (!present)
     return;
@@ -2264,10 +2269,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/aa3qgbkx.js"));
+var repository = () => promise(() => import("./chunks/kxscx1ae.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/xggpww32.js")),
+  promise(() => import("./chunks/e6ttfkj3.js")),
   promise(() => import("./chunks/rqmsm90y.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2362,7 +2367,7 @@ var TELEMETRY_SUBCOMMANDS = [
     positionals: 1,
     run: (call) => gen(function* () {
       const url = call.args.positionals[0] ?? "";
-      const problem = remoteProblem(url);
+      const problem = savedRemoteProblem(url);
       if (problem !== undefined)
         return yield* new Usage({
           message: `Not a usable remote: ${problem}`,
@@ -2432,13 +2437,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname2, join } from "path";
+import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/x9yxc6qx.js")),
+  promise(() => import("./chunks/nh8y0p8d.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/jgs554ab.js"));
+var meterModule = () => promise(() => import("./chunks/3bmv5783.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2446,13 +2451,13 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => Bun.file(manifest).exists());
-  return present ? dirname2(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname3(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname2(dirname2(Bun.main));
+  const root = dirname3(dirname3(Bun.main));
   const present = yield* promise(() => Bun.file(join(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
@@ -2523,7 +2528,7 @@ var AGENT_PROFILE = {
 
 import { constants, fstatSync } from "fs";
 import { open, stat as stat2 } from "fs/promises";
-import { resolve } from "path";
+import { resolve as resolve2 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -2746,7 +2751,7 @@ var projectContext = (given, host, surface) => gen(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve(host.cwd, directory);
+  const cwd = resolve2(host.cwd, directory);
   const location = yield* tryPromise({
     try: () => stat2(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -2836,9 +2841,9 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve(host.cwd, adapted.reportFile));
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve2(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve(host.cwd, args.positionals[0] ?? "");
+    const path = resolve2(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise(() => stat2(path)).pipe(orElseSucceed(() => {
       return;
     }));

@@ -11,6 +11,7 @@ import {
   SESSION_REMINDER,
   sessionContext,
 } from "../src/cli/sessioncontext.ts"
+import { piContext } from "../src/hooks/pi-context.ts"
 import { ROOT_CORE, ROOT_CORE_FILES } from "../src/instructions/claude-5.5/root-core.ts"
 const LONG = "Make every part of the system reliable and observable. ".repeat(40)
 
@@ -460,5 +461,41 @@ describe("the cloud identity text", () => {
     expect(legacyContext([".holyclaude"], ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
     expect(bareContext(ROOT_CORE, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
     expect(bareContext(ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
+  })
+})
+
+describe("the core of the Pi root rules in a session context", () => {
+  /** A project that has an Intent in use, as a session starts: what a long path must not push out. */
+  const status = {
+    intents: [
+      {
+        id: "intent-0mg8k2x1a-0000",
+        revision: 3,
+        objective: "Ship the parser and keep the printer stable",
+      },
+    ],
+    inUse: "intent-0mg8k2x1a-0000",
+  }
+  const context = (root: string) => piContext("session", root, { status }) ?? ""
+  const SHORT = "/pkg"
+  // A package folder of a user whose Pi packages live deep in their home.
+  const LONG_ROOT = "/home/someone/.local/share/pi/agent/packages/holyagent-install-folder"
+
+  test("names the install path once, however long it is", () => {
+    const text = context(LONG_ROOT)
+    expect(text.split(LONG_ROOT).length - 1).toBe(1)
+    // The command still reaches the CLI and the empty config through that one name.
+    expect(text).toContain(
+      `PKG='${LONG_ROOT}'; bun --no-env-file --config="$PKG/scripts/empty-bunfig.toml" "$PKG/scripts/holyagent-cli.js" <command>`,
+    )
+  })
+
+  test("a long install path costs the context its own length once and narrows nothing", () => {
+    const text = context(LONG_ROOT)
+    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    // The context of a short path but for the path itself: no status row was dropped or cut for the
+    // room the long path took.
+    expect(text.replaceAll(LONG_ROOT, SHORT)).toBe(context(SHORT))
+    expect(text).toContain("Ship the parser and keep the printer stable")
   })
 })

@@ -679,7 +679,9 @@ describe("the role flag", () => {
     expect(root).not.toContain(core)
     expect(specialist).not.toContain(core)
     expect(session).toContain(core)
-    expect(session).toContain(`${toPosix(INSTALL_ROOT)}/scripts/holyagent-cli.js`)
+    // The package folder is named once, as the variable the command sets and then uses.
+    expect(session).toContain(`PKG='${toPosix(INSTALL_ROOT)}'; bun `)
+    expect(session).toContain('"$PKG/scripts/holyagent-cli.js"')
     expect(session).not.toContain(PI_ROOT_PLACEHOLDER)
     // The reminder restates root rules: the root and the session role end with the Pi block, the
     // specialist with none, and nobody gets the Claude block.
@@ -2079,7 +2081,7 @@ describe("a Windows package root", () => {
 
   test("the session role's core names the package folder with / only too", async () => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-win-"))
-    const agentCli = "C:/Users/me/pkg/scripts/holyagent-cli.js"
+    const agentCli = "PKG='C:/Users/me/pkg'; bun "
     const { delivered } = await run(
       (call) =>
         call.command === "git"

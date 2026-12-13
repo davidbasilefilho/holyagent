@@ -92,9 +92,14 @@ describe("what a launch ran as", () => {
     })
   })
 
-  test("the plugin namespace is not part of the agent type", () => {
+  test("the prefix of the host is not part of the agent type: Claude Code's namespace or Codex's profile name", () => {
     expect(agentTypeName("holyagent:heavy-writer")).toBe("heavy-writer")
+    expect(agentTypeName("holyagent-worker-implementation", "codex")).toBe("worker-implementation")
     expect(agentTypeName("heavy-writer")).toBe("heavy-writer")
+    // A Codex profile name is no agent another host launches, so it keeps its prefix there.
+    expect(agentTypeName("holyagent-default-writer", "claude")).toBe("holyagent-default-writer")
+    expect(agentTypeName("holyagent-default-writer")).toBe("holyagent-default-writer")
+    expect(agentTypeName("worker-implementation")).toBe("worker-implementation")
   })
 
   test("a launch note written before tiers still decodes, and a new one keeps them", () => {

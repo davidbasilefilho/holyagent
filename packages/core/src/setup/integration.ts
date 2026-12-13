@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { INTEGRATIONS, type Integration } from "../config/integrations.ts"
 import { userConfigFile } from "../config/user-file.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { CONFIG_FILE, stateDirectory } from "../state/layout.ts"
@@ -9,8 +10,7 @@ import type { Env } from "./environment.ts"
 import { hint } from "./report.ts"
 import { projectRoots, type Scope } from "./scope.ts"
 
-/** An integration with an on/off switch in the HolyAgent config. */
-export type Integration = "claude" | "pi" | "codex"
+export { type Integration }
 
 /** How each integration is named in what the user reads. */
 export const INTEGRATION_LABELS: Readonly<Record<Integration, string>> = {
@@ -27,9 +27,7 @@ export const integrationSwitch = (integration: Integration): string => `${integr
 
 /** The integration a setting names as its on/off switch, or undefined when it is another setting. */
 export const switchOf = (path: string): Integration | undefined =>
-  (Object.keys(INTEGRATION_LABELS) as ReadonlyArray<Integration>).find(
-    (integration) => integrationSwitch(integration) === path,
-  )
+  INTEGRATIONS.find((integration) => integrationSwitch(integration) === path)
 
 // Only the three switches are read, from a config that is otherwise not decoded: the SessionStart
 // hook asks on every session, so it must not load the whole config schema. The loader validates

@@ -29,7 +29,14 @@ import { homeAsTildeIn, homeSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
 import { roleMatches } from "../domain/role.ts"
-import { AgentKind, agentFor, agentsFor, LaunchEffort, routeFor } from "../domain/route.ts"
+import {
+  AgentKind,
+  agentFor,
+  agentsFor,
+  isWriter,
+  LaunchEffort,
+  routeFor,
+} from "../domain/route.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
@@ -191,7 +198,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
       context,
       "assignment.dispatch",
       "ifPresent",
-      ({ root, directory, update }) =>
+      ({ root, directory, read, update }) =>
         Effect.gen(function* () {
           const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
           // A Codex profile pins its own model and effort, so a routing profile selects nothing there.
@@ -226,10 +233,24 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
           const earlier =
             routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined
           let chosen: RoutingSelection | undefined
-          // The machine is read now, at dispatch time, and the numbers are used and dropped.
+          // The machine is read now, at dispatch time, and the numbers are used and dropped. Only a
+          // writer is held to the budget (see budgetBlock), so a reader's dispatch spends no
+          // sample of the CPU; an Assignment that cannot be read here is held to it, as a writer is.
+          const roleTask =
+            "id" in request
+              ? yield* read(directory).pipe(
+                  Effect.map(
+                    ({ project }) =>
+                      project.assignments.find(({ id }) => id === request.id)?.roleTask,
+                  ),
+                  Effect.orElseSucceed(() => undefined),
+                )
+              : request.roleTask
           const budget =
             pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ??
-            writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir())))
+            (roleTask !== undefined && !isWriter(roleTask)
+              ? undefined
+              : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
           const branch = yield* workTreeBranch(root, context.env)
           const result = yield* update((snapshot) =>
             Effect.gen(function* () {
@@ -305,7 +326,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 at,
                 execution,
                 workTreeKey(root),
-                { workTreeRoot: root, budget },
+                { workTreeRoot: root, ...(budget === undefined ? {} : { budget }) },
               ).pipe(
                 Effect.map((started) => ({ started })),
                 // A new draft that does not fit is kept Ready, so the id in the refusal exists and
@@ -411,12 +432,18 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
           const route = routeFor(found.roleTask)
           if ("agent" in request) {
             const agent = request.agent
+            const launchable = agentsFor(route, found.screen)
             if (
               request.type !== undefined &&
-              !agentsFor(route, found.screen).includes(agentTypeName(request.type))
+              !launchable.includes(agentTypeName(request.type, context.host))
             )
               return yield* new InvalidDraft({
-                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`,
+                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${
+                  // Codex runs the role's profile only, under the name setup writes for it.
+                  context.host === "codex"
+                    ? launchedAgent("codex", route.agent)
+                    : launchable.join(" or ")
+                }`,
               })
             const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
             const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")

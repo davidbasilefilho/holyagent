@@ -4,10 +4,11 @@ import { isReleaseChannel, RELEASE_CHANNEL_RULE } from "@holyagent/core/config/r
 import { Context, Effect, Option } from "effect"
 
 import { homeDirectory } from "../setup/environment.ts"
+import { errorMessage } from "../setup/errors.ts"
 import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
 import { Shell, type ShellResult } from "../setup/shell.ts"
 import { type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
-import { remoteProblem } from "./remote.ts"
+import { savedRemoteProblem } from "./remote.ts"
 import { clearSharedRemote, readSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
 
@@ -64,8 +65,6 @@ const gh = (env: Env, args: ReadonlyArray<string>) =>
 const LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
 
 const TAKEN = /already exists|already taken|name already/i
-
-const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 /** The outcome of making the private repository: its URL, or the `!` line that says why not. */
 type Created = { readonly url: string; readonly slug: string } | { readonly problem: string }
@@ -129,7 +128,7 @@ const recordingLines = (
       ...(note === undefined ? [] : [hint(`telemetry: ${note}`)]),
     ]),
     Effect.catch((error) =>
-      Effect.succeed([`! telemetry: could not turn recording ${word}: ${reason(error)}`]),
+      Effect.succeed([`! telemetry: could not turn recording ${word}: ${errorMessage(error)}`]),
     ),
   )
 }
@@ -144,7 +143,9 @@ const autosyncLines = (env: Env, harness: Harness, on: boolean, dryRun: boolean)
         : present(`telemetry: background sync is already ${word}`),
     ]),
     Effect.catch((error) =>
-      Effect.succeed([`! telemetry: could not turn the background sync ${word}: ${reason(error)}`]),
+      Effect.succeed([
+        `! telemetry: could not turn the background sync ${word}: ${errorMessage(error)}`,
+      ]),
     ),
   )
 }
@@ -163,7 +164,7 @@ const saveSharedRemote = (env: Env, url: string) =>
 /** Sets the remote to a URL that setup checked, through the same rule as `telemetry remote`. */
 const setUrl = (env: Env, folder: string, url: string, made: string | undefined, dryRun: boolean) =>
   Effect.gen(function* () {
-    const problem = remoteProblem(url)
+    const problem = savedRemoteProblem(url)
     if (problem !== undefined) return [`! telemetry: not a usable remote: ${problem}`]
     const { remoteOf, setRemote } = yield* repository()
     const current = yield* remoteOf(folder, env)
@@ -182,7 +183,7 @@ const setUrl = (env: Env, folder: string, url: string, made: string | undefined,
     ]
   }).pipe(
     Effect.catch((error) =>
-      Effect.succeed([`! telemetry: could not set the remote: ${reason(error)}`]),
+      Effect.succeed([`! telemetry: could not set the remote: ${errorMessage(error)}`]),
     ),
   )
 
@@ -203,7 +204,7 @@ const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRu
   }).pipe(
     Effect.catch((error) =>
       Effect.succeed([
-        `! telemetry: could not remove the remote from the ${harness} repository: ${reason(error)}`,
+        `! telemetry: could not remove the remote from the ${harness} repository: ${errorMessage(error)}`,
       ]),
     ),
   )
@@ -259,7 +260,7 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
     return [...own, ...others.flat(), ...forgotten]
   }).pipe(
     Effect.catch((error) =>
-      Effect.succeed([`! telemetry: could not remove the remote: ${reason(error)}`]),
+      Effect.succeed([`! telemetry: could not remove the remote: ${errorMessage(error)}`]),
     ),
   )
 }
@@ -353,7 +354,7 @@ const askUrl = (ask: Ask) =>
       )
       const url = text?.trim()
       if (url === undefined || url === "") return undefined
-      problem = remoteProblem(url)
+      problem = savedRemoteProblem(url)
       if (problem === undefined) return url
     }
     return undefined

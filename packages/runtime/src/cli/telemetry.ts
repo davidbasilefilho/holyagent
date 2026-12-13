@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
-import { remoteProblem } from "../telemetry/remote.ts"
+import { savedRemoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
 import { writeSharedRemote } from "../telemetry/shared-remote.ts"
 import { setRecording } from "../telemetry/switch.ts"
@@ -159,7 +159,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     run: (call) =>
       Effect.gen(function* () {
         const url = call.args.positionals[0] ?? ""
-        const problem = remoteProblem(url)
+        const problem = savedRemoteProblem(url)
         if (problem !== undefined)
           return yield* new Usage({
             message: `Not a usable remote: ${problem}`,

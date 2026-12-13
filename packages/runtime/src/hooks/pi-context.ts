@@ -68,9 +68,14 @@ export const PI_ROOT_CORE: string = coreOf(defaultFamily)
 /** The Kimi reminder restated with a root or session role’s context. */
 export const PI_SESSION_REMINDER: string = PI_REMINDERS[defaultFamily]
 
-/** The family’s core rules with its installed agent CLI command and paths filled in. */
+/**
+ * The family’s core rules with its installed agent CLI command and paths filled in. The install
+ * path is named once in each command, as a variable the command sets, because the context a session
+ * starts with is held to {@link CONTEXT_BUDGET} and every character of a long path counts twice in
+ * the plain form.
+ */
 export const piRootCore = (piRoot: string, family: PiFamily = defaultFamily): string =>
-  fillPackageRoot(coreOf(family), piRoot)
+  fillPackageRoot(coreOf(family), piRoot, undefined, { rootOnce: true })
 
 /**
  * What the CLI printed for a status or reconcile call, as the context builders read it: the decoded

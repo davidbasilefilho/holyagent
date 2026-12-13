@@ -7,7 +7,7 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./gygbz58r.js";
+} from "./jamwndcz.js";
 import"./613zeda3.js";
 import"./rmnb21s6.js";
 import"./v6sqpcnp.js";

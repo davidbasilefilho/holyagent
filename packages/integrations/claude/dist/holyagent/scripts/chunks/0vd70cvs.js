@@ -8,7 +8,7 @@ import {
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./gygbz58r.js";
+} from "./jamwndcz.js";
 import {
   transform,
   decodeUnknownEffect,
@@ -1777,7 +1777,6 @@ var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent
 var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
-var CLOUD_FIX = cloudFix();
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";

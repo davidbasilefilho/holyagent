@@ -1,5 +1,6 @@
 import { join } from "node:path"
 
+import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
 import type * as SettingsCore from "@holyagent/core/config/settings.ts"
 import type {
   Integration,
@@ -29,9 +30,6 @@ import { type Call, type Command, Presented, Verbatim } from "./types.ts"
 
 type Core = typeof SettingsCore
 
-// The config schema is large, so only `settings` loads it, and only when it runs.
-const core = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
-
 /**
  * The rule an agent follows for every settings change, carried as text only: the help and the
  * result of a change repeat it, and the command itself changes whatever it is told to. No code
@@ -48,7 +46,7 @@ const INTEGRATION_HINT = "Choose claude, pi or codex."
 // runs for (`HOLYAGENT_HOST`); neither shows the shared values and lists each override.
 const integrationOf = (call: Call) =>
   Effect.gen(function* () {
-    const { integrationOf: byName, INTEGRATIONS } = yield* core()
+    const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings()
     const given = stringFlag(call.args, "integration")
     if (given === undefined) return byName(call.env.HOLYAGENT_HOST)
     const found = byName(given)
@@ -100,7 +98,7 @@ const clearMarkers = (call: Call, key: SettingKey) => {
 
 const view = (call: Call) =>
   Effect.gen(function* () {
-    const settings = yield* core()
+    const settings = yield* loadSettings()
     const integration = yield* integrationOf(call)
     const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration)
     return { settings, result: withMarker(call, found, integration), integration }
@@ -424,7 +422,7 @@ const setupCommands = () => Effect.promise(() => import("./setup.ts"))
  */
 export const clearSwitch = (call: Pick<Call, "env" | "root">, integration: Integration) =>
   Effect.gen(function* () {
-    const settings = yield* core()
+    const settings = yield* loadSettings()
     const key = yield* settings.requireSetting(integrationSwitch(integration))
     return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key)
   })
@@ -436,7 +434,7 @@ export const clearSwitch = (call: Pick<Call, "env" | "root">, integration: Integ
  */
 export const writeSwitchOff = (call: Pick<Call, "env" | "root">, integration: Integration) =>
   Effect.gen(function* () {
-    const settings = yield* core()
+    const settings = yield* loadSettings()
     const key = yield* settings.requireSetting(integrationSwitch(integration))
     const change = yield* settings.setSetting(
       { env: call.env, root: call.root },
@@ -463,7 +461,7 @@ const switchResult = (call: Call, head: string, report: Report) =>
 // project file's `pi.enable` changes what that project checks, so it takes nothing back.
 const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: boolean) =>
   Effect.gen(function* () {
-    const settings = yield* core()
+    const settings = yield* loadSettings()
     const scope = scopeOf(call)
     const dryRun = booleanFlag(call.args, "dry-run")
     const label = INTEGRATION_LABELS[integration]
@@ -503,7 +501,7 @@ const setSwitch = (call: Call, key: SettingKey, integration: Integration, on: bo
 // An integration's switch removed from the user file turns the integration on, as `set ... on` does.
 const unsetSwitch = (call: Call, key: SettingKey, integration: Integration) =>
   Effect.gen(function* () {
-    const settings = yield* core()
+    const settings = yield* loadSettings()
     const { turnOnReport } = yield* setupCommands()
     const scope = scopeOf(call)
     const was = yield* integrationEnabled(call.env, integration, { scope: "user" })
@@ -608,7 +606,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     positionals: 2,
     run: (call) =>
       Effect.gen(function* () {
-        const settings = yield* core()
+        const settings = yield* loadSettings()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "")
         const integration = switchOf(key.path)
@@ -653,7 +651,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     positionals: 1,
     run: (call) =>
       Effect.gen(function* () {
-        const settings = yield* core()
+        const settings = yield* loadSettings()
         const key = yield* settings.requireSetting(call.args.positionals[0] ?? "")
         const integration = switchOf(key.path)
         if (integration !== undefined) return yield* unsetSwitch(call, key, integration)
@@ -741,7 +739,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     positionals: 0,
     run: (call) =>
       Effect.gen(function* () {
-        const settings = yield* core()
+        const settings = yield* loadSettings()
         return call.surface === "public"
           ? present(helpLines(call, settings))
           : helpRecord(call, settings)
@@ -763,7 +761,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
     positionals: 0,
     run: (call) =>
       Effect.gen(function* () {
-        const settings = yield* core()
+        const settings = yield* loadSettings()
         const groups = groupsText(settings)
         return call.surface === "public"
           ? present([

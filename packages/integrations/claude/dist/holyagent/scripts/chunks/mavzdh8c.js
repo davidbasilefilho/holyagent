@@ -31,15 +31,17 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./pjqn2tqz.js";
+} from "./0vd70cvs.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
   definedEnv,
   homeDirectory,
   nativeUserHome,
-  SetupFailure
-} from "./gygbz58r.js";
+  SetupFailure,
+  errorMessage,
+  errorDetail
+} from "./jamwndcz.js";
 import {
   is,
   decodeUnknownEffect,
@@ -90,11 +92,12 @@ import {
   shellLive,
   Verbatim,
   Presented,
+  loadSettings,
   writeTelemetrySetting,
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./jhnt6jqq.js";
+} from "./wxm9k8zy.js";
 import"./v6sqpcnp.js";
 import {
   inCloudSession,
@@ -129,24 +132,24 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./pk1pqpw4.js";
+} from "./pdtzasa2.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./xxmcbwps.js";
+} from "./pcy2thsp.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
 import {
   writeFileAtomic,
-  remoteProblem,
+  savedRemoteProblem,
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./nhwyb6mj.js";
+} from "./03jhja20.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -5128,7 +5131,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./aa3qgbkx.js"));
+var repository = () => promise(() => import("./kxscx1ae.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5142,7 +5145,6 @@ var gh = (env, args) => gen(function* () {
 }).pipe(timeoutOrElse({ duration: GH_TIMEOUT, orElse: () => succeed3(TIMED_OUT) }));
 var LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 var TAKEN = /already exists|already taken|name already/i;
-var reason2 = (error) => error instanceof Error ? error.message : String(error);
 var createRepository = (env) => gen(function* () {
   const shell = yield* Shell;
   if (isNone(yield* shell.which("gh")))
@@ -5184,7 +5186,7 @@ var recordingLines = (env, harness, folder, on, dryRun) => {
   return setRecording(env, harness, folder, on).pipe(map3(({ changed, hint: note }) => [
     changed ? added(`telemetry: recording is ${word} (telemetry.enable ${on})`) : present(`telemetry: recording is already ${word}`),
     ...note === undefined ? [] : [hint(`telemetry: ${note}`)]
-  ]), catch_((error) => succeed3([`! telemetry: could not turn recording ${word}: ${reason2(error)}`])));
+  ]), catch_((error) => succeed3([`! telemetry: could not turn recording ${word}: ${errorMessage(error)}`])));
 };
 var autosyncLines = (env, harness, on, dryRun) => {
   const word = on ? "on" : "off";
@@ -5192,13 +5194,15 @@ var autosyncLines = (env, harness, on, dryRun) => {
     return succeed3([hint(`telemetry: would turn the background sync ${word}`)]);
   return writeTelemetrySetting(env, harness, "autosync", on).pipe(map3((changed) => [
     changed ? added(`telemetry: background sync is ${word} (telemetry.autosync ${on})`) : present(`telemetry: background sync is already ${word}`)
-  ]), catch_((error) => succeed3([`! telemetry: could not turn the background sync ${word}: ${reason2(error)}`])));
+  ]), catch_((error) => succeed3([
+    `! telemetry: could not turn the background sync ${word}: ${errorMessage(error)}`
+  ])));
 };
 var saveSharedRemote = (env, url) => writeSharedRemote(env, url).pipe(as([]), catch_((error) => succeed3([
   `! telemetry: could not keep the remote for the other repositories: ${error.detail}`
 ])));
 var setUrl = (env, folder, url, made, dryRun) => gen(function* () {
-  const problem = remoteProblem(url);
+  const problem = savedRemoteProblem(url);
   if (problem !== undefined)
     return [`! telemetry: not a usable remote: ${problem}`];
   const { remoteOf, setRemote } = yield* repository();
@@ -5213,7 +5217,7 @@ var setUrl = (env, folder, url, made, dryRun) => gen(function* () {
     added(`telemetry: ${made === undefined ? "remote set to" : `created private repository ${made} and set the remote to`} ${url}${current === undefined ? "" : ` (was ${current})`}`),
     ...saved
   ];
-}).pipe(catch_((error) => succeed3([`! telemetry: could not set the remote: ${reason2(error)}`])));
+}).pipe(catch_((error) => succeed3([`! telemetry: could not set the remote: ${errorMessage(error)}`])));
 var forgetIn = (env, harness, urls, dryRun) => gen(function* () {
   const { clearRemote, configuredRemotes } = yield* repository();
   const folder = telemetryFolder(harness, env, Bun.main);
@@ -5224,7 +5228,7 @@ var forgetIn = (env, harness, urls, dryRun) => gen(function* () {
   yield* clearRemote(folder, env);
   return [skipped(`telemetry: remote removed from the ${harness} repository too`)];
 }).pipe(catch_((error) => succeed3([
-  `! telemetry: could not remove the remote from the ${harness} repository: ${reason2(error)}`
+  `! telemetry: could not remove the remote from the ${harness} repository: ${errorMessage(error)}`
 ])));
 var remoteLines = (env, folder, choice, dryRun) => {
   if (choice.kind === "url")
@@ -5247,7 +5251,7 @@ var remoteLines = (env, folder, choice, dryRun) => {
     ]));
     const others = yield* forEach(HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder), (harness) => forgetIn(env, harness, urls, dryRun));
     return [...own, ...others.flat(), ...forgotten];
-  }).pipe(catch_((error) => succeed3([`! telemetry: could not remove the remote: ${reason2(error)}`])));
+  }).pipe(catch_((error) => succeed3([`! telemetry: could not remove the remote: ${errorMessage(error)}`])));
 };
 var applyTelemetryChoices = fn("applyTelemetryChoices")(function* (env, harness, choices, dryRun) {
   const folder = telemetryFolder(harness, env, Bun.main);
@@ -5299,7 +5303,7 @@ var askUrl = (ask) => gen(function* () {
     const url = text?.trim();
     if (url === undefined || url === "")
       return;
-    problem = remoteProblem(url);
+    problem = savedRemoteProblem(url);
     if (problem === undefined)
       return url;
   }
@@ -5405,7 +5409,6 @@ var askChannel = fn("askChannel")(function* () {
 });
 
 import { realpathSync } from "fs";
-var settings2 = () => promise(() => import("./me9e8cpx.js"));
 var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`;
 var notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`);
 var channelStep = fn("channelStep")(function* (step) {
@@ -5430,7 +5433,7 @@ var channelStep = fn("channelStep")(function* (step) {
   if (dryRun)
     return { lines: [hint(`channel: would save ${wanted}`)], ok: true };
   return yield* gen(function* () {
-    const core = yield* settings2();
+    const core = yield* loadSettings();
     const key = yield* core.requireSetting("releaseChannel");
     yield* core.setSetting({ env, root: undefined }, "user", key, wanted);
     return {
@@ -5438,9 +5441,7 @@ var channelStep = fn("channelStep")(function* (step) {
       ok: true
     };
   }).pipe(catch_((error) => succeed3({
-    lines: [
-      `! channel: could not save ${wanted}: ${error instanceof Error ? error.message : String(error)}`
-    ],
+    lines: [`! channel: could not save ${wanted}: ${errorMessage(error)}`],
     ok: false
   })));
 });
@@ -5677,7 +5678,7 @@ var telemetryChoices = fn("telemetryChoices")(function* (args, usage) {
   const enable = yield* switchFlag(args, "telemetry", usage);
   const autosync = yield* switchFlag(args, "telemetry-autosync", usage);
   const given = stringFlag(args, "telemetry-remote");
-  const problem = given === undefined ? undefined : remoteProblem(given);
+  const problem = given === undefined ? undefined : savedRemoteProblem(given);
   if (given !== undefined && given !== "create" && given !== "none" && problem !== undefined)
     return yield* new Usage({
       message: `Invalid value for --telemetry-remote: ${given}: ${problem}`,
@@ -5789,7 +5790,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
     }) => gen(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
       const scriptRun = cloudRun && env.CLAUDECODE !== "1";
-      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as(printed(report, "claude"))) : succeed3(printed(report, cloudRun ? "claude" : undefined));
+      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as(printed(report, "claude"))) : succeed3(printed(report));
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });
@@ -5981,7 +5982,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
                 ]
               })))), catch_((error) => succeed3({
                 ok: false,
-                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]
+                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorDetail(error)}`]
               }))),
               on: (harness) => clearSwitch({ env, root }, harness).pipe(map3(() => ({
                 ok: true,
@@ -5990,7 +5991,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
                 ]
               })), catch_((error) => succeed3({
                 ok: false,
-                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`]
+                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorDetail(error)}`]
               })))
             },
             run: (harness, choices, chosen, dryRun, skipSharedPrerequisites, replacePiRegistration, checkReviewedPlan) => harness === "codex" ? reviewedCodex(dryRun, checkReviewedPlan, choices, skipSharedPrerequisites).pipe(map3((report) => ({
@@ -6146,11 +6147,10 @@ var publicPiSetup = (target) => {
     ]
   };
 };
-var errorText = (error) => typeof error === "object" && error !== null && ("detail" in error) ? String(error.detail) : error instanceof Error ? error.message : String(error);
 var turnOffReport = (call, integration, dryRun) => {
   const failure = (error) => ({
     ok: false,
-    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`]
+    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorDetail(error)}`]
   });
   const run = integration === "codex" ? undoCodex({
     home: stringFlag(call.args, "codex-home") ?? defaultCodexHome(call.env, call.cwd),
@@ -6174,7 +6174,7 @@ var turnOnReport = (call, integration) => gen(function* () {
   };
 }).pipe(catch_((error) => succeed3({
   ok: false,
-  lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`]
+  lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorDetail(error)}`]
 })));
 var turningOn = (command, integration) => ({
   ...command,

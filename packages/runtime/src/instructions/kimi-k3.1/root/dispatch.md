@@ -4,7 +4,7 @@ Use `holyagent-cli` for Intents and Assignments, except where Native tools names
 
 Dispatch every Assignment in these steps: <!-- K5 -->
 
-1. Run `assignment dispatch` with the draft's typed flags (`--role`: the role the agent will have) or `--id <id>` for Ready work. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value. Pass that value verbatim. Keep the brief out of context and use absolute package file paths in it.
+1. Run `assignment dispatch` with the draft's typed flags (`--role`: the role the agent will have) or `--id <id>` for Ready work. It writes the brief and returns agent, model and effort or a warm agent, and a `prompt` value to pass verbatim. Keep the brief out of context and use absolute package file paths in it.
 2. Launch a single specialist with `agent`. Use `subagent_workflow` to coordinate several Assignments when the route supports it. The launcher records a spawn and says so in its result; otherwise or on `resume`, run `assignment record <id> --agent pi:<agent-id>` (`--failed` on launch failure).
 3. On the completion notice, use `assignment close <id> --outcome <o> --report-file <path>` with the original report file. Save a text-only notice verbatim first. Add `--accept "<rationale>"` once its evidence holds.
 

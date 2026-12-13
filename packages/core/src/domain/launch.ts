@@ -16,9 +16,19 @@ import type { SpecialistEntry } from "./specialists.ts"
 /** The plugin namespace Claude Code knows the specialists under: `holyagent:default-writer`. */
 const NAMESPACE_PREFIX = "holyagent:"
 
-/** An agent type as it was launched, without its plugin namespace. */
-export const agentTypeName = (type: string): string =>
-  type.startsWith(NAMESPACE_PREFIX) ? type.slice(NAMESPACE_PREFIX.length) : type
+/** The prefix of the profile names setup writes for Codex: `holyagent-worker-implementation`. */
+const CODEX_PREFIX = "holyagent-"
+
+/**
+ * An agent type as it was launched, without the prefix its host puts on it: Claude Code's plugin
+ * namespace (`holyagent:`), and on Codex the name of a profile (`holyagent-`). The Codex prefix is
+ * stripped on Codex only, so another host does not accept a profile name it never launches.
+ */
+export const agentTypeName = (type: string, host?: AgentHost): string => {
+  const prefixes = host === "codex" ? [NAMESPACE_PREFIX, CODEX_PREFIX] : [NAMESPACE_PREFIX]
+  const prefix = prefixes.find((value) => type.startsWith(value))
+  return prefix === undefined ? type : type.slice(prefix.length)
+}
 
 /**
  * What a launch ran as. `tier` and `kind` are the base agent's and are absent when the launch did
@@ -70,7 +80,7 @@ export const launchProfile = (
       model: warm.model,
       effort: warm.effort,
     }
-  const name = facts.type === undefined ? undefined : agentTypeName(facts.type)
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host)
   const base = name === undefined ? undefined : baseAgentNamed(name)
   const passed = passedEffort(facts.effort)
   const tier = base?.tier ?? (name === undefined ? undefined : route.tier)

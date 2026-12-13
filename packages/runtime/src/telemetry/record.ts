@@ -102,33 +102,39 @@ export interface RunContext {
 const day = (at: string) => at.slice(0, 10)
 
 /**
- * Starts the sync in a process of its own, so a slow or failing git and a push to a remote can
- * neither delay nor fail the run: the new process is detached, reads and writes nothing of this
- * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}, also when
- * several runs begin at once: the marker is claimed atomically (created exclusively, after a stale
- * one is renamed away, which only one run can do; a marker that turns out fresh once renamed was
- * another run's claim and goes back) before the process starts, and given up again when the process
- * cannot be started, so the next run tries.
+ * Claims `marker` for one start per `intervalMs`, also when several runs begin at once: the marker
+ * is created exclusively, after a stale one is renamed away, which only one run can do; a marker
+ * that turns out fresh once renamed was another run's claim and goes back. Says whether this run
+ * holds the claim; one that lost it (the marker went or came back under it) or could not make the
+ * marker holds none, and starts nothing. The caller gives the marker up again when its start
+ * fails.
  */
-const syncSoon = (folder: string, context: RunContext, script: string) =>
+const claimStart = (marker: string, intervalMs: number): Effect.Effect<boolean> =>
   Effect.try(() => {
-    const marker = join(folder, SYNCED_FILE)
     if (existsSync(marker)) {
-      if (Date.now() - statSync(marker).mtimeMs < SYNC_INTERVAL_MS) return false
+      if (Date.now() - statSync(marker).mtimeMs < intervalMs) return false
       const stale = `${marker}.${process.pid}`
       renameSync(marker, stale)
       // A run that stalled between the check above and the rename can have renamed away the fresh
       // marker another run made meanwhile: that marker goes back, and this run starts nothing.
-      const fresh = Date.now() - statSync(stale).mtimeMs < SYNC_INTERVAL_MS
+      const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs
       if (fresh && !existsSync(marker)) renameSync(stale, marker)
       else rmSync(stale, { force: true })
       if (fresh) return false
     }
     writeFileSync(marker, "", { flag: "wx" })
     return true
-  }).pipe(
-    // A run that lost the claim (the marker went or came back under it) starts nothing.
-    Effect.orElseSucceed(() => false),
+  }).pipe(Effect.orElseSucceed(() => false))
+
+/**
+ * Starts the sync in a process of its own, so a slow or failing git and a push to a remote can
+ * neither delay nor fail the run: the new process is detached, reads and writes nothing of this
+ * one, and a start that fails is ignored. At most one start per {@link SYNC_INTERVAL_MS}, claimed
+ * with {@link claimStart} before the process starts and given up again when the process cannot be
+ * started, so the next run tries.
+ */
+const syncSoon = (folder: string, context: RunContext, script: string) =>
+  claimStart(join(folder, SYNCED_FILE), SYNC_INTERVAL_MS).pipe(
     Effect.flatMap((claimed) =>
       claimed
         ? Effect.try(() =>
@@ -194,38 +200,42 @@ const ADOPT_RETRY_MS = 5 * 60 * 1000
  * environment's setup script sets the remote, so the hooks' repository takes it from the first run
  * that may start it (see {@link startsSync}); the process is `telemetry remote <url> --adopt`,
  * which keeps an origin set meanwhile and leaves a failure for `telemetry` to show. A repository
- * with an `origin` keeps it: nothing starts then. Two small file reads decide, and one start is
- * held back for {@link ADOPT_RETRY_MS} so that runs which begin together start it once.
+ * with an `origin` keeps it: nothing starts then. Two small file reads decide, and one start per
+ * {@link ADOPT_RETRY_MS} is claimed with {@link claimStart}, so that runs which begin together
+ * start it once.
  */
 const adoptSoon = (folder: string, context: RunContext, script: string) =>
   adoptableRemote(folder, context.env).pipe(
     Effect.flatMap((url) =>
       url === undefined
         ? Effect.void
-        : Effect.try(() => {
-            const marker = join(folder, ADOPTING_FILE)
-            if (existsSync(marker) && Date.now() - statSync(marker).mtimeMs < ADOPT_RETRY_MS) return
-            writeFileSync(marker, "")
-            Bun.spawn({
-              cmd: [
-                process.execPath,
-                ...process.execArgv,
-                script,
-                ...ADOPT_COMMAND.split(" "),
-                url,
-                "--adopt",
-              ],
-              env: { ...context.env, HOLYAGENT_HOST: context.harness },
-              stdin: "ignore",
-              stdout: "ignore",
-              stderr: "ignore",
-              detached: true,
-            }).unref()
-          }).pipe(
-            Effect.tapError(() =>
-              Effect.try(() => rmSync(join(folder, ADOPTING_FILE), { force: true })).pipe(
-                Effect.ignore,
-              ),
+        : claimStart(join(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(
+            Effect.flatMap((claimed) =>
+              claimed
+                ? Effect.try(() =>
+                    Bun.spawn({
+                      cmd: [
+                        process.execPath,
+                        ...process.execArgv,
+                        script,
+                        ...ADOPT_COMMAND.split(" "),
+                        url,
+                        "--adopt",
+                      ],
+                      env: { ...context.env, HOLYAGENT_HOST: context.harness },
+                      stdin: "ignore",
+                      stdout: "ignore",
+                      stderr: "ignore",
+                      detached: true,
+                    }).unref(),
+                  ).pipe(
+                    Effect.tapError(() =>
+                      Effect.try(() => rmSync(join(folder, ADOPTING_FILE), { force: true })).pipe(
+                        Effect.ignore,
+                      ),
+                    ),
+                  )
+                : Effect.void,
             ),
           ),
     ),

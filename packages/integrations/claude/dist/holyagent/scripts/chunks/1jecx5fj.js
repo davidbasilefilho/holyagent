@@ -41,11 +41,11 @@ import {
   remoteProblem,
   githubRepository,
   adoptableRemote
-} from "./nhwyb6mj.js";
+} from "./03jhja20.js";
 import {
   optedOut,
   SYNCED_FILE
-} from "./mj80p00x.js";
+} from "./8xtf5d3v.js";
 import {
   spawn
 } from "./40xk4zkv.js";
@@ -902,7 +902,7 @@ var sync2 = (folder, env) => gen(function* () {
     at: new Date().toISOString(),
     error: `${error.step}: ${error.detail}`
   })));
-  yield* kept(finishOpenMerge(folder, env, (yield* readMachineId2(folder, sharedMachineFile2(env))) ?? ""));
+  yield* kept(finishOpenMerge(folder, env, yield* readMachineId2(folder, sharedMachineFile2(env))));
   const machine = yield* ensureMachineId2(folder, sharedMachineFile2(env), claudeMachineId2(env)).pipe(mapError((error) => new TelemetryFailed2({ step: "machine", detail: error.detail })));
   const name = (yield* telemetryMachineName2(env)) ?? machine;
   yield* adoptFlatFiles(folder, env, machine);

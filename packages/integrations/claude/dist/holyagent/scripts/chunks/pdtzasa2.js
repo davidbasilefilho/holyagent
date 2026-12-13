@@ -75,7 +75,7 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./pjqn2tqz.js";
+} from "./0vd70cvs.js";
 import {
   hasCode,
   firstNonEmpty,
@@ -84,7 +84,7 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./gygbz58r.js";
+} from "./jamwndcz.js";
 import {
   stateDirectory
 } from "./btwwa9nt.js";

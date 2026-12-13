@@ -1,4 +1,4 @@
-import { launchProfile } from "@holyagent/core/domain/launch.ts"
+import { agentTypeName, launchProfile } from "@holyagent/core/domain/launch.ts"
 import { Effect } from "effect"
 
 import { InvalidTransition } from "../domain/errors.ts"
@@ -15,9 +15,6 @@ import { dispatchedAssignment } from "./report.ts"
 
 /** The plugin namespace the host knows the specialists under. */
 export const PLUGIN_NAMESPACE = "holyagent"
-
-const withoutNamespace = (type: string | undefined): string | undefined =>
-  type?.startsWith(`${PLUGIN_NAMESPACE}:`) === true ? type.slice(PLUGIN_NAMESPACE.length + 1) : type
 
 /**
  * The transition that records the launch of a Running Assignment: binds the agent id, or with none
@@ -45,7 +42,8 @@ export const launchTransition = (
     // A screen Assignment may be launched as the agent file of either form; the one a machine
     // uses is decided at dispatch, and a plain agent never carries the screen tools.
     const agents = agentsFor(route, assignment.screen)
-    const launched = withoutNamespace(launchedAs?.type)
+    const launched =
+      launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host)
     if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
       return yield* new AgentMismatch({
         expected: agents.join(" or "),
@@ -55,7 +53,7 @@ export const launchTransition = (
       route,
       launchedAs === undefined
         ? {}
-        : { type: launched, effort: launchedAs.effort, host: launchedAs.host },
+        : { type: launchedAs.type, effort: launchedAs.effort, host: launchedAs.host },
     )
     return yield* record(
       snapshot.project,
