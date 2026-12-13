@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-runtime-part-of-the-holyagent",
   "objective": "Review the runtime part of the HolyAgent 0.5.0 release (main...dev) against the merge-ready bar and report evidence-backed findings.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-release-review, a read-only detached checkout of dev at 73b90bc6 with dependencies installed. Range under review: d6fade38 (main, release 0.4.5) to 73b90bc6 (dev), the whole 0.5.0 release. Write findings only to your report; leave the checkout unchanged. Run the targeted tests of your area; the full suite already passes on this head in CI. Diff file: /home/user/holyagent-work/release-review/runtime.diff.",
     "Area: packages/runtime/src outside instructions, and packages/runtime/tests (CLI, hooks, setup, telemetry, native Pi tools). The merge-ready bar: behavior, integration, maintainability (duplication included), performance, error paths and compatibility; a finding blocks when behavior is wrong or untested on an error path, existing behavior breaks, a test is weakened or missing for a change, or a stated repository rule (AGENTS.md) is broken."
@@ -34,5 +34,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T02:07:55.024Z"
+  },
   "createdAt": "2026-12-13T02:07:42.951Z"
 }
