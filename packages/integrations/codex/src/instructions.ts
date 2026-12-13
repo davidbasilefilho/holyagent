@@ -109,7 +109,7 @@ const wait = "`wait_agent`"
  * plain-text question with no multiple-choice list, so the rule covers both.
  */
 const QUESTION =
-  "Put every question for the user (a clarification, confirmation, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
+  "Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
 
 /**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
@@ -204,6 +204,14 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     replace(
       "Ask a question that blocks the next action through the host's native question tool and wait for its answer;",
       "Ask a question that blocks the next action the way Task list and messages says and wait for its answer;",
+    ),
+    replace(
+      "wait for their answer through the host's native question tool before every action",
+      "wait for their answer to your question, asked as Task list and messages says, before every action",
+    ),
+    replace(
+      "asked through the host's native question tool before it runs:",
+      "asked as Task list and messages says before it runs:",
     ),
     // A plain-text question carries no option list (see `QUESTION`), so the option rules apply
     // only where `request_user_input` is listed.
@@ -318,7 +326,7 @@ export const CODEX_SPECIALIST_LEAD =
 export const codexRootText = (): string => {
   checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
   const sections = PI_ROOT_SECTIONS.map((file) =>
-    apply(rootSection(FAMILY, file, CODEX_SKILLS), `root/${file}`, ROOT_EDITS[file] ?? []),
+    apply(rootSection(FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
   )
   return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
 }

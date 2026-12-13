@@ -19,23 +19,51 @@ describe("owned skill routing", () => {
     const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
     const files = await Effect.runPromise(skillFiles(family, (source) => source))
     expect(() => validateOwnedSkills(files)).not.toThrow()
-    for (const role of ["root", ...ROUTES.map((route) => route.roleTask)]) {
+    for (const role of ROUTES.map((route) => route.roleTask)) {
       const router = skillRouter(role, access)
-      if (role !== "root" && OWNED_SKILLS.some((entry) => entry.roles.includes(role)))
+      if (OWNED_SKILLS.some((entry) => entry.roles.includes(role)))
         expect(router).toContain(access.load)
-      if (role === "root") expect(router).not.toContain(access.load)
       for (const entry of OWNED_SKILLS) {
         expect(router.includes(access.reference(entry.name))).toBe(entry.roles.includes(role))
         if (entry.roles.includes(role))
           expect(files.some((file) => file.path === `${entry.name}/SKILL.md`)).toBe(true)
       }
     }
-    const root = skillRouter("root", access)
-    expect(root).not.toContain("holyagent-workflow")
-    expect(root).toContain("Delegate library documentation lookup")
-    for (const role of ["root", "Worker.operations", "Worker.validation", "Worker.visual"])
+    for (const role of ["Worker.operations", "Worker.validation", "Worker.visual"])
       expect(skillRouter(role, access)).toContain(access.reference("hillclimb"))
   })
+
+  test.each(FAMILIES)(
+    "has no router for the root, which learns the skills from the host's skill list, in %s",
+    (family) => {
+      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      expect(skillRouter("root", access)).toBe("")
+      for (const entry of OWNED_SKILLS) expect(entry.roles).not.toContain("root")
+    },
+  )
+
+  test.each(FAMILIES)(
+    "routes hillclimb only to the roles and kinds that change or validate work, not to a reader, in %s",
+    (family) => {
+      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const hillclimb = access.reference("hillclimb")
+      for (const role of ["Worker.validation", "writer", "visual"])
+        expect(skillRouter(role, access)).toContain(hillclimb)
+      // A reader and an inspector cannot change files, so the loop is not theirs to run.
+      for (const role of ["reader", "inspector"])
+        expect(skillRouter(role, access)).not.toContain(hillclimb)
+    },
+  )
+
+  test.each(FAMILIES)(
+    "routes the platform design skills to the inspectors, which judge renders, in %s",
+    (family) => {
+      const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/package")
+      const router = skillRouter("inspector", access)
+      for (const name of ["web-design", "mobile-design", "desktop-design", "tui-design", "methods"])
+        expect(router).toContain(access.reference(name))
+    },
+  )
 
   test.each(FAMILIES)(
     "tells a specialist to load a matching skill itself, without waiting for its brief, in %s",
@@ -52,7 +80,7 @@ describe("owned skill routing", () => {
 
   test("names a Claude skill by its native name and a Pi skill by the path of its family's file", () => {
     expect(CLAUDE_SKILLS.reference("hillclimb")).toBe("`holyagent:hillclimb`")
-    expect(skillRouter("root", CLAUDE_SKILLS)).not.toContain("SKILL.md")
+    expect(skillRouter("writer", CLAUDE_SKILLS)).not.toContain("SKILL.md")
     expect(piSkillAccess("gpt-6.2", "/package").reference("hillclimb")).toBe(
       "`/package/skills/gpt-6.2/hillclimb/SKILL.md`",
     )

@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./3hkamvj6.js";
+} from "./0vd70cvs.js";
 import {
   StateIo,
   CorruptRecord,
@@ -92,7 +92,7 @@ import {
   userFiles,
   SetupFailure,
   errorMessage
-} from "./mjw4r32w.js";
+} from "./jamwndcz.js";
 import {
   is,
   decodeUnknownEffect,
@@ -139,7 +139,7 @@ import {
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./3073gen3.js";
+} from "./613zeda3.js";
 import {
   Slug,
   slugOf,
@@ -158,7 +158,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./3fp3c25e.js";
+} from "./btwwa9nt.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -168,7 +168,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./bq01n3sr.js";
+} from "./v6sqpcnp.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -219,7 +219,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./49320tex.js";
+} from "./pdtzasa2.js";
 import {
   Usage,
   INTEGRATIONS2,
@@ -227,7 +227,7 @@ import {
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./ewy8t2fa.js";
+} from "./pcy2thsp.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -246,7 +246,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./q8ehd0wc.js";
+} from "./49xr6050.js";
 import {
   equals,
   none,
@@ -9806,7 +9806,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./dd0w3ejh.js"));
+var loadSettings = () => promise(() => import("./15we3ma3.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10044,7 +10044,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./13sedxte.js"));
+var setupCommands = () => promise(() => import("./hyjmf0vb.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

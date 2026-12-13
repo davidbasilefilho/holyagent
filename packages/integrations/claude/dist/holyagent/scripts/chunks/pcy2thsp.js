@@ -6,11 +6,11 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./3hkamvj6.js";
+} from "./0vd70cvs.js";
 import {
   userFiles,
   SetupFailure
-} from "./mjw4r32w.js";
+} from "./jamwndcz.js";
 import {
   TaggedError,
   tryPromise,

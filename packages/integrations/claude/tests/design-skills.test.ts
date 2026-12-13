@@ -207,6 +207,8 @@ const MATERIALITY_SOURCES = ["design-core/core.md", "specialist/interface-inspec
 const MATERIALITY_OUTPUTS = [
   "agents/default-visual.md",
   "agents/heavy-visual.md",
+  "agents/default-inspector.md",
+  "agents/heavy-inspector.md",
   "agents/reviewer-visual.md",
   "agents/worker-visual.md",
   ...DESIGN_SKILLS.map((name) => `dist/holyagent/skills/${name}/SKILL.md`),

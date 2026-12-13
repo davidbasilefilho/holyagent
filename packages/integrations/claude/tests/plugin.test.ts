@@ -14,8 +14,10 @@ import { Dimension } from "../../../runtime/src/domain/assignment.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import {
   type AgentKind,
+  agentsFor,
   BASE_AGENT_ALIASES,
   BASE_AGENTS,
+  routeFor,
   ROUTES,
   TIER_MODELS,
 } from "../../../runtime/src/domain/route.ts"
@@ -32,8 +34,6 @@ import {
   DESIGN_SKILLS,
   embedMateriality,
   OWNED_SKILLS,
-  SKILL_ROUTER_MARKER,
-  skillRouter,
   SKILL_CATEGORIES,
 } from "../../../runtime/src/instructions/skills.ts"
 import { HILLCLIMB_REFERENCES, METHODS_REFERENCES } from "../../../runtime/tests/fixtures.ts"
@@ -75,7 +75,7 @@ const AGENTS = join("packages", "integrations", "claude", "dist", "holyagent", "
 /** Owned skills in the generated plugin. */
 const SKILLS = OWNED_SKILLS.map(({ name }) => name).toSorted()
 
-/** The names of the eight base agents. */
+/** The names of the ten base agents. */
 const BASE_NAMES = BASE_AGENTS.map(({ name }) => name)
 /** The old specialist names, kept for one version as aliases of a base agent. */
 const ALIAS_NAMES = ROUTES.map(({ agent }) => agent)
@@ -95,11 +95,33 @@ const LIGHT_READERS = [
   "reviewer-audit",
   "worker-validation",
 ]
+/**
+ * The MCP servers a visual reviewer inspects renders through, as the 0.4.5 `reviewer-visual`
+ * allowlist named them: written out here, not read from the source, so a change to the source's
+ * list is a change this test sees.
+ */
+const VISUAL_MCP = [
+  "mcp__t3-code__*",
+  "mcp__computer-use__*",
+  "mcp__claude-in-chrome__*",
+  "mcp__Claude_Browser__*",
+]
+/** The kinds of agent that edit files: the writers and the visual agents. */
+const WRITING_KINDS: ReadonlyArray<AgentKind> = ["writer", "visual"]
+/** The kinds of agent that drive a browser or the screen: the visual agents and the inspectors. */
+const INSPECTING_KINDS: ReadonlyArray<AgentKind> = ["visual", "inspector"]
+/**
+ * Whether a specialist file writes or reviews code, so its prompt carries the mergeability bar and
+ * the quality rules: every file but the light readers and the inspectors, which judge a render, not
+ * code.
+ */
+const judgesCode = (name: string): boolean =>
+  !LIGHT_READERS.includes(name) && kindOfAgent(name) !== "inspector"
 /** What a specialist file can do, which decides the conditional sections of its prompt. */
 const shapeOf = (name: string) => ({
-  writes: kindOfAgent(name) !== "reader",
-  judges: !LIGHT_READERS.includes(name),
-  inspects: kindOfAgent(name) === "visual",
+  writes: WRITING_KINDS.includes(kindOfAgent(name)),
+  judges: judgesCode(name),
+  inspects: INSPECTING_KINDS.includes(kindOfAgent(name)),
 })
 
 /** The paths of every file below a path of the repository, relative to the repository. */
@@ -658,15 +680,17 @@ describe("the setup skill", () => {
 })
 
 describe("agents", () => {
-  test("have the root, the eight base agents and one alias for each old specialist name, named in kebab case", () => {
+  test("have the root, the ten base agents and one alias for each old specialist name, named in kebab case", () => {
     const names = generated
       .filter((file) => file.path.includes("/agents/"))
       .map((file) => file.path.split("/").at(-1)?.replace(/\.md$/, "") ?? "")
       .toSorted()
     expect(BASE_NAMES.toSorted()).toEqual([
+      "default-inspector",
       "default-reader",
       "default-visual",
       "default-writer",
+      "heavy-inspector",
       "heavy-reader",
       "heavy-visual",
       "heavy-writer",
@@ -711,7 +735,7 @@ describe("agents", () => {
       "reviewer-security": "default-reader",
       "reviewer-artifact": "default-reader",
       "reviewer-audit": "light-reader",
-      "reviewer-visual": "default-visual",
+      "reviewer-visual": "default-inspector",
     }
     expect(Object.keys(expected).toSorted()).toEqual(ALIAS_NAMES.toSorted())
     expect(BASE_AGENT_ALIASES).toEqual(expected)
@@ -723,7 +747,8 @@ describe("agents", () => {
         description: `Alias of holyagent:${base}, kept for one version.`,
       })
       expect({ alias, prompt: promptOf(alias) }).toEqual({ alias, prompt: promptOf(base) })
-      for (const key of ["model", "tools", "disallowedTools", "background"])
+      // An alias runs at its base agent's effort, not at one of its own.
+      for (const key of ["model", "effort", "tools", "disallowedTools", "background"])
         expect({ alias, key, value: field(text, key) }).toEqual({
           alias,
           key,
@@ -739,9 +764,7 @@ describe("agents", () => {
         `${at === 0 ? "" : name === HISTORY_RULES_FILE ? "\n" : "\n\n"}${read(
           `${CLAUDE}/root`,
           name,
-        )
-          .trim()
-          .replace(SKILL_ROUTER_MARKER, skillRouter("root", CLAUDE_SKILLS))}`,
+        ).trim()}`,
     ).join("")
     expect(agent("holyagent")?.content.endsWith(`\n---\n\n${body}\n`)).toBe(true)
     expect(ROOT_SECTIONS.slice(0, ROOT_CORE_FILES.length)).toEqual([...ROOT_CORE_FILES])
@@ -752,7 +775,7 @@ describe("agents", () => {
     for (const rule of [
       "Acknowledge a user message that arrives mid-turn with one short line",
       "mention, suggestion or capability question is not approval",
-      "Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion",
+      "Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion",
       "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
       "that line is not the answer",
@@ -867,7 +890,7 @@ describe("agents", () => {
   test("the code quality rules and the mergeability bar reach every specialist that writes or reviews code, and not a light reader or the root", () => {
     for (const name of SPECIALISTS) {
       const text = agent(name)?.content ?? ""
-      const judges = !LIGHT_READERS.includes(name)
+      const judges = judgesCode(name)
       expect({ name, quality: text.includes("## Code quality") }).toEqual({ name, quality: judges })
       expect({ name, merge: text.includes("A change is merge-ready when") }).toEqual({
         name,
@@ -920,7 +943,7 @@ describe("agents", () => {
         copies: text.split("a finding blocks only when").length - 1,
       }).toEqual({
         agent: name,
-        copies: LIGHT_READERS.includes(name) ? 0 : 1,
+        copies: judgesCode(name) ? 1 : 0,
       })
     }
   })
@@ -1203,6 +1226,8 @@ describe("agents", () => {
       "heavy-writer": "opus",
       "default-visual": "sonnet",
       "heavy-visual": "opus",
+      "default-inspector": "sonnet",
+      "heavy-inspector": "opus",
     }
     expect(Object.keys(models).toSorted()).toEqual(BASE_NAMES.toSorted())
     for (const entry of BASE_AGENTS) expect(entry.model).toBe(TIER_MODELS[entry.tier])
@@ -1219,7 +1244,7 @@ describe("agents", () => {
     }
   })
 
-  test("a reader lists its tools, so it inherits no MCP tool schemas; a writer and a visual agent deny built-ins and inherit MCP tools; only the readers keep the native web tools", () => {
+  test("a reader and an inspector list their tools, so they inherit no MCP tool schemas but their own; a writer and a visual agent deny built-ins and inherit MCP tools; only the readers keep the native web tools", () => {
     for (const name of SPECIALISTS) {
       const path = `agents/${name}.md`
       const kind = kindOfAgent(name)
@@ -1227,11 +1252,11 @@ describe("agents", () => {
       expect(head).not.toMatch(/Agent\(/)
       expect({ name, allowlist: /^tools:/m.test(head) }).toEqual({
         name,
-        allowlist: kind === "reader",
+        allowlist: kind === "reader" || kind === "inspector",
       })
       expect({ name, denylist: /^disallowedTools:/m.test(head) }).toEqual({
         name,
-        denylist: kind !== "reader",
+        denylist: kind !== "reader" && kind !== "inspector",
       })
       for (const web of NATIVE_WEB_TOOLS)
         expect({ name, web, withheld: withholds(path, web) }).toEqual({
@@ -1245,9 +1270,25 @@ describe("agents", () => {
     }
   })
 
-  test("each capability has exactly its tools: a reader cannot edit, a writer and a visual agent edit and run commands and inherit the session's MCP servers, and none can spawn agents, run workflows or message", () => {
+  test("each capability has exactly its tools: a reader cannot edit, an inspector can neither edit nor run commands, a writer and a visual agent edit and run commands and inherit the session's MCP servers, and none can spawn agents, run workflows or message", () => {
     const reading = ["Read", "Bash", "WebSearch", "WebFetch", "Skill", "Monitor", "Grep", "Glob"]
     const writing = ["Read", "Write", "Edit", "Bash", "Skill", "Monitor", "Grep", "Glob"]
+    // An inspector reads and searches, loads skills and the deferred MCP tools, and names the MCP
+    // servers it inspects renders through, and nothing else.
+    const inspecting = ["Read", "Skill", "Grep", "Glob", "ToolSearch", ...VISUAL_MCP]
+    for (const name of ["default-inspector", "heavy-inspector"]) {
+      const path = `agents/${name}.md`
+      expect({ name, tools: allowedTools(path).toSorted() }).toEqual({
+        name,
+        tools: inspecting.toSorted(),
+      })
+      for (const tool of BUILTIN_TOOLS.filter((built) => !inspecting.includes(built)))
+        expect({ name, tool, withheld: withholds(path, tool) }).toEqual({
+          name,
+          tool,
+          withheld: true,
+        })
+    }
     for (const name of ["light-reader", "default-reader", "heavy-reader"]) {
       const path = `agents/${name}.md`
       expect({ name, tools: allowedTools(path).toSorted() }).toEqual({
@@ -1420,6 +1461,7 @@ describe("agents", () => {
       "- `reader` reads, searches, runs commands and uses the web, and cannot edit files",
       "- `writer` also edits files inside its ownership paths",
       "- `visual` is a writer that also drives a browser or the screen",
+      "- `inspector` drives a browser or the screen and reads files, and neither edits files nor runs commands",
       "It has no light tier",
       "- `light` takes bounded work whose result is easy to check",
       "- `default` takes ordinary work that needs judgment",
@@ -1540,13 +1582,13 @@ describe("agents", () => {
       })
     }
     // The bar and the quality rules reach every agent but the light readers, which explore, look
-    // up and validate; the rules for changing files only the agents that edit; the inspection
-    // rules only the visual agents.
+    // up and validate, and the inspectors, which judge a render, not code; the rules for changing
+    // files only the agents that edit; the inspection rules only the agents that inspect renders.
     const reaching = (file: string) =>
       SPECIALISTS.filter((name) =>
         CONDITIONAL_SECTIONS.find((entry) => entry.file === file)?.applies(shapeOf(name)),
       ).toSorted()
-    const judging = SPECIALISTS.filter((name) => !LIGHT_READERS.includes(name)).toSorted()
+    const judging = SPECIALISTS.filter(judgesCode).toSorted()
     expect(reaching(MERGE_READY_SECTION)).toEqual(judging)
     expect(reaching(CODE_QUALITY_SECTION)).toEqual(judging)
     // Observed in the generated prompts, not derived from the shape.
@@ -1557,15 +1599,93 @@ describe("agents", () => {
     ).toEqual(judging)
     expect(carrying("Reuse existing code and instructions")).toEqual(judging)
     expect(reaching(WRITER_SECTION)).toEqual(
-      SPECIALISTS.filter((name) => kindOfAgent(name) !== "reader").toSorted(),
+      SPECIALISTS.filter(
+        (name) => kindOfAgent(name) === "writer" || kindOfAgent(name) === "visual",
+      ).toSorted(),
     )
     expect(reaching(INSPECTION_SECTION)).toEqual(
-      ["default-visual", "heavy-visual", "worker-visual", "reviewer-visual"].toSorted(),
+      [
+        "default-visual",
+        "heavy-visual",
+        "worker-visual",
+        "default-inspector",
+        "heavy-inspector",
+        "reviewer-visual",
+      ].toSorted(),
     )
   })
 
+  test("the read-only visual reviewer cannot write, edit or run commands, keeps the visual MCP tools and carries no writers section, in its alias and in every agent it may launch as", () => {
+    const route = routeFor("Reviewer.visual")
+    // The alias and every base agent the CLI offers the role: none may be able to change the tree
+    // the reviewer judges.
+    const agents = agentsFor(route, undefined)
+    expect(agents).toEqual(["reviewer-visual", "default-inspector", "heavy-inspector"])
+    const writers = read(`${CLAUDE}/specialist`, WRITER_SECTION).trim()
+    for (const name of agents) {
+      const path = `agents/${name}.md`
+      const text = agent(name)?.content ?? ""
+      for (const tool of ["Write", "Edit", "NotebookEdit", "Bash", "PowerShell", "Monitor"])
+        expect({ name, tool, withheld: withholds(path, tool) }).toEqual({
+          name,
+          tool,
+          withheld: true,
+        })
+      // An allowlist: the visual MCP servers are named whole, since an allowlist drops the rest.
+      for (const tool of VISUAL_MCP)
+        expect({ name, tool, granted: allowedTools(path).includes(tool) }).toEqual({
+          name,
+          tool,
+          granted: true,
+        })
+      expect({ name, writers: text.includes(writers) }).toEqual({ name, writers: false })
+      expect({ name, found: text.includes("Write only inside your ownership paths") }).toEqual({
+        name,
+        found: false,
+      })
+      // It still inspects renders.
+      expect(text).toContain("## Interface inspection")
+    }
+    // The visual writer keeps its write tools and its writers section, beside the same MCP tools.
+    for (const name of agentsFor(routeFor("Worker.visual"), undefined)) {
+      const path = `agents/${name}.md`
+      for (const tool of ["Write", "Edit", "Bash"])
+        expect({ name, tool, withheld: withholds(path, tool) }).toEqual({
+          name,
+          tool,
+          withheld: false,
+        })
+      expect({ name, writers: (agent(name)?.content ?? "").includes(writers) }).toEqual({
+        name,
+        writers: true,
+      })
+      expect(deniedTools(path).some((tool) => tool.startsWith("mcp__"))).toBe(false)
+    }
+  })
+
+  test("no read-only role may launch as an agent that can edit files, and every writing role may", () => {
+    for (const route of ROUTES)
+      for (const name of agentsFor(route, undefined)) {
+        const edits = ["Write", "Edit", "NotebookEdit"].some(
+          (tool) => !withholds(`agents/${name}.md`, tool),
+        )
+        expect({ role: route.roleTask, name, edits }).toEqual({
+          role: route.roleTask,
+          name,
+          edits: route.mutability === "ScopedWrite",
+        })
+      }
+  })
+
   test("each visual agent says once that a missing target record blocks the inspection and that it starts no target", () => {
-    for (const name of ["default-visual", "heavy-visual", "worker-visual", "reviewer-visual"]) {
+    for (const name of [
+      "default-visual",
+      "heavy-visual",
+      "worker-visual",
+      "default-inspector",
+      "heavy-inspector",
+      "reviewer-visual",
+    ]) {
       const text = agent(name)?.content ?? ""
       expect({ name, copies: text.match(/no record (?:is )?named/g)?.length }).toEqual({
         name,
@@ -1692,16 +1812,17 @@ describe("agents", () => {
     }
   })
 
-  test("the writers and visual agents are routed the dev-server skill, every agent but the root's own routes hillclimb to readers too, and the root's dispatch step leaves effort to the routing text", () => {
+  test("the writers and visual agents are routed the dev-server skill, hillclimb goes only to the agents that change files and never to a reader or an inspector, and the root's dispatch step leaves effort to the routing text", () => {
     for (const base of BASE_AGENTS) {
       const text = agent(base.name)?.content ?? ""
+      const changes = base.kind === "writer" || base.kind === "visual"
       expect({ name: base.name, devServer: text.includes("`holyagent:dev-server`") }).toEqual({
         name: base.name,
-        devServer: base.kind !== "reader",
+        devServer: changes,
       })
       expect({ name: base.name, hillclimb: text.includes("`holyagent:hillclimb`") }).toEqual({
         name: base.name,
-        hillclimb: true,
+        hillclimb: changes,
       })
     }
     const dispatch = read(`${CLAUDE}/root`, "dispatch.md")
@@ -1755,7 +1876,14 @@ describe("agents", () => {
     expect(reference("visual")).toContain(
       "the target record in your criteria, never from a bare URL",
     )
-    for (const name of ["default-visual", "heavy-visual", "worker-visual", "reviewer-visual"])
+    for (const name of [
+      "default-visual",
+      "heavy-visual",
+      "worker-visual",
+      "default-inspector",
+      "heavy-inspector",
+      "reviewer-visual",
+    ])
       expect({
         name,
         found: agent(name)?.content.includes("with no record named or the target down"),
@@ -2001,7 +2129,7 @@ describe("agents", () => {
     const rules = read(`${CLAUDE}/specialist`, WRITER_SECTION).trim()
     for (const name of SPECIALISTS) {
       const text = agent(name)?.content ?? ""
-      const writes = kindOfAgent(name) !== "reader"
+      const writes = kindOfAgent(name) === "writer" || kindOfAgent(name) === "visual"
       expect({ agent: name, copies: text.split(rules).length - 1 }).toEqual({
         agent: name,
         copies: writes ? 1 : 0,

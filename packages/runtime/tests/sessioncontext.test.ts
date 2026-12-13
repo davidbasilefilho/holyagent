@@ -90,11 +90,16 @@ describe("the core of the root rules", () => {
     for (const part of [
       "Keep a task list",
       "a short or simple request needs none",
-      "mark items in progress and completed",
+      "(delegated or long multi-step)",
+      "mark items in progress and completed as work happens",
       "reconcile it before the final message",
       "the answers, the blockers only the user can clear and the report",
     ])
       expect(ROOT_CORE).toContain(part)
+  })
+
+  test("tells the root to read the CLI's help for its typed flags", () => {
+    expect(ROOT_CORE).toContain("Read TOON help for typed flags.")
   })
 
   test("carries the branch rule and the precedence a root needs before its first action", () => {

@@ -62,7 +62,7 @@ describe("the role of an Assignment, in words", () => {
 
   test("the kind of work is that of the route, whatever the words say", () => {
     expect(roleOf("Worker.visual", "tidy-up crew").kind).toBe("visual")
-    expect(roleOf("Reviewer.visual", "tidy-up crew").kind).toBe("visual")
+    expect(roleOf("Reviewer.visual", "tidy-up crew").kind).toBe("inspector")
     expect(roleOf("Reviewer.code", "tidy-up crew").kind).toBe("reader")
     expect(roleOf("Worker.mechanical", "tidy-up crew").kind).toBe("writer")
   })
