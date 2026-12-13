@@ -1,8 +1,9 @@
 import { assignment, intent } from "@holyagent/core"
 import { Effect, Schema } from "effect"
 
-import { Criterion } from "../domain/assignment.ts"
+import { Criterion, IMMUTABLE_ASSIGNMENT_FIELDS } from "../domain/assignment.ts"
 import { AssignmentId, IntentId } from "../domain/ids.ts"
+import { IMMUTABLE_INTENT_FIELDS } from "../domain/intent.ts"
 import { Text } from "../domain/primitives.ts"
 import { type FlagArgs, type FlagShape, readFlags } from "./args.ts"
 import { Usage } from "./errors.ts"
@@ -21,8 +22,9 @@ export interface AgentInputHelp {
 }
 
 const DRAFT_FLAGS =
-  "--role-task <role> --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
+  "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
 const DRAFT_NOTES = [
+  "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -43,11 +45,23 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [--material]",
+      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. Requirements replace the previous list. --material advances the Intent revision and makes older open work stale.",
-      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
+      "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
+      "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES,
+    ],
+  },
+  "assignment edit": {
+    usage:
+      "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+    notes: [
+      "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
+      "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
+      "Only a Ready Assignment of an open Intent, at its live revision, can be edited: once dispatched it is what its agent was briefed with and what its acceptance is judged against. A Running or finished one is refused (stop it and plan a follow-up with --follow-up-of), and so is one planned against an older revision, which can no longer be dispatched.",
+      "Never edited, and refused with the reason: --id, --role-task, --intent-id, --intent-revision, --slug, --state, --specialist, --result, --acceptance, --snooze, --created-at.",
     ],
   },
   "intent baseline": {
@@ -163,6 +177,91 @@ const goalFields = (args: FlagArgs, usage: string) =>
     }
   })
 
+const POSITION = /^[1-9]\d*$/
+const REPLACEMENT = /^([1-9]\d*)=([\s\S]*)$/
+
+/**
+ * The flags that edit one list item by item: `add`, `remove` by text, `remove` by position,
+ * `replace`.
+ */
+const itemFlags = (name: string, withAdd = true): Readonly<Record<string, FlagShape>> => ({
+  ...(withAdd ? { [`add-${name}`]: many } : {}),
+  [`remove-${name}`]: many,
+  [`remove-${name}-at`]: many,
+  [`replace-${name}`]: many,
+})
+
+interface ItemEditOptions {
+  /** Reads one item as typed; the text itself when absent. */
+  readonly item?: (raw: string) => Effect.Effect<unknown, Usage>
+  /** Whether a value may hold several comma-separated items. */
+  readonly commas?: boolean
+}
+
+/**
+ * The edits of one list that its item flags carry, as the `{add, remove, replace}` of the typed
+ * input: a text names an item to remove by its exact text, `--remove-<name>-at` by its position,
+ * and `--replace-<name> <position>=<item>` replaces the item there. Undefined when none was given.
+ */
+const itemEdit = (args: FlagArgs, usage: string, name: string, options: ItemEditOptions = {}) =>
+  Effect.gen(function* () {
+    const read = options.item ?? ((raw: string) => Effect.succeed(raw))
+    const given = (flag: string) =>
+      (args.values[flag] ?? []).flatMap((raw) =>
+        options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw],
+      )
+    const added = yield* Effect.forEach(given(`add-${name}`), read)
+    const byPosition = args.values[`remove-${name}-at`] ?? []
+    if (byPosition.some((position) => !POSITION.test(position)))
+      return yield* invalid(
+        usage,
+        `--remove-${name}-at expects a position counted from 1, such as 2`,
+      )
+    const replaced: Array<{ at: number; with: unknown }> = []
+    for (const raw of args.values[`replace-${name}`] ?? []) {
+      const parts = REPLACEMENT.exec(raw)
+      if (parts === null)
+        return yield* invalid(
+          usage,
+          `--replace-${name} expects <position>=<new item>, such as 2=new text`,
+        )
+      replaced.push({ at: Number(parts[1]), with: yield* read(parts[2] ?? "") })
+    }
+    const removed = [...given(`remove-${name}`), ...byPosition.map(Number)]
+    return added.length + removed.length + replaced.length === 0
+      ? undefined
+      : {
+          ...(added.length === 0 ? {} : { add: added }),
+          ...(removed.length === 0 ? {} : { remove: removed }),
+          ...(replaced.length === 0 ? {} : { replace: replaced }),
+        }
+  })
+
+/** `closeReason` as `--close-reason`. */
+const flagOf = (field: string) => field.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+
+const ID_REASON =
+  "the id names the record to edit and never changes; give it as the first argument to choose which"
+
+/**
+ * The flags of fields that never change, accepted only to be refused with their reason (the id's
+ * included), so an attempt is told why instead of that the flag is unknown.
+ */
+const fixedFlags = (reasons: Readonly<Record<string, string>>) => ({
+  ...Object.fromEntries(Object.keys(reasons).map((field) => [flagOf(field), one])),
+  id: one,
+})
+
+/** Refuses the first fixed field the command line tried to set, with its reason. */
+const refuseFixed = (args: FlagArgs, usage: string, reasons: Readonly<Record<string, string>>) => {
+  const reason = (flag: string) => (flag === "id" ? ID_REASON : reasons[flag])
+  const fields = ["id", ...Object.keys(reasons)]
+  const tried = fields.find((field) => args.values[flagOf(field)] !== undefined)
+  return tried === undefined
+    ? Effect.void
+    : Effect.fail(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`))
+}
+
 const optionalIntentId = (args: FlagArgs, usage: string) =>
   Effect.gen(function* () {
     const [id, ...extra] = args.positionals
@@ -201,11 +300,15 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
               "clear-requirements": toggle,
               "edit-criterion": many,
               "remove-criterion": many,
+              ...itemFlags("requirement"),
+              ...itemFlags("assumption", false),
+              ...fixedFlags(IMMUTABLE_INTENT_FIELDS),
             }),
       },
       usage,
     )
     if (create) yield* withoutPositionals(args, usage)
+    else yield* refuseFixed(args, usage, IMMUTABLE_INTENT_FIELDS)
     const id = create ? undefined : yield* optionalIntentId(args, usage)
     const objective = value(args, "objective")
     const requested = args.values["requirement"]
@@ -215,20 +318,31 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (clear && requested !== undefined)
       return yield* invalid(usage, "Use either --requirement or --clear-requirements")
     const requirements = clear ? [] : requested
+    const requirementEdit = create ? undefined : yield* itemEdit(args, usage, "requirement")
+    const assumptionEdit = create ? undefined : yield* itemEdit(args, usage, "assumption")
+    if (requirementEdit !== undefined && requirements !== undefined)
+      return yield* invalid(
+        usage,
+        "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other",
+      )
     const goal = yield* goalFields(args, usage)
     if (
       objective === undefined &&
       requirements === undefined &&
+      requirementEdit === undefined &&
+      assumptionEdit === undefined &&
       !material &&
       Object.keys(goal).length === 0
     )
       return yield* invalid(
         usage,
-        "Supply --objective, --requirement, --clear-requirements, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, or --material",
+        "Supply --objective, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
       )
     const fields = {
       ...(objective === undefined ? {} : { objective }),
       ...(requirements === undefined ? {} : { requirements }),
+      ...(requirementEdit === undefined ? {} : { editRequirements: requirementEdit }),
+      ...(assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit }),
       ...goal,
     }
     if (create) return { argv: [], input: yield* decode(intent.schemas.create, fields, usage) }
@@ -241,6 +355,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
 
 const draftFlags = {
   "role-task": one,
+  role: one,
   objective: one,
   scope: many,
   constraint: many,
@@ -286,6 +401,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     }
     const roleTask = value(args, "role-task")
     const objective = value(args, "objective")
+    const role = value(args, "role")
     const givenCriteria = args.values["criterion"]
     if (roleTask === undefined) return yield* invalid(usage, "Missing --role-task")
     if (objective === undefined) return yield* invalid(usage, "Missing --objective")
@@ -310,6 +426,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       return yield* invalid(usage, "--serves expects criterion ids such as c1,c3")
     const draft = {
       roleTask,
+      ...(role === undefined ? {} : { role }),
       objective,
       criteria,
       scope: list("scope"),
@@ -333,6 +450,90 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
     return { argv: [], input: yield* decode(assignment.schemas.create, draft, usage) }
+  })
+
+/** The lists of an Assignment edit: the flag word, the field it edits and how a value reads. */
+const EDIT_LISTS: ReadonlyArray<{
+  readonly flag: string
+  readonly field: string
+  readonly options?: ItemEditOptions
+}> = [
+  { flag: "scope", field: "scope" },
+  { flag: "constraint", field: "constraints" },
+  { flag: "criterion", field: "criteria", options: { item: (raw) => decodeCriterionFlag(raw) } },
+  { flag: "evidence", field: "evidence" },
+  { flag: "ownership-path", field: "ownershipPaths" },
+  {
+    flag: "operational-path",
+    field: "operationalResources",
+    options: { item: (target) => Effect.succeed({ kind: "local-path", target }) },
+  },
+  { flag: "dependency", field: "dependencies" },
+  { flag: "independent-from", field: "independentFrom" },
+  { flag: "serves", field: "serves", options: { commas: true } },
+]
+
+const decodeCriterionFlag = (raw: string) => {
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw)
+  return parts === null
+    ? Effect.fail(
+        invalid(
+          "assignment edit",
+          "a criterion item expects blocking:dimension:text or advisory:dimension:text",
+        ),
+      )
+    : Effect.succeed({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] })
+}
+
+const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
+  Effect.gen(function* () {
+    const args = yield* readAgentFlags(
+      argv,
+      {
+        objective: one,
+        role: one,
+        "follow-up-of": one,
+        "clear-follow-up-of": toggle,
+        screen: toggle,
+        "no-screen": toggle,
+        ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
+        ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS),
+      },
+      usage,
+    )
+    yield* refuseFixed(args, usage, IMMUTABLE_ASSIGNMENT_FIELDS)
+    const [rawId, ...extra] = args.positionals
+    if (rawId === undefined || extra.length > 0)
+      return yield* invalid(usage, "Supply exactly one Assignment id")
+    const id = yield* decode(AssignmentId, rawId, usage)
+    const followUp = value(args, "follow-up-of")
+    if (followUp !== undefined && args.switches.has("clear-follow-up-of"))
+      return yield* invalid(usage, "Use either --follow-up-of or --clear-follow-up-of")
+    if (args.switches.has("screen") && args.switches.has("no-screen"))
+      return yield* invalid(usage, "Use either --screen or --no-screen")
+    const objective = value(args, "objective")
+    const role = value(args, "role")
+    const lists: Record<string, unknown> = {}
+    for (const { flag, field, options } of EDIT_LISTS) {
+      const edit = yield* itemEdit(args, usage, flag, options)
+      if (edit !== undefined) lists[field] = edit
+    }
+    const fields = {
+      ...(objective === undefined ? {} : { objective }),
+      ...(role === undefined ? {} : { role }),
+      ...lists,
+      ...(followUp === undefined ? {} : { followUpOf: followUp }),
+      ...(args.switches.has("clear-follow-up-of") ? { followUpOf: null } : {}),
+      ...(args.switches.has("screen") ? { screen: true } : {}),
+      ...(args.switches.has("no-screen") ? { screen: false } : {}),
+    }
+    if (Object.keys(fields).length === 0)
+      return yield* invalid(
+        usage,
+        "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen",
+      )
+    yield* decode(assignment.schemas.edit, { ...fields, id }, usage)
+    return { argv: [id], input: fields }
   })
 
 const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>
@@ -398,6 +599,7 @@ export const adaptAgentInput = (
   if (help === undefined) return Effect.succeed({ argv })
   if (command === "intent baseline") return baselineInput(argv, help.usage)
   if (path[0] === "intent") return intentInput(command, argv, help.usage)
+  if (command === "assignment edit") return assignmentEditInput(argv, help.usage)
   if (path[1] === "create" || path[1] === "dispatch")
     return assignmentInput(command, argv, help.usage)
   return reportInput(command, argv, help.usage)

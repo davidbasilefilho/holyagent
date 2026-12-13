@@ -139,7 +139,10 @@ export type SetupTarget = (typeof SETUP_TARGETS)[number]
 /** What `holyagent setup` was asked to do. */
 export interface SetupOptions {
   readonly subagentCacheTtl: CacheTtl
-  /** The answer to the Claude Code git recommendation (see {@link ClaudeChoices}); none when absent. */
+  /**
+   * The answers the user gave to setup's Claude Code choices (see {@link ClaudeChoices}); none when
+   * absent.
+   */
   readonly claude?: ClaudeChoices
   /**
    * Write the Claude Code settings for a claude.ai cloud session: no marketplace and plugin

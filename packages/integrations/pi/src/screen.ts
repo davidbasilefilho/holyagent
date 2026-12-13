@@ -93,9 +93,9 @@ export const refuseUnassignedDesktop = (
 /**
  * The MCP servers the capabilities of a config add in a form, for a specialist that carries the
  * screen capability: those of the enabled capabilities the form offers (opencode browse in the
- * normal form, the browser-use MCP server in the headless one), none while `pi.features.mcp` is off
- * (Pi's MCP extension, which runs them, is not loaded then), and none for a capability the config
- * switches off.
+ * normal form, the browser-use MCP server in the headless one), none while `pi.features.mcp` is
+ * false (Pi's MCP extension, which runs them, is not loaded then), and none for a capability the
+ * config switches off.
  */
 export const screenServers = (config: Config, form: CapabilityForm): ReadonlyArray<McpServer> =>
   config.pi.features.mcp

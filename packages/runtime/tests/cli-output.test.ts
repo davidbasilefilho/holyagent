@@ -280,3 +280,39 @@ test("CLI guidance is plain under forced color and keeps its structured records 
     expect(decode(shown.stdout)).toMatchObject({ objective, requirements: ["first", "last"] })
   }
 }, 60_000)
+
+test("the shipped agent CLI keeps an inherited Codex host and reads any other value as Pi", async () => {
+  root = await fixture("holyagent-codex-agent-host-")
+  const entry = join(import.meta.dir, "../src/hooks/pi-agent-entry.ts")
+  const { HOLYAGENT_HOST: _inherited, ...rest } = process.env
+  const integration = async (host: string | undefined) => {
+    const env = {
+      ...rest,
+      HOME: root,
+      HOLYAGENT_HOME: join(root, ".holyagent"),
+      // The run reads settings only; nothing of it belongs in a telemetry folder.
+      HOLYAGENT_TELEMETRY: "off",
+      ...(host === undefined ? {} : { HOLYAGENT_HOST: host }),
+    }
+    const child = Bun.spawn([process.execPath, entry, "settings", "get", "telemetry.enable"], {
+      cwd: root,
+      env,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [stdout, stderr] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    return stdout + stderr
+  }
+  // The runs start together: one start of the CLI takes seconds on a Windows runner, and seven in a
+  // row came close to the test's limit there.
+  const hosts = ["codex", " codex ", "claude", "pi", "Codex", "", undefined]
+  const outputs = await Promise.all(hosts.map(integration))
+  expect(outputs[0]).toContain("integration: codex")
+  expect(outputs[1]).toContain("integration: codex")
+  for (const output of outputs.slice(2)) expect(output).toContain("integration: pi")
+}, 60_000)

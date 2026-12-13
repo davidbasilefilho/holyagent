@@ -1,0 +1,3 @@
+- See: R-MERGE, R-QUALITY
+- R-WM: Apply a specified transformation at every covered site and confirm by search that none remains and no other site changed.
+- R-WIN: Wire a named boundary from both sides' contracts and prove it with a check that crosses the seam.

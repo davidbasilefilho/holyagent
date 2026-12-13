@@ -416,7 +416,7 @@ describe("holyagent setup, Pi tool settings", () => {
     expect(await exists(recordPath({ HOME: home }))).toBe(false)
   })
 
-  test("follows the Pi step's gating: Claude-only machines, cloud sessions and pi.enable off get nothing", async () => {
+  test("follows the Pi step's gating: Claude-only machines, cloud sessions and pi.enable false get nothing", async () => {
     const claudeOnly = fakeShell({ commands: ["bun"] })
     expect(toolLines(await runSetup(claudeOnly))).toEqual([])
     const cloud = await runSetup(withPi(), { env: { CLAUDE_CODE_REMOTE: "true", ...IN_USE } })
@@ -553,7 +553,7 @@ describe("holyagent setup, Pi tool settings", () => {
         )
       })
 
-      test("is taken out when pi.enable is off", async () => {
+      test("is taken out when pi.enable is false", async () => {
         await afterOldSetup()
         await setConfig({ pi: { enable: false } })
         const report = await runSetup(withPi())
@@ -702,7 +702,7 @@ describe("holyagent setup, Pi tool settings", () => {
       expect(await read(billion())).toEqual(BILLION)
     })
 
-    test("also takes them out when pi.enable is off, by the same record", async () => {
+    test("also takes them out when pi.enable is false, by the same record", async () => {
       await installed()
       await runSetup(withPi())
       expect(await read(billion())).toEqual(BILLION)
@@ -1023,7 +1023,7 @@ describe("holyagent doctor, Pi tool settings", () => {
     }
   })
 
-  test("reports a file that is not a JSON object, and only when Pi is in use and pi.enable is on", async () => {
+  test("reports a file that is not a JSON object, and only when Pi is in use and pi.enable is true", async () => {
     await write(globalSubagents(), "nope")
     const broken = toolLines(await runDoctor(withPi()))
     expect(broken.find((line) => line.includes(globalSubagents()))).toStartWith(

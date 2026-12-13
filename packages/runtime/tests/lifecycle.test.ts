@@ -228,6 +228,31 @@ describe("record", () => {
     expect(result.registry[0]).not.toHaveProperty("domains")
   })
 
+  test("keeps the base agent, the opus model and the effort the launch ran as", () => {
+    const heavy = {
+      launched: true,
+      agentId: "agent-9",
+      model: "opus",
+      effort: "max",
+      tier: "heavy",
+      kind: "writer",
+    } as const
+    const result = ok(record(project([running()]), [], "assignment-a", heavy))
+    expect(result.assignment.specialist).toMatchObject({
+      agentId: "agent-9",
+      model: "opus",
+      effort: "max",
+      tier: "heavy",
+      kind: "writer",
+    })
+    expect(result.registry[0]).toMatchObject({ model: "opus", effort: "max", tier: "heavy" })
+    // A later launch that does not say which agent it was does not keep the earlier base agent.
+    const other = { ...launch, agentId: "agent-10" }
+    const again = ok(record(project([result.assignment]), result.registry, "assignment-a", other))
+    expect(again.assignment.specialist).not.toHaveProperty("tier")
+    expect(again.assignment.specialist).not.toHaveProperty("kind")
+  })
+
   test("refuses a known specialist reported with another configuration", () => {
     const registry = [entry({ agentId: "agent-9", effort: "medium" })]
     expect(refused(record(project([running()]), registry, "assignment-a", launch))._tag).toBe(

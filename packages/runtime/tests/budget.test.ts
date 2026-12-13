@@ -4,6 +4,7 @@ import {
   budgetBlock,
   heavySlots,
   type MachineReading,
+  RAMP_MS,
   writerBudget,
 } from "@holyagent/core/domain/budget.ts"
 
@@ -63,6 +64,25 @@ describe("writer budget", () => {
     ).toBe(1)
   })
 
+  test("a measured reading caps the writers by cores and memory, not by half the cores or the load average", () => {
+    // Idle but for a little work: the old rule allowed 2 here, whatever the machine was doing.
+    expect(writerBudget(reading({ busyCores: 0.4 }))).toMatchObject({ writers: 4, limit: "cores" })
+    expect(
+      writerBudget(reading({ cores: 16, freeMemoryBytes: 4 * GIB, busyCores: 0 })),
+    ).toMatchObject({ writers: 2, limit: "memory" })
+    // The one-minute average no longer decides when the sample is there.
+    expect(writerBudget(reading({ loadAverage: 14.1, busyCores: 0.4 })).writers).toBe(4)
+  })
+
+  test("without a measured reading (no CPU times, as on Windows) the older rule holds", () => {
+    // No load average and no sample: half the cores, as before.
+    expect(writerBudget(reading({ loadAverage: 0 }))).toMatchObject({ writers: 2, limit: "cores" })
+    expect(writerBudget(reading({ cores: 16, loadAverage: 14.5 }))).toMatchObject({
+      writers: 1,
+      limit: "load",
+    })
+  })
+
   test("heavy checks run one at a time on a 4-core machine and scale with cores and memory", () => {
     expect(heavySlots(reading())).toBe(1)
     expect(heavySlots(reading({ cores: 16, freeMemoryBytes: 64 * GIB }))).toBe(4)
@@ -110,6 +130,118 @@ describe("dispatch over the budget", () => {
       start([assignment(), local("assignment-b")], { heavyChecks: 1, cores: 4 }),
     )
     expect(error.message).toContain("a heavy check to finish")
+  })
+
+  /** A writer that started `ago` ms before the reading was taken. */
+  const startedAgo = (id: string, ago: number) =>
+    running({
+      id,
+      ownershipPaths: [`src/${id}.ts`],
+      specialist: {
+        agentId: id,
+        model: "sonnet",
+        effort: "high",
+        startedAt: new Date(TAKEN - ago).toISOString(),
+        workTree: "tree",
+      },
+    })
+  const TAKEN = Date.parse(NOW) + 3_600_000
+  const OLD = 10 * RAMP_MS
+  const measured = (over: Partial<MachineReading> = {}) =>
+    budget({ takenAt: TAKEN, busyCores: 0.4, ...over })
+  const startMeasured = (rows: Parameters<typeof project>[0], over: Partial<MachineReading> = {}) =>
+    dispatch(project(rows), [], "assignment-a", NOW, DEFAULT_CONFIG, "tree", {
+      budget: measured(over),
+    })
+
+  test("a light task starts on a mostly idle machine although half the cores are already taken by writers", () => {
+    const rows = [assignment(), startedAgo("assignment-b", OLD), startedAgo("assignment-c", OLD)]
+    // The load average still shows the last minute's tests; the sample shows the machine is idle.
+    expect(ok(startMeasured(rows, { loadAverage: 14.1 })).assignment.state).toBe("Running")
+    // The flat rule of the older readings refused this: 2 writers on 4 cores.
+    expect(refused(start(rows, { loadAverage: 14.1 }))).toMatchObject({ _tag: "OverBudget" })
+  })
+
+  test("is refused when the sample shows too few idle cores, and says what was measured", () => {
+    const rows = [assignment(), startedAgo("assignment-b", OLD)]
+    const error = refused(startMeasured(rows, { busyCores: 3.6 }))
+    expect(error).toMatchObject({ _tag: "OverBudget", running: 1, writers: 1, limit: "load" })
+    expect(error.message).toContain("3.6 cores busy")
+    expect(error.message).toContain("a core to free up")
+    // Exactly one idle core is enough for one more.
+    expect(ok(startMeasured(rows, { busyCores: 3 })).assignment.state).toBe("Running")
+  })
+
+  test("holds back cores for writers that have only just started, until their load shows", () => {
+    const fresh = (count: number, ago: number) =>
+      Array.from({ length: count }, (_, index) => startedAgo(`assignment-${index + 1}`, ago))
+    const roomy = { cores: 8, freeMemoryBytes: 64 * GIB, busyCores: 5 }
+    // 3 idle cores, 4 fresh writers hold 2: 1 is left, enough.
+    expect(ok(startMeasured([assignment(), ...fresh(4, 5_000)], roomy)).assignment.state).toBe(
+      "Running",
+    )
+    // 5 fresh writers hold 2.5: 0.5 is left, not enough.
+    const error = refused(startMeasured([assignment(), ...fresh(5, 5_000)], roomy))
+    expect(error).toMatchObject({ limit: "load", running: 5 })
+    expect(error.message).toContain("5 writers started in the last minute holding 2.5 cores")
+    // The same 5 writers an hour in are in the sample already: nothing is held back for them.
+    expect(ok(startMeasured([assignment(), ...fresh(5, OLD)], roomy)).assignment.state).toBe(
+      "Running",
+    )
+    // Without the time of the reading no writer counts as just started.
+    const untimed = writerBudget(reading(roomy))
+    expect(
+      ok(
+        dispatch(
+          project([assignment(), ...fresh(5, 5_000)]),
+          [],
+          "assignment-a",
+          NOW,
+          DEFAULT_CONFIG,
+          "tree",
+          { budget: untimed },
+        ),
+      ).assignment.state,
+    ).toBe("Running")
+  })
+
+  test("the writers' cap by cores and memory still holds on a measured reading", () => {
+    const rows = [
+      assignment(),
+      ...["b", "c", "d", "e"].map((name) => startedAgo(`assignment-${name}`, OLD)),
+    ]
+    expect(refused(startMeasured(rows, { busyCores: 0 }))).toMatchObject({
+      limit: "cores",
+      running: 4,
+      writers: 4,
+    })
+  })
+
+  test("the root's direct work does not count as a Running writer", () => {
+    const direct = (id: string) =>
+      running({
+        id,
+        ownershipPaths: [`src/${id}.ts`],
+        specialist: {
+          direct: true,
+          model: "sonnet",
+          effort: "high",
+          startedAt: NOW,
+          workTree: "tree",
+        },
+      })
+    // Two writers fill the unmeasured budget of 2; direct work beside one of them does not.
+    expect(
+      ok(start([assignment(), local("assignment-b"), direct("assignment-c")])).assignment.state,
+    ).toBe("Running")
+    expect(
+      refused(start([assignment(), local("assignment-b"), local("assignment-c")])),
+    ).toMatchObject({ _tag: "OverBudget" })
+    // With only direct work Running, a dispatch always fits, however busy the machine.
+    expect(
+      ok(start([assignment(), direct("assignment-b")], { cores: 1, loadAverage: 9 })).assignment
+        .state,
+    ).toBe("Running")
   })
 
   test("a lone dispatch always starts, however busy the machine", () => {

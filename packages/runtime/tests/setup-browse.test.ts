@@ -425,7 +425,7 @@ describe("holyagent doctor on browse", () => {
     await setConfig({ pi: { features: { mcp: false } } })
     const normal = await run("normal", { DISPLAY: ":0" })
     expect(lines(normal)).toContain(
-      "~ pi capability browser-use: pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools",
+      "~ pi capability browser-use: pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools",
     )
     const headless = await run("headless", { HOLYAGENT_CHROMIUM_PATH: join(home, "missing") })
     expect(lines(headless)).toEqual([
@@ -520,7 +520,7 @@ describe("holyagent setup on browse", () => {
     await setConfig({ pi: { features: { mcp: false } } })
     await writeBrowsePairing(home)
     expect(await report("normal")).toEqual([
-      "~ browser-use: normal form; pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools",
+      "~ browser-use: normal form; pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools",
     ])
     expect(await report("headless", { HOLYAGENT_CHROMIUM_PATH: chromiumPath })).toEqual([
       "~ browser-use: Pi MCP is off, so the headless browser server is not started",
@@ -613,7 +613,7 @@ describe("holyagent setup on browse", () => {
     )
   })
 
-  test("the capability off, or pi.enable off, has no line", async () => {
+  test("the capability off, or pi.enable false, has no line", async () => {
     await setConfig({ pi: { features: { browserUse: false } } })
     expect(await report("normal")).toEqual([])
     await setConfig({ pi: { enable: false } })

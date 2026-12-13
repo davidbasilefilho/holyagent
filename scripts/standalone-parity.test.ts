@@ -169,7 +169,8 @@ describe("standalone skills on every host", () => {
 
   test("differ between hosts of one family only by the generated note", async () => {
     // Claude and Codex ship the text of their own family, so the same family is built for the
-    // other host: Pi's generator for Claude's, and the Codex host option for either.
+    // other generator: Pi's for Claude's text, and `standaloneSkillFiles` with the GPT-6.2 family
+    // for Codex's.
     const fromPi = await generateStandalone("claude-5.5")
     const claudeFiles = claude.flatMap(({ files }) => files)
     for (const { path, content } of fromPi) {
@@ -180,9 +181,7 @@ describe("standalone skills on every host", () => {
         text: withoutNote(claudeFiles.find((file) => file.path === skillPath)?.content ?? ""),
       })
     }
-    const codexOwn = await Effect.runPromise(
-      standaloneSkillFiles("gpt-6.2", (source) => source, undefined, { host: "codex" }),
-    )
+    const codexOwn = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", (source) => source))
     const codexFiles = codex.flatMap(({ files }) => files)
     for (const { path, content } of codexOwn)
       expect({ path, text: withoutNote(content) }).toEqual({

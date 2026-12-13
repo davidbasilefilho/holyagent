@@ -352,7 +352,7 @@ test("Windows license review is a human handoff and setup resumes SDK installati
   const handoff = pending.lines.join("\n")
   expect(handoff).toContain("review and answer Google's prompts yourself")
   expect(handoff).toContain(`& '${local.tool}' '--sdk_root=${local.root}' --licenses`)
-  expect(handoff).toContain("rerun holyagent setup pi --device-access on")
+  expect(handoff).toContain("rerun holyagent setup pi --device-access true")
   expect(local.calls).toEqual([])
 
   local.license() // Synthetic marker models a human's acceptance outside HolyAgent.

@@ -1,12 +1,14 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import * as nodeOs from "node:os"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Deferred, Effect, Fiber } from "effect"
 
 import type { Context } from "../src/api/context.ts"
+import { BUDGET_VARIABLE } from "../src/domain/budget.ts"
 import { createIntent } from "../src/domain/intent.ts"
 import { assignment, handoff, intent, makeContext, migrate, plan } from "../src/index.ts"
 import { WorkTree } from "../src/state/local.ts"
@@ -74,6 +76,37 @@ describe("direct shared application operations", () => {
       expect(snapshot.intents[0]?.requirements).toEqual(["keep evidence"])
       expect(snapshot.intents[0]?.assignments[0]?.id).toBe(started.assignment.id)
     } finally {
+      await f.close()
+    }
+  })
+  test("a dispatch samples the CPU for a writer only: a reader is never held to the machine's budget", async () => {
+    const f = await fixture()
+    const cpus = spyOn(nodeOs, "cpus")
+    // A pinned budget needs no reading of the machine, so the variable must not be set here.
+    const pinned = process.env[BUDGET_VARIABLE]
+    delete process.env[BUDGET_VARIABLE]
+    try {
+      const run = Effect.runPromise
+      await run(intent.create(f.context, { objective: "Budget fixture" }))
+      // A new reader, and a Ready one dispatched by its id.
+      await run(assignment.dispatch(f.context, draft))
+      const ready = await run(assignment.create(f.context, draft))
+      await run(assignment.dispatch(f.context, { id: ready.id }))
+      expect(cpus).not.toHaveBeenCalled()
+      // A writer reads the machine: its budget decides whether it starts beside the others.
+      await run(
+        assignment.dispatch(f.context, {
+          roleTask: "Worker.implementation",
+          objective: "Write fixture",
+          criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+          evidence: ["tests"],
+          ownershipPaths: ["src/fixture.ts"],
+        }),
+      )
+      expect(cpus).toHaveBeenCalled()
+    } finally {
+      cpus.mockRestore()
+      if (pinned !== undefined) process.env[BUDGET_VARIABLE] = pinned
       await f.close()
     }
   })

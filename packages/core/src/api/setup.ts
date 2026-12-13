@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect"
 import { PiProvider } from "../config/schema.ts"
 import { doctor as runDoctor } from "../setup/doctor.ts"
 import { FORM_CHOICES } from "../setup/form.ts"
+import { turnOffIntegration } from "../setup/integration-off.ts"
 import { COMPACTION_ANSWERS, GIT_ANSWERS } from "../setup/record.ts"
 import { SCOPES } from "../setup/scope.ts"
 import { CACHE_TTLS } from "../setup/settings.ts"
@@ -70,6 +71,10 @@ export const schemas = {
     scope: Schema.optionalKey(Schema.Literals(SCOPES)),
     form: Schema.optionalKey(Form),
   }),
+  turnOff: Schema.Struct({
+    integration: Schema.Literals(["claude", "pi"]),
+    dryRun: Schema.Boolean,
+  }),
 }
 
 /** Runs setup against the host-supplied process service and working directory. */
@@ -86,6 +91,20 @@ export const setup = (context: Context, input: typeof schemas.setup.Encoded) =>
         hint: "Choose undo without capability or form overrides.",
       })
     return yield* runSetup(context.env, { ...request, cwd: context.cwd })
+  })
+
+/**
+ * Takes back what the Claude Code or Pi setup wrote and recorded, for the integration's off switch
+ * (see `turnOffIntegration`); it removes only a recorded value that still equals what setup wrote.
+ */
+export const turnOff = (context: Context, input: typeof schemas.turnOff.Encoded) =>
+  Effect.gen(function* () {
+    const request = yield* decode(schemas.turnOff, input)
+    yield* requireCapability(context, "setup")
+    return yield* turnOffIntegration(context.env, request.integration, {
+      dryRun: request.dryRun,
+      cwd: context.cwd,
+    })
   })
 
 /** Runs diagnostics, optionally applying fixes only when the host authorizes them. */

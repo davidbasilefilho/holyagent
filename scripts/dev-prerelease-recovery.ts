@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
+import { COMMIT_SHA, Comparison, isAhead, movedDevHead } from "./dev-head.ts"
 import { readDevChannel } from "./npm-publishing.ts"
 import {
   type DevPublicationError,
@@ -13,7 +14,6 @@ import {
 } from "./verify-dev-publication.ts"
 
 const repository = "davidbasilefilho/holyagent"
-const shaPattern = /^[a-f0-9]{40}$/
 const open = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
 const object = open({ sha: Schema.String, type: Schema.String })
@@ -139,6 +139,25 @@ export const verifyOriginalDevRun = (
     }
   })
 
+/**
+ * Accept the protected dev head when it is the run's commit or a descendant of it. A newer commit
+ * can land while this run publishes; its own run waits for this one and publishes it next, so this
+ * run's prerelease is still the one to record. Any other head, or one that cannot be compared, ends
+ * the reconciliation. `ahead` tells whether the head adds commits to the run's commit (GitHub's
+ * compare status "ahead"); the rule is {@link movedDevHead}'s, which publication shares.
+ */
+export const confirmDevHead = (
+  current: string,
+  readHead: Effect.Effect<string, RecoveryError>,
+  ahead: (head: string) => Effect.Effect<boolean, RecoveryError>,
+): Effect.Effect<void, RecoveryError> =>
+  movedDevHead(
+    current,
+    readHead,
+    ahead,
+    () => new RecoveryError({ detail: "The protected dev head moved" }),
+  ).pipe(Effect.asVoid)
+
 /** Read-only release observations and narrowly scoped GitHub write steps. */
 export interface DevReleaseIO {
   readonly observe: Effect.Effect<DevReleaseState, RecoveryError>
@@ -256,17 +275,28 @@ const github = (token: string) => {
       const release = yield* optional(`releases/tags/${tag}`, Release)
       const state = release === undefined ? {} : { release }
       if (ref === undefined) return state
-      if (!shaPattern.test(ref.object.sha)) return yield* fail("Invalid dev tag object SHA")
+      if (!COMMIT_SHA.test(ref.object.sha)) return yield* fail("Invalid dev tag object SHA")
       const resolved =
         ref.object.type === "tag"
           ? (yield* read(`git/tags/${ref.object.sha}`, GitTag)).object
           : ref.object
-      if (resolved.type !== "commit" || !shaPattern.test(resolved.sha))
+      if (resolved.type !== "commit" || !COMMIT_SHA.test(resolved.sha))
         return yield* fail("The dev tag does not resolve to exactly one commit")
       return { ...state, tagCommit: resolved.sha }
     })
   return { read, observe }
 }
+
+/**
+ * Confirm the protected dev head with GitHub reads: the run's commit as the head of `dev`, or a
+ * head that GitHub's `compare/<commit>...<head>` reports as "ahead" of it, which is a descendant.
+ */
+export const confirmProtectedDev = (current: string, read: ReturnType<typeof github>["read"]) =>
+  confirmDevHead(
+    current,
+    read("branches/dev", Dev).pipe(Effect.map(({ commit }) => commit.sha)),
+    (head) => read(`compare/${current}...${head}`, Comparison).pipe(Effect.map(isAhead)),
+  )
 
 const exactVersion = (commit: string) =>
   Effect.gen(function* () {
@@ -341,26 +371,20 @@ const main = (kind: string, input: string, dryRun: boolean) =>
     if (
       process.env.GITHUB_REPOSITORY !== repository ||
       process.env.GITHUB_REF !== "refs/heads/dev" ||
-      !shaPattern.test(current) ||
+      !COMMIT_SHA.test(current) ||
       !token ||
       (kind !== "previous" && kind !== "current")
     )
       return yield* fail("Recovery runs only in the official protected dev workflow")
     const gh = github(token)
-    const confirmCurrentDev = gh
-      .read("branches/dev", Dev)
-      .pipe(
-        Effect.flatMap(({ commit }) =>
-          commit.sha === current ? Effect.void : fail("The protected dev head moved"),
-        ),
-      )
+    const confirmCurrentDev = confirmProtectedDev(current, gh.read)
     yield* confirmCurrentDev
     const seen = yield* local($`git rev-parse HEAD`, "Cannot read the checked-out SHA")
     if (seen.trim() !== current)
       return yield* fail("The checked-out code is not the current dev workflow")
     if (kind === "previous" && input === "0".repeat(40)) return
     const commit = kind === "previous" ? input : current
-    if (!shaPattern.test(commit)) return yield* fail("Invalid dev predecessor")
+    if (!COMMIT_SHA.test(commit)) return yield* fail("Invalid dev predecessor")
     if (kind === "previous") {
       const parent = yield* local(
         $`git rev-parse ${`${current}^`}`,

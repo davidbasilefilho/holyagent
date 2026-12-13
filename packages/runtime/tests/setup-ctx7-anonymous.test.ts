@@ -20,6 +20,8 @@ const fixture = (
   options: {
     readonly missing?: boolean
     readonly blocked?: boolean
+    /** The public service answers the library lookup with its monthly quota message. */
+    readonly quota?: boolean
     readonly response?: unknown
   } = {},
 ) => {
@@ -64,6 +66,13 @@ const fixture = (
                     infoSnippets: [],
                   },
                 )
+        if (args[0] === "library" && options.quota === true)
+          return {
+            exitCode: 1,
+            stdout: "",
+            stderr:
+              "\u2716 Monthly quota exceeded. Create a free API key at https://context7.com/dashboard for more requests.",
+          }
         return args[0] === "docs" && options.blocked === true
           ? { exitCode: 1, stdout: "", stderr: "401 Unauthorized synthetic-private-reply" }
           : { exitCode: 0, stdout: response, stderr: "" }
@@ -105,6 +114,18 @@ test("an unauthenticated service failure blocks readiness without exposing the r
   expect(result).toContain("! ctx7: anonymous ctx7 documentation query failed")
   expect(result).toContain("anonymous access was refused by the public service")
   expect(result).not.toMatch(/synthetic-private-reply|login|verified/)
+  expect(installs).toEqual([])
+})
+
+test("a quota-exceeded answer is reported as a quota, not as an unresponsive endpoint", async () => {
+  const { check, installs } = fixture({ quota: true })
+  const result = (await check()).join("\n")
+  expect(result).toContain(
+    "! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded",
+  )
+  expect(result).not.toContain("did not respond successfully")
+  // The service's advice to create a key is not repeated: setup never asks for credentials.
+  expect(result).not.toMatch(/api key|dashboard/i)
   expect(installs).toEqual([])
 })
 

@@ -11,6 +11,7 @@ import {
   SESSION_REMINDER,
   sessionContext,
 } from "../src/cli/sessioncontext.ts"
+import { piContext } from "../src/hooks/pi-context.ts"
 import { ROOT_CORE, ROOT_CORE_FILES } from "../src/instructions/claude-5.5/root-core.ts"
 const LONG = "Make every part of the system reliable and observable. ".repeat(40)
 
@@ -61,8 +62,8 @@ describe("the core of the root rules", () => {
     const core = ROOT_CORE
     for (const part of [
       "AskUserQuestion",
-      "For worker or repository state, check available evidence first",
-      "Unknown proves neither active nor inactive",
+      "For worker or repository state, check evidence first",
+      "unknown proves neither active nor inactive",
       "Keep concurrency safeguards and ask only for actionable user decisions or information",
       "never assume consent",
       "confirms it gone",
@@ -81,7 +82,7 @@ describe("the core of the root rules", () => {
   })
 
   test("says the default, user-facing agent of every session is the root, whatever it started as", () => {
-    expect(ROOT_CORE).toContain("Every session's default, user-facing agent is the root")
+    expect(ROOT_CORE).toContain("It is every session's default user-facing agent")
     expect(ROOT_CORE).toContain("whatever it started as")
   })
 
@@ -89,20 +90,24 @@ describe("the core of the root rules", () => {
     for (const part of [
       "Keep a task list",
       "a short or simple request needs none",
-      "mark items in progress and completed",
+      "(delegated or long multi-step)",
+      "mark items in progress and completed as work happens",
       "reconcile it before the final message",
       "the answers, the blockers only the user can clear and the report",
     ])
       expect(ROOT_CORE).toContain(part)
   })
 
+  test("tells the root to read the CLI's help for its typed flags", () => {
+    expect(ROOT_CORE).toContain("Read TOON help for typed flags.")
+  })
+
   test("carries the branch rule and the precedence a root needs before its first action", () => {
     for (const part of [
       "Never work on a branch the platform assigns",
-      "Before the first commit, check `git branch --show-current`",
-      "first create the conventional branch",
-      "commit and push only there",
-      "ask through AskUserQuestion whether to push to the assigned branch; it is never a default",
+      "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
+      "on the base, default or an assigned branch, or to work in a worktree, create the conventional branch's worktree and read, edit, commit and push only there",
+      "ask through AskUserQuestion whether to push to the assigned branch; never a default",
       "When rules conflict, after the user's instructions",
       "1. mergeability in the target repository",
       "does not waive a rule that needs the user's approval",
@@ -119,9 +124,10 @@ describe("the core of the root rules", () => {
     // A cloud main thread gets only the core, so the naming rule cannot live in the stack plan.
     const core = ROOT_CORE.replace(/\s+/g, " ")
     for (const part of [
-      "Name it by the repository's convention",
+      "Name it by the repository's convention (CONTRIBUTING, AGENTS.md, CLAUDE.md, else recent branches)",
       "no platform or random name",
       "`exp/<experiment>/<type>/<change>`",
+      "search no tags or remote refs",
     ])
       expect({ part, found: core.includes(part) }).toEqual({ part, found: true })
   })
@@ -135,7 +141,13 @@ describe("the core of the root rules", () => {
 
   test("sets the language rule: English for repository artifacts, the user's latest language for the user", () => {
     expect(ROOT_CORE).toContain("in English by default unless the target repository's convention")
-    expect(ROOT_CORE).toContain("in the language of the user's latest message")
+    expect(ROOT_CORE).toContain("in the user's latest language")
+  })
+
+  test("names the measurable-target case that loads hillclimb among the opening rules", () => {
+    expect(ROOT_CORE).toContain(
+      "Load `hillclimb` before the first change for a stated target on a measurable outcome (time, size or count) or a request for something faster or smaller.",
+    )
   })
 })
 
@@ -449,5 +461,41 @@ describe("the cloud identity text", () => {
     expect(legacyContext([".holyclaude"], ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
     expect(bareContext(ROOT_CORE, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
     expect(bareContext(ROOT_CORE)).not.toContain(CLOUD_IDENTITY)
+  })
+})
+
+describe("the core of the Pi root rules in a session context", () => {
+  /** A project that has an Intent in use, as a session starts: what a long path must not push out. */
+  const status = {
+    intents: [
+      {
+        id: "intent-0mg8k2x1a-0000",
+        revision: 3,
+        objective: "Ship the parser and keep the printer stable",
+      },
+    ],
+    inUse: "intent-0mg8k2x1a-0000",
+  }
+  const context = (root: string) => piContext("session", root, { status }) ?? ""
+  const SHORT = "/pkg"
+  // A package folder of a user whose Pi packages live deep in their home.
+  const LONG_ROOT = "/home/someone/.local/share/pi/agent/packages/holyagent-install-folder"
+
+  test("names the install path once, however long it is", () => {
+    const text = context(LONG_ROOT)
+    expect(text.split(LONG_ROOT).length - 1).toBe(1)
+    // The command still reaches the CLI and the empty config through that one name.
+    expect(text).toContain(
+      `PKG='${LONG_ROOT}'; bun --no-env-file --config="$PKG/scripts/empty-bunfig.toml" "$PKG/scripts/holyagent-cli.js" <command>`,
+    )
+  })
+
+  test("a long install path costs the context its own length once and narrows nothing", () => {
+    const text = context(LONG_ROOT)
+    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    // The context of a short path but for the path itself: no status row was dropped or cut for the
+    // room the long path took.
+    expect(text.replaceAll(LONG_ROOT, SHORT)).toBe(context(SHORT))
+    expect(text).toContain("Ship the parser and keep the printer stable")
   })
 })

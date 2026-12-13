@@ -44,10 +44,3 @@ export const isMirrored = (path: string): boolean => path.endsWith(".md") && pat
 
 /** The absolute path of a family folder, or of `requirements/` for {@link REQUIREMENTS_FOLDER}. */
 export const folderOf = (name: string, root: string = INSTRUCTIONS_ROOT): string => join(root, name)
-
-/**
- * The folder of a specialist's role sections below a family folder, as a path with `/` separators:
- * `roles/<role>/<specialist>` for the agent `<role>-<specialist>`, for example
- * `roles/explorer/lookup` for `explorer-lookup`.
- */
-export const roleFolder = (agent: string): string => `roles/${agent.replace("-", "/")}`

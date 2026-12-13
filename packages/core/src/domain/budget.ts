@@ -13,6 +13,18 @@ export interface MachineReading {
   readonly loadAverage: number
   /** Heavy checks currently running under the lease. */
   readonly heavyChecks: number
+  /**
+   * The cores the machine kept busy during a short sample taken with this reading, whatever ran
+   * (other work trees, builds, other programs). Absent where the system gives no CPU times; the
+   * budget then falls back to the load average.
+   */
+  readonly busyCores?: number
+  /**
+   * When the reading was taken, in epoch milliseconds. The age of a Running writer counts from it,
+   * so that a writer that has only just started is not taken for an idle one; without it no writer
+   * counts as just started.
+   */
+  readonly takenAt?: number
 }
 
 /** The resource that sets the budget. */
@@ -33,19 +45,44 @@ const WRITER_MEMORY_BYTES = 1.5 * GIB
 /** Memory one heavy check (a full suite or a build) needs. */
 const HEAVY_MEMORY_BYTES = 2 * GIB
 
+/** The idle cores a writer needs to start: its checkout, git and its own targeted checks. */
+export const WRITER_CORES = 1
+
 /**
- * The number of writers the machine can carry at once, at least 1 so work always progresses. Half
- * the cores not held by heavy checks, so each writer's own targeted checks have a core and the
- * editor and git have room; free memory at 1.5 GiB a writer; and the cores the one-minute load
- * average leaves idle, which also counts what other programs use.
+ * How long a writer counts as just started: its checks and tools have not reached full use yet, so
+ * the sample of the machine does not show what it is about to ask for.
+ */
+export const RAMP_MS = 60_000
+
+/** The cores held back for each writer that has just started, until its load shows in the sample. */
+export const RAMP_CORES = 0.5
+
+/**
+ * The number of writers the machine can carry at once, at least 1 so work always progresses.
+ *
+ * With a measured reading (`busyCores`), the writers are capped by the cores (one each) and by free
+ * memory at 1.5 GiB each; the cores in use are judged by {@link budgetBlock} against the writers
+ * actually Running, so a light task is not refused on a machine that is mostly idle.
+ *
+ * Without one (the system gave no CPU times), the older rule applies: the least of half the cores
+ * not held by heavy checks, so each writer's own targeted checks have a core and the editor and git
+ * have room; free memory at 1.5 GiB a writer; and the cores the one-minute load average leaves
+ * idle, which also counts what other programs use.
  */
 export const writerBudget = (reading: MachineReading): WriterBudget => {
   const cores = Math.max(1, Math.floor(reading.cores))
-  const limits: ReadonlyArray<readonly [BudgetLimit, number]> = [
-    ["cores", Math.floor(Math.max(1, cores - reading.heavyChecks) / 2)],
-    ["memory", Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES)],
-    ["load", Math.floor(cores - reading.loadAverage)],
-  ]
+  const memory = Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES)
+  const limits: ReadonlyArray<readonly [BudgetLimit, number]> =
+    reading.busyCores === undefined
+      ? [
+          ["cores", Math.floor(Math.max(1, cores - reading.heavyChecks) / 2)],
+          ["memory", memory],
+          ["load", Math.floor(cores - reading.loadAverage)],
+        ]
+      : [
+          ["cores", cores],
+          ["memory", memory],
+        ]
   const [limit, writers] = limits.reduce((least, next) => (next[1] < least[1] ? next : least))
   return { writers: Math.max(1, writers), limit, reading }
 }
@@ -83,16 +120,25 @@ export const pinnedBudget = (value: string | undefined): WriterBudget | undefine
       }
 }
 
-const describe = (budget: WriterBudget): string =>
-  budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading)
+const describe = (budget: WriterBudget, ramping = 0): string =>
+  budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping)
 
-const describeReading = ({
-  cores,
-  freeMemoryBytes,
-  loadAverage,
-  heavyChecks,
-}: MachineReading): string =>
-  `${cores} cores, ${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory, load ${loadAverage.toFixed(1)}, ${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`
+const describeReading = (
+  { cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }: MachineReading,
+  ramping: number,
+): string =>
+  [
+    `${cores} cores`,
+    `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
+    `load ${loadAverage.toFixed(1)}`,
+    ...(busyCores === undefined ? [] : [`${busyCores.toFixed(1)} cores busy`]),
+    ...(ramping === 0
+      ? []
+      : [
+          `${ramping} ${ramping === 1 ? "writer" : "writers"} started in the last minute holding ${(ramping * RAMP_CORES).toFixed(1)} cores`,
+        ]),
+    `${heavyChecks} heavy ${heavyChecks === 1 ? "check" : "checks"} running`,
+  ].join(", ")
 
 const WAIT_FOR: Readonly<Record<BudgetLimit, (budget: WriterBudget) => string>> = {
   pinned: () => "a Running writer to close",
@@ -102,14 +148,27 @@ const WAIT_FOR: Readonly<Record<BudgetLimit, (budget: WriterBudget) => string>> 
       : "a Running writer to close",
   memory: () => "memory to free up or a Running writer to close",
   load: ({ reading }) =>
-    `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close`,
+    reading.busyCores === undefined
+      ? `the load average to fall below ${Math.max(1, reading.cores - 1)} or a Running writer to close`
+      : "a core to free up or a Running writer to close",
 }
+
+/** Whether a Running writer started within {@link RAMP_MS} of the reading. */
+const justStarted = (row: Assignment, takenAt: number | undefined): boolean =>
+  takenAt !== undefined && takenAt - Date.parse(row.specialist?.startedAt ?? "") < RAMP_MS
 
 /**
  * Whether dispatching a writer would exceed the machine's budget, or undefined when it fits. Only
  * writers count, and only those with a recorded work tree, which are the ones this machine's clone
- * dispatched: another machine's Running writers load that machine. With no writer Running a
- * dispatch always fits, so a busy machine slows the work and never stops it.
+ * dispatched: another machine's Running writers load that machine. Work the root does itself
+ * (direct work) does not count as a writer: whatever it asks of the machine shows in the reading.
+ * With no writer Running a dispatch always fits, so a busy machine slows the work and never stops
+ * it.
+ *
+ * With a measured reading a writer also needs {@link WRITER_CORES} idle cores, after holding back
+ * {@link RAMP_CORES} for each Running writer that started within {@link RAMP_MS} of the reading,
+ * since the sample has not yet seen what those will use. That is how a light task starts on a
+ * machine that is mostly idle, and a third writer waits while two are at work.
  */
 export const budgetBlock = (
   project: Project,
@@ -117,17 +176,34 @@ export const budgetBlock = (
   budget: WriterBudget,
 ): OverBudget | undefined => {
   if (!isWriter(assignment.roleTask)) return undefined
-  const running = project.assignments.filter(
+  const writers = project.assignments.filter(
     (row) =>
-      row.state === "Running" && isWriter(row.roleTask) && row.specialist?.workTree !== undefined,
-  ).length
-  if (running === 0 || running < budget.writers) return undefined
+      row.state === "Running" &&
+      isWriter(row.roleTask) &&
+      row.specialist?.workTree !== undefined &&
+      row.specialist.direct !== true,
+  )
+  const running = writers.length
+  if (running === 0) return undefined
+  if (running >= budget.writers)
+    return new OverBudget({
+      id: assignment.id,
+      running,
+      writers: budget.writers,
+      limit: budget.limit,
+      detail: describe(budget),
+      waitFor: WAIT_FOR[budget.limit](budget),
+    })
+  const { reading } = budget
+  if (budget.limit === "pinned" || reading.busyCores === undefined) return undefined
+  const ramping = writers.filter((row) => justStarted(row, reading.takenAt)).length
+  if (reading.cores - reading.busyCores - ramping * RAMP_CORES >= WRITER_CORES) return undefined
   return new OverBudget({
     id: assignment.id,
     running,
-    writers: budget.writers,
-    limit: budget.limit,
-    detail: describe(budget),
-    waitFor: WAIT_FOR[budget.limit](budget),
+    writers: running,
+    limit: "load",
+    detail: describe(budget, ramping),
+    waitFor: WAIT_FOR.load(budget),
   })
 }

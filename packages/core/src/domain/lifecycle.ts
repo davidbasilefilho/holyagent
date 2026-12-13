@@ -10,7 +10,7 @@ import { decodeInput } from "./input.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
 import { dispatchBlock, workTreeValue } from "./readiness.ts"
-import { Effort, Model, routeFor } from "./route.ts"
+import { AgentKind, AgentModel, LaunchEffort, routeFor, Tier } from "./route.ts"
 import { bindSpecialist, pruneRegistry, type Registry, releaseSpecialist } from "./specialists.ts"
 
 /** Where a dispatch happens: what it needs beyond the records, read by the caller at use time. */
@@ -62,6 +62,11 @@ export const dispatch = (
     if (over !== undefined) return yield* over
     const directive = directiveFor(assignment, warm, now, config)
     const route = routeFor(assignment.roleTask)
+    // A continued specialist was matched on its tier and effort, so it carries the launch it ran as.
+    const continued =
+      directive.action === "continue"
+        ? warm.find((entry) => entry.agentId === directive.agentId)
+        : undefined
     const running: Assignment = {
       ...assignment,
       state: "Running",
@@ -69,6 +74,7 @@ export const dispatch = (
         ...(directive.action === "continue" ? { agentId: directive.agentId } : {}),
         model: route.model,
         effort: route.effort,
+        ...(continued?.tier === undefined ? {} : { tier: continued.tier, kind: route.agentKind }),
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
         ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }),
@@ -141,8 +147,11 @@ export const Launch = Schema.Union([
   Schema.Struct({
     launched: Schema.Literal(true),
     agentId: AgentId,
-    model: Model,
-    effort: Effort,
+    model: AgentModel,
+    effort: LaunchEffort,
+    /** The base agent the launch ran as, when its type said; absent when unknown. */
+    tier: Schema.optionalKey(Tier),
+    kind: Schema.optionalKey(AgentKind),
   }),
   Schema.Struct({ launched: Schema.Literal(false) }),
 ])
@@ -184,13 +193,17 @@ export const record = (project: Project, registry: Registry, assignmentId: strin
     }
     const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken)
     const bound = yield* bindSpecialist(base, assignment, launch)
+    // What the launch says of its base agent replaces what an earlier launch or a dispatch kept.
+    const { tier: _tier, kind: _kind, ...pins } = assignment.specialist
     const recorded: Assignment = {
       ...assignment,
       specialist: {
-        ...assignment.specialist,
+        ...pins,
         agentId: launch.agentId,
         model: launch.model,
         effort: launch.effort,
+        ...(launch.tier === undefined ? {} : { tier: launch.tier }),
+        ...(launch.kind === undefined ? {} : { kind: launch.kind }),
       },
     }
     return { assignment: recorded, assignments: [recorded], registry: bound } satisfies Change & {

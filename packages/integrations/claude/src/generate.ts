@@ -5,7 +5,7 @@ import { Effect } from "effect"
 import { CLOUD_SETUP_COMMAND } from "../../../core/src/setup/settings.ts"
 import { bundleModule } from "../../../runtime/src/bundle.ts"
 import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
-import { ROUTES } from "../../../runtime/src/domain/route.ts"
+import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   DESIGN_CORE_PATH,
   type SkillFile,
@@ -85,10 +85,10 @@ const COUNT_WORDS: ReadonlyArray<string> = [
 ]
 
 /**
- * The description of the plugin, in the plugin and marketplace manifests. The specialist count is
+ * The description of the plugin, in the plugin and marketplace manifests. The base agent count is
  * the route table's, so the text cannot drift from the roster.
  */
-export const DESCRIPTION = `A root agent that plans work as Intents and Assignments and ${COUNT_WORDS[ROUTES.length] ?? String(ROUTES.length)} specialists it dispatches, with a CLI that keeps their state.`
+export const DESCRIPTION = `A root agent that plans work as Intents and Assignments and ${COUNT_WORDS[BASE_AGENTS.length] ?? String(BASE_AGENTS.length)} tiered base agents it dispatches, with a CLI that keeps their state.`
 
 const inPlugin = (path: string) => `${ROOT_PLUGIN_DIRECTORY}/${path}`
 
@@ -244,10 +244,10 @@ const hooks = (): GeneratedFile => ({
 })
 
 /**
- * The `/holyagent:setup` skill, a prompt that runs `holyagent setup`, asks the one git question and
- * reports. It is a skill, not a legacy `commands/` entry, and the model may load it: the
- * SessionStart line asks the root to load it when setup is incomplete, so its short description
- * joins every session's context. `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
+ * The `/holyagent:setup` skill, a prompt that runs `holyagent setup` and reports. It is a skill,
+ * not a legacy `commands/` entry, and the model may load it: the SessionStart line asks the root to
+ * load it when setup is incomplete, so its short description joins every session's context.
+ * `${CLAUDE_PLUGIN_ROOT}` is substituted in the body
  * (https://code.claude.com/docs/en/plugins-reference, "Environment variables"); the docs do not say
  * it is in `allowed-tools`, so that rule matches the bun call by its script names instead.
  */

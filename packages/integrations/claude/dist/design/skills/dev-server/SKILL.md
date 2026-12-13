@@ -48,3 +48,4 @@ A headless Linux container fully supports web and terminal UI, supports Linux de
 ## Stop
 
 Only the owner stops a target. When the visual work ends (the review accepted, or the work abandoned), stop it per the record. Stop the recorded process group only when you started it for this work, confirm the port, socket, session or device is released and report; a target someone else started, which your notes mark as reused, stays running. Record that the target is stopped.
+

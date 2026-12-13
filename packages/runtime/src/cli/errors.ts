@@ -95,13 +95,14 @@ const REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
   ...VCS_REFUSED_ERRORS,
 ])
 
 const insufficientAcceptanceHint = (words: HostWords, id: string) =>
-  `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin. For a workflow agent, draft a follow-up with followUpOf.`
+  `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
 
 const HINTS: Readonly<Record<string, string>> = {
   StdinMissing:
@@ -158,6 +159,8 @@ const HINTS: Readonly<Record<string, string>> = {
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:
     "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
+  StateSyncRefused:
+    "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
   StateLocked: "Another process holds the state lock; retry in a moment.",
   Unauthorized: "Use the operation only through a host that grants the required authority.",
   StateIo:

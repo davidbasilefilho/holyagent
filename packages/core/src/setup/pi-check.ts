@@ -344,8 +344,8 @@ export const headlessBrowserRoute = (config: Config, surface?: PiExecutionSurfac
 
 /**
  * The capability switches of a run that the config files do not hold yet, by `pi.features` key:
- * what `--<capability> on|off` or the setup screen chose, applied over the loaded config so a dry
- * run plans with them.
+ * what `--<capability> true|false` or the setup screen chose, applied over the loaded config so a
+ * dry run plans with them.
  */
 export type CapabilityChoices = Readonly<Partial<Record<CapabilityFeature, boolean>>>
 
@@ -588,8 +588,9 @@ export const checkPairing = (
   })
 
 /**
- * Doctor's note when a capability's MCP servers are not registered because `pi.features.mcp` is off
- * ({@link serversWithheld}): a `~` line, since the person switched it off, and none otherwise.
+ * Doctor's note when a capability's MCP servers are not registered because `pi.features.mcp` is
+ * false ({@link serversWithheld}): a `~` line, since the person switched it off, and none
+ * otherwise.
  */
 export const checkServers = (
   capability: CapabilityDefinition,
@@ -648,9 +649,9 @@ const checkCapabilities = (
  * count the project's `.pi/settings.json` ({@link piPresenceFiles}); scope `user` does not. Failing
  * lines provide a fix. No software is installed and no existing profile is written. The config is
  * the one `setup` reads at the same scope ({@link loadPiConfig}). The checks run only while Pi is
- * in use ({@link piInUse}) and `pi.enable` is on in that config; when Pi is not in use there is one
- * informational `~` line saying so, with `pi.enable` off there are no lines, and a config that
- * cannot be loaded gives one failing `pi config` line.
+ * in use ({@link piInUse}) and `pi.enable` is true in that config; when Pi is not in use there is
+ * one informational `~` line saying so, with `pi.enable` false there are no lines, and a config
+ * that cannot be loaded gives one failing `pi config` line.
  */
 export const piChecks = (
   env: Env,

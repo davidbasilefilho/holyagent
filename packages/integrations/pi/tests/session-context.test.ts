@@ -63,7 +63,7 @@ describe("the core of the root rules for Pi", () => {
     const filled = piRootCore("/pkg")
     expect(filled).not.toContain(PI_ROOT_PLACEHOLDER)
     expect(filled).toContain(
-      "bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' <command>",
+      `PKG='/pkg'; bun --no-env-file --config="$PKG/scripts/empty-bunfig.toml" "$PKG/scripts/holyagent-cli.js" <command>`,
     )
   })
 })
@@ -87,6 +87,14 @@ describe("piContext", () => {
     expect(specialist).not.toContain(PI_SESSION_REMINDER)
     expect(specialist).not.toContain(SESSION_REMINDER)
     expect(specialist).toContain("Ship the thing")
+  })
+
+  test("gives the requirements to the root and never to a specialist", () => {
+    const requirements = { id: "intent-1", revision: 2, requirements: ["Keep the API stable."] }
+    expect(piContext("root", "/pkg", { status, requirements })).toContain("Keep the API stable.")
+    const specialist = piContext("specialist", "/pkg", { status, requirements }) ?? ""
+    expect(specialist).not.toContain("holyagent requirements:")
+    expect(specialist).toBe(piContext("specialist", "/pkg", { status }) ?? "")
   })
 
   test("adds the Running rows of a reconcile result", () => {

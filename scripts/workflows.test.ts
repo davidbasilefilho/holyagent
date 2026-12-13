@@ -234,7 +234,7 @@ describe("publication authority", () => {
     )
     expect(previous?.env?.PREVIOUS_DEV).toBe("${{ github.event.before }}")
     expect(previous?.run).toBe('bun scripts/dev-prerelease-recovery.ts previous "$PREVIOUS_DEV"')
-    // It requires the run's commit to be the dev head, which a superseded run's commit is not.
+    // A superseded run published nothing, and the newer head's run reconciles its own predecessor.
     expect(previous?.if).toBe("${{ needs.publish.outputs.superseded != 'true' }}")
     const current = release?.steps?.find(
       ({ name }) => name === "Reconcile the current protected dev prerelease",
@@ -257,7 +257,7 @@ describe("publication authority", () => {
     )
   })
 
-  test("only the first package of the dev publish step may end the run as superseded", () => {
+  test("the dev publish step runs both packages beside one output file and claims no write", () => {
     const dev = parse(".github/workflows/dev.yml") as {
       jobs: Record<
         string,
@@ -270,10 +270,13 @@ describe("publication authority", () => {
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.startsWith("bun ") || line.startsWith("if "))
+    // The second command learns that this run wrote the first package from `written=true` in the
+    // step's output file, which the first command records only when it ran npm publish itself. An
+    // argument that claimed a write would let a rerun that wrote nothing move dev back.
     expect(lines).toEqual([
       'bun scripts/npm-publishing.ts "$RUNNER_TEMP/pi-holyagent-skills-$version.tgz" dev "$tag"',
       "if grep -qx 'superseded=true' \"$GITHUB_OUTPUT\"; then exit 0; fi",
-      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag" --after-write',
+      'bun scripts/npm-publishing.ts "$RUNNER_TEMP/holyagent-$version.tgz" dev "$tag"',
     ])
   })
 
@@ -372,6 +375,49 @@ describe("release readiness", () => {
   })
 })
 
+describe("the pull request title check", () => {
+  const steps = (
+    parse(".github/workflows/validation.yml")["jobs"] as Record<
+      string,
+      { steps?: Array<{ name?: string; run?: string; env?: Record<string, string> }> }
+    >
+  )["branch-model"]?.steps
+  const step = steps?.find((candidate) => candidate.name === "Require a Conventional Commits title")
+  const check = (title: string) =>
+    Bun.spawnSync(["bash", "-e", "-c", step?.run ?? "exit 2"], {
+      env: { ...process.env, PR_TITLE: title },
+      stdout: "ignore",
+      stderr: "ignore",
+    }).exitCode
+
+  test("runs right after the head guard, for every base, with the title from the environment", () => {
+    expect(steps?.[1]?.name).toBe("Require a Conventional Commits title")
+    expect(step?.env?.["PR_TITLE"]).toBe("${{ github.event.pull_request.title }}")
+    expect(step?.run).not.toContain("${{")
+    expect(step && "if" in step).toBe(false)
+  })
+
+  test("accepts a Conventional Commits title and refuses anything else", () => {
+    for (const title of [
+      "feat(settings): show true and false for every on/off setting and flag",
+      "fix: keep the recorded answers",
+      "chore(release): HolyAgent 0.5.0",
+      "refactor(core)!: drop the old aliases",
+      "ci(workflows/pr): check titles",
+    ])
+      expect(check(title), title).toBe(0)
+    for (const title of [
+      "release: HolyAgent 0.5.0",
+      "Update README",
+      "feat:missing space",
+      "feat(Scope): uppercase scope",
+      "feat:  double space",
+      "",
+    ])
+      expect(check(title), title).toBe(1)
+  })
+})
+
 describe("the OS-sensitive test list", () => {
   const entries = parseOsSensitiveList(readFileSync(OS_SENSITIVE_LIST, "utf8"))
   const listed = entries.map(({ file }) => file)
@@ -456,12 +502,13 @@ describe("the publishing workflows", () => {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("there are exactly three top-level publishing workflows, and only validation is reusable", () => {
+  test("there are exactly three top-level publishing workflows and the reconcile workflow, and only validation is reusable", () => {
     expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
     expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
     expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
       "dev.yml",
       "pr.yml",
+      "reconcile.yml",
       "stable.yml",
       "validation.yml",
     ])
@@ -555,6 +602,133 @@ describe("the publishing workflows", () => {
   })
 })
 
+describe("reconcile.yml", () => {
+  const file = ".github/workflows/reconcile.yml"
+  const workflow = parse(file) as {
+    on: Record<string, unknown>
+    permissions: Record<string, string>
+    concurrency: { group: string; "cancel-in-progress": boolean }
+    jobs: Record<
+      string,
+      {
+        if?: string
+        environment?: string
+        permissions?: Record<string, string>
+        env?: Record<string, string>
+        steps: Array<{
+          if?: string
+          id?: string
+          name?: string
+          uses?: string
+          run?: string
+          with?: Record<string, unknown>
+          env?: Record<string, string>
+        }>
+      }
+    >
+  }
+  const job = workflow.jobs["reconcile"]
+
+  test("runs only on pushes to main and dev, queued per branch and never cancelled", () => {
+    expect(workflow.on).toEqual({ push: { branches: ["main", "dev"] } })
+    expect(Object.keys(workflow.jobs)).toEqual(["reconcile"])
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(false)
+    // One group per ref: a pending dev run must never replace a pending main run.
+    expect(workflow.concurrency.group).toBe("reconcile-${{ github.ref }}")
+  })
+
+  test("holds no write permission: the writes use a GitHub App token from the environment's secrets", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" })
+    expect(job?.permissions).toBeUndefined()
+    expect(job?.environment).toBe("reconcile")
+    expect(job?.if).toBe(
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref_protected",
+    )
+  })
+
+  test("before the App setup, a dev run warns and passes, a main run fails, and nothing else runs", () => {
+    const steps = job?.steps ?? []
+    // A boolean of the two secrets, never their values.
+    expect(job?.env).toEqual({
+      APP_CONFIGURED: "${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}",
+    })
+    const [report, ...rest] = steps
+    expect(report?.name).toBe("Report a missing App setup")
+    expect(report?.if).toBe("env.APP_CONFIGURED != 'true'")
+    expect(report?.env).toEqual({ BRANCH: "${{ github.ref_name }}" })
+    expect(report?.run).toContain('if [ "$BRANCH" = main ]; then')
+    expect(report?.run).toContain("::error title=Reconcile is not set up::")
+    expect(report?.run).toContain("::warning title=Reconcile is not set up::")
+    expect(report?.run).toContain("docs/development.md")
+    // The error and its exit come before the warning, inside the main branch of the test.
+    const run = report?.run ?? ""
+    expect(run.indexOf("exit 1")).toBeGreaterThan(run.indexOf("::error"))
+    expect(run.indexOf("exit 1")).toBeLessThan(run.indexOf("::warning"))
+    expect(rest.length).toBeGreaterThan(0)
+    for (const step of rest) expect(step.if).toBe("env.APP_CONFIGURED == 'true'")
+  })
+
+  test("mints the App token with a pinned action, scoped to this repository, and only for the script", () => {
+    const steps = job?.steps ?? []
+    const mint = steps.find(({ uses }) => uses?.startsWith("actions/create-github-app-token@"))
+    // Pin and version comment are checked for every workflow above; this names the action itself.
+    expect(mint?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/)
+    expect(usesLines(read(file)).find(({ value }) => value === mint?.uses)?.comment).toMatch(
+      /^# v\d+\.\d+\.\d+$/,
+    )
+    // The two secrets and the three permissions the script writes with, and no owner or repositories
+    // input: the token covers this repository only, cut down from the App's grant to branches and
+    // merges (contents), pull request comments (pull-requests) and workflow files (workflows, which
+    // GitHub requires to push a commit that changes one). The action revokes it when the job ends.
+    expect(mint?.with).toEqual({
+      "client-id": "${{ secrets.APP_CLIENT_ID }}",
+      "private-key": "${{ secrets.APP_PRIVATE_KEY }}",
+      "permission-contents": "write",
+      "permission-pull-requests": "write",
+      "permission-workflows": "write",
+    })
+    expect(mint?.id).toBe("app-token")
+    // Minted after the dependencies are installed, so it lives only for the script.
+    const names = steps.map(({ name }) => name)
+    expect(names.indexOf("Mint the GitHub App token")).toBe(names.length - 2)
+    expect(read(file)).not.toMatch(/skip-token-revoke|RECONCILE_TOKEN: \$\{\{ secrets\./)
+  })
+
+  test("passes the branch and the token to the script through the environment only", () => {
+    const steps = job?.steps ?? []
+    const script = steps.find(({ run }) => run?.includes("scripts/reconcile-branches.ts"))
+    expect(script?.run).toBe('bun scripts/reconcile-branches.ts "$BRANCH"')
+    expect(script?.env).toEqual({
+      RECONCILE_TOKEN: "${{ steps.app-token.outputs.token }}",
+      BRANCH: "${{ github.ref_name }}",
+    })
+    // No expression inside a script, the secrets reach only the mint step and the token only the
+    // script step.
+    for (const step of steps) expect(step.run ?? "").not.toContain("${{")
+    expect(
+      steps.filter(({ with: inputs }) => JSON.stringify(inputs ?? {}).includes("secrets.")),
+    ).toHaveLength(1)
+    expect(steps.filter(({ env }) => JSON.stringify(env ?? {}).includes("secrets."))).toHaveLength(
+      0,
+    )
+    expect(
+      steps
+        .filter((step) => JSON.stringify(step).includes("steps.app-token.outputs.token"))
+        .map(({ name }) => name),
+    ).toEqual([script?.name])
+    expect(read(file)).not.toMatch(
+      /pull_request_target|workflow_run|workflow_dispatch|npm-publishing|id-token|persist-credentials: true/,
+    )
+  })
+
+  test("checks out full history without keeping credentials", () => {
+    const checkout = job?.steps.find(({ uses }) => uses?.startsWith("actions/checkout@")) as
+      | { with?: Record<string, unknown> }
+      | undefined
+    expect(checkout?.with).toEqual({ "fetch-depth": 0, "persist-credentials": false })
+  })
+})
+
 describe("validation.yml", () => {
   const validation = parse(".github/workflows/validation.yml") as {
     on: Record<string, unknown>
@@ -637,7 +811,10 @@ describe("validation.yml", () => {
   test("branch-model verifies main's protected source without checking out PR code", () => {
     const job = validation.jobs["branch-model"]
     const steps = job?.steps ?? []
-    const live = steps[1]
+    const liveIndex = steps.findIndex(
+      (step) => step.name === "Require the current protected dev source for main",
+    )
+    const live = steps[liveIndex]
     expect(job?.permissions).toEqual({ contents: "read" })
     expect(live?.name).toBe("Require the current protected dev source for main")
     expect(live?.if).toBe("github.base_ref == 'main'")
@@ -647,7 +824,7 @@ describe("validation.yml", () => {
       HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
     })
     expect(live?.uses).toBeUndefined()
-    for (const step of steps.slice(2)) expect(step.if).toBe("github.base_ref != 'main'")
+    for (const step of steps.slice(liveIndex + 1)) expect(step.if).toBe("github.base_ref != 'main'")
   })
 
   test("version compares the exact PR base and head independently of source discovery", () => {
@@ -667,7 +844,13 @@ describe("validation.yml", () => {
   test.skipIf(process.platform !== "linux")(
     "the main source script rejects same-SHA aliases, forks and unverified live dev",
     () => {
-      const scripts = validation.jobs["branch-model"]?.steps?.slice(0, 2).map(({ run }) => run)
+      const sourceChecks = [
+        "Require a head in this repository",
+        "Require the current protected dev source for main",
+      ]
+      const scripts = validation.jobs["branch-model"]?.steps
+        ?.filter(({ name }) => sourceChecks.includes(name ?? ""))
+        .map(({ run }) => run)
       if (scripts?.length !== 2 || scripts.some((script) => !script))
         throw new Error("missing main source checks")
       const repository = "owner/repo"

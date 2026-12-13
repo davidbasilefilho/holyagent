@@ -29,6 +29,35 @@ test("both Pi workflow instruction examples pass the literal specialist validato
   }
 })
 
+describe("the workflow check knows the Claude base agents and the old role names that alias them", () => {
+  const named = (name: string) =>
+    refusalOf(`${META}\nawait agent('p', { agentType: '${name}', effort: 'high' })`)
+
+  test.each([
+    "holyagent:light-reader",
+    "holyagent:default-reader",
+    "holyagent:heavy-reader",
+    "holyagent:light-writer",
+    "holyagent:default-writer",
+    "holyagent:heavy-writer",
+    "holyagent:default-visual",
+    "holyagent:heavy-visual",
+    "holyagent:worker-implementation",
+    "holyagent:reviewer-visual",
+  ])("runs a script that names %s", async (name) => {
+    expect(await named(name)).toBeUndefined()
+  })
+
+  test.each([
+    "holyagent:light-visual",
+    "holyagent:default-implementer",
+    "default-writer",
+    "general-purpose",
+  ])("refuses a script that names %s", async (name) => {
+    expect(await named(name)).toContain("specialist")
+  })
+})
+
 describe("the workflow check refuses a function that calls itself", () => {
   test.each<readonly [string, string]>([
     [

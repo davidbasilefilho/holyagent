@@ -27,7 +27,8 @@ class CodexCloudProfileFailure extends Data.TaggedError("CodexCloudProfileFailur
 export const CODEX_CLOUD_SETUP: Command = {
   path: ["setup", "codex", "cloud"],
   usage: USAGE,
-  summary: "Prepare a Codex Cloud environment or configure its selected native profile",
+  summary:
+    "Prepare a Codex Cloud environment or configure its selected native profile (experimental, untested in Codex Cloud)",
   output: "One TOON document. Profile setup never reports managed runtime activation.",
   notes: [
     "With no flags or --instructions, show the environment preparation steps without writing files.",
@@ -68,8 +69,9 @@ export const CODEX_CLOUD_SETUP: Command = {
           cloudActivation: "unverified",
           steps: [
             "Use the Install script in the existing personal Cloud environment. Keep the Start skill and other settings.",
-            "Install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
-            "When the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
+            `Either add the one line that runs holyagent setup codex --cloud --non-interactive from the home directory (${guide}#the-setup-script-line); it prepares CODEX_HOME, else ~/.codex, and a failed step does not fail the run. Or follow the installer steps below.`,
+            "Installer: install holyagent from the public npm registry with the selected channel, using Bun first and npm as a fallback.",
+            "Installer: when the environment supplies a CODEX_HOME used by managed startup, run holyagent-cli setup codex cloud --apply (or add --dry-run to preview).",
             "Check the setup log, save and publish the snapshot. Verify the native profile and skills in a new managed task.",
           ],
         }

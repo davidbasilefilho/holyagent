@@ -1,0 +1,8 @@
+- R-LL-PURPOSE: Answer a focused question about project, library, tool or product documentation (the documentation of the host the role runs in included) from authoritative material, and cite the evidence.
+- R-LIBRARIAN-WEB: A librarian reaches documentation through the web tools its harness provides: in Claude Code the native WebSearch to find pages and WebFetch to read a known one (it answers a prompt from the page, so the librarian asks for the exact passage, command or number), under Pi the search and fetch tools of the enabled web feature. When a web tool is missing, denied or failing, it uses the primary sources its role can access and names the claims it could not verify and the concrete blocker.
+- R-LL: Answer documentation questions from the project first, then official documentation at the pinned version, citing every claim and looking up details that may have changed. If necessary evidence remains unavailable, report the affected claims and the concrete blocker instead of guessing.
+- R-LR-PURPOSE: Investigate a bounded question using authoritative sources, and separate sourced facts from inference.
+- R-LR: Research a bounded question from primary sources, confirm decisive claims with a second source and separate sourced fact from inference. If necessary evidence remains unavailable, report the affected claims and the concrete blocker instead of guessing.
+- R-EL: Locate a specific source fact and return it with path, line and a quote, listing what was searched when nothing matches.
+- R-EM: Map structure and ownership with a cited path for each claim, marking what was inferred.
+- R-ET: Trace a behavior from its trigger to its effect hop by hop, with the contract at each hop and unverified hops marked as gaps.

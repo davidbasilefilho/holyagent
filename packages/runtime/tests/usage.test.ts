@@ -410,6 +410,7 @@ describe("the usage report", () => {
     expect(report.mediaBySource).toEqual({
       claude: { images: 3, videos: 1 },
       pi: { images: 3, videos: 1 },
+      codex: { images: 0, videos: 0 },
     })
   })
 })

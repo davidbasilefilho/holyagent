@@ -98,6 +98,9 @@ const REMINDER_NOTES: ReadonlyArray<string> = [
 const GOAL_DRAFT_SHAPE =
   "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
 
+const ITEM_EDIT =
+  "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}"
+
 const GOAL_NOTES: ReadonlyArray<string> = [
   "goal: criteria are the user's own, additions are yours and need a why; ids c1, c2... go out in order and are never reused; kind defaults to check. Assignments name the criteria they serve with serves: [id], and acceptance needs support for each",
 ]
@@ -140,10 +143,12 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent update [id] [--input <json>] [--material]",
     summary:
       "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, requirements?: [text], ${GOAL_DRAFT_SHAPE}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
-      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are appended and are not material",
+      "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
+      "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
+      "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       ...GOAL_NOTES,
     ],
     flags: { input: "string", material: "boolean" },

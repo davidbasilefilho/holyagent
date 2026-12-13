@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { join } from "node:path"
 
 import { agentFiles, specialistFiles } from "../../integrations/claude/src/agents.ts"
 import { ROUTES } from "../src/domain/route.ts"
@@ -7,15 +8,7 @@ import { instructionsDirectory } from "../src/instructions/skills.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { piSkillAccess } from "../src/pi/skills.ts"
 
-const docRoles = new Set([
-  "Librarian.lookup",
-  "Librarian.research",
-  "Worker.implementation",
-  "Worker.integration",
-  "Worker.debugging",
-])
-
-test("only documentation roles receive the required read-only lookup instructions", async () => {
+test("the read-only library lookup instructions are one reference of the methods skill in every family, and no role prompt holds them", async () => {
   for (const family of FAMILIES) {
     const prompts = await specialistFiles({
       instructions: instructionsDirectory(family),
@@ -29,26 +22,31 @@ test("only documentation roles receive the required read-only lookup instruction
       const subject = `${family} ${path}`
       expect(content, subject).toContain("Distinguish observed verification from inference")
       expect(content, subject).not.toContain("## Evidence arbitration")
-      const lookup = content.split("## Library documentation")[1]?.split(/^## /m)[0]
-      if (!docRoles.has(path)) {
-        expect(lookup, subject).toBeUndefined()
-        continue
-      }
-      expect(lookup, subject).toMatch(
-        /`ctx7 library [^`]+`[\s\S]+?`ctx7 docs [^`]+--tag <version>`/,
-      )
-      expect(lookup, subject).not.toContain("`ctx7 --version`")
-      expect(lookup, subject).toMatch(/primary (?:documentation|docs|sources)/)
-      expect(lookup, subject).toMatch(
-        /blocked[\s\S]+?(?:missing|unavailable|unverified) Context7 check/,
-      )
-      expect(lookup, subject).toMatch(/(?:read-only.*unauthenticated|unauthenticated read-only)/)
-      expect(lookup, subject).toContain("private project details out of")
-      expect(lookup, subject).not.toMatch(/`ctx7 (?:login|setup)`/)
-      expect(lookup, subject).toMatch(
-        /`ctx7` is missing[\s\S]+?`holyagent doctor --fix`[\s\S]+?then continue/,
-      )
+      expect(content, subject).not.toContain("## Library documentation")
+      expect(content, subject).toContain("methods")
     }
+    const lookup = await Bun.file(
+      join(
+        instructionsDirectory(family),
+        "skills",
+        "methods",
+        "references",
+        "library-documentation.md",
+      ),
+    ).text()
+    const subject = `${family} library-documentation`
+    expect(lookup, subject).toMatch(/`ctx7 library [^`]+`[\s\S]+?`ctx7 docs [^`]+--tag <version>`/)
+    expect(lookup, subject).not.toContain("`ctx7 --version`")
+    expect(lookup, subject).toMatch(/primary (?:documentation|docs|sources)/)
+    expect(lookup, subject).toMatch(
+      /blocked[\s\S]+?(?:missing|unavailable|unverified) Context7 check/,
+    )
+    expect(lookup, subject).toMatch(/(?:read-only.*unauthenticated|unauthenticated read-only)/)
+    expect(lookup, subject).toContain("private project details out of")
+    expect(lookup, subject).not.toMatch(/`ctx7 (?:login|setup)`/)
+    expect(lookup, subject).toMatch(
+      /`ctx7` is missing[\s\S]+?`holyagent doctor --fix`[\s\S]+?then continue/,
+    )
   }
 })
 

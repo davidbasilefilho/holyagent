@@ -35,18 +35,18 @@ const APPROVED: Readonly<Record<string, string>> = {
   "Worker.validation": "openai-codex/gpt-6.2-sol:medium",
   "Worker.mechanical": "openai-codex/gpt-6.2-sol:medium",
   "Worker.operations": "openai-codex/gpt-6.2-sol:medium",
-  "Reviewer.audit": "openai-codex/gpt-6.2-sol:xhigh",
-  "Explorer.trace": "openai-codex/gpt-6.2-sol:xhigh",
+  "Reviewer.audit": "openai-codex/gpt-6.2-sol:medium",
+  "Explorer.trace": "openai-codex/gpt-6.2-sol:medium",
   "Librarian.research": "openai-codex/gpt-6.1-terra:xhigh",
-  "Worker.integration": "openai-codex/gpt-6.2-sol:xhigh",
-  "Reviewer.testing": "openai-codex/gpt-6.2-sol:xhigh",
+  "Worker.integration": "openai-codex/gpt-6.2-sol:medium",
+  "Reviewer.testing": "openai-codex/gpt-6.2-sol:medium",
   "Reviewer.artifact": "openai-codex/gpt-6.1-terra:xhigh",
-  "Worker.implementation": "openai-codex/gpt-6.2-sol:xhigh",
-  "Reviewer.code": "openai-codex/gpt-6.2-sol:xhigh",
+  "Worker.implementation": "openai-codex/gpt-6.2-sol:medium",
+  "Reviewer.code": "openai-codex/gpt-6.2-sol:medium",
   "Worker.visual": "openai-codex/gpt-6.2-sol:xhigh",
   "Reviewer.visual": "openai-codex/gpt-6.2-sol:xhigh",
-  "Worker.debugging": "openai-codex/gpt-6.2-sol:xhigh",
-  "Reviewer.security": "openai-codex/gpt-6.2-sol:xhigh",
+  "Worker.debugging": "openai-codex/gpt-6.2-sol:medium",
+  "Reviewer.security": "openai-codex/gpt-6.2-sol:medium",
 }
 
 describe("the Codex route table", () => {
@@ -86,7 +86,7 @@ describe("the Codex route table", () => {
     })
     expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.2-sol:high")
     expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
-    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.2-sol:xhigh")
+    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.2-sol:medium")
   })
 
   test("the Kimi provider and an empty config still resolve to the Kimi table", async () => {

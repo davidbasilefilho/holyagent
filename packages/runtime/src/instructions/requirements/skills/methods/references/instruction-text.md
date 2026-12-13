@@ -1,0 +1,5 @@
+- R-WI-TEXT: Keep instruction text terse and direct and meet the writing bar when it is the deliverable, with no filler sections, redundant summaries or boilerplate in a written deliverable.
+- R-WI-CONTEXT: Write a context file without volatile or discoverable content, the repository's convention first, and change an existing file's departure only when the user asks (R-CONTEXT).
+- See: R-QUALITY
+- R-RA: Give each acceptance criterion of an artifact a verdict with the location that decides it, and judge instruction text against the writing bar and prose for people for its audience, claims against sources, tone and what a skeptical reader needs, quoting each excerpt it flags.
+- R-RA-CONTEXT: Report volatile and discoverable content in a context file (paths, directory listings, codebase overviews) and instructions the code, README and docs already give as findings, the repository's convention first and an existing file's departure only when the user asked for the change (R-CONTEXT).

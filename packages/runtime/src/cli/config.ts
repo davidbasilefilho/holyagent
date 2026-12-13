@@ -10,6 +10,9 @@ export const HOST_VARIABLE = "HOLYAGENT_HOST"
 /** Environment variable explicitly selecting workflow availability. */
 export const WORKFLOWS_VARIABLE = "HOLYAGENT_WORKFLOWS"
 
+/** The hosts as a sentence list: `claude, pi or codex`. */
+const hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`
+
 /** Resolves the host named by the CLI environment. */
 export const agentHostOf = (env: Host["env"]) => {
   const value = env[HOST_VARIABLE]?.trim()
@@ -19,7 +22,7 @@ export const agentHostOf = (env: Host["env"]) => {
         Effect.mapError(
           () =>
             new Usage({
-              message: `${HOST_VARIABLE} must be ${AGENT_HOSTS.join(" or ")}, not "${value}"`,
+              message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
               hint: `Unset ${HOST_VARIABLE} for the default of claude.`,
             }),
         ),
@@ -29,7 +32,11 @@ export const agentHostOf = (env: Host["env"]) => {
 /** Reads workflow availability through the shared configuration logic. */
 export const workflowsAvailable = (env: Host["env"], root: string) =>
   Effect.gen(function* () {
-    const host = env[WORKFLOWS_VARIABLE]?.trim() ? "claude" : yield* agentHostOf(env)
+    // An explicit setting decides without the host, except under Codex, which has no workflows.
+    const host =
+      env[WORKFLOWS_VARIABLE]?.trim() && env[HOST_VARIABLE]?.trim() !== "codex"
+        ? "claude"
+        : yield* agentHostOf(env)
     return yield* workflowAvailability({ env, host }, root).pipe(
       Effect.mapError(
         (error) =>

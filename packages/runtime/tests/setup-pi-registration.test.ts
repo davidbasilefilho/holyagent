@@ -219,7 +219,7 @@ test("disabled Pi configuration never validates or registers the supplied path",
   const { run, shell } = fixture()
   await writeJson(join(directory, ".holyagent", "config.json"), { pi: { enable: false } })
   expect(await run("user", false, "invalid")).toEqual([
-    "- pi packages: pi.enable is off in the HolyAgent config",
+    "- pi packages: pi.enable is false in the HolyAgent config",
   ])
   expect(shell.calls).toEqual([])
 })

@@ -101,7 +101,7 @@ describe("docs/routing-evidence.md", () => {
       "## Per-role records",
       "## Claude Code",
       "## Native Codex",
-      "## Left for 0.4.6",
+      "## Routing decisions of 0.4.6",
       "## Conflicts between the ranking and the data",
       "## Settled defaults",
       "## Not readable or missing",
@@ -149,33 +149,50 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
     expect(derivedEffort("Librarian.research", "GPT-6.1 Terra")).toBeUndefined()
   })
 
-  test("the heavy rule over Sol's FrontierCode levels picks medium, and the Sol heavy routes keep xhigh (left for 0.4.6)", () => {
+  // The maintainer's decision of 2026-12-10 over the heavy rule on FrontierCode: Sol's levels sit
+  // inside the near-tie, so the eight code roles take the cheapest, medium. The root and the visual
+  // roles are judged on boards that measure Sol only at max, so they are not moved.
+  const CODE_ROLES = [
+    "Explorer.trace",
+    "Worker.implementation",
+    "Worker.integration",
+    "Worker.debugging",
+    "Reviewer.code",
+    "Reviewer.testing",
+    "Reviewer.audit",
+    "Reviewer.security",
+  ] as const
+  const HELD_ROLES = ["root", "Worker.visual", "Reviewer.visual"] as const
+
+  test("the heavy rule over Sol's FrontierCode levels picks medium, which the eight code routes run", () => {
     const scores = efforts.map((effort) => frontierCodeAt(sol, effort) ?? Number.NaN)
     expect(scores).toEqual([38.29, 39.72, 39.78])
     expect((scores[2] ?? 0) - (scores[0] ?? 0)).toBeLessThan(NEAR_TIE)
-    const deferred = keys.filter(
-      (key) =>
-        !light.has(key) &&
-        CODEX_ROUTES[key].model === "gpt-6.2-sol" &&
-        derivedEffort(key, sol) !== CODEX_ROUTES[key].thinking,
-    )
-    expect(deferred).toEqual([
-      "root",
-      "Explorer.trace",
-      "Worker.implementation",
-      "Worker.integration",
-      "Worker.debugging",
-      "Worker.visual",
-      "Reviewer.visual",
-      "Reviewer.code",
-      "Reviewer.testing",
-      "Reviewer.audit",
-      "Reviewer.security",
-    ])
-    for (const key of deferred) {
+    expect(costAt(sol, "medium")).toBe(0.0199695)
+    expect(costAt(sol, "xhigh")).toBe(0.0379498)
+    for (const key of CODE_ROLES) {
       expect(derivedEffort(key, sol), key).toBe("medium")
-      expect(CODEX_ROUTES[key].thinking, key).toBe("xhigh")
+      expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.2-sol", thinking: "medium" })
     }
+  })
+
+  test("the root and the two visual routes stay at xhigh: their own boards hold Sol's rows at max only, so no data moves them", () => {
+    for (const key of HELD_ROLES) {
+      expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.2-sol", thinking: "xhigh" })
+      // What E12 alone would say; the decision keeps the route where the role's own boards measure.
+      expect(derivedEffort(key, sol), key).toBe("medium")
+      const solRows = ROLE_BOARDS[key].flatMap((board) => rowsOf(sol, board))
+      expect(solRows.length, key).toBeGreaterThan(0)
+      for (const row of solRows) expect(row.effort, `${key} ${row.board}`).toBe("max")
+    }
+    const solHeavy = keys.filter(
+      (key) => !light.has(key) && CODEX_ROUTES[key].model === "gpt-6.2-sol",
+    )
+    expect(solHeavy.toSorted()).toEqual([...CODE_ROLES, ...HELD_ROLES].toSorted())
+    const differing = solHeavy.filter(
+      (key) => derivedEffort(key, sol) !== CODEX_ROUTES[key].thinking,
+    )
+    expect(differing).toEqual([...HELD_ROLES])
   })
 
   test("the writing roles run Terra at the highest effort Pi runs it at", () => {

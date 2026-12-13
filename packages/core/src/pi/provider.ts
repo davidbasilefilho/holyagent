@@ -302,7 +302,7 @@ export const webChoice = (
   _profile: ProviderProfile,
   mode: Config["pi"]["features"]["web"],
 ): WebChoice =>
-  mode === "off"
+  mode === false
     ? { source: "off", tools: [] }
     : mode === "provider"
       ? { source: "provider", tools: PROVIDERS["kimi-coding-global"].webTools }

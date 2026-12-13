@@ -1,4 +1,9 @@
-import { type Assignment, runnerOf } from "../domain/assignment.ts"
+import {
+  type Assignment,
+  launchOfAssignment,
+  roleOfAssignment,
+  runnerOf,
+} from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
 import type { Snapshot } from "../state/store.ts"
@@ -14,9 +19,10 @@ const byId = <T extends { readonly id: string }>(rows: ReadonlyArray<T>) =>
   rows.toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 const assignmentRow = (row: Assignment) => ({
   id: row.id,
-  role: row.roleTask,
+  role: roleOfAssignment(row),
   rev: row.intentRevision,
   agent: runnerOf(row),
+  launch: launchOfAssignment(row) ?? null,
   objective: oneLine(row.objective),
 })
 
@@ -87,11 +93,11 @@ export const statusFrom = (snapshot: Snapshot) => {
       running: mine
         .filter(isRunning)
         .map(assignmentRow)
-        .map(({ id, role, agent, objective }) => ({ id, role, agent, objective })),
+        .map(({ id, role, agent, launch, objective }) => ({ id, role, agent, launch, objective })),
       unaccepted: mine
         .filter(isUnaccepted)
         .map(assignmentRow)
-        .map(({ id, role, rev, objective }) => ({ id, role, rev, objective })),
+        .map(({ id, role, rev, launch, objective }) => ({ id, role, rev, launch, objective })),
     }),
   }
 }
@@ -102,8 +108,9 @@ export const reconcileRows = (rows: Snapshot["project"]["assignments"], words: H
   return {
     running: running.map((row) => ({
       id: row.id,
-      role: row.roleTask,
+      role: roleOfAssignment(row),
       agent: runnerOf(row),
+      launch: launchOfAssignment(row) ?? null,
       startedAt: row.specialist?.startedAt ?? null,
     })),
     ...present({

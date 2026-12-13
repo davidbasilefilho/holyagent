@@ -106,12 +106,12 @@ const reportOne = (
  * that registers an MCP server for screen specialists (opencode browse in the normal form, the
  * browser-use MCP server for standalone headless Pi). Headless T3 uses its Preview tools and an
  * unknown surface gets conditional prerequisites. It says the form in force, the MCP server the
- * extension registers (or that `pi.features.mcp` is off, so none is), each system need that is not
- * met, in the headless form the Chromium the browser runs on, and in the normal form where browse
- * stands: paired with a browser, installed in one but not paired, or not installed
+ * extension registers (or that `pi.features.mcp` is false, so none is), each system need that is
+ * not met, in the headless form the Chromium the browser runs on, and in the normal form where
+ * browse stands: paired with a browser, installed in one but not paired, or not installed
  * ({@link readBrowseState}). A form the capability does not offer says why, as a `~` line, and
- * nothing is dropped silently. With `pi.enable` off, or the capability off, there are no lines. The
- * config is the one the Pi steps read at the scope ({@link loadPiConfig}). The `platform` (the
+ * nothing is dropped silently. With `pi.enable` false, or the capability off, there are no lines.
+ * The config is the one the Pi steps read at the scope ({@link loadPiConfig}). The `platform` (the
  * machine's by default) decides the graphical-session need, the Chromium paths and the browsers'
  * folders.
  */

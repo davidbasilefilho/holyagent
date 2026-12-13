@@ -96,7 +96,7 @@ export interface ToolArgs {
   readonly tools: ReadonlyArray<string>
   /** The value of `--exclude-tools`, applied after every other selection; may be empty. */
   readonly excludeTools: ReadonlyArray<string>
-  /** True when `pi.features.mcp` is off and the process starts with `--no-mcp`. */
+  /** True when `pi.features.mcp` is false and the process starts with `--no-mcp`. */
   readonly noMcp: boolean
   /**
    * The environment variables the launcher sets on the process: `PI_CODEMODE_MAX_WORKERS`, and
@@ -143,22 +143,22 @@ const has = (capabilities: ReadonlyArray<Capability>, capability: Capability) =>
  * - Write: `write`, `edit`, `bash` and `powershell`;
  * - Shell: `bash` and `powershell` (Worker.operations, Worker.validation, Reviewer.testing), and
  *   Reviewer.code, which reads diffs with `git`;
- * - Search: the web tools of the web choice, none when `pi.features.web` is `off`;
- * - VisualInspection: T3 Code's browser, render and device tools while `pi.features.mcp` is on, and
- *   the computer-use tools while `pi.features.computerUse` is on.
+ * - Search: the web tools of the web choice, none when `pi.features.web` is `false`;
+ * - VisualInspection: T3 Code's browser, render and device tools while `pi.features.mcp` is true, and
+ *   the computer-use tools while `pi.features.computerUse` is true.
  *
  * With `screen` (an Assignment that carries the screen capability) a specialist also gets the
  * `screen` tools of each enabled capability the `form` offers (`screenTools`), whatever its role,
  * and a visual role's own computer-use tools only where the form offers them: in the normal form
  * the computer-use tools and opencode browse's, in the headless form the browser-use server's (a
- * headless machine has no desktop to drive), and, while `pi.features.mcp` is on, T3 Code's preview
- * and render tools in both; every `mcp__` tool needs `pi.features.mcp`, the extension that runs the
- * servers. Without `screen` none of them is granted beyond what VisualInspection gives. The root
- * takes no `screen`. The form defaults to `normal`.
+ * headless machine has no desktop to drive), and, while `pi.features.mcp` is true, T3 Code's
+ * preview and render tools in both; every `mcp__` tool needs `pi.features.mcp`, the extension that
+ * runs the servers. Without `screen` none of them is granted beyond what VisualInspection gives.
+ * The root takes no `screen`. The form defaults to `normal`.
  *
  * A specialist's allowlist never names `todo`, `ask_user_question` or the process tools: the root
  * alone has them. Tools registered `model-only` (`ask_user_question`) stay directly callable under
- * mode `only`. With `pi.features.mcp` off every process starts with `--no-mcp`. The profile
+ * mode `only`. With `pi.features.mcp` false every process starts with `--no-mcp`. The profile
  * defaults to the selected provider's; a test passes another.
  */
 export const toolArgs = (
@@ -212,7 +212,7 @@ export const toolArgs = (
           .filter((tool) => features.mcp || !tool.startsWith("mcp__"))
       : []),
     // The web tools of a provider's MCP server: the web choice's own rule, so none with web off.
-    ...(has(capabilities, "Search") && features.mcp && features.web !== "off"
+    ...(has(capabilities, "Search") && features.mcp && features.web !== false
       ? formEnabled.flatMap((capability) => capability.tools.search ?? [])
       : []),
     ...(options.screen === true
@@ -252,7 +252,7 @@ export const toolMatches = (pattern: string, name: string): boolean => {
  * matches, and a name no tool has is ignored by Pi), minus what its `excludeTools` entries match.
  * The command-line flags do this at launch; an extension has no flag, so it does the same sum after
  * the session starts. `--no-mcp` has no equivalent here: it decides which extensions load, and
- * `pi.features.mcp` off is only honoured by a launch that passes the flag.
+ * `pi.features.mcp` false is only honoured by a launch that passes the flag.
  */
 export const rootActiveTools = (
   args: Pick<ToolArgs, "tools" | "excludeTools">,
@@ -296,7 +296,7 @@ export {
 
 /**
  * What setup writes so the decided tool settings hold, as data; it writes nothing itself. Empty
- * with `pi.enable` off. A switched-off capability adds nothing, since its package is not loaded,
+ * with `pi.enable` false. A switched-off capability adds nothing, since its package is not loaded,
  * and neither does one the `form` does not offer (the headless form has no computer use):
  *
  * - The codemode mode (`pi.codemode.mode`, `only` by default) in Pi's settings, since no command-line

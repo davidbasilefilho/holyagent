@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { AgentKind, RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
 import { InstructionsError, listTree } from "./requirements.ts"
@@ -38,14 +39,7 @@ export const DESIGN_CORE_MARKER = "<!-- design-core -->"
  * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-/** A placeholder in root skill sections replaced with the root's skill router at assembly. */
-export const SKILL_ROUTER_MARKER = "<!-- skill-router -->"
-
-const MARKERS: ReadonlySet<string> = new Set([
-  MATERIALITY_MARKER,
-  DESIGN_CORE_MARKER,
-  SKILL_ROUTER_MARKER,
-])
+const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
 // with a later `-->`. The alternatives are an indented code block (lines of four or more spaces or a
@@ -173,13 +167,6 @@ export const DESIGN_SKILLS: ReadonlyArray<string> = [
 /** The folder of a family that holds its skills, relative to the family folder. */
 export const SKILLS_PATH = "skills"
 
-/**
- * The skill a native Codex artifact extends with the root's visual sections, which it loads on
- * demand.
- */
-const CODEX_VISUAL_PATH = "dev-server/SKILL.md"
-const ROOT_SKILLS_PATH = "root/skills.md"
-
 const sourceProblem = (source: string, problem: string) =>
   Effect.fail(new InstructionsError({ path: source, cause: problem }))
 
@@ -259,20 +246,19 @@ export const BABYSIT_SKILL: SkillFile = {
 /**
  * The files below a family's `skills/` folder, in path order, ready to write below a harness's
  * skills folder. Each `SKILL.md` gets the materiality definition and, for a design skill, the
- * shared design core. A native Codex artifact gets the root-only visual sections in the HolyAgent
- * copy of `dev-server`, which the root loads for visual work, rather than in its startup.
- * `note(source)` uses the file's path from the repository root and becomes a frontmatter comment
- * after {@link stripCitations} drops maintainer notes. The `variant` picks the HolyAgent copy (the
- * default) or the standalone copy (see {@link forVariant}). Other Markdown files, such as a skill's
- * `references/`, get the same variant and citation handling without a catalog description or note;
- * every other file is carried as it is, except dotfiles and symbolic links. `root` is the folder of
- * the family folders. A failed read or an invalid marker is an `InstructionsError`.
+ * shared design core. `note(source)` uses the file's path from the repository root and becomes a
+ * frontmatter comment after {@link stripCitations} drops maintainer notes. The `variant` picks the
+ * HolyAgent copy (the default) or the standalone copy (see {@link forVariant}). Other Markdown
+ * files, such as a skill's `references/`, get the same variant and citation handling without a
+ * catalog description or note; every other file is carried as it is, except dotfiles and symbolic
+ * links. `root` is the folder of the family folders. A failed read or an invalid marker is an
+ * `InstructionsError`.
  */
 export const skillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
-  options: { readonly host?: "codex"; readonly variant?: SkillVariant } = {},
+  options: { readonly variant?: SkillVariant } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
   Effect.gen(function* () {
     const variant = options.variant ?? "holyagent"
@@ -291,21 +277,6 @@ export const skillFiles = (
       materiality,
       `${directory}/${DESIGN_CORE_PATH}`,
     )
-    const codexVisual = Effect.fnUntraced(function* (text: string, source: string) {
-      if (family !== "gpt-6.2")
-        return yield* sourceProblem(source, "a native Codex artifact is built from GPT-6.2")
-      const visualSections = (yield* read(ROOT_SKILLS_PATH))
-        .split(/(?=^## )/m)
-        .filter((section) => /^## (?:Visual work|Shared render target)\r?\n/.test(section))
-      const visual = visualSections.filter((part) => part.startsWith("## Visual work"))
-      const target = visualSections.filter((part) => part.startsWith("## Shared render target"))
-      if (visual.length !== 1 || target.length !== 1)
-        return yield* sourceProblem(
-          `${directory}/${ROOT_SKILLS_PATH}`,
-          "expected one Visual work section and one Shared render target section",
-        )
-      return `${text.trimEnd()}\n\n${visualSections.map((part) => part.trim()).join("\n\n")}\n`
-    })
     const { files } = yield* listTree(join(folder, SKILLS_PATH), { plain: true })
     const familyFiles = yield* Effect.forEach(files, (path) =>
       Effect.gen(function* () {
@@ -319,13 +290,9 @@ export const skillFiles = (
             content: `<!-- ${note(source)} -->\n${stripCitations(yield* forVariant(text, variant, source))}`,
           }
         if (!path.endsWith("SKILL.md")) return { path, content: text }
-        const composed =
-          path === CODEX_VISUAL_PATH && options.host === "codex" && variant === "holyagent"
-            ? yield* codexVisual(text, source)
-            : text
         const body = yield* skillBody(
           path,
-          yield* embedMateriality(composed, materiality, source),
+          yield* embedMateriality(text, materiality, source),
           core,
           source,
         )
@@ -385,10 +352,13 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
 ]
 
 /**
- * Situations and roles for each owned skill. Root is the main thread. A skill whose `standalone`
- * names a category of {@link SKILL_CATEGORIES} needs no root, CLI or HolyAgent state, so a harness
- * may publish it in that category's plugin (see {@link standaloneSkillFiles}); an unmarked skill is
- * root-internal, which keeps a new skill private until someone vets it.
+ * Situations and roles for each owned skill. `roles` names the specialists whose prompt routes the
+ * skill (a role such as `Worker.visual`, or a kind of base agent such as `writer`); the root has no
+ * router, since it learns the skills from the host's skill list, so a skill only the root uses has
+ * no roles. A skill whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root,
+ * CLI or HolyAgent state, so a harness may publish it in that category's plugin (see
+ * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill
+ * private until someone vets it.
  */
 export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
@@ -399,56 +369,64 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "babysit",
     standalone: "delivery",
-    when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
-    roles: ["root"],
+    when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
+    roles: [],
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations"],
+    roles: ["Worker.operations", "writer", "visual"],
   },
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
+    when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
+      "writer",
+      "visual",
     ],
   },
   {
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact"],
+    roles: ["Worker.implementation", "Reviewer.artifact", "writer"],
+  },
+  {
+    name: "methods",
+    when: "your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed",
+    roles: [...RoleTask.literals, ...AgentKind.literals],
   },
   {
     name: "state-mode",
-    when: "a clone has no Intent yet, or work is resumed or handed off",
-    roles: ["root"],
+    when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
+    roles: [],
   },
   {
     name: "user-busy",
     standalone: "delivery",
     when: "the user is away, busy or says not to ask",
-    roles: ["root"],
+    roles: [],
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
+      "inspector",
     ],
   },
   {
@@ -456,11 +434,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
+      "inspector",
     ],
   },
   {
@@ -468,11 +448,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
+      "inspector",
     ],
   },
   {
@@ -480,11 +462,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
+      "writer",
+      "visual",
+      "inspector",
     ],
   },
 ]
@@ -583,9 +567,8 @@ export const standaloneSkillFiles = (
   family: Family,
   note: (source: string) => string,
   root: string = INSTRUCTIONS_ROOT,
-  options: { readonly host?: "codex" } = {},
 ): Effect.Effect<ReadonlyArray<SkillFile>, InstructionsError> =>
-  skillFiles(family, note, root, { ...options, variant: "standalone" }).pipe(
+  skillFiles(family, note, root, { variant: "standalone" }).pipe(
     Effect.flatMap(checkStandaloneSkills),
   )
 
@@ -609,14 +592,7 @@ export const skillRouter = (role: string, access: SkillAccess): string => {
   const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role))
   if (entries.length === 0) return ""
   const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`)
-  return [
-    "User and third-party skills remain available.",
-    ...(role === "root" ? [] : [access.load]),
-    ...lines,
-    ...(role === "root"
-      ? ["Delegate library documentation lookup to a librarian or implementation specialist."]
-      : []),
-  ].join("\n")
+  return ["User and third-party skills remain available.", access.load, ...lines].join("\n")
 }
 
 /** Fail generation when an owned skill is missing from the map or its source is absent. */

@@ -158,11 +158,11 @@ describe("toolArgs for the root", () => {
 
   test("excludes the computer-use tools only while pi.features.computerUse is on", () => {
     const on = toolArgs(
-      withFeatures({ computerUse: true, fff: false, browserUse: false, web: "off" }),
+      withFeatures({ computerUse: true, fff: false, browserUse: false, web: false }),
       "root",
     )
     const off = toolArgs(
-      withFeatures({ computerUse: false, fff: false, browserUse: false, web: "off" }),
+      withFeatures({ computerUse: false, fff: false, browserUse: false, web: false }),
       "root",
     )
     expect(on.excludeTools).toEqual([CUA_DRIVER_NAMESPACE, ...LEGACY_COMPUTER_USE_TOOLS])
@@ -179,16 +179,16 @@ describe("toolArgs for the root", () => {
     expect(exclusions("pi-web-kit")).toEqual([...MOONSHOT, ...WEB_KIT])
     expect(exclusions("provider", PROVIDERS["kimi-coding-global"])).toEqual([...MOONSHOT])
     expect(exclusions("provider", NO_WEB_PROVIDER)).toEqual([...MOONSHOT])
-    expect(exclusions("off")).toEqual([])
+    expect(exclusions(false)).toEqual([])
   })
 
   test("allows the FFF tools for root and specialists only while the capability is on", () => {
     const on = toolArgs(
-      withFeatures({ fff: true, computerUse: false, browserUse: false, web: "off" }),
+      withFeatures({ fff: true, computerUse: false, browserUse: false, web: false }),
       "root",
     )
     const off = toolArgs(
-      withFeatures({ fff: false, computerUse: false, browserUse: false, web: "off" }),
+      withFeatures({ fff: false, computerUse: false, browserUse: false, web: false }),
       "root",
     )
     expect(on.excludeTools).toEqual([])
@@ -251,21 +251,21 @@ describe("the web tools of the Librarian roles", () => {
   })
 
   test("web off gives the Librarian roles no web tool and loads no web package", () => {
-    const config = withFeatures({ web: "off" })
+    const config = withFeatures({ web: false })
     expect(toolArgs(config, "Librarian.research").tools).toEqual([...READ, "codemode"])
     expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
 
   test("webChoice: off has none, and fallback requires explicit configuration", () => {
     const kimi = PROVIDERS["kimi-coding-global"]
-    expect(webChoice(kimi, "off")).toEqual({ source: "off", tools: [] })
+    expect(webChoice(kimi, false)).toEqual({ source: "off", tools: [] })
     expect(webChoice(kimi, "provider")).toEqual({ source: "provider", tools: MOONSHOT })
     expect(webChoice(kimi, "pi-web-kit")).toEqual({
       source: "pi-web-kit",
       tools: [...MOONSHOT, ...WEB_KIT],
     })
     expect(webChoice(NO_WEB_PROVIDER, "provider")).toEqual({ source: "provider", tools: MOONSHOT })
-    expect(webChoice(NO_WEB_PROVIDER, "off").source).toBe("off")
+    expect(webChoice(NO_WEB_PROVIDER, false).source).toBe("off")
   })
 })
 
@@ -408,11 +408,11 @@ describe("toolSettings", () => {
       toolSettings(config, profile).map((patch) => patch.file)
     expect(files(DEFAULT_CONFIG)).not.toContain(providerFile)
     expect(files(withFeatures({ web: "pi-web-kit" }))).not.toContain(providerFile)
-    expect(files(withFeatures({ web: "off" }))).not.toContain(providerFile)
+    expect(files(withFeatures({ web: false }))).not.toContain(providerFile)
     expect(files(DEFAULT_CONFIG, NO_WEB_PROVIDER)).not.toContain(providerFile)
   })
 
-  test("pi.enable off writes nothing", () => {
+  test("pi.enable false writes nothing", () => {
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(toolSettings(off)).toEqual([])
   })

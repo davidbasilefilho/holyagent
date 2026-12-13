@@ -29,6 +29,16 @@ export interface Choices {
   readonly codexRootInstructions?: "preserve" | "replace"
   /** Selected public harnesses in the combined setup. */
   readonly harnesses?: { readonly pi: boolean; readonly claude: boolean; readonly codex?: boolean }
+  /**
+   * Each integration's on/off switch as the chooser holds it, in the combined setup only. Turning
+   * one off takes back what its setup recorded when the run applies; turning one on sets it up
+   * again in the same run.
+   */
+  readonly integrations?: {
+    readonly pi: boolean
+    readonly claude: boolean
+    readonly codex: boolean
+  }
 }
 
 /** A detected Chromium candidate. Discovery does not prove either extension is installed or paired. */

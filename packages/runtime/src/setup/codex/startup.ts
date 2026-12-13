@@ -7,7 +7,7 @@ import {
   CODEX_ASSET_VERSION,
   CODEX_DEFAULT_EFFORT,
   CODEX_MODEL,
-  CODEX_STARTUP_NOTE,
+  CODEX_ROOT_TEXT,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "./assets.ts"
@@ -106,7 +106,7 @@ export const codexStartupFiles = Effect.fn("codexStartupFiles")(function* (
       content: codexStartupConfig(catalog === undefined ? undefined : join(target, catalogName)),
     },
     ...(catalog === undefined ? [] : [{ path: catalogName, content: catalog }]),
-    { path: "AGENTS.md", content: CODEX_STARTUP_NOTE },
+    { path: "AGENTS.md", content: CODEX_ROOT_TEXT },
     ...codexRoleFiles(),
     ...codexMarketplaceFiles(version).map(({ path, content }) => ({
       path: join(CODEX_STARTUP_MARKETPLACE, path),

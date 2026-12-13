@@ -344,7 +344,12 @@ export const FIXTURES: ReadonlyArray<PiFixture> = [
         type: "tool_call",
         toolCallId: "call-agent-ok",
         toolName: "Agent",
-        input: { subagent_type: "reviewer-code", prompt: "Review the change." },
+        // A launch names the model `assignment dispatch` printed.
+        input: {
+          subagent_type: "reviewer-code",
+          model: "kimi-coding/kimi-for-coding",
+          prompt: "Review the change.",
+        },
       } satisfies ToolCallEvent,
       {
         type: "tool_call",

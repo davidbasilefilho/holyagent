@@ -18,13 +18,17 @@ beforeEach(async () => {
 })
 afterEach(() => rm(base, { recursive: true, force: true, maxRetries: 5 }))
 
-const lease = (argv: ReadonlyArray<string>, surface: "host" | "agent" = "host") =>
+const lease = (
+  argv: ReadonlyArray<string>,
+  surface: "host" | "agent" = "host",
+  extra: Record<string, string> = {},
+) =>
   Effect.runPromise(
     run(
       ["lease", "run", ...argv],
       {
         cwd: base,
-        env: { HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+        env: { HOME: base, TMPDIR: base, TEMP: base, TMP: base, ...extra },
         stdin: Effect.fail(new StdinMissing({ reason: "none" })),
       },
       surface,
@@ -94,6 +98,74 @@ describe("lease run", () => {
     expect(result.stderr).toContain("waiting for a heavy-check slot")
   })
 
+  test("tells the command the path of the lease it runs under", async () => {
+    const result = await agent(bun("console.log(process.env.HOLYAGENT_LEASE_HELD)"))
+    expect(result).toMatchObject({ code: 0, stdout: `${join(leases, "heavy-0.lease")}\n` })
+  })
+
+  test("runs inside an outer lease at once instead of waiting for a second slot", async () => {
+    await mkdir(leases, { recursive: true })
+    // Every slot held, as an outer `lease run` on a one-slot machine holds the only one.
+    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
+    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
+    const started = Date.now()
+    const result = decode(
+      (
+        await lease(bun('console.log("ran")'), "agent", {
+          HOLYAGENT_LEASE_HELD: held[0] ?? "",
+        })
+      ).stdout,
+    ) as { stdout: string; stderr: string; exitCode: number }
+    expect(result).toMatchObject({ exitCode: 0, stdout: "ran\n" })
+    expect(result.stderr).not.toContain("waiting")
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect((await readdir(leases)).length).toBe(64)
+  })
+
+  test("a variable left by a lease that is gone or dead is not an outer lease: it takes a slot of its own", async () => {
+    await mkdir(leases, { recursive: true })
+    const dead = join(leases, "heavy-5.lease")
+    // A holder that has ended: a process id no live process has.
+    await writeFile(dead, "2147483646\n")
+    // A live holder's file, but outside the lease folder: the name alone does not make it a lease.
+    await writeFile(join(base, "heavy-0.lease"), `${process.pid}\n`)
+    for (const stale of [
+      join(leases, "heavy-3.lease"), // released: the file is gone
+      dead, // its holder died
+      join(base, "notes.txt"), // not a lease at all
+      join(base, "heavy-0.lease"), // named like one, outside the lease folder
+      "x",
+    ]) {
+      const stalled = decode(
+        (
+          await lease(bun("console.log(process.env.HOLYAGENT_LEASE_HELD)"), "agent", {
+            HOLYAGENT_LEASE_HELD: stale,
+          })
+        ).stdout,
+      ) as { stdout: string }
+      // The command got a lease of its own, not the stale value it was handed.
+      expect({ stale, held: stalled.stdout }).toEqual({
+        stale,
+        held: `${join(leases, "heavy-0.lease")}\n`,
+      })
+    }
+  })
+
+  test("a variable left behind queues for a slot when every slot is held, instead of skipping the wait", async () => {
+    await mkdir(leases, { recursive: true })
+    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
+    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
+    // The path it names is a lease file, but of no live holder once its process id is replaced.
+    const left = join(leases, "heavy-70.lease")
+    await writeFile(left, "2147483646\n")
+    const waiting = lease(bun('console.log("ran")'), "agent", { HOLYAGENT_LEASE_HELD: left })
+    await Bun.sleep(300)
+    await Promise.all(held.map((file) => rm(file)))
+    const result = decode((await waiting).stdout) as { stdout: string; stderr: string }
+    expect(result.stderr).toContain("waiting for a heavy-check slot")
+    expect(result.stdout).toBe("ran\n")
+  })
+
   test("needs a command, and documents itself", async () => {
     const missing = await lease([])
     expect(missing.code).toBe(2)
@@ -161,7 +233,16 @@ describe("lease run when a signal ends it", () => {
       ],
       {
         cwd: base,
-        env: { ...process.env, HOME: base, TMPDIR: base, TEMP: base, TMP: base },
+        // The suite itself runs under `lease run` (mise's test task), so the inherited marker of the
+        // outer lease is dropped: this process must take a lease of its own.
+        env: {
+          ...process.env,
+          HOLYAGENT_LEASE_HELD: "",
+          HOME: base,
+          TMPDIR: base,
+          TEMP: base,
+          TMP: base,
+        },
         stdout: "ignore",
         stderr: "ignore",
       },

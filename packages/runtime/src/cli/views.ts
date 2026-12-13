@@ -1,4 +1,9 @@
-import { type Assignment, runnerOf } from "../domain/assignment.ts"
+import {
+  type Assignment,
+  launchOfAssignment,
+  roleOfAssignment,
+  runnerOf,
+} from "../domain/assignment.ts"
 import type { Intent } from "../domain/intent.ts"
 import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
 import { goalView } from "./status-views.ts"
@@ -38,13 +43,46 @@ export const intentView = (intent: Intent, links?: Links) =>
           ),
   })
 
+/**
+ * The role of an Assignment in full: its words, name, kind of work and focus; `unknown` for a
+ * record made before roles were kept.
+ */
+const roleView = (assignment: Assignment) =>
+  assignment.role === undefined
+    ? roleOfAssignment(assignment)
+    : present({
+        says: roleOfAssignment(assignment),
+        name: assignment.role.name,
+        kind: assignment.role.kind,
+        focus: assignment.role.focus,
+      })
+
+/**
+ * The launch of an Assignment in full: the base agent's tier and kind, the model (opus included)
+ * and the effort it ran at. `direct` for the root's own work, `unknown` for a launch recorded
+ * without its base agent, and nothing before the work starts.
+ */
+const launchView = (assignment: Assignment) => {
+  const { specialist } = assignment
+  if (specialist === undefined) return undefined
+  return specialist.tier === undefined || specialist.kind === undefined
+    ? launchOfAssignment(assignment)
+    : {
+        tier: specialist.tier,
+        kind: specialist.kind,
+        model: specialist.model,
+        effort: specialist.effort,
+      }
+}
+
 /** An Assignment in full, with its acceptance. */
 export const assignmentView = (assignment: Assignment) =>
   present({
     id: assignment.id,
     intent: assignment.intentId,
     revision: assignment.intentRevision,
-    role: assignment.roleTask,
+    role: roleView(assignment),
+    task: assignment.roleTask,
     state: assignment.state,
     objective: assignment.objective,
     scope: assignment.scope,
@@ -59,6 +97,7 @@ export const assignmentView = (assignment: Assignment) =>
     serves: assignment.serves,
     screen: assignment.screen,
     agent: runnerOf(assignment) ?? undefined,
+    launch: launchView(assignment),
     startedAt: assignment.specialist?.startedAt,
     finishedAt: assignment.specialist?.finishedAt,
     result: assignment.result,
@@ -79,11 +118,13 @@ export const assignmentView = (assignment: Assignment) =>
 /** One line of a list of Assignments. */
 export const assignmentRow = (assignment: Assignment) => ({
   id: assignment.id,
-  role: assignment.roleTask,
+  role: roleOfAssignment(assignment),
+  task: assignment.roleTask,
   state: assignment.state,
   rev: assignment.intentRevision,
   accepted: assignment.acceptance !== undefined,
   agent: runnerOf(assignment),
+  launch: launchOfAssignment(assignment) ?? null,
   objective: oneLine(assignment.objective),
 })
 

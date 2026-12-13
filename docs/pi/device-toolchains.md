@@ -1,6 +1,6 @@
 # Device Simulator toolchains
 
-Select **T3 Device Simulator** in local graphical setup, or run `holyagent setup pi --no-tui --device-access on` from that host. The option is visible even when prerequisites are missing and is not preselected. Selecting it authorizes downloads of missing packages supported by the existing SDK. If you skip it, setup keeps the existing T3 device settings. A line-based run without that choice can verify an already complete toolchain but doesn't download packages. `--dry-run` doesn't run toolchain commands, and `--non-interactive` never runs an installer. Setup only enables new device settings after verifying readiness.
+Select **T3 Device Simulator** in local graphical setup, or run `holyagent setup pi --no-tui --device-access true` from that host. The option is visible even when prerequisites are missing and is not preselected. Selecting it authorizes downloads of missing packages supported by the existing SDK. If you skip it, setup keeps the existing T3 device settings. A line-based run without that choice can verify an already complete toolchain but doesn't download packages. `--dry-run` doesn't run toolchain commands, and `--non-interactive` never runs an installer. Setup only enables new device settings after verifying readiness.
 
 ## Android on Windows, macOS and Linux
 

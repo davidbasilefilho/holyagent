@@ -68,7 +68,7 @@ export const summarizeResult = (result: Applied, dryRun: boolean): ReadonlyArray
     ...subjects(result.lines, "+ "),
     ...subjects(
       result.lines.filter((line) =>
-        /: (?:removed|would remove|turned off|would turn off)\b/.test(line),
+        /: (?:removed|would remove|set to false|would be set to false)\b/.test(line),
       ),
       "- ",
     ),

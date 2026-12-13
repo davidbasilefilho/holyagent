@@ -2,4 +2,4 @@ Rules the core leaves out:
 
 - Keep Intent and Assignment records current while you work, and push changed state before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
-- Do requested actions within their authorization without asking again for the same approval. Mention is not authorization.
+- Do requested actions within their authorization without asking again; mention is not authorization.

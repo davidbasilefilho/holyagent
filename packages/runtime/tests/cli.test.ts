@@ -138,7 +138,7 @@ describe("lifecycle", () => {
     const dispatched = data(await cli(["assignment", "dispatch"], writer()))
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent:worker-implementation",
+      agent: "holyagent:default-writer",
       model: "sonnet",
       effort: "xhigh",
     })
@@ -203,7 +203,7 @@ describe("lifecycle", () => {
 
     const review = (over = {}) => reviewer("Reviewer.code", { dependencies: [built], ...over })
     const firstReview = data(await cli(["assignment", "dispatch"], review()))
-    expect(firstReview).toMatchObject({ agent: "holyagent:reviewer-code" })
+    expect(firstReview).toMatchObject({ agent: "holyagent:default-reader" })
     expect(firstReview).not.toHaveProperty("continue")
     const firstId = String(firstReview.id)
     data(await cli(["assignment", "record", firstId, "--agent", "reviewer-1"]))
@@ -212,7 +212,7 @@ describe("lifecycle", () => {
     const secondReview = data(
       await cli(["assignment", "dispatch"], review({ objective: "Second look" })),
     )
-    expect(secondReview).toMatchObject({ agent: "holyagent:reviewer-code" })
+    expect(secondReview).toMatchObject({ agent: "holyagent:default-reader" })
     expect(secondReview).not.toHaveProperty("continue")
   })
 
@@ -318,7 +318,7 @@ describe("workflow runs", () => {
     const next = data(
       await cli(["assignment", "dispatch"], writer({ objective: "Fix it", followUpOf: id })),
     )
-    expect(next).toMatchObject({ agent: "holyagent:worker-implementation" })
+    expect(next).toMatchObject({ agent: "holyagent:default-writer" })
     expect(next).not.toHaveProperty("continue")
   })
 
@@ -712,11 +712,13 @@ describe("report and prompt", () => {
     const raw = await cli(["assignment", "dispatch"], draft)
     const spawn = data(raw)
     const prompt = String(spawn.prompt)
+    // The output names the checkout the brief sends the specialist to: the one dispatch ran in.
+    expect(spawn.workTree).toBe(project)
     // The fields come first, then `prompt:` alone on its line, then the short prompt verbatim.
     const [fields = "", trailer = ""] = raw.stdout.split(TRAILER)
     expect(fields).not.toContain("Role:")
     expect(trailer).toBe(`${prompt}\n`)
-    expect(trailer).toStartWith("Role: Worker.implementation (holyagent:worker-implementation)")
+    expect(trailer).toStartWith("Role: Worker.implementation (holyagent:default-writer)")
     expect(trailer).not.toContain("\\n")
     expect(prompt.split("\n")).toHaveLength(2)
     expect(prompt).toContain("Read tool")
@@ -751,7 +753,7 @@ describe("report and prompt", () => {
     expect(nextRaw.stdout).toContain(`\ncontinue: agent-1\n`)
     expect(nextRaw.stdout.indexOf("continue:")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
-    expect(next).toMatchObject({ continue: "agent-1" })
+    expect(next).toMatchObject({ continue: "agent-1", workTree: project })
     expect(nextRaw.stdout).not.toContain("Fix the parser")
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()

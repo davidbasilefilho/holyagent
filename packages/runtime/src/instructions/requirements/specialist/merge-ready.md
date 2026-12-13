@@ -1,6 +1,6 @@
-The mergeability rubric is fixed text in the instructions of every role that writes or reviews code, not a skill it may load. The bar for any change HolyAgent produces: the repository's maintainer would merge it.
+The mergeability rubric is fixed text in the instructions of every specialist that writes or reviews code, not a skill it may load. The bar for any change HolyAgent produces: the repository's maintainer would merge it.
 
-- R-MERGE: Roles that write or review code (Worker.mechanical, implementation, integration, debugging and visual; Reviewer.code and testing) apply the mergeability rubric as fixed text: the six dimensions with blocking and non-blocking cases, and tests in proportion.
+- R-MERGE: Specialists that write or review code apply the mergeability rubric as fixed text: every writer and visual agent and every default or heavy reader in Claude Code, Worker.mechanical, implementation, integration, debugging and visual and Reviewer.code, testing and artifact elsewhere; a light reader explores, looks up or validates and carries none of it. The rubric is the six dimensions with blocking and non-blocking cases, and tests in proportion.
 
 - R-MERGE-DIMENSIONS: Six dimensions in the style of FrontierCode 1.1 mergeability grading. Each Assignment's criteria cover the ones that apply, each criterion marked blocking or non-blocking. The runtime stores them as `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`.
 

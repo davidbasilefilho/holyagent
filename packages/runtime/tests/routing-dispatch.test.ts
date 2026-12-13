@@ -416,7 +416,7 @@ const aaCandidates = [
     provider: "kimi-coding-global",
     tier: "normal",
     plan: "k-combo",
-    effort: "max",
+    effort: "high",
   },
 ]
 // These scores are synthetic and used only to assert selection, not published observations.
@@ -466,7 +466,7 @@ describe("actual mixed Pi dispatch", () => {
           profile: "normal",
           provider: "kimi-coding",
           model: "kimi-coding/kimi-for-coding",
-          effort: "max",
+          effort: "high",
         })
       } finally {
         await rm(f.base, { recursive: true, force: true })

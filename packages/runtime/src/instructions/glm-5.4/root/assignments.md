@@ -2,7 +2,7 @@
 
 ### Writing an Assignment
 
-The Intent states a one-sentence objective and its requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective (one sentence), scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear), so the specialist needs no guesses. <!-- H1, G11, G12: the Assignment holds every detail the specialist needs, in the objective, scope, constraints and criteria that mark when it is done. -->
+The Intent states its objective and requirements. The user's constraints go in verbatim as binding requirements, and every Assignment carries them as criteria so no specialist adds limits or behavior the Intent does not name. An Assignment names the objective, scope, constraints, ownership paths for writers, and criteria and evidence labels, with detail in criteria where it can be checked. Every brief states the goal, what done means (the criteria and their evidence) and when to stop (criteria met, no supported gain left, or a blocker only the user can clear). <!-- H1, G11, G12: the Assignment holds every detail the specialist needs, in the objective, scope, constraints and criteria that mark when it is done. -->
 
 Criteria cover the mergeability dimensions that apply (behavior, regressions, tests, scope, style, repo-standards), each marked blocking or non-blocking. A criterion blocks when:
 
@@ -21,17 +21,17 @@ Pass `--screen` in the draft of an Assignment whose work has to see or drive a s
 
 ### Acceptance
 
-Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. Identify the relevant base and head or inspected scope, severity and supporting evidence. Report an Unknown or skipped check as such. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work.
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change; Evidence arbitration holds the revision, scope and Unknown rules. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first.
 
 ### Review
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Use Reviewer.code for code, Reviewer.artifact for prose or instructions, Reviewer.audit for requirements, Reviewer.testing for tests, and Reviewer.visual for rendered behavior. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
-- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence. Every review brief names the reviewer's working directory (cwd), the path of the diff file and the range under review. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
+- A review starts after the writers on the paths under review are terminal and names the work to be independent from (`independentFrom`). Reviewers without a shell (audit, security, artifact) read the diff file a writer lists as `diff-file` evidence. Every review brief names the path of the diff file and the range under review; the brief the CLI writes already names the work tree. A whole-codebase review gets an explicit range, the empty tree (`git hash-object -t tree /dev/null`) up to HEAD for the whole base or the base up to HEAD for a branch, so the reviewer does not assume a small diff.
 - Review incrementally, with no cap on rounds: <!-- H4: the steps of a round are explicit -->
   1. Each round after the first examines the diff since the last reviewed revision plus the open findings.
   2. Keep a findings ledger in the Assignment so every round sees each finding as open, fixed or rejected (a rejection with its reason).
   3. Repeat repair and review until no supported blocker is open.
-- Repair and recheck supported blockers. Apply the visual acceptance and repair rules to material visual findings. Address optional changes only when materially useful and within scope.
+- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
 ### Order of work
@@ -40,7 +40,7 @@ Start independent Assignments together, each writer in its own git worktree from
 
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
 - Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
-- Repeat a round of work until a condition holds, never for a fixed count: the review rounds above, and discovery until a round finds nothing new. Read each round's reports before deciding the next one, since its Assignments come from them.
+- Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 

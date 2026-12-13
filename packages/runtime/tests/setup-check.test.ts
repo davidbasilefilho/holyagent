@@ -8,8 +8,15 @@ import { run } from "../src/cli/program.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../src/cli/sessioncontext.ts"
 import { setupNotice } from "../src/setup/check.ts"
 import { recordCompactionAnswer, recordGitAnswer } from "../src/setup/record.ts"
-import { CLOUD_SETUP_COMMAND } from "../src/setup/settings.ts"
-import { completeSetup, installPrograms, scratch, writeCompleteSettings } from "./setup-fixture.ts"
+import { CLOUD_SETUP_COMMAND, cloudSetupLine } from "../src/setup/settings.ts"
+import {
+  answerTelemetry,
+  completeSetup,
+  installPrograms,
+  scratch,
+  writeCloudRun,
+  writeCompleteSettings,
+} from "./setup-fixture.ts"
 
 let home: string
 let project: string
@@ -30,73 +37,84 @@ afterEach(() => removeAll())
 /** An environment whose search path holds nothing, so only the home's Bun bin directory counts. */
 const env = (extra: Record<string, string> = {}) => ({ HOME: home, PATH: project, ...extra })
 
-const files = (directory: string) => readdir(directory, { recursive: true })
+// Sorted: a recursive listing comes in no fixed order, and the tests compare two of them.
+const files = async (directory: string) =>
+  (await readdir(directory, { recursive: true })).toSorted()
 
 describe("the setup check of the SessionStart hook", () => {
-  test("tells the root in one line to load the setup skill before the user's task when ctx7, the keys and the git answer are missing", async () => {
+  test("tells the root in one line to load the setup skill before the user's task when ctx7 and the keys are missing", async () => {
     const notice = await Effect.runPromise(setupNotice(env()))
     expect(notice).toContain("holyagent:setup skill before the user's task")
-    expect(notice).toContain("ctx7, user settings keys, an answer on includeGitInstructions")
+    expect(notice).toContain("(missing ctx7, user settings keys)")
+    expect(notice).not.toContain("includeGitInstructions")
     expect(notice).not.toContain("\n")
   })
 
   test("names only what is missing", async () => {
     await installPrograms(home)
-    expect(await Effect.runPromise(setupNotice(env()))).toContain(
-      "(missing user settings keys, an answer on includeGitInstructions)",
-    )
+    expect(await Effect.runPromise(setupNotice(env()))).toContain("(missing user settings keys)")
     await writeCompleteSettings(join(home, ".claude"))
     expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
   })
 
-  describe("the includeGitInstructions recommendation", () => {
+  test("a missing root agent counts like any other missing key, a value the user set does not, and the project settings can hold it", async () => {
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"))
+    const { agent: _agent, ...rest } = (await Bun.file(file).json()) as Record<string, unknown>
+    await writeFile(file, JSON.stringify(rest))
+    const notice = await Effect.runPromise(setupNotice(env()))
+    expect(notice).toContain("(missing user settings keys)")
+    expect(notice).toContain("holyagent:setup skill before the user's task")
+    // The same in a cloud session, which names the environment's setup script.
+    expect(await Effect.runPromise(setupNotice(env({ CLAUDE_CODE_REMOTE: "true" })))).toContain(
+      "(missing user settings keys)",
+    )
+    // The project settings of the session folder hold it, as they hold the other keys.
+    await mkdir(join(project, ".claude"), { recursive: true })
+    await writeFile(join(project, ".claude", "settings.json"), JSON.stringify({ agent: "x" }))
+    expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
+    await Bun.write(join(project, ".claude", "settings.json"), "{}")
+    // An agent of the user's own is no gap, whatever its value.
+    for (const agent of ["my-agent", "holyagent"]) {
+      await writeFile(file, JSON.stringify({ ...rest, agent }))
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
+    }
+  })
+
+  describe("Claude Code's git instructions, which stay in force by default", () => {
     const userFile = () => join(home, ".claude", "settings.json")
 
-    test("alone, with ctx7 and the required keys in place, still makes setup incomplete", async () => {
+    test("an unset includeGitInstructions with no recorded answer is not a gap", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      expect(await Effect.runPromise(setupNotice(env()))).toContain(
-        "(missing an answer on includeGitInstructions)",
-      )
-    })
-
-    test("an answer in the setup record silences it, whichever answer it is", async () => {
-      await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      await Effect.runPromise(recordGitAnswer(env(), userFile(), "keep"))
+      const file = await writeCompleteSettings(join(home, ".claude"))
+      expect(await Bun.file(file).json()).not.toHaveProperty("includeGitInstructions")
       expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
     })
 
-    test("any value the user set for the key silences it", async () => {
+    test("a recorded answer or any value of the key changes nothing", async () => {
       await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"))
+      await Effect.runPromise(recordGitAnswer(env(), userFile(), "keep"))
+      expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
       for (const value of [true, false, "off"]) {
         await writeFile(
-          await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false }),
-          JSON.stringify({
-            ...(await Bun.file(userFile()).json()),
-            includeGitInstructions: value,
-          }),
+          userFile(),
+          JSON.stringify({ ...(await Bun.file(userFile()).json()), includeGitInstructions: value }),
         )
         expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
       }
     })
 
-    test("an answer recorded for the project settings of the session folder silences it", async () => {
+    test("the project settings of the session folder are no gap either", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-      const projectFile = await writeCompleteSettings(join(project, ".claude"), {
-        gitAnswered: false,
-      })
-      expect(await Effect.runPromise(setupNotice(env(), project))).toContain(
-        "includeGitInstructions",
-      )
-      await Effect.runPromise(recordGitAnswer(env(), projectFile, "keep"))
+      await writeCompleteSettings(join(home, ".claude"))
+      await writeCompleteSettings(join(project, ".claude"))
       expect(await Effect.runPromise(setupNotice(env(), project))).toBeUndefined()
     })
 
-    test("a record that cannot be read does not report it", async () => {
+    test("a record that cannot be read is not reported", async () => {
       await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
+      await writeCompleteSettings(join(home, ".claude"))
       await mkdir(join(home, ".claude", "holyagent"), { recursive: true })
       await writeFile(join(home, ".claude", "holyagent", "setup-records.json"), "[1]")
       expect(await Effect.runPromise(setupNotice(env()))).toBeUndefined()
@@ -157,7 +175,8 @@ describe("the setup check of the SessionStart hook", () => {
   })
 
   describe("in a claude.ai cloud session", () => {
-    const cloud = () => env({ CLAUDE_CODE_REMOTE: "true" })
+    const cloud = (extra: Record<string, string> = {}) =>
+      env({ CLAUDE_CODE_REMOTE: "true", ...extra })
     const SCRIPT = CLOUD_SETUP_COMMAND
 
     test("reports incomplete setup and names the environment setup script, effective from the next new session", async () => {
@@ -169,16 +188,6 @@ describe("the setup check of the SessionStart hook", () => {
       expect(notice).toContain("takes effect from the next new session")
       expect(notice).toContain("holyagent:setup skill before the user's task")
       expect(notice).not.toContain("\n")
-    })
-
-    test("does not ask for an answer on includeGitInstructions, which the environment script cannot give", async () => {
-      await installPrograms(home)
-      await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false, cloud: true })
-      expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
-      // Outside a cloud session the same files still lack the answer.
-      expect(await Effect.runPromise(setupNotice(env()))).toContain(
-        "an answer on includeGitInstructions",
-      )
     })
 
     test("needs no marketplace or plugin entry, and stops once the settings the script writes are there", async () => {
@@ -201,6 +210,103 @@ describe("the setup check of the SessionStart hook", () => {
       >
       await writeFile(file, JSON.stringify(rest))
       expect(await Effect.runPromise(setupNotice(cloud()))).toContain("user settings keys")
+    })
+
+    describe("the default compaction window", () => {
+      const userFile = () => join(home, ".claude", "settings.json")
+      const DEFAULT_LINE = "compacts at the model's default window"
+      /** The complete cloud settings with the top-level window taken out, plus `extra` keys. */
+      const withoutWindow = async (extra: Record<string, unknown> = {}) => {
+        await installPrograms(home)
+        const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+        const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+          string,
+          unknown
+        >
+        await writeFile(file, JSON.stringify({ ...rest, ...extra }))
+      }
+
+      test("with no window set, one line says so and names the environment setup script as the fix", async () => {
+        await withoutWindow()
+        const notice = await Effect.runPromise(setupNotice(cloud()))
+        expect(notice).toContain("holyagent: no compaction window is set")
+        expect(notice).toContain(DEFAULT_LINE)
+        expect(notice).toContain(
+          "running holyagent setup in the claude.ai environment's setup script fixes it from the next new session",
+        )
+        expect(notice).not.toContain("\n")
+      })
+
+      test("stands alone when only the window is unset, not joined to an incomplete setup", async () => {
+        await withoutWindow()
+        await Effect.runPromise(recordCompactionAnswer(cloud(), userFile(), "keep"))
+        const notice = await Effect.runPromise(setupNotice(cloud()))
+        expect(notice).toStartWith("holyagent: no compaction window is set")
+        expect(notice).not.toContain("setup is incomplete")
+      })
+
+      test("is silent with the window set at the top level, as before", async () => {
+        await installPrograms(home)
+        await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+        expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      })
+
+      const SETS: ReadonlyArray<readonly [string, () => Promise<void>, Record<string, string>]> = [
+        [
+          "a per-model autoCompactWindow",
+          () =>
+            withoutWindow({
+              modelSettings: { "claude-opus-5-5": { autoCompactWindow: 300000 } },
+            }),
+          {},
+        ],
+        [
+          "CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env",
+          () => withoutWindow({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" } }),
+          {},
+        ],
+        [
+          "CLAUDE_CODE_AUTO_COMPACT_WINDOW in the process environment",
+          () => withoutWindow(),
+          { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "300000" },
+        ],
+      ]
+      test.each(SETS)(
+        "adds no default-window line when %s sets one",
+        async (_name, prepare, extra) => {
+          await prepare()
+          const notice = await Effect.runPromise(setupNotice(cloud(extra)))
+          expect(notice ?? "").not.toContain(DEFAULT_LINE)
+        },
+      )
+
+      test("a window in the project settings of the session folder counts", async () => {
+        await withoutWindow()
+        await mkdir(join(project, ".claude"), { recursive: true })
+        await writeFile(
+          join(project, ".claude", "settings.json"),
+          JSON.stringify({ autoCompactWindow: 400000 }),
+        )
+        expect(await Effect.runPromise(setupNotice(cloud(), project))).toBeUndefined()
+        // Without the folder only the user settings count.
+        expect(await Effect.runPromise(setupNotice(cloud()))).toContain(DEFAULT_LINE)
+      })
+
+      test("is a cloud line: a local session with no window gets the incomplete setup line alone", async () => {
+        await installPrograms(home)
+        await mkdir(join(home, ".claude"), { recursive: true })
+        await writeFile(userFile(), "{}")
+        const notice = await Effect.runPromise(setupNotice(env()))
+        expect(notice).toContain("setup is incomplete")
+        expect(notice).not.toContain(DEFAULT_LINE)
+      })
+
+      test("says nothing when the user settings cannot be read", async () => {
+        await installPrograms(home)
+        await mkdir(join(home, ".claude"), { recursive: true })
+        await writeFile(userFile(), "[1]")
+        expect(await Effect.runPromise(setupNotice(cloud()))).toBeUndefined()
+      })
     })
   })
 
@@ -242,6 +348,7 @@ describe("hook session-start with the setup check", () => {
       .additionalContext
 
   test("adds exactly one line naming the setup skill when the root has nothing else to say", async () => {
+    await answerTelemetry(home)
     const result = await sessionStart({})
     expect(result.code).toBe(0)
     const text = context(result.stdout)
@@ -255,18 +362,119 @@ describe("hook session-start with the setup check", () => {
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
   })
 
-  test("speaks up for an unanswered git recommendation alone, and stops once it is answered", async () => {
-    await installPrograms(home)
-    const file = await writeCompleteSettings(join(home, ".claude"), { gitAnswered: false })
-    expect(context((await sessionStart({})).stdout)).toContain(
-      "missing an answer on includeGitInstructions",
-    )
-    await Effect.runPromise(recordGitAnswer(env(), file, "keep"))
+  test("stays silent when only includeGitInstructions is unset and unanswered", async () => {
+    await completeSetup(home)
+    const file = join(home, ".claude", "settings.json")
+    expect(await Bun.file(file).json()).not.toHaveProperty("includeGitInstructions")
     expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+  })
+
+  describe("the telemetry line", () => {
+    /** A setup that is complete in everything but the person's answer about telemetry. */
+    const unanswered = async (cloud = false) => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { cloud })
+      if (cloud) await writeCloudRun(home)
+    }
+
+    test("is one line that names the setup skill while the choice is not saved, and is gone once it is, whatever it is", async () => {
+      await unanswered()
+      const result = await sessionStart({})
+      expect(result.code).toBe(0)
+      const text = context(result.stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("telemetry is not chosen yet")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).not.toContain("setup is incomplete")
+      expect(text).not.toContain("environment's setup script")
+      for (const answer of [true, false]) {
+        await answerTelemetry(home, answer)
+        expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+      }
+    })
+
+    test("an answer given for one integration counts, and a config that holds none still asks", async () => {
+      await unanswered()
+      await mkdir(join(home, ".holyagent"), { recursive: true })
+      const config = join(home, ".holyagent", "config.json")
+      await writeFile(config, JSON.stringify({ telemetry: { autosync: true } }))
+      expect(context((await sessionStart({})).stdout)).toContain("telemetry is not chosen yet")
+      await writeFile(config, JSON.stringify({ claude: { telemetry: { enable: false } } }))
+      expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+    })
+
+    test("HOLYAGENT_TELEMETRY=off is a choice, and with the Claude Code integration off the hook says only that", async () => {
+      await unanswered()
+      expect(await sessionStart({ HOLYAGENT_TELEMETRY: "off" })).toEqual({
+        stdout: "",
+        stderr: "",
+        code: 0,
+      })
+      await mkdir(join(home, ".holyagent"), { recursive: true })
+      await writeFile(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ claude: { enable: false } }),
+      )
+      const text = context((await sessionStart({})).stdout)
+      expect(text).toContain("claude.enable true")
+      expect(text).not.toContain("telemetry is not chosen yet")
+    })
+
+    test("comes after the setup line, one line each, when both are due", async () => {
+      const text = context((await sessionStart({})).stdout)
+      expect(text.split("\n\n")).toHaveLength(2)
+      expect(text.indexOf("setup is incomplete")).toBeLessThan(
+        text.indexOf("telemetry is not chosen yet"),
+      )
+    })
+
+    test("in a cloud session says the answers are saved on the environment's setup script, and a script line that carries them ends it", async () => {
+      await unanswered(true)
+      const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("telemetry is not chosen yet")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+      expect(text).toContain("line of the claude.ai environment's setup script")
+      // The script line, with the flags the skill saved on it, runs in a fresh container.
+      const script = await Effect.runPromise(
+        run(
+          [
+            "setup",
+            "claude",
+            "--cloud",
+            "--non-interactive",
+            "--skip-ctx7",
+            "--channel",
+            "latest",
+            "--telemetry",
+            "false",
+          ],
+          {
+            cwd: project,
+            env: stateEnv({ CLAUDE_CODE_REMOTE: "true" }),
+            terminal: { stdin: false, stdout: false },
+            stdin: Effect.die("the script line reads no input"),
+          },
+          "public",
+        ),
+      )
+      expect(script.code, script.stdout + script.stderr).toBe(0)
+      expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
+        stdout: "",
+        stderr: "",
+        code: 0,
+      })
+    })
+  })
+
+  test("never names includeGitInstructions in the setup line", async () => {
+    const result = await sessionStart({})
+    expect(context(result.stdout)).not.toContain("includeGitInstructions")
   })
 
   test("recognizes the isolated ctx7 install with no PATH changes or startup probe", async () => {
     const overlay = join(home, "holyagent user root")
+    await answerTelemetry(overlay)
     const bin = join(overlay, ".holyagent", "tools", "ctx7", "bin")
     const launcher = join(bin, process.platform === "win32" ? "ctx7.cmd" : "ctx7")
     await writeCompleteSettings(join(home, ".claude"))
@@ -280,7 +488,110 @@ describe("hook session-start with the setup check", () => {
     })
   })
 
+  describe("the cloud setup run line", () => {
+    // The environment's script ends in `|| true`, so a run that failed or never ran would go
+    // unseen without this line.
+    const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
+    /** Setup is complete in a cloud container: the keys, ctx7 and the telemetry answer. */
+    const complete = async () => {
+      await installPrograms(home)
+      await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+      await answerTelemetry(home)
+    }
+    const said = async (extra: Record<string, string> = CLOUD) =>
+      context((await sessionStart(extra)).stdout)
+
+    test("reports a failed run with its failed steps and loads the setup skill", async () => {
+      await complete()
+      await writeCloudRun(home, {
+        version: "0.5.3",
+        failed: [
+          "! ctx7: anonymous ctx7 library lookup failed: the public usage quota was exceeded",
+        ],
+      })
+      const text = await said()
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("the environment's cloud setup run (release 0.5.3) failed")
+      expect(text).toContain("! ctx7: anonymous ctx7 library lookup failed")
+      expect(text).toContain("start a new session")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+    })
+
+    test("adds nothing for a clean run that has a channel", async () => {
+      await complete()
+      await writeCloudRun(home, { channel: "dev" })
+      expect(await sessionStart(CLOUD)).toEqual({ stdout: "", stderr: "", code: 0 })
+    })
+
+    test("reports a missing run, naming the line of the saved channel, when setup is otherwise complete", async () => {
+      await complete()
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ telemetry: { enable: true }, releaseChannel: "0.5.0" }),
+      )
+      const text = await said()
+      expect(text).toContain("no record that the environment's setup script ran")
+      expect(text).toContain(cloudSetupLine("claude", "0.5.0"))
+    })
+
+    test("names the line once when setup is incomplete too, because the setup line already does", async () => {
+      await answerTelemetry(home)
+      const text = await said()
+      expect(text).toContain("setup is incomplete")
+      expect(text.split(CLOUD_SETUP_COMMAND)).toHaveLength(2)
+      expect(text).not.toContain("no record that")
+    })
+
+    test("still reports a missing run when the setup notice is only a note that does not name the line", async () => {
+      await complete()
+      const file = join(home, ".claude", "settings.json")
+      const { autoCompactWindow: _window, ...withoutWindow } = (await Bun.file(
+        file,
+      ).json()) as Record<string, unknown>
+      await writeFile(file, JSON.stringify(withoutWindow))
+      // The compaction question is answered, so the missing window is a note, not a missing key.
+      await Effect.runPromise(recordCompactionAnswer(env(CLOUD), file, "keep"))
+      const text = await said()
+      expect(text).toContain("compacts at the model's default window")
+      expect(text).not.toContain("setup is incomplete")
+      expect(text).toContain("no record that the environment's setup script ran")
+      expect(text.split(CLOUD_SETUP_COMMAND)).toHaveLength(2)
+    })
+
+    test("says the channel is not chosen when the run recorded none, and asks through the setup skill", async () => {
+      await complete()
+      await writeCloudRun(home, { channel: null })
+      const text = await said()
+      expect(text).toContain("release channel of the environment's setup line is not chosen")
+      expect(text).toContain("so it runs latest")
+      expect(text).toContain("Load the holyagent:setup skill before the user's task")
+    })
+
+    test("says nothing outside a cloud session, or with the Claude Code integration off", async () => {
+      await complete()
+      await writeCloudRun(home, { failed: ["! ctx7: down"] })
+      expect(context((await sessionStart({})).stdout)).not.toContain("cloud setup run")
+      await Bun.write(
+        join(home, ".holyagent", "config.json"),
+        JSON.stringify({ claude: { enable: false } }),
+      )
+      expect(await said()).not.toContain("cloud setup run")
+    })
+
+    test("treats a record it cannot read as missing, and keeps hand-written text short and plain", async () => {
+      await complete()
+      await Bun.write(join(home, ".holyagent", "cloud-setup.json"), "{not json")
+      expect(await said()).toContain("no record that the environment's setup script ran")
+      await writeCloudRun(home, { failed: [`! x:\u001b[2J${"a".repeat(500)}`] })
+      const text = await said()
+      expect(text).toContain("cloud setup run")
+      expect(text).not.toContain("\u001b")
+      expect(text.length).toBeLessThan(600)
+    })
+  })
+
   test("in a cloud session names the environment setup script when setup is incomplete, then prints nothing, and writes no file", async () => {
+    await answerTelemetry(home)
     const before = [...(await files(home)), ...(await files(project))]
     const incomplete = await sessionStart({ CLAUDE_CODE_REMOTE: "true" })
     expect(incomplete.code).toBe(0)
@@ -293,6 +604,30 @@ describe("hook session-start with the setup check", () => {
     // What the environment script writes (no plugin entries) completes setup there.
     await installPrograms(home)
     await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    await writeCloudRun(home)
+    expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
+      stdout: "",
+      stderr: "",
+      code: 0,
+    })
+  })
+
+  test("in a cloud session with no compaction window adds the default-window line once, and nothing once a window is set", async () => {
+    await answerTelemetry(home)
+    await installPrograms(home)
+    const file = await writeCompleteSettings(join(home, ".claude"), { cloud: true })
+    await writeCloudRun(home)
+    const { autoCompactWindow: _window, ...rest } = (await Bun.file(file).json()) as Record<
+      string,
+      unknown
+    >
+    await writeFile(file, JSON.stringify(rest))
+    const text = context((await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).stdout)
+    expect(text.split("compacts at the model's default window")).toHaveLength(2)
+    expect(text.split("\n")).toHaveLength(1)
+    // The same session folder and settings outside a cloud session: the incomplete line only.
+    expect(context((await sessionStart({})).stdout)).not.toContain("default window")
+    await writeFile(file, JSON.stringify({ ...rest, autoCompactWindow: 400000 }))
     expect(await sessionStart({ CLAUDE_CODE_REMOTE: "true" })).toEqual({
       stdout: "",
       stderr: "",
@@ -301,6 +636,7 @@ describe("hook session-start with the setup check", () => {
   })
 
   test("sits between the root rules and the reminder for another main thread, once", async () => {
+    await answerTelemetry(home)
     const text = context((await sessionStart({}, "general-purpose")).stdout)
     expect(text.split("holyagent:setup skill")).toHaveLength(2)
     expect(text.indexOf("holyagent:setup skill")).toBeLessThan(text.lastIndexOf(SESSION_REMINDER))

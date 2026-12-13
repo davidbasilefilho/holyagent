@@ -13,7 +13,7 @@ import type {
   ToolRendererResolver,
   ToolRenderers,
 } from "@earendil-works/pi-coding-agent"
-import { assignment, intent, makeContext } from "@holyagent/core"
+import { assignment, intent, makeContext, status as coreStatus } from "@holyagent/core"
 import { Effect, Exit, Schema } from "effect"
 
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
@@ -23,6 +23,7 @@ import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
 import { piPackageSource, piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
+import { BASE_AGENTS } from "../../../runtime/src/domain/route.ts"
 import {
   parseOutput,
   PI_ROOT_CORE,
@@ -60,6 +61,7 @@ import {
   refuseExcludedTool,
   refuseNonSpecialist,
   refuseNonSpecialistWorkflow,
+  requirementsOf,
   ROLE_FLAG,
   runtimeArgs,
   sanitizeWorkflowName,
@@ -204,6 +206,10 @@ const createExtension =
 const PACKAGE_ROOT = join(REPOSITORY, DIST_DIRECTORY)
 // What the extension starts Bun with: the bundled CLI, never the `sh` wrapper.
 const RUNTIME = runtimeArgs(PACKAGE_ROOT)
+// The install root a session role's context names. The core carries it twice, so a fixed one keeps
+// how much of the context budget the core takes, and so whether the status rows fit, independent of
+// where the checkout lives.
+const INSTALL_ROOT = resolve("/opt/holyagent-pi")
 // A machine with Bun on its PATH, and a Windows one: the program the extension starts is the
 // full path it found, never a bare `bun`. The extension joins what it finds with the test
 // process's own path module (a `\` on Windows), so the stub's path is joined the same way.
@@ -316,7 +322,10 @@ const fakeApi = (
     readonly toolsFail?: Error
     /** Makes the first `setActiveTools` throw this; later calls succeed. */
     readonly toolsFailOnce?: Error
-    /** The context's run mode; read only by a session under T3 Code, so absent for any other. */
+    /**
+     * The context's run mode, read by the native root grant and by a session under T3 Code; absent
+     * for a session Pi bound with no mode, such as a child of the subagent package.
+     */
     readonly mode?: ExtensionContext["mode"]
     /** The context's `ui`, likewise only for a session that uses it. */
     readonly ui?: object
@@ -396,14 +405,14 @@ const fakeApi = (
       }
     },
   }
-  // Only `cwd` of the context is read, and `mode` and `ui` when the test gives them: any other
+  // Only `cwd` and `mode` of the context are read, and `ui` when the test gives it: any other
   // member fails the test.
   const context = new Proxy(
     { cwd },
     {
       get: (target, key) => {
         if (key === "cwd") return target.cwd
-        if (key === "mode" && session.mode !== undefined) return session.mode
+        if (key === "mode") return session.mode
         if (key === "ui" && session.ui !== undefined) return session.ui
         // The auto-review gate reads the active model's provider on every tool call; the model is
         // absent unless a test gives one, which keeps the gate inert.
@@ -463,6 +472,8 @@ const run = async (
     model?: { readonly provider: string; readonly id?: string }
     members?: Readonly<Record<string, unknown>>
     mcpFail?: Error
+    /** The values of other flags, by name; the role flag stays `flag`. */
+    flagValues?: Readonly<Record<string, string | boolean>>
     deadlineMs?: number
     /** Starts the session and stops there, so no run takes what the start produced. */
     startOnly?: boolean
@@ -489,6 +500,7 @@ const run = async (
     ...(options.model === undefined ? {} : { model: options.model }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.mcpFail === undefined ? {} : { mcpFail: options.mcpFail }),
+    ...(options.flagValues === undefined ? {} : { flagValues: options.flagValues }),
   })
   const env = options.env ?? {}
   createExtension({
@@ -654,9 +666,10 @@ describe("the role flag", () => {
 
   test("root and specialist get the status without the core; session adds the core", async () => {
     const { directory, done } = await projects()
-    const core = piRootCore(toPosix(PACKAGE_ROOT))
+    const core = piRootCore(toPosix(INSTALL_ROOT))
     const text = async (flag: string) =>
-      (await run(healthy(directory), { flag })).delivered?.message?.content ?? ""
+      (await run(healthy(directory), { flag, packageRoot: INSTALL_ROOT })).delivered?.message
+        ?.content ?? ""
     const [root, specialist, session] = [
       await text("root"),
       await text("specialist"),
@@ -666,7 +679,9 @@ describe("the role flag", () => {
     expect(root).not.toContain(core)
     expect(specialist).not.toContain(core)
     expect(session).toContain(core)
-    expect(session).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
+    // The package folder is named once, as the variable the command sets and then uses.
+    expect(session).toContain(`PKG='${toPosix(INSTALL_ROOT)}'; bun `)
+    expect(session).toContain('"$PKG/scripts/holyagent-cli.js"')
     expect(session).not.toContain(PI_ROOT_PLACEHOLDER)
     // The reminder restates root rules: the root and the session role end with the Pi block, the
     // specialist with none, and nobody gets the Claude block.
@@ -787,7 +802,7 @@ describe("the context", () => {
     for (const flag of ["root", "specialist", "session"]) {
       const { delivered } = await run(
         healthy(directory, { status: { stdout: status }, reconcile: { stdout: reconcile } }),
-        { flag, start: { reason: "resume" } },
+        { flag, start: { reason: "resume" }, packageRoot: INSTALL_ROOT },
       )
       expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
       expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
@@ -1561,6 +1576,22 @@ describe("with the built package and a project that is not a git repository", ()
   const real = async (cwd: string, home: string, flag?: string) =>
     (await run(realExec(home), { cwd, ...(flag === undefined ? {} : { flag }) })).delivered
 
+  // The responder runs the built CLI where it really is, though the session context names INSTALL_ROOT.
+  const relocate = (text: string) => text.replaceAll(INSTALL_ROOT, PACKAGE_ROOT)
+  const relocated =
+    (home: string): Responder =>
+    (call, runtime) =>
+      realExec(home)(
+        {
+          ...call,
+          args: call.args.map(relocate),
+          cwd: call.cwd === undefined ? undefined : relocate(call.cwd),
+        },
+        runtime,
+      )
+  const session = async (cwd: string, home: string) =>
+    (await run(relocated(home), { cwd, flag: "session", packageRoot: INSTALL_ROOT })).delivered
+
   test(
     "a project with a .holyagent folder gets its status",
     async () => {
@@ -1581,9 +1612,10 @@ describe("with the built package and a project that is not a git repository", ()
     async () => {
       const { root, home, done } = await plain()
       await createIntent(root, home)
-      const delivered = await real(root, home, "session")
+      const delivered = await session(root, home)
       expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
       expect(delivered?.message?.content).toContain("You are the root")
+      expect(delivered?.message?.content).toContain(toPosix(INSTALL_ROOT))
       expect(delivered?.message?.content).toContain("Plain objective")
       await done()
     },
@@ -2049,7 +2081,7 @@ describe("a Windows package root", () => {
 
   test("the session role's core names the package folder with / only too", async () => {
     const directory = await mkdtemp(join(tmpdir(), "holyagent-pi-win-"))
-    const agentCli = "C:/Users/me/pkg/scripts/holyagent-cli.js"
+    const agentCli = "PKG='C:/Users/me/pkg'; bun "
     const { delivered } = await run(
       (call) =>
         call.command === "git"
@@ -2249,7 +2281,7 @@ describe("the host and process variables", () => {
     expect(env["PI_CACHE_RETENTION"]).toBe("none")
   })
 
-  test("with pi.enable off the config sets nothing, though the host is still pi", async () => {
+  test("with pi.enable false the config sets nothing, though the host is still pi", async () => {
     const { env } = await run(
       (call, runtime) =>
         runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
@@ -2303,6 +2335,14 @@ describe("the Agent tool", () => {
         input: { subagent_type: "general-purpose", resume: "agent-1" },
       }),
     ).toBeUndefined()
+    // A blank resume names no agent, so the type is checked as for any launch.
+    for (const resume of ["", "  ", undefined, 7])
+      expect(
+        refuseNonSpecialist({
+          toolName: AGENT_TOOL,
+          input: { subagent_type: "general-purpose", resume },
+        })?.block,
+      ).toBe(true)
   })
 
   test("another tool is not looked at", () => {
@@ -2355,9 +2395,11 @@ const refusedWorkflow = (input: Record<string, unknown>) =>
   Effect.runPromise(refuseNonSpecialistWorkflow({ toolName: WORKFLOW_TOOL, input }))
 
 describe("the SubagentWorkflow tool", () => {
-  test("the workflow check knows the Claude specialists under the namespace it keeps for itself", () => {
+  test("the workflow check knows the Claude base agents, then the old role names that alias them, under the namespace it keeps for itself", () => {
     expect([...CLAUDE_SPECIALISTS]).toEqual(
-      SPECIALIST_NAMES.map((name) => `${PLUGIN_NAMESPACE}:${name}`),
+      [...BASE_AGENTS.map(({ name }) => name), ...SPECIALIST_NAMES].map(
+        (name) => `${PLUGIN_NAMESPACE}:${name}`,
+      ),
     )
   })
 
@@ -2502,7 +2544,7 @@ describe("the gates and pi.enable", () => {
     }
   }
 
-  test("with pi.enable off neither tool is refused", async () => {
+  test("with pi.enable false neither tool is refused", async () => {
     await withUserOff(async (cwd) => {
       const { api } = await run(healthy("/missing", { config: { stdout: `${DISABLED}\n` } }), {
         cwd,
@@ -2512,13 +2554,13 @@ describe("the gates and pi.enable", () => {
     })
   })
 
-  test("with pi.enable on both tools are refused", async () => {
+  test("with pi.enable true both tools are refused", async () => {
     const { api } = await run(healthy("/missing"))
     for (const event of refusing)
       expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 
-  test("pi.enable off in the project's config alone leaves both gates on, and the context off", async () => {
+  test("pi.enable false in the project's config alone leaves both gates on, and the context off", async () => {
     // The merged call names the project's state folder; the user's file is read alone, with none.
     const { api, delivered } = await run((call, runtime) =>
       runtime[0] === "config"
@@ -2530,7 +2572,7 @@ describe("the gates and pi.enable", () => {
       expect(await api.emit("tool_call", event)).toEqual([expect.objectContaining({ block: true })])
   })
 
-  test("pi.enable off in the user's config lifts the gates", async () => {
+  test("pi.enable false in the user's config lifts the gates", async () => {
     await withUserOff(async (cwd) => {
       const { api } = await run(
         (call, runtime) =>
@@ -3001,7 +3043,7 @@ describe("the root's system prompt", () => {
     }
   })
 
-  test("is not given with pi.enable off, in the user's config or the project's", async () => {
+  test("is not given with pi.enable false, in the user's config or the project's", async () => {
     const off: Responder = (call, runtime) =>
       runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime)
     const { delivered, api } = await run(off, { activeTools: ["read", "write"] })
@@ -3071,7 +3113,7 @@ describe("the root's tools", () => {
     }
   })
 
-  test("are left alone with pi.enable off", async () => {
+  test("are left alone with pi.enable false", async () => {
     const { api } = await run(
       (call, runtime) =>
         runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
@@ -3552,7 +3594,7 @@ describe("the provider", () => {
     expect(piCalls(api)).toEqual([])
   })
 
-  test("with pi.enable off none of its variables are set", async () => {
+  test("with pi.enable false none of its variables are set", async () => {
     const { env } = await run((call, runtime) =>
       runtime[0] === "config" ? { stdout: DISABLED } : healthy("/missing")(call, runtime),
     )
@@ -3974,7 +4016,8 @@ describe("under T3 Code", () => {
   })
 
   test("outside T3 Code the tools and messages are what they were", async () => {
-    // RPC mode alone is not T3: the environment decides, and the context is never read.
+    // RPC mode alone is not T3: the environment decides, and the T3 gate reads no member of the
+    // context (the native root grant reads its mode, which no test here gives).
     for (const env of [{}, { T3_PI_RUNTIME_MODE: "", T3_MCP_URL: "  " }]) {
       const { api } = await run(healthy("/missing"), {
         env,
@@ -3997,7 +4040,13 @@ describe("under T3 Code", () => {
     })
     expect(api.toolSets[0]).toContain("mcp__t3-code__delegate_task")
     expect(await api.emit("tool_call", call("mcp__t3-code__delegate_task"))).toEqual([undefined])
-    expect(await nextMessages(api)).toEqual([])
+    // This host never enables the wait, and a terminal root is owed the notice of that: it says
+    // nothing of T3 Code.
+    expect(
+      (await nextMessages(api)).filter(
+        (message) => !message?.content.includes("wait_for_agents unavailable"),
+      ),
+    ).toEqual([])
   })
 
   test("in RPC mode the extension calls no ui method but setStatus", async () => {
@@ -4107,24 +4156,22 @@ describe("under the Codex provider", () => {
     },
   )
 
-  test("the root routes to the chosen family's skills and preserves unrelated skills", async () => {
+  test("the root text names no skill paths, since Pi lists the family's skills, and preserves unrelated skills", async () => {
     // Model-facing paths keep forward slashes even when the package lives on a Windows drive.
-    const guidance = (family: "gpt-6.2" | "kimi-k3.1") =>
-      `${toPosix(PACKAGE_ROOT)}/skills/${family}/babysit/SKILL.md`
+    const familySkills = (family: "gpt-6.2" | "kimi-k3.1") =>
+      `${toPosix(PACKAGE_ROOT)}/skills/${family}/`
     const unrelated = "<skill><location>/user/skills/unrelated/SKILL.md</location></skill>"
     const input = `${PI_PROMPT}\n${unrelated}`
     const gpt = await run(codexConfig(), { systemPrompt: input, pi: codexPi })
     expect(gpt.delivered?.systemPrompt).toBe(
       `${fillPackageRoot(PI_ROOT_PROMPTS["gpt-6.2"], PACKAGE_ROOT)}\n\n${input}`,
     )
-    expect(gpt.delivered?.systemPrompt).toContain(guidance("gpt-6.2"))
-    expect(gpt.delivered?.systemPrompt).not.toContain(guidance("kimi-k3.1"))
+    expect(gpt.delivered?.systemPrompt).not.toContain(familySkills("gpt-6.2"))
     const kimi = await run(healthy("/missing"), { systemPrompt: input })
     expect(kimi.delivered?.systemPrompt).toBe(
       `${fillPackageRoot(PI_ROOT_PROMPT, PACKAGE_ROOT)}\n\n${input}`,
     )
-    expect(kimi.delivered?.systemPrompt).toContain(guidance("kimi-k3.1"))
-    expect(kimi.delivered?.systemPrompt).not.toContain(guidance("gpt-6.2"))
+    expect(kimi.delivered?.systemPrompt).not.toContain(familySkills("kimi-k3.1"))
   })
 
   test.each([
@@ -4766,6 +4813,42 @@ test("real Core configuration coordinates native tools, aliases and pending wait
   }
 })
 
+describe("the notice that wait_for_agents is unavailable", () => {
+  const T3_ENV = { T3_PI_RUNTIME_MODE: "full-access", T3_MCP_URL: "http://127.0.0.1:1/mcp" }
+  type Options = NonNullable<Parameters<typeof run>[1]>
+  // A host that supplies its own core services never enables the wait, so the root is owed the
+  // notice exactly when it would have held the wait: the one `registerAgentWait` decides.
+  const told = async (options: Options): Promise<boolean> => {
+    const { api } = await run(healthy("/missing"), { startOnly: true, ...options })
+    return (await nextMessages(api)).some(
+      (message) =>
+        message?.customType === NOTICE_MESSAGE &&
+        String(message.content).includes("wait_for_agents unavailable"),
+    )
+  }
+
+  test("a root that holds the native capability, by the flag or because a person drives it, is told", async () => {
+    const cases: ReadonlyArray<Options> = [
+      { flagValues: { "holyagent-native-root": true } },
+      { mode: "tui" },
+      { mode: "rpc", env: T3_ENV },
+    ]
+    for (const options of cases) expect(await told(options)).toBe(true)
+  })
+
+  test("a root that does not hold it, and a specialist, are not told", async () => {
+    const cases: ReadonlyArray<Options> = [
+      {},
+      { mode: "print" },
+      // RPC automation that T3 Code does not host needs the flag.
+      { mode: "rpc" },
+      { mode: "tui", flag: "specialist" },
+      { mode: "tui", flag: "session" },
+    ]
+    for (const options of cases) expect(await told(options)).toBe(false)
+  })
+})
+
 describe("profile routing host gate", () => {
   const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
   const call = (toolName: string, model = "openai-codex/gpt-6.1-sol") => ({
@@ -4803,6 +4886,30 @@ describe("profile routing host gate", () => {
     } finally {
       await rm(legacyCwd, { recursive: true, force: true })
     }
+  })
+
+  test("a resume cannot be verified under a profile, and a blank resume is a launch like any other", async () => {
+    const profiled = JSON.stringify({ ...DEFAULTS, pi: { ...DEFAULTS.pi, profile: "fast" } })
+    const { api } = await run(healthy("/missing", { config: { stdout: `${profiled}\n` } }), {
+      members: { modelRegistry: registry },
+    })
+    const resumed = (resume: unknown) => ({
+      toolName: "Agent",
+      input: { ...call("Agent").input, resume },
+    })
+    expect(await api.emit("tool_call", resumed("agent-1"))).toEqual([
+      expect.objectContaining({
+        block: true,
+        reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment.",
+      }),
+    ])
+    for (const blank of ["", "  ", undefined, 7])
+      expect(await api.emit("tool_call", resumed(blank))).toEqual([
+        expect.objectContaining({
+          block: true,
+          reason: "The Agent prompt does not identify a dispatched Assignment. Redispatch it.",
+        }),
+      ])
   })
 
   test("a profile activated after session start binds launches to current Core state", async () => {
@@ -4955,5 +5062,328 @@ describe("profile routing host gate", () => {
     expect(await api.emit("tool_call", call("Agent", "kimi-coding/gpt-6.1-sol"))).toEqual([
       expect.objectContaining({ block: true }),
     ])
+  })
+})
+
+describe("a specialist launch is not refused for its model", () => {
+  const own = { provider: "openai-codex", id: "gpt-6.1-sol" }
+  const OWN = "openai-codex/gpt-6.1-sol"
+  const launch = (input: Record<string, unknown> = {}, toolName = "Agent") => ({
+    toolName,
+    input: { subagent_type: "reviewer-code", prompt: "Review the change.", ...input },
+  })
+  /** A fresh folder with no profile routing, as the profile gates' own legacy test uses. */
+  const inProject = async (
+    use: (cwd: string, env: { HOME: string }) => Promise<void>,
+    config?: string,
+  ) => {
+    const cwd = await mkdtemp(join(tmpdir(), "holyagent-launch-model-"))
+    try {
+      expect(spawnSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
+      if (config !== undefined) {
+        await mkdir(join(cwd, ".holyagent"))
+        await writeFile(join(cwd, ".holyagent", "config.json"), config)
+      }
+      await use(cwd, { HOME: cwd })
+    } finally {
+      await rm(cwd, { recursive: true, force: true })
+    }
+  }
+
+  test("a launch that names no model or the root's own model goes through, with or without a reason line", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env, model: own })
+      for (const toolName of ["Agent", "agent"])
+        expect(await api.emit("tool_call", launch({}, toolName))).toEqual([undefined])
+      for (const model of [OWN, `  ${OWN.toUpperCase()} `, "kimi-coding/kimi-for-coding"])
+        expect(await api.emit("tool_call", launch({ model }))).toEqual([undefined])
+      const prompt = "Review the change.\nSame model because: it needs the root's whole context."
+      expect(await api.emit("tool_call", launch({ prompt }))).toEqual([undefined])
+    })
+  })
+
+  test("a launch goes through with the root's model unknown, and a type outside the specialists keeps its own gate", async () => {
+    await inProject(async (cwd, env) => {
+      const { api } = await run(healthy("/missing"), { cwd, env })
+      expect(await api.emit("tool_call", launch())).toEqual([undefined])
+      const [result] = (await api.emit(
+        "tool_call",
+        launch({ subagent_type: "general-purpose" }),
+      )) as [{ block?: boolean; reason?: string } | undefined]
+      expect(result?.block).toBe(true)
+      expect(result?.reason).toContain("is not a HolyAgent specialist")
+    })
+  })
+
+  test("with profile routing active the profile's gates answer and name no model rule", async () => {
+    const profiled = JSON.stringify({ ...DEFAULTS, pi: { ...DEFAULTS.pi, profile: "fast" } })
+    const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
+    const { api } = await run(healthy("/missing", { config: { stdout: `${profiled}\n` } }), {
+      model: own,
+      members: { modelRegistry: registry },
+    })
+    const [blocked] = (await api.emit("tool_call", launch())) as [{ reason?: string } | undefined]
+    expect(blocked?.reason).toContain("Profile routing requires the exact provider/model")
+    expect(blocked?.reason).not.toMatch(/own model|Same model because/)
+  })
+})
+
+describe("the launch record under the extension", () => {
+  const launched = (prompt: string, type: string) => ({
+    toolName: "agent",
+    toolCallId: "call-1",
+    input: { prompt, subagent_type: type },
+    content: [{ type: "text", text: "Agent started in background.\nAgent ID: abc123" }],
+    details: { status: "background", agentId: "abc123" },
+    isError: false,
+  })
+  const withDispatch = async (
+    body: (state: {
+      readonly cwd: string
+      readonly env: Record<string, string>
+      readonly id: string
+      readonly event: ReturnType<typeof launched>
+      readonly recorded: () => Promise<string | undefined>
+    }) => Promise<void>,
+  ) => {
+    const cwd = await mkdtemp(join(tmpdir(), "holyagent-pi-launch-ext-"))
+    try {
+      const env = { HOME: cwd }
+      const context = await Effect.runPromise(
+        makeContext({ cwd, env, host: "pi", authorize: () => true, deferRouting: true }),
+      )
+      await Effect.runPromise(intent.create(context, { objective: "launch" }))
+      const started = await Effect.runPromise(
+        assignment.dispatch(context, {
+          roleTask: "Reviewer.testing",
+          objective: "Check it",
+          criteria: [{ text: "covered", blocking: true, dimension: "tests" }],
+        }),
+      )
+      const id = started.assignment.id
+      await body({
+        cwd,
+        env,
+        id,
+        event: launched(started.prompt, started.agent),
+        recorded: async () =>
+          (await Effect.runPromise(assignment.show(context, { id }))).specialist?.agentId,
+      })
+    } finally {
+      await removeTemporary(cwd)
+    }
+  }
+  const lines = (results: ReadonlyArray<unknown>) =>
+    results.flatMap((result) =>
+      typeof result === "object" && result !== null && "content" in result
+        ? (result.content as ReadonlyArray<{ text: string }>).map(({ text }) => text)
+        : [],
+    )
+
+  test("the root's launcher records a dispatched Assignment's agent and says so", async () => {
+    await withDispatch(async ({ cwd, env, id, event, recorded }) => {
+      const { api } = await run(healthy(cwd), { cwd, env })
+      expect(await recorded()).toBeUndefined()
+      expect(lines(await api.emit("tool_result", event))).toEqual([
+        "Agent started in background.\nAgent ID: abc123",
+        `holyagent: recorded agent pi:abc123 for ${id}.`,
+      ])
+      expect(await recorded()).toBe("pi:abc123")
+    })
+  })
+
+  test("a launch the result of which is an error, and a launch of another prompt, record nothing", async () => {
+    await withDispatch(async ({ cwd, env, event, recorded }) => {
+      const { api } = await run(healthy(cwd), { cwd, env })
+      expect(lines(await api.emit("tool_result", { ...event, isError: true }))).toEqual([])
+      expect(
+        lines(await api.emit("tool_result", { ...event, input: { prompt: "Review it." } })),
+      ).toEqual([])
+      expect(await recorded()).toBeUndefined()
+    })
+  })
+
+  test("a specialist's session and a user who switched HolyAgent off record nothing", async () => {
+    await withDispatch(async ({ cwd, env, event, recorded }) => {
+      const child = await run(healthy(cwd), { cwd, env, sessionName: "reviewer-testing#a1b2c3d4" })
+      expect(lines(await child.api.emit("tool_result", event))).toEqual([])
+      const off = await run(healthy(cwd, { config: { stdout: DISABLED } }), { cwd, env })
+      expect(lines(await off.api.emit("tool_result", event))).toEqual([])
+      expect(await recorded()).toBeUndefined()
+    })
+  })
+})
+
+describe("the context after a resume or a compaction, read from the extension's own core", () => {
+  const REQUIREMENTS = ["Practical parity, not identical behavior.", "No friction or ceremony."]
+
+  /** The extension on its own core, in a folder outside git: no stubbed CLI, git answers 'no'. */
+  const withProject = async (
+    body: (fixture: {
+      readonly project: string
+      readonly context: Effect.Success<ReturnType<typeof makeContext>>
+      readonly start: (
+        reason: string,
+        role?: string,
+      ) => Promise<{ readonly content: string | undefined }>
+    }) => Promise<void>,
+  ) => {
+    const root = await mkdtemp(join(tmpdir(), "holyagent-pi-resume-"))
+    try {
+      expect(spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"]).status).not.toBe(0)
+      const home = join(root, "home")
+      const project = join(root, "project")
+      await mkdir(home)
+      await mkdir(project)
+      const env = { ...process.env, HOME: home, HOLYAGENT_HOME: home }
+      const context = await Effect.runPromise(
+        makeContext({ cwd: project, env, host: "pi", authorize: () => true, deferRouting: true }),
+      )
+      const start = async (reason: string, role?: string) => {
+        const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>()
+        const stopped = {
+          stdout: "",
+          stderr: "unavailable",
+          code: 1,
+          killed: false,
+          truncated: false,
+        }
+        const fake = new Proxy(
+          {
+            getFlag: (name: string) => (name === ROLE_FLAG ? role : undefined),
+            on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+              handlers.set(name, [...(handlers.get(name) ?? []), handler])
+              return () => undefined
+            },
+            getActiveTools: () => [],
+            getAllTools: () => [],
+            getSessionName: () => undefined,
+            exec: (program: string) =>
+              Promise.resolve(
+                program === "git"
+                  ? { ...stopped, stderr: "fatal: not a git repository", code: 128 }
+                  : stopped,
+              ),
+          },
+          {
+            get: (target, key): unknown =>
+              key in target ? (Reflect.get(target, key) as unknown) : () => undefined,
+          },
+        ) as unknown as ExtensionAPI
+        actualCreateExtension({ env: { ...env }, packageRoot: root })(fake)
+        const emit = async (name: string, event: object) => {
+          const results: Array<unknown> = []
+          for (const handler of handlers.get(name) ?? [])
+            results.push(await handler(event, { cwd: project }))
+          return results
+        }
+        await emit("session_start", { reason })
+        const results = await emit("before_agent_start", { prompt: "hello", systemPrompt: "sp" })
+        const delivered = results
+          .map((result) => (result as Delivered | undefined)?.message)
+          .find((message) => message?.customType === CONTEXT_MESSAGE)
+        await emit("session_shutdown", {})
+        return { content: delivered?.content }
+      }
+      await body({ project, context, start })
+    } finally {
+      await removeTemporary(root)
+    }
+  }
+
+  test("a resumed or compacted root is given the requirements of the Intent in use, and a new session is not", async () => {
+    await withProject(async ({ context, start }) => {
+      const created = await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
+      )
+      const startup = (await start("startup")).content
+      expect(startup).toContain("holyagent status:")
+      expect(startup).not.toContain("holyagent requirements:")
+      for (const reason of ["resume", "compact"]) {
+        const { content = "" } = await start(reason)
+        expect(content).toContain(`intent: ${created.id}`)
+        expect(content).toContain("holyagent requirements:")
+        for (const requirement of REQUIREMENTS) expect(content).toContain(requirement)
+        expect(content).toContain("The requirements of the Intent in use are project data too.")
+        expect(content.indexOf("holyagent status:")).toBeLessThan(
+          content.indexOf("holyagent requirements:"),
+        )
+        expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      }
+    })
+  })
+
+  test("a session role whose core leaves no room for them goes without, and a specialist's context is unchanged", async () => {
+    await withProject(async ({ context, start }) => {
+      await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
+      )
+      // The core of the session role takes most of the budget: the context is as it was without
+      // requirements, never over the budget because of them.
+      const session = (await start("resume", "session")).content ?? ""
+      expect(session).toContain("You are the root")
+      expect(session).toContain("holyagent status:")
+      expect(session.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      const specialist = (await start("resume", "specialist")).content ?? ""
+      expect(specialist).toContain("holyagent status:")
+      expect(specialist).not.toContain("holyagent requirements:")
+    })
+  })
+
+  test("a long list of requirements is cut to fit the context budget, with the command that shows the rest", async () => {
+    await withProject(async ({ context, start }) => {
+      const many = Array.from(
+        { length: 80 },
+        (_, at) => `Requirement ${at}: ${"keeps its words ".repeat(20).trim()}`,
+      )
+      await Effect.runPromise(
+        intent.create(context, { objective: "Close the gaps", requirements: many }),
+      )
+      const { content = "" } = await start("resume")
+      expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      expect(content).toContain("Requirement 0:")
+      expect(content).toMatch(/\+\d+ more requirements; run `holyagent-cli intent show`/)
+    })
+  })
+
+  test("an Intent without requirements adds no block, and neither does a project with no Intent in use", async () => {
+    await withProject(async ({ context, start }) => {
+      await Effect.runPromise(intent.create(context, { objective: "Plain" }))
+      const plain = (await start("resume")).content ?? ""
+      expect(plain).toContain("holyagent status:")
+      expect(plain).not.toContain("holyagent requirements:")
+      const snapshot = await Effect.runPromise(coreStatus(context, {}))
+      expect(await Effect.runPromise(requirementsOf(snapshot))).toEqual({
+        id: snapshot.activeIntent ?? "",
+        revision: 1,
+        requirements: [],
+      })
+      // Two Intents are open and neither is in use: nothing is chosen for the session.
+      await Effect.runPromise(
+        intent.create(context, { objective: "Second", requirements: REQUIREMENTS }),
+      )
+      const two = await Effect.runPromise(coreStatus(context, {}))
+      expect(await Effect.runPromise(requirementsOf({ ...two, activeIntent: "intent-none" }))).toBe(
+        undefined,
+      )
+    })
+  })
+
+  test("a project that holds only the folders of an older product is told to convert them", async () => {
+    await withProject(async ({ project, context, start }) => {
+      await mkdir(join(project, ".holyclaude", "intents", "intent-a"), { recursive: true })
+      await writeFile(join(project, ".holyclaude", "intents", "intent-a", "intent.json"), "{}")
+      for (const reason of ["startup", "resume"]) {
+        const { content = "" } = await start(reason)
+        expect(content).toContain("legacy state folder `.holyclaude/` and no `.holyagent/`")
+        expect(content).toContain("holyagent-cli migrate --dry-run")
+        expect(content).not.toContain("holyagent status:")
+        expect(content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      }
+      // A specialist converts nothing, and once the project has a state folder the notice is gone.
+      expect((await start("resume", "specialist")).content).toBeUndefined()
+      await Effect.runPromise(intent.create(context, { objective: "Converted" }))
+      expect((await start("startup")).content ?? "").not.toContain("legacy state folder")
+    })
   })
 })

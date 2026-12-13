@@ -20,7 +20,9 @@ interface FastProfile {
  * provider added to `PiProvider` fails the type-check here until it has one: its flash model and
  * the levels each of its models may run at, under every profile. No Pi route runs at `low`: the
  * floor is `medium`, and `high` for a model without a `medium` level (both Kimi models and GLM,
- * which Pi maps at low, high and max only). Luna never runs at `xhigh`.
+ * which Pi maps at low, high and max only). Luna never runs at `xhigh`. No route runs above `xhigh`
+ * either: the profile only keeps or lowers a table row, so it keeps that ceiling, and a Kimi row,
+ * already at `high`, has no level below it to step down to.
  */
 export const FAST_PROFILES: Readonly<Record<PiProvider, FastProfile>> = {
   "kimi-coding-global": { levels: () => ["high", "max"] },

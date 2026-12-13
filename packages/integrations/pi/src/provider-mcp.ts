@@ -13,7 +13,7 @@ import { enabledPiProviders } from "../../../runtime/src/pi/provider.ts"
 /**
  * The official provider MCP servers a config adds (MiniMax's Token Plan server, Z.ai's four): those
  * of the enabled capabilities whose provider is enabled and that the form offers, none while
- * `pi.features.mcp` is off (Pi's MCP extension, which runs them, is not loaded then).
+ * `pi.features.mcp` is false (Pi's MCP extension, which runs them, is not loaded then).
  */
 export const providerServers = (
   config: Config,

@@ -84,21 +84,15 @@ test("Pi role prompts route only mapped family skills and keep bodies out", asyn
         expect(prompt.includes(`/skills/${family}/${entry.name}/SKILL.md`)).toBe(
           entry.roles.includes(route.roleTask),
         )
-      const needsDocumentation = [
-        "Librarian.lookup",
-        "Librarian.research",
-        "Worker.implementation",
-        "Worker.integration",
-        "Worker.debugging",
-      ].some((role) => role === route.roleTask)
-      expect(prompt.includes("## Library documentation")).toBe(needsDocumentation)
+      // The library documentation rules are a reference of the methods skill, not a prompt section.
+      expect(prompt).not.toContain("## Library documentation")
       expect(prompt).not.toContain("# HolyAgent workflow")
       expect(prompt).not.toContain("## Evidence arbitration")
     }
     const root = PI_ROOT_PROMPTS[family]
     expect(root).not.toContain("holyagent-workflow")
-    expect(root).toContain(`/skills/${family}/hillclimb/SKILL.md`)
-    expect(root).toContain("Your final pass decides visual acceptance")
+    expect(root).not.toContain(`/skills/${family}/`)
+    expect(root).toContain("load the HolyAgent `dev-server` skill")
     expect(root).toContain("## Evidence arbitration")
     expect(root).not.toContain("# Hillclimb iteration")
     expect(root).not.toContain("# HolyAgent workflow")

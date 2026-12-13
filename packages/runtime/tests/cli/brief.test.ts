@@ -143,7 +143,7 @@ describe("assignment dispatch", () => {
     expect(worker.brief).toStartWith("Role: Worker.implementation (worker-implementation).")
     const claude = await dispatched("Reviewer.code", "claude")
     expect(claude.brief).toStartWith(
-      `Role: Reviewer.code (holyagent:reviewer-code). Assignment: ${claude.id}.`,
+      `Role: Reviewer.code (holyagent:default-reader). Assignment: ${claude.id}.`,
     )
     expect(claude.brief).not.toContain("First pass")
   })

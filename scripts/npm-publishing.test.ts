@@ -1,19 +1,23 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtempSync as createTemp, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync as createTemp, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Cause, Effect, Exit } from "effect"
 
 import {
+  MAIN_PACKAGE_DIRECTORY,
   type NpmResult,
   type NpmRunner,
   publishArtifact,
   PublishError,
   readbackAttempts,
   reportSuperseded,
+  runPublishStep,
   settlePublication,
+  STANDALONE_PACKAGE_DIRECTORY,
   Superseded,
+  wroteEarlier,
 } from "./npm-publishing.ts"
 import { DevPublicationError, type verifyDevPublication } from "./verify-dev-publication.ts"
 
@@ -120,7 +124,12 @@ describe("packed npm publication", () => {
         }),
       )
       const missing = fail(JSON.stringify({ error: { code: "E404" } }))
-      const exercise = async (github: Response[], responses: NpmResult[], tag = "dev") => {
+      const exercise = async (
+        github: Response[],
+        responses: NpmResult[],
+        tag = "dev",
+        afterWrite = false,
+      ) => {
         const calls: string[][] = []
         const urls: string[] = []
         const run: NpmRunner = (args) => {
@@ -132,7 +141,7 @@ describe("packed npm publication", () => {
           return Promise.resolve(github.shift() ?? new Response("", { status: 500 }))
         }
         const result = await Effect.runPromiseExit(
-          publishArtifact(path, tag, context, run, request, Effect.void),
+          publishArtifact(path, tag, context, run, request, Effect.void, undefined, afterWrite),
         )
         return { result, calls, urls }
       }
@@ -158,7 +167,8 @@ describe("packed npm publication", () => {
         [new Response("{}"), object("tag", other), object("commit", commit)],
       ]) {
         const result = await exercise([...github, devHead(), devTag(), devHead()], [missing, ok()])
-        expect(Exit.isSuccess(result.result)).toBe(true)
+        // The call wrote the package itself, which is what lets the next package finish the pair.
+        expect(result.result).toMatchObject({ _tag: "Success", value: true })
         expect(result.urls[1]).toEndWith(`/git/ref/tags/${context.tag}`)
         expect(result.calls).toEqual([
           ["view", "test-publish-artifact@1.2.3-dev-0123456", "--json"],
@@ -218,13 +228,95 @@ describe("packed npm publication", () => {
         "latest",
       )
       expect(latest.calls.map(([command]) => command)).toEqual(["view", "publish"])
-      for (const after of [
-        [devTag("unexpected"), devHead()],
-        [devTag(), devHead(other)],
+      const unexpected = await exercise(
+        [...absent(), devHead(), devTag("unexpected"), devHead()],
+        [missing, ok()],
+      )
+      expect(Exit.isFailure(unexpected.result)).toBe(true)
+      expect(unexpected.calls.map(([command]) => command)).toEqual(["view", "publish"])
+      // A newer push can land on dev while the run publishes, which takes minutes. Its own run waits
+      // for this one and publishes next, so a head that descends from the run's commit is accepted
+      // once npm holds this run's version, at the final check and while the dev channel propagates.
+      const landed = await exercise(
+        [...absent(), devHead(), devTag(), devHead(other), Response.json({ status: "ahead" })],
+        [missing, ok()],
+      )
+      expect(Exit.isSuccess(landed.result)).toBe(true)
+      expect(landed.calls.map(([command]) => command)).toEqual(["view", "publish"])
+      expect(landed.urls.at(-1)).toEndWith(`/compare/${commit}...${other}`)
+      const landedWhilePropagating = await exercise(
+        [
+          ...absent(),
+          devHead(),
+          devTag("previous"),
+          devHead(other),
+          Response.json({ status: "ahead" }),
+          devTag(),
+          devHead(other),
+          Response.json({ status: "ahead" }),
+        ],
+        [missing, ok()],
+      )
+      expect(Exit.isSuccess(landedWhilePropagating.result)).toBe(true)
+      // Anything but a verified descendant after the write is still a failure that names the write.
+      for (const moved of [
+        [devHead(other), Response.json({ status: "diverged" })],
+        [devHead(other), Response.json({ status: "behind" })],
+        [devHead(other), Response.json({ status: "identical" })],
+        [devHead(other), new Response("", { status: 404 })],
+        [devHead(other), new Response("not json")],
+        [devHead("not-a-sha")],
+        [new Response("", { status: 403 })],
+        [devHead(commit, false)],
       ]) {
-        const result = await exercise([...absent(), devHead(), ...after], [missing, ok()])
-        expect(Exit.isFailure(result.result)).toBe(true)
+        const result = await exercise([...absent(), devHead(), devTag(), ...moved], [missing, ok()])
+        expect(result.result).toMatchObject({
+          _tag: "Failure",
+          cause: {
+            reasons: [
+              {
+                error: {
+                  _tag: "PublishError",
+                  detail: expect.stringContaining("protected dev head could not be reconfirmed"),
+                },
+              },
+            ],
+          },
+        })
         expect(result.calls.map(([command]) => command)).toEqual(["view", "publish"])
+      }
+      // Once an earlier package of the run is on npm, a head that moved to a descendant no longer
+      // supersedes the run: it finishes its pair, and the newer head's run publishes next. Any other
+      // head still fails before the write.
+      const ahead = () => Response.json({ status: "ahead" })
+      const finishing = await exercise(
+        [...absent(), devHead(other), ahead(), devTag(), devHead(other), ahead()],
+        [missing, ok()],
+        "dev",
+        true,
+      )
+      expect(finishing.result).toMatchObject({ _tag: "Success", value: true })
+      expect(finishing.calls.map(([command]) => command)).toEqual(["view", "publish"])
+      for (const moved of [
+        [devHead(other), Response.json({ status: "diverged" })],
+        [devHead(other), new Response("", { status: 404 })],
+        [devHead("not-a-sha")],
+      ]) {
+        const result = await exercise([...absent(), ...moved], [missing, ok()], "dev", true)
+        expect(result.result).toMatchObject({
+          _tag: "Failure",
+          cause: {
+            reasons: [
+              {
+                error: {
+                  _tag: "PublishError",
+                  detail: expect.stringContaining("The dev head moved"),
+                },
+              },
+            ],
+          },
+        })
+        expect(result.calls.map(([command]) => command)).toEqual(["view"])
       }
       const propagated = await exercise(
         [...absent(), devHead(), devTag("previous"), devHead(), devTag(), devHead()],
@@ -344,7 +436,7 @@ describe("the standalone skills package", () => {
       const path = await pack(dir)
       const integrity = `sha512-${new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer()).digest("base64")}`
       const published = await run(path, [missing, ok()])
-      expect(Exit.isSuccess(published.result)).toBe(true)
+      expect(published.result).toMatchObject({ _tag: "Success", value: true })
       expect(published.calls).toEqual([
         ["view", "pi-holyagent-skills@1.2.3", "--json"],
         ["publish", path, "--tag", "latest", "--provenance"],
@@ -352,7 +444,8 @@ describe("the standalone skills package", () => {
       const again = await run(path, [
         ok(JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } })),
       ])
-      expect(Exit.isSuccess(again.result)).toBe(true)
+      // A copy another run published is not this call's write.
+      expect(again.result).toMatchObject({ _tag: "Success", value: false })
       expect(again.calls.map(([command]) => command)).toEqual(["view"])
       const changed = await run(path, [
         ok(
@@ -383,7 +476,7 @@ describe("the standalone skills package", () => {
         JSON.stringify({ name: manifest.name, version: manifest.version, dist: { integrity } }),
       )
       const waited = await run(path, [missing, staged, missing, listed])
-      expect(Exit.isSuccess(waited.result)).toBe(true)
+      expect(waited.result).toMatchObject({ _tag: "Success", value: false })
       expect(waited.calls.map(([command]) => command)).toEqual(["view", "publish", "view", "view"])
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -436,6 +529,7 @@ describe("protected dev publication recovery", () => {
         responses?: NpmResult[]
         channels?: string[]
         branches?: Response[]
+        comparisons?: Response[]
         refs?: Response[]
         errors?: DevPublicationError[]
         tag?: string
@@ -445,6 +539,7 @@ describe("protected dev publication recovery", () => {
         responses = [existing],
         channels = [],
         branches = [],
+        comparisons = [],
         refs = [],
         errors = [],
         tag = "dev",
@@ -463,6 +558,8 @@ describe("protected dev publication recovery", () => {
           requests.push(url)
           if (url.endsWith("/branches/dev"))
             return Promise.resolve(branches.shift() ?? devHead(devCommit))
+          if (url.includes("/compare/"))
+            return Promise.resolve(comparisons.shift() ?? new Response("", { status: 500 }))
           if (url.endsWith("/dist-tags"))
             return Promise.resolve(devTag(channels.shift() ?? version))
           if (url.includes("/git/ref/tags/"))
@@ -492,7 +589,14 @@ describe("protected dev publication recovery", () => {
           ),
         )
         const error = Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined
-        return { calls, error, requests, verified, waits }
+        return {
+          calls,
+          error,
+          requests,
+          verified,
+          waits,
+          wrote: Exit.isSuccess(exit) && exit.value,
+        }
       }
       const view = ["view", `holyagent@${version}`, "--json"]
       const publish = ["publish", path, "--tag", "dev", "--provenance", "--ignore-scripts"]
@@ -502,6 +606,8 @@ describe("protected dev publication recovery", () => {
       ]
       const retained = await exercise()
       expect(retained.error).toBeUndefined()
+      // Resuming an existing publication writes nothing, whoever started it.
+      expect(retained.wrote).toBe(false)
       expect(retained.calls).toEqual([view])
       expect(retained.waits).toBe(0)
       expect(retained.verified).toEqual([verification])
@@ -522,6 +628,7 @@ describe("protected dev publication recovery", () => {
         refs: [object("commit", devCommit), object("commit", devCommit)],
       })
       expect(delayed.error).toBeUndefined()
+      expect(delayed.wrote).toBe(false)
       expect(delayed.calls).toEqual([view, publish])
       expect(delayed.verified).toEqual([verification, verification])
       expect(delayed.waits).toBe(2)
@@ -589,15 +696,76 @@ describe("protected dev publication recovery", () => {
       expect(unaudited.waits).toBe(0)
       expect(unaudited.verified).toEqual([verification])
 
-      for (const branches of [[devHead(other)], [devHead(devCommit, false)]]) {
-        const result = await exercise({ branches })
+      const diverged = () => Response.json({ status: "diverged" })
+      for (const scenario of [
+        { branches: [devHead(other)], comparisons: [diverged()] },
+        { branches: [devHead(other)], comparisons: [new Response("", { status: 404 })] },
+        { branches: [devHead("not-a-sha")] },
+        { branches: [devHead(devCommit, false)] },
+      ]) {
+        const result = await exercise(scenario)
         expect(result.error).toBeDefined()
         expect(result.calls).toEqual([view])
         expect(result.verified).toEqual([])
       }
 
+      // The version is already on npm, so a head that moved on to a descendant of the run's commit
+      // changes nothing here: the dev channel still has to point at this version.
+      const descendant = await exercise({
+        branches: [devHead(other), devHead(other)],
+        comparisons: [Response.json({ status: "ahead" }), Response.json({ status: "ahead" })],
+      })
+      expect(descendant.error).toBeUndefined()
+      expect(descendant.wrote).toBe(false)
+      expect(descendant.calls).toEqual([view])
+      expect(descendant.verified).toEqual([verification])
+      // Once a build made after this one holds the dev channel, this version never will, so the run
+      // fails at once instead of holding the publish queue for the whole readback window.
+      const later = "0.4.0-dev.2026-11-27.21-00-00.gbbbbbbb"
+      const earlier = "0.4.0-dev.2026-11-27.19-00-00.gccccccc"
+      const replaced = await exercise({
+        branches: [devHead(other)],
+        comparisons: [Response.json({ status: "ahead" })],
+        channels: [later],
+      })
+      expect(replaced.error).toMatchObject({
+        detail: expect.stringContaining(`already holds ${later}`),
+      })
+      expect(replaced.requests.filter((url) => url.endsWith("/dist-tags"))).toHaveLength(1)
+      expect(replaced.waits).toBe(0)
+      expect(replaced.verified).toEqual([])
+      // An earlier build, or a value that is no dev build, may still be replaced by this version while
+      // a newer head's run waits for this one.
+      const catchingUp = await exercise({
+        branches: [devHead(other), devHead(other), devHead(other)],
+        comparisons: Array.from({ length: 3 }, () => Response.json({ status: "ahead" })),
+        channels: [earlier, "old", version],
+      })
+      expect(catchingUp.error).toBeUndefined()
+      expect(catchingUp.waits).toBe(2)
+      expect(catchingUp.verified).toEqual([verification])
+      const unrecognized = await exercise({
+        branches: [devHead(other)],
+        comparisons: [Response.json({ status: "ahead" })],
+        channels: Array<string>(readbackAttempts).fill("newer"),
+      })
+      expect(unrecognized.error).toMatchObject({
+        detail: expect.stringContaining("within the readback window"),
+      })
+      expect(unrecognized.verified).toEqual([])
+      // While the head is still this run's commit, the channel holding any other build is only a
+      // delay in the registry.
+      const delayedByNewer = await exercise({
+        channels: [later, version, version, version],
+      })
+      expect(delayedByNewer.error).toBeUndefined()
+
       for (const scenario of [
-        { branches: [devHead(devCommit), devHead(other)], detail: "The dev head moved" },
+        {
+          branches: [devHead(devCommit), devHead(other)],
+          comparisons: [diverged()],
+          detail: "The dev head moved",
+        },
         {
           refs: [object("commit", devCommit), object("commit", other)],
           detail: "conflicts with expected commit",
@@ -614,6 +782,7 @@ describe("protected dev publication recovery", () => {
         responses: [missing, staged()],
         channels: ["old"],
         branches: [devHead(devCommit), devHead(devCommit), devHead(other)],
+        comparisons: [diverged()],
       })
       expect(drift.error).toMatchObject({ detail: expect.stringContaining("The dev head moved") })
       expect(drift.calls).toEqual([view, publish])
@@ -624,30 +793,15 @@ describe("protected dev publication recovery", () => {
     }
   })
 
-  test("a run is superseded only before its first package is written", async () => {
+  test("a superseded run is reported as skipped and any other failure still fails the step", async () => {
     const dir = mkdtempSync(join(tmpdir(), "npm-settle-"))
     try {
       const output = join(dir, "github-output")
       const superseded = Effect.fail(new Superseded({ head: other }))
-      await Effect.runPromise(settlePublication(superseded, true, output))
-      expect(await Bun.file(output).text()).toBe("superseded=true\n")
-      const partial = await Effect.runPromiseExit(settlePublication(superseded, false, output))
-      expect(partial).toMatchObject({
-        _tag: "Failure",
-        cause: {
-          reasons: [
-            {
-              error: {
-                _tag: "PublishError",
-                detail: expect.stringContaining("after this run wrote an earlier package"),
-              },
-            },
-          ],
-        },
-      })
+      await Effect.runPromise(settlePublication(superseded, output))
       expect(await Bun.file(output).text()).toBe("superseded=true\n")
       const failed = await Effect.runPromiseExit(
-        settlePublication(Effect.fail(new PublishError({ detail: "denied" })), true, output),
+        settlePublication(Effect.fail(new PublishError({ detail: "denied" })), output),
       )
       expect(failed).toMatchObject({
         _tag: "Failure",
@@ -670,6 +824,187 @@ describe("protected dev publication recovery", () => {
       expect(await Bun.file(output).text()).toBe("earlier=1\nsuperseded=true\nsuperseded=true\n")
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test("a package this call wrote is recorded in the step output, and only a recorded write counts", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-written-"))
+    try {
+      const output = join(dir, "github-output")
+      expect(await Effect.runPromise(wroteEarlier(output))).toBe(false)
+      expect(await Effect.runPromise(wroteEarlier(undefined))).toBe(false)
+      await Effect.runPromise(settlePublication(Effect.succeed(false), output))
+      await Effect.runPromise(settlePublication(Effect.succeed(true), undefined))
+      expect(await Bun.file(output).exists()).toBe(false)
+      for (const lines of ["superseded=true\n", "written=false\n", "xwritten=true\n", ""]) {
+        writeFileSync(output, lines)
+        expect(await Effect.runPromise(wroteEarlier(output))).toBe(false)
+      }
+      writeFileSync(output, "earlier=1\n")
+      await Effect.runPromise(settlePublication(Effect.succeed(true), output))
+      expect(await Bun.file(output).text()).toBe("earlier=1\nwritten=true\n")
+      expect(await Effect.runPromise(wroteEarlier(output))).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("the dev publication step across its two packages", () => {
+  const version = "1.2.3-dev-0123456"
+  const missing = fail(JSON.stringify({ error: { code: "E404" } }))
+  const staged = fail(
+    "",
+    `npm error code E409\nnpm error 409 Conflict - PUT https://registry.npmjs.org/pi-holyagent-skills - Cannot publish over previously staged version "${version}".\n`,
+  )
+  const ahead = () => Response.json({ status: "ahead" })
+  const failure = (detail: string) => ({
+    _tag: "Failure",
+    cause: {
+      reasons: [{ error: { _tag: "PublishError", detail: expect.stringContaining(detail) } }],
+    },
+  })
+
+  // Both tarballs of one run, packed the way the workflow packs them.
+  const pack = async (root: string, name: string, directory: string) => {
+    const dir = join(root, name)
+    mkdirSync(dir)
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({
+        name,
+        version,
+        repository: { type: "git", url: "https://github.com/owner/repo", directory },
+      }),
+    )
+    expect(Bun.spawnSync(["bun", "pm", "pack", "--destination", dir], { cwd: dir }).exitCode).toBe(
+      0,
+    )
+    const path = join(dir, `${name}-${version}.tgz`)
+    const digest = new Bun.CryptoHasher("sha512").update(await Bun.file(path).arrayBuffer())
+    const published = ok(
+      JSON.stringify({ name, version, dist: { integrity: `sha512-${digest.digest("base64")}` } }),
+    )
+    return { path, published }
+  }
+
+  type Packed = Awaited<ReturnType<typeof pack>>
+  interface World {
+    readonly npm: NpmResult[]
+    readonly heads: Response[]
+    readonly comparisons: Response[]
+  }
+
+  /**
+   * Runs the two commands of the workflow's publish step against one output file and one fake
+   * registry and GitHub, leaving out the second command after a superseded first one as the
+   * workflow does. `scenario` says what the registry holds and what the dev head does.
+   */
+  const step = async (scenario: (packed: { standalone: Packed; main: Packed }) => World) => {
+    const dir = mkdtempSync(join(tmpdir(), "npm-step-"))
+    try {
+      const standalone = await pack(dir, "pi-holyagent-skills", STANDALONE_PACKAGE_DIRECTORY)
+      const main = await pack(dir, "holyagent", MAIN_PACKAGE_DIRECTORY)
+      const world = scenario({ standalone, main })
+      const output = join(dir, "github-output")
+      writeFileSync(output, "")
+      const calls: string[][] = []
+      const run: NpmRunner = (args) => {
+        calls.push([...args])
+        return Effect.succeed(world.npm.shift() ?? fail("", "unexpected command"))
+      }
+      const request = (url: string) => {
+        if (url.endsWith("/branches/dev")) return Promise.resolve(world.heads.shift() ?? devHead())
+        if (url.includes("/compare/"))
+          return Promise.resolve(world.comparisons.shift() ?? new Response("", { status: 500 }))
+        if (url.endsWith("/dist-tags")) return Promise.resolve(devTag(version))
+        if (url.includes("/git/ref/tags/"))
+          return Promise.resolve(new Response("", { status: 404 }))
+        return Promise.resolve(new Response("{}"))
+      }
+      const publish = (path: string) =>
+        Effect.runPromiseExit(
+          runPublishStep(path, "dev", context, output, run, request, Effect.void, undefined),
+        )
+      const exits = [await publish(standalone.path)]
+      if (!(await Bun.file(output).text()).split("\n").includes("superseded=true"))
+        exits.push(await publish(main.path))
+      return {
+        exits,
+        commands: calls.map(([command]) => command),
+        // The tarballs that `npm publish` was asked for.
+        published: calls.filter(([command]) => command === "publish").map(([, path]) => path),
+        main: main.path,
+        output: await Bun.file(output).text(),
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  test("a rerun that wrote nothing is superseded by a descendant head and never moves dev back", async () => {
+    // The standalone package is already on npm, as the run that published it left it or as an
+    // earlier attempt staged it; the main package is not. A newer commit has landed on dev since.
+    const published = await step(({ standalone }) => ({
+      npm: [standalone.published, missing],
+      heads: [devHead(other)],
+      comparisons: [ahead()],
+    }))
+    const resumed = await step(({ standalone }) => ({
+      npm: [missing, staged, standalone.published, missing],
+      heads: [devHead(), devHead(other)],
+      comparisons: [ahead()],
+    }))
+    for (const result of [published, resumed]) {
+      expect(result.exits.every(Exit.isSuccess)).toBe(true)
+      expect(result.exits).toHaveLength(2)
+      // The main package is never published, so dev keeps pointing at the newer build.
+      expect(result.published).not.toContain(result.main)
+      expect(result.output).toBe("superseded=true\n")
+    }
+    expect(published.commands).toEqual(["view", "view"])
+    // The staged conflict is the standalone package's refused publish, which wrote nothing.
+    expect(resumed.commands).toEqual(["view", "publish", "view", "view"])
+  })
+
+  test("a rerun that wrote nothing still publishes while its commit is the dev head", async () => {
+    const result = await step(({ standalone }) => ({
+      npm: [standalone.published, missing, ok()],
+      heads: [],
+      comparisons: [],
+    }))
+    expect(result.exits.every(Exit.isSuccess)).toBe(true)
+    expect(result.commands).toEqual(["view", "view", "publish"])
+    expect(result.output).toBe("written=true\n")
+  })
+
+  test("a run that wrote the first package finishes the second although a descendant head landed", async () => {
+    const result = await step(() => ({
+      npm: [missing, ok(), missing, ok()],
+      // Before the first write the head is the run's commit; the newer commit lands after it.
+      heads: [devHead(), devHead(other), devHead(other), devHead(other)],
+      comparisons: [ahead(), ahead(), ahead()],
+    }))
+    expect(result.exits.every(Exit.isSuccess)).toBe(true)
+    expect(result.commands).toEqual(["view", "publish", "view", "publish"])
+    expect(result.output).toBe("written=true\nwritten=true\n")
+  })
+
+  test("a run that wrote the first package still fails on a head that is not a descendant", async () => {
+    for (const comparison of [
+      Response.json({ status: "diverged" }),
+      Response.json({ status: "behind" }),
+      new Response("", { status: 404 }),
+    ]) {
+      const result = await step(() => ({
+        npm: [missing, ok(), missing, ok()],
+        heads: [devHead(), devHead(), devHead(other)],
+        comparisons: [comparison],
+      }))
+      expect(result.exits.map(Exit.isSuccess)).toEqual([true, false])
+      expect(result.exits[1]).toMatchObject(failure("The dev head moved"))
+      expect(result.commands).toEqual(["view", "publish", "view"])
+      expect(result.output).toBe("written=true\n")
     }
   })
 })

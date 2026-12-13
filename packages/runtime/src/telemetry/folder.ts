@@ -2,7 +2,13 @@ import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 
 /** The harnesses whose runs are recorded; the host variable of the CLI names one. */
-export type Harness = "claude" | "pi"
+export type Harness = "claude" | "pi" | "codex"
+
+/** Every harness, each with a telemetry repository of its own. */
+export const HARNESSES: ReadonlyArray<Harness> = ["claude", "pi", "codex"]
+
+/** The folder of the repository that holds the run records, below the telemetry folder. */
+export const EVENTS_FOLDER = "events"
 
 /** The environment a folder is resolved from. */
 type Env = Readonly<Record<string, string | undefined>>
@@ -13,10 +19,13 @@ const set = (value: string | undefined): string | undefined => {
 }
 
 /**
- * The harness a run belongs to: `pi` when the CLI host variable says so, else `claude`, which is
- * also the CLI's own default. Reads the variable by name so this file loads nothing else.
+ * The harness a run belongs to: `pi` or `codex` when the CLI host variable says so, else `claude`,
+ * which is also the CLI's own default. Reads the variable by name so this file loads nothing else.
  */
-export const harnessOf = (env: Env): Harness => (set(env.HOLYAGENT_HOST) === "pi" ? "pi" : "claude")
+export const harnessOf = (env: Env): Harness => {
+  const host = set(env.HOLYAGENT_HOST)
+  return host === "pi" || host === "codex" ? host : "claude"
+}
 
 /**
  * The plugin's persistent data folder in Claude Code. A hook has `CLAUDE_PLUGIN_DATA`; the Bash of
@@ -46,15 +55,19 @@ const claudeData = (env: Env, script: string): string => {
 
 /**
  * The folder of the telemetry repository for a harness: `telemetry` inside the plugin's persistent
- * data folder (see {@link claudeData}), and for Pi `holyagent/telemetry` in its agent folder
- * (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`). `script` is the running bundle.
+ * data folder (see {@link claudeData}), and for Pi and Codex `holyagent/telemetry` in the harness's
+ * own folder: Pi's agent folder (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`) and the Codex home
+ * (`CODEX_HOME`, else `~/.codex`). `script` is the running bundle.
  */
 export const telemetryFolder = (harness: Harness, env: Env, script: string): string => {
   if (harness === "claude") return join(claudeData(env, script), "telemetry")
-  const agent = set(env.PI_CODING_AGENT_DIR)
-  return join(
-    agent === undefined ? join(set(env.HOME) ?? homedir(), ".pi", "agent") : resolve(agent),
-    "holyagent",
-    "telemetry",
-  )
+  const home = set(env.HOME) ?? homedir()
+  const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR)
+  const folder =
+    given !== undefined
+      ? resolve(given)
+      : harness === "codex"
+        ? join(home, ".codex")
+        : join(home, ".pi", "agent")
+  return join(folder, "holyagent", "telemetry")
 }

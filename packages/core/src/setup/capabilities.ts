@@ -70,7 +70,7 @@ const refuseUserOnly = Effect.fn("refuseUserOnlyCapabilities")(function* (
 
 /**
  * The capability step of `holyagent setup`: records each capability the run switched (`--<name>
- * on|off`, or a row of the setup screen) as `pi.features.<key>` in the HolyAgent config of the
+ * true|false`, or a row of the setup screen) as `pi.features.<key>` in the HolyAgent config of the
  * scope ({@link capabilityConfigFile}), so setup, doctor and the Pi extension agree afterwards. A
  * choice equal to what the config already decides gets an `=` line and no write, so a run never
  * freezes today's defaults into the file; every other key of the file stays. On a dry run the lines
@@ -124,12 +124,9 @@ export const applyCapabilityChoices = Effect.fn("applyCapabilityChoices")(functi
       ? undefined
       : wanted
   const changed = chosen.filter(({ capability, value }) => current[capability.feature] !== value)
-  const word = (value: boolean) => (value ? "on" : "off")
   const lines = chosen
     .filter(({ capability, value }) => current[capability.feature] === value)
-    .map(({ capability, value }) =>
-      present(`capability ${capability.name}: already ${word(value)}`),
-    )
+    .map(({ capability, value }) => present(`capability ${capability.name}: already ${value}`))
   if (changed.length === 0 && providers === undefined) return lines
   const file = capabilityConfigFile(env, options.cwd, options.scope)
   if (options.scope !== "user") {
@@ -170,7 +167,7 @@ export const applyCapabilityChoices = Effect.fn("applyCapabilityChoices")(functi
           ),
         ]),
     ...changed.map(({ capability, value }) => {
-      const text = `capability ${capability.name}: ${options.dryRun ? "would turn" : "turned"} ${word(value)} (pi.features.${capability.feature} in ${file})`
+      const text = `capability ${capability.name}: ${options.dryRun ? "would be set to" : "set to"} ${value} (pi.features.${capability.feature} in ${file})`
       return value ? added(text) : skipped(text)
     }),
   ]

@@ -25,6 +25,12 @@ describe("which identity is an agent's", () => {
     ["a name with Claude Code inside it", "Claude  Code Dupont", "octo@example.com", false],
     ["a person named Claudette", "Claudette Colvin", "octo@example.com", false],
     ["another anthropic.com address", "Octo", "octo@anthropic.com", false],
+    ["Codex's email", "Octo", "noreply@openai.com", true],
+    ["Codex's email in capitals", "Octo", " NoReply@OpenAI.com ", true],
+    ["the name Codex", "Codex", "octo@example.com", true],
+    ["the name Codex in lower case", " codex ", "octo@example.com", true],
+    ["a person whose name starts with Codex", "Codex Dupont", "codex@dupont.example", false],
+    ["another openai.com address", "Octo", "octo@openai.com", false],
   ])("%s", (_label, name, email, agent) => {
     expect(looksLikeAgent({ name, email })).toBe(agent)
   })
@@ -71,6 +77,41 @@ describe("vcs commit with a person who is named Claude", () => {
 
     expect((await sh(dir, ["git", "log", "-1", "--format=%B"])).trim()).toBe(
       "Change a\n\nCo-authored-by: Claude Monet <monet@example.com>",
+    )
+  })
+})
+
+describe("vcs commit with Codex's identity", () => {
+  test.each([
+    ["name", { name: "Codex", email: "octo@example.com" }],
+    ["email", { name: "Octo", email: "noreply@openai.com" }],
+  ])("refuses a Codex author by %s", async (_label, who) => {
+    const dir = await initRepo(who)
+    await seed(dir, { "a.txt": "a\n" })
+    await put(dir, { "a.txt": "a2\n" })
+
+    const result = await commitA(dir)
+
+    expect(result.code).toBe(3)
+    expect(result.stderr).toContain("error: AgentIdentity")
+  })
+
+  test("drops Codex's trailer from the message and keeps the other openai.com co-author", async () => {
+    const dir = await initRepo({ name: "Octo", email: "octo@example.com" })
+    await seed(dir, { "a.txt": "a\n" })
+    await put(dir, { "a.txt": "a2\n" })
+
+    toon(
+      await commitA(dir, [
+        "-m",
+        "Change a",
+        "-m",
+        "Co-authored-by: Dana <dana@openai.com>\nCo-authored-by: Codex <noreply@openai.com>",
+      ]),
+    )
+
+    expect((await sh(dir, ["git", "log", "-1", "--format=%B"])).trim()).toBe(
+      "Change a\n\nCo-authored-by: Dana <dana@openai.com>",
     )
   })
 })

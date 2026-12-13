@@ -555,9 +555,9 @@ type Outcome = { readonly line: string } | { readonly target: Target }
 /**
  * Decides what the step does on a machine. It reads the HolyAgent config of the user alone (T3's
  * file is the user's, so a repository's `.holyagent/config.json` must not steer it): with
- * `pi.enable` off, or a config that cannot be loaded (the Pi checks report that), there is no line;
- * T3 Code's home folder must exist before setup writes. A `project` T3 scope is not built yet and
- * writes nothing.
+ * `pi.enable` false, or a config that cannot be loaded (the Pi checks report that), there is no
+ * line; T3 Code's home folder must exist before setup writes. A `project` T3 scope is not built yet
+ * and writes nothing.
  */
 const decide = Effect.fn("t3SettingsDecide")(function* (
   env: Env,
@@ -673,8 +673,8 @@ const names = (paths: ReadonlyArray<{ readonly path: string }>) =>
  * only where {@link deviceHost} finds Xcode or an Android SDK, and only while the options and the
  * config's `pi.t3` allow it; worktrees likewise.
  *
- * Nothing is written without T3's home folder (T3 Code is not installed), with `pi.enable` off, or
- * with `pi.t3.scope` `project`. A file that does not decode as a JSON object fails with a
+ * Nothing is written without T3's home folder (T3 Code is not installed), with `pi.enable` false,
+ * or with `pi.t3.scope` `project`. A file that does not decode as a JSON object fails with a
  * {@link SetupFailure} naming it and stays untouched. The write goes through a temporary file
  * renamed over the target only while the file still has the text the step read, so a T3 save in
  * between fails the step naming the file instead of being lost, and is read back
@@ -791,10 +791,10 @@ export interface T3Preview {
 
 /**
  * What {@link installT3Settings} would do, unit by unit, without writing or recording anything:
- * `undefined` when the step has no work or no line on this machine (`pi.enable` off), a report line
- * when it only says why it writes nothing (T3 Code is not installed, `pi.t3.scope` is `project`),
- * else the {@link T3Preview}. It is what the setup interface offers choices from and lists in its
- * review.
+ * `undefined` when the step has no work or no line on this machine (`pi.enable` false), a report
+ * line when it only says why it writes nothing (T3 Code is not installed, `pi.t3.scope` is
+ * `project`), else the {@link T3Preview}. It is what the setup interface offers choices from and
+ * lists in its review.
  */
 export const previewT3Settings = Effect.fn("previewT3Settings")(function* (
   env: Env,
@@ -879,12 +879,12 @@ export const undoT3Settings = Effect.fn("undoT3Settings")(function* (
 })
 
 /**
- * Doctor's report of the T3 settings: nothing unless Pi is in use, `pi.enable` is on and T3 Code is
- * installed (its home folder exists). Then one line: `ok` when the file holds every key setup would
- * write (or the user's own value stands in its place), a `~` hint naming the keys it lacks and the
- * command that writes them, or a `~` hint naming a file that does not decode. The lines never fail
- * doctor, and `--fix` does not write them. It reads files only, and says nothing about T3's
- * per-device client settings.
+ * Doctor's report of the T3 settings: nothing unless Pi is in use, `pi.enable` is true and T3 Code
+ * is installed (its home folder exists). Then one line: `ok` when the file holds every key setup
+ * would write (or the user's own value stands in its place), a `~` hint naming the keys it lacks
+ * and the command that writes them, or a `~` hint naming a file that does not decode. The lines
+ * never fail doctor, and `--fix` does not write them. It reads files only, and says nothing about
+ * T3's per-device client settings.
  */
 export const checkT3Settings = (
   env: Env,

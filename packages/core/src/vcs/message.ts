@@ -19,24 +19,41 @@ import { looksLikeAgent } from "./identity.ts"
 // "Pi Coding Agent" under any address, and pi.dev session links. A bare "Pi" is a name a person can
 // have, so it goes only with a pi.dev address.
 //
+// Codex's own git attribution extension (`codex-rs/ext/git-attribution/src/world_state.rs`, used
+// when the user turns commit attribution on) tells the model to end a commit message with
+// `Co-authored-by: Codex <noreply@openai.com>` and to put the line
+// `Generated with [Codex](https://openai.com/codex/).` in a PR body. The cleaner removes both: the
+// footer in the same shape as pi's, and a Co-authored-by trailer for the name Codex or exactly the
+// address noreply@openai.com (see `looksLikeAgent`), since a person can work at openai.com.
+//
 // Links stop at whitespace and at ')', so a link closing a Markdown "[text](url)" leaves its
 // parenthesis, and the footer pattern cannot backtrack across a run of them.
 const SESSION_TRAILER = /^\s*claude-session\s*:/i
 const GENERATED_FOOTER = /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\b.*\bclaude\s+code\b/iu
 const PI_GENERATED_FOOTER =
   /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?pi(?:[\s-]coding[\s-]agent)?\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu
+const CODEX_GENERATED_FOOTER =
+  /^\s*(?:[^\p{L}\p{N}\s]\s*)*generated\s+with\s+\[?codex\]?(?:\([^\s)]*\))?[^\p{L}\p{N}]*$/iu
 const CO_AUTHOR = /^\s*co-authored-by\s*:\s*(.*)$/i
 const SESSION_LINK = /https?:\/\/claude\.ai\/[^\s)]*/gi
 const PI_SESSION_LINK = /https?:\/\/(?:[\w-]+\.)*pi\.dev\/session\/[^\s)]*/gi
 const PI_AGENT_NAME = /^pi[\s-]coding[\s-]agent$/i
 
 const namesAgent = (coAuthor: string) =>
-  looksLikeAgent({ name: coAuthor.replace(/<.*$/, ""), email: "" }) ||
+  looksLikeAgent({
+    name: coAuthor.replace(/<.*$/, ""),
+    email: /<([^<>]*)>/.exec(coAuthor)?.[1] ?? "",
+  }) ||
   /@(?:[\w-]+\.)*(?:anthropic\.com|pi\.dev)\b/i.test(coAuthor) ||
   PI_AGENT_NAME.test(coAuthor.replace(/<.*$/, "").replace(/\s+/g, " ").trim())
 
 const isAttribution = (line: string) => {
-  if (SESSION_TRAILER.test(line) || GENERATED_FOOTER.test(line) || PI_GENERATED_FOOTER.test(line))
+  if (
+    SESSION_TRAILER.test(line) ||
+    GENERATED_FOOTER.test(line) ||
+    PI_GENERATED_FOOTER.test(line) ||
+    CODEX_GENERATED_FOOTER.test(line)
+  )
     return true
   const coAuthor = CO_AUTHOR.exec(line)
   return coAuthor !== null && namesAgent(coAuthor[1] ?? "")
@@ -59,7 +76,7 @@ export const DEFAULT_PHRASES: ReadonlyArray<string> = [
 
 /**
  * Removes the agent's session trailers, its Co-authored-by trailers, the "Generated with … Claude
- * Code" footer and claude.ai session links, and pi's forms of them (see the notes above).
+ * Code" footer and claude.ai session links, and the forms of pi and Codex (see the notes above).
  */
 export const cleanMessage = (text: string): string =>
   text

@@ -9,6 +9,8 @@ import {
   type Model,
   routeFor,
   type ScreenForm,
+  type Tier,
+  tierOfModel,
 } from "./route.ts"
 import type { Registry, SpecialistEntry } from "./specialists.ts"
 
@@ -78,7 +80,7 @@ export type Directive =
 
 interface Candidate {
   readonly assignment: Assignment
-  readonly model: Model
+  readonly tier: Tier
   readonly effort: Effort
   readonly now: number
   readonly ttlMs: number
@@ -108,8 +110,11 @@ const STAGES: ReadonlyArray<readonly [string, (entry: SpecialistEntry, c: Candid
       (entry, c) => (entry.screen === true) === (c.assignment.screen === true),
     ],
     [
-      "specialist with the same model and effort",
-      (entry, c) => entry.model === c.model && entry.effort === c.effort,
+      // The tier an entry was launched as, else the tier its model belongs to: an entry kept before
+      // launches recorded their tier holds the model that tier runs on.
+      "specialist of the same tier and effort",
+      (entry, c) =>
+        (entry.tier ?? tierOfModel(entry.model)) === c.tier && entry.effort === c.effort,
     ],
     [
       "specialist inside the cache window",
@@ -148,12 +153,13 @@ const compareEntries = (assignment: Assignment) => (a: SpecialistEntry, b: Speci
 
 /**
  * Decides how to run an Assignment. It continues an idle specialist of the same role task, screen
- * capability (the tools a specialist has are those of its agent file), model and effort (an
- * identical configuration keeps the cache prefix) that finished inside the cache window and whose
- * context is relevant: a follow-up of its own Assignment, overlapping paths, or shared related
- * Assignments. A Reviewer, or any Assignment that names independentFrom, never continues a
- * specialist that worked on or reviewed those Assignments, and no Assignment continues a specialist
- * a workflow launched. Otherwise it spawns.
+ * capability (the tools a specialist has are those of its agent file), tier and effort, as the
+ * launch recorded them (an identical configuration keeps the cache prefix, and a heavy launch is
+ * not a default one), that finished inside the cache window and whose context is relevant: a
+ * follow-up of its own Assignment, overlapping paths, or shared related Assignments. A Reviewer, or
+ * any Assignment that names independentFrom, never continues a specialist that worked on or
+ * reviewed those Assignments, and no Assignment continues a specialist a workflow launched.
+ * Otherwise it spawns.
  */
 export const directiveFor = (
   assignment: Assignment,
@@ -174,7 +180,7 @@ export const directiveFor = (
     }
   const candidate: Candidate = {
     assignment,
-    model: route.model,
+    tier: route.tier,
     effort: route.effort,
     now: Date.parse(now),
     ttlMs: config.ttlMinutes * 60_000,

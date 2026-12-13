@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
 import { $ } from "bun"
-import { Cause, Effect, Exit } from "effect"
+import { Cause, Effect, Exit, Schema } from "effect"
 
 import {
+  confirmDevHead,
+  confirmProtectedDev,
   type DevReleaseState,
   type DevReleaseStep,
   planDevRelease,
@@ -122,6 +124,143 @@ describe("idempotent GitHub dev prerelease recovery", () => {
     expect(Exit.isFailure(result)).toBe(true)
     expect(writes).toEqual(["tag"])
     expect(await Effect.runPromise(planDevRelease(target, state))).toBe("release")
+  })
+})
+
+describe("the protected dev head while the run reconciles its prerelease", () => {
+  const compared: string[] = []
+  const confirm = (
+    head: Effect.Effect<string, RecoveryError>,
+    ahead: Effect.Effect<boolean, RecoveryError> = Effect.succeed(true),
+  ) =>
+    confirmDevHead(commit, head, (candidate) => {
+      compared.push(candidate)
+      return ahead
+    })
+  const moved = (exit: Exit.Exit<void, RecoveryError>) =>
+    expect(exit).toMatchObject({
+      _tag: "Failure",
+      cause: {
+        reasons: [{ error: { _tag: "RecoveryError", detail: "The protected dev head moved" } }],
+      },
+    })
+
+  test("accepts the run's own commit without a comparison", async () => {
+    compared.length = 0
+    await Effect.runPromise(confirm(Effect.succeed(commit)))
+    expect(compared).toEqual([])
+  })
+
+  test("accepts a newer head that landed during the publication, which its own run publishes next", async () => {
+    compared.length = 0
+    await Effect.runPromise(confirm(Effect.succeed(other)))
+    expect(compared).toEqual([other])
+  })
+
+  test("rejects a head that is not a descendant, cannot be compared or is not a commit", async () => {
+    for (const exit of [
+      await Effect.runPromiseExit(confirm(Effect.succeed(other), Effect.succeed(false))),
+      await Effect.runPromiseExit(
+        confirm(Effect.succeed(other), Effect.fail(new RecoveryError({ detail: "HTTP 404" }))),
+      ),
+    ])
+      moved(exit)
+    compared.length = 0
+    moved(await Effect.runPromiseExit(confirm(Effect.succeed("not-a-sha"))))
+    expect(compared).toEqual([])
+    expect(
+      await Effect.runPromiseExit(
+        confirm(Effect.fail(new RecoveryError({ detail: "Could not read GitHub evidence" }))),
+      ),
+    ).toMatchObject({
+      _tag: "Failure",
+      cause: { reasons: [{ error: { detail: "Could not read GitHub evidence" } }] },
+    })
+  })
+
+  test("records the prerelease of a run whose head moved to a descendant, and stops when it diverges", async () => {
+    let state: DevReleaseState = {}
+    const writes: string[] = []
+    const io = (head: Effect.Effect<string, RecoveryError>, ahead: boolean) => ({
+      observe: Effect.sync(() => state),
+      confirmCurrentDev: confirm(head, Effect.succeed(ahead)),
+      write: (step: Exclude<DevReleaseStep, "done">) =>
+        Effect.sync(() => {
+          writes.push(step)
+          state = step === "tag" ? tag : step === "release" ? { ...tag, release } : done
+        }),
+    })
+    await Effect.runPromise(reconcileDevRelease(target, io(Effect.succeed(other), true)))
+    expect(writes).toEqual(["tag", "release", "asset"])
+    expect(state).toEqual(done)
+
+    state = {}
+    writes.length = 0
+    const diverged = await Effect.runPromiseExit(
+      reconcileDevRelease(target, io(Effect.succeed(other), false)),
+    )
+    moved(diverged)
+    expect(writes).toEqual([])
+    expect(state).toEqual({})
+  })
+})
+
+describe("the protected dev head as GitHub reports it", () => {
+  const head = (sha: string, isProtected = true) => ({
+    name: "dev",
+    protected: isProtected,
+    commit: { sha },
+  })
+  // A reader that answers the repository paths it was given and records every path it was asked.
+  const github = (answers: Record<string, unknown>) => {
+    const paths: string[] = []
+    const read: Parameters<typeof confirmProtectedDev>[1] = (path, schema) => {
+      paths.push(path)
+      return path in answers
+        ? Schema.decodeUnknownEffect(schema, { onExcessProperty: "error" })(answers[path]).pipe(
+            Effect.mapError(() => new RecoveryError({ detail: "Invalid GitHub evidence" })),
+          )
+        : Effect.fail(new RecoveryError({ detail: `Could not read GitHub evidence at ${path}` }))
+    }
+    return { paths, read }
+  }
+  const compare = `compare/${commit}...${other}`
+
+  test("compares the run's commit with the head, in that direction, only when the head moved", async () => {
+    const own = github({ "branches/dev": head(commit) })
+    await Effect.runPromise(confirmProtectedDev(commit, own.read))
+    expect(own.paths).toEqual(["branches/dev"])
+
+    const ahead = github({ "branches/dev": head(other), [compare]: { status: "ahead" } })
+    await Effect.runPromise(confirmProtectedDev(commit, ahead.read))
+    expect(ahead.paths).toEqual(["branches/dev", compare])
+  })
+
+  test("accepts only a head that GitHub reports as ahead of the run's commit", async () => {
+    for (const status of ["diverged", "behind", "identical"]) {
+      const result = await Effect.runPromiseExit(
+        confirmProtectedDev(
+          commit,
+          github({ "branches/dev": head(other), [compare]: { status } }).read,
+        ),
+      )
+      expect(result).toMatchObject({
+        _tag: "Failure",
+        cause: {
+          reasons: [{ error: { _tag: "RecoveryError", detail: "The protected dev head moved" } }],
+        },
+      })
+    }
+    // The comparison is unreadable, or the head is not a protected dev branch.
+    for (const answers of [
+      { "branches/dev": head(other) },
+      { "branches/dev": head(commit, false) },
+    ])
+      expect(
+        Exit.isFailure(
+          await Effect.runPromiseExit(confirmProtectedDev(commit, github(answers).read)),
+        ),
+      ).toBe(true)
   })
 })
 

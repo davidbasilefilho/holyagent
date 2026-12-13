@@ -23,7 +23,7 @@ import {
   SESSION_REMINDER,
 } from "../../../runtime/src/cli/sessioncontext.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
-import { ROUTES } from "../../../runtime/src/domain/route.ts"
+import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import { PROCESS_TIMEOUT_MS, TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
@@ -396,9 +396,12 @@ describe("hook workflow", () => {
     expect(await hook("workflow", inlineRun(ALLOWED_SCRIPT))).toEqual(ALLOW)
   })
 
-  test.each(ROUTES.map((route) => route.agent))("allows the specialist %s", async (name) => {
-    expect(await hook("workflow", inlineRun(script(start(`"holyagent:${name}"`))))).toEqual(ALLOW)
-  })
+  test.each([...BASE_AGENTS.map((agent) => agent.name), ...ROUTES.map((route) => route.agent)])(
+    "allows the specialist %s",
+    async (name) => {
+      expect(await hook("workflow", inlineRun(script(start(`"holyagent:${name}"`))))).toEqual(ALLOW)
+    },
+  )
 
   test.each<readonly [string, string]>([
     ["single quotes", script(start("'holyagent:reviewer-code'"))],
@@ -2428,6 +2431,27 @@ describe("the hooks as the host runs them", () => {
     // 110 process starts in a row (5 entries, 11 payloads, each through its own bundle and the full
     // CLI): about 12 s alone, and more than twice that while the heavier test files share the runner.
   }, 90_000)
+
+  test("no hook guards the model of a launch: the entry is gone from hooks.json and the CLI no longer has the command", async () => {
+    expect((await entries()).map((entry) => entry.name)).not.toContain("model-guard")
+    const launch = {
+      hook_event_name: "PreToolUse",
+      session_id: "model-1",
+      tool_name: "Agent",
+      tool_input: { subagent_type: "general-purpose", prompt: "Look at the parser." },
+    }
+    // The full CLI refuses to run it: it neither denies the launch nor records a model.
+    const result = await hook("model-guard", launch)
+    expect(result.code).not.toBe(0)
+    expect(result.stdout).toBe("")
+    expect(result.stderr).toContain("Unknown command hook model-guard")
+    const started = await hook(
+      "session-start",
+      { hook_event_name: "SessionStart", session_id: "model-1", model: "claude-opus-5-5" },
+      project,
+    )
+    expect(started.stdout).not.toContain("claude-opus-5-5")
+  }, 60_000)
 
   test("the PreToolUse rules hook exits before loading anything outside a cloud session, and answers from its own small entry in one", async () => {
     const entry = (await entries()).find((candidate) =>

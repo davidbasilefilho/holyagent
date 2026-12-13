@@ -18,16 +18,19 @@ import { DEFAULT_CONFIG } from "../config/defaults.ts"
 const decode = (value: unknown) =>
   Effect.runPromise(Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(value))
 
-/** The decided routing of Intent 0.3.0 pi 5/10, as the `--model` values Pi takes. */
+/**
+ * The decided routing of Intent 0.3.0 pi 5/10, as the `--model` values Pi takes, with the rows that
+ * ran at max lowered to high by the ceiling at xhigh (Pi maps only high and max for Kimi).
+ */
 const DECIDED: Readonly<Record<string, string>> = {
   root: "kimi-coding/k3.1-pro:high",
-  "Worker.implementation": "kimi-coding/kimi-for-coding:max",
-  "Worker.debugging": "kimi-coding/kimi-for-coding:max",
-  "Worker.integration": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.code": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.security": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.testing": "kimi-coding/kimi-for-coding:max",
-  "Reviewer.artifact": "kimi-coding/k3.1-pro:max",
+  "Worker.implementation": "kimi-coding/kimi-for-coding:high",
+  "Worker.debugging": "kimi-coding/kimi-for-coding:high",
+  "Worker.integration": "kimi-coding/kimi-for-coding:high",
+  "Reviewer.code": "kimi-coding/kimi-for-coding:high",
+  "Reviewer.security": "kimi-coding/kimi-for-coding:high",
+  "Reviewer.testing": "kimi-coding/kimi-for-coding:high",
+  "Reviewer.artifact": "kimi-coding/k3.1-pro:high",
   "Worker.mechanical": "kimi-coding/kimi-for-coding:high",
   "Worker.validation": "kimi-coding/kimi-for-coding:high",
   "Worker.operations": "kimi-coding/kimi-for-coding:high",
@@ -65,7 +68,9 @@ describe("routeModel", () => {
       pi: { routes: { "Worker.debugging": { model: "k3.1-pro", thinking: "high" } } },
     })
     expect(routeModel(config, "Worker.debugging").spec).toBe("kimi-coding/k3.1-pro:high")
-    expect(routeModel(config, "Worker.implementation").spec).toBe("kimi-coding/kimi-for-coding:max")
+    expect(routeModel(config, "Worker.implementation").spec).toBe(
+      "kimi-coding/kimi-for-coding:high",
+    )
   })
 
   test("an override with an unknown thinking level or an empty model does not decode", async () => {
@@ -109,7 +114,7 @@ describe("the provider profile", () => {
     expect(providerSource(DEFAULT_CONFIG)).not.toContain("^")
   })
 
-  test("selecting the provider loads its pinned extension; pi.enable off loads nothing", () => {
+  test("selecting the provider loads its pinned extension; pi.enable false loads nothing", () => {
     expect(piPackages(DEFAULT_CONFIG)[0]).toBe(providerSource(DEFAULT_CONFIG))
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(piPackages(off)).not.toContain(providerSource(DEFAULT_CONFIG))

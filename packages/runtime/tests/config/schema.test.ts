@@ -9,13 +9,13 @@ import { DEFAULT_CONFIG } from "./defaults.ts"
 /** The Kimi table of docs/pi/providers.md, written out row by row. */
 const DOCUMENTED_ROUTES = {
   root: { model: "k3.1-pro", thinking: "high" },
-  "Worker.implementation": { model: "kimi-for-coding", thinking: "max" },
-  "Worker.debugging": { model: "kimi-for-coding", thinking: "max" },
-  "Worker.integration": { model: "kimi-for-coding", thinking: "max" },
-  "Reviewer.code": { model: "kimi-for-coding", thinking: "max" },
-  "Reviewer.security": { model: "kimi-for-coding", thinking: "max" },
-  "Reviewer.testing": { model: "kimi-for-coding", thinking: "max" },
-  "Reviewer.artifact": { model: "k3.1-pro", thinking: "max" },
+  "Worker.implementation": { model: "kimi-for-coding", thinking: "high" },
+  "Worker.debugging": { model: "kimi-for-coding", thinking: "high" },
+  "Worker.integration": { model: "kimi-for-coding", thinking: "high" },
+  "Reviewer.code": { model: "kimi-for-coding", thinking: "high" },
+  "Reviewer.security": { model: "kimi-for-coding", thinking: "high" },
+  "Reviewer.testing": { model: "kimi-for-coding", thinking: "high" },
+  "Reviewer.artifact": { model: "k3.1-pro", thinking: "high" },
   "Worker.mechanical": { model: "kimi-for-coding", thinking: "high" },
   "Worker.validation": { model: "kimi-for-coding", thinking: "high" },
   "Worker.operations": { model: "kimi-for-coding", thinking: "high" },
@@ -69,7 +69,9 @@ describe("default config", () => {
       worktrees: true,
       deviceAccess: true,
     })
-    expect(DEFAULT_CONFIG.claude).toEqual({})
+    expect(DEFAULT_CONFIG.claude).toEqual({ enable: true })
+    expect(DEFAULT_CONFIG.codex).toEqual({ enable: true })
+    expect(DEFAULT_CONFIG.pi.enable).toBe(true)
     expect(DEFAULT_CONFIG.vcs).toEqual({})
   })
 })

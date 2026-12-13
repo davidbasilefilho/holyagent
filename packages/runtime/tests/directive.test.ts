@@ -52,6 +52,26 @@ describe("execution directive", () => {
     expect(directive([warmFor({ model: "haiku" })]).action).toBe("spawn")
   })
 
+  test("matches on the recorded tier and effort: a heavy launch is no default one", () => {
+    const heavy = { model: "opus", tier: "heavy" } as const
+    expect(directive([warmFor(heavy)])).toMatchObject({
+      action: "spawn",
+      reason: "no specialist of the same tier and effort",
+    })
+    expect(directive([warmFor({ model: "sonnet", tier: "default" })]).action).toBe("continue")
+    // The route runs on the default tier at xhigh, so another recorded effort is not a match.
+    expect(directive([warmFor({ tier: "default", effort: "high" })]).action).toBe("spawn")
+    expect(directive([warmFor({ tier: "default", effort: "max" })]).action).toBe("spawn")
+  })
+
+  test("an entry kept before launches recorded their tier is matched by its model's tier", () => {
+    const legacy = warmFor()
+    expect(legacy).not.toHaveProperty("tier")
+    expect(directive([legacy]).action).toBe("continue")
+    expect(directive([warmFor({ model: "haiku" })]).action).toBe("spawn")
+    expect(directive([warmFor({ model: "opus" })]).action).toBe("spawn")
+  })
+
   test("a specialist stays warm inside the TTL and goes cold after it", () => {
     const finishedAgo = (minutes: number) => warmFor({ lastFinishedAt: after(-minutes) })
     expect(directive([finishedAgo(54)]).action).toBe("continue")

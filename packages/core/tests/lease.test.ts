@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
 import {
   acquireLease,
+  busyCoresBetween,
+  type CpuTimes,
+  isLiveLease,
   leaseDirectory,
   liveLeases,
   readMachine,
@@ -112,6 +115,26 @@ describe("heavy-check lease", () => {
     await run(releaseLease(again))
   })
 
+  test("a path counts as a held lease only while a live holder beats it", async () => {
+    const lease = await run(acquireLease(directory))
+    expect(await run(isLiveLease(lease.path))).toBe(true)
+    // A file that is no heavy-check lease is never one, whoever wrote it.
+    await writeFile(join(directory, "notes.lease"), `${process.pid}\n`)
+    expect(await run(isLiveLease(join(directory, "notes.lease")))).toBe(false)
+    expect(await run(isLiveLease(""))).toBe(false)
+    // A holder that died, a file nobody touched for too long and a file that is gone are not.
+    const child = Bun.spawn([process.execPath, "-e", ""])
+    await child.exited
+    const dead = join(directory, "heavy-7.lease")
+    await writeFile(dead, `${child.pid}\n`)
+    expect(await run(isLiveLease(dead))).toBe(false)
+    const old = new Date(Date.now() - STALE_MS - 5_000)
+    await utimes(lease.path, old, old)
+    expect(await run(isLiveLease(lease.path))).toBe(false)
+    await run(releaseLease(lease))
+    expect(await run(isLiveLease(lease.path))).toBe(false)
+  })
+
   test("the machine is read at use time, with the heavy checks of the lease folder", async () => {
     expect(await run(readMachine(directory))).toMatchObject({ heavyChecks: 0 })
     const lease = await run(acquireLease(directory))
@@ -128,6 +151,77 @@ describe("heavy-check lease", () => {
     await writeFile(lease.path, "1\n")
     await run(releaseLease(lease))
     expect(await readFile(lease.path, "utf8")).toBe("1\n")
+  })
+})
+
+describe("machine reading", () => {
+  const samples = (...readings: ReadonlyArray<CpuTimes | undefined>) => {
+    let next = 0
+    return () => readings[Math.min(next++, readings.length - 1)]
+  }
+
+  test("measures the cores kept busy between two samples of the CPU, not the load average", async () => {
+    const cores = availableParallelism()
+    const before = Date.now()
+    // 200 of 400 ms of CPU time passed idle: half of the cores were busy.
+    const reading = await run(
+      readMachine(directory, {
+        sampleMs: 5,
+        cpuTimes: samples({ idle: 1_000, total: 2_000 }, { idle: 1_200, total: 2_400 }),
+      }),
+    )
+    expect(reading.busyCores).toBeCloseTo(cores / 2, 5)
+    expect(reading.takenAt).toBeGreaterThanOrEqual(before)
+    expect(reading.takenAt).toBeLessThanOrEqual(Date.now())
+  })
+
+  test("takes a sample of the real CPU by default and reads between 0 and all the cores", async () => {
+    const reading = await run(readMachine(directory, { sampleMs: 20 }))
+    expect(reading.busyCores).toBeGreaterThanOrEqual(0)
+    expect(reading.busyCores).toBeLessThanOrEqual(reading.cores)
+  })
+
+  test("leaves the sample out where the system gives no CPU times, so the load average stands in", async () => {
+    // Windows without CPU times, a sandbox that hides them, a clock that did not advance.
+    const unavailable = [
+      () => undefined,
+      samples({ idle: 1, total: 2 }, undefined),
+      samples({ idle: 1, total: 2 }, { idle: 1, total: 2 }),
+    ]
+    for (const cpuTimes of unavailable) {
+      const reading = await run(readMachine(directory, { sampleMs: 5, cpuTimes }))
+      expect(reading).not.toHaveProperty("busyCores")
+      expect(reading.cores).toBeGreaterThanOrEqual(1)
+      expect(reading.loadAverage).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  test("takes no sample, and waits for none, when asked for none", async () => {
+    let calls = 0
+    const started = Date.now()
+    const reading = await run(
+      readMachine(directory, {
+        sampleMs: 0,
+        cpuTimes: () => {
+          calls += 1
+          return { idle: 0, total: 1 }
+        },
+      }),
+    )
+    expect(calls).toBe(0)
+    expect(reading).not.toHaveProperty("busyCores")
+    expect(Date.now() - started).toBeLessThan(200)
+  })
+
+  test("busy cores between two samples stay within what the machine offers", () => {
+    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 100, total: 200 }, 4)).toBe(0)
+    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 0, total: 200 }, 4)).toBe(4)
+    // A counter that moved back, or more idle time than time passed, is clamped, not negative.
+    expect(busyCoresBetween({ idle: 50, total: 100 }, { idle: 40, total: 200 }, 4)).toBe(4)
+    expect(busyCoresBetween({ idle: 0, total: 100 }, { idle: 500, total: 200 }, 4)).toBe(0)
+    // No time passed, or no sample: nothing to say.
+    expect(busyCoresBetween({ idle: 5, total: 100 }, { idle: 5, total: 100 }, 4)).toBeUndefined()
+    expect(busyCoresBetween(undefined, { idle: 5, total: 100 }, 4)).toBeUndefined()
   })
 })
 

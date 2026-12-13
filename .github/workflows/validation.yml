@@ -39,6 +39,19 @@ jobs:
             exit 1
           fi
 
+      # Every pull request squashes into one commit whose message is its title, so the title is a
+      # Conventional Commit. It arrives through the environment, never inside the script.
+      - name: Require a Conventional Commits title
+        shell: bash
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
+          if [[ ! "$PR_TITLE" =~ $pattern ]]; then
+            echo '::error::Give the pull request a Conventional Commits title, type(scope): summary, for example "fix(setup): keep the recorded answers"; it becomes the squash commit message.'
+            exit 1
+          fi
+
       # Compare the source ref and exact commit to the live protected dev branch before checkout.
       - name: Require the current protected dev source for main
         if: github.base_ref == 'main'

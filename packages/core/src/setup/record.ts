@@ -1,4 +1,4 @@
-import { join, resolve } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 
 import { Effect, Schema } from "effect"
 
@@ -14,8 +14,9 @@ export interface Recorded {
 }
 
 /**
- * The answers to the `includeGitInstructions` recommendation: `apply` writes `false`, `keep` leaves
- * Claude Code's own git instructions in force.
+ * The answers `--git-instructions` accepts: `apply` writes `includeGitInstructions: false`, `keep`
+ * leaves Claude Code's own git instructions in force, as they are without an answer. Setup no
+ * longer asks; an answer is for a user who gives one, and a recorded answer still decodes.
  */
 export const GIT_ANSWERS = ["apply", "keep"] as const
 
@@ -36,6 +37,24 @@ const RecordedKey = Schema.Struct({
   value: Schema.Unknown,
 })
 
+// What `pi install` is given as a source: `npm:<name>[@<specifier>]` for a registry package, or the
+// absolute directory of the installed HolyAgent package. `pi remove` later receives the entry as an
+// argument, so a record that holds anything else (an option such as `--approve`, say) is refused
+// when it is read, never run.
+const NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/
+
+/** Whether a recorded Pi package entry is a source setup could have installed. */
+const isPackageSource = (source: string): boolean =>
+  !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute(source))
+
+const PackageSource = Schema.String.check(
+  Schema.makeFilter((source: string) =>
+    isPackageSource(source)
+      ? undefined
+      : "a package must be npm:<name>[@<specifier>] or an absolute path",
+  ),
+)
+
 const RecordFile = Schema.Struct({
   files: Schema.Record(
     Schema.String,
@@ -43,6 +62,7 @@ const RecordFile = Schema.Struct({
       keys: Schema.Array(RecordedKey),
       gitInstructions: Schema.optionalKey(Schema.Literals(GIT_ANSWERS)),
       compaction: Schema.optionalKey(Schema.Literals(COMPACTION_ANSWERS)),
+      packages: Schema.optionalKey(Schema.Array(PackageSource)),
     }),
   ),
 })
@@ -50,10 +70,16 @@ const RecordFile = Schema.Struct({
 /** What the record holds for one settings file. */
 interface FileRecord {
   readonly keys: ReadonlyArray<Recorded>
-  /** The answer to the git recommendation, once given. */
+  /** The answer given with `--git-instructions`, once given. */
   readonly gitInstructions?: GitAnswer
   /** The answer to the compaction question of the project's shared settings, once given. */
   readonly compaction?: CompactionAnswer
+  /**
+   * The package sources `pi install` added to a Pi settings file: what turning Pi off removes with
+   * `pi remove`. Kept apart from `keys`, because a package is taken out by Pi's own command, never
+   * by editing the file, and `--undo` leaves the packages installed.
+   */
+  readonly packages?: ReadonlyArray<string>
 }
 
 /**
@@ -90,12 +116,13 @@ const load = (env: Env): Effect.Effect<Records, SetupFailure> =>
 const save = (env: Env, files: Records) => {
   const body: JsonObject = {
     files: Object.fromEntries(
-      Object.entries(files).map(([file, { keys, gitInstructions, compaction }]) => [
+      Object.entries(files).map(([file, { keys, gitInstructions, compaction, packages }]) => [
         file,
         {
           keys: keys.map((key) => ({ ...key })),
           ...(gitInstructions === undefined ? {} : { gitInstructions }),
           ...(compaction === undefined ? {} : { compaction }),
+          ...(packages === undefined ? {} : { packages: [...packages] }),
         },
       ]),
     ),
@@ -113,14 +140,6 @@ export const readRecorded = Effect.fn("readRecorded")(function* (env: Env, file:
 })
 
 /**
- * The answer recorded for the git recommendation of the settings file `file`, or undefined while it
- * is unanswered. Fails with SetupFailure when the record exists but cannot be decoded.
- */
-export const readGitAnswer = Effect.fn("readGitAnswer")(function* (env: Env, file: string) {
-  return (yield* load(env))[keyOf(file)]?.gitInstructions
-})
-
-/**
  * The answer recorded for the compaction question of the settings file `file`, or undefined while
  * it is unanswered. Fails with SetupFailure when the record exists but cannot be decoded.
  */
@@ -132,8 +151,8 @@ export const readCompactionAnswer = Effect.fn("readCompactionAnswer")(function* 
 })
 
 /**
- * Records `answer` as the answer to the git recommendation of the settings file `file`, keeping the
- * keys recorded for it. Fails with SetupFailure when the record cannot be decoded or written.
+ * Records `answer` as the `--git-instructions` answer of the settings file `file`, keeping the keys
+ * recorded for it. Fails with SetupFailure when the record cannot be decoded or written.
  */
 export const recordGitAnswer = Effect.fn("recordGitAnswer")(function* (
   env: Env,
@@ -185,13 +204,87 @@ export const addRecorded = Effect.fn("addRecorded")(function* (
 
 /**
  * Forgets the record of `file`, answers included, after `--undo` handled it: a key that stayed is
- * the user's now. Fails with SetupFailure when the record cannot be decoded or written.
+ * the user's now. The packages recorded for the file stay, since `--undo` leaves them installed and
+ * only turning Pi off removes them ({@link removeRecordedPackages}). Fails with SetupFailure when
+ * the record cannot be decoded or written.
  */
 export const clearRecorded = Effect.fn("clearRecorded")(function* (env: Env, file: string) {
   const files = yield* load(env)
   const key = keyOf(file)
   if (!(key in files)) return
-  yield* save(env, Object.fromEntries(Object.entries(files).filter(([name]) => name !== key)))
+  const packages = files[key]?.packages ?? []
+  const others = Object.entries(files).filter(([name]) => name !== key)
+  yield* save(
+    env,
+    Object.fromEntries(packages.length === 0 ? others : [...others, [key, { keys: [], packages }]]),
+  )
+})
+
+/**
+ * The package sources setup recorded as installed by `pi install`, with the Pi settings file each
+ * went into; files with none are left out. Fails with SetupFailure when the record cannot be
+ * decoded.
+ */
+export const listRecordedPackages = Effect.fn("listRecordedPackages")(function* (env: Env) {
+  return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) =>
+    packages.length === 0 ? [] : [{ file, packages }],
+  )
+})
+
+/**
+ * Records that setup installed the package `source` into the Pi settings file `file`, so turning Pi
+ * off can take it back out; a source already recorded stays once. Fails with SetupFailure when the
+ * source is not one the record accepts (`npm:<name>[@<specifier>]` or an absolute path), or when
+ * the record cannot be decoded or written.
+ */
+export const addRecordedPackage = Effect.fn("addRecordedPackage")(function* (
+  env: Env,
+  file: string,
+  source: string,
+) {
+  if (!isPackageSource(source))
+    return yield* new SetupFailure({
+      message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`,
+    })
+  const files = yield* load(env)
+  const key = keyOf(file)
+  const earlier = files[key]?.packages ?? []
+  if (earlier.includes(source)) return
+  yield* save(env, {
+    ...files,
+    [key]: { ...files[key], keys: files[key]?.keys ?? [], packages: [...earlier, source] },
+  })
+})
+
+/**
+ * Forgets recorded packages of `file` after turning Pi off handled them (removed, or found changed
+ * and kept: what stays is the user's now); the file's entry goes when nothing else is left. Fails
+ * with SetupFailure when the record cannot be decoded or written.
+ */
+export const removeRecordedPackages = Effect.fn("removeRecordedPackages")(function* (
+  env: Env,
+  file: string,
+  removed: ReadonlyArray<string>,
+) {
+  if (removed.length === 0) return
+  const files = yield* load(env)
+  const key = keyOf(file)
+  const current = files[key]
+  const left = (current?.packages ?? []).filter((source) => !removed.includes(source))
+  if (current === undefined || left.length === (current.packages ?? []).length) return
+  const { packages: _gone, ...rest } = current
+  const others = Object.entries(files).filter(([name]) => name !== key)
+  const emptied =
+    left.length === 0 &&
+    current.keys.length === 0 &&
+    current.gitInstructions === undefined &&
+    current.compaction === undefined
+  yield* save(
+    env,
+    Object.fromEntries(
+      emptied ? others : [...others, [key, left.length === 0 ? rest : { ...rest, packages: left }]],
+    ),
+  )
 })
 
 /**
@@ -213,7 +306,10 @@ export const removeRecorded = Effect.fn("removeRecorded")(function* (
   if (current === undefined || left.length === current.keys.length) return
   const others = Object.entries(files).filter(([name]) => name !== key)
   const emptied =
-    left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined
+    left.length === 0 &&
+    current.gitInstructions === undefined &&
+    current.compaction === undefined &&
+    (current.packages ?? []).length === 0
   yield* save(
     env,
     Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]),

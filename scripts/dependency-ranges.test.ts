@@ -341,6 +341,42 @@ describe("the package tables", () => {
   })
 })
 
+describe("mise.lock", () => {
+  // The runners of the validation workflow: ubuntu-latest, macos-latest and windows-latest.
+  const CI_PLATFORMS = ["linux-x64", "macos-arm64", "windows-x64"]
+  const read = async (file: string) => Bun.TOML.parse(await Bun.file(join(repository, file)).text())
+
+  test("is enabled for exactly the platforms CI runs on, so no machine adds its own", async () => {
+    const { settings } = (await read("mise.toml")) as {
+      settings?: { lockfile?: unknown; lockfile_platforms?: ReadonlyArray<string> }
+    }
+    expect(settings?.lockfile).toBe(true)
+    expect([...(settings?.lockfile_platforms ?? [])].toSorted()).toEqual(CI_PLATFORMS)
+  })
+
+  test("locks every tool of mise.toml at a version its request allows, with a download per platform", async () => {
+    const { tools } = (await read("mise.lock")) as {
+      tools: Record<string, ReadonlyArray<Record<string, unknown>>>
+    }
+    const requested = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
+    expect(requested.length).toBeGreaterThanOrEqual(3)
+    for (const { name, version: request } of requested) {
+      const [locked, ...others] = tools[name] ?? []
+      expect(others).toEqual([])
+      const version = String(locked?.["version"])
+      // A prefix (`1`) admits that line; a channel (`lts`) admits whatever it resolved to.
+      if (/^\d/.test(request))
+        expect(version === request || version.startsWith(`${request}.`)).toBe(true)
+      else expect(version).toMatch(/^\d+\.\d+\.\d+$/)
+      for (const platform of CI_PLATFORMS) {
+        const entry = locked?.[`platforms.${platform}`] as Record<string, string> | undefined
+        expect(entry?.["url"]).toStartWith("https://")
+        expect(entry?.["checksum"]).toStartWith("sha256:")
+      }
+    }
+  })
+})
+
 describe("every package.json of the repository", () => {
   test("holds only boundary caret ranges, or workspace:* for workspace packages", async () => {
     const manifests = await loadManifests()

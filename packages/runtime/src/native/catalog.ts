@@ -15,6 +15,8 @@ import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
+import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
   | {
@@ -47,7 +49,16 @@ const reminderResume = {
 
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
-  "intent create": supported(intent.schemas.create, intent.create),
+  "intent create": supported(
+    intent.schemas.create,
+    (context, input: typeof intent.schemas.create.Encoded) =>
+      // The host has no session-start line, so the result says which skill to load while the mode is unset.
+      Effect.gen(function* () {
+        const created = yield* intent.create(context, input)
+        const notice = yield* createStateModeNotice(context)
+        return notice === undefined ? created : { ...created, notice }
+      }),
+  ),
   "intent show": supported(intent.schemas.show, intent.show),
   "intent list": supported(intent.schemas.list, intent.list),
   "intent update": supported(intent.schemas.update, intent.update),
@@ -59,6 +70,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent park": reminderApproval,
   "intent resume": reminderResume,
   "assignment create": supported(assignment.schemas.create, assignment.create),
+  "assignment edit": supported(assignment.schemas.edit, assignment.edit),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),
   "assignment start": supported(assignment.schemas.start, assignment.start),
   "assignment record": supported(assignment.schemas.record, assignment.record),
@@ -84,6 +96,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   migrate: supported(migrationSchema, migrate),
   "state mode": supported(overviewSchemas.stateMode, stateMode),
   "state branch": supported(overviewSchemas.stateBranch, stateBranch),
+  "state sync": {
+    kind: "unsupported",
+    reason:
+      "Syncing publishes the state branch to the remote, a remote publication without a native approval contract; run `holyagent-cli state sync`.",
+  },
   setup: {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",

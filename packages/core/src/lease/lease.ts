@@ -10,8 +10,8 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises"
-import { availableParallelism, freemem, loadavg } from "node:os"
-import { join } from "node:path"
+import { availableParallelism, cpus, freemem, loadavg } from "node:os"
+import { basename, join } from "node:path"
 
 import { Data, Effect } from "effect"
 
@@ -79,6 +79,20 @@ const holder = (
   )
 
 /**
+ * Whether `path` is a heavy-check lease file that a live holder has now: a file named like one,
+ * whose process is alive and whose heartbeat is fresh. A path that is missing, that names another
+ * kind of file, or whose holder has died or stopped beating is not, so a process that kept the path
+ * (in its environment, say) after the lease was released cannot pass for a holder of one.
+ */
+export const isLiveLease = (path: string): Effect.Effect<boolean> =>
+  FILE.test(basename(path))
+    ? holder(path).pipe(
+        Effect.map((state) => state === "live"),
+        Effect.orElseSucceed(() => false),
+      )
+    : Effect.succeed(false)
+
+/**
  * The folder the heavy-check lease lives in: `holyagent-lease-<user>` in the OS temp folder named
  * by the environment (`TMPDIR`, else `TEMP`, `TMP`), else the system's. Nothing outside it is
  * written, so a lease cannot outlive a cleaned temp folder or follow a clone to another machine.
@@ -108,21 +122,91 @@ export const liveLeases = (directory: string) =>
     Effect.map((states) => states.filter((state) => state === "live").length),
   )
 
+/** CPU time summed over every core, in milliseconds since boot: what was idle, and all of it. */
+export interface CpuTimes {
+  readonly idle: number
+  readonly total: number
+}
+
 /**
- * Reads this machine now: logical cores, free memory, the one-minute load average and the heavy
- * checks holding the lease in `directory`. The reading is used at once and never stored, so a
- * record, report or config never carries a number that belongs to one machine.
+ * The operating system's CPU times now, or undefined where it gives none. Time spent waiting for
+ * input and output is left out of both figures on Linux, so a machine that mostly waits on a disk
+ * reads busier than it is, the safe side for admission.
  */
-export const readMachine = (directory: string): Effect.Effect<MachineReading> =>
-  liveLeases(directory).pipe(
-    Effect.orElseSucceed(() => 0),
-    Effect.map((heavyChecks) => ({
-      cores: availableParallelism(),
+export const systemCpuTimes = (): CpuTimes | undefined => {
+  try {
+    let idle = 0
+    let total = 0
+    for (const { times } of cpus()) {
+      idle += times.idle
+      total += times.user + times.nice + times.sys + times.idle + times.irq
+    }
+    return total > 0 ? { idle, total } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The cores kept busy between two samples of {@link CpuTimes}, of `cores` the machine offers, or
+ * undefined when either sample is missing or no time passed between them.
+ */
+export const busyCoresBetween = (
+  before: CpuTimes | undefined,
+  after: CpuTimes | undefined,
+  cores: number,
+): number | undefined => {
+  if (before === undefined || after === undefined) return undefined
+  const total = after.total - before.total
+  if (!(total > 0)) return undefined
+  const idle = Math.min(total, Math.max(0, after.idle - before.idle))
+  return cores * (1 - idle / total)
+}
+
+/** How long a reading samples the CPU: long enough for many scheduler ticks, short for a command. */
+export const CPU_SAMPLE_MS = 250
+
+/** What a caller may change about how the machine is read. */
+export interface ReadOptions {
+  /**
+   * How long to sample the CPU, in milliseconds; 0 skips the sample. {@link CPU_SAMPLE_MS} when
+   * absent.
+   */
+  readonly sampleMs?: number
+  /** Where CPU times come from; the operating system's when absent. */
+  readonly cpuTimes?: () => CpuTimes | undefined
+}
+
+/**
+ * Reads this machine now: logical cores, free memory, the one-minute load average, the heavy checks
+ * holding the lease in `directory` and the cores kept busy during a short sample of the CPU
+ * (`busyCores`: the load average lags by a minute and counts threads waiting on a disk, so it
+ * refuses work on a machine that is already quiet again). The sample is absent where the system
+ * gives no CPU times or `sampleMs` is 0, and a reader then falls back to the load average. The
+ * reading is used at once and never stored, so a record, report or config never carries a number
+ * that belongs to one machine.
+ */
+export const readMachine = (
+  directory: string,
+  options: ReadOptions = {},
+): Effect.Effect<MachineReading> =>
+  Effect.gen(function* () {
+    const sampleMs = options.sampleMs ?? CPU_SAMPLE_MS
+    const source = options.cpuTimes ?? systemCpuTimes
+    const cores = availableParallelism()
+    const before = sampleMs > 0 ? source() : undefined
+    const heavyChecks = yield* liveLeases(directory).pipe(Effect.orElseSucceed(() => 0))
+    if (before !== undefined) yield* Effect.sleep(sampleMs)
+    const busyCores = busyCoresBetween(before, before === undefined ? undefined : source(), cores)
+    return {
+      cores,
       freeMemoryBytes: freemem(),
       loadAverage: loadavg()[0] ?? 0,
       heavyChecks,
-    })),
-  )
+      ...(busyCores === undefined ? {} : { busyCores }),
+      takenAt: Date.now(),
+    } satisfies MachineReading
+  })
 
 /** A held slot of the lease. */
 export interface Lease {
@@ -274,14 +358,20 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
     return yield* Effect.gen(function* () {
       let announced = false
       while (true) {
-        const reading = yield* readMachine(directory)
+        // The slot count asks for cores and memory only, so no CPU sample delays the attempt.
+        const reading = yield* readMachine(directory, { sampleMs: 0 })
         const slots = (options.slots ?? heavySlots)(reading)
         const lease = yield* tryAcquire(directory, slots)
         if (lease !== undefined) return lease
         if (!announced) {
           announced = true
+          // Counted again after the failed attempt: a contender that took a slot in between would
+          // otherwise leave the message with the count from before it.
+          const inUse = yield* liveLeases(directory).pipe(
+            Effect.orElseSucceed(() => reading.heavyChecks),
+          )
           yield* (options.onWait ?? (() => Effect.void))(
-            `waiting for a heavy-check slot: ${reading.heavyChecks} of ${slots} in use on ${reading.cores} cores`,
+            `waiting for a heavy-check slot: ${inUse} of ${slots} in use on ${reading.cores} cores`,
           )
         }
         yield* watching.wait

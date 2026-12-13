@@ -1,6 +1,6 @@
 {
   "name": "design",
-  "version": "0.4.5",
+  "version": "0.5.0",
   "description": "Design and review checklists for web, mobile, desktop and terminal interfaces: layout, interaction, accessibility and visual acceptance.",
   "author": {
     "name": "davidbasilefilho"

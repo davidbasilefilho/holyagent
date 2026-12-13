@@ -8,8 +8,10 @@ const FORMS = "give an https:// or ssh:// URL, or user@host:path"
  * `.git/config`, so an https URL carries no userinfo (a token, or a password hidden by
  * percent-encoding), no query and no fragment: a credential helper or an ssh key serves the push.
  * An ssh host never starts with `-`, which ssh would read as an option. Returns the reason, or
- * undefined when the URL is usable. `telemetry remote` checks a new URL with it, and every sync
- * checks the URLs git would use again, so a remote set by other means is held to the same rule.
+ * undefined when git may use the URL. Every sync checks the URLs git would use against it, so a
+ * remote set by other means (or by an earlier version, which accepted any character git does) is
+ * held to this rule and no stricter one. A URL that is also saved is held to
+ * {@link savedRemoteProblem}.
  */
 export const remoteProblem = (url: string): string | undefined => {
   if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
@@ -37,6 +39,20 @@ export const remoteProblem = (url: string): string | undefined => {
     ? "the host starts with a dash"
     : undefined
 }
+
+/**
+ * What a URL that is saved (`telemetry remote` and setup write it to the file every harness adopts
+ * it from, and a cloud environment's setup line carries it as `--telemetry-remote`) must also meet,
+ * on top of {@link remoteProblem}: the line is run by a shell as root, so the URL may hold only
+ * characters a shell treats as plain text. A remote git already uses is not held to this: a sync
+ * checks it with {@link remoteProblem} alone. Returns the reason, or undefined when the URL can be
+ * saved.
+ */
+export const savedRemoteProblem = (url: string): string | undefined =>
+  remoteProblem(url) ??
+  (/[^A-Za-z0-9._~:/@%+=,-]/.test(url)
+    ? "the URL has a character that cannot be saved as plain text on a setup line (only letters, digits and . _ ~ : / @ % + = , - can), such as $, `, ;, |, &, a quote, a bracket, a parenthesis or a letter outside ASCII"
+    : undefined)
 
 /** A repository on github.com, as its owner and name. */
 export interface GithubRepository {

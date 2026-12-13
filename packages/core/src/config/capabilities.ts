@@ -269,7 +269,7 @@ export const T3_PREVIEW_TOOLS: ReadonlyArray<string> = [
 /**
  * The T3 Code tools of the visual roles: {@link T3_PREVIEW_TOOLS} and the devices (`device_*`).
  * They arrive only through Pi's built-in MCP extension, so they exist only under T3 Code's bridge
- * or after the user registered T3's MCP server, and only while `pi.features.mcp` is on.
+ * or after the user registered T3's MCP server, and only while `pi.features.mcp` is true.
  */
 export const T3_VISUAL_TOOLS: ReadonlyArray<string> = [...T3_PREVIEW_TOOLS, `${T3_PREFIX}device_*`]
 
@@ -984,7 +984,7 @@ export const screenTools = (
 
 /**
  * The reason the MCP servers of a capability are not registered although the form offers them:
- * `pi.features.mcp` is off, so every process starts with `--no-mcp` and Pi's MCP extension, which
+ * `pi.features.mcp` is false, so every process starts with `--no-mcp` and Pi's MCP extension, which
  * runs the servers, is not loaded. `undefined` when the capability adds no server in the form or
  * the extension is on.
  */
@@ -995,7 +995,7 @@ export const serversWithheld = (
 ): string | undefined =>
   features["mcp"] === true || (formContent(capability, form)?.mcpServers ?? []).length === 0
     ? undefined
-    : "pi.features.mcp is off, so the MCP server is not registered and screen specialists get none of its tools"
+    : "pi.features.mcp is false, so the MCP server is not registered and screen specialists get none of its tools"
 
 /** The first package a capability's normal form loads, if it loads one. */
 type NormalPackage<D> = D extends {

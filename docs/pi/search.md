@@ -14,7 +14,7 @@
 
 ## Switching it
 
-`holyagent setup --fff on|off` writes `pi.features.fff` to the config of the scope and installs or removes `@ff-labs/pi-fff` in the same run, like any other capability ([configuration.md](configuration.md#capabilities)); `off` leaves Pi's own `find` and `grep` in place. The capability has both forms, with the same package, and needs nothing of the system. `holyagent doctor` prints `pi capability fff` with its package at its pin, and a `~ tool settings` line naming any missing managed keys in `pi-fff.json`. An explicit home scanning preference is not missing.
+`holyagent setup --fff true|false` writes `pi.features.fff` to the config of the scope and installs or removes `@ff-labs/pi-fff` in the same run, like any other capability ([configuration.md](configuration.md#capabilities)); `off` leaves Pi's own `find` and `grep` in place. The capability has both forms, with the same package, and needs nothing of the system. `holyagent doctor` prints `pi capability fff` with its package at its pin, and a `~ tool settings` line naming any missing managed keys in `pi-fff.json`. An explicit home scanning preference is not missing.
 
 ## What the package does
 
