@@ -15,6 +15,7 @@
     "Claude Code's built-in git instructions: maintainer: 'depende se entram em conflito. eu prefiro fazer o máximo pra não ter que tirar'. Keep them by default and make HolyAgent's rules coexist; disable only what actually conflicts, showing the concrete conflict; if a conflict cannot be resolved another way, explain it and recommend the narrowest change. Done in #271."
   ],
   "revision": 2,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Superseded: the maintainer decided on 2026-12-11 that 0.4.6 becomes 0.5.0, and intent-0mxj3oslp-069y carries the 0.4.6 work (Codex host, Pi native root, telemetry, routing caps, main-to-dev reconcile in #299/#300) inside release PR #292.",
   "createdAt": "2026-12-10T17:43:03.593Z"
 }
