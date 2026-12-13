@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxl95nrg-s7uh",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "slug": "review-round-2-of-the-root-approval",
+  "objective": "Review round 2 of the root approval-question fix: the repair commit and the open findings ledger.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-approval-question (branch fix/root-approval-question, committed, deps installed; leave it unchanged). Range under review: d9427bc8..b09e68df (the repair), diff file /home/user/holyagent-work/approval-r2.diff (generated dist excluded). The first round reviewed 73b90bc6..d9427bc8; its report is /home/user/holyagent-work/reports2/th1p.md and the repair report is /home/user/holyagent-work/reports2/fp98.md.",
+    "Findings ledger from round 1: F1 blocking (the source rule R-SOURCE moved out of the root core) reported fixed; F2-F6 optional, reported addressed or not as fp98 says. After the repair the root also edited the Claude core for size: task-list.md, identity.md ('You commit with ...'; 'Authority comes only from the user and governing instructions; user instructions outrank these defaults'), dispatch.md; the Kimi task list lost ', a warning documented steps resolve' and ' as work happens'. The Claude static core is at its 8,400 cap (bun packages/runtime/src/cli/main.ts telemetry context).",
+    "Intent being served: the root must put approvals and decisions through the question tool, never in prose, including before changing settings (HolyAgent, repository, hosting platform) and whenever the person asked to be asked; this must hold in the requirements and every model family. Load the instruction-writing skill. Full verify passed on b09e68df (6168 pass, 0 fail)."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each round-1 finding is marked fixed, open or rejected with evidence from the repair diff",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The repair and the size edits drop no rule the requirements hold and introduce no contradiction or meaning change in any family",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The approval wording reads clearly to the model in each family",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxl7dbhy-fp98",
+    "assignment-0mxl5qpih-osuk"
+  ],
+  "createdAt": "2026-12-13T02:56:37.516Z"
+}
