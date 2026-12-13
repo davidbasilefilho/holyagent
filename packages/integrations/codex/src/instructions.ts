@@ -210,8 +210,8 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "wait for their answer to your question, asked as Task list and messages says, before every action",
     ),
     replace(
-      "asked through the host's native question tool before it runs.",
-      "asked as Task list and messages says before it runs.",
+      "asked through the host's native question tool before it runs:",
+      "asked as Task list and messages says before it runs:",
     ),
     // A plain-text question carries no option list (see `QUESTION`), so the option rules apply
     // only where `request_user_input` is listed.

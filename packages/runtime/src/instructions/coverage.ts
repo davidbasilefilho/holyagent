@@ -1887,7 +1887,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2010,7 +2010,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2133,7 +2133,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2256,7 +2256,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",

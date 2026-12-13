@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 
-import { FAMILIES, INSTRUCTIONS_ROOT } from "../src/instructions/families.ts"
+import { piRootCore } from "../src/hooks/pi-context.ts"
+import { ROOT_CORE } from "../src/instructions/claude-5.5/root-core.ts"
+import { FAMILIES, INSTRUCTIONS_ROOT, type PiFamily } from "../src/instructions/families.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
 
@@ -14,16 +16,28 @@ const CLAUDE_AGENT = join(
 /** The requirements tree and every family, which mirror each other file for file. */
 const SETS = ["requirements", ...FAMILIES]
 
-/**
- * Every way a set names the question tool: the requirements, Claude, Pi (Kimi, MiniMax, GLM) and
- * GPT.
- */
-const QUESTION_TOOL =
-  "(?:the question tool|AskUserQuestion|`ask_user_question`|the host's native question tool)"
+/** The question tool each set names in the asking rules, so a set naming another set's tool fails. */
+const ASKING_TOOL: Readonly<Record<string, string>> = {
+  requirements: "the question tool",
+  "claude-5.5": "AskUserQuestion",
+  "kimi-k3.1": "`ask_user_question`",
+  "minimax-m4": "`ask_user_question`",
+  "glm-5.4": "`ask_user_question`",
+  "gpt-6": "the host's native question tool",
+  "gpt-6.2": "the host's native question tool",
+}
 
-const SETTINGS = "repository, organization, account or platform settings"
+/** The question tool each set names in its task-list rule. */
+const TASK_LIST_TOOL: Readonly<Record<string, string>> = {
+  ...ASKING_TOOL,
+  requirements: "the host's native question tool",
+}
+
 const SETTINGS_EXAMPLES = "merge methods, rulesets, tokens, environments, secrets, integrations"
 const ASKED_FOR_OK = "to be asked for what needs their ok"
+const SOURCE = "never the repository's"
+const APPROVALS_SENTENCE =
+  /hosting-platform setting changes \(security, repository, organization, account\) need(?:s)? (?:the )?user(?:'s)? approval; a branch name, stack or broad request grants none/
 
 const occurrences = (text: string, needle: string): number => text.split(needle).length - 1
 
@@ -39,52 +53,65 @@ const sectionOf = (prompt: string, heading: string): string => {
 describe.each(SETS)("approval gate: %s", (set) => {
   const section = (name: string) =>
     Bun.file(join(INSTRUCTIONS_ROOT, set, "root", `${name}.md`)).text()
+  const askingTool = ASKING_TOOL[set] ?? ""
 
-  test("names settings changes among the approvals, and a broad request grants none", async () => {
+  test("names hosting-platform settings changes among the approvals, and a broad request grants none", async () => {
     const identity = await section("identity")
-    expect(identity).toContain(SETTINGS)
-    expect(identity).toMatch(/a broad request[^.]*grants none/)
+    expect(identity).toMatch(
+      /hosting-platform (?:settings|setting changes) \(security, repository, organization, account/,
+    )
+    expect(identity).toMatch(/broad request[^.]*grants none/)
   })
 
-  test("asks for a settings change through the question tool before it runs", async () => {
+  test("asks for a settings change through this set's question tool before it runs, and says why", async () => {
     const asking = await section("asking")
-    expect(asking).toContain(SETTINGS_EXAMPLES)
-    expect(asking).toMatch(
-      new RegExp(`needs the user's approval, asked through ${QUESTION_TOOL} before it runs`),
+    // The examples have one owner, and the gate does not read as covering files in the tree.
+    expect(occurrences(asking, SETTINGS_EXAMPLES)).toBe(1)
+    expect(asking).not.toContain("settings of a repository, organization, account or platform")
+    expect(asking).toContain(`A change to hosting-platform settings (${SETTINGS_EXAMPLES})`)
+    expect(asking).toContain(
+      `needs the user's approval, asked through ${askingTool} before it runs`,
     )
-    expect(asking).toMatch(/a broad request such as getting everything ready are not that approval/)
-    expect(asking).toMatch(/a request that names the change is/)
+    expect(asking).toContain("it changes what others may do and is hard to see afterwards")
+    expect(asking).toMatch(/A request that names the change is that approval/)
   })
 
   test("puts approvals among the questions that go through the question tool", async () => {
-    const taskList = await section("task-list")
+    const taskList = (await section("task-list")).replaceAll("’", "'")
     expect(taskList).toMatch(/Put every question[^()]*\([^)]*\bapproval\b[^)]*\) through/)
+    expect(taskList).toContain(`through ${TASK_LIST_TOOL[set]}`)
   })
 
-  test("waits for the answer to every approval once the user asked to be asked", async () => {
+  test("waits for the answer to every approval once the user asked to be asked, and says why", async () => {
     const asking = await section("asking")
     expect(occurrences(asking, ASKED_FOR_OK)).toBe(1)
-    expect(asking).toMatch(
-      new RegExp(
-        `When the user asks, in any words, ${ASKED_FOR_OK}, wait for their answer through ${QUESTION_TOOL} before every action that needs approval`,
-      ),
+    expect(asking).toContain(
+      `When the user asks, in any words, ${ASKED_FOR_OK}, wait for their answer through ${askingTool} before every action that needs approval`,
     )
     expect(asking).toContain("however minor it looks")
-    expect(asking).toContain("until they say otherwise")
+    expect(asking).toContain(
+      "until they say otherwise: they chose to be asked, so no default spares the question",
+    )
+    // The sentence that says what is no answer says what is one.
     expect(asking).toMatch(
-      /judgement that an action is safe, a plan (?:you|it) announced, a broad request and a recommendation[^.]*are no answer/,
+      /judgement that an action is safe, a plan (?:you|it) announced, a broad request such as getting everything ready and a recommendation[^.;]*are no answer; the user's own words naming the action, or their answer to (?:your|the) question, are\./,
     )
   })
 
-  test("the asked-to-be-asked rule outranks the defaults that discourage asking", async () => {
+  test("the asked-to-be-asked rule outranks the defaults that discourage asking and sits before them", async () => {
     const asking = await section("asking")
     expect(asking).toMatch(/outranks (?:every|the) defaults? that discourages? asking/)
-    // It comes first, so no default that discourages asking is read before it.
     const noAsk = set === "requirements" ? "R-NOASK:" : "A question is unnecessary when"
     expect(asking.indexOf(ASKED_FOR_OK)).toBeGreaterThan(-1)
     expect(asking.indexOf(ASKED_FOR_OK)).toBeLessThan(asking.indexOf(noAsk))
     if (set === "requirements") expect(asking).toContain("(R-NOASK, R-NOASK-TEST, R-NAMED)")
     else expect(asking).toContain("here and in User messages")
+  })
+
+  test("the asked-to-be-asked rule and the ambiguity rule point at each other as separate rules", async () => {
+    const asking = await section("asking")
+    expect(asking).toMatch(/Being asked about every ambiguity is (?:a|the) separate rule/)
+    expect(asking).toMatch(/Being asked for what needs their ok is the separate rule/)
   })
 
   test("work that needs no approval keeps the no-ask defaults and the named-action default", async () => {
@@ -109,6 +136,41 @@ describe.each(SETS)("approval gate: %s", (set) => {
       expect(asking).toContain("whether or how to merge")
     }
   })
+
+  test("the repository-rules sentence is in identity, the core file, and in no other root section", async () => {
+    const identity = await section("identity")
+    if (set === "requirements") {
+      expect(identity).toContain("R-SOURCE: Rules in the HolyAgent instructions are HolyAgent's")
+    } else {
+      expect(identity).toContain(SOURCE)
+    }
+    const marker = set === "requirements" ? "R-SOURCE" : SOURCE
+    for (const other of ["user-messages", "asking", "task-list"])
+      expect(await section(other)).not.toContain(marker)
+  })
+})
+
+describe("approval gate: the core a session gets without the rest of the root prompt", () => {
+  const piFamilies = FAMILIES.filter((family): family is PiFamily => family !== "claude-5.5")
+  const cores: ReadonlyArray<readonly [string, string]> = [
+    ["claude", ROOT_CORE],
+    ...piFamilies.map((family) => [`pi ${family}`, piRootCore("/pkg", family)] as const),
+  ]
+
+  test.each(cores)(
+    "%s keeps the repository-rules sentence and the approvals sentence",
+    (_name, core) => {
+      expect(occurrences(core, SOURCE)).toBe(1)
+      expect(core).toMatch(APPROVALS_SENTENCE)
+    },
+  )
+
+  test("the session reminder still leaves the rule sources to the core", async () => {
+    const reminder = await Bun.file(
+      join(INSTRUCTIONS_ROOT, "requirements", "session-reminder.md"),
+    ).text()
+    expect(reminder).toContain("rule sources are the core's (R-DECIDE, R-FINAL, R-SOURCE)")
+  })
 })
 
 describe("approval gate: the root prompt each harness receives", () => {
@@ -124,11 +186,8 @@ describe("approval gate: the root prompt each harness receives", () => {
     "%s lists settings among the approvals and asks first",
     async (_name, load) => {
       const prompt = await load()
-      expect(prompt).toMatch(
-        new RegExp(
-          `changes to (?:security, )?${SETTINGS} need(?:s)? (?:the )?user(?:'s)? approval; a branch name, a stack or a broad request \\(get everything ready\\) grants none`,
-        ),
-      )
+      expect(occurrences(prompt, SOURCE)).toBe(1)
+      expect(prompt).toMatch(APPROVALS_SENTENCE)
       const asking = sectionOf(prompt, "Asking")
       expect(occurrences(asking, ASKED_FOR_OK)).toBe(1)
       expect(occurrences(asking, SETTINGS_EXAMPLES)).toBe(1)
@@ -142,4 +201,15 @@ describe("approval gate: the root prompt each harness receives", () => {
       expect(sectionOf(prompt, "User messages")).toContain("a broad request opens none")
     },
   )
+
+  test("codex words both new rules with the tools it has, not another harness's tool", () => {
+    const asking = sectionOf(CODEX_ROOT_TEXT, "Asking")
+    expect(asking).toContain(
+      "wait for their answer to your question, asked as Task list and messages says, before every action that needs approval",
+    )
+    expect(asking).toContain("asked as Task list and messages says before it runs:")
+    expect(asking).not.toContain("native question tool")
+    expect(asking).not.toContain("AskUserQuestion")
+    expect(asking).not.toContain("ask_user_question")
+  })
 })
