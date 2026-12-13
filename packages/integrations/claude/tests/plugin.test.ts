@@ -752,7 +752,7 @@ describe("agents", () => {
     for (const rule of [
       "Acknowledge a user message that arrives mid-turn with one short line",
       "mention, suggestion or capability question is not approval",
-      "Put every question (clarification, confirmation, choice, missing fact, offer) through AskUserQuestion",
+      "Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion",
       "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
       "that line is not the answer",

@@ -1585,6 +1585,22 @@ const ANSWER_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /**
+ * The approval gate for settings and the user's request to be asked for what needs their ok, worded
+ * the same way in every family: the settings the gate names, and the request that outranks the
+ * defaults that discourage asking.
+ */
+const APPROVAL_COVERAGE = {
+  "R-SETTINGS-APPROVAL": {
+    section: "root/asking.md",
+    phrase: "merge methods, rulesets, tokens, environments, secrets, integrations",
+  },
+  "R-ASKED-FOR-OK": {
+    section: "root/asking.md",
+    phrase: "to be asked for what needs their ok",
+  },
+} as const satisfies Record<string, Coverage>
+
+/**
  * Parallel orchestration, briefs, incremental review, the final report, open Intents, delivery,
  * state durability and effort wording, worded the same way in every family.
  */
@@ -1871,7 +1887,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -1994,7 +2010,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2117,7 +2133,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2240,7 +2256,7 @@ const REVISED: Readonly<
       phrase:
         "State whether HolyAgent setup is complete only from the output of `holyagent doctor`",
     },
-    "R-SOURCE": { section: "root/identity.md", phrase: "never the repository's" },
+    "R-SOURCE": { section: "root/user-messages.md", phrase: "never the repository's" },
     "R-TAKEOVER": {
       carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
       phrase: "Your first tool call in this session is Read of",
@@ -2287,6 +2303,7 @@ const KIMI_BASED = {
   ...CONSOLIDATED,
   ...DELIVERY_COVERAGE,
   ...ANSWER_COVERAGE,
+  ...APPROVAL_COVERAGE,
   ...ORCHESTRATION_COVERAGE,
   ...QUALITY_AXES_COVERAGE,
   ...PI_TOOL_NAMES,
@@ -2335,6 +2352,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
@@ -2353,6 +2371,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
@@ -2371,6 +2390,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...CONSOLIDATED,
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
@@ -2394,6 +2414,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     },
     ...DELIVERY_COVERAGE,
     ...ANSWER_COVERAGE,
+    ...APPROVAL_COVERAGE,
     ...ORCHESTRATION_COVERAGE,
     ...QUALITY_AXES_COVERAGE,
     ...PI_TOOL_NAMES,
