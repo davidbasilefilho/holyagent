@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "fix-the-runtime-and-core-defects-the-0-5",
   "objective": "Fix the runtime and core defects the 0.5.0 release review found, and stop the Kimi session core from embedding the install path twice, each with a test.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-review-runtime (branch fix/release-review-runtime, from dev 73b90bc6, deps installed). Diff file: /home/user/holyagent-work/repair-runtime.diff.",
     "From /home/user/holyagent-work/reports2/assignment-0mxl7erfq-jqqu.md: F1 (in a cloud session every setup run exits 0 on failure, --undo and --dry-run included; keep exit 0 and the cloud note only for the environment script's apply run); F2 (the new shell-safe remote character filter refuses telemetry remotes already configured on 0.4.5, such as bracketed IPv6 hosts, parentheses or non-ASCII hosts, on every sync; apply it only where a URL is written onto a setup line, keep the 0.4.5 rule at sync time, and make the message accurate); F3 (any non-empty HOLYAGENT_LEASE_HELD skips the heavy-check slot; honor it only for a live lease); F4 (docs/telemetry.md says recording: off where the CLI prints recording: false); F5 (empty-string machine id sentinel in finishOpenMerge); F7 (adoptSoon marker without exclusive create, unlike syncSoon); F6 duplication (one helper for the message of an unknown error, one lazy settings loader, and withoutNamespace in cli/agent-launch.ts replaced by core agentTypeName).",
@@ -64,5 +64,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "a5c2e77a3409f81bf",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T03:14:55.694Z"
+  },
   "createdAt": "2026-12-13T02:53:25.886Z"
 }
