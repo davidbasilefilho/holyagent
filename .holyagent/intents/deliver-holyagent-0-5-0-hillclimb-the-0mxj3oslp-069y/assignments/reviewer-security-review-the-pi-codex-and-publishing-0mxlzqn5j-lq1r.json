@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxlzqn5j-lq1r",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "review-the-pi-codex-and-publishing",
+  "objective": "Review the Pi, Codex and publishing-script repairs from the 0.5.0 release review, with the dev-publication rule as a privileged surface.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-review-integrations (branch fix/release-review-integrations, committed at 0ea404d on dev 32625973, deps installed; leave it unchanged). Range: 32625973..0ea404d. Diff file: /home/user/holyagent-work/integrations-r1.diff. Writer's report: /home/user/holyagent-work/reports2/vec9.md. Findings repaired: O1, O2, O3, O5 in /home/user/holyagent-work/reports2/assignment-0mxl7es0l-a2en.md and findings 1 and 5 in /home/user/holyagent-work/reports2/assignment-0mxl7espe-3ei5.md.",
+    "Confirm that scripts/dev-head.ts keeps exactly the publication rule both scripts had (the run's commit, or a head GitHub's compare reports as ahead; 40-hex validation before any URL; redirect error and timeouts), so a stale or diverged head still cannot publish. Confirm the isResume consolidation (blank resume now a launch) cannot let a Pi launch skip the profile, model or Assignment checks, and that the Pi changes keep behavior elsewhere. Also judge the code against the merge-ready bar. Run the targeted tests (pi tests, the four scripts tests, codex) from the worktree root."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every changed file is reviewed, each untrusted input of the publication rule is traced to its sink, and each finding gives file, line, severity, a concrete scenario and a fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each blocking finding is backed by a reproduction, a failing test or a source trace",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxl91kn5-vec9"
+  ],
+  "createdAt": "2026-12-13T15:20:46.520Z"
+}
