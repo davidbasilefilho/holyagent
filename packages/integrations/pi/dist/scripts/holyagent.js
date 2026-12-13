@@ -28243,7 +28243,7 @@ var settingNotes = (changed, scope, setting, value) => ({
       const raw = stringFlag(call.args, "state");
       const state = raw === undefined ? undefined : yield* choiceFlag(AssignmentState, "state", raw, "assignment list [--state <state>] [--all] [--full]");
       const rawKind = stringFlag(call.args, "kind");
-      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual");
+      const kind = rawKind === undefined ? undefined : yield* choiceFlag(AgentKind, "kind", rawKind, "assignment list --kind reader|writer|visual|inspector");
       const role = stringFlag(call.args, "role");
       const found = yield* list(context, {
         all: booleanFlag(call.args, "all"),
@@ -28380,7 +28380,7 @@ var DRAFT_SHAPE, DRAFT_NOTES, LIST_FIELDS = "scope, constraints, criteria, evide
   "reports go to holyagent/reports in the git common directory (local/reports of the state folder outside git), beside the briefs; a repeated label keeps its last result; closing the Intent removes the brief and report files of its Assignments. Read a report there, or close from it: `assignment close <id> --outcome success --accept <rationale> < <report-file>`",
   "a journal line that is not JSON, or a started or result entry without its fields, refuses the whole journal and writes nothing",
   ...words.reportsNote === undefined ? [] : [words.reportsNote]
-], RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)", CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]", LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]", REPORTS_USAGE = "assignment reports <journal.jsonl>", ASSIGNMENT_COMMANDS;
+], RECORD_USAGE = "assignment record <id> (--agent <agentId> [--type <agentType>] [--effort <level>] | --failed)", CLOSE_USAGE = "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]", LIST_USAGE = "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]", REPORTS_USAGE = "assignment reports <journal.jsonl>", ASSIGNMENT_COMMANDS;
 var init_assignment4 = __esm(() => {
   init_host2();
   init_route2();

@@ -316,7 +316,7 @@ export const coreCommand = (name: string) => (call: Call) =>
                 AgentKind,
                 "kind",
                 rawKind,
-                "assignment list --kind reader|writer|visual",
+                "assignment list --kind reader|writer|visual|inspector",
               )
         const role = stringFlag(call.args, "role")
         const found = yield* assignment.list(context, {

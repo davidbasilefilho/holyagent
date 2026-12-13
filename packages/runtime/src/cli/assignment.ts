@@ -92,7 +92,7 @@ const RECORD_USAGE =
 const CLOSE_USAGE =
   "assignment close <id> --outcome success|failure|errored|interrupted|stopped [--accept <rationale>] [--report-json]"
 const LIST_USAGE =
-  "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual] [--full]"
+  "assignment list [--state <state>] [--all] [--role <words>] [--kind reader|writer|visual|inspector] [--full]"
 
 const REPORTS_USAGE = "assignment reports <journal.jsonl>"
 
