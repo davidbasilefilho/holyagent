@@ -124,7 +124,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/wxm9k8zy.js";
+} from "./chunks/7apadd6w.js";
 import"./chunks/v6sqpcnp.js";
 import {
   inCloudSession,
@@ -1251,11 +1251,13 @@ var coreCommand = (name) => (call) => gen(function* () {
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
       }) : error));
       const started = yield* dispatch(context, input);
-      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason } : present2({
+      const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
+      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason, workTree } : present2({
         agent: started.agent,
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         reason: started.directive.reason,
+        workTree,
         ..."kind" in started.launch ? { routing: started.launch } : {}
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
@@ -1668,7 +1670,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/mavzdh8c.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/68h9a1aa.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

@@ -57,7 +57,7 @@ holyagent-cli state sync
 
 ## Output
 
-Every invocation writes one TOON document to stdout. This includes help, errors and `-v` or `--version`, which return a `version` field. Read the dispatch response's decoded `prompt` field to obtain the original prompt. Failures carry an `error` record with a tag, a message, a hint and an exit code. Exit code 2 means invalid arguments, 3 means a refused operation and 4 means a state or I/O failure.
+Every invocation writes one TOON document to stdout. This includes help, errors and `-v` or `--version`, which return a `version` field. Read the dispatch response's decoded `prompt` field to obtain the original prompt. Its `workTree` field names the checkout the brief sends the specialist to, which is the one dispatch ran in (with its branch); dispatch a writer from its own worktree so the brief names that one. Failures carry an `error` record with a tag, a message, a hint and an exit code. Exit code 2 means invalid arguments, 3 means a refused operation and 4 means a state or I/O failure.
 
 The bundled host entry handles hook JSON and browser server MCP messages for the integrations.
 

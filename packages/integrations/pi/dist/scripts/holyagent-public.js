@@ -18210,6 +18210,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
       return {
         ...started,
         briefPath: path,
+        workTree: { root, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
@@ -45357,11 +45358,13 @@ var coreCommand = (name) => (call) => gen2(function* () {
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
       }) : error));
       const started = yield* dispatch2(context, input);
-      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason } : present4({
+      const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
+      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason, workTree } : present4({
         agent: started.agent,
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
         reason: started.directive.reason,
+        workTree,
         ..."kind" in started.launch ? { routing: started.launch } : {}
       });
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
