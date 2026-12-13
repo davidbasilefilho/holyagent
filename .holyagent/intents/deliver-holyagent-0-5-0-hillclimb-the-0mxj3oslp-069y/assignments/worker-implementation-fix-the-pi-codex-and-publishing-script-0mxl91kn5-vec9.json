@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxl91kn5-vec9",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-pi-codex-and-publishing-script",
+  "objective": "Fix the Pi, Codex and publishing-script defects the 0.5.0 release review found,.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-review-integrations (branch fix/release-review-integrations, from dev 73b90bc6, deps installed). Diff file: /home/user/holyagent-work/repair-integrations.diff.",
+    "From /home/user/holyagent-work/reports2/assignment-0mxl7es0l-a2en.md: O1 (packages/integrations/pi/tests/native-default.test.ts builds env from process.env, so ambient T3_PI_RUNTIME_MODE or T3_MCP_URL fails it; make it hermetic); O2 (extension.ts:1827 wait_for_agents unavailable notice tests only the flag; use nativeRootGranted as wait-for-agents.ts does); O3 (packages/integrations/codex/README.md quotes stale byte counts; point to holyagent-cli telemetry context instead); O5 (four copies of the is-a-resume check; one helper; launch-record passes effort from thinking).",
+    "From /home/user/holyagent-work/reports2/assignment-0mxl7espe-3ei5.md: finding 1 (the run's-commit-or-ahead-descendant rule and the Comparison schema exist in scripts/npm-publishing.ts and scripts/dev-prerelease-recovery.ts; extract one shared helper); finding 5 (stale comment at scripts/standalone-parity.test.ts:172).",
+    "Run the targeted tests of what you change, plus 'export PATH=$HOME/.local/bin:$PATH; bunx --no-install mise run build' (it regenerates the committed plugin and Codex files; generated changes it makes are expected). Do not run the full 'mise run verify'; the root runs it once per branch. Make no git commits, branch switches or edits under .git or .holyagent; report the changed paths and save 'git diff' to the diff file named below. Follow AGENTS.md at the worktree root: Effect for effects and tagged errors (no try/catch, async, new Promise or Promise statics in runtime and CLI source), Effect Schema at data boundaries, JSDoc on every exported symbol, Bun APIs first. Each behavior fix carries a test that fails without it."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each listed finding is fixed as described, or reported with evidence that it is not a defect",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior fix has a test that fails on the 73b90bc6 code",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The targeted tests of every changed module pass and no existing behavior outside the findings changes",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The duplicated head-comparison rule and the is-a-resume check have one definition each",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "targeted-tests",
+    "build"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi",
+    "packages/integrations/codex",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T02:53:26.850Z"
+}
