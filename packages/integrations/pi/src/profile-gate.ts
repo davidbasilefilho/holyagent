@@ -27,7 +27,7 @@ import {
 } from "@holyagent/core/state/quota.ts"
 import { Effect } from "effect"
 
-import { AGENT_TYPES } from "./specialists.ts"
+import { AGENT_TYPES, isResume } from "./specialists.ts"
 
 /** Matches the names Pi resolves after trimming and case folding. */
 export const isManagedProfileAgent = (value: unknown): boolean =>
@@ -66,7 +66,7 @@ export const refuseProfileLaunch = (
         "Profile routing requires direct agent calls: this workflow host may substitute a different provider. Run plan and use its direct-agent fallback.",
     }
   if (event.toolName !== "Agent" && event.toolName !== "agent") return undefined
-  if (typeof event.input["resume"] === "string" && event.input["resume"] !== "")
+  if (isResume(event.input))
     return {
       block: true,
       reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment.",

@@ -36659,6 +36659,17 @@ var recordedLaunch = (launch) => {
   }));
 };
 
+var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
+var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
+  agentFor(route, true, "normal"),
+  agentFor(route, true, "headless")
+]);
+var AGENT_TYPES = [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES];
+var isResume = (input) => {
+  const { resume } = input;
+  return typeof resume === "string" && resume.trim() !== "";
+};
+
 var LAUNCH_RECORD_MS = 1e4;
 var reportedAgent = (details) => typeof details === "object" && details !== null && ("agentId" in details) ? safeAgentId(details.agentId) : undefined;
 var registerLaunchRecord = (pi, options) => {
@@ -36668,14 +36679,14 @@ var registerLaunchRecord = (pi, options) => {
     if (options.isChild() || options.off())
       return;
     const input = event.input;
-    const resumed = typeof input["resume"] === "string" && input["resume"] !== "";
-    if (resumed)
+    if (isResume(input))
       return;
     const agent = reportedAgent(event.details);
     const type = input["subagent_type"];
     return runPromise2(recordedLaunch({
       prompt: input["prompt"],
       type: typeof type === "string" ? type.trim().toLowerCase() : type,
+      effort: input["thinking"],
       agentId: agent === undefined ? undefined : `pi:${agent}`,
       cwd: resolve16(ctx.cwd),
       env: options.env,
@@ -36951,13 +36962,6 @@ var FIRST_PASS = {
 var ARGUMENTS_DEFAULT = /\$\{@:-([^}]*)\}/g;
 var firstPassPrompt = (roleTask) => FIRST_PASS[roleTask]?.body.replace(ARGUMENTS_DEFAULT, (_match, fallback) => fallback);
 
-var SPECIALIST_NAMES = ROUTES.map((route) => route.agent);
-var SCREEN_SPECIALIST_NAMES = ROUTES.flatMap((route) => [
-  agentFor(route, true, "normal"),
-  agentFor(route, true, "headless")
-]);
-var AGENT_TYPES = [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES];
-
 var isManagedProfileAgent = (value) => typeof value === "string" && AGENT_TYPES.includes(value.trim().toLowerCase());
 var authenticatedPiModels = (getRegistry) => runSync2(try_2(() => getRegistry()?.getAvailable()).pipe(orElseSucceed2(() => {
   return;
@@ -36972,7 +36976,7 @@ var refuseProfileLaunch = (event, active, registry) => {
     };
   if (event.toolName !== "Agent" && event.toolName !== "agent")
     return;
-  if (typeof event.input["resume"] === "string" && event.input["resume"] !== "")
+  if (isResume(event.input))
     return {
       block: true,
       reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment."
@@ -37704,9 +37708,9 @@ var applyEnvironment = (target, values, keep) => {
 var refuseNonSpecialist = (event) => {
   if (canonicalPiToolName(event.toolName) !== AGENT_TOOL)
     return;
-  const { resume, subagent_type: type } = event.input;
-  if (typeof resume === "string" && resume.trim() !== "")
+  if (isResume(event.input))
     return;
+  const type = event.input["subagent_type"];
   const requested = typeof type === "string" ? type.trim() : "";
   if (AGENT_TYPES.includes(requested))
     return;
@@ -38390,7 +38394,7 @@ var createExtension = ({
         agentWait.enable();
       else {
         disableAgentWait();
-        if (isRoot() && result?.enabled !== false && pi.getFlag(NATIVE_ROOT_FLAG) === true)
+        if (result?.enabled !== false && nativeRootGranted(pi, isRoot, isPersonDriven))
           taken.setupNotice = joinNotices(taken.setupNotice, notice("wait_for_agents unavailable: enabled Pi configuration could not be verified"));
       }
       native.setEnabled(coreServices === undefined && result?.nativeEnabled === true);
@@ -38579,7 +38583,7 @@ ${note}`;
       const workflow = event.toolName === "SubagentWorkflow" || event.toolName === "subagent_workflow";
       const type = agent ? event.input["subagent_type"] : undefined;
       const managed = agent && isManagedProfileAgent(type);
-      const resume = agent && typeof event.input["resume"] === "string" && event.input["resume"] !== "";
+      const resume = agent && isResume(event.input);
       const current = managed || workflow || resume ? yield* currentProfileRouting(ctx.cwd, env) : false;
       if (current === undefined && held?.profileRouting !== true)
         return {
@@ -38602,7 +38606,7 @@ ${note}`;
     }));
     const agent = event.toolName === "Agent" || event.toolName === "agent";
     const managed = agent && isManagedProfileAgent(event.input["subagent_type"]);
-    const resume = agent && typeof event.input["resume"] === "string" && event.input["resume"] !== "";
+    const resume = agent && isResume(event.input);
     const workflow = event.toolName === "SubagentWorkflow" || event.toolName === "subagent_workflow";
     if (!managed && !resume && !workflow)
       return held?.gatesOff === true ? undefined : gate();
