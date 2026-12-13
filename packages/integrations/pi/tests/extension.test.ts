@@ -472,6 +472,8 @@ const run = async (
     model?: { readonly provider: string; readonly id?: string }
     members?: Readonly<Record<string, unknown>>
     mcpFail?: Error
+    /** The values of other flags, by name; the role flag stays `flag`. */
+    flagValues?: Readonly<Record<string, string | boolean>>
     deadlineMs?: number
     /** Starts the session and stops there, so no run takes what the start produced. */
     startOnly?: boolean
@@ -498,6 +500,7 @@ const run = async (
     ...(options.model === undefined ? {} : { model: options.model }),
     ...(options.members === undefined ? {} : { members: options.members }),
     ...(options.mcpFail === undefined ? {} : { mcpFail: options.mcpFail }),
+    ...(options.flagValues === undefined ? {} : { flagValues: options.flagValues }),
   })
   const env = options.env ?? {}
   createExtension({
@@ -2332,6 +2335,14 @@ describe("the Agent tool", () => {
         input: { subagent_type: "general-purpose", resume: "agent-1" },
       }),
     ).toBeUndefined()
+    // A blank resume names no agent, so the type is checked as for any launch.
+    for (const resume of ["", "  ", undefined, 7])
+      expect(
+        refuseNonSpecialist({
+          toolName: AGENT_TOOL,
+          input: { subagent_type: "general-purpose", resume },
+        })?.block,
+      ).toBe(true)
   })
 
   test("another tool is not looked at", () => {
@@ -4029,7 +4040,13 @@ describe("under T3 Code", () => {
     })
     expect(api.toolSets[0]).toContain("mcp__t3-code__delegate_task")
     expect(await api.emit("tool_call", call("mcp__t3-code__delegate_task"))).toEqual([undefined])
-    expect(await nextMessages(api)).toEqual([])
+    // This host never enables the wait, and a terminal root is owed the notice of that: it says
+    // nothing of T3 Code.
+    expect(
+      (await nextMessages(api)).filter(
+        (message) => !message?.content.includes("wait_for_agents unavailable"),
+      ),
+    ).toEqual([])
   })
 
   test("in RPC mode the extension calls no ui method but setStatus", async () => {
@@ -4796,6 +4813,42 @@ test("real Core configuration coordinates native tools, aliases and pending wait
   }
 })
 
+describe("the notice that wait_for_agents is unavailable", () => {
+  const T3_ENV = { T3_PI_RUNTIME_MODE: "full-access", T3_MCP_URL: "http://127.0.0.1:1/mcp" }
+  type Options = NonNullable<Parameters<typeof run>[1]>
+  // A host that supplies its own core services never enables the wait, so the root is owed the
+  // notice exactly when it would have held the wait: the one `registerAgentWait` decides.
+  const told = async (options: Options): Promise<boolean> => {
+    const { api } = await run(healthy("/missing"), { startOnly: true, ...options })
+    return (await nextMessages(api)).some(
+      (message) =>
+        message?.customType === NOTICE_MESSAGE &&
+        String(message.content).includes("wait_for_agents unavailable"),
+    )
+  }
+
+  test("a root that holds the native capability, by the flag or because a person drives it, is told", async () => {
+    const cases: ReadonlyArray<Options> = [
+      { flagValues: { "holyagent-native-root": true } },
+      { mode: "tui" },
+      { mode: "rpc", env: T3_ENV },
+    ]
+    for (const options of cases) expect(await told(options)).toBe(true)
+  })
+
+  test("a root that does not hold it, and a specialist, are not told", async () => {
+    const cases: ReadonlyArray<Options> = [
+      {},
+      { mode: "print" },
+      // RPC automation that T3 Code does not host needs the flag.
+      { mode: "rpc" },
+      { mode: "tui", flag: "specialist" },
+      { mode: "tui", flag: "session" },
+    ]
+    for (const options of cases) expect(await told(options)).toBe(false)
+  })
+})
+
 describe("profile routing host gate", () => {
   const registry = { getAvailable: () => [{ provider: "openai-codex", id: "gpt-6.1-sol" }] }
   const call = (toolName: string, model = "openai-codex/gpt-6.1-sol") => ({
@@ -4833,6 +4886,30 @@ describe("profile routing host gate", () => {
     } finally {
       await rm(legacyCwd, { recursive: true, force: true })
     }
+  })
+
+  test("a resume cannot be verified under a profile, and a blank resume is a launch like any other", async () => {
+    const profiled = JSON.stringify({ ...DEFAULTS, pi: { ...DEFAULTS.pi, profile: "fast" } })
+    const { api } = await run(healthy("/missing", { config: { stdout: `${profiled}\n` } }), {
+      members: { modelRegistry: registry },
+    })
+    const resumed = (resume: unknown) => ({
+      toolName: "Agent",
+      input: { ...call("Agent").input, resume },
+    })
+    expect(await api.emit("tool_call", resumed("agent-1"))).toEqual([
+      expect.objectContaining({
+        block: true,
+        reason: "Profile routing cannot verify a resumed agent. Redispatch the Assignment.",
+      }),
+    ])
+    for (const blank of ["", "  ", undefined, 7])
+      expect(await api.emit("tool_call", resumed(blank))).toEqual([
+        expect.objectContaining({
+          block: true,
+          reason: "The Agent prompt does not identify a dispatched Assignment. Redispatch it.",
+        }),
+      ])
   })
 
   test("a profile activated after session start binds launches to current Core state", async () => {

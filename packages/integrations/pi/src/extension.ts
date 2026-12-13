@@ -90,7 +90,7 @@ import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
 import { subagentEventsKnown } from "./host-features.ts"
 import { registerLaunchRecord } from "./launch-record.ts"
-import { drivenByPerson, NATIVE_ROOT_FLAG, registerNativeTools } from "./native-tools.ts"
+import { drivenByPerson, nativeRootGranted, registerNativeTools } from "./native-tools.ts"
 import {
   authenticatedPiModels,
   checkProfileLaunch,
@@ -113,7 +113,7 @@ import {
   screenServersFor,
   withoutBrowserUseInT3,
 } from "./screen.ts"
-import { AGENT_TYPES, SPECIALIST_NAMES } from "./specialists.ts"
+import { AGENT_TYPES, isResume, SPECIALIST_NAMES } from "./specialists.ts"
 import {
   belowFullAccess,
   hideDeactivatedT3Declarations,
@@ -251,8 +251,8 @@ export const refuseNonSpecialist = (event: {
   readonly input: Readonly<Record<string, unknown>>
 }): ToolCallEventResult | undefined => {
   if (canonicalPiToolName(event.toolName) !== AGENT_TOOL) return undefined
-  const { resume, subagent_type: type } = event.input
-  if (typeof resume === "string" && resume.trim() !== "") return undefined
+  if (isResume(event.input)) return undefined
+  const type = event.input["subagent_type"]
   const requested = typeof type === "string" ? type.trim() : ""
   if (AGENT_TYPES.includes(requested)) return undefined
   return {
@@ -1824,7 +1824,9 @@ export const createExtension =
         if (coreServices === undefined && isRoot() && result?.aliases === true) agentWait.enable()
         else {
           disableAgentWait()
-          if (isRoot() && result?.enabled !== false && pi.getFlag(NATIVE_ROOT_FLAG) === true)
+          // The root that is owed the wait is the one `registerAgentWait` would give it: the flag,
+          // or a session a person drives with no flag.
+          if (result?.enabled !== false && nativeRootGranted(pi, isRoot, isPersonDriven))
             taken.setupNotice = joinNotices(
               taken.setupNotice,
               notice("wait_for_agents unavailable: enabled Pi configuration could not be verified"),
@@ -2153,8 +2155,7 @@ export const createExtension =
               event.toolName === "SubagentWorkflow" || event.toolName === "subagent_workflow"
             const type = agent ? event.input["subagent_type"] : undefined
             const managed = agent && isManagedProfileAgent(type)
-            const resume =
-              agent && typeof event.input["resume"] === "string" && event.input["resume"] !== ""
+            const resume = agent && isResume(event.input)
             const current =
               managed || workflow || resume ? yield* currentProfileRouting(ctx.cwd, env) : false
             if (current === undefined && held?.profileRouting !== true)
@@ -2186,8 +2187,7 @@ export const createExtension =
         )
       const agent = event.toolName === "Agent" || event.toolName === "agent"
       const managed = agent && isManagedProfileAgent(event.input["subagent_type"])
-      const resume =
-        agent && typeof event.input["resume"] === "string" && event.input["resume"] !== ""
+      const resume = agent && isResume(event.input)
       const workflow =
         event.toolName === "SubagentWorkflow" || event.toolName === "subagent_workflow"
       if (!managed && !resume && !workflow) return held?.gatesOff === true ? undefined : gate()

@@ -1,6 +1,7 @@
 import { $ } from "bun"
 import { Console, Data, Effect, Schema } from "effect"
 
+import { Comparison, isAhead, movedDevHead } from "./dev-head.ts"
 import { verifyDevPublication } from "./verify-dev-publication.ts"
 
 const RecordOfUnknown = Schema.Record(Schema.String, Schema.Unknown)
@@ -27,7 +28,6 @@ const DevHead = open({
   commit: open({ sha: Schema.String }),
 })
 const DevTag = open({ dev: Schema.optionalKey(Schema.String) })
-const Comparison = open({ status: Schema.String })
 /**
  * Fifteen-second npm dev channel readbacks after an accepted publish. npm made staged versions
  * public 2.5 to 5.5 minutes after the publish step began, so 17 attempts (4.25 minutes) failed two
@@ -219,7 +219,7 @@ const descendsFrom = (
   }).pipe(
     Effect.flatMap((input) => decode(Comparison, input)),
     Effect.mapError(headMoved),
-    Effect.map(({ status }) => status === "ahead"),
+    Effect.map(isAhead),
   )
 
 /**
@@ -230,13 +230,12 @@ const movedDescendant = (
   context: TagContext,
   request: (url: string, init: RequestInit) => Promise<Response>,
 ) =>
-  Effect.gen(function* () {
-    const head = yield* readProtectedDev(context, request)
-    if (head === context.commit) return undefined
-    if (!/^[a-f0-9]{40}$/.test(head)) return yield* headMoved()
-    if (yield* descendsFrom(context, head, request)) return head
-    return yield* headMoved()
-  })
+  movedDevHead(
+    context.commit,
+    readProtectedDev(context, request),
+    (head) => descendsFrom(context, head, request),
+    headMoved,
+  )
 
 /**
  * Confirm, after this run wrote to npm or found its version there, that the protected dev head is

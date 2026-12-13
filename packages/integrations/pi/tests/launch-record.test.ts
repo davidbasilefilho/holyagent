@@ -125,6 +125,27 @@ describe("the launch record", () => {
       })
   })
 
+  // The package's `thinking` is the effort a launch ran at. Reviewer.testing's route pins xhigh,
+  // which a launch that passes none, or something that is not a level, keeps.
+  test.each([
+    ["medium", "medium"],
+    [" LOW ", "low"],
+    [undefined, "xhigh"],
+    ["turbo", "xhigh"],
+  ] as const)("records the effort of the launch (thinking %p) as %p", async (thinking, effort) => {
+    const { id, prompt, agent, context } = await dispatched()
+    const { emit } = register()
+    const event = launched(prompt, agent)
+    await emit({
+      ...event,
+      input: { ...event.input, ...(thinking === undefined ? {} : { thinking }) },
+    })
+    expect(await agentOf(context, id)).toBe("pi:abc123")
+    expect((await Effect.runPromise(assignment.show(context, { id }))).specialist?.effort).toBe(
+      effort,
+    )
+  })
+
   test("a launch without the dispatch marker records nothing", async () => {
     const { id, prompt, agent, context } = await dispatched()
     const { emit } = register()

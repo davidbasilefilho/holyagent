@@ -5,6 +5,7 @@ import { Effect } from "effect"
 
 import { recordedLaunch, safeAgentId } from "../../../runtime/src/cli/agent-launch.ts"
 import { canonicalPiToolName } from "../../../runtime/src/domain/host.ts"
+import { isResume } from "./specialists.ts"
 
 /**
  * The longest the recording may take, in milliseconds: as long as the Claude host gives its hook. A
@@ -50,8 +51,7 @@ export const registerLaunchRecord = (pi: ExtensionAPI, options: LaunchRecordOpti
     if (canonicalPiToolName(event.toolName) !== "Agent" || event.isError) return undefined
     if (options.isChild() || options.off()) return undefined
     const input = event.input
-    const resumed = typeof input["resume"] === "string" && input["resume"] !== ""
-    if (resumed) return undefined
+    if (isResume(input)) return undefined
     const agent = reportedAgent(event.details)
     const type = input["subagent_type"]
     return Effect.runPromise(
@@ -60,6 +60,8 @@ export const registerLaunchRecord = (pi: ExtensionAPI, options: LaunchRecordOpti
         // The package matches types without regard to case or surrounding space, so a launch it
         // runs is recorded under the type the Assignment names.
         type: typeof type === "string" ? type.trim().toLowerCase() : type,
+        // The package's `thinking` is the effort the launch ran at, which the record keeps.
+        effort: input["thinking"],
         agentId: agent === undefined ? undefined : `pi:${agent}`,
         cwd: resolve(ctx.cwd),
         env: options.env,

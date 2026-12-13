@@ -21,3 +21,13 @@ export const SCREEN_SPECIALIST_NAMES: ReadonlyArray<string> = ROUTES.flatMap((ro
 
 /** Every agent type a launch may name: the 18 specialists, each with and without the screen tools. */
 export const AGENT_TYPES: ReadonlyArray<string> = [...SPECIALIST_NAMES, ...SCREEN_SPECIALIST_NAMES]
+
+/**
+ * Whether the input of the package's `Agent` tool resumes an existing agent: its `resume` is that
+ * agent's id, so a missing, non-string or blank value names none and the call is a fresh launch
+ * that every launch check applies to.
+ */
+export const isResume = (input: Readonly<Record<string, unknown>>): boolean => {
+  const { resume } = input
+  return typeof resume === "string" && resume.trim() !== ""
+}
