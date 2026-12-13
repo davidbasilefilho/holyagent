@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { delimiter, join } from "node:path"
 
 import { Effect } from "effect"
 
 import { isCaretBoundary, isMiseVersion, isPypiRange, parseMiseTools } from "./dependency-pins.ts"
 import {
+  checkMiseLock,
+  CommandError,
   execute,
+  FileError,
+  LockStale,
+  lockPlatforms,
   main,
   manifestFiles,
   MISE_SOURCES,
@@ -48,14 +53,25 @@ const survey = (...pins: ReadonlyArray<Pin>): Survey => ({
   pypiPackages: new Map(),
 })
 
-/** Steps that read a fixed survey and count the writes asked for. */
-const steps = (found: Survey) => {
+/**
+ * Steps that read a fixed survey and count the writes asked for. `stale` is what the lock check
+ * reports (a current `mise.lock` when empty); `order` lists the writes in the order they happened.
+ */
+const steps = (found: Survey, stale: ReadonlyArray<string> = []) => {
   const calls = { survey: 0, apply: 0 }
+  const lock = { checks: 0, refreshes: 0 }
+  const order: Array<string> = []
   const stand: Steps = {
     survey: () => Effect.sync(() => ((calls.survey += 1), found)),
-    apply: () => Effect.sync(() => void (calls.apply += 1)),
+    apply: () => Effect.sync(() => void ((calls.apply += 1), order.push("apply"))),
+    checkLock: () =>
+      Effect.suspend(() => {
+        lock.checks += 1
+        return stale.length === 0 ? Effect.void : Effect.fail(new LockStale({ problems: stale }))
+      }),
+    refreshLock: () => Effect.sync(() => void ((lock.refreshes += 1), order.push("refreshLock"))),
   }
-  return { calls, stand }
+  return { calls, lock, order, stand }
 }
 
 let root = ""
@@ -96,10 +112,43 @@ describe("--check", () => {
     expect(await files()).toEqual([])
   })
 
-  test("passes when no pin is behind", async () => {
-    const { calls, stand } = steps(survey(pin("1.0.0", "1.0.0")))
+  test("passes when no pin is behind and mise.lock is current", async () => {
+    const { calls, lock, stand } = steps(survey(pin("1.0.0", "1.0.0")))
     await Effect.runPromise(execute(["--check", root], stand))
     expect(calls).toEqual({ survey: 1, apply: 0 })
+    expect(lock).toEqual({ checks: 1, refreshes: 0 })
+    expect(logged.join("\n")).toContain("mise.lock is current")
+  })
+
+  test("fails with LockStale and lists the problems when only mise.lock is behind", async () => {
+    const problems = ["bun@2 is not in the lockfile", "hk@3 is not in the lockfile"]
+    const { calls, lock, stand } = steps(survey(pin("1.0.0", "1.0.0")), problems)
+    const error = await Effect.runPromise(Effect.flip(execute(["--check", root], stand)))
+    expect(error).toBeInstanceOf(LockStale)
+    expect((error as LockStale).problems).toEqual(problems)
+    expect(calls).toEqual({ survey: 1, apply: 0 })
+    expect(lock).toEqual({ checks: 1, refreshes: 0 })
+    expect(logged).toContain("mise.lock: bun@2 is not in the lockfile")
+    expect(logged).toContain("mise.lock: hk@3 is not in the lockfile")
+    expect(await files()).toEqual([])
+  })
+
+  test("lists the lock problems and fails with PinsBehind when a pin is behind too", async () => {
+    const { stand } = steps(survey(pin("1.0.0", "1.1.0")), ["bun@2 is not in the lockfile"])
+    const error = await Effect.runPromise(Effect.flip(execute(["--check", root], stand)))
+    expect(error).toBeInstanceOf(PinsBehind)
+    expect(logged).toContain("mise.lock: bun@2 is not in the lockfile")
+  })
+
+  test("lets a failure of the lock check itself through, not reading it as a stale lock", async () => {
+    const { stand } = steps(survey())
+    const unreadable = new FileError({ file: "mise.toml", cause: "no platform" })
+    const error = await Effect.runPromise(
+      Effect.flip(
+        execute(["--check", root], { ...stand, checkLock: () => Effect.fail(unreadable) }),
+      ),
+    )
+    expect(error).toBe(unreadable)
   })
 
   test("main turns the failure into a failing exit code", async () => {
@@ -111,13 +160,23 @@ describe("--check", () => {
     expect(code).toBe(1)
     expect(failed.join("\n")).toContain("PinsBehind")
   })
+
+  test("main turns a stale mise.lock into a failing exit code", async () => {
+    const { stand } = steps(survey(pin("1.0.0", "1.0.0")), ["bun@2 is not in the lockfile"])
+    await Effect.runPromise(main(["--check", root], stand))
+    const code = process.exitCode
+    process.exitCode = 0
+    expect(code).toBe(1)
+    expect(failed.join("\n")).toContain("LockStale")
+  })
 })
 
 describe("--dry-run", () => {
   test("lists every pin, succeeds when pins are behind, and never applies or writes", async () => {
-    const { calls, stand } = steps(survey(pin("1.0.0", "1.1.0"), pin("2.0.0", "2.0.0")))
+    const { calls, lock, stand } = steps(survey(pin("1.0.0", "1.1.0"), pin("2.0.0", "2.0.0")))
     await Effect.runPromise(execute(["--dry-run", root], stand))
     expect(calls).toEqual({ survey: 1, apply: 0 })
+    expect(lock).toEqual({ checks: 0, refreshes: 0 })
     expect(logged.join("\n")).toContain("1.0.0 -> 1.1.0")
     expect(logged.join("\n")).toContain("2.0.0 -> 2.0.0")
     expect(await files()).toEqual([])
@@ -125,10 +184,28 @@ describe("--dry-run", () => {
 })
 
 describe("without a flag", () => {
-  test("applies the survey once", async () => {
-    const { calls, stand } = steps(survey(pin("1.0.0", "1.1.0")))
+  test("applies the survey once, then refreshes mise.lock from the mise.toml it wrote", async () => {
+    const { calls, lock, order, stand } = steps(survey(pin("1.0.0", "1.1.0")))
     await Effect.runPromise(execute([root], stand))
     expect(calls).toEqual({ survey: 1, apply: 1 })
+    expect(lock).toEqual({ checks: 0, refreshes: 1 })
+    expect(order).toEqual(["apply", "refreshLock"])
+  })
+
+  test("refreshes mise.lock even when every pin is current, so a tool moves within its prefix", async () => {
+    const { lock, stand } = steps(survey(pin("1.0.0", "1.0.0")))
+    await Effect.runPromise(execute([root], stand))
+    expect(lock.refreshes).toBe(1)
+  })
+
+  test("leaves mise.lock alone when applying the survey fails", async () => {
+    const { lock, stand } = steps(survey(pin("1.0.0", "1.1.0")))
+    const failure = new CommandError({ command: "bun update", exitCode: 1 })
+    const error = await Effect.runPromise(
+      Effect.flip(execute([root], { ...stand, apply: () => Effect.fail(failure) })),
+    )
+    expect(error).toBe(failure)
+    expect(lock.refreshes).toBe(0)
   })
 
   test("refuses an unknown flag before it surveys anything", async () => {
@@ -193,6 +270,83 @@ describe("the mise tools of this repository", () => {
     const versioned = (await tools()).filter(({ version }) => /^\d/.test(version))
     expect(versioned.length).toBeGreaterThanOrEqual(2)
     for (const { name } of versioned) expect(MISE_SOURCES[name]).toBeDefined()
+  })
+})
+
+describe("mise.lock", () => {
+  const repository = join(import.meta.dir, "..")
+  const miseToml = (tool: string, platforms: string) =>
+    `[tools]\nnode = "${tool}"\n\n[settings]\nlockfile = true\nlockfile_platforms = ${platforms}\n\n[tasks.build]\nrun = ["a", { task = "b" }]\n`
+  // `mise lock --check` reads only the lockfile, so a made-up download is enough for it.
+  const lockfile = `[[tools.node]]
+version = "24.0.0"
+backend = "core:node"
+specifiers = ["24"]
+
+[tools.node."platforms.linux-x64"]
+checksum = "sha256:${"0".repeat(64)}"
+url = "https://example.invalid/node-v24.0.0-linux-x64.tar.gz"
+`
+  const write = (toml: string) => Bun.write(join(root, "mise.toml"), toml)
+
+  /**
+   * The stale lock `checkMiseLock` finds in a fixture of `toml` and the lockfile above, or
+   * `undefined` when it is current. Mise has to trust the fixture: it is a fresh temporary folder.
+   */
+  const check = async (toml: string) => {
+    await write(toml)
+    await Bun.write(join(root, "mise.lock"), lockfile)
+    const before = process.env["MISE_TRUSTED_CONFIG_PATHS"]
+    process.env["MISE_TRUSTED_CONFIG_PATHS"] =
+      before === undefined ? root : [before, root].join(delimiter)
+    try {
+      return await Effect.runPromise(
+        checkMiseLock(root).pipe(
+          Effect.as(undefined),
+          Effect.catchTag("LockStale", Effect.succeed),
+        ),
+      )
+    } finally {
+      if (before === undefined) delete process.env["MISE_TRUSTED_CONFIG_PATHS"]
+      else process.env["MISE_TRUSTED_CONFIG_PATHS"] = before
+    }
+  }
+
+  test("lockPlatforms reads lockfile_platforms of [settings], whatever else mise.toml holds", async () => {
+    await write(miseToml("24", '["linux-x64", "windows-x64"]'))
+    expect(await Effect.runPromise(lockPlatforms(root))).toEqual(["linux-x64", "windows-x64"])
+  })
+
+  test("lockPlatforms fails with a FileError when no platform is named or the file is not TOML", async () => {
+    for (const toml of [
+      '[tools]\nnode = "24"\n',
+      "[settings]\nlockfile = true\n",
+      miseToml("24", "[]"),
+      "[tools\nnode = ",
+    ]) {
+      await write(toml)
+      expect(await Effect.runPromise(Effect.flip(lockPlatforms(root)))).toBeInstanceOf(FileError)
+    }
+  })
+
+  test("the committed mise.lock is current with mise.toml, on every platform of CI", async () => {
+    await Effect.runPromise(checkMiseLock(repository))
+  })
+
+  test("checkMiseLock passes for a lock that matches mise.toml", async () => {
+    expect(await check(miseToml("24", '["linux-x64"]'))).toBeUndefined()
+  })
+
+  test("checkMiseLock fails with LockStale when a request has no matching locked version", async () => {
+    const stale = await check(miseToml("26", '["linux-x64"]'))
+    expect(stale).toBeInstanceOf(LockStale)
+    expect(stale?.problems.join("\n")).toContain("node@26")
+  })
+
+  test("checkMiseLock fails with LockStale when a platform of mise.toml is not locked", async () => {
+    const stale = await check(miseToml("24", '["linux-x64", "macos-arm64"]'))
+    expect(stale).toBeInstanceOf(LockStale)
+    expect(stale?.problems.join("\n")).toContain("macos-arm64")
   })
 })
 
