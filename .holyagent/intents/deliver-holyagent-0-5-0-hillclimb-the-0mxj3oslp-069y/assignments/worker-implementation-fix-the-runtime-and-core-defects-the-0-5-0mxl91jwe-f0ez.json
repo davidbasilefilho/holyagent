@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0mxl91jwe-f0ez",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "fix-the-runtime-and-core-defects-the-0-5",
+  "objective": "Fix the runtime and core defects the 0.5.0 release review found, and stop the Kimi session core from embedding the install path twice, each with a test.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-review-runtime (branch fix/release-review-runtime, from dev 73b90bc6, deps installed). Diff file: /home/user/holyagent-work/repair-runtime.diff.",
+    "From /home/user/holyagent-work/reports2/assignment-0mxl7erfq-jqqu.md: F1 (in a cloud session every setup run exits 0 on failure, --undo and --dry-run included; keep exit 0 and the cloud note only for the environment script's apply run); F2 (the new shell-safe remote character filter refuses telemetry remotes already configured on 0.4.5, such as bracketed IPv6 hosts, parentheses or non-ASCII hosts, on every sync; apply it only where a URL is written onto a setup line, keep the 0.4.5 rule at sync time, and make the message accurate); F3 (any non-empty HOLYAGENT_LEASE_HELD skips the heavy-check slot; honor it only for a live lease); F4 (docs/telemetry.md says recording: off where the CLI prints recording: false); F5 (empty-string machine id sentinel in finishOpenMerge); F7 (adoptSoon marker without exclusive create, unlike syncSoon); F6 duplication (one helper for the message of an unknown error, one lazy settings loader, and withoutNamespace in cli/agent-launch.ts replaced by core agentTypeName).",
+    "From /home/user/holyagent-work/reports2/assignment-0mxl7equy-j9zm.md: O2 (dispatch samples the CPU for 250 ms on every call; read the machine only for a writer Assignment); O5 (on Codex, record --type holyagent-<agent> is refused with advice naming Claude agents; accept the Codex prefix); O6 (Integration defined twice in core config/settings.ts and setup/integration.ts; derive one from the other); O7 (dead export CLOUD_FIX); O8 (add tests for the state sync unrelated-histories refusal and the network timeout).",
+    "Pre-existing defect: the Kimi family's Pi session core embeds the HolyAgent install path twice, so with a long install path the status line narrows above about 44 path characters and the core passes its 9,400 cap at about 87-114 characters (it degrades by dropping the requirements, then the objective row). Find where the path is embedded (packages/runtime/src/cli/sessioncontext.ts and what it assembles) and name it once, with a test using a long install root.",
+    "Run the targeted tests of what you change, plus 'export PATH=$HOME/.local/bin:$PATH; bunx --no-install mise run build' (it regenerates the committed plugin and Codex files; generated changes it makes are expected). Do not run the full 'mise run verify'; the root runs it once per branch. Make no git commits, branch switches or edits under .git or .holyagent; report the changed paths and save 'git diff' to the diff file named below. Follow AGENTS.md at the worktree root: Effect for effects and tagged errors (no try/catch, async, new Promise or Promise statics in runtime and CLI source), Effect Schema at data boundaries, JSDoc on every exported symbol, Bun APIs first. Each behavior fix carries a test that fails without it."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each listed finding is fixed as described, or reported with evidence that it is not a defect",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior fix has a test that fails on the 73b90bc6 code",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The targeted tests of every changed module pass and no existing behavior outside the findings changes",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The duplication named in F6 and O6 is reduced to one definition each",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "targeted-tests",
+    "build"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests/sessioncontext.test.ts",
+    "packages/core/src/api",
+    "packages/core/src/domain/launch.ts",
+    "packages/core/src/domain/lease.ts",
+    "packages/core/src/setup",
+    "packages/core/src/config",
+    "packages/core/src/state",
+    "packages/core/tests",
+    "docs/telemetry.md",
+    "packages/runtime/tests/setup-cloud.test.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/lease-cli.test.ts",
+    "packages/runtime/tests/launch-record.test.ts",
+    "packages/runtime/tests/assignment-cli.test.ts",
+    "packages/runtime/tests/state-sync.test.ts",
+    "packages/runtime/tests/codex-host.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T02:53:25.886Z"
+}
