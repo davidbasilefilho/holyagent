@@ -5,7 +5,7 @@ import { Data, Effect, Option, Schema } from "effect"
 
 import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { sharedMachineFile } from "./machine.ts"
-import { remoteProblem } from "./remote.ts"
+import { savedRemoteProblem } from "./remote.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -43,8 +43,8 @@ export const sharedRemoteFile = (env: Env): string | undefined => {
 
 /**
  * The remote the person chose at setup, or undefined when there is none, the file cannot be read or
- * its URL fails the rule of `telemetry remote` (see `remoteProblem`): a file written by other means
- * is held to the same rule as every sync. Never writes.
+ * its URL fails the rule of `telemetry remote` (see `savedRemoteProblem`): a file written by other
+ * means is held to the same rule as every sync. Never writes.
  */
 export const readSharedRemote = (env: Env): Effect.Effect<string | undefined> => {
   const file = sharedRemoteFile(env)
@@ -52,7 +52,7 @@ export const readSharedRemote = (env: Env): Effect.Effect<string | undefined> =>
   return Effect.try(() => readFileSync(file, "utf8")).pipe(
     Effect.map((text) => {
       const decoded = decodeFile(text)
-      return Option.isSome(decoded) && remoteProblem(decoded.value.url) === undefined
+      return Option.isSome(decoded) && savedRemoteProblem(decoded.value.url) === undefined
         ? decoded.value.url
         : undefined
     }),

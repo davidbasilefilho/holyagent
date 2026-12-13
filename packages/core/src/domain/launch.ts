@@ -16,9 +16,17 @@ import type { SpecialistEntry } from "./specialists.ts"
 /** The plugin namespace Claude Code knows the specialists under: `holyagent:default-writer`. */
 const NAMESPACE_PREFIX = "holyagent:"
 
-/** An agent type as it was launched, without its plugin namespace. */
-export const agentTypeName = (type: string): string =>
-  type.startsWith(NAMESPACE_PREFIX) ? type.slice(NAMESPACE_PREFIX.length) : type
+/** The prefix of the profile names setup writes for Codex: `holyagent-worker-implementation`. */
+const CODEX_PREFIX = "holyagent-"
+
+/**
+ * An agent type as it was launched, without the prefix its host puts on it: Claude Code's plugin
+ * namespace (`holyagent:`) or the name of a Codex profile (`holyagent-`).
+ */
+export const agentTypeName = (type: string): string => {
+  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value))
+  return prefix === undefined ? type : type.slice(prefix.length)
+}
 
 /**
  * What a launch ran as. `tier` and `kind` are the base agent's and are absent when the launch did

@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { availableParallelism, cpus, freemem, loadavg } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 
 import { Data, Effect } from "effect"
 
@@ -77,6 +77,20 @@ const holder = (
       () => Effect.succeed("free" as const),
     ),
   )
+
+/**
+ * Whether `path` is a heavy-check lease file that a live holder has now: a file named like one,
+ * whose process is alive and whose heartbeat is fresh. A path that is missing, that names another
+ * kind of file, or whose holder has died or stopped beating is not, so a process that kept the path
+ * (in its environment, say) after the lease was released cannot pass for a holder of one.
+ */
+export const isLiveLease = (path: string): Effect.Effect<boolean> =>
+  FILE.test(basename(path))
+    ? holder(path).pipe(
+        Effect.map((state) => state === "live"),
+        Effect.orElseSucceed(() => false),
+      )
+    : Effect.succeed(false)
 
 /**
  * The folder the heavy-check lease lives in: `holyagent-lease-<user>` in the OS temp folder named

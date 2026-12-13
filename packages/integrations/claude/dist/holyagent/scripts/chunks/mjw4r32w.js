@@ -78,5 +78,7 @@ var userFiles = (env) => {
 
 class SetupFailure extends TaggedError("SetupFailure") {
 }
+var errorMessage = (error) => error instanceof Error ? error.message : String(error);
+var errorDetail = (error) => typeof error === "object" && error !== null && ("detail" in error) ? String(error.detail) : errorMessage(error);
 
-export { StateIo, CorruptRecord, StateLocked, StateModeRefused, io, hasCode, readText, readJson, encodeJson, commitFile, firstNonEmpty, nativeEnvValue, definedEnv, homeDirectory, nativeUserHome, claudeConfigDirectory, userFiles, SetupFailure };
+export { StateIo, CorruptRecord, StateLocked, StateModeRefused, io, hasCode, readText, readJson, encodeJson, commitFile, firstNonEmpty, nativeEnvValue, definedEnv, homeDirectory, nativeUserHome, claudeConfigDirectory, userFiles, SetupFailure, errorMessage, errorDetail };

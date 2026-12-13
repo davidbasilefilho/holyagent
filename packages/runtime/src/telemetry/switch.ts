@@ -1,12 +1,10 @@
+import { loadSettings } from "@holyagent/core/config/settings-lazy.ts"
 import { Effect } from "effect"
 
+import { errorMessage } from "../setup/errors.ts"
 import type { Harness } from "./folder.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
-
-// The settings module carries the config schema, so only a command that writes a telemetry setting
-// loads it.
-const settings = () => Effect.promise(() => import("@holyagent/core/config/settings.ts"))
 
 // The marker functions are small and need no git, so they load apart from the repository.
 const marker = () => Effect.promise(() => import("./marker.ts"))
@@ -23,7 +21,7 @@ export const writeTelemetrySetting = (
   value: boolean,
 ) =>
   Effect.gen(function* () {
-    const core = yield* settings()
+    const core = yield* loadSettings()
     const sources = { env, root: undefined }
     const view = yield* core.settingsView(sources, integration)
     const overridden =
@@ -63,7 +61,7 @@ export const setRecording = (env: Env, harness: Harness, folder: string, on: boo
             Effect.flatMap(({ writeMarker }) => writeMarker(folder)),
             Effect.as<RecordingChange>({
               changed: true,
-              hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
+              hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`,
             }),
           ),
         ),

@@ -2,9 +2,13 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { chmod, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
+import { syncState } from "@holyagent/core/state/sync.ts"
+import { Effect, Fiber } from "effect"
+import { TestClock } from "effect/testing"
+
 import { fromGitPath } from "../src/domain/paths.ts"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
-import { cleanup, fakeGitHub, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
+import { cleanup, fakeGitHub, GIT_ENV, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -236,6 +240,75 @@ describe("state sync in branch mode", () => {
     expect(
       await sh(tree, ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"]).catch(() => "none"),
     ).toBe("none")
+  })
+
+  test("refuses histories that share no commit, aborts the merge and changes nothing", async () => {
+    const remote = await bareRemote()
+    const first = await firstClone(remote)
+    // A repository made apart from the first clone, with a main of its own, shares no commit with
+    // it: the state branches each starts from their main have no common root.
+    const second = await scratch("holyagent-apart-")
+    await sh(second, ["git", "init", "-q", "-b", "main", "."])
+    await sh(second, ["git", "config", "holyagent.stateMode", "branch"])
+    await sh(second, ["git", "config", "user.name", OWNER.name])
+    await sh(second, ["git", "config", "user.email", OWNER.email])
+    await sh(second, ["git", "remote", "add", "origin", remote])
+    await seed(second, { "b.txt": "b\n" })
+    await createIntent(second, "Ship the printer")
+    await createIntent(first, "Ship the parser")
+    toon(await sync(first))
+    const remoteHead = await head(remote)
+    const localHead = await head(second)
+
+    const result = await sync(second)
+
+    expect(result.code).toBe(3)
+    expect(said(result)).toContain("StateSyncRefused")
+    expect(said(result)).toContain("share no history")
+    expect(said(result)).toContain("Nothing was changed")
+    expect(await head(remote)).toBe(remoteHead)
+    expect(await head(second)).toBe(localHead)
+    const tree = await stateTree(second)
+    expect(await sh(tree, ["git", "status", "--porcelain"])).toBe("")
+    expect(
+      await sh(tree, ["git", "rev-parse", "-q", "--verify", "MERGE_HEAD"]).catch(() => "none"),
+    ).toBe("none")
+  })
+
+  test("gives up on a fetch that does not finish within the time allowed and changes nothing", async () => {
+    const remote = await bareRemote()
+    const dir = await firstClone(remote)
+    await createIntent(dir, "Ship the parser")
+    toon(await sync(dir))
+    await planAssignment(dir, "Build the printer", "src/printer.ts")
+    const before = await head(dir)
+    // An ssh stand-in that never answers: it says it started, then waits far longer than the test.
+    const scripts = await scratch("holyagent-ssh-")
+    const started = join(scripts, "started")
+    const ssh = join(scripts, "hanging-ssh")
+    await writeFile(ssh, `#!/bin/sh\ntouch "${started}"\nsleep 120\n`)
+    await chmod(ssh, 0o755)
+    await sh(dir, ["git", "remote", "set-url", "origin", `ssh://localhost${remote}`])
+    await sh(dir, ["git", "config", "core.sshCommand", ssh])
+
+    const failure = await Effect.runPromise(
+      Effect.gen(function* () {
+        const syncing = yield* Effect.forkChild(syncState(dir, { HOME: dir, ...GIT_ENV }))
+        // The fetch is under way once the stand-in ran; the clock then passes the fetch's time limit.
+        yield* Effect.promise(async () => {
+          for (let waited = 0; waited < 20_000 && !(await Bun.file(started).exists()); waited += 25)
+            await Bun.sleep(25)
+        })
+        expect(yield* Effect.promise(() => Bun.file(started).exists())).toBe(true)
+        yield* TestClock.adjust("31 seconds")
+        return yield* Effect.flip(Fiber.join(syncing))
+      }).pipe(Effect.provide(TestClock.layer())),
+    )
+
+    expect(failure._tag).toBe("StateIo")
+    expect(failure).toMatchObject({ cause: "git fetch did not finish within 30 seconds" })
+    expect(await head(dir)).toBe(before)
+    expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
   })
 
   test("refuses a push the remote rejects, keeps the local commits and exits non-zero", async () => {

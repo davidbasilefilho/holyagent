@@ -258,6 +258,35 @@ describe("dispatch, record and reconcile under the codex host", () => {
     ).toMatchObject({ id, state: "Running", agent: "019a-7c3e-agent" })
   })
 
+  test("a launch is recorded under the profile name the dispatch gave, and a type that no route allows is refused with the profile name to launch", async () => {
+    await createIntent()
+    const dispatched = data(await cli(["assignment", "dispatch"], writer))
+    const id = String(dispatched.id)
+    const profile = String(dispatched.agent)
+    expect(profile).toBe("holyagent-worker-implementation")
+
+    const wrong = await cli([
+      "assignment",
+      "record",
+      id,
+      "--agent",
+      "019a-7c3e-agent",
+      "--type",
+      "holyagent-reviewer-code",
+    ])
+    expect(wrong.code).toBe(2)
+    // Codex launches the profile, so that is the name the refusal gives, and no Claude agent's.
+    expect(wrong.stderr).toContain(`launch ${profile}`)
+    expect(wrong.stderr).not.toContain("holyagent:")
+    expect(wrong.stderr).not.toContain("default-writer")
+
+    expect(
+      data(
+        await cli(["assignment", "record", id, "--agent", "019a-7c3e-agent", "--type", profile]),
+      ),
+    ).toMatchObject({ id, state: "Running", agent: "019a-7c3e-agent" })
+  })
+
   test("reconcile and an evidence gap name Codex's tools", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "dispatch"], writer)).id)

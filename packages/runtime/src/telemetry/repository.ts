@@ -912,12 +912,13 @@ const blobAt = (folder: string, env: Env, path: string, ref: string) =>
  * Settles what a merge left conflicted, when every conflicted path is one the sync can settle
  * without losing a record: a run file takes the union of both sides' lines and of the lines
  * appended to the working file meanwhile ({@link unionOfLines}), and a machine's `meta.json` takes
- * this machine's own file for itself and the remote's for another machine. Says false, changing
+ * this machine's own file for itself and the remote's for another machine (`machine` is undefined
+ * when this machine has no id yet, so every `meta.json` is another machine's). Says false, changing
  * nothing, when a conflicted path is anything else (such as a folder where a file is expected) or
  * there is none, leaving the merge for the caller to abort; fails when a file cannot be read or
  * written.
  */
-const settleConflicts = (folder: string, env: Env, machine: string) =>
+const settleConflicts = (folder: string, env: Env, machine: string | undefined) =>
   Effect.gen(function* () {
     const paths = yield* unmergedPaths(folder, env)
     const unsettled = paths.filter((path) => !RUN_PATH.test(path) && !META_PATH.test(path))
@@ -1155,7 +1156,7 @@ const abortMerge = (folder: string, env: Env) =>
  * sync and leaves the settled merge open, so the next sync commits it ({@link finishOpenMerge})
  * with every run it holds; an abort there would put the files back and rest on the rescue alone.
  */
-const concludeMerge = (folder: string, env: Env, machine: string) =>
+const concludeMerge = (folder: string, env: Env, machine: string | undefined) =>
   Effect.gen(function* () {
     const settled = yield* settleConflicts(folder, env, machine).pipe(
       Effect.catch(() => Effect.succeed(false)),
@@ -1213,7 +1214,7 @@ const holdsTheirRuns = (folder: string, env: Env) =>
  * repository as it is and no run dropped; `telemetry` shows the failure and the next sync tries
  * again.
  */
-const finishOpenMerge = (folder: string, env: Env, machine: string) =>
+const finishOpenMerge = (folder: string, env: Env, machine: string | undefined) =>
   Effect.gen(function* () {
     const merging = yield* mergeRecorded(folder, env)
     const conflicted = (yield* unmergedPaths(folder, env)).length > 0
@@ -1609,9 +1610,7 @@ export const sync = (folder: string, env: Env) =>
         ),
       )
     // Before anything is committed: see finishOpenMerge.
-    yield* kept(
-      finishOpenMerge(folder, env, (yield* readMachineId(folder, sharedMachineFile(env))) ?? ""),
-    )
+    yield* kept(finishOpenMerge(folder, env, yield* readMachineId(folder, sharedMachineFile(env))))
     const machine = yield* ensureMachineId(
       folder,
       sharedMachineFile(env),

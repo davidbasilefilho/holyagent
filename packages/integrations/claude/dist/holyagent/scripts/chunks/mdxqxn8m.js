@@ -18,7 +18,7 @@ import {
 import"./rmnb21s6.js";
 import {
   fillPackageRoot
-} from "./9tdfx4t4.js";
+} from "./ds8dr9cb.js";
 import {
   TaggedError
 } from "./2yc1n5w2.js";
@@ -1924,7 +1924,7 @@ var PI_REMINDERS = {
 };
 var PI_ROOT_CORE = coreOf(defaultFamily);
 var PI_SESSION_REMINDER = PI_REMINDERS[defaultFamily];
-var piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot);
+var piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot, undefined, { rootOnce: true });
 
 class OutputUnreadable extends TaggedError("OutputUnreadable") {
   get message() {

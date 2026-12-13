@@ -242,6 +242,32 @@ describe("a failed step in a cloud setup run", () => {
     expect(result.stdout).not.toContain(CLOUD_NOTE)
   })
 
+  test("--undo and --dry-run in a cloud session report a failure with exit 1 and no cloud note, as outside one", async () => {
+    await Bun.write(settingsFile(), "[1]")
+    for (const mode of [["--undo"], ["--dry-run"], ["--undo", "--dry-run"]]) {
+      for (const extra of [{ CLAUDE_CODE_REMOTE: "true" }, {}]) {
+        const result = await publicCli(
+          ["setup", "claude", "--non-interactive", "--skip-ctx7", ...mode, "--cloud"],
+          extra,
+        )
+        expect({ mode, extra, code: result.code }).toEqual({ mode, extra, code: 1 })
+        expect(result.stdout).toContain("! user settings: ")
+        expect(result.stdout).not.toContain(CLOUD_NOTE)
+      }
+    }
+    expect(await Bun.file(settingsFile()).text()).toBe("[1]")
+  })
+
+  test("a run from inside a session (CLAUDECODE=1) reports a failure with exit 1 and no cloud note", async () => {
+    await Bun.write(settingsFile(), "[1]")
+    const result = await publicCli(["setup", "claude", "--non-interactive", "--skip-ctx7"], {
+      CLAUDE_CODE_REMOTE: "true",
+      CLAUDECODE: "1",
+    })
+    expect(result.code, result.stdout + result.stderr).toBe(1)
+    expect(result.stdout).not.toContain(CLOUD_NOTE)
+  })
+
   test("without --cloud, outside a cloud session, the same failure exits 1", async () => {
     await installPrograms(home)
     const result = await publicCli(["setup", "claude", "--non-interactive"], {}, QUOTA_SPENT)

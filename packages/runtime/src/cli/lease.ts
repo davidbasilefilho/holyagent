@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os"
 
 import {
+  isLiveLease,
   type Lease,
   leaseDirectory,
   releaseLeaseSync,
@@ -29,6 +30,8 @@ const SIGNALS = [
  * finds it in its environment runs inside that lease: the gates a repository wires through `lease
  * run` (mise's check, lint and test) start under an outer `lease run ... verify`, and a second wait
  * for the one heavy slot of a small machine would block on the slot its own parent holds, forever.
+ * It counts only while that lease is held (see `isLiveLease`): a process that outlives the lease
+ * keeps the variable, and its later `lease run` takes a slot of its own.
  */
 export const HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD"
 
@@ -136,8 +139,11 @@ const leaseRun: Command = {
               Effect.map((code) => new Verbatim("", "", code)),
             )
       }
-      // Already inside a lease this process tree holds: run under it instead of waiting for it.
-      if ((call.env[HELD_LEASE_ENV] ?? "") !== "") return yield* run(undefined)
+      // Already inside a lease this process tree holds: run under it instead of waiting for it. The
+      // variable counts only while the lease it names is held: a process that outlived its lease
+      // keeps the variable, and must queue for a slot like any other.
+      const held = call.env[HELD_LEASE_ENV] ?? ""
+      if (held !== "" && (yield* isLiveLease(held))) return yield* run(undefined)
       return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait })
     }),
 }

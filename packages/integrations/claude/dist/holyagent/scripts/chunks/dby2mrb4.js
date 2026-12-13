@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./1xecfhs4.js";
+} from "./3hkamvj6.js";
 import {
   StateIo,
   CorruptRecord,
@@ -90,8 +90,9 @@ import {
   homeDirectory,
   claudeConfigDirectory,
   userFiles,
-  SetupFailure
-} from "./w4r7p9k9.js";
+  SetupFailure,
+  errorMessage
+} from "./mjw4r32w.js";
 import {
   is,
   decodeUnknownEffect,
@@ -218,14 +219,15 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./5503jw3h.js";
+} from "./49320tex.js";
 import {
   Usage,
+  INTEGRATIONS2,
   SCOPES,
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./vmx2wmc4.js";
+} from "./ewy8t2fa.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -309,7 +311,7 @@ import {
 
 import { readFile as readFile5, realpath as realpath5, stat as stat5 } from "fs/promises";
 import { tmpdir as tmpdir2 } from "os";
-import { basename as basename5, resolve as resolve6 } from "path";
+import { basename as basename6, resolve as resolve6 } from "path";
 
 var currentTimeMillis = currentTimeMillis2;
 
@@ -1422,7 +1424,11 @@ var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WOR
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 var NAMESPACE_PREFIX = "holyagent:";
-var agentTypeName = (type) => type.startsWith(NAMESPACE_PREFIX) ? type.slice(NAMESPACE_PREFIX.length) : type;
+var CODEX_PREFIX = "holyagent-";
+var agentTypeName = (type) => {
+  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value));
+  return prefix === undefined ? type : type.slice(prefix.length);
+};
 var passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
   return is(LaunchEffort)(level) ? level : undefined;
@@ -1777,7 +1783,7 @@ import {
   writeFile
 } from "fs/promises";
 import { availableParallelism, cpus, freemem, loadavg } from "os";
-import { join } from "path";
+import { basename, join } from "path";
 class LeaseIo extends TaggedError("LeaseIo") {
   get message() {
     return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
@@ -1806,6 +1812,7 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
     return "stale";
   return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
 }).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3("free")));
+var isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map3((state) => state === "live"), orElseSucceed(() => false)) : succeed3(false);
 var leaseDirectory = (env, temp) => join(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`);
 var liveLeases = (directory) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => forEach(names.filter((name) => FILE.test(name)), (name) => holder(join(directory, name)))), map3((states) => states.filter((state) => state === "live").length));
 var systemCpuTimes = () => {
@@ -1970,7 +1977,7 @@ import {
   stat as stat3,
   writeFile as writeFile3
 } from "fs/promises";
-import { basename as basename2, dirname as dirname4, join as join6, relative, sep } from "path";
+import { basename as basename3, dirname as dirname4, join as join6, relative, sep } from "path";
 
 import { link as link2, lstat as lstat2, mkdir as mkdir2, open, rename as rename2, rm, stat as stat2 } from "fs/promises";
 import { dirname } from "path";
@@ -2139,7 +2146,7 @@ import { execFile } from "child_process";
 import { createHash as createHash2 } from "crypto";
 import { constants } from "fs";
 import { link as link3, lstat as lstat3, mkdir as mkdir3, open as open2, readdir as readdir2, realpath, rename as rename3, rm as rm2 } from "fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join2, resolve } from "path";
+import { basename as basename2, dirname as dirname2, isAbsolute as isAbsolute2, join as join2, resolve } from "path";
 import { promisify } from "util";
 var MigrationJournalFile = Struct({
   path: String2,
@@ -2349,7 +2356,7 @@ var ensureMigrationJournalDirectory = async (directory) => {
     throw new Error(`cannot create private journal directory: ${problem}`);
 };
 var temporaryAlias = async (location, info) => {
-  const prefix = `${basename(location.path)}.`;
+  const prefix = `${basename2(location.path)}.`;
   const names = await readdir2(dirname2(location.path));
   const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
   const aliases = [];
@@ -3638,7 +3645,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
 var LOCAL_FILES = new Set(["local/specialists.json"]);
 var fileExists2 = (path) => io(path, () => stat3(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 var kindAt = (path) => io(path, () => lstat5(path)).pipe(map3((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed3(undefined)));
-var realStateFolder = (root) => canonical(dirname4(root)).pipe(map3((parent) => join6(parent, basename2(root))));
+var realStateFolder = (root) => canonical(dirname4(root)).pipe(map3((parent) => join6(parent, basename3(root))));
 var requireStateFolder = (root) => kindAt(root).pipe(flatMap((kind) => kind === undefined || kind === "directory" ? void_ : fail3(new StateIo({
   path: root,
   cause: `a ${kind} stands where the state folder is to be; the state worktree must hold a real folder, so remove it`
@@ -4594,7 +4601,7 @@ var activeCooldowns = (directory, now) => gen(function* () {
 });
 
 import { lstat as lstat6, realpath as realpath4 } from "fs/promises";
-import { basename as basename3, dirname as dirname5, isAbsolute as isAbsolute5, join as join9, resolve as resolve4, sep as sep2 } from "path";
+import { basename as basename4, dirname as dirname5, isAbsolute as isAbsolute5, join as join9, resolve as resolve4, sep as sep2 } from "path";
 var canonical2 = (path) => io(path, () => realpath4(path)).pipe(catch_((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail3(new InvalidDraft({
@@ -4609,7 +4616,7 @@ var canonical2 = (path) => io(path, () => realpath4(path)).pipe(catch_((error) =
       return fail3(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname5(path)).pipe(map3((parent) => join9(parent, basename3(path))));
+    return canonical2(dirname5(path)).pipe(map3((parent) => join9(parent, basename4(path))));
   }));
 }));
 var comparable2 = (path) => resolve4(path).split(sep2).join("/").toLowerCase();
@@ -5421,7 +5428,7 @@ var renderJsonReport = (report) => [
 ].join(`
 `);
 
-import { basename as basename4, join as join16 } from "path";
+import { basename as basename5, join as join16 } from "path";
 
 import { createHash as createHash6 } from "crypto";
 var KEY_LENGTH = 32;
@@ -5805,7 +5812,7 @@ var dispatchedCall = (assignment, agent, briefPath, launch, form = "normal") => 
 var refused = (_hint) => (error) => new InvalidDraft({ message: error.message });
 var piJournalReports = (journal, source, calls) => decodePiJournal(journal, source).pipe(mapError(refused("Pass the <run id>.workflow.jsonl of the workflow run, unedited.")), map3((entries) => {
   const { reports, notReported } = matchJournal(entries, calls);
-  const run = basename4(source).replace(/\.workflow\.jsonl$/, "");
+  const run = basename5(source).replace(/\.workflow\.jsonl$/, "");
   return {
     reports: reports.map(({ id, report }) => ({ id, report })),
     notAssignmentIds: notReported.map(({ id, index, reason }) => ({
@@ -5915,7 +5922,7 @@ var dispatch = (context, input) => gen(function* () {
   const request = yield* decode3(schemas.dispatch, input);
   const generated = yield* newId("assignment");
   const at = yield* now;
-  return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, update }) => gen(function* () {
+  return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen(function* () {
     const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
     const requested = context.host === "codex" || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode3(Literals(["normal", "fast"]), rawProfile);
     const source = context.host === "pi" || requested !== undefined ? yield* loadConfigWithSource({
@@ -5929,7 +5936,10 @@ var dispatch = (context, input) => gen(function* () {
     const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined;
     const earlier = routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined;
     let chosen;
-    const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2())));
+    const roleTask = "id" in request ? yield* read(directory).pipe(map3(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed(() => {
+      return;
+    })) : request.roleTask;
+    const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
     const branch = yield* workTreeBranch(root, context.env);
     const result = yield* update((snapshot) => gen(function* () {
       const id = "id" in request ? request.id : generated;
@@ -5971,7 +5981,7 @@ var dispatch = (context, input) => gen(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch2(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => ("id" in request) ? fail3(over) : succeed3({ over })));
+      const attempt = yield* dispatch2(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => ("id" in request) ? fail3(over) : succeed3({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -6018,9 +6028,10 @@ var record = (context, input) => gen(function* () {
     const route = routeFor(found.roleTask);
     if ("agent" in request) {
       const agent = request.agent;
-      if (request.type !== undefined && !agentsFor(route, found.screen).includes(agentTypeName(request.type)))
+      const launchable = agentsFor(route, found.screen);
+      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
@@ -6107,7 +6118,7 @@ var reports = (context, input) => gen(function* () {
         reports: [...selected].map(([id, report]) => ({ id, report })),
         notAssignmentIds: rejected
       };
-    } else if (!basename5(source).endsWith(".workflow.jsonl")) {
+    } else if (!basename6(source).endsWith(".workflow.jsonl")) {
       found = yield* piRecordReports(text, source, snapshot.project.assignments.flatMap(({ id, specialist }) => specialist?.agentId !== undefined && (specialist.agentId.startsWith("pi:") || specialist.agentId.startsWith("pi-workflow:")) ? [{ id, agentId: specialist.agentId }] : []));
     } else {
       const settings = yield* loadConfigWithSource({
@@ -6959,7 +6970,7 @@ var INTEGRATION_LABELS = {
   codex: "Codex"
 };
 var integrationSwitch = (integration) => `${integration}.enable`;
-var switchOf = (path) => Object.keys(INTEGRATION_LABELS).find((integration) => integrationSwitch(integration) === path);
+var switchOf = (path) => INTEGRATIONS2.find((integration) => integrationSwitch(integration) === path);
 var Switch = Struct({ enable: optionalKey(Boolean2) });
 var SwitchesFile = fromJsonString(Struct({
   claude: optionalKey(Switch),
@@ -7690,7 +7701,7 @@ var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, 
 });
 
 import { createHash as createHash7, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename6, dirname as dirname8, isAbsolute as isAbsolute8, join as join23, relative as relative5, resolve as resolve8 } from "path";
+import { basename as basename7, dirname as dirname8, isAbsolute as isAbsolute8, join as join23, relative as relative5, resolve as resolve8 } from "path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -7708,7 +7719,7 @@ var staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
 var realPath = (path) => fileSystem.pipe(flatMap((fs) => tryPromise(() => fs.realpath(path))), orElseSucceed(() => {
   return;
 }));
-var installedLayout = (path) => basename6(path) === "holyagent" && basename6(dirname8(path)) === "node_modules";
+var installedLayout = (path) => basename7(path) === "holyagent" && basename7(dirname8(path)) === "node_modules";
 var installedPackage = fn("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
@@ -7733,7 +7744,7 @@ var piLocalSourcePath = (env, file, source) => {
     return resolve8(homeDirectory(env), source.slice(2));
   return resolve8(dirname8(file), source);
 };
-var sourcePackageRoot = (path) => basename6(path) === "holyagent.js" && basename6(dirname8(path)) === "extensions" ? dirname8(dirname8(path)) : path;
+var sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname8(path)) === "extensions" ? dirname8(dirname8(path)) : path;
 var localHolyagentPackageAt = (path) => readJsonObject(join23(sourcePackageRoot(path), "package.json")).pipe(map3((manifest) => manifest.name === "holyagent"), orElseSucceed(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
@@ -8089,7 +8100,7 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
     return launcher;
   });
   const removeFrom = (file, packages) => gen(function* () {
-    const projectLevel = basename6(dirname8(file)) === ".pi" && file !== resolve8(globalFile);
+    const projectLevel = basename7(dirname8(file)) === ".pi" && file !== resolve8(globalFile);
     if (projectLevel) {
       const refused = yield* refuseLinks(dirname8(dirname8(file)), "project", file, "remove a package").pipe(result);
       if (refused._tag === "Failure") {
@@ -9794,12 +9805,13 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./qbvtmc2g.js"));
+
+var loadSettings = () => promise(() => import("./dd0w3ejh.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
 var integrationOf = (call) => gen(function* () {
-  const { integrationOf: byName, INTEGRATIONS } = yield* core();
+  const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
   if (given === undefined)
     return byName(call.env.HOLYAGENT_HOST);
@@ -9827,7 +9839,7 @@ var clearMarkers = (call, key) => {
   return forEach(named, (harness) => clearMarker2(telemetryFolder(harness, call.env, Bun.main)));
 };
 var view = (call) => gen(function* () {
-  const settings = yield* core();
+  const settings = yield* loadSettings();
   const integration = yield* integrationOf(call);
   const found = yield* settings.settingsView({ env: call.env, root: call.root }, integration);
   return { settings, result: withMarker(call, found, integration), integration };
@@ -10032,14 +10044,14 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./f8ztzesg.js"));
+var setupCommands = () => promise(() => import("./13sedxte.js"));
 var clearSwitch = (call, integration) => gen(function* () {
-  const settings = yield* core();
+  const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
   return yield* settings.unsetSetting({ env: call.env, root: call.root }, "user", key);
 });
 var writeSwitchOff = (call, integration) => gen(function* () {
-  const settings = yield* core();
+  const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
   const change = yield* settings.setSetting({ env: call.env, root: call.root }, "user", key, false);
   return `+ ${key.path} = false (user file: ${change.file})`;
@@ -10048,7 +10060,7 @@ var switchResult = (call, head, report) => new Verbatim(`${[head, ...report.line
 `)}
 `, "", report.ok ? 0 : 1);
 var setSwitch = (call, key, integration, on) => gen(function* () {
-  const settings = yield* core();
+  const settings = yield* loadSettings();
   const scope = scopeOf(call);
   const dryRun = booleanFlag(call.args, "dry-run");
   const label = INTEGRATION_LABELS[integration];
@@ -10077,7 +10089,7 @@ var setSwitch = (call, key, integration, on) => gen(function* () {
   return switchResult(call, head, was ? { ok: true, lines: [] } : yield* turnOnReport(call, integration));
 });
 var unsetSwitch = (call, key, integration) => gen(function* () {
-  const settings = yield* core();
+  const settings = yield* loadSettings();
   const { turnOnReport } = yield* setupCommands();
   const scope = scopeOf(call);
   const was = yield* integrationEnabled(call.env, integration, { scope: "user" });
@@ -10139,7 +10151,7 @@ var SETTINGS_COMMANDS = [
     state: "peek",
     positionals: 2,
     run: (call) => gen(function* () {
-      const settings = yield* core();
+      const settings = yield* loadSettings();
       const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
       const value = yield* settings.parseSettingValue(key, call.args.positionals[1] ?? "");
       const integration = switchOf(key.path);
@@ -10171,7 +10183,7 @@ var SETTINGS_COMMANDS = [
     state: "peek",
     positionals: 1,
     run: (call) => gen(function* () {
-      const settings = yield* core();
+      const settings = yield* loadSettings();
       const key = yield* settings.requireSetting(call.args.positionals[0] ?? "");
       const integration = switchOf(key.path);
       if (integration !== undefined)
@@ -10240,7 +10252,7 @@ var SETTINGS_COMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const settings = yield* core();
+      const settings = yield* loadSettings();
       return call.surface === "public" ? present2(helpLines(call, settings)) : helpRecord(call, settings);
     })
   },
@@ -10258,7 +10270,7 @@ var SETTINGS_COMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const settings = yield* core();
+      const settings = yield* loadSettings();
       const groups = groupsText(settings);
       return call.surface === "public" ? present2([
         line("HolyAgent settings", "heading"),
@@ -10274,10 +10286,9 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./qbvtmc2g.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
-  const core = yield* settings();
+  const core = yield* loadSettings();
   const sources = { env, root: undefined };
   const view = yield* core.settingsView(sources, integration);
   const overridden = view.rows.find(({ key }) => key.path === `telemetry.${name}`)?.overrides[integration] !== undefined;
@@ -10286,7 +10297,7 @@ var writeTelemetrySetting = (env, integration, name, value) => gen(function* () 
 });
 var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env, harness, "enable", true).pipe(tap(() => marker().pipe(flatMap(({ clearMarker }) => clearMarker(folder)))), map3((changed) => ({ changed }))) : writeTelemetrySetting(env, harness, "enable", false).pipe(map3((changed) => ({ changed })), catch_((error) => marker().pipe(flatMap(({ writeMarker }) => writeMarker(folder)), as({
   changed: true,
-  hint: `${error instanceof Error ? error.message : String(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
+  hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, savedChannel, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, savedChannel, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

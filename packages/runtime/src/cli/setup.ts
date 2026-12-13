@@ -18,7 +18,7 @@ import {
 import { recordCloudRun } from "../setup/cloud-run.ts"
 import { defaultCodexHome, setupCodex, undoCodex } from "../setup/codex/setup.ts"
 import type { Env } from "../setup/environment.ts"
-import { SetupFailure } from "../setup/errors.ts"
+import { errorDetail, SetupFailure } from "../setup/errors.ts"
 import { chooseForm, FORM_CHOICES, localGraphicalHostUnavailable } from "../setup/form.ts"
 import {
   type Integration,
@@ -60,7 +60,7 @@ import {
   type TelemetryChoices,
 } from "../telemetry/choices.ts"
 import { type Harness, harnessOf } from "../telemetry/folder.ts"
-import { remoteProblem } from "../telemetry/remote.ts"
+import { savedRemoteProblem } from "../telemetry/remote.ts"
 import { telemetryDecided } from "../telemetry/setting.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
@@ -526,7 +526,7 @@ const telemetryChoices = Effect.fn("telemetryChoices")(function* (
   const enable = yield* switchFlag(args, "telemetry", usage)
   const autosync = yield* switchFlag(args, "telemetry-autosync", usage)
   const given = stringFlag(args, "telemetry-remote")
-  const problem = given === undefined ? undefined : remoteProblem(given)
+  const problem = given === undefined ? undefined : savedRemoteProblem(given)
   if (given !== undefined && given !== "create" && given !== "none" && problem !== undefined)
     return yield* new Usage({
       message: `Invalid value for --telemetry-remote: ${given}: ${problem}`,
@@ -727,10 +727,13 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         // it: a run from inside a session (Claude Code sets CLAUDECODE=1 for its commands) would
         // replace a failed script run with its own clean one.
         const scriptRun = cloudRun && env.CLAUDECODE !== "1"
+        // Only that apply run exits 0 on failure: a run from inside a session, `--undo` and
+        // `--dry-run` report their failures as any other setup run does, since nothing about them
+        // can make the environment's script stop the session from starting.
         const finish = (report: Report) =>
           scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo")
             ? recordCloudRun(env, version, report.lines).pipe(Effect.as(printed(report, "claude")))
-            : Effect.succeed(printed(report, cloudRun ? "claude" : undefined))
+            : Effect.succeed(printed(report))
         const resolved = yield* resolveScope(
           stringFlag(args, "scope"),
           usage,
@@ -1068,7 +1071,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                             Effect.catch((error) =>
                               Effect.succeed<Report>({
                                 ok: false,
-                                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`],
+                                lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorDetail(error)}`],
                               }),
                             ),
                           ),
@@ -1085,7 +1088,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                         Effect.catch((error) =>
                           Effect.succeed<Report>({
                             ok: false,
-                            lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorText(error)}`],
+                            lines: [`! ${INTEGRATION_LABELS[harness]}: ${errorDetail(error)}`],
                           }),
                         ),
                       ),
@@ -1345,13 +1348,6 @@ const publicPiSetup = (target?: "pi"): Command => {
   }
 }
 
-const errorText = (error: unknown): string =>
-  typeof error === "object" && error !== null && "detail" in error
-    ? String(error.detail)
-    : error instanceof Error
-      ? error.message
-      : String(error)
-
 /**
  * Turning an integration off: takes back what its setup wrote and recorded, and nothing else (see
  * `turnOffIntegration` for Claude Code and Pi and `undoCodex` for Codex, whose profile is
@@ -1367,7 +1363,7 @@ export const turnOffReport = (
 ): Effect.Effect<Report> => {
   const failure = (error: unknown): Report => ({
     ok: false,
-    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`],
+    lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorDetail(error)}`],
   })
   const run: Effect.Effect<Report, unknown, Shell> =
     integration === "codex"
@@ -1410,7 +1406,7 @@ export const turnOnReport = (call: Call, integration: Integration): Effect.Effec
     Effect.catch((error) =>
       Effect.succeed<Report>({
         ok: false,
-        lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorText(error)}`],
+        lines: [`! ${INTEGRATION_LABELS[integration]}: ${errorDetail(error)}`],
       }),
     ),
   )

@@ -576,6 +576,29 @@ describe("syncing machines through one remote", () => {
     expect(await git(remote, "branch", "--list")).toBe("")
   })
 
+  test("a remote an earlier version accepted still syncs, whatever characters git allows in its URL", async () => {
+    // 0.4.5 refused only what git could misread; brackets, parentheses and non-ASCII letters were
+    // fine, and a sync must not start refusing a remote the person set before the upgrade.
+    const desk = await machine("desk")
+    const odd = join(root, "r(é).git")
+    await $`git init -q --bare ${odd}`.quiet()
+    await cli(desk, ["telemetry"])
+    await git(desk.folder, "init", "-q")
+    for (const url of [
+      `ssh://git@[2001:db8::1]${odd}`,
+      `ssh://münchen.example${odd}`,
+      `ssh://localhost${odd}`,
+    ]) {
+      await git(desk.folder, "remote", "remove", "origin")
+      await git(desk.folder, "remote", "add", "origin", url)
+      await cli(desk, ["telemetry"])
+      const synced = await sync(desk)
+      expect([url, synced.code, synced.stderr]).toEqual([url, 0, ""])
+      expect(synced.stdout).toContain("pushed: true")
+    }
+    expect(await git(odd, "branch", "--list")).toContain("main")
+  })
+
   test("a git config that rewrites the remote to a local path is refused", async () => {
     const desk = await machine("desk")
     await connect(desk)

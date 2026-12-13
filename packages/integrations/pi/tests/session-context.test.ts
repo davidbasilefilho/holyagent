@@ -63,7 +63,7 @@ describe("the core of the root rules for Pi", () => {
     const filled = piRootCore("/pkg")
     expect(filled).not.toContain(PI_ROOT_PLACEHOLDER)
     expect(filled).toContain(
-      "bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' <command>",
+      `PKG='/pkg'; bun --no-env-file --config="$PKG/scripts/empty-bunfig.toml" "$PKG/scripts/holyagent-cli.js" <command>`,
     )
   })
 })

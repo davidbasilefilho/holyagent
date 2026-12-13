@@ -6,11 +6,11 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./1xecfhs4.js";
+} from "./3hkamvj6.js";
 import {
   userFiles,
   SetupFailure
-} from "./w4r7p9k9.js";
+} from "./mjw4r32w.js";
 import {
   TaggedError,
   tryPromise,
@@ -26,6 +26,8 @@ import {
 
 class Usage extends TaggedError("Usage") {
 }
+
+var INTEGRATIONS2 = ["claude", "pi", "codex"];
 
 import { dirname, isAbsolute, join, relative, resolve, sep } from "path";
 var SCOPES = ["user", "project", "local"];
@@ -192,4 +194,4 @@ var describeScope = (resolved) => {
   }
 };
 
-export { Usage, SCOPES, refuseLinks, settingsFile, projectRoots, installedScope, scopeNotices, describeScope };
+export { Usage, INTEGRATIONS2, SCOPES, refuseLinks, settingsFile, projectRoots, installedScope, scopeNotices, describeScope };

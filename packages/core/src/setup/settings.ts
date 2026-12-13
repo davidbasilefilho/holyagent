@@ -90,9 +90,6 @@ export const CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex")
 export const cloudFix = (channel?: string): string =>
   `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`
 
-/** {@link cloudFix} with no channel saved. */
-export const CLOUD_FIX = cloudFix()
-
 /** Prompt cache lifetimes Claude Code accepts for `subagentPromptCacheTtl`. */
 export const CACHE_TTLS = ["1h", "5m"] as const
 

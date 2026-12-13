@@ -122,6 +122,47 @@ describe("lease run", () => {
     expect((await readdir(leases)).length).toBe(64)
   })
 
+  test("a variable left by a lease that is gone or dead is not an outer lease: it takes a slot of its own", async () => {
+    await mkdir(leases, { recursive: true })
+    const dead = join(leases, "heavy-5.lease")
+    // A holder that has ended: a process id no live process has.
+    await writeFile(dead, "2147483646\n")
+    for (const stale of [
+      join(leases, "heavy-3.lease"), // released: the file is gone
+      dead, // its holder died
+      join(base, "notes.txt"), // not a lease at all
+      "x",
+    ]) {
+      const stalled = decode(
+        (
+          await lease(bun("console.log(process.env.HOLYAGENT_LEASE_HELD)"), "agent", {
+            HOLYAGENT_LEASE_HELD: stale,
+          })
+        ).stdout,
+      ) as { stdout: string }
+      // The command got a lease of its own, not the stale value it was handed.
+      expect({ stale, held: stalled.stdout }).toEqual({
+        stale,
+        held: `${join(leases, "heavy-0.lease")}\n`,
+      })
+    }
+  })
+
+  test("a variable left behind queues for a slot when every slot is held, instead of skipping the wait", async () => {
+    await mkdir(leases, { recursive: true })
+    const held = Array.from({ length: 64 }, (_, slot) => join(leases, `heavy-${slot}.lease`))
+    await Promise.all(held.map((file) => writeFile(file, `${process.pid}\n`)))
+    // The path it names is a lease file, but of no live holder once its process id is replaced.
+    const left = join(leases, "heavy-70.lease")
+    await writeFile(left, "2147483646\n")
+    const waiting = lease(bun('console.log("ran")'), "agent", { HOLYAGENT_LEASE_HELD: left })
+    await Bun.sleep(300)
+    await Promise.all(held.map((file) => rm(file)))
+    const result = decode((await waiting).stdout) as { stdout: string; stderr: string }
+    expect(result.stderr).toContain("waiting for a heavy-check slot")
+    expect(result.stdout).toBe("ran\n")
+  })
+
   test("needs a command, and documents itself", async () => {
     const missing = await lease([])
     expect(missing.code).toBe(2)

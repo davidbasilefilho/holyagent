@@ -6,7 +6,7 @@ import { Text as Text2 } from "@earendil-works/pi-tui";
 
 import { readFile as readFile7, realpath as realpath6, stat as stat6 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { basename as basename5, resolve as resolve8 } from "node:path";
+import { basename as basename6, resolve as resolve8 } from "node:path";
 
 var pipeArguments = (self, args) => {
   let ret = self;
@@ -12110,7 +12110,11 @@ var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WOR
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
 
 var NAMESPACE_PREFIX = "holyagent:";
-var agentTypeName = (type) => type.startsWith(NAMESPACE_PREFIX) ? type.slice(NAMESPACE_PREFIX.length) : type;
+var CODEX_PREFIX = "holyagent-";
+var agentTypeName = (type) => {
+  const prefix = [NAMESPACE_PREFIX, CODEX_PREFIX].find((value) => type.startsWith(value));
+  return prefix === undefined ? type : type.slice(prefix.length);
+};
 var passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
   return is2(LaunchEffort)(level) ? level : undefined;
@@ -12464,7 +12468,7 @@ import {
   writeFile as writeFile3
 } from "node:fs/promises";
 import { availableParallelism, cpus, freemem, loadavg } from "node:os";
-import { join as join5 } from "node:path";
+import { basename, join as join5 } from "node:path";
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {
     return `Cannot use the heavy-check lease at ${this.path}: ${String(this.cause)}`;
@@ -12615,7 +12619,7 @@ import {
   stat as stat4,
   writeFile as writeFile5
 } from "node:fs/promises";
-import { basename as basename2, dirname as dirname5, join as join10, relative, sep as sep2 } from "node:path";
+import { basename as basename3, dirname as dirname5, join as join10, relative, sep as sep2 } from "node:path";
 
 import { link as link3, lstat as lstat3, mkdir as mkdir4, open as open2, rename as rename4, rm as rm3, stat as stat3 } from "node:fs/promises";
 import { dirname as dirname2 } from "node:path";
@@ -12784,7 +12788,7 @@ import { execFile } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
 import { constants } from "node:fs";
 import { link as link4, lstat as lstat4, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename5, rm as rm4 } from "node:fs/promises";
-import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join6, resolve as resolve3 } from "node:path";
+import { basename as basename2, dirname as dirname3, isAbsolute as isAbsolute2, join as join6, resolve as resolve3 } from "node:path";
 import { promisify } from "node:util";
 var MigrationJournalFile = Struct({
   path: String5,
@@ -12994,7 +12998,7 @@ var ensureMigrationJournalDirectory = async (directory) => {
     throw new Error(`cannot create private journal directory: ${problem}`);
 };
 var temporaryAlias = async (location, info) => {
-  const prefix = `${basename(location.path)}.`;
+  const prefix = `${basename2(location.path)}.`;
   const names = await readdir2(dirname3(location.path));
   const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
   const aliases = [];
@@ -14279,7 +14283,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
 var LOCAL_FILES = new Set(["local/specialists.json"]);
 var fileExists = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var kindAt = (path) => io(path, () => lstat6(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
-var realStateFolder = (root) => canonical(dirname5(root)).pipe(map4((parent) => join10(parent, basename2(root))));
+var realStateFolder = (root) => canonical(dirname5(root)).pipe(map4((parent) => join10(parent, basename3(root))));
 var requireStateFolder = (root) => kindAt(root).pipe(flatMap2((kind) => kind === undefined || kind === "directory" ? void_3 : fail5(new StateIo({
   path: root,
   cause: `a ${kind} stands where the state folder is to be; the state worktree must hold a real folder, so remove it`
@@ -15385,7 +15389,7 @@ var activeCooldowns = (directory, now) => gen2(function* () {
 });
 
 import { lstat as lstat7, realpath as realpath5 } from "node:fs/promises";
-import { basename as basename3, dirname as dirname6, isAbsolute as isAbsolute5, join as join13, resolve as resolve6, sep as sep3 } from "node:path";
+import { basename as basename4, dirname as dirname6, isAbsolute as isAbsolute5, join as join13, resolve as resolve6, sep as sep3 } from "node:path";
 var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) => {
   if (!hasCode(error.cause, "ENOENT"))
     return fail5(new InvalidDraft({
@@ -15400,7 +15404,7 @@ var canonical2 = (path) => io(path, () => realpath5(path)).pipe(catch_2((error) 
       return fail5(new InvalidDraft({
         message: `Cannot inspect operational target ${path}: ${problem.message}`
       }));
-    return canonical2(dirname6(path)).pipe(map4((parent) => join13(parent, basename3(path))));
+    return canonical2(dirname6(path)).pipe(map4((parent) => join13(parent, basename4(path))));
   }));
 }));
 var comparable2 = (path) => resolve6(path).split(sep3).join("/").toLowerCase();
@@ -16273,7 +16277,7 @@ var renderJsonReport = (report) => [
 ].join(`
 `);
 
-import { basename as basename4, join as join20 } from "node:path";
+import { basename as basename5, join as join20 } from "node:path";
 
 import { createHash as createHash6 } from "node:crypto";
 var KEY_LENGTH = 32;
@@ -16660,7 +16664,7 @@ var dispatchedCall = (assignment, agent, briefPath, launch, form = "normal") => 
 var refused = (_hint) => (error) => new InvalidDraft({ message: error.message });
 var piJournalReports = (journal, source, calls) => decodePiJournal(journal, source).pipe(mapError2(refused("Pass the <run id>.workflow.jsonl of the workflow run, unedited.")), map4((entries) => {
   const { reports, notReported } = matchJournal(entries, calls);
-  const run = basename4(source).replace(/\.workflow\.jsonl$/, "");
+  const run = basename5(source).replace(/\.workflow\.jsonl$/, "");
   return {
     reports: reports.map(({ id, report }) => ({ id, report })),
     notAssignmentIds: notReported.map(({ id, index, reason }) => ({
@@ -16770,7 +16774,7 @@ var dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.dispatch, input);
   const generated = yield* newId("assignment");
   const at = yield* now;
-  return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, update }) => gen2(function* () {
+  return yield* withState(context, "assignment.dispatch", "ifPresent", ({ root, directory, read, update }) => gen2(function* () {
     const rawProfile = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
     const requested = context.host === "codex" || rawProfile === undefined || rawProfile === "" ? undefined : yield* decode3(Literals(["normal", "fast"]), rawProfile);
     const source = context.host === "pi" || requested !== undefined ? yield* loadConfigWithSource({
@@ -16784,7 +16788,10 @@ var dispatch2 = (context, input) => gen2(function* () {
     const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined;
     const earlier = routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined;
     let chosen;
-    const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2())));
+    const roleTask = "id" in request ? yield* read(directory).pipe(map4(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed2(() => {
+      return;
+    })) : request.roleTask;
+    const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
     const branch = yield* workTreeBranch(root, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
@@ -16826,7 +16833,7 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, budget }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, ...budget === undefined ? {} : { budget } }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -16873,9 +16880,10 @@ var record3 = (context, input) => gen2(function* () {
     const route = routeFor(found.roleTask);
     if ("agent" in request) {
       const agent = request.agent;
-      if (request.type !== undefined && !agentsFor(route, found.screen).includes(agentTypeName(request.type)))
+      const launchable = agentsFor(route, found.screen);
+      if (request.type !== undefined && !launchable.includes(agentTypeName(request.type)))
         return yield* new InvalidDraft({
-          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(route, found.screen).join(" or ")}`
+          message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${context.host === "codex" ? launchedAgent("codex", route.agent) : launchable.join(" or ")}`
         });
       const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value));
       const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/");
@@ -16962,7 +16970,7 @@ var reports = (context, input) => gen2(function* () {
         reports: [...selected].map(([id, report]) => ({ id, report })),
         notAssignmentIds: rejected
       };
-    } else if (!basename5(source).endsWith(".workflow.jsonl")) {
+    } else if (!basename6(source).endsWith(".workflow.jsonl")) {
       found = yield* piRecordReports(text, source, snapshot.project.assignments.flatMap(({ id, specialist }) => specialist?.agentId !== undefined && (specialist.agentId.startsWith("pi:") || specialist.agentId.startsWith("pi-workflow:")) ? [{ id, agentId: specialist.agentId }] : []));
     } else {
       const settings = yield* loadConfigWithSource({
@@ -17643,7 +17651,7 @@ var fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 import { dirname as dirname10, isAbsolute as isAbsolute9, join as join25, relative as relative3, resolve as resolve10, sep as sep5 } from "node:path";
 
-import { basename as basename6, dirname as dirname9, join as join23 } from "node:path";
+import { basename as basename7, dirname as dirname9, join as join23 } from "node:path";
 var JsonObjectText = fromJsonString2(Record(String5, Unknown2), {
   space: 2
 });
@@ -17690,7 +17698,7 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join23(dirname9(target), `.${basename6(target)}.${process.pid}.tmp`);
+  const temporary = join23(dirname9(target), `.${basename7(target)}.${process.pid}.tmp`);
   yield* fileOperation(dirname9(target), "write", () => fs.mkdir(dirname9(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
@@ -17887,7 +17895,6 @@ var cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent
 var CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
 var CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
 var cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`;
-var CLOUD_FIX = cloudFix();
 var CACHE_TTLS = ["1h", "5m"];
 var COMPACT_WINDOW = 400000;
 var COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE";
@@ -21560,7 +21567,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
 });
 
 import { createHash as createHash7, randomUUID as randomUUID4 } from "node:crypto";
-import { basename as basename7, dirname as dirname12, isAbsolute as isAbsolute12, join as join35, relative as relative5, resolve as resolve13 } from "node:path";
+import { basename as basename8, dirname as dirname12, isAbsolute as isAbsolute12, join as join35, relative as relative5, resolve as resolve13 } from "node:path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -21578,7 +21585,7 @@ var staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
 var realPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 }));
-var installedLayout = (path) => basename7(path) === "holyagent" && basename7(dirname12(path)) === "node_modules";
+var installedLayout = (path) => basename8(path) === "holyagent" && basename8(dirname12(path)) === "node_modules";
 var installedPackage = fn2("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
@@ -21603,7 +21610,7 @@ var piLocalSourcePath = (env, file, source) => {
     return resolve13(homeDirectory2(env), source.slice(2));
   return resolve13(dirname12(file), source);
 };
-var sourcePackageRoot = (path) => basename7(path) === "holyagent.js" && basename7(dirname12(path)) === "extensions" ? dirname12(dirname12(path)) : path;
+var sourcePackageRoot = (path) => basename8(path) === "holyagent.js" && basename8(dirname12(path)) === "extensions" ? dirname12(dirname12(path)) : path;
 var localHolyagentPackageAt = (path) => readJsonObject(join35(sourcePackageRoot(path), "package.json")).pipe(map4((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
@@ -21959,7 +21966,7 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     return launcher;
   });
   const removeFrom = (file, packages) => gen2(function* () {
-    const projectLevel = basename7(dirname12(file)) === ".pi" && file !== resolve13(globalFile);
+    const projectLevel = basename8(dirname12(file)) === ".pi" && file !== resolve13(globalFile);
     if (projectLevel) {
       const refused = yield* refuseLinks(dirname12(dirname12(file)), "project", file, "remove a package").pipe(result2);
       if (refused._tag === "Failure") {
@@ -32830,10 +32837,14 @@ var bunFlags = (bunfig) => [
   "--no-env-file",
   `--config=${bunfig}`
 ];
-var fillPackageRoot = (prompt, packageRoot, platformPath = { sep: sep6 }) => {
+var fillPackageRoot = (prompt, packageRoot, platformPath = { sep: sep6 }, form = {}) => {
   const root = toPosix(packageRoot, platformPath.sep);
   const quote = (value) => "'" + value.replaceAll("'", `'"'"'`) + "'";
-  const command = [
+  const command = form.rootOnce === true ? `PKG=${quote(root)}; ${[
+    "bun",
+    ...bunFlags('"$PKG/scripts/empty-bunfig.toml"'),
+    '"$PKG/scripts/holyagent-cli.js"'
+  ].join(" ")}` : [
     "bun",
     ...bunFlags(quote(root + "/scripts/empty-bunfig.toml")),
     quote(root + "/scripts/holyagent-cli.js")
@@ -34693,7 +34704,7 @@ var PI_REMINDERS = {
 };
 var PI_ROOT_CORE = coreOf(defaultFamily);
 var PI_SESSION_REMINDER = PI_REMINDERS[defaultFamily];
-var piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot);
+var piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot, undefined, { rootOnce: true });
 
 class OutputUnreadable extends TaggedError2("OutputUnreadable") {
   get message() {
@@ -34874,7 +34885,7 @@ var checkModelCatalog = (config, catalog, provider) => {
 };
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
-import { basename as basename8, dirname as dirname14, isAbsolute as isAbsolute13, join as join39, relative as relative7, resolve as resolve14, sep as sep7 } from "node:path";
+import { basename as basename9, dirname as dirname14, isAbsolute as isAbsolute13, join as join39, relative as relative7, resolve as resolve14, sep as sep7 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -35107,7 +35118,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname14(file)).pipe(flatMap2((folder) => inside(path, join39(folder, basename8(file)))));
+    const entry = yield* fs.real(dirname14(file)).pipe(flatMap2((folder) => inside(path, join39(folder, basename9(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -36447,7 +36458,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat11, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename9, dirname as dirname15, join as join41, resolve as resolve15 } from "node:path";
+import { basename as basename10, dirname as dirname15, join as join41, resolve as resolve15 } from "node:path";
 import { Type } from "typebox";
 
 import { readFileSync as readFileSync2 } from "node:fs";
@@ -36490,7 +36501,7 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname15(current)).pipe(map4((parent) => join41(parent, basename9(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname15(current)).pipe(map4((parent) => join41(parent, basename10(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
@@ -36743,19 +36754,17 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
     code: USAGE_ERRORS.has(tag) ? EXIT.usage : REFUSED_ERRORS.has(tag) ? EXIT.refused : EXIT.state
   };
 };
-var PLUGIN_NAMESPACE2 = "holyagent";
-var withoutNamespace = (type) => type?.startsWith(`${PLUGIN_NAMESPACE2}:`) === true ? type.slice(PLUGIN_NAMESPACE2.length + 1) : type;
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen2(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
   const route = routeFor(assignment.roleTask);
   const agents = agentsFor(route, assignment.screen);
-  const launched = withoutNamespace(launchedAs?.type);
+  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type);
   if (launchedAs !== undefined && (launched === undefined || !agents.includes(launched)))
     return yield* new AgentMismatch({
       expected: agents.join(" or "),
       launched: launchedAs.type
     });
-  const profile = launchProfile(route, launchedAs === undefined ? {} : { type: launched, effort: launchedAs.effort, host: launchedAs.host });
+  const profile = launchProfile(route, launchedAs === undefined ? {} : { type: launchedAs.type, effort: launchedAs.effort, host: launchedAs.host });
   return yield* record2(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, ...profile });
 });
 var SAFE_ID = /^[\w.:-]{1,80}$/;

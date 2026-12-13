@@ -15,10 +15,14 @@ var bunFlags = (bunfig) => [
   "--no-env-file",
   `--config=${bunfig}`
 ];
-var fillPackageRoot = (prompt, packageRoot, platformPath = { sep }) => {
+var fillPackageRoot = (prompt, packageRoot, platformPath = { sep }, form = {}) => {
   const root = toPosix(packageRoot, platformPath.sep);
   const quote = (value) => "'" + value.replaceAll("'", `'"'"'`) + "'";
-  const command = [
+  const command = form.rootOnce === true ? `PKG=${quote(root)}; ${[
+    "bun",
+    ...bunFlags('"$PKG/scripts/empty-bunfig.toml"'),
+    '"$PKG/scripts/holyagent-cli.js"'
+  ].join(" ")}` : [
     "bun",
     ...bunFlags(quote(root + "/scripts/empty-bunfig.toml")),
     quote(root + "/scripts/holyagent-cli.js")

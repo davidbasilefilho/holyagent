@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/1xecfhs4.js";
+} from "./chunks/3hkamvj6.js";
 import {
   StateIo,
   io,
@@ -12,7 +12,7 @@ import {
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/w4r7p9k9.js";
+} from "./chunks/mjw4r32w.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -53,6 +53,7 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor,
+  isLiveLease,
   leaseDirectory,
   releaseLeaseSync,
   signalGroup,
@@ -123,21 +124,21 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/sjm3ka61.js";
+} from "./chunks/dby2mrb4.js";
 import"./chunks/bq01n3sr.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/5503jw3h.js";
+} from "./chunks/49320tex.js";
 import {
   Usage
-} from "./chunks/vmx2wmc4.js";
+} from "./chunks/ewy8t2fa.js";
 import"./chunks/bd27m906.js";
 import {
-  remoteProblem,
+  savedRemoteProblem,
   writeSharedRemote
-} from "./chunks/1m3b21tp.js";
+} from "./chunks/zg0qpp8t.js";
 import {
   harnessOf,
   telemetryFolder
@@ -146,11 +147,12 @@ import"./chunks/gxn9v0c7.js";
 import {
   commandName,
   recordRun
-} from "./chunks/8h1nya2t.js";
+} from "./chunks/yefg3g3t.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/9tdfx4t4.js";
+} from "./chunks/ds8dr9cb.js";
+import"./chunks/0sncb949.js";
 import"./chunks/6wm1b8am.js";
 import {
   version
@@ -1643,7 +1645,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/mbzcangm.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ewt10mk0.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1666,7 +1668,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/f8ztzesg.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/13sedxte.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -1976,7 +1978,8 @@ var leaseRun = {
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
 `, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
     };
-    if ((call.env[HELD_LEASE_ENV] ?? "") !== "")
+    const held = call.env[HELD_LEASE_ENV] ?? "";
+    if (held !== "" && (yield* isLiveLease(held)))
       return yield* run(undefined);
     return yield* withLease(leaseDirectory(call.env, tmpdir()), run, { onWait });
   })
@@ -2264,10 +2267,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/sdeqq7az.js"));
+var repository = () => promise(() => import("./chunks/1868g3n7.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/n0g8d1m2.js")),
+  promise(() => import("./chunks/hmrra8cg.js")),
   promise(() => import("./chunks/gzfrwezc.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2362,7 +2365,7 @@ var TELEMETRY_SUBCOMMANDS = [
     positionals: 1,
     run: (call) => gen(function* () {
       const url = call.args.positionals[0] ?? "";
-      const problem = remoteProblem(url);
+      const problem = savedRemoteProblem(url);
       if (problem !== undefined)
         return yield* new Usage({
           message: `Not a usable remote: ${problem}`,
@@ -2435,10 +2438,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname2, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/8ad665zp.js")),
+  promise(() => import("./chunks/9gvn7hyg.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/09c40d9a.js"));
+var meterModule = () => promise(() => import("./chunks/mdxqxn8m.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

@@ -15,6 +15,7 @@ import { booleanFromText } from "./boolean.ts"
 import { CAPABILITIES } from "./capabilities.ts"
 import type { Env } from "./environment.ts"
 import { SettingRefused } from "./errors.ts"
+import { INTEGRATIONS, type Integration } from "./integrations.ts"
 import {
   type ConfigLayers,
   decodeConfigFile,
@@ -28,11 +29,7 @@ import {
 } from "./load.ts"
 import { ConfigFile, defaultConfig } from "./schema.ts"
 
-/** The integrations whose own section may override a shared setting. */
-export const INTEGRATIONS = ["claude", "pi", "codex"] as const
-
-/** One integration of {@link INTEGRATIONS}. */
-export type Integration = (typeof INTEGRATIONS)[number]
+export { INTEGRATIONS, type Integration }
 
 /** The integration a name stands for, or undefined when it names none. */
 export const integrationOf = (name: string | undefined): Integration | undefined =>
