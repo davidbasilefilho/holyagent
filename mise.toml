@@ -4,6 +4,16 @@ node = "lts"
 # Bun remains the runtime, package manager and test runner.
 bun = "1"
 hk = "2"
+
+[settings]
+# mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
+# updater refreshes it (`mise run deps:update`) and `deps:check` fails when it is stale.
+lockfile = true
+# The platforms CI runs on: ubuntu-latest, macos-latest and windows-latest. The updater passes this
+# list to `mise lock`, because mise adds the current platform otherwise and the result would depend
+# on the machine that ran it.
+lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
+
 # Package scripts and hk delegate to these tasks. Tools resolve from the frozen lockfile.
 
 # The heavy gates (type-check, lint, the full suite) run under the machine's heavy-check lease, so
@@ -95,9 +105,9 @@ run = ["bun scripts/bump-version.ts patch", { task = "build" }]
 # stable release line, never a prerelease.
 
 [tasks."deps:update"]
-description = "Move every pinned dependency to its newest stable release and refresh the lockfile (--dry-run prints current -> next and writes nothing)"
+description = "Move every pinned dependency to its newest stable release and refresh the lockfiles (--dry-run prints current -> next and writes nothing)"
 run = "bun scripts/update-dependencies.ts"
 
 [tasks."deps:check"]
-description = "Fail when a pinned dependency is behind its newest stable release"
+description = "Fail when a pinned dependency is behind its newest stable release or mise.lock is stale"
 run = "bun scripts/update-dependencies.ts --check"

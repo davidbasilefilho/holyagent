@@ -68,6 +68,19 @@ export class PinsBehind extends Data.TaggedError("PinsBehind")<{ readonly count:
   }
 }
 
+/**
+ * `mise.lock` does not match `mise.toml` (the `--check` mode): `mise lock --check` reports that a
+ * locked install would reject it, or could not run.
+ */
+export class LockStale extends Data.TaggedError("LockStale")<{
+  readonly problems: ReadonlyArray<string>
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return "mise.lock is not current with mise.toml; run mise run deps:update"
+  }
+}
+
 /** The command line arguments are not `[--dry-run | --check] [root]`. */
 export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyArray<string> }> {
   /** The description shown to the user. */
@@ -76,7 +89,10 @@ export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyAr
   }
 }
 
-/** What the updater does: `apply` writes, `dry-run` only prints, `check` fails on a pin behind. */
+/**
+ * What the updater does: `apply` writes, `dry-run` only prints, `check` fails on a pin behind or on
+ * a `mise.lock` that is not current.
+ */
 export type Mode = "apply" | "dry-run" | "check"
 
 /**
@@ -678,6 +694,86 @@ export const applySurvey = (root: string, found: Survey) =>
     )
   })
 
+const MiseSettings = open({
+  settings: Schema.optionalKey(
+    open({ lockfile_platforms: Schema.optionalKey(Schema.Array(Schema.String)) }),
+  ),
+})
+
+/**
+ * The platforms `mise.lock` records, from `lockfile_platforms` in the `[settings]` of `mise.toml`
+ * (the platforms CI runs on). The updater passes them to `mise lock` explicitly, because mise adds
+ * the current platform to this list otherwise, and the result would depend on the machine.
+ */
+export const lockPlatforms = (root: string) =>
+  Effect.gen(function* () {
+    const text = yield* readText(root, "mise.toml")
+    const fail = (cause: unknown) => new FileError({ file: "mise.toml", cause })
+    const parsed = yield* Effect.try({ try: () => Bun.TOML.parse(text), catch: fail })
+    const { settings } = yield* Schema.decodeUnknownEffect(
+      MiseSettings,
+      strict,
+    )(parsed).pipe(Effect.mapError(fail))
+    const platforms = settings?.lockfile_platforms ?? []
+    return platforms.length === 0
+      ? yield* Effect.fail(fail("[settings] lockfile_platforms names no platform"))
+      : platforms
+  })
+
+/**
+ * Moves `mise.lock` to the newest release each request of `mise.toml` allows (`mise lock --bump`,
+ * as `bun update` does for `bun.lock`) on every platform of {@link lockPlatforms}. Run after
+ * `mise.toml` is written, so a tool whose prefix moved is locked at its new line.
+ */
+export const refreshMiseLock = (root: string) =>
+  Effect.gen(function* () {
+    const platforms = (yield* lockPlatforms(root)).join(",")
+    yield* run(`mise lock --bump --platform ${platforms}`, () =>
+      $`mise lock --bump --platform ${platforms}`.cwd(root).nothrow(),
+    )
+  })
+
+/**
+ * The problems a failed `mise lock --check` printed: the `- ` lines of its error, else every line
+ * it printed (a trust or parse error has none), else its exit code.
+ */
+const lockProblems = (output: string, exitCode: number): ReadonlyArray<string> => {
+  const lines = output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+  const listed = lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2))
+  return listed.length > 0
+    ? listed
+    : lines.length > 0
+      ? lines
+      : [`mise lock --check exited with ${exitCode}`]
+}
+
+/**
+ * Fails with {@link LockStale} when `mise lock --check` finds that `mise.lock` is behind `mise.toml`
+ * on a platform of {@link lockPlatforms}: a request without a matching locked version, or an entry a
+ * locked install would reject. The check reads only the lockfile, so it needs no network.
+ */
+export const checkMiseLock = (root: string) =>
+  Effect.gen(function* () {
+    const platforms = (yield* lockPlatforms(root)).join(",")
+    const command = `mise lock --check --platform ${platforms}`
+    const result = yield* Effect.tryPromise({
+      try: () => $`mise lock --check --platform ${platforms}`.cwd(root).nothrow().quiet(),
+      catch: (cause) => new SourceError({ source: command, cause }),
+    })
+    if (result.exitCode !== 0)
+      return yield* Effect.fail(
+        new LockStale({
+          problems: lockProblems(
+            result.stderr.toString() || result.stdout.toString(),
+            result.exitCode,
+          ),
+        }),
+      )
+  })
+
 const describePin = (pin: Pin): string =>
   `${pin.kind.padEnd(8)}${pin.name} (${pin.file}): ${pin.current} -> ${pin.next}${isBehind(pin) ? "" : "  [current]"}`
 
@@ -710,17 +806,30 @@ export interface Steps {
     root: string,
     found: Survey,
   ) => Effect.Effect<void, CommandError | FileError | SourceError>
+  /** Fails with `LockStale` when `mise.lock` is behind `mise.toml`; reads no network. */
+  readonly checkLock: (root: string) => Effect.Effect<void, FileError | LockStale | SourceError>
+  /** Moves `mise.lock` to the newest release each request of `mise.toml` allows. */
+  readonly refreshLock: (
+    root: string,
+  ) => Effect.Effect<void, CommandError | FileError | SourceError>
 }
 
 /**
  * Runs `[--dry-run | --check] [root]` on `root` (the repository root by default). `--dry-run`
  * prints `current -> next` for every pin and writes nothing; `--check` prints the pins that are
- * behind and fails with `PinsBehind` when there are any; with neither, the updater moves every pin
- * and refreshes the lockfile. Only the apply mode calls `steps.apply`.
+ * behind and fails with `PinsBehind` when there are any, and prints the problems of a `mise.lock`
+ * that is behind `mise.toml` and fails with `LockStale`; with neither, the updater moves every pin,
+ * refreshes `bun.lock` and then moves `mise.lock` to the `mise.toml` it has just written. Only the
+ * apply mode calls `steps.apply` and `steps.refreshLock`.
  */
 export const execute = (
   args: ReadonlyArray<string>,
-  steps: Steps = { survey, apply: applySurvey },
+  steps: Steps = {
+    survey,
+    apply: applySurvey,
+    checkLock: checkMiseLock,
+    refreshLock: refreshMiseLock,
+  },
 ) =>
   Effect.gen(function* () {
     if (args[0] === "--workspace-lock-only" && args.length <= 2) {
@@ -733,13 +842,20 @@ export const execute = (
     for (const pin of mode === "dry-run" ? found.pins : behind) yield* Console.log(describePin(pin))
     for (const note of found.skipped) yield* Console.log(`skipped ${note}`)
     if (mode === "check") {
-      if (behind.length === 0)
-        return yield* Console.log("every pin is on the newest stable release")
-      return yield* Effect.fail(new PinsBehind({ count: behind.length }))
+      const stale = yield* steps
+        .checkLock(root)
+        .pipe(Effect.as(undefined), Effect.catchTag("LockStale", Effect.succeed))
+      for (const problem of stale?.problems ?? []) yield* Console.log(`mise.lock: ${problem}`)
+      if (behind.length > 0) return yield* Effect.fail(new PinsBehind({ count: behind.length }))
+      if (stale !== undefined) return yield* Effect.fail(stale)
+      return yield* Console.log(
+        "every pin is on the newest stable release and mise.lock is current",
+      )
     }
     if (mode === "dry-run")
       return yield* Console.log(`${behind.length} of ${found.pins.length} pins are behind`)
     yield* steps.apply(root, found)
+    yield* steps.refreshLock(root)
     yield* Console.log(`moved ${behind.length} of ${found.pins.length} pins`)
   })
 
