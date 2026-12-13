@@ -712,6 +712,8 @@ describe("report and prompt", () => {
     const raw = await cli(["assignment", "dispatch"], draft)
     const spawn = data(raw)
     const prompt = String(spawn.prompt)
+    // The output names the checkout the brief sends the specialist to: the one dispatch ran in.
+    expect(spawn.workTree).toBe(project)
     // The fields come first, then `prompt:` alone on its line, then the short prompt verbatim.
     const [fields = "", trailer = ""] = raw.stdout.split(TRAILER)
     expect(fields).not.toContain("Role:")
@@ -751,7 +753,7 @@ describe("report and prompt", () => {
     expect(nextRaw.stdout).toContain(`\ncontinue: agent-1\n`)
     expect(nextRaw.stdout.indexOf("continue:")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
-    expect(next).toMatchObject({ continue: "agent-1" })
+    expect(next).toMatchObject({ continue: "agent-1", workTree: project })
     expect(nextRaw.stdout).not.toContain("Fix the parser")
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()

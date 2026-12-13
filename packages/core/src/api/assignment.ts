@@ -364,6 +364,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               return {
                 ...started,
                 briefPath: path,
+                workTree: { root, ...(branch === undefined ? {} : { branch }) },
                 prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
                 agent,
                 launch:

@@ -16851,6 +16851,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       return {
         ...started,
         briefPath: path,
+        workTree: { root, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch

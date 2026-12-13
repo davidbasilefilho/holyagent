@@ -6000,6 +6000,7 @@ var dispatch = (context, input) => gen(function* () {
       return {
         ...started,
         briefPath: path,
+        workTree: { root, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
@@ -10046,7 +10047,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./mavzdh8c.js"));
+var setupCommands = () => promise(() => import("./68h9a1aa.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

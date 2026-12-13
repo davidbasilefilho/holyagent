@@ -177,14 +177,18 @@ export const coreCommand = (name: string) => (call: Call) =>
             ),
           )
         const started = yield* assignment.dispatch(context, input as never)
+        // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
+        // sees it here and can dispatch again from the writer's own worktree when it is wrong.
+        const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
         const directive =
           started.directive.action === "continue"
-            ? { continue: started.directive.agentId, reason: started.directive.reason }
+            ? { continue: started.directive.agentId, reason: started.directive.reason, workTree }
             : present({
                 agent: started.agent,
                 model: "model" in started.launch ? started.launch.model : undefined,
                 effort: "effort" in started.launch ? started.launch.effort : undefined,
                 reason: started.directive.reason,
+                workTree,
                 ...("kind" in started.launch ? { routing: started.launch } : {}),
               })
         return new WithTrailer(
