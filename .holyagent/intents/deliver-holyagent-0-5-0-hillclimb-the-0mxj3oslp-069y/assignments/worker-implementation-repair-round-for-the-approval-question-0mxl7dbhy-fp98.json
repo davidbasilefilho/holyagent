@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "repair-round-for-the-approval-question",
   "objective": "Repair round for the approval-question change: put the repository-rules sentence back in the root core in every family and apply the review's optional fixes, within the Claude core limit.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-approval-question, branch fix/root-approval-question at d9427bc8 (committed; edit on top, no VCS writes). Review with file, line and fix for each finding: /home/user/holyagent-work/reports2/th1p.md. Your earlier report: /home/user/holyagent-work/reports2/osuk.md.",
     "Root decisions. F1: restore 'These rules are HolyAgent's, never the repository's; cite a repository file only for a sentence quoted from it this session' to identity.md in the requirements and every family (and the R-SOURCE coverage entries back to identity), so core-only sessions keep it and R-REMINDER stays true. Make the room inside the core by tightening the new identity sentence, for example dropping '(get everything ready)' there (the example stays in asking.md) and folding F4 in: name the settings as those a hosting platform holds (security, repository, organization, account), so repository config files in the tree are not read as gated. F2 resolves by the move back. F3: keep the example list (merge methods, rulesets, tokens, environments, secrets, integrations) in one place in asking.md and drop the restated half of the settings bullet. F5: give the settings gate and the asked-to-be-asked paragraph a short reason (they change what others may do and are hard to see afterwards; the person chose to be asked), make the 'no answer' sentence complete, and cross-reference the asked-to-be-asked paragraph and the ambiguity rule so they do not read as competing. F6: pin each family's own question-tool name in approval-gate.test.ts."
@@ -55,5 +55,11 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxl5qpih-osuk",
+  "specialist": {
+    "agentId": "a5c2e77a3409f81bf",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T02:06:46.415Z"
+  },
   "createdAt": "2026-12-13T02:06:35.638Z"
 }
