@@ -65,8 +65,11 @@ interface Launch {
 
 /** A real Pi session, with the real extension, started the way Pi or the subagent package does. */
 const start = async (fixture: Fixture, launch: Launch): Promise<AgentSession> => {
+  // T3 Code's variables may be set in the shell that runs the tests, and they decide what an RPC
+  // session is, so only a launch with `t3` gets them.
+  const { [T3_RUNTIME_MODE_ENV]: _mode, [T3_MCP_URL_ENV]: _bridge, ...ambient } = process.env
   const env = {
-    ...process.env,
+    ...ambient,
     HOME: fixture.home,
     HOLYAGENT_HOME: fixture.home,
     ...(launch.t3 === true ? { [T3_RUNTIME_MODE_ENV]: "full-access" } : {}),
