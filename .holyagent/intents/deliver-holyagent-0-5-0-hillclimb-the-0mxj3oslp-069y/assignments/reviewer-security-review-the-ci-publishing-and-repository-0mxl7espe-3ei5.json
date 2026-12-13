@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mxl7espe-3ei5",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "review-the-ci-publishing-and-repository",
+  "objective": "Review the CI, publishing and repository tooling part of the HolyAgent 0.5.0 release (main...dev) against the merge-ready bar and report evidence-backed findings.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-release-review, a read-only detached checkout of dev at 73b90bc6 with dependencies installed. Range under review: d6fade38 (main, release 0.4.5) to 73b90bc6 (dev), the whole 0.5.0 release. Write findings only to your report; leave the checkout unchanged. Run the targeted tests of your area; the full suite already passes on this head in CI. Diff file: /home/user/holyagent-work/release-review/ci.diff.",
+    "Area: scripts, .github workflows, mise.toml, hk.pkl and package.json: publication to npm, release and reconcile workflows, tokens and permissions, action pinning, version bump. These are privileged surfaces: trace each source of untrusted input to its sink. The merge-ready bar: behavior, integration, maintainability (duplication included), performance, error paths and compatibility; a finding blocks when behavior is wrong or untested on an error path, existing behavior breaks, a test is weakened or missing for a change, or a stated repository rule (AGENTS.md) is broken."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every changed file of the area is reviewed against the merge-ready bar, and each finding gives file, line, severity (blocking or optional), a concrete failure scenario and a fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each blocking finding is backed by a reproduction, a failing test or a source trace, and findings that are pre-existing on main are marked as such",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Duplication and dead or obsolete code introduced by the release are named",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T02:07:44.594Z"
+}
