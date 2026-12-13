@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxl91j88-unxh",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "restore-the-tool-level-read-only",
+  "objective": "Restore the tool-level read-only boundary of the Claude Code visual reviewer and remove the dead root skill router, as found by the 0.5.0 release review.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-visual-reviewer (branch fix/visual-reviewer-read-only, from dev 73b90bc6, deps installed). Diff file: /home/user/holyagent-work/repair-visual.diff.",
+    "Finding B1 (blocking) in /home/user/holyagent-work/reports2/assignment-0mxl7es0l-a2en.md, the same finding as F1 in /home/user/holyagent-work/reports2/assignment-0mxl7etax-oxev.md and O1 in /home/user/holyagent-work/reports2/assignment-0mxl7equy-j9zm.md: core kindOf (packages/core/src/domain/route.ts:221) maps Reviewer.visual (ReadOnly, IndependentReview) to the visual kind, which the Claude plugin builds as a writer (packages/integrations/claude/src/agents.ts baseShape, builtinsOf, toolsLine). Its generated agent lost the 0.4.5 allowlist (Read, Skill, Grep, Glob, ToolSearch and the visual MCP wildcards: mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*) and gained Write, Edit, Bash and the writers prompt section. An independent review must not be able to repair what it judges. Choose the smallest design that keeps the eight tiered base agents coherent (for example a read-only visual base agent per tier, or a read-only visual kind that agentsFor offers to ReadOnly visual routes); keep Worker.visual a writer.",
+    "Also: O4 in the a2en report (agents.ts:526 JSDoc says an alias runs at the role's own effort while the code passes BASE_EFFORT; fix the comment to match the code); F3 in the oxev report (SKILL_ROUTER_MARKER no longer exists in any root text, so the replace calls in packages/integrations/claude/src/agents.ts and packages/runtime/src/pi/root-prompt.ts, the root branches of skillRouter and roles: [\"root\"] entries in packages/runtime/src/instructions/skills.ts are dead; delete them); F4 in the oxev report (the hillclimb router line reaches every reader agent, including light-reader, which cannot change files; route it only to roles that change or validate work).",
+    "Run the targeted tests of what you change, plus 'export PATH=$HOME/.local/bin:$PATH; bunx --no-install mise run build' (it regenerates the committed plugin and Codex files; generated changes it makes are expected). Do not run the full 'mise run verify'; the root runs it once per branch. Make no git commits, branch switches or edits under .git or .holyagent; report the changed paths and save 'git diff' to the diff file named below. Follow AGENTS.md at the worktree root: Effect for effects and tagged errors (no try/catch, async, new Promise or Promise statics in runtime and CLI source), Effect Schema at data boundaries, JSDoc on every exported symbol, Bun APIs first. Each behavior fix carries a test that fails without it."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The Claude agent that a Reviewer.visual launch resolves to (its alias and every base agent agentsFor offers it) cannot write, edit or run shell commands, keeps the visual MCP tools and carries no writers prompt section",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Worker.visual and the other writer routes keep their write tools and writers section, and the base agent set, aliases and routing tests stay consistent",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "A test asserts the read-only visual reviewer boundary and fails on the 73b90bc6 code",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The dead root skill router code is removed, the hillclimb router line no longer reaches reader agents, and the alias effort comment matches the code",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "docs/decisions.md and docs/routing.md describe the visual reviewer boundary as built",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "targeted-tests",
+    "build"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/tests",
+    "packages/core/src/domain/route.ts",
+    "packages/runtime/src/instructions/skills.ts",
+    "packages/runtime/src/pi/root-prompt.ts",
+    "packages/runtime/tests/skills.test.ts",
+    "packages/runtime/tests/scoped-skills.test.ts",
+    "packages/runtime/tests/route.test.ts",
+    "docs/decisions.md",
+    "docs/routing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T02:53:25.017Z"
+}
