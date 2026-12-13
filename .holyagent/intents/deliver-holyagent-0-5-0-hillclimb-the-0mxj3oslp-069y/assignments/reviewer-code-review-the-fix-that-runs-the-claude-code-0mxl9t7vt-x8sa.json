@@ -32,6 +32,7 @@
     "assignment-0mxl91j88-unxh"
   ],
   "specialist": {
+    "agentId": "aa6e87df8ab77cd30",
     "model": "sonnet",
     "effort": "xhigh",
     "startedAt": "2026-12-13T03:14:57.506Z"
