@@ -9617,8 +9617,8 @@ var TIER_MODELS = {
   heavy: "opus"
 };
 var tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default";
-var AgentKind = Literals(["reader", "writer", "visual"]);
-var NO_LIGHT = new Set(["visual"]);
+var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
+var NO_LIGHT = new Set(["visual", "inspector"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name);
 var Effort = Literals(["medium", "high", "xhigh"]);
@@ -9640,7 +9640,7 @@ var Independence = Literals([
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
 var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
-var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
+var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
   "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
   "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),
@@ -32651,12 +32651,7 @@ function withCatalogDescription(name, source) {
 
 var MATERIALITY_MARKER = "<!-- materiality -->";
 var DESIGN_CORE_MARKER = "<!-- design-core -->";
-var SKILL_ROUTER_MARKER = "<!-- skill-router -->";
-var MARKERS = new Set([
-  MATERIALITY_MARKER,
-  DESIGN_CORE_MARKER,
-  SKILL_ROUTER_MARKER
-]);
+var MARKERS = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER]);
 var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
 var CODE_OR_COMMENT = new RegExp([
   String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
@@ -32704,27 +32699,25 @@ var OWNED_SKILLS = [
     name: "babysit",
     standalone: "delivery",
     when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations", "writer", "visual"]
+    roles: ["Worker.operations", "writer", "visual"]
   },
   {
     name: "hillclimb",
     standalone: "iteration",
     when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
-      "reader",
       "writer",
       "visual"
     ]
@@ -32733,7 +32726,7 @@ var OWNED_SKILLS = [
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"]
+    roles: ["Worker.implementation", "Reviewer.artifact", "writer"]
   },
   {
     name: "methods",
@@ -32743,26 +32736,26 @@ var OWNED_SKILLS = [
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "user-busy",
     standalone: "delivery",
     when: "the user is away, busy or says not to ask",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -32770,13 +32763,13 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -32784,13 +32777,13 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -32798,31 +32791,17 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
-var SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.";
-var skillRouter = (role, access) => {
-  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
-  if (entries.length === 0)
-    return "";
-  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`);
-  return [
-    "User and third-party skills remain available.",
-    ...role === "root" ? [] : [access.load],
-    ...lines,
-    ...role === "root" ? ["Delegate library documentation lookup to a librarian or implementation specialist."] : []
-  ].join(`
-`);
-};
 
 import { sep as sep6 } from "node:path";
 var PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}";
@@ -34368,12 +34347,6 @@ var writing_default5 = `## Writing
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever.
 `;
 
-var PI_SKILLS_FOLDER = "skills";
-var piSkillAccess = (family, root) => ({
-  load: `Read the relevant skill file ${SPECIALIST_SKILL_TIMING}`,
-  reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``
-});
-
 var PI_ROOT_SECTIONS = [
   "identity.md",
   "../shared/precedence.md",
@@ -34526,13 +34499,12 @@ var TEXTS = {
     "../shared/history-rules.md": history_rules_default
   }
 };
-var rootSection = (family, file, access) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", access)).trim();
-var piRootSection = (family, file) => rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"));
+var rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim();
 var joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
 `}${section}`, "");
-var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)));
+var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => rootSection(family, file)));
 var PI_ROOT_PROMPTS = {
   "kimi-k3.1": promptOf("kimi-k3.1"),
   "gpt-6": promptOf("gpt-6"),
@@ -34558,7 +34530,7 @@ var coreSections = [
   "dispatch.md",
   "task-list.md"
 ];
-var coreOf = (family) => coreSections.map((file) => piRootSection(family, file)).join(`
+var coreOf = (family) => coreSections.map((file) => rootSection(family, file)).join(`
 
 `);
 var PI_REMINDERS = {
@@ -36329,6 +36301,9 @@ import { Type } from "typebox";
 
 import { readFileSync as readFileSync2 } from "node:fs";
 import nodePath from "node:path";
+
+var PI_SKILLS_FOLDER = "skills";
+
 var DEFAULT_PI_FAMILY = "kimi-k3.1";
 var codexFamily = (model) => /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
 var hostedFamily = (model) => model.provider === "minimax" || model.provider === "opencode-go" && /^minimax-/i.test(model.id ?? "") ? "minimax-m4" : model.provider === "zai" || model.provider === "opencode-go" && /^glm-/i.test(model.id ?? "") ? "glm-5.4" : undefined;

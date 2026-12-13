@@ -39,14 +39,7 @@ export const DESIGN_CORE_MARKER = "<!-- design-core -->"
  * The instruction comments a generator keeps: the lines that mark where a generator embeds shared
  * text. Every other HTML comment is a maintainer's note.
  */
-/** A placeholder in root skill sections replaced with the root's skill router at assembly. */
-export const SKILL_ROUTER_MARKER = "<!-- skill-router -->"
-
-const MARKERS: ReadonlySet<string> = new Set([
-  MATERIALITY_MARKER,
-  DESIGN_CORE_MARKER,
-  SKILL_ROUTER_MARKER,
-])
+const MARKERS: ReadonlySet<string> = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER])
 
 // Code stays as written, so a `<!--` in a code span, a fenced block or an indented block never pairs
 // with a later `-->`. The alternatives are an indented code block (lines of four or more spaces or a
@@ -359,10 +352,13 @@ export const SKILL_CATEGORIES: ReadonlyArray<{
 ]
 
 /**
- * Situations and roles for each owned skill. Root is the main thread. A skill whose `standalone`
- * names a category of {@link SKILL_CATEGORIES} needs no root, CLI or HolyAgent state, so a harness
- * may publish it in that category's plugin (see {@link standaloneSkillFiles}); an unmarked skill is
- * root-internal, which keeps a new skill private until someone vets it.
+ * Situations and roles for each owned skill. `roles` names the specialists whose prompt routes the
+ * skill (a role such as `Worker.visual`, or a kind of base agent such as `writer`); the root has no
+ * router, since it learns the skills from the host's skill list, so a skill only the root uses has
+ * no roles. A skill whose `standalone` names a category of {@link SKILL_CATEGORIES} needs no root,
+ * CLI or HolyAgent state, so a harness may publish it in that category's plugin (see
+ * {@link standaloneSkillFiles}); an unmarked skill is root-internal, which keeps a new skill
+ * private until someone vets it.
  */
 export const OWNED_SKILLS: ReadonlyArray<{
   readonly name: string
@@ -374,27 +370,25 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "babysit",
     standalone: "delivery",
     when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
-    roles: ["root"],
+    roles: [],
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations", "writer", "visual"],
+    roles: ["Worker.operations", "writer", "visual"],
   },
   {
     name: "hillclimb",
     standalone: "iteration",
     when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
-      "reader",
       "writer",
       "visual",
     ],
@@ -403,7 +397,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"],
+    roles: ["Worker.implementation", "Reviewer.artifact", "writer"],
   },
   {
     name: "methods",
@@ -413,26 +407,26 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: ["root"],
+    roles: [],
   },
   {
     name: "user-busy",
     standalone: "delivery",
     when: "the user is away, busy or says not to ask",
-    roles: ["root"],
+    roles: [],
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
       "visual",
+      "inspector",
     ],
   },
   {
@@ -440,13 +434,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
       "visual",
+      "inspector",
     ],
   },
   {
@@ -454,13 +448,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
       "visual",
+      "inspector",
     ],
   },
   {
@@ -468,13 +462,13 @@ export const OWNED_SKILLS: ReadonlyArray<{
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
       "visual",
+      "inspector",
     ],
   },
 ]
@@ -598,14 +592,7 @@ export const skillRouter = (role: string, access: SkillAccess): string => {
   const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role))
   if (entries.length === 0) return ""
   const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`)
-  return [
-    "User and third-party skills remain available.",
-    ...(role === "root" ? [] : [access.load]),
-    ...lines,
-    ...(role === "root"
-      ? ["Delegate library documentation lookup to a librarian or implementation specialist."]
-      : []),
-  ].join("\n")
+  return ["User and third-party skills remain available.", access.load, ...lines].join("\n")
 }
 
 /** Fail generation when an owned skill is missing from the map or its source is absent. */

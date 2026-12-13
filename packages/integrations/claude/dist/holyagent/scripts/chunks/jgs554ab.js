@@ -5,20 +5,17 @@ import {
   String2,
   Record,
   Literals
-} from "./3073gen3.js";
-import"./bq01n3sr.js";
+} from "./613zeda3.js";
+import"./v6sqpcnp.js";
 import {
-  SKILL_ROUTER_MARKER,
   stripCitations,
-  SPECIALIST_SKILL_TIMING,
-  skillRouter,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./jpthe9qn.js";
+} from "./wmnjtq68.js";
 import"./rmnb21s6.js";
 import {
   fillPackageRoot
-} from "./9tdfx4t4.js";
+} from "./bvt612kt.js";
 import {
   TaggedError
 } from "./2yc1n5w2.js";
@@ -1604,12 +1601,6 @@ var writing_default5 = `## Writing
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever.
 `;
 
-var PI_SKILLS_FOLDER = "skills";
-var piSkillAccess = (family, root) => ({
-  load: `Read the relevant skill file ${SPECIALIST_SKILL_TIMING}`,
-  reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``
-});
-
 var PI_ROOT_SECTIONS = [
   "identity.md",
   "../shared/precedence.md",
@@ -1762,13 +1753,12 @@ var TEXTS = {
     "../shared/history-rules.md": history_rules_default
   }
 };
-var rootSection = (family, file, access) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", access)).trim();
-var piRootSection = (family, file) => rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"));
+var rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim();
 var joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
 `}${section}`, "");
-var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)));
+var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => rootSection(family, file)));
 var PI_ROOT_PROMPTS = {
   "kimi-k3.1": promptOf("kimi-k3.1"),
   "gpt-6": promptOf("gpt-6"),
@@ -1789,7 +1779,7 @@ var coreSections = [
   "dispatch.md",
   "task-list.md"
 ];
-var coreOf = (family) => coreSections.map((file) => piRootSection(family, file)).join(`
+var coreOf = (family) => coreSections.map((file) => rootSection(family, file)).join(`
 
 `);
 var PI_REMINDERS = {

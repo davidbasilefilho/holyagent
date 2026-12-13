@@ -16,7 +16,7 @@ import kimiReminder from "../instructions/kimi-k3.1/session-reminder.md" with { 
 import minimaxReminder from "../instructions/minimax-m4/session-reminder.md" with { type: "text" }
 import { stripCitations } from "../instructions/skills.ts"
 import { fillPackageRoot } from "../pi/bun-flags.ts"
-import { piRootSection } from "../pi/root-prompt.ts"
+import { rootSection } from "../pi/root-prompt.ts"
 import { decodeRecord } from "../toon.ts"
 
 export { PI_ROOT_PLACEHOLDER } from "../pi/bun-flags.ts"
@@ -51,7 +51,7 @@ const coreSections = [
   "task-list.md",
 ]
 const coreOf = (family: PiFamily): string =>
-  coreSections.map((file) => piRootSection(family, file)).join("\n\n")
+  coreSections.map((file) => rootSection(family, file)).join("\n\n")
 
 /** The session reminder of each Pi family, with its citations stripped. */
 export const PI_REMINDERS: Readonly<Record<PiFamily, string>> = {

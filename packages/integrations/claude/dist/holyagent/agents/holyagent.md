@@ -96,7 +96,8 @@ The kind sets what the agent can do:
 
 - `reader` reads, searches, runs commands and uses the web, and cannot edit files: lookups, code questions, research, reviews and validation runs.
 - `writer` also edits files inside its ownership paths: implementation, debugging with a fix, mechanical changes, builds and operations.
-- `visual` is a writer that also drives a browser or the screen: building and inspecting a rendered interface, and reviewing a render. It has no light tier.
+- `visual` is a writer that also drives a browser or the screen: building and inspecting a rendered interface. It has no light tier.
+- `inspector` drives a browser or the screen and reads files, and neither edits files nor runs commands: reviewing a render (Reviewer.visual). It has no light tier either.
 
 The tier sets the model and fits a kind of work:
 

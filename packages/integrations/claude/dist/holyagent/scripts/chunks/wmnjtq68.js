@@ -4,7 +4,7 @@ import {
   RoleTask,
   AgentKind,
   ROUTES
-} from "./3073gen3.js";
+} from "./613zeda3.js";
 import {
   CODEX_ROUTES
 } from "./rmnb21s6.js";
@@ -98,12 +98,7 @@ function withCatalogDescription(name, source) {
 
 var MATERIALITY_MARKER = "<!-- materiality -->";
 var DESIGN_CORE_MARKER = "<!-- design-core -->";
-var SKILL_ROUTER_MARKER = "<!-- skill-router -->";
-var MARKERS = new Set([
-  MATERIALITY_MARKER,
-  DESIGN_CORE_MARKER,
-  SKILL_ROUTER_MARKER
-]);
+var MARKERS = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER]);
 var LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
 var CODE_OR_COMMENT = new RegExp([
   String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
@@ -169,27 +164,25 @@ var OWNED_SKILLS = [
     name: "babysit",
     standalone: "delivery",
     when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "dev-server",
     standalone: "design",
     when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-    roles: ["root", "Worker.operations", "writer", "visual"]
+    roles: ["Worker.operations", "writer", "visual"]
   },
   {
     name: "hillclimb",
     standalone: "iteration",
     when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.integration",
       "Worker.debugging",
       "Worker.operations",
       "Worker.validation",
       "Worker.visual",
-      "reader",
       "writer",
       "visual"
     ]
@@ -198,7 +191,7 @@ var OWNED_SKILLS = [
     name: "instruction-writing",
     standalone: "prompting",
     when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-    roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"]
+    roles: ["Worker.implementation", "Reviewer.artifact", "writer"]
   },
   {
     name: "methods",
@@ -208,26 +201,26 @@ var OWNED_SKILLS = [
   {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "user-busy",
     standalone: "delivery",
     when: "the user is away, busy or says not to ask",
-    roles: ["root"]
+    roles: []
   },
   {
     name: "web-design",
     standalone: "design",
     when: "the work builds, changes or reviews a website or web app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -235,13 +228,13 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -249,13 +242,13 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   },
   {
@@ -263,31 +256,17 @@ var OWNED_SKILLS = [
     standalone: "design",
     when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
     roles: [
-      "root",
       "Worker.implementation",
       "Worker.debugging",
       "Worker.visual",
       "Reviewer.visual",
       "writer",
-      "visual"
+      "visual",
+      "inspector"
     ]
   }
 ];
 var STANDALONE_SKILLS = OWNED_SKILLS.filter((entry) => entry.standalone !== undefined).map((entry) => entry.name);
-var SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.";
-var skillRouter = (role, access) => {
-  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
-  if (entries.length === 0)
-    return "";
-  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`);
-  return [
-    "User and third-party skills remain available.",
-    ...role === "root" ? [] : [access.load],
-    ...lines,
-    ...role === "root" ? ["Delegate library documentation lookup to a librarian or implementation specialist."] : []
-  ].join(`
-`);
-};
 
 var catalog_generated_default = [
   {
@@ -5809,4 +5788,4 @@ var codexRoleFiles = () => ROUTES.map(({ roleTask, agent }) => {
   };
 });
 
-export { SKILL_ROUTER_MARKER, stripCitations, SPECIALIST_SKILL_TIMING, skillRouter, CODEX_ROOT_TEXT, CODEX_PROJECT_DOC_BYTES, CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN, CODEX_MODEL, CODEX_DEFAULT_EFFORT, codexSkillFiles, codexHolyAgentOnlyMarketplaceFiles, codexMarketplaceFiles, codexTwoCategoryMarketplaceFiles, codexRoleFiles };
+export { stripCitations, CODEX_ROOT_TEXT, CODEX_PROJECT_DOC_BYTES, CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN, CODEX_MODEL, CODEX_DEFAULT_EFFORT, codexSkillFiles, codexHolyAgentOnlyMarketplaceFiles, codexMarketplaceFiles, codexTwoCategoryMarketplaceFiles, codexRoleFiles };

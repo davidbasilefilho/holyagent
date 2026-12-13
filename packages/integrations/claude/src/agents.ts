@@ -20,7 +20,6 @@ import {
   embedMateriality,
   MATERIALITY_PATH,
   type SkillAccess,
-  SKILL_ROUTER_MARKER,
   skillRouter,
   SPECIALIST_SKILL_TIMING,
   stripCitations,
@@ -45,8 +44,8 @@ const ROOT_DESCRIPTION =
  * tools the root uses. Each denylisted agent's `disallowedTools` is this list minus what it is
  * granted, so a grant and its denial cannot drift. MCP tools are not in it: an agent without a
  * `tools` line inherits every MCP tool of the session, custom servers included, with their schemas.
- * The readers and the visual agents therefore list their `tools` instead (see {@link toolsLine}),
- * and only they leave the MCP tools out.
+ * The readers and the inspectors therefore list their `tools` instead (see {@link toolsLine}): a
+ * reader leaves the MCP tools out and an inspector keeps only the visual servers.
  */
 export const BUILTIN_TOOLS: ReadonlyArray<string> = [
   "Agent",
@@ -89,6 +88,19 @@ export const NATIVE_WEB_TOOLS: ReadonlyArray<string> = ["WebSearch", "WebFetch"]
  * MCP tools through it, so denying it would cut agents off from the MCP servers they inherit.
  */
 const MCP_LOADER = "ToolSearch"
+
+/**
+ * The MCP servers an inspector inspects renders through, named whole because an allowlist excludes
+ * every MCP tool it does not list: T3's preview and device tools for web and mobile targets,
+ * Claude's computer-use tools for a desktop GUI, and the browsers Claude drives (Claude in Chrome
+ * and the desktop app's built-in browser) for a page in a real browser.
+ */
+export const VISUAL_MCP_TOOLS: ReadonlyArray<string> = [
+  "mcp__t3-code__*",
+  "mcp__computer-use__*",
+  "mcp__claude-in-chrome__*",
+  "mcp__Claude_Browser__*",
+]
 
 /**
  * How the Claude agents reach an owned skill: by its native name through the Skill tool, which the
@@ -253,9 +265,9 @@ const routeShape = (route: Route): AgentShape => ({
 })
 
 const baseShape = ({ kind, tier }: BaseAgent): AgentShape => ({
-  writes: kind !== "reader",
-  judges: kind !== "reader" || tier !== "light",
-  inspects: kind === "visual",
+  writes: kind === "writer" || kind === "visual",
+  judges: kind === "writer" || kind === "visual" || (kind === "reader" && tier !== "light"),
+  inspects: kind === "visual" || kind === "inspector",
 })
 
 const readSections = async (
@@ -270,35 +282,43 @@ const readSections = async (
  * The built-in tools of a base agent: reading and searching for all, then what its kind calls for.
  * A reader runs commands (git reads, search, and checks that write only build output, caches and
  * temporary files) and uses the web, and has no edit tool. A writer edits files and runs commands.
- * Every agent gets Skill, which loads the `methods` skill, and Monitor with Bash for its long
- * commands. Every agent searches with the host's Grep and Glob, and one with Bash may also use the
- * machine's rg, fd, grep or find.
+ * An inspector only reads and searches: it has neither an edit tool nor a shell, so a read-only
+ * visual role cannot change the tree it judges. Every agent gets Skill, which loads the `methods`
+ * skill, and an agent with Bash gets Monitor for its long commands. Every agent searches with the
+ * host's Grep and Glob, and one with Bash may also use the machine's rg, fd, grep or find.
  */
-const builtinsOf = (kind: AgentKind): ReadonlyArray<string> => [
-  "Read",
-  ...(kind === "reader" ? [] : ["Write", "Edit"]),
-  "Bash",
-  ...(kind === "reader" ? NATIVE_WEB_TOOLS : []),
-  "Skill",
-  "Monitor",
-  "Grep",
-  "Glob",
-]
+const builtinsOf = (kind: AgentKind): ReadonlyArray<string> =>
+  kind === "inspector"
+    ? ["Read", "Skill", "Grep", "Glob"]
+    : [
+        "Read",
+        ...(kind === "reader" ? [] : ["Write", "Edit"]),
+        "Bash",
+        ...(kind === "reader" ? NATIVE_WEB_TOOLS : []),
+        "Skill",
+        "Monitor",
+        "Grep",
+        "Glob",
+      ]
 
 /**
- * The line of a base agent's frontmatter that fixes its tools. A reader lists its `tools` (an
- * allowlist), so it carries no MCP tool: an agent with no `tools` line inherits every MCP tool of
- * the session, and the schemas of a reader that needs none must stay out of its context (about 130k
- * tokens each, measured). The allowlist excludes every MCP tool it does not name; Claude Code still
- * gives a background subagent `SubagentHandback` whatever `tools` says (sub-agents and
- * tools-reference documentation). A writer and a visual agent deny the built-ins they are not
- * granted and keep the session's MCP tools, which a visual agent inspects through (T3 preview, a
- * project's Playwright or DevTools server, computer use, the browsers Claude drives).
+ * The line of a base agent's frontmatter that fixes its tools. A reader and an inspector list their
+ * `tools` (an allowlist), so they carry no MCP tool they do not name: an agent with no `tools` line
+ * inherits every MCP tool of the session, and the schemas of a reader that needs none must stay out
+ * of its context (about 130k tokens each, measured). The allowlist excludes every MCP tool it does
+ * not name; Claude Code still gives a background subagent `SubagentHandback` whatever `tools` says
+ * (sub-agents and tools-reference documentation). An inspector names the {@link VISUAL_MCP_TOOLS}
+ * it inspects renders through and the tool loader that reaches deferred MCP tools, and nothing that
+ * writes or runs commands. A writer and a visual agent deny the built-ins they are not granted and
+ * keep the session's MCP tools, which a visual agent inspects through (T3 preview, a project's
+ * Playwright or DevTools server, computer use, the browsers Claude drives).
  */
 const toolsLine = (kind: AgentKind): string =>
-  kind === "reader"
-    ? `tools: ${builtinsOf(kind).join(", ")}`
-    : `disallowedTools: ${denylist(builtinsOf(kind))}`
+  kind === "inspector"
+    ? `tools: ${[...builtinsOf(kind), MCP_LOADER, ...VISUAL_MCP_TOOLS].join(", ")}`
+    : kind === "reader"
+      ? `tools: ${builtinsOf(kind).join(", ")}`
+      : `disallowedTools: ${denylist(builtinsOf(kind))}`
 
 /**
  * The work each tier of each kind fits, for the description the root reads to pick a base agent. It
@@ -322,9 +342,15 @@ const FITS: Readonly<Record<AgentKind, Partial<Record<Tier, string>>>> = {
   },
   visual: {
     default:
-      "Use for ordinary visual work: building or reshaping an interface, and judging a render.",
+      "Use for ordinary visual work: building or reshaping an interface and checking its render as you go.",
     heavy:
       "Use only for visual work that really needs the strongest model: hard trade-offs across many screens or states.",
+  },
+  inspector: {
+    default:
+      "Use for ordinary visual review: judging a render against the request's visual and interaction criteria, with no change to the files.",
+    heavy:
+      "Use only for visual review that really needs the strongest model: hard trade-offs across many screens or states.",
   },
 }
 
@@ -334,6 +360,8 @@ const KIND_CAN: Readonly<Record<AgentKind, string>> = {
   writer: "Reads and edits files inside its ownership paths.",
   visual:
     "Edits files inside its ownership paths and drives a browser or the screen to inspect renders.",
+  inspector:
+    "Reads, searches and drives a browser or the screen to inspect renders; cannot edit files or run commands.",
 }
 
 /** What the root reads to pick a base agent: the work its tier fits, then what its kind can do. */
@@ -478,7 +506,6 @@ const rootAgent = async (): Promise<GeneratedFile> => {
   // The history rules continue the bullet list of the version-control rules, so no blank line
   // splits it; every other section is a paragraph of its own.
   const body = (await readSections(source, ROOT_SECTIONS))
-    .map((text) => text.replace(SKILL_ROUTER_MARKER, skillRouter("root", CLAUDE_SKILLS)))
     .map((text, at) =>
       at === 0 ? text : `${ROOT_SECTIONS[at] === HISTORY_RULES_FILE ? "\n" : "\n\n"}${text}`,
     )
@@ -521,10 +548,12 @@ const agentHead = (
   ])
 
 /**
- * The agent files of the specialists: the eight base agents, then the eighteen old role names as
+ * The agent files of the specialists: the ten base agents, then the eighteen old role names as
  * aliases of the base agent of their kind and tier, kept for one version so a resumed workflow or
  * Intent that names one still launches. An alias has the base agent's prompt and tools and runs on
- * its tier's model at the role's own effort.
+ * its tier's model at the base effort ({@link BASE_EFFORT}), as a base agent does when the launch
+ * passes none. A read-only visual role (`reviewer-visual`) is an alias of an inspector, so it keeps
+ * the read-only tools of the role it replaced.
  */
 const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const shared = await sharedOf(INSTRUCTIONS_DIRECTORY)
@@ -565,8 +594,8 @@ const specialistAgents = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 }
 
 /**
- * The root agent, the eight base agents and the aliases of the old specialist names, below the
- * plugin folder.
+ * The root agent, the ten base agents and the aliases of the old specialist names, below the plugin
+ * folder.
  */
 export const agentFiles = async (): Promise<ReadonlyArray<GeneratedFile>> => [
   await rootAgent(),

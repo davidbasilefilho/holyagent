@@ -2,11 +2,9 @@ import { expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { CLAUDE_SKILLS } from "../../integrations/claude/src/agents.ts"
 import { FAMILIES } from "../src/instructions/families.ts"
 import { SKILL_DESCRIPTIONS } from "../src/instructions/skill-catalog.ts"
-import { BABYSIT_SKILL, OWNED_SKILLS, skillFiles, skillRouter } from "../src/instructions/skills.ts"
-import { piSkillAccess } from "../src/pi/skills.ts"
+import { BABYSIT_SKILL, OWNED_SKILLS, skillFiles } from "../src/instructions/skills.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 
 const read = (path: string) => Bun.file(new URL("../../../" + path, import.meta.url)).text()
@@ -24,8 +22,8 @@ test("the generated catalog has one babysit and identical descriptions for each 
     expect(root).toContain("After every relevant push or merge")
     expect(root).toContain("without waiting for another request")
     expect(root).toContain("Keep Intent and Assignment records current while you work")
-    const access = family === "claude-5.5" ? CLAUDE_SKILLS : piSkillAccess(family, "/fixture")
-    expect(skillRouter("root", access)).toContain(access.reference("babysit"))
+    // The root has no skill router: its version-control text names the skill itself.
+    expect(root).toContain("babysit")
     const files = (
       await Effect.runPromise(skillFiles(family, () => "synthetic source label"))
     ).filter(({ path }) => path.endsWith("/SKILL.md"))

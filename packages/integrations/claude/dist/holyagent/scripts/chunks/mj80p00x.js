@@ -6,13 +6,13 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./q8ehd0wc.js";
+} from "./49xr6050.js";
 import {
   telemetryFlags2
-} from "./gxn9v0c7.js";
+} from "./fpb08pdh.js";
 import {
   adoptableRemote
-} from "./1m3b21tp.js";
+} from "./nhwyb6mj.js";
 import {
   version
 } from "./zkea5x6j.js";
