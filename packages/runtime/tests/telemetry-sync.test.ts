@@ -237,6 +237,15 @@ const filesAt = async (folder: string, ref: string) =>
 
 const sync = (on: Machine, options?: Options) => cli(on, ["telemetry", "sync"], options)
 
+/** Syncs a machine that must succeed: a failure shows the machine and the sync's own stderr. */
+const syncs = async (on: Machine, options?: Options) => {
+  const result = await sync(on, options)
+  // A sync that succeeded may still warn on stderr; only a failed one shows it.
+  const failure = result.code === 0 ? "" : result.stderr
+  expect([on.name, result.code, failure]).toEqual([on.name, 0, ""])
+  return result
+}
+
 const runFiles = async (folder: string) =>
   existsSync(join(folder, "events"))
     ? (await readdir(join(folder, "events"), { recursive: true }))
@@ -392,14 +401,14 @@ describe("syncing machines through one remote", () => {
     await git(clone, "add", ".")
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "init")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
-    expect((await sync(laptop)).code).toBe(0)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(laptop)
+    await syncs(desk)
     // The two machines moved on from different points: both now have commits the other lacks.
     await cli(laptop, ["telemetry"])
     await cli(desk, ["telemetry"])
-    expect((await sync(laptop)).code).toBe(0)
-    expect((await sync(desk)).code).toBe(0)
-    expect((await sync(laptop)).code).toBe(0)
+    await syncs(laptop)
+    await syncs(desk)
+    await syncs(laptop)
     expect(Number(await git(remote, "rev-list", "--count", "--merges", "main"))).toBeGreaterThan(0)
     expect(await filesAt(remote, "main")).toContain("README.md")
     expect(existsSync(join(desk.folder, "README.md"))).toBe(false)
@@ -412,7 +421,7 @@ describe("syncing machines through one remote", () => {
     const [laptop, desk] = [await machine("laptop"), await machine("desk")]
     await connect(laptop)
     await connect(desk)
-    for (const on of [laptop, desk, laptop]) expect((await sync(on)).code).toBe(0)
+    for (const on of [laptop, desk, laptop]) await syncs(on)
     // The laptop has a commit the remote lacks. Just before the desk's push, the laptop pushes it.
     await cli(laptop, ["telemetry"])
     await git(laptop.folder, "add", "-A", "--", "events")
@@ -545,7 +554,7 @@ describe("syncing machines through one remote", () => {
     await git(clone, "add", ".")
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "link")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const report = JSON.parse((await cli(desk, ["telemetry", "report", "--json"])).stdout) as {
       machines: ReadonlyArray<{ machine: string }>
     }
@@ -600,12 +609,12 @@ describe("syncing machines through one remote", () => {
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "old")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
     const id = await idOf(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
     expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
     // A later sync leaves the flat file that came from the remote where it is.
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
     const report = JSON.parse((await cli(desk, ["telemetry", "report", "--json"])).stdout) as {
       machines: ReadonlyArray<{ machine: string; count: number }>
@@ -838,7 +847,7 @@ describe("the report across machines", () => {
     await configure(desk, { telemetry: { machineName: "Desk PC" } })
     await connect(laptop, 3)
     await connect(desk, 2)
-    for (const on of [laptop, desk, laptop]) expect((await sync(on)).code).toBe(0)
+    for (const on of [laptop, desk, laptop]) await syncs(on)
     return { laptop, desk }
   }
   type Json = {
@@ -977,8 +986,8 @@ describe("a branch the remote squashes or rebases into main", () => {
     const [desk, laptop] = [await machine("desk"), await machine("laptop")]
     await connect(desk, 2)
     await connect(laptop, 2)
-    expect((await sync(desk)).code).toBe(0)
-    expect((await sync(laptop)).code).toBe(0)
+    await syncs(desk)
+    await syncs(laptop)
     const [deskId, laptopId] = [await idOf(desk), await idOf(laptop)]
     // The host squashed the desk's branch, then the laptop's, into main.
     await squash(`machines/${deskId}`)
@@ -996,7 +1005,7 @@ describe("a branch the remote squashes or rebases into main", () => {
   test("flat day files of older versions that both sides hold are joined, each record once and in time order", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const day = "2026-01-02.jsonl"
     // This machine's repository holds records 2, 3 and 4 of the day in a flat file ...
     await writeFile(
@@ -1047,7 +1056,7 @@ describe("what git and gh are given", () => {
   test("no hook of the repository runs for a commit, a merge or a push", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const hooks = join(desk.folder, ".git", "hooks")
     await mkdir(hooks, { recursive: true })
     for (const name of ["post-commit", "post-merge", "reference-transaction", "pre-push"]) {
@@ -1055,14 +1064,14 @@ describe("what git and gh are given", () => {
       await chmod(join(hooks, name), 0o755)
     }
     await cli(desk, ["telemetry"])
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect((await readdir(root)).filter((name) => name.startsWith("ran-"))).toEqual([])
   })
 
   test("every URL git would push to is checked, and each is shown without its credential", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     await git(desk.folder, "config", "--add", "remote.origin.pushurl", sshUrl(remote))
     await git(desk.folder, "config", "--add", "remote.origin.pushurl", remote)
     const refused = await sync(desk)
@@ -1128,7 +1137,7 @@ describe("what a remote can make the sync read or move", () => {
     const desk = await machine("desk")
     await connect(desk)
     const id = await idOf(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const clone = join(root, "clone")
     await $`git init -q -b main ${clone}`.quiet()
     await mkdir(join(clone, "events"), { recursive: true })
@@ -1136,10 +1145,10 @@ describe("what a remote can make the sync read or move", () => {
     await git(clone, "add", ".")
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
     await git(clone, "push", "-q", "-f", remote, "HEAD:refs/heads/main")
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     // A remote that deletes this machine's meta.json makes the next merge remove it here too.
     await rm(join(desk.folder, "events", id, "meta.json"))
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
     expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
   })
@@ -1153,7 +1162,7 @@ describe("what a remote can make the sync read or move", () => {
       join(desk.folder, "events", "2026-01-02.jsonl"),
       new Uint8Array(MAX_FILE_BYTES + 1),
     )
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(existsSync(join(desk.folder, "events", id, "2026-01-01.jsonl"))).toBe(true)
     expect(existsSync(join(desk.folder, "events", "2026-01-01.jsonl"))).toBe(false)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
@@ -1182,10 +1191,10 @@ describe("what a remote can make the sync read or move", () => {
   test("a run file named like a Windows device is never settled by the sync", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const id = await idOf(desk)
     await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const clone = join(root, "clone")
     await $`git init -q -b main ${clone}`.quiet()
     await mkdir(join(clone, "events", id), { recursive: true })
@@ -1201,11 +1210,11 @@ describe("what a remote can make the sync read or move", () => {
   test("a conflicted file is added by its literal name, brackets and all", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const id = await idOf(desk)
     const name = "[a].jsonl"
     await writeFile(join(desk.folder, "events", id, name), `${recordAt(1)}\n${recordAt(3)}\n`)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const clone = join(root, "clone")
     await $`git init -q -b main ${clone}`.quiet()
     await mkdir(join(clone, "events", id), { recursive: true })
@@ -1256,7 +1265,7 @@ describe("one machine id across harnesses that share a remote", () => {
     const earlier = { env: piOf(desk, { HOLYAGENT_HOME: join(root, "before") }) }
     expect((await cli(desk, ["telemetry", "remote", sshUrl(remote)], earlier)).code).toBe(0)
     await cli(desk, ["telemetry"], earlier)
-    expect((await sync(desk, earlier)).code).toBe(0)
+    await syncs(desk, earlier)
     const [old = ""] = await readdir(join(piFolder(desk), "events"))
     expect(old).toMatch(/^[0-9a-f]{12}$/)
     const piLines = (
@@ -1279,7 +1288,7 @@ describe("one machine id across harnesses that share a remote", () => {
     expect(id).not.toBe(old)
     await cli(desk, ["telemetry"], { env: piOf(desk) })
     expect(await readdir(join(piFolder(desk), "events"))).toEqual([id])
-    expect((await sync(desk, { env: piOf(desk) })).code).toBe(0)
+    await syncs(desk, { env: piOf(desk) })
     const claudeSync = await sync(desk)
     expect([claudeSync.code, claudeSync.stderr]).toEqual([0, ""])
 
@@ -1403,7 +1412,7 @@ describe("a command that records while the sync is fetching", () => {
   test("is committed before the merge, so a day file another harness pushed meanwhile merges and both records reach the remote", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(
       (await cli(desk, ["telemetry", "remote", sshUrl(remote)], { env: piOf(desk) })).code,
     ).toBe(0)
@@ -1572,7 +1581,7 @@ describe("a command that records while the sync merges", () => {
    */
   const claudePushedFirst = async (desk: Machine) => {
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const id = await idOf(desk)
     expect(
       (await cli(desk, ["telemetry", "remote", sshUrl(remote)], { env: piOf(desk) })).code,
@@ -1587,9 +1596,9 @@ describe("a command that records while the sync merges", () => {
   /** The same, then Pi has pushed and Claude Code has pushed a line Pi's repository lacks. */
   const mainMovedOn = async (desk: Machine) => {
     const found = await claudePushedFirst(desk)
-    expect((await sync(desk, { env: piOf(desk) })).code).toBe(0)
+    await syncs(desk, { env: piOf(desk) })
     await cli(desk, ["telemetry"])
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     return found
   }
 
@@ -1720,11 +1729,11 @@ describe("a command that records while the sync merges", () => {
      */
     const clashing = async (desk: Machine) => {
       await connect(desk)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const id = await idOf(desk)
       const [name = ""] = await runFiles(desk.folder)
       await writeFile(join(desk.folder, "events", id, "NUL.jsonl"), `${recordAt(1)}\n`)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const clone = join(root, "clone")
       await $`git init -q -b main ${clone}`.quiet()
       await mkdir(join(clone, "events", id), { recursive: true })
@@ -2037,7 +2046,7 @@ done`,
     test("a sync whose settled merge equals this repository's files commits nothing and succeeds, when no merge was recorded", async () => {
       const desk = await machine("desk")
       await connect(desk, 4)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const id = await idOf(desk)
       const [name = ""] = await runFiles(desk.folder)
       const file = join(desk.folder, "events", name)
@@ -2125,7 +2134,7 @@ done`,
     test("an index.lock a killed git left makes every sync fail until it is old enough to be taken for a dead git's, and then it is removed", async () => {
       const desk = await machine("desk")
       await connect(desk)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const lock = join(desk.folder, ".git", "index.lock")
       await writeFile(lock, "")
       // A lock just made may be a live git's: the sync leaves it and fails.
@@ -2144,7 +2153,7 @@ done`,
     test("the other lock files a killed git leaves, those of the refs and of HEAD, ORIG_HEAD, packed-refs and the config, are left while young and removed once old", async () => {
       const desk = await machine("desk")
       await connect(desk)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const names = [
         "HEAD.lock",
         "ORIG_HEAD.lock",
@@ -2181,7 +2190,7 @@ done`,
     test("git's markers left in a run file with no merge open, beside the old index and an old index.lock, are not committed, and every record of the file reaches the remote", async () => {
       const desk = await machine("desk")
       await connect(desk)
-      expect((await sync(desk)).code).toBe(0)
+      await syncs(desk)
       const id = await idOf(desk)
       const [name = ""] = await runFiles(desk.folder)
       const file = join(desk.folder, "events", name)
@@ -2475,7 +2484,7 @@ describe("the flat files of older versions that other machines pushed", () => {
     await git(clone, "add", ".")
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "flat")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
 
     // That version kept no record of the pass, and the machine lost both copies of its id.
@@ -2484,7 +2493,7 @@ describe("the flat files of older versions that other machines pushed", () => {
     await rm(sharedFile(desk))
     await cli(desk, ["telemetry"])
     const id = await idOf(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
 
     expect(existsSync(join(desk.folder, "events", "2026-01-02.jsonl"))).toBe(true)
     expect(existsSync(join(desk.folder, "events", id, "2026-01-02.jsonl"))).toBe(false)
@@ -2535,14 +2544,14 @@ describe("what the sync adds to the index", () => {
   test("a conflicted run file named like a pattern is added by its own name alone, and the files beside it keep their records", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const id = await idOf(desk)
     // `*.jsonl` is a pattern for every run file of the folder, unless it is taken literally.
     const names = { pattern: "*.jsonl", day: "2026-01-05.jsonl" }
     const mine = join(desk.folder, "events", id)
     await writeFile(join(mine, names.pattern), `${recordAt(1)}\n${recordAt(3)}\n`)
     await writeFile(join(mine, names.day), `${recordAt(11)}\n${recordAt(13)}\n`)
-    expect((await sync(desk)).code).toBe(0)
+    await syncs(desk)
     const clone = join(root, "clone")
     await $`git init -q -b main ${clone}`.quiet()
     await mkdir(join(clone, "events", id), { recursive: true })
