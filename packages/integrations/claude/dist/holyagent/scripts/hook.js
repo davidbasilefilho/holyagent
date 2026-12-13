@@ -10802,7 +10802,7 @@ var init_dist = __esm(() => {
   init_Version();
 });
 
-var Role, Task, RoleTask, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+var Role, Task, RoleTask, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
   const kind = kindOf(own);
   return {
@@ -10866,8 +10866,8 @@ var init_route = __esm(() => {
     default: "sonnet",
     heavy: "opus"
   };
-  AgentKind = Literals(["reader", "writer", "visual"]);
-  NO_LIGHT = new Set(["visual"]);
+  AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
+  NO_LIGHT = new Set(["visual", "inspector"]);
   BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
   Effort = Literals(["medium", "high", "xhigh"]);
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);

@@ -318,7 +318,7 @@ export const CODEX_SPECIALIST_LEAD =
 export const codexRootText = (): string => {
   checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
   const sections = PI_ROOT_SECTIONS.map((file) =>
-    apply(rootSection(FAMILY, file, CODEX_SKILLS), `root/${file}`, ROOT_EDITS[file] ?? []),
+    apply(rootSection(FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
   )
   return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
 }

@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./1xecfhs4.js";
+} from "./pjqn2tqz.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -39,7 +39,7 @@ import {
   homeDirectory,
   nativeUserHome,
   SetupFailure
-} from "./w4r7p9k9.js";
+} from "./gygbz58r.js";
 import {
   is,
   decodeUnknownEffect,
@@ -64,10 +64,10 @@ import {
   isPattern,
   Int,
   fromJsonString
-} from "./3073gen3.js";
+} from "./613zeda3.js";
 import {
   userConfigFile
-} from "./3fp3c25e.js";
+} from "./btwwa9nt.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -94,8 +94,8 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./sjm3ka61.js";
-import"./bq01n3sr.js";
+} from "./ykr02r3x.js";
+import"./v6sqpcnp.js";
 import {
   inCloudSession,
   enabledPiProviders,
@@ -129,14 +129,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./5503jw3h.js";
+} from "./pk1pqpw4.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./vmx2wmc4.js";
+} from "./xxmcbwps.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -146,7 +146,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./1m3b21tp.js";
+} from "./nhwyb6mj.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -158,15 +158,15 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./41ccz68k.js";
+} from "./wyzvnzgt.js";
 import {
   HARNESSES,
   harnessOf,
   telemetryFolder
-} from "./q8ehd0wc.js";
+} from "./49xr6050.js";
 import {
   telemetryDecided2
-} from "./gxn9v0c7.js";
+} from "./fpb08pdh.js";
 import"./bd27m906.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -5128,7 +5128,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./sdeqq7az.js"));
+var repository = () => promise(() => import("./aa3qgbkx.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5405,7 +5405,7 @@ var askChannel = fn("askChannel")(function* () {
 });
 
 import { realpathSync } from "fs";
-var settings2 = () => promise(() => import("./qbvtmc2g.js"));
+var settings2 = () => promise(() => import("./me9e8cpx.js"));
 var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`;
 var notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`);
 var channelStep = fn("channelStep")(function* (step) {

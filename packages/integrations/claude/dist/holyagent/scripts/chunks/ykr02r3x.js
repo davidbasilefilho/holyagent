@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./1xecfhs4.js";
+} from "./pjqn2tqz.js";
 import {
   StateIo,
   CorruptRecord,
@@ -91,7 +91,7 @@ import {
   claudeConfigDirectory,
   userFiles,
   SetupFailure
-} from "./w4r7p9k9.js";
+} from "./gygbz58r.js";
 import {
   is,
   decodeUnknownEffect,
@@ -138,7 +138,7 @@ import {
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./3073gen3.js";
+} from "./613zeda3.js";
 import {
   Slug,
   slugOf,
@@ -157,7 +157,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./3fp3c25e.js";
+} from "./btwwa9nt.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -167,7 +167,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./bq01n3sr.js";
+} from "./v6sqpcnp.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -218,14 +218,14 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./5503jw3h.js";
+} from "./pk1pqpw4.js";
 import {
   Usage,
   SCOPES,
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./vmx2wmc4.js";
+} from "./xxmcbwps.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -244,7 +244,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./q8ehd0wc.js";
+} from "./49xr6050.js";
 import {
   equals,
   none,
@@ -9794,7 +9794,7 @@ class Streamed {
 }
 
 import { join as join27 } from "path";
-var core = () => promise(() => import("./qbvtmc2g.js"));
+var core = () => promise(() => import("./me9e8cpx.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10032,7 +10032,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./f8ztzesg.js"));
+var setupCommands = () => promise(() => import("./svn37g2e.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* core();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10274,7 +10274,7 @@ var SETTINGS_COMMANDS = [
   }
 ];
 
-var settings = () => promise(() => import("./qbvtmc2g.js"));
+var settings = () => promise(() => import("./me9e8cpx.js"));
 var marker = () => promise(() => import("./ra7k3hd2.js"));
 var writeTelemetrySetting = (env, integration, name, value) => gen(function* () {
   const core = yield* settings();

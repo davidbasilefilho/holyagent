@@ -6971,8 +6971,8 @@ var TIER_MODELS = {
   default: "sonnet",
   heavy: "opus"
 };
-var AgentKind = Literals(["reader", "writer", "visual"]);
-var NO_LIGHT = new Set(["visual"]);
+var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
+var NO_LIGHT = new Set(["visual", "inspector"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
 var Effort = Literals(["medium", "high", "xhigh"]);
 var LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
@@ -6992,7 +6992,7 @@ var Independence = Literals([
 ]);
 var Capability = Literals(["Search", "Shell", "VisualInspection", "Write"]);
 var spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities });
-var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
+var kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader";
 var SPECS = {
   "Explorer.map": spec("Explorer", "map", "light", "xhigh", "ReadOnly", "DisjointWrites"),
   "Explorer.lookup": spec("Explorer", "lookup", "light", "xhigh", "ReadOnly", "DisjointWrites"),

@@ -373,7 +373,7 @@ const PLUGIN_NAMESPACE = "holyagent"
 
 /**
  * The `agentType` values of the Claude plugin's specialists, which the host knows under the plugin
- * namespace: the eight base agents (`holyagent:default-writer`) and, for one version, the old role
+ * namespace: the ten base agents (`holyagent:default-writer`) and, for one version, the old role
  * names that are aliases of them (`holyagent:worker-implementation`), so a resumed workflow that
  * names one still runs.
  */

@@ -89,9 +89,10 @@ export const tierOfModel = (model: AgentModel): Tier =>
 /**
  * What a base agent can do. A `reader` reads, searches, runs commands and uses the web and never
  * edits. A `writer` edits inside its ownership paths. A `visual` agent is a writer that also
- * inspects renders with the browser and screen tools.
+ * inspects renders with the browser and screen tools. An `inspector` is the read-only counterpart
+ * of a visual agent: it inspects renders and reads files, and neither edits nor runs commands.
  */
-export const AgentKind = Schema.Literals(["reader", "writer", "visual"])
+export const AgentKind = Schema.Literals(["reader", "writer", "visual", "inspector"])
 /** One kind of base agent. */
 export type AgentKind = typeof AgentKind.Type
 
@@ -106,11 +107,12 @@ export interface BaseAgent {
 }
 
 /** The kinds that have no light tier: inspecting a render takes the default model at least. */
-const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual"])
+const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspector"])
 
 /**
- * The eight base agents of Claude Code, in the order readers, writers, visual agents and, within a
- * kind, light, default and heavy: every tier of every kind except a light visual agent.
+ * The ten base agents of Claude Code, in the order readers, writers, visual agents, inspectors and,
+ * within a kind, light, default and heavy: every tier of every kind except a light visual agent or
+ * inspector.
  */
 export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap((kind) =>
   Tier.literals
@@ -215,12 +217,15 @@ const spec = (
 ): Spec => ({ role, task, tier, effort, mutability, independence, capabilities })
 
 /**
- * The kind of base agent that carries a role: a visual one when the role inspects renders, a writer
- * when it may change files and a reader otherwise.
+ * The kind of base agent that carries a role: a visual one when the role inspects renders and may
+ * change files, an inspector when it inspects renders and may not (a read-only visual role stays
+ * read-only on every host), a writer when it may change files and a reader otherwise.
  */
 const kindOf = (spec: Spec): AgentKind =>
   spec.capabilities.includes("VisualInspection")
-    ? "visual"
+    ? spec.mutability === "ScopedWrite"
+      ? "visual"
+      : "inspector"
     : spec.mutability === "ScopedWrite"
       ? "writer"
       : "reader"
@@ -414,7 +419,8 @@ export const agentFor = (
  * and every Claude Code base agent of the route's kind. The root picks the tier per launch, so the
  * route's own tier ({@link Route.baseAgent}) is a recommendation and a launch on another tier of
  * the same kind is valid; a launch of another kind is not, since the kind fixes the tools (a reader
- * cannot edit files, a writer and a visual agent can).
+ * cannot edit files, a writer and a visual agent can, an inspector can neither edit files nor run
+ * commands, and a read-only visual role is offered the inspectors only).
  */
 export const agentsFor = (route: Route, screen: boolean | undefined): ReadonlyArray<string> =>
   screen === true

@@ -11391,7 +11391,7 @@ var init_reminder = __esm(() => {
   DAY_MS = 24 * 60 * 60 * 1000;
 });
 
-var Role, Task, RoleTask, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? "visual" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+var Role, Task, RoleTask, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
   const kind = kindOf(own);
   return {
@@ -11455,8 +11455,8 @@ var init_route = __esm(() => {
     default: "sonnet",
     heavy: "opus"
   };
-  AgentKind = Literals(["reader", "writer", "visual"]);
-  NO_LIGHT = new Set(["visual"]);
+  AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
+  NO_LIGHT = new Set(["visual", "inspector"]);
   BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
   Effort = Literals(["medium", "high", "xhigh"]);
   LaunchEffort = Literals(["low", "medium", "high", "xhigh", "max"]);
@@ -40211,7 +40211,7 @@ var init_skill_catalog = __esm(() => {
   };
 });
 
-var MATERIALITY_MARKER = "<!-- materiality -->", DESIGN_CORE_MARKER = "<!-- design-core -->", SKILL_ROUTER_MARKER = "<!-- skill-router -->", MARKERS, LIST_ITEM_START, CODE_OR_COMMENT, REMOVED_LINE = "\x00", isBlank = (line) => line !== undefined && /^[ \t]*\r?$/.test(line), isRemoved = (line) => line !== undefined && line.startsWith(REMOVED_LINE) && isBlank(line.slice(REMOVED_LINE.length)), stripCitations = (text) => {
+var MATERIALITY_MARKER = "<!-- materiality -->", DESIGN_CORE_MARKER = "<!-- design-core -->", MARKERS, LIST_ITEM_START, CODE_OR_COMMENT, REMOVED_LINE = "\x00", isBlank = (line) => line !== undefined && /^[ \t]*\r?$/.test(line), isRemoved = (line) => line !== undefined && line.startsWith(REMOVED_LINE) && isBlank(line.slice(REMOVED_LINE.length)), stripCitations = (text) => {
   const marked = text.replace(CODE_OR_COMMENT, (match, _fence, _tilde, _span, comment, offset) => {
     if (comment === undefined || MARKERS.has(match.trim()))
       return match;
@@ -40237,30 +40237,14 @@ var MATERIALITY_MARKER = "<!-- materiality -->", DESIGN_CORE_MARKER = "<!-- desi
     kept.push("");
   return kept.join(`
 `);
-}, BABYSIT_SKILL, SKILL_CATEGORIES, OWNED_SKILLS, STANDALONE_SKILLS, SPECIALIST_SKILL_TIMING = "when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.", skillRouter = (role, access) => {
-  const entries = OWNED_SKILLS.filter((entry) => entry.roles.includes(role));
-  if (entries.length === 0)
-    return "";
-  const lines = entries.map(({ name, when }) => `- ${when}: ${access.reference(name)}`);
-  return [
-    "User and third-party skills remain available.",
-    ...role === "root" ? [] : [access.load],
-    ...lines,
-    ...role === "root" ? ["Delegate library documentation lookup to a librarian or implementation specialist."] : []
-  ].join(`
-`);
-};
+}, BABYSIT_SKILL, SKILL_CATEGORIES, OWNED_SKILLS, STANDALONE_SKILLS;
 var init_skills = __esm(() => {
   init_route2();
   init_babysit();
   init_families();
   init_requirements();
   init_skill_catalog();
-  MARKERS = new Set([
-    MATERIALITY_MARKER,
-    DESIGN_CORE_MARKER,
-    SKILL_ROUTER_MARKER
-  ]);
+  MARKERS = new Set([MATERIALITY_MARKER, DESIGN_CORE_MARKER]);
   LIST_ITEM_START = String.raw`\n[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r?(?:\n|$))`;
   CODE_OR_COMMENT = new RegExp([
     String.raw`(?:(?<![\s\S])|(?<=\n[ \t]*\r?\n))(?: {4}|\t)[ \t]*[^\s][^\n]*(?:\n(?:[ \t]*\r?\n)*(?: {4}|\t)[ \t]*[^\s][^\n]*)*`,
@@ -40296,27 +40280,25 @@ var init_skills = __esm(() => {
       name: "babysit",
       standalone: "delivery",
       when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
-      roles: ["root"]
+      roles: []
     },
     {
       name: "dev-server",
       standalone: "design",
       when: "the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture",
-      roles: ["root", "Worker.operations", "writer", "visual"]
+      roles: ["Worker.operations", "writer", "visual"]
     },
     {
       name: "hillclimb",
       standalone: "iteration",
       when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
       roles: [
-        "root",
         "Worker.implementation",
         "Worker.integration",
         "Worker.debugging",
         "Worker.operations",
         "Worker.validation",
         "Worker.visual",
-        "reader",
         "writer",
         "visual"
       ]
@@ -40325,7 +40307,7 @@ var init_skills = __esm(() => {
       name: "instruction-writing",
       standalone: "prompting",
       when: "writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs)",
-      roles: ["root", "Worker.implementation", "Reviewer.artifact", "writer"]
+      roles: ["Worker.implementation", "Reviewer.artifact", "writer"]
     },
     {
       name: "methods",
@@ -40335,26 +40317,26 @@ var init_skills = __esm(() => {
     {
       name: "state-mode",
       when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
-      roles: ["root"]
+      roles: []
     },
     {
       name: "user-busy",
       standalone: "delivery",
       when: "the user is away, busy or says not to ask",
-      roles: ["root"]
+      roles: []
     },
     {
       name: "web-design",
       standalone: "design",
       when: "the work builds, changes or reviews a website or web app",
       roles: [
-        "root",
         "Worker.implementation",
         "Worker.debugging",
         "Worker.visual",
         "Reviewer.visual",
         "writer",
-        "visual"
+        "visual",
+        "inspector"
       ]
     },
     {
@@ -40362,13 +40344,13 @@ var init_skills = __esm(() => {
       standalone: "design",
       when: "the work builds, changes or reviews an iOS, iPadOS or Android app",
       roles: [
-        "root",
         "Worker.implementation",
         "Worker.debugging",
         "Worker.visual",
         "Reviewer.visual",
         "writer",
-        "visual"
+        "visual",
+        "inspector"
       ]
     },
     {
@@ -40376,13 +40358,13 @@ var init_skills = __esm(() => {
       standalone: "design",
       when: "the work builds, changes or reviews a native desktop app or one built with a cross-platform toolkit",
       roles: [
-        "root",
         "Worker.implementation",
         "Worker.debugging",
         "Worker.visual",
         "Reviewer.visual",
         "writer",
-        "visual"
+        "visual",
+        "inspector"
       ]
     },
     {
@@ -40390,13 +40372,13 @@ var init_skills = __esm(() => {
       standalone: "design",
       when: "the work builds, changes or reviews a terminal UI or a command-line tool's terminal output, interactive or not",
       roles: [
-        "root",
         "Worker.implementation",
         "Worker.debugging",
         "Worker.visual",
         "Reviewer.visual",
         "writer",
-        "visual"
+        "visual",
+        "inspector"
       ]
     }
   ];
@@ -53678,15 +53660,7 @@ Write replies, reports, docs, commands and tool calls for the person following t
 `;
 var init_writing6 = () => {};
 
-var PI_SKILLS_FOLDER = "skills", piSkillAccess = (family, root) => ({
-  load: `Read the relevant skill file ${SPECIALIST_SKILL_TIMING}`,
-  reference: (name) => `\`${root}/${PI_SKILLS_FOLDER}/${family}/${name}/SKILL.md\``
-});
-var init_skills7 = __esm(() => {
-  init_skills();
-});
-
-var PI_ROOT_SECTIONS, TEXTS, rootSection = (family, file, access) => stripCitations(TEXTS[family][file] ?? "").replace(SKILL_ROUTER_MARKER, skillRouter("root", access)).trim(), piRootSection = (family, file) => rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}")), joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
+var PI_ROOT_SECTIONS, TEXTS, rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim(), piRootSection = (family, file) => rootSection(family, file), joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
 `}${section}`, ""), promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file))), PI_ROOT_PROMPTS, PI_ROOT_PROMPT;
@@ -53807,7 +53781,6 @@ var init_root_prompt = __esm(() => {
   init_records5();
   init_writing6();
   init_skills();
-  init_skills7();
   PI_ROOT_SECTIONS = [
     "identity.md",
     "../shared/precedence.md",

@@ -114,13 +114,7 @@ import minimaxHistoryRules from "../instructions/minimax-m4/shared/history-rules
 import minimaxPrecedence from "../instructions/minimax-m4/shared/precedence.md" with { type: "text" }
 import minimaxRecords from "../instructions/minimax-m4/shared/records.md" with { type: "text" }
 import minimaxWriting from "../instructions/minimax-m4/shared/writing.md" with { type: "text" }
-import {
-  SKILL_ROUTER_MARKER,
-  type SkillAccess,
-  skillRouter,
-  stripCitations,
-} from "../instructions/skills.ts"
-import { piSkillAccess } from "./skills.ts"
+import { stripCitations } from "../instructions/skills.ts"
 
 /**
  * The sections of the root prompt as files of a family's `root/` folder, in prompt order: the same
@@ -283,18 +277,15 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
 }
 
 /**
- * Renders the selected family’s source section for a host: the maintainers' notes removed and the
- * skill router filled with how that host reaches a skill (`access`). Pi and Codex build their root
- * text from these sections.
+ * Renders the selected family’s source section for a host: the maintainers' notes removed. Pi and
+ * Codex build their root text from these sections; the root has no skill router, since it learns
+ * the skills from the host's skill list.
  */
-export const rootSection = (family: PiFamily, file: string, access: SkillAccess): string =>
-  stripCitations(TEXTS[family][file] ?? "")
-    .replace(SKILL_ROUTER_MARKER, skillRouter("root", access))
-    .trim()
+export const rootSection = (family: PiFamily, file: string): string =>
+  stripCitations(TEXTS[family][file] ?? "").trim()
 
-/** Renders the selected family’s source section with its final skill paths. */
-export const piRootSection = (family: PiFamily, file: string): string =>
-  rootSection(family, file, piSkillAccess(family, "${HOLYAGENT_PI_ROOT}"))
+/** Renders the selected family’s source section for the Pi root prompt. */
+export const piRootSection = (family: PiFamily, file: string): string => rootSection(family, file)
 
 /**
  * Joins rendered root sections, one for each entry of `files` in order, as the root prompt is

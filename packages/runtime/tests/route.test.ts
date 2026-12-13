@@ -67,7 +67,7 @@ describe("route table", () => {
 })
 
 describe("base agents", () => {
-  test("are eight: light, default and heavy readers and writers, and default and heavy visual, each on its tier's model", () => {
+  test("are ten: light, default and heavy readers and writers, and default and heavy visual agents and inspectors, each on its tier's model", () => {
     expect(BASE_AGENTS.map(({ name, tier, kind, model }) => ({ name, tier, kind, model }))).toEqual(
       [
         { name: "light-reader", tier: "light", kind: "reader", model: "haiku" },
@@ -78,6 +78,8 @@ describe("base agents", () => {
         { name: "heavy-writer", tier: "heavy", kind: "writer", model: "opus" },
         { name: "default-visual", tier: "default", kind: "visual", model: "sonnet" },
         { name: "heavy-visual", tier: "heavy", kind: "visual", model: "opus" },
+        { name: "default-inspector", tier: "default", kind: "inspector", model: "sonnet" },
+        { name: "heavy-inspector", tier: "heavy", kind: "inspector", model: "opus" },
       ],
     )
     expect(TIER_MODELS).toEqual({ light: "haiku", default: "sonnet", heavy: "opus" })
@@ -102,7 +104,7 @@ describe("base agents", () => {
       "Reviewer.security": "default-reader",
       "Reviewer.artifact": "default-reader",
       "Reviewer.audit": "light-reader",
-      "Reviewer.visual": "default-visual",
+      "Reviewer.visual": "default-inspector",
     }
     expect(
       Object.fromEntries(ROUTES.map(({ roleTask, baseAgent }) => [roleTask, baseAgent])),
@@ -123,13 +125,16 @@ describe("base agents", () => {
     for (const route of ROUTES) expect(route).not.toHaveProperty("kind")
   })
 
-  test("a reader is a role that writes nothing, a writer one that writes, and a visual one that inspects renders", () => {
+  test("a reader is a role that writes nothing, a writer one that writes, a visual one that writes and inspects renders, and an inspector one that only inspects them", () => {
     for (const route of ROUTES) {
       const inspects = route.capabilities.includes("VisualInspection")
+      const writes = route.mutability === "ScopedWrite"
       expect(route.agentKind).toBe(
-        inspects ? "visual" : route.mutability === "ScopedWrite" ? "writer" : "reader",
+        inspects ? (writes ? "visual" : "inspector") : writes ? "writer" : "reader",
       )
     }
+    expect(routeFor("Worker.visual").agentKind).toBe("visual")
+    expect(routeFor("Reviewer.visual").agentKind).toBe("inspector")
   })
 
   test("every role has a one-sentence purpose", () => {
@@ -148,7 +153,19 @@ describe("base agents", () => {
       "reviewer-code",
       ...names("reader"),
     ])
-    expect(agentsFor(routeFor("Worker.visual"), undefined)).toContain("heavy-visual")
+    expect(agentsFor(routeFor("Worker.visual"), undefined)).toEqual([
+      "worker-visual",
+      ...names("visual"),
+    ])
+    // A read-only visual role is offered the inspectors only, never an agent that can edit or run
+    // commands.
+    expect(agentsFor(routeFor("Reviewer.visual"), undefined)).toEqual([
+      "reviewer-visual",
+      "default-inspector",
+      "heavy-inspector",
+    ])
+    expect(agentsFor(routeFor("Reviewer.visual"), undefined)).not.toContain("default-visual")
+    expect(agentsFor(routeFor("Reviewer.visual"), undefined)).not.toContain("heavy-visual")
     // A reviewer is never launched as a writer, nor a writer as a reader.
     expect(agentsFor(routeFor("Reviewer.code"), undefined)).not.toContain("default-writer")
     expect(agentsFor(routeFor("Worker.implementation"), undefined)).not.toContain("heavy-reader")
