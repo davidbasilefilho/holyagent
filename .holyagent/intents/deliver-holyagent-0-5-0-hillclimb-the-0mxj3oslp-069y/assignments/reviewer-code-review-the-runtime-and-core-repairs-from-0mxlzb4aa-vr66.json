@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.code",
   "slug": "review-the-runtime-and-core-repairs-from",
   "objective": "Review the runtime and core repairs from the 0.5.0 release review against the merge-ready bar.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-review-runtime (branch fix/release-review-runtime, committed at 9caedfb, current dev merged in, deps installed; leave it unchanged). Range: origin/dev (32625973)...9caedfb. Diff file (generated dist excluded): /home/user/holyagent-work/runtime-r1.diff. The writer's report: /home/user/holyagent-work/reports2/f0ez.md. The findings it repairs are in /home/user/holyagent-work/reports2/assignment-0mxl7erfq-jqqu.md (F1-F7) and /home/user/holyagent-work/reports2/assignment-0mxl7equy-j9zm.md (O2, O5-O8), plus the Kimi session-core install path (task: the path was written twice into the one CLI command of the Pi session core). Run the targeted tests of the changed modules from the repository root (its bunfig preloads scripts/test-setup.ts); the root runs the full suite.",
     "Check each fix against its finding, that each behavior fix has a test that would fail without it, that the shared helpers (errorMessage/errorDetail, loadSettings, INTEGRATIONS, agentTypeName, claimStart, isLiveLease) keep every caller's behavior, that dispatch still applies the writer budget, and that the Kimi rootOnce command form keeps every family's session core and root prompt correct."
@@ -31,5 +31,10 @@
   "independentFrom": [
     "assignment-0mxl91jwe-f0ez"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T15:08:43.752Z"
+  },
   "createdAt": "2026-12-13T15:08:42.226Z"
 }
