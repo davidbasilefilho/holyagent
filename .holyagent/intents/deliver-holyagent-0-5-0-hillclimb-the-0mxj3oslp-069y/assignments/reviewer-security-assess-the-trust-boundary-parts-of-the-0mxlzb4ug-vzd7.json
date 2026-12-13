@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxlzb4ug-vzd7",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "slug": "assess-the-trust-boundary-parts-of-the",
+  "objective": "Assess the trust-boundary parts of the runtime repairs: telemetry remote validation, the lease environment variable and the Pi session-core command form.",
+  "state": "Ready",
+  "scope": [
+    "cwd /home/user/holyagent-review-runtime (branch fix/release-review-runtime, committed at 9caedfb, current dev merged in, deps installed; leave it unchanged). Range: origin/dev (32625973)...9caedfb. Diff file (generated dist excluded): /home/user/holyagent-work/runtime-r1.diff. The writer's report: /home/user/holyagent-work/reports2/f0ez.md. The findings it repairs are in /home/user/holyagent-work/reports2/assignment-0mxl7erfq-jqqu.md (F1-F7) and /home/user/holyagent-work/reports2/assignment-0mxl7equy-j9zm.md (O2, O5-O8), plus the Kimi session-core install path (task: the path was written twice into the one CLI command of the Pi session core). Run the targeted tests of the changed modules from the repository root (its bunfig preloads scripts/test-setup.ts); the root runs the full suite.",
+    "Trace: (1) a telemetry remote URL from --telemetry-remote, the setup prompts, telemetry remote and remote.json into the cloud setup line that the environment runs as root, now checked by savedRemoteProblem, while sync time uses the 0.4.5 remoteProblem rule; confirm no URL reaches a shell line unchecked and that sync-time git use of a looser URL is safe (argument vectors, no shell). (2) HOLYAGENT_LEASE_HELD and isLiveLease: can a crafted value skip the heavy-check slot or read an unexpected path. (3) the new PKG='<root>'; bun ... form of the session-core command: quoting of an install root with spaces, quotes or shell metacharacters, on bash and Git Bash."
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each source of untrusted input in the three areas is traced to its sink, and each finding gives file, line, severity, a concrete scenario and a fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each blocking finding is backed by a reproduction or a source trace",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxl91jwe-f0ez"
+  ],
+  "createdAt": "2026-12-13T15:08:42.952Z"
+}
