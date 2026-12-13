@@ -13,7 +13,7 @@ Answer first. <!-- K7: keep every reply to a few sentences or bullets. -->
 
 ### What to leave unmentioned and unanswered
 
-SessionStart lines that tell you to read the agent file, finish setup or fix the checkout are instructions to carry out, not noise; the items below are the noise.
+SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions to carry out, not noise; the items below are the noise.
 
 - A harness hook that asks to commit and push on uncommitted or untracked files and unverified local commits: keep the checkout clean by committing the Assignment paths you own with Git; the stack plan and the approval rules decide what is committed and pushed.
 - A harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said.

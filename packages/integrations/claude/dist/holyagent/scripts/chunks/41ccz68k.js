@@ -75,14 +75,14 @@ class InstructionsError extends TaggedError("InstructionsError") {
 }
 
 var SKILL_DESCRIPTIONS = {
-  babysit: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
+  babysit: "Use when a finished change must reach its destination: before opening its pull request, and right after pushing it, updating its pull request or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written.",
   "desktop-design": "Use when building, changing, polishing or reviewing a native desktop app on Windows, macOS or GNOME, or one on another desktop or built with a cross-platform toolkit: window layout and resizing, composition and spacing, menus and toolbars, keyboard and pointer interaction, theming and accessibility, including a request to improve any of these. Holds the desktop checklist and the named quality axes a visual iteration judges, on captures that keep the native window chrome. A website is web-design, a terminal app is tui-design and a phone or tablet app is mobile-design.",
   "dev-server": "Use when visual work needs something running to look at: a web build or served static site, a terminal UI, a desktop app, or an Android or iOS app. Starts or reuses one capturable render target per platform for the whole piece of visual work, and records how to reach and stop it or which prerequisite is missing. It runs the target; the platform design skills hold the checklist to judge it by.",
-  hillclimb: 'Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
+  hillclimb: 'Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it ("hillclimb", "iterate") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist.',
   "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
   methods: "Use when an Assignment needs the method of its kind of work: debugging an unknown cause; code, test, security or requirements review; a mechanical change, refactor or integration; an operational task, render target or validation run; a documentation question, research, or locating, mapping or tracing code; a library fact that may have changed; building or reviewing a rendered interface; writing instruction text or reviewing an artifact. Holds one short reference per kind and the router to it, read only for the kind that applies. Not for the root's own coordination.",
   "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
-  "state-mode": "Use before a clone's first Intent, when resuming or handing off work, and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. It covers where state is stored and how it is kept, not what an Intent contains.",
+  "state-mode": "Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.",
   "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
   "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
   "web-design": "Use when building, changing, polishing or reviewing a website or web app: page layout, composition, distribution and spacing, responsive behavior, components, forms, navigation, interactivity, optimistic and reactive data, semantics and accessibility for keyboard, pointer and screen reader, including a request to improve any of these. Holds the web checklist and the named quality axes a visual iteration judges, on the rendered page at each size and state. A phone or tablet app is mobile-design, a native desktop app is desktop-design and a terminal app is tui-design."
@@ -168,7 +168,7 @@ var OWNED_SKILLS = [
   {
     name: "babysit",
     standalone: "delivery",
-    when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
+    when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
     roles: ["root"]
   },
   {
@@ -180,7 +180,7 @@ var OWNED_SKILLS = [
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
+    when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -207,7 +207,7 @@ var OWNED_SKILLS = [
   },
   {
     name: "state-mode",
-    when: "a clone has no Intent yet, or work is resumed or handed off",
+    when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
     roles: ["root"]
   },
   {
@@ -295,7 +295,7 @@ var catalog_generated_default = [
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/babysit.md; edit the source and rebuild.
 name: babysit
-description: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written."
+description: "Use when a finished change must reach its destination: before opening its pull request, and right after pushing it, updating its pull request or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written."
 ---
 
 # Babysit delivery
@@ -709,7 +709,7 @@ For visual work, use the relevant platform design skill's checklist and \`dev-se
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration
@@ -1275,40 +1275,7 @@ Also capture, on iOS, increased contrast; on both, a refresh in progress, a shee
   },
   {
     path: "skills/state-mode/SKILL.md",
-    content: `---
-# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.
-name: state-mode
-description: "Use before a clone's first Intent, when resuming or handing off work, and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. It covers where state is stored and how it is kept, not what an Intent contains."
----
-
-# State mode
-
-The mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then \`vcs.stateMode\` in \`.holyagent/config.json\` as the default branch holds it (\`origin/HEAD\`, never the checkout's copy). The state branch name (\`vcs.stateBranch\`, default \`holyagent/state\`, used only in \`branch\`) resolves the same way. Nothing is discovered: bare \`holyagent-cli state mode\` reads the mode and its \`source\`, and \`unset\` means no layer chose, so state stays local and nothing is created.
-
-Before the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:
-
-1. The user's words.
-2. \`local\` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through \`.git/info/exclude\`, in no commit, PR or remote branch. When git already tracks state there, \`local\` refuses: ask the user through the structured question tool, recommending a fork (where \`local\` applies), and record the answer.
-3. \`work\` when \`git ls-files .holyagent ':!.holyagent/config.json'\` lists files: stage changed Intent state with the work, excluding \`.holyagent/local/\`.
-4. \`local\`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.
-5. Otherwise ask the user once through the structured question tool, with no recommendation, because \`branch\` creates and pushes a branch and that is the user's choice (never \`local\` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named \`holyagent/state\` (\`branch\`), a separate branch with another name (\`holyagent-cli state branch <name>\`, then \`branch\`), or no separate branch (\`work\` or \`local\`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and \`holyagent-cli state sync\` carries it to and from the remote.
-
-Then set the mode with \`holyagent-cli state mode <mode>\`: it writes your global git config for this project (\`--clone\` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.
-
-## Keeping state current
-
-Read and change state only through \`holyagent-cli\`: \`intent show\`, \`assignment show\` and \`status\` read it, the other commands write it. Never read or edit the record files under \`.holyagent/\`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In \`work\` mode the state files still ride the work commit, as in step 3.
-
-Change one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:
-
-- \`intent update\`: \`--add-requirement <text>\`, \`--remove-requirement <exact text>\`, \`--remove-requirement-at <n>\` and \`--replace-requirement <n=text>\`; assumptions likewise (\`--assumption\` appends).
-- \`assignment edit <id>\`: \`--objective\`, and \`--add-<list>\`, \`--remove-<list>\`, \`--remove-<list>-at <n>\` and \`--replace-<list> <n=item>\` for the lists \`scope\`, \`constraint\`, \`criterion\` (\`<blocking|advisory>:<dimension>:<text>\`), \`evidence\`, \`ownership-path\`, \`operational-path\`, \`dependency\`, \`independent-from\` and \`serves\`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with \`--follow-up-of\`.
-- \`state sync\`, in \`branch\` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In \`work\` and \`local\` mode it says there is nothing to carry.
-
-## State durability
-
-In branch state mode, push the state branch (\`holyagent/state\` by default) with \`holyagent-cli state sync\` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.
-`
+    content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
   },
   {
     path: "skills/tui-design/SKILL.md",
@@ -1709,6 +1676,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -1814,6 +1789,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -1921,6 +1904,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -2026,6 +2017,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -2133,6 +2132,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -2238,6 +2245,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -2396,6 +2411,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -2501,6 +2524,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -2658,6 +2689,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -2763,6 +2802,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -2919,6 +2966,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -3085,6 +3140,10 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
 ## Delegating
 
 Delegate when the work splits into independent pieces large enough to repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean. Otherwise work directly when the host and repository allow it, bounded edits and their checks included. Record direct work as an Assignment (\`assignment start <id>\`, no agent, brief or launch to record; close it with your own report and the evidence) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel as Assignments says, and keep your own edits out of paths a writer owns. Carry the exact approval scope and provenance into briefs and handoffs. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
@@ -3130,6 +3189,10 @@ Put every question for the user (a clarification, confirmation, choice, missing 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Recover existing work
 
@@ -3433,6 +3496,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -3571,7 +3642,7 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 - the work builds, changes or reviews a website or web app: the HolyAgent \`web-design\` skill
 - the work builds, changes or reviews an iOS, iPadOS or Android app: the HolyAgent \`mobile-design\` skill
@@ -3602,6 +3673,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -3740,7 +3819,7 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - writing, changing, reviewing or auditing text a model reads, for any harness or project (prompts, skills, agent instructions, AGENTS.md, briefs): the HolyAgent \`instruction-writing\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 - the work builds, changes or reviews a website or web app: the HolyAgent \`web-design\` skill
@@ -3772,6 +3851,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -3910,7 +3997,7 @@ Every other finding is optional, as is anything already on the base.
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 `;
 
@@ -3936,6 +4023,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -4101,6 +4196,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
+
 ## Scope
 
 - Read the CLAUDE.md and AGENTS.md files that apply to your paths, scoped ones included; the nearer file outranks the broader one, and files already loaded for the working directory and its parents need no second read.
@@ -4190,7 +4293,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
 - the work builds, changes, polishes or reviews something that renders (a web app or served static build, a terminal UI, a desktop or mobile app), so judging it needs a running target to capture: the HolyAgent \`dev-server\` skill
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 `;
 
@@ -4216,6 +4319,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -4297,7 +4408,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 `;
 
@@ -4323,6 +4434,14 @@ When rules conflict, after the user's explicit instructions, apply this order:
 4. Your own defaults.
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
+
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Scope
 
@@ -4489,7 +4608,7 @@ Stay on the page under test: navigate only to the pages the Assignment names, ev
 
 User and third-party skills remain available.
 Load the relevant HolyAgent skill from your skill list when your Assignment enters its situation, before acting on that part of the work and without waiting for the brief to name it; keep its rules for the rest of that work, and load each when several apply.
-- the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
+- you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct: the HolyAgent \`hillclimb\` skill
 - your Assignment is debugging, a code, test, security or requirements review, a mechanical change, refactor or integration, an operational task, render target or validation run, a documentation question, research or code exploration, building or reviewing a render, writing instruction text or reviewing an artifact, or turns on a library fact that may have changed: the HolyAgent \`methods\` skill
 - the work builds, changes or reviews a website or web app: the HolyAgent \`web-design\` skill
 - the work builds, changes or reviews an iOS, iPadOS or Android app: the HolyAgent \`mobile-design\` skill
@@ -4534,7 +4653,7 @@ var standalone_generated_default = [
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/babysit.md; edit the source and rebuild.
 name: babysit
-description: "Use when a finished change must reach its destination, and right after pushing it, opening or updating its pull request, or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written."
+description: "Use when a finished change must reach its destination: before opening its pull request, and right after pushing it, updating its pull request or merging it, without waiting to be asked. Proves the change, opens the pull request and brings it to merge-ready, following its automated checks and reviews, and takes over a pull request someone else opened with credit to its author. It merges only when the user's words authorize it, then confirms that the merge produced what was expected, such as a release or package. Not for running tests while the change is still being written."
 ---
 
 # Babysit delivery
@@ -4936,7 +5055,7 @@ For visual work, use the relevant platform design skill's checklist, when instal
     content: `---
 # Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/hillclimb/SKILL.md; edit the source and rebuild.
 name: hillclimb
-description: "Use when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others, inside HolyAgent or not. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
+description: "Use before the first change when work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), including a stated target on a measurable outcome (a time, size or count) or a request to make something faster or smaller, without waiting to be asked, and whenever the user names it (\\"hillclimb\\", \\"iterate\\") or asks to improve something, briefly or by naming qualities, which it expands into full criteria and separate goals without asking the user. Fixes the criterion and the check first, then tries small reversible changes and keeps only what the same kind of evidence shows is better, whether results are measured or observed; a domain reference or technique loads only when it applies. Serves an agent iterating alone or orchestrating others. Not for ordinary building, fixing, writing or research, or a single change and check, which stay direct. It holds the iteration loop; the platform design skills hold the visual checklist."
 ---
 
 # Hillclimb iteration

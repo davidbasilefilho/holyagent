@@ -66,7 +66,8 @@ test("the generated catalog has one babysit and identical descriptions for each 
   }
   const discovery = description(BABYSIT_SKILL.content) as string
   expect(discovery).toContain("a finished change must reach its destination")
-  expect(discovery).toContain("opening or updating its pull request")
+  expect(discovery).toContain("before opening its pull request")
+  expect(discovery).toContain("updating its pull request or merging it")
   expect(discovery).toContain("brings it to merge-ready")
   expect(discovery).toContain("with credit to its author")
   expect(discovery).toContain("only when the user's words authorize it")

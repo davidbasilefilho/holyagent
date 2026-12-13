@@ -1,0 +1,3 @@
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared and may be public: it travels with the repository to collaborators and other machines. Keep each record about the task and readable on another machine: repository-relative paths, with no home, scratchpad or temp paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine); a scratchpad path is local, so name the result, not the path, except that a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.

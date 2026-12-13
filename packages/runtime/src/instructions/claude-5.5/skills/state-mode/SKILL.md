@@ -19,7 +19,7 @@ Then set the mode with `holyagent-cli state mode <mode>`: it writes your global 
 
 ## Keeping state current
 
-Read and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3.
+Read and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the "State records" rule says.
 
 Change one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:
 

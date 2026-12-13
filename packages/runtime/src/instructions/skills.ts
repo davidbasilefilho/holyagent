@@ -373,7 +373,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "babysit",
     standalone: "delivery",
-    when: "a finished change must reach its destination: you push it, open or update its PR, merge it, or take over someone else's PR, and its checks, reviews and authorized outputs need following",
+    when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
     roles: ["root"],
   },
   {
@@ -385,7 +385,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   {
     name: "hillclimb",
     standalone: "iteration",
-    when: "the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
+    when: "you are about to make the first change and the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate) or the user asks to iterate, hillclimb, or improve or polish existing work, however briefly worded; ordinary building, fixing, writing and a single change and check stay direct",
     roles: [
       "root",
       "Worker.implementation",
@@ -412,7 +412,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   },
   {
     name: "state-mode",
-    when: "a clone has no Intent yet, or work is resumed or handed off",
+    when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
     roles: ["root"],
   },
   {

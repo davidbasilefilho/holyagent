@@ -49,6 +49,10 @@ When rules conflict, after the user's explicit instructions, apply this order:
 
 A repository's convention does not waive a rule that needs the user's approval (force-push, a protected branch). A skill never outranks these.
 
+## Writing
+
+Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
 ## Delegating
 
 Delegate when the work splits into independent pieces large enough to repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean. Otherwise work directly when the host and repository allow it, bounded edits and their checks included. Record direct work as an Assignment (`assignment start <id>`, no agent, brief or launch to record; close it with your own report and the evidence) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel as Assignments says, and keep your own edits out of paths a writer owns. Carry the exact approval scope and provenance into briefs and handoffs. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
@@ -94,6 +98,10 @@ Put every question for the user (a clarification, confirmation, choice, missing 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a `vcs` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+## State records
+
+The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
 
 ## Recover existing work
 

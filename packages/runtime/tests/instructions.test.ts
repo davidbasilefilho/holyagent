@@ -464,14 +464,107 @@ describe("instruction sources", () => {
   test("the state-mode description keeps its triggers and adds editing a record and carrying the state branch", () => {
     const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
     for (const part of [
-      "before a clone's first Intent",
       "resuming or handing off work",
       "an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote",
       "the CLI's edit and sync commands, never by hand",
-      "not what an Intent contains",
+      "not what an Intent should achieve",
     ])
       expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
     expect(description.length).toBeLessThan(1024)
+  })
+
+  test("the state-mode description names the moment and the signal that load it before the first Intent, and that the state may be public", () => {
+    const description = SKILL_DESCRIPTIONS["state-mode"] ?? ""
+    expect(description).toMatch(/^Use before running the first `intent create`/)
+    for (const part of [
+      "in a project whose state mode is unset",
+      "`holyagent-cli state mode` shows `source: unset`",
+      "a session-start or intent-create line says so",
+      "That state is shared and may be public, so records hold portable task content",
+      "repository-relative paths, with no home paths, machine details or personal data",
+    ])
+      expect({ part, found: description.includes(part) }).toEqual({ part, found: true })
+    // The root's skill list names the same moment, so a root that reads only the list loads it too.
+    const listed = OWNED_SKILLS.find((skill) => skill.name === "state-mode")
+    expect(listed?.when).toContain("first `intent create` in a project whose state mode is unset")
+    expect(listed?.when).toContain("`source: unset`")
+  })
+
+  test("a skill whose situation begins before an action names that action in its description", () => {
+    expect(SKILL_DESCRIPTIONS.babysit).toContain("before opening its pull request")
+    expect(SKILL_DESCRIPTIONS.hillclimb).toMatch(/^Use before the first change when work is judged/)
+    // The root's own skill list says the same moment, so a root that reads only the list loads it too.
+    const when = (name: string) => OWNED_SKILLS.find((skill) => skill.name === name)?.when ?? ""
+    expect(when("babysit")).toContain("you are about to open its PR")
+    expect(when("hillclimb")).toContain("you are about to make the first change")
+  })
+
+  test("every state-mode skill says the state is shared and may be public and points to the State records rule, and recommends no local mode for it", () => {
+    for (const family of FAMILIES) {
+      const skill = read(join(INSTRUCTIONS, family, "skills/state-mode/SKILL.md"))
+      const sentence =
+        'The state is shared and may be public: write each record as the "State records" rule says.'
+      // The sentence closes the opening paragraph of the section on keeping state current; it has no
+      // section of its own.
+      const section = skill.slice(
+        skill.indexOf("## Keeping state current"),
+        skill.indexOf("## State durability"),
+      )
+      expect({ family, found: section.includes(sentence) }).toEqual({ family, found: true })
+      expect({ family, stub: skill.includes("## What records hold") }).toEqual({
+        family,
+        stub: false,
+      })
+      expect({ family, advice: /local mode|recommend|warn/i.test(section) }).toEqual({
+        family,
+        advice: false,
+      })
+    }
+  })
+
+  test("every family states the writing rule and the rule for state records once each, in a file the root and the specialists share", () => {
+    for (const family of FAMILIES) {
+      const writing = read(join(INSTRUCTIONS, family, "shared/writing.md"))
+      const records = read(join(INSTRUCTIONS, family, "shared/records.md"))
+      for (const part of [
+        "the model that auto-approves actions, which approves only what it can read",
+        "readable over clever",
+      ])
+        expect({ family, part, found: writing.includes(part) }).toEqual({
+          family,
+          part,
+          found: true,
+        })
+      expect({ family, found: /one command (?:per|at a)|short commands/i.test(writing) }).toEqual({
+        family,
+        found: false,
+      })
+      for (const part of [
+        "may be public",
+        "relative",
+        "scratchpad",
+        "personal",
+        "scratchpad path is local, so name the result, not the path",
+        "a file the next role must open (a diff or log)",
+        "generically (the capability, not the machine)",
+      ])
+        expect({ family, part, found: records.includes(part) }).toEqual({
+          family,
+          part,
+          found: true,
+        })
+      // The CLI enforces the home directory rewrite, so the rule does not ask for it.
+      expect({ family, found: records.includes("`~`") }).toEqual({ family, found: false })
+      expect({ family, advice: /local mode|recommend|warn/i.test(records) }).toEqual({
+        family,
+        advice: false,
+      })
+      // The skill points to the rule instead of repeating it, and the rule has no overlap clause.
+      expect({ family, found: /neutral|unrelated personal/i.test(records) }).toEqual({
+        family,
+        found: false,
+      })
+    }
   })
 
   test("every state-mode skill keeps state current through the CLI's edit and sync commands and never by hand, with the reason", () => {

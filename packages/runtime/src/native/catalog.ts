@@ -15,6 +15,8 @@ import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
+import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
   | {
@@ -47,7 +49,16 @@ const reminderResume = {
 
 /** Every CLI identity is classified, with unknown operations denied. */
 export const CAPABILITIES: Readonly<Record<string, Capability>> = {
-  "intent create": supported(intent.schemas.create, intent.create),
+  "intent create": supported(
+    intent.schemas.create,
+    (context, input: typeof intent.schemas.create.Encoded) =>
+      // The host has no session-start line, so the result says which skill to load while the mode is unset.
+      Effect.gen(function* () {
+        const created = yield* intent.create(context, input)
+        const notice = yield* createStateModeNotice(context)
+        return notice === undefined ? created : { ...created, notice }
+      }),
+  ),
   "intent show": supported(intent.schemas.show, intent.show),
   "intent list": supported(intent.schemas.list, intent.list),
   "intent update": supported(intent.schemas.update, intent.update),

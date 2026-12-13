@@ -2298,6 +2298,21 @@ const KIMI_BASED = {
   },
 } as const satisfies Record<string, Coverage>
 
+/**
+ * The shared writing rules of the root and the specialist text, one file in each family each: how
+ * output is written to be read (a command is readable over clever) and what state records hold (the
+ * state is shared and may be public). The state-mode skill's trigger sits here as well, since every
+ * family shares one catalog description.
+ */
+const WRITING_COVERAGE = {
+  "R-LEGIBLE": { section: "shared/writing.md", phrase: "readable over clever" },
+  "R-PORTABLE-RECORDS": { section: "shared/records.md", phrase: "may be public" },
+  "R-STATE-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "in a project whose state mode is unset",
+  },
+} as const satisfies Record<string, Coverage>
+
 /** The role statement every family's dispatch text asks the root for; one phrase serves all six. */
 const ROLE_COVERAGE = {
   "R-ASSIGNMENT-ROLE": { section: "root/dispatch.md", phrase: "the role the agent will have" },
@@ -2328,6 +2343,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("claude-5.5"),
     ...reminder("claude-5.5"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
   },
   "gpt-6": {
@@ -2345,6 +2361,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("gpt-6"),
     ...reminder("gpt-6"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
   },
   "gpt-6.2": {
@@ -2362,6 +2379,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("gpt-6.2"),
     ...reminder("gpt-6.2"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
   },
   "kimi-k3.1": {
@@ -2384,6 +2402,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
   "minimax-m4": {
@@ -2393,6 +2412,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("minimax-m4"),
     ...reminder("minimax-m4"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
   "glm-5.4": {
@@ -2402,6 +2422,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("glm-5.4"),
     ...reminder("glm-5.4"),
     ...ROLE_COVERAGE,
+    ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
   },
 }

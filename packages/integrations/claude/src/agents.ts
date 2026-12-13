@@ -12,7 +12,9 @@ import {
 } from "../../../runtime/src/domain/route.ts"
 import {
   PRECEDENCE_FILE,
+  RECORDS_FILE,
   ROOT_CORE_FILES,
+  WRITING_FILE,
 } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
 import {
   embedMateriality,
@@ -139,6 +141,7 @@ export const HISTORY_RULES_FILE = "../shared/history-rules.md"
  */
 export const ROOT_SECTIONS: ReadonlyArray<string> = [
   ...ROOT_CORE_FILES,
+  RECORDS_FILE,
   "recover-work.md",
   "user-messages.md",
   "evidence-and-steering.md",
@@ -159,11 +162,14 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
 
 /**
  * The sections of the conduct every specialist shares, as files of `specialist/` in prompt order;
- * the order of precedence is the one file shared with the root core.
+ * the order of precedence, the writing rule and the rule for state records are the files shared
+ * with the root prompt.
  */
 export const SPECIALIST_SECTIONS: ReadonlyArray<string> = [
   "conduct.md",
   PRECEDENCE_FILE,
+  WRITING_FILE,
+  RECORDS_FILE,
   "scope.md",
   "state-changes.md",
   "working.md",

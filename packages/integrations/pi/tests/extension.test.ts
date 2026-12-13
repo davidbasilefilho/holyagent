@@ -206,6 +206,10 @@ const createExtension =
 const PACKAGE_ROOT = join(REPOSITORY, DIST_DIRECTORY)
 // What the extension starts Bun with: the bundled CLI, never the `sh` wrapper.
 const RUNTIME = runtimeArgs(PACKAGE_ROOT)
+// The install root a session role's context names. The core carries it twice, so a fixed one keeps
+// how much of the context budget the core takes, and so whether the status rows fit, independent of
+// where the checkout lives.
+const INSTALL_ROOT = resolve("/opt/holyagent-pi")
 // A machine with Bun on its PATH, and a Windows one: the program the extension starts is the
 // full path it found, never a bare `bun`. The extension joins what it finds with the test
 // process's own path module (a `\` on Windows), so the stub's path is joined the same way.
@@ -659,9 +663,10 @@ describe("the role flag", () => {
 
   test("root and specialist get the status without the core; session adds the core", async () => {
     const { directory, done } = await projects()
-    const core = piRootCore(toPosix(PACKAGE_ROOT))
+    const core = piRootCore(toPosix(INSTALL_ROOT))
     const text = async (flag: string) =>
-      (await run(healthy(directory), { flag })).delivered?.message?.content ?? ""
+      (await run(healthy(directory), { flag, packageRoot: INSTALL_ROOT })).delivered?.message
+        ?.content ?? ""
     const [root, specialist, session] = [
       await text("root"),
       await text("specialist"),
@@ -671,7 +676,7 @@ describe("the role flag", () => {
     expect(root).not.toContain(core)
     expect(specialist).not.toContain(core)
     expect(session).toContain(core)
-    expect(session).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
+    expect(session).toContain(`${toPosix(INSTALL_ROOT)}/scripts/holyagent-cli.js`)
     expect(session).not.toContain(PI_ROOT_PLACEHOLDER)
     // The reminder restates root rules: the root and the session role end with the Pi block, the
     // specialist with none, and nobody gets the Claude block.
@@ -792,7 +797,7 @@ describe("the context", () => {
     for (const flag of ["root", "specialist", "session"]) {
       const { delivered } = await run(
         healthy(directory, { status: { stdout: status }, reconcile: { stdout: reconcile } }),
-        { flag, start: { reason: "resume" } },
+        { flag, start: { reason: "resume" }, packageRoot: INSTALL_ROOT },
       )
       expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
       expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
@@ -1566,6 +1571,22 @@ describe("with the built package and a project that is not a git repository", ()
   const real = async (cwd: string, home: string, flag?: string) =>
     (await run(realExec(home), { cwd, ...(flag === undefined ? {} : { flag }) })).delivered
 
+  // The responder runs the built CLI where it really is, though the session context names INSTALL_ROOT.
+  const relocate = (text: string) => text.replaceAll(INSTALL_ROOT, PACKAGE_ROOT)
+  const relocated =
+    (home: string): Responder =>
+    (call, runtime) =>
+      realExec(home)(
+        {
+          ...call,
+          args: call.args.map(relocate),
+          cwd: call.cwd === undefined ? undefined : relocate(call.cwd),
+        },
+        runtime,
+      )
+  const session = async (cwd: string, home: string) =>
+    (await run(relocated(home), { cwd, flag: "session", packageRoot: INSTALL_ROOT })).delivered
+
   test(
     "a project with a .holyagent folder gets its status",
     async () => {
@@ -1586,9 +1607,10 @@ describe("with the built package and a project that is not a git repository", ()
     async () => {
       const { root, home, done } = await plain()
       await createIntent(root, home)
-      const delivered = await real(root, home, "session")
+      const delivered = await session(root, home)
       expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
       expect(delivered?.message?.content).toContain("You are the root")
+      expect(delivered?.message?.content).toContain(toPosix(INSTALL_ROOT))
       expect(delivered?.message?.content).toContain("Plain objective")
       await done()
     },

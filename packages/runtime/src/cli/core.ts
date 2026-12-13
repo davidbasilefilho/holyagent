@@ -18,6 +18,7 @@ import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AssignmentId } from "../domain/ids.ts"
 import { AgentKind, LaunchEffort } from "../domain/route.ts"
+import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { detectForm } from "../setup/form.ts"
@@ -95,8 +96,12 @@ export const coreCommand = (name: string) => (call: Call) =>
     const id = call.args.positionals[0] ?? ""
     const full = booleanFlag(call.args, "full")
     switch (name) {
-      case "intent create":
-        return intentView(yield* intent.create(context, yield* call.input(intent.schemas.create)))
+      case "intent create": {
+        const created = yield* intent.create(context, yield* call.input(intent.schemas.create))
+        // While no layer chose the state mode, the first Intent's result says which skill to load.
+        const notice = yield* createStateModeNotice(context)
+        return { ...intentView(created), ...(notice === undefined ? {} : { notice }) }
+      }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
         return intentView(found, found.links)
