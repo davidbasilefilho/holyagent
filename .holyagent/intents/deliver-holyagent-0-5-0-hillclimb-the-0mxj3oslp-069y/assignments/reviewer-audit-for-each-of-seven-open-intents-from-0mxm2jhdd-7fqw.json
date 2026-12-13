@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.audit",
   "slug": "for-each-of-seven-open-intents-from",
   "objective": "For each of seven open Intents from earlier sessions, decide from repository evidence whether its requirements landed, and check whether the instructions and hooks now remind the root to keep Intents and Assignments current.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read-only. Repository /home/user/holyagent (git history of origin/dev and origin/main; use git log, git show and gh api for merged PRs of davidbasilefilho/holyagent). Read each Intent with: bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent-cli.js intent show <id>, run from /home/user/holyagent, where P=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent.",
     "Intents: intent-0mx1woc7w-cm7s (@turndev/holyagent migration plan), intent-0mx36yiac-nmod (lean skill catalog in every integration), intent-0mx7wgtof-lxa2 (npm previews for stacked PRs), intent-0mx975yx2-gcic (state branches hold only .holyagent/), intent-0mxdewz74-r1mr (performance and CI hillclimb, test purge), intent-0mxdhjgpv-w5re (video proposals: babysit delivery, briefs and report format, telemetry repo, Pi cache affinity, open Intents at session start), intent-0mxgeqrdd-g791 (adaptive 0.4.x line, #253, H1-H6)."
@@ -32,5 +32,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T16:39:18.327Z"
+  },
   "createdAt": "2026-12-13T16:39:11.281Z"
 }
