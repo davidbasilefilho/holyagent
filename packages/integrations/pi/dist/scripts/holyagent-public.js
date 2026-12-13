@@ -44124,10 +44124,10 @@ Write replies, reports, docs, commands and tool calls for the person following t
 `;
 var init_writing6 = () => {};
 
-var PI_ROOT_SECTIONS, TEXTS, rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim(), piRootSection = (family, file) => rootSection(family, file), joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
+var PI_ROOT_SECTIONS, TEXTS, rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim(), joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
-`}${section}`, ""), promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file))), PI_ROOT_PROMPTS, PI_ROOT_PROMPT;
+`}${section}`, ""), promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => rootSection(family, file))), PI_ROOT_PROMPTS, PI_ROOT_PROMPT;
 var init_root_prompt = __esm(() => {
   init_asking();
   init_assignments();
@@ -44414,7 +44414,7 @@ var init_toon = __esm(() => {
   init_dist2();
 });
 
-var PI_ROLES, PiRoleSchema, defaultFamily = "kimi-k3.1", coreSections, coreOf = (family) => coreSections.map((file) => piRootSection(family, file)).join(`
+var PI_ROLES, PiRoleSchema, defaultFamily = "kimi-k3.1", coreSections, coreOf = (family) => coreSections.map((file) => rootSection(family, file)).join(`
 
 `), PI_REMINDERS, PI_ROOT_CORE, PI_SESSION_REMINDER, piRootCore = (piRoot, family = defaultFamily) => fillPackageRoot(coreOf(family), piRoot), OutputUnreadable, Fields;
 var init_pi_context = __esm(() => {

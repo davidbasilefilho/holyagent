@@ -2438,7 +2438,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/x9yxc6qx.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/22nm6526.js"));
+var meterModule = () => promise(() => import("./chunks/8v5jcyjd.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

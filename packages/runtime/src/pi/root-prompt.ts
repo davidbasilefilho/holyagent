@@ -284,9 +284,6 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
 export const rootSection = (family: PiFamily, file: string): string =>
   stripCitations(TEXTS[family][file] ?? "").trim()
 
-/** Renders the selected family’s source section for the Pi root prompt. */
-export const piRootSection = (family: PiFamily, file: string): string => rootSection(family, file)
-
 /**
  * Joins rendered root sections, one for each entry of `files` in order, as the root prompt is
  * joined: a blank line between sections, except that the history rules continue the bullet list of
@@ -307,7 +304,7 @@ export const joinRootSections = (
 const promptOf = (family: PiFamily): string =>
   joinRootSections(
     PI_ROOT_SECTIONS,
-    PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)),
+    PI_ROOT_SECTIONS.map((file) => rootSection(family, file)),
   )
 
 /**

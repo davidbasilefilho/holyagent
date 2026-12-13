@@ -12,7 +12,7 @@ import { AgentKind, type RoleTask, routeFor } from "./route.ts"
 export const AssignmentRole = Schema.Struct({
   /** The short role name: `security reviewer`. */
   name: Text,
-  /** The kind of work: a `reader`, a `writer` or a `visual` agent. */
+  /** The kind of work: a `reader`, a `writer`, a `visual` agent or a read-only visual `inspector`. */
   kind: AgentKind,
   /** What the role is for, in the root's words, when it said: `the setup undo paths`. */
   focus: Schema.optionalKey(Text),

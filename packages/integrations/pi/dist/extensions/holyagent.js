@@ -34623,12 +34623,11 @@ var TEXTS = {
   }
 };
 var rootSection = (family, file) => stripCitations(TEXTS[family][file] ?? "").trim();
-var piRootSection = (family, file) => rootSection(family, file);
 var joinRootSections = (files, sections) => sections.reduce((text, section, at) => at === 0 ? section : `${text}${files[at] === "../shared/history-rules.md" ? `
 ` : `
 
 `}${section}`, "");
-var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => piRootSection(family, file)));
+var promptOf = (family) => joinRootSections(PI_ROOT_SECTIONS, PI_ROOT_SECTIONS.map((file) => rootSection(family, file)));
 var PI_ROOT_PROMPTS = {
   "kimi-k3.1": promptOf("kimi-k3.1"),
   "gpt-6": promptOf("gpt-6"),
@@ -34654,7 +34653,7 @@ var coreSections = [
   "dispatch.md",
   "task-list.md"
 ];
-var coreOf = (family) => coreSections.map((file) => piRootSection(family, file)).join(`
+var coreOf = (family) => coreSections.map((file) => rootSection(family, file)).join(`
 
 `);
 var PI_REMINDERS = {

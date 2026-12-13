@@ -44,8 +44,8 @@ const ROOT_DESCRIPTION =
  * tools the root uses. Each denylisted agent's `disallowedTools` is this list minus what it is
  * granted, so a grant and its denial cannot drift. MCP tools are not in it: an agent without a
  * `tools` line inherits every MCP tool of the session, custom servers included, with their schemas.
- * The readers and the visual agents therefore list their `tools` instead (see {@link toolsLine}),
- * and only they leave the MCP tools out.
+ * The readers and the inspectors therefore list their `tools` instead (see {@link toolsLine}): a
+ * reader leaves the MCP tools out and an inspector keeps only the visual servers.
  */
 export const BUILTIN_TOOLS: ReadonlyArray<string> = [
   "Agent",
