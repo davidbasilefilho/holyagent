@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "fix-the-pi-codex-and-publishing-script",
   "objective": "Fix the Pi, Codex and publishing-script defects the 0.5.0 release review found,.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-review-integrations (branch fix/release-review-integrations, from dev 73b90bc6, deps installed). Diff file: /home/user/holyagent-work/repair-integrations.diff.",
     "From /home/user/holyagent-work/reports2/assignment-0mxl7es0l-a2en.md: O1 (packages/integrations/pi/tests/native-default.test.ts builds env from process.env, so ambient T3_PI_RUNTIME_MODE or T3_MCP_URL fails it; make it hermetic); O2 (extension.ts:1827 wait_for_agents unavailable notice tests only the flag; use nativeRootGranted as wait-for-agents.ts does); O3 (packages/integrations/codex/README.md quotes stale byte counts; point to holyagent-cli telemetry context instead); O5 (four copies of the is-a-resume check; one helper; launch-record passes effort from thinking).",
@@ -47,5 +47,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "a5c2e77a3409f81bf",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T15:06:59.279Z"
+  },
   "createdAt": "2026-12-13T02:53:26.850Z"
 }
