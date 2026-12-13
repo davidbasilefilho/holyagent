@@ -4,6 +4,7 @@ import * as filesystem from "node:fs/promises"
 import { cp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 
+import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect, Exit } from "effect"
 
@@ -404,7 +405,9 @@ describe("the state branch", () => {
     expect(brief).toContain(`- ${join(root, "src", "parser.ts")}`)
     expect(brief).not.toContain("- src/parser.ts")
     // The dispatch output names the same checkout, so a dispatch run from the wrong one shows.
-    expect(started.stdout).toContain(`workTree: ${root} (branch feature)`)
+    // Its line is decoded alone: TOON quotes a Windows path, and the prompt after it is raw text.
+    const workTreeLine = started.stdout.split("\n").find((line) => line.startsWith("workTree: "))
+    expect(decode(workTreeLine ?? "")).toEqual({ workTree: `${root} (branch feature)` })
     // The primary checkout is another tree: its path is not a place to work.
     expect(brief).not.toContain(dir)
   })
