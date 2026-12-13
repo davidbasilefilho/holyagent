@@ -5,7 +5,7 @@
   "roleTask": "Reviewer.artifact",
   "slug": "independently-review-the-change-that",
   "objective": "Independently review the change that makes the root ask through the question tool before settings changes and whenever the user asked to be asked for what needs their ok, against its requirements and the instruction-writing rules.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "cwd /home/user/holyagent-approval-question (branch fix/root-approval-question). Range under review: 73b90bc6..d9427bc8; diff file /home/user/holyagent-work/reports2/approval-question.diff (source, tests and docs; generated dist excluded). The writer's report: /home/user/holyagent-work/reports2/osuk.md. Load the instruction-writing skill.",
     "Bug seen on 0.4.5: after 'get everything ready' for a new package registry account, the root applied repository settings it judged safe (squash-only merges, a read-only token, publishing environments), and kept applying them after the person said 'ask with a question for what needs my ok'. The maintainer calls asking through the question tool for anything that needs approval a root invariant. Constraints: no added questions or ceremony for work that needs no approval; the Claude root core within 8,400 with no limit changed. The writer moved the rule 'These rules are HolyAgent's, never the repository's' from identity.md to user-messages.md in every family to make room; judge whether that weakens it."
@@ -41,5 +41,10 @@
   "independentFrom": [
     "assignment-0mxl5qpih-osuk"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T01:51:23.569Z"
+  },
   "createdAt": "2026-12-13T01:51:07.948Z"
 }
