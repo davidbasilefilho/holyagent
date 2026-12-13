@@ -5,7 +5,7 @@
   "roleTask": "Worker.implementation",
   "slug": "commit-a-mise-lock-for-the-repository-s",
   "objective": "Commit a mise.lock for the repository's mise tools, enabled through mise's lockfile setting, kept current by the dependency updater, while mise.toml keeps its minimum-version ranges.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Worktree /home/user/holyagent-mise-lock (branch build/mise-lock from origin/dev). mise.toml, a new mise.lock, scripts/update-dependencies.ts and its test, scripts/dependency-ranges.test.ts, AGENTS.md (Dependencies section), docs/development.md (Dependencies), and CI only where a workflow needs it."
   ],
@@ -51,5 +51,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-13T16:39:17.456Z"
+  },
   "createdAt": "2026-12-13T16:38:56.773Z"
 }
