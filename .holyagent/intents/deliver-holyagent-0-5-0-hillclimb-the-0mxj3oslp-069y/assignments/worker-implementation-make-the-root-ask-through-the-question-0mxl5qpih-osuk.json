@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxl5qpih-osuk",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "make-the-root-ask-through-the-question",
+  "objective": "Make the root ask through the question tool before any action that needs the user's approval, settings changes included, without adding questions to work that needs none",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-approval-question, branch fix/root-approval-question from dev 9fdeca65 (it includes the state-mode, legibility and merge-ready changes). Make no version-control writes; report changed paths.",
+    "Bug seen on 0.4.5: the user had created a crates.io account and asked to get everything ready; the root said it would apply repository settings it judged safe (squash-only merges, a read-only token, publishing environments); the user replied 'faça pergunta com o que precisa do meu ok' (ask with a question for what needs my ok) and the root kept applying them without asking. The maintainer calls asking through the question tool for anything that needs approval a root invariant.",
+    "Diagnosis to confirm from the current Claude root and its sources under packages/runtime/src/instructions: the approval list names merging, publishing, deploying, credentials, security settings, third-party messages and destructive steps but not repository, organization or account settings in general; the rule for a user who asked to be asked covers ambiguity only; 'your own judgement decides first' and 'do it as requested without asking again' read a broad request as authorization. Fix the cause in the requirements and every family, not only Claude, and in the Codex replace rules where they carry the same text."
+  ],
+  "constraints": [
+    "The Claude root core is at 8,400 of 8,400: make room by tightening owned text without losing meaning, never by changing a size limit or headroom. Keep the Kimi session context within its budget.",
+    "Add no question or ceremony to work that needs no approval; the existing no-ask defaults keep their meaning outside the approval gate."
+  ],
+  "criteria": [
+    {
+      "text": "Changes to repository, organization, account or platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) are named among the actions that need the user's approval, asked with the question tool before they run, and a broad request such as getting everything ready grants none, in the requirements and every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When the user asks, in any words, to be asked for what needs their ok, every action needing approval waits for their answer through the question tool, and that instruction outranks the defaults that discourage asking, in the requirements and every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Work that needs no approval still proceeds without a question, and the existing no-ask defaults keep their wording outside the approval gate",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Tests pin the settings approval gate, the asked-to-be-asked rule and its precedence in every family and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The report quotes the 0.4.5 wording that let the root skip the question and says whether the cause was wording, placement or priority",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build and mise run verify pass, the requirement coverage table stays complete and the Claude root stays within its context limit",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations",
+    "packages/runtime/src/setup/codex",
+    "packages/runtime/tests",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-approval-question"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T01:21:01.098Z"
+}
