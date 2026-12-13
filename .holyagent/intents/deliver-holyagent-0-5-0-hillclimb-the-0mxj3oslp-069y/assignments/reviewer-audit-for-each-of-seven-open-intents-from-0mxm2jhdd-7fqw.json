@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mxm2jhdd-7fqw",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "for-each-of-seven-open-intents-from",
+  "objective": "For each of seven open Intents from earlier sessions, decide from repository evidence whether its requirements landed, and check whether the instructions and hooks now remind the root to keep Intents and Assignments current.",
+  "state": "Ready",
+  "scope": [
+    "Read-only. Repository /home/user/holyagent (git history of origin/dev and origin/main; use git log, git show and gh api for merged PRs of davidbasilefilho/holyagent). Read each Intent with: bun --no-env-file --config=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/empty-bunfig.toml /root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent/scripts/holyagent-cli.js intent show <id>, run from /home/user/holyagent, where P=/root/.claude/plugins/synced/03eb801d-6ff6-4373-b5b1-f94edf359a3e_0f3e6ee9-af2e-4c2c-8d3c-9be25ca27713/holyagent.",
+    "Intents: intent-0mx1woc7w-cm7s (@turndev/holyagent migration plan), intent-0mx36yiac-nmod (lean skill catalog in every integration), intent-0mx7wgtof-lxa2 (npm previews for stacked PRs), intent-0mx975yx2-gcic (state branches hold only .holyagent/), intent-0mxdewz74-r1mr (performance and CI hillclimb, test purge), intent-0mxdhjgpv-w5re (video proposals: babysit delivery, briefs and report format, telemetry repo, Pi cache affinity, open Intents at session start), intent-0mxgeqrdd-g791 (adaptive 0.4.x line, #253, H1-H6)."
+  ],
+  "constraints": [
+    "The maintainer's words (verbatim): 'verifica, tem alguns que já entraram, o resto não tenho certeza. isso foi numa versão mais antiga do holyagent, mas se puder só verificar também se melhorou as instruções/hooks na questão de lembrar de atualizar os intents/assignments.' Judge each requirement as landed, partly landed or not landed, citing the commit or PR and the file that shows it; an Intent is closable only when every requirement landed or was superseded by a later decision you can cite.",
+    "For the reminder question, compare what an older version did (e.g. 0.4.0 or the Intents' dates) with origin/dev now: the Stop reminder, SessionStart open-Intent notice, PostToolUse or other hooks, and the root text on keeping records current (task-list, version control, state-mode skill). Cite files and lines. Make no writes anywhere; do not run assignment, intent or vcs commands that change state."
+  ],
+  "criteria": [
+    {
+      "text": "Each of the seven Intents has a verdict (closable, partly landed or not landed) with each requirement judged and backed by a cited commit, PR or file",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The reminder question is answered by comparing the older and current instructions and hooks, with cited files and lines",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings-ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-13T16:39:11.281Z"
+}
