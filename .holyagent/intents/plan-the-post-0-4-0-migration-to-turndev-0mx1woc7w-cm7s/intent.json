@@ -13,6 +13,7 @@
     "Reconciled 2026-11-30: stable remains 0.3.4 and 0.4.0 is still on dev. Keep the scoped npm migration a separate unstarted intent behind stable 0.4.0 and explicit authorization. Preserve compatible installation/automation, dist-tags and bridge/deprecation, CI/OIDC, docs, adoption and rollback as gates; it is not a 0.4.0 dependency and no package or publisher was created."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Maintainer decision 2026-12-13 (verbatim): 'o turndev pode fechar e deixar sem escopo de org mesmo, a não ser que dê pra fazer os dois, sem escopo e escopo turndev'. The package stays unscoped (holyagent). Publishing both names is possible but needs the @turndev npm scope and a trusted publisher set up by the maintainer, so it is offered as later work, not planned here.",
   "createdAt": "2026-11-29T13:59:36.668Z"
 }
