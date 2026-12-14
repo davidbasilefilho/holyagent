@@ -12,16 +12,17 @@
   "state": "Ready",
   "scope": [],
   "constraints": [
-    "Do not register a real scheduler entry on this machine outside a test sandbox; no version-control writes and no edits under .git or .holyagent; report changed paths"
+    "Do not register a real scheduler entry on this machine outside a test sandbox; no version-control writes and no edits under .git or .holyagent; report changed paths",
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists"
   ],
   "criteria": [
     {
-      "text": "With telemetry.autosync on, setup registers one user-level scheduler entry per machine (Task Scheduler on Windows, a LaunchAgent on macOS, a systemd user timer on Linux, cron where systemd user units are unavailable), written from TypeScript with Bun Shell and as little platform-specific code as possible, that runs a launcher in the user-level HolyAgent telemetry folder with an absolute bun path; the launcher finds the newest installed HolyAgent CLI and syncs every harness's telemetry repository on the machine",
+      "text": "With telemetry.autosync on, setup registers the machine's sync job with Bun.cron (user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) running a TypeScript launcher in the user-level HolyAgent telemetry folder; the launcher finds the newest installed HolyAgent CLI and syncs every harness's telemetry repository on the machine; no plist, task XML, systemd unit or registration command is written by hand, and without Bun setup says the background sync needs it",
       "blocking": true,
       "dimension": "behavior"
     },
     {
-      "text": "telemetry.syncInterval (minutes, default 30, validated) sets the period of both the local entry and the cloud loop; a changed value re-registers the local entry at the next setup or telemetry sync; setup's undo and turning autosync off remove exactly the entry setup registered",
+      "text": "telemetry.syncInterval (minutes, default 30) accepts only values whose cron pattern Bun.cron accepts on Linux, macOS and Windows (the 48-trigger limit included) and sets the period of both the local job and the cloud loop; a changed value re-registers the job at the next setup or telemetry sync; setup's undo and turning autosync off remove it with Bun.cron.remove",
       "blocking": true,
       "dimension": "behavior"
     },
@@ -31,7 +32,7 @@
       "dimension": "behavior"
     },
     {
-      "text": "Tests cover the definition generated for each OS, registration and removal through a fake shell, the interval setting and its validation, the launcher choosing the newest CLI, and the cloud end-of-turn trigger only when unsent records exist; they fail without the change",
+      "text": "Tests cover the cron pattern for each accepted interval and the refusal of others, registration and removal through an injected Bun.cron, the launcher choosing the newest CLI, and the cloud end-of-turn trigger only when unsent records exist; they fail without the change",
       "blocking": true,
       "dimension": "tests"
     },
