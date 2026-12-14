@@ -11,5 +11,12 @@
   ],
   "revision": 1,
   "state": "Open",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "2026-12-14: item 1 committed on fix/reconcile-token (fix 19fe968e1, bump to 0.5.1 fec47baf5), mise run verify passed (6235 tests); independent security review running before push. Real guards hold: #292's head is dev's tip 9264293c and its tree equals main 29c79de8's, so the dev run after the squash heals ancestry."
+    ]
+  },
   "createdAt": "2026-12-14T13:49:52.876Z"
 }
