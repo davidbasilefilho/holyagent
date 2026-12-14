@@ -119,6 +119,7 @@ const withRig = async (
     starter: { version: "web-v1", dir: "/starter", hash: "c".repeat(64) },
     harnessVersion: "2.1.346",
     timeoutMs: 1000,
+    toolchainDirs: ["/toolchain/bun/bin"],
     backoff: options.backoff ?? { maxAttempts: 4, baseMs: 100, maxMs: 1000 },
   }
   try {
@@ -390,17 +391,24 @@ describe("isolation in a round", () => {
     )
   })
 
-  test("each run gets its own sandbox settings in its workspace, and a cache inside the run", async () => {
+  test("each run gets its own sandbox settings outside its workspace, and a cache inside the run", async () => {
     await withRig(
       (input) => ok(input),
       async (rig) => {
         await run(rig)
         expect(rig.sessions).toHaveLength(2)
         for (const session of rig.sessions) {
-          const settings = JSON.parse(
-            await readFile(join(session.cwd, ".claude", "settings.json"), "utf8"),
-          )
+          const runDir = session.cwd.replace(/workspace$/, "")
+          // The settings sit in the run's folder, outside the workspace the agent can write.
+          expect(session.settingsFile.startsWith(runDir)).toBe(true)
+          expect(session.settingsFile.startsWith(session.cwd)).toBe(false)
+          expect(await Bun.file(join(session.cwd, ".claude", "settings.json")).exists()).toBe(false)
+          const settings = JSON.parse(await readFile(session.settingsFile, "utf8"))
           expect(settings.sandbox.enabled).toBe(true)
+          expect(settings.sandbox.filesystem.allowRead).toEqual([
+            "/toolchain/bun/bin",
+            ...session.setup.pluginDirs,
+          ])
           expect(settings.permissions.defaultMode).toBe("dontAsk")
           const cache = settings.sandbox.filesystem.allowWrite[0]
           expect(cache.startsWith(session.cwd.replace(/workspace$/, ""))).toBe(true)

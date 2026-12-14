@@ -169,6 +169,7 @@ describe("the Claude Code harness", () => {
     effort: "high",
     setup: baselineSetup("/assets/frontend-design"),
     timeoutMs,
+    settingsFile: join(dir, "session-settings.json"),
   })
 
   test("it reads the version, sends the prompt on stdin and the cell's arguments, and drops API keys", async () => {

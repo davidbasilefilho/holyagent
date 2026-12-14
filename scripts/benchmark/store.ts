@@ -24,6 +24,9 @@ export const CAPTURES_DIR = "captures"
 /** The raw session stream the harness wrote. */
 export const SESSION_FILE = "session.jsonl"
 
+/** The run's own session settings, passed with `--settings` and kept outside the workspace. */
+export const SETTINGS_FILE = "session-settings.json"
+
 /** The folder of a run that holds the session's install cache, inside the run. */
 export const CACHE_DIR = "cache"
 

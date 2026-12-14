@@ -8,10 +8,11 @@ import {
   sandboxSettings,
   sessionEnvironment,
   sessionExtras,
+  toolchainDirectories,
 } from "./conditions.ts"
 import type { Loaded } from "./schema.ts"
 
-const options = { model: "opus", effort: "high" }
+const options = { model: "opus", effort: "high", settingsFile: "/out/r1/run/session-settings.json" }
 const pluginDirs = (args: ReadonlyArray<string>) =>
   args.flatMap((arg, index) => (args[index - 1] === "--plugin-dir" ? [arg] : []))
 
@@ -31,8 +32,9 @@ describe("condition isolation", () => {
       const sources = args[args.indexOf("--setting-sources") + 1]
       expect(sources?.split(",")).toEqual(["project", "local"])
       expect(args).toContain("--strict-mcp-config")
-      // Nothing edits settings: no --settings flag, no settings file path.
-      expect(args).not.toContain("--settings")
+      // The run's own settings come from a file in the run's folder, outside the workspace,
+      // because an untrusted workspace's own allow and allowRead rules are ignored.
+      expect(args[args.indexOf("--settings") + 1]).toBe("/out/r1/run/session-settings.json")
     }
   })
 
@@ -141,7 +143,7 @@ describe("condition isolation", () => {
 })
 
 describe("session confinement", () => {
-  const settings = sandboxSettings("/out/r1/run/cache")
+  const settings = sandboxSettings("/out/r1/run/cache", ["/home/me/.bun/bin"])
 
   test("sandboxed commands cannot read the npm, gh, git, ssh or Claude credentials", () => {
     const denied = settings.sandbox.credentials.files
@@ -161,6 +163,7 @@ describe("session confinement", () => {
 
   test("writes stay in the run, and the network reaches only the package registry", () => {
     expect(settings.sandbox.filesystem.allowWrite).toEqual(["/out/r1/run/cache"])
+    expect(settings.sandbox.filesystem.allowRead).toEqual(["/home/me/.bun/bin"])
     expect(settings.sandbox.network.allowedDomains).toEqual(["registry.npmjs.org"])
     expect(settings.sandbox.network.allowedDomains.some((host) => host.includes("*"))).toBe(false)
     expect(settings.permissions.blockWritesOutsideWorkingDirectories).toBe(true)
@@ -180,5 +183,21 @@ describe("session confinement", () => {
       BUN_INSTALL_CACHE_DIR: "/out/r1/run/cache",
       NEXT_TELEMETRY_DISABLED: "1",
     })
+  })
+})
+
+describe("toolchain directories", () => {
+  test("each binary's directory is found through its symlinks, once, and a missing one is left out", () => {
+    const which = (name: string) =>
+      ({ bun: "/usr/local/bin/bun", node: "/usr/local/bin/node" })[name] ?? null
+    const realpath = (path: string) =>
+      ({
+        "/usr/local/bin/bun": "/home/me/.bun/bin/bun",
+        "/usr/local/bin/node": "/opt/node/bin/node",
+      })[path] ?? path
+    expect(toolchainDirectories(["bun", "node", "bunx", "deno"], which, realpath)).toEqual([
+      "/home/me/.bun/bin",
+      "/opt/node/bin",
+    ])
   })
 })
