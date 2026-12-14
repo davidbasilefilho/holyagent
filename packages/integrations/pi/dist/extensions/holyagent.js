@@ -18350,7 +18350,7 @@ var integrationOffLine = (integration) => hint(integrationOffText(integration));
 import { join as join30, resolve as resolve11 } from "node:path";
 var package_default = {
   name: "holyagent",
-  version: "0.5.0",
+  version: "0.5.1",
   private: true,
   description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   license: "Apache-2.0",
