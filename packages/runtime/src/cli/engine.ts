@@ -20,6 +20,7 @@ import { INPUT_FLAG, parseArgs, stringFlag } from "./args.ts"
 import { agentHostOf, loadConfig } from "./config.ts"
 import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "./context.ts"
 import { describeFailure, plainText, StdinMissing, Usage } from "./errors.ts"
+import { suggestCommands } from "./suggest.ts"
 import {
   type Call,
   type CliSurface,
@@ -412,7 +413,12 @@ const execute = (
           }
         : result
     }
-    if (first === "--version" || first === "-v") {
+    // `version` is read as `--version` where no command is named so, because agents type it.
+    if (
+      first === "--version" ||
+      first === "-v" ||
+      (first === "version" && !commands.some(({ path }) => path[0] === "version"))
+    ) {
       if (surface === "agent" && argv.length > 1)
         return yield* new Usage({
           message: "The version flag takes no arguments",
@@ -444,12 +450,20 @@ const execute = (
         return showHelp(listed(group, agent), agent, surface, profile, [first])
       }
       const program = surface === "agent" ? "holyagent-cli" : "holyagent"
+      const agent = yield* hostForText(host.env)
+      const suggested = suggestCommands(
+        argv,
+        listed(commands, agent).map(({ path }) => path),
+      )
+      const closest = suggested.map((path) => `\`${program} ${path}\``)
       return yield* new Usage({
         message: `Unknown command ${argv.slice(0, 2).join(" ")}`,
-        hint:
+        hint: [
+          ...(closest.length === 0 ? [] : [`Did you mean ${closest.join(" or ")}?`]),
           group.length > 0
             ? `Run \`${program} ${first} --help\` for its commands.`
             : `Run \`${program} --help\` for the commands.`,
+        ].join(" "),
       })
     }
     if (

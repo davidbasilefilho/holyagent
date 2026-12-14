@@ -16,7 +16,6 @@ import { DEFAULT_CONFIG } from "../domain/directive.ts"
 import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
-import { AssignmentId } from "../domain/ids.ts"
 import { AgentKind, LaunchEffort } from "../domain/route.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
@@ -56,6 +55,22 @@ const readBack =
   (scope: "user" | "clone") =>
   <E extends { readonly message: string }>(error: E) =>
     scope === "clone" ? Effect.succeed({ unresolved: error.message }) : Effect.fail(error)
+
+/**
+ * The work tree a dispatch or start was asked for, by `--work-tree` or by the `workTree` of the
+ * input; naming two different ones is refused.
+ */
+const workTreeOf = (call: Call, fromInput: string | undefined) => {
+  const fromFlag = stringFlag(call.args, "work-tree")
+  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput
+    ? Effect.fail(
+        new Usage({
+          message: `--work-tree ${fromFlag} and the input's workTree ${fromInput} name different work trees`,
+          hint: "Give the work tree once.",
+        }),
+      )
+    : Effect.succeed(fromFlag ?? fromInput)
+}
 
 /** Adapts parsed CLI values to shared core operations and renders the existing views. */
 export const coreCommand = (name: string) => (call: Call) =>
@@ -157,12 +172,12 @@ export const coreCommand = (name: string) => (call: Call) =>
         return assignmentView(yield* assignment.edit(context, { ...edit, id }))
       }
       case "assignment dispatch": {
-        const input = yield* call
+        const given = yield* call
           .inputBy(
             (raw) =>
               (typeof raw === "object" && raw !== null && "id" in raw
-                ? Schema.Struct({ id: AssignmentId })
-                : assignment.schemas.create) as Schema.Decoder<unknown>,
+                ? assignment.schemas.dispatch.members[0]
+                : assignment.schemas.dispatch.members[1]) as Schema.Decoder<unknown>,
           )
           .pipe(
             Effect.mapError((error) =>
@@ -176,6 +191,8 @@ export const coreCommand = (name: string) => (call: Call) =>
                 : error,
             ),
           )
+        const asked = yield* workTreeOf(call, (given as { workTree?: string }).workTree)
+        const input = { ...(given as object), ...(asked === undefined ? {} : { workTree: asked }) }
         const started = yield* assignment.dispatch(context, input as never)
         // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
         // sees it here and can dispatch again from the writer's own worktree when it is wrong.
@@ -198,7 +215,11 @@ export const coreCommand = (name: string) => (call: Call) =>
         )
       }
       case "assignment start": {
-        const found = yield* assignment.start(context, { id })
+        const workTree = yield* workTreeOf(call, undefined)
+        const found = yield* assignment.start(context, {
+          id,
+          ...(workTree === undefined ? {} : { workTree }),
+        })
         return { id, state: found.state, agent: runnerOf(found) }
       }
       case "assignment record": {
