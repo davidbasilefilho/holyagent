@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxnid3l3-olsp",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "library-replacement auditor",
+    "kind": "reader",
+    "focus": "the HolyAgent codebase"
+  },
+  "slug": "find-the-parts-of-holyagent-we-write-and",
+  "objective": "Find the parts of HolyAgent we write and maintain ourselves that a Bun or TypeScript API or an established modern library could replace, and report each with the library, what it would remove, and the trade-off, so the maintainer can choose before anything is replaced.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: no edits, no version-control writes"
+  ],
+  "criteria": [
+    {
+      "text": "The report lists each candidate with its files and approximate size, the Bun or TypeScript API or library that could replace it (with its current version and license checked from its primary source), what replacing it would remove, and the trade-off (behavior or guarantee lost, dependency weight, Node compatibility for code Pi runs under Node, risk)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "It covers at least the CLI argument parsing, YAML or TOON or JSON output formatting, semver and version comparison, git and gh process handling, file locking and leases, process-group handling, glob and path matching, the telemetry git sync, the npm-publication and attestation verification scripts, the workflow and dependency-pin checks, the build scripts and the test helpers, and says for each area whether a replacement exists or our code is justified",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Candidates are ranked by value (code and maintenance removed against risk), and nothing in the repository is changed",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-bench"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:49:53.511Z"
+}
