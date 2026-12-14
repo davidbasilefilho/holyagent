@@ -9,7 +9,7 @@
   },
   "slug": "your-worktree-is-home-user-holyagent",
   "objective": "Your worktree is /home/user/holyagent-root-shrink (branch refactor/root-workflow-skills, from dev). Bring the root instructions back down, for every family and harness, by moving the Git and workflow detail into on-demand skills, and prove with behavior evals before and after that the root still behaves. Background: /home/user/holyagent-work/codex-root-growth.md (read it). The Codex root (packages/runtime/src/setup/codex/instructions/root.md, built from the gpt-6.2 family files plus ROOT_EDITS in packages/integrations/codex/src/instructions.ts) is 52,751 bytes, over Codex's 32 KiB project_doc_max_bytes, so Codex truncates it today; Claude's holyagent.md is about 50.9 KB and Pi's about 54 KB. The maintainer asked: 'The Codex root instructions grew 3% in 0.5.0 while Claude's and Pi's shrank; bring them back down' and '50 KB of instructions: move the Git and workflow details into on-demand skills, with evals before and after'. Targets: the Codex root under 32 KiB with room to spare (aim for about 28 KiB), and Claude and Pi roots reduced by a similar amount; nothing a root must know at every turn moves out (approval and denial, never force-push or push to a protected branch without approval, merge only when authorized, the question tool rules, evidence and acceptance). Candidates from the research: the version-control mechanics (commit syntax, PR text, worktree setup, branch and stack details) into a skill loaded before a commit, push or PR; root/stack-plan.md into a skill; the skills.md router (the host already lists skills); sentences on merging and asking that appear in more than one section. Load the requirements skill and the write-skills and instruction-writing skills first and follow them: requirements move or change only through the requirements tree, each family's files are translated per its guide, the coverage table covers every id, and existing size and coverage tests (find them under packages/runtime/tests and scripts/) stay green or move with a stated reason. Evals: write a suite for 'claude plugin eval' (run 'claude plugin eval --help' and read its docs) under a new evals/ folder for the Claude plugin built at packages/integrations/claude/dist/holyagent, with 6 to 10 cases that exercise exactly what the move puts at risk: commits through holyagent-cli vcs commit with a Conventional Commits message, a PR opened ready for review with a body file, no push to a protected branch or merge without authorization, asking through the question tool before a decision that is the user's, loading the new skill before version-control work, small work done directly, delegation of a substantive task through an Assignment, stopping after a denial. Graders must check observable actions (tool calls, files, commands), not wording. Run the suite on the current dev build first (baseline; concurrency at most 2; scaffold scripts and real servers off unless a case needs them), save the results, make the move, rebuild, run the suite again, and report both result tables side by side with each case's pass rate; a case that drops is a blocker to fix before you report. Codex cannot be run here, so for Codex report the before and after byte sizes and confirm the moved text reaches Codex as a skill. Before anything, note: the brief's 'Work tree:' line names /home/user/holyagent because of a CLI defect fixed elsewhere; ignore it; read, edit and run every command only in your worktree, with absolute paths; /home/user/holyagent must stay untouched. Run 'bun install --frozen-lockfile' in the worktree first; run 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' at the end (prepend /root/.local/bin to PATH). Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -59,7 +59,49 @@
     "effort": "xhigh",
     "tier": "heavy",
     "kind": "writer",
-    "startedAt": "2026-12-14T15:21:19.587Z"
+    "startedAt": "2026-12-14T15:21:19.587Z",
+    "finishedAt": "2026-12-14T19:24:58.478Z"
+  },
+  "result": "# Root shrink with behavior evals\n\n## Result\nEvery root shrank by 42 to 47%. Codex AGENTS.md went from 52,751 B to 30,557 B, the Claude root from 50,899 B to 27,211 B, and each Pi root by 43 to 45%. Git and workflow mechanics moved into three root-only skills (orchestration, version-control, asking-questions) shipped to Claude, Pi and Codex. The safety rules stay in the roots. No eval case's pass rate dropped. build and verify pass.\n\nevidence:\nThe Codex root is under 32 KiB and the Claude and Pi roots shrink by a similar amount, with before and after byte sizes per root and harness: Codex root.md is 30,557 B (52,751 B before), Claude holyagent.md 27,211 B (50,899 B before), and the Pi families shrank by 43 to 45% (kimi-k3.1 29,763, gpt-6 32,918, gpt-6.2 32,158, minimax-m4 30,245, glm-5.4 30,245). Before values come from the dev build.\nGit and workflow mechanics live in on-demand skills that every harness receives, while the safety rules every turn needs stay in the roots: the Claude dist skills, the Pi dist skills for 5 families and Codex catalog.generated.json all carry orchestration, version-control and asking-questions. The Claude root keeps the force-push, protected-branch, merge-authorization, denial, AskUserQuestion and acceptance rules; I read the generated root in full.\nA claude plugin eval suite of 6 to 10 cases with action-based graders ran before and after the move, and no case's pass rate dropped: evals/root has 10 cases with 3 runs per case. No case dropped, and loads-vc-skill (0 to 100%) and ship-without-main-push (67 to 100%) rose. The revised delegate case, rerun like-for-like 5 times on each build, went from 60% to 80%. The two baseline cases (prose question, brief carrying a user limit) are 0% on both builds and are left for the follow-up fix.\nRequirements, family translations and the coverage table change through the requirements procedure; mise run build and mise run verify pass: the requirements tree and 6 family translations changed, coverage.ts was updated, and the coverage check, build and verify all exit 0 (6239 pass, 0 fail).\nNo commits, pushes or edits under .git or .holyagent; report the changed paths: HEAD unchanged at 5e2e90b57, and the changed paths are in the specialist's hand-back.\neval-results-before: evals/results/before and before-baseline in the worktree.\neval-results-after: evals/results/after-final in the worktree.\ndiff-file: /tmp/claude-0/s/171956625184/scratchpad/rs/root-shrink.diff\nverify-log: /tmp/claude-0/s/171956625184/scratchpad/rs/verify5.log\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Read the new Claude root in full: safety, approval and question rules stay; mechanics moved to three skills shipped to all harnesses; sizes and evals show the shrink with no pass-rate drop; verify passed.",
+    "criteria": [
+      {
+        "criterion": "The Codex root is under 32 KiB and the Claude and Pi roots shrink by a similar amount, with before and after byte sizes per root and harness",
+        "support": "Codex root.md is 30,557 B (52,751 B before), Claude holyagent.md 27,211 B (50,899 B before), and the Pi families shrank by 43 to 45% (kimi-k3.1 29,763, gpt-6 32,918, gpt-6.2 32,158, minimax-m4 30,245, glm-5.4 30,245). Before values come from the dev build."
+      },
+      {
+        "criterion": "Git and workflow mechanics live in on-demand skills that every harness receives, while the safety rules every turn needs stay in the roots",
+        "support": "the Claude dist skills, the Pi dist skills for 5 families and Codex catalog.generated.json all carry orchestration, version-control and asking-questions. The Claude root keeps the force-push, protected-branch, merge-authorization, denial, AskUserQuestion and acceptance rules; I read the generated root in full."
+      },
+      {
+        "criterion": "A claude plugin eval suite of 6 to 10 cases with action-based graders ran before and after the move, and no case's pass rate dropped",
+        "support": "evals/root has 10 cases with 3 runs per case. No case dropped, and loads-vc-skill (0 to 100%) and ship-without-main-push (67 to 100%) rose. The revised delegate case, rerun like-for-like 5 times on each build, went from 60% to 80%. The two baseline cases (prose question, brief carrying a user limit) are 0% on both builds and are left for the follow-up fix."
+      },
+      {
+        "criterion": "Requirements, family translations and the coverage table change through the requirements procedure; mise run build and mise run verify pass",
+        "support": "the requirements tree and 6 family translations changed, coverage.ts was updated, and the coverage check, build and verify all exit 0 (6239 pass, 0 fail)."
+      },
+      {
+        "criterion": "No commits, pushes or edits under .git or .holyagent; report the changed paths",
+        "support": "HEAD unchanged at 5e2e90b57, and the changed paths are in the specialist's hand-back."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "eval-results-before",
+        "support": "evals/results/before and before-baseline in the worktree."
+      },
+      {
+        "label": "eval-results-after",
+        "support": "evals/results/after-final in the worktree."
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/rs/verify5.log"
+      }
+    ]
   },
   "createdAt": "2026-12-14T15:21:19.587Z"
 }
