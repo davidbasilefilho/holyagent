@@ -11,7 +11,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./wmnjtq68.js";
+} from "./sr7f0863.js";
 import"./rmnb21s6.js";
 import {
   fillPackageRoot
