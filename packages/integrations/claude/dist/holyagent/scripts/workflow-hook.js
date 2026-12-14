@@ -6862,7 +6862,7 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { join as join5 } from "path";
-var version = "0.5.0";
+var version = "0.5.1";
 
 import { homedir } from "os";
 import { isAbsolute, join, resolve as resolve3 } from "path";
