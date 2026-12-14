@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxniefwj-t5zw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "root behavior fixer",
+    "kind": "writer",
+    "focus": "questions and carried limits"
+  },
+  "slug": "make-the-root-ask-every-question-to-the",
+  "objective": "Make the root ask every question to the user through the question tool and carry the user's standing limits into every specialist brief, on all three integrations, each with a behavior eval that fails before the fix.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "The cause of prose questions at the end of a root message (seen in 0.4.5 and 0.5.0) is named from the instruction text and its placement after the root shrink, and fixed so a question to the user goes through AskUserQuestion in Claude Code (and the equivalent question surface in Pi and Codex where one exists)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Dispatch carries the user's standing limits and constraints (from the request, later messages, the Intent and the project instructions) into every specialist brief: the brief template or dispatch adds them, so a reviewer told nothing about a no-local-build limit still receives it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Behavior evals (claude plugin eval, in the suite the root shrink set up) catch a prose question ending a final message and a brief that omits a stated user limit; each fails on the instructions before the fix and passes after, and unit tests cover the brief carrying the limits",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Requirements, family translations and coverage are updated through the requirements procedure; mise run build regenerates the integrations; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log",
+    "eval-results"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-root-shrink"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxnf77c2-pkn9",
+  "createdAt": "2026-12-14T16:50:56.131Z"
+}
