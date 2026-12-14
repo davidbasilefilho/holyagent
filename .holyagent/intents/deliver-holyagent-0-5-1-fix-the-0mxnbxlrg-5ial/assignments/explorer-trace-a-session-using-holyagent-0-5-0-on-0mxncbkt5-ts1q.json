@@ -45,5 +45,30 @@
     "finishedAt": "2026-12-14T14:11:25.622Z"
   },
   "result": "result: All six items confirmed against the code; full write-up in /home/user/holyagent-work/six-defects-trace.md. Item 1 is narrower than reported (Pi packages only); item 5 is worse for Codex.\nchanged: /home/user/holyagent-work/six-defects-trace.md only; no tracked file changed.\nevidence:\n- Each of the six items has a verdict (confirmed, refuted or partly) with file:line evidence or a reproduction: six-defects-trace.md sections 1-6; items 1-4 reproduced with bun packages/runtime/src/cli/main.ts in temporary repositories, item 5 measured, item 6 code analysis.\n- Each confirmed item has a smallest fix and the tests that would fail without it: the \"Smallest fix\" and \"Tests\" parts of each section; section 1 lists setup-pi.test.ts lines 1048, 1067, 1120 and 1166 that encode the bug.\n- Read-only in the repository: no tracked file changes; experiments only in temporary folders; findings in /home/user/holyagent-work/six-defects-trace.md: git status --short empty after the work.\n- report-file: /home/user/holyagent-work/six-defects-trace.md\nnotes: read the main checkout at 29c79de8 (0.5.0), whose tree equals dev 9264293c5, because the brief's work tree line named it (defect 3 seen live).\n",
+  "acceptance": {
+    "revision": 6,
+    "carriedFrom": 2,
+    "rationale": "All six verdicts carry file:line evidence or reproductions; the tree read equals dev's.",
+    "criteria": [
+      {
+        "criterion": "Each of the six items has a verdict (confirmed, refuted or partly) with file:line evidence or a reproduction",
+        "support": "six-defects-trace.md sections 1-6; items 1-4 reproduced with bun packages/runtime/src/cli/main.ts in temporary repositories, item 5 measured, item 6 code analysis."
+      },
+      {
+        "criterion": "Each confirmed item has a smallest fix and the tests that would fail without it",
+        "support": "the \"Smallest fix\" and \"Tests\" parts of each section; section 1 lists setup-pi.test.ts lines 1048, 1067, 1120 and 1166 that encode the bug."
+      },
+      {
+        "criterion": "Read-only in the repository: no tracked file changes; experiments only in temporary folders; findings in /home/user/holyagent-work/six-defects-trace.md",
+        "support": "git status --short empty after the work."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "report-file",
+        "support": "/home/user/holyagent-work/six-defects-trace.md"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T14:00:44.825Z"
 }
