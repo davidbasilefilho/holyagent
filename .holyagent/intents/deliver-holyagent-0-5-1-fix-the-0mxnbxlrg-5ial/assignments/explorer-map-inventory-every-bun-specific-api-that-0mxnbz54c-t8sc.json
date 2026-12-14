@@ -44,5 +44,30 @@
     "finishedAt": "2026-12-14T14:07:39.274Z"
   },
   "result": "result: Bun API map written to /home/user/holyagent-work/bun-api-inventory.md (164 lines, grouped by module with counts, every RT site file:line with the Node equivalent). Read-only: `git status` is clean in /home/user/holyagent (branch claude/gallant-rubin-nrcw9n).\n\nchanged: /home/user/holyagent-work/bun-api-inventory.md (outside the repository; no repository file changed)\nchecks: `rg` over packages/ excluding tests, dist and scripts/ -> 82 runtime call sites, 3 shebangs, 2 type-only, 10 build-time, 5 comment/false matches; `git status --short` -> 0 lines. No build or test run (read-only task).\nblockers: none\nquestions: The Assignment's Objective names /home/user/holyagent-fix-reconcile-token but its Work tree line names /home/user/holyagent. I read /home/user/holyagent as the Work tree line instructs.\nnotes:\n- Launch: Claude hooks.json runs `bun` directly in exec form (hard Bun requirement for every hook). Claude CLI goes through scripts/holyagent (wrapper.sh), which fails with BunMissing (exit 127) without Bun. Pi uses Node launcher.js, which spawns bun with a home-install fallback.\n- Best single fallback seam: packages/runtime/src/vcs/process.ts `spawn` (all vcs calls go through `$` from bun). Also core Shell service (core/src/setup/shell.ts; runtime implementation in runtime/src/setup/shell.ts shellLive), codex.ts nodePatchFs, and telemetry/record.ts already using process.execPath.\n- Finding to verify: the Pi extension is bundled for target \"node\" (pi/src/generate.ts:158), but its dist bundle contains Bun calls (pi/src/codex.ts nodePatchFs; runtime/src/pi/browser-launch.ts). Under a Node host these would fail with ReferenceError when reached. Reading only; Pi host runtime not confirmed (package not installed in this checkout).\n- Suspicious call: runtime/src/cli/version.ts:14 and runtime/src/cli/setup.ts:197 call Bun.semver.satisfies(version, version); the second argument looks like a copy error. Reading only.\n- Items to confirm: runtime/src/instructions/skills.ts:271 and scaffold.ts:32 (runtime or generator); integrations/codex/src/startup.ts (Codex startup entry).\n- Node equivalents for TOML, JSONC, semver, string-width and crc32 need packages or newer Node (zlib.crc32 needs Node 22.2+, verify); util.stripVTControlCharacters covers stripANSI.\n\nevidence:\n[blocking] Every Bun-specific API use in shipped run-time code is listed with file:line and a Node equivalent (behavior): rg over packages/ (excluding tests, dist, scripts) for Bun., from \"bun\", bun:, import.meta.main; each RT site listed by file:line in /home/user/holyagent-work/bun-api-inventory.md, with Node equivalents per module section.\n[blocking] The report says how the CLI and hooks are launched today and names existing wrappers that could hold a fallback (behavior): inventory sections \"Launch\" (hooks.json from packages/integrations/claude/src/generate.ts:145-161, wrapper.sh, launcher.js, pi/src/extension.ts:852-907) and \"Existing wrappers that could hold a Node fallback\".\n[blocking] Read-only: no repository file is changed; the map is written to /home/user/holyagent-work/bun-api-inventory.md (scope): `git status --short` in /home/user/holyagent returned 0 lines after writing; the only file written is the map.\nreport-file: /home/user/holyagent-work/bun-api-inventory.md\n",
+  "acceptance": {
+    "revision": 4,
+    "carriedFrom": 1,
+    "rationale": "Read-only report delivered with the required sections and sources; the root read the report file and it answers the brief. Later Intent revisions only add unrelated 0.5.1 items.",
+    "criteria": [
+      {
+        "criterion": "Every Bun-specific API use in shipped run-time code is listed with file:line and a Node equivalent",
+        "support": "rg over packages/ (excluding tests, dist, scripts) for Bun., from \"bun\", bun:, import.meta.main; each RT site listed by file:line in /home/user/holyagent-work/bun-api-inventory.md, with Node equivalents per module section."
+      },
+      {
+        "criterion": "The report says how the CLI and hooks are launched today and names existing wrappers that could hold a fallback",
+        "support": "inventory sections \"Launch\" (hooks.json from packages/integrations/claude/src/generate.ts:145-161, wrapper.sh, launcher.js, pi/src/extension.ts:852-907) and \"Existing wrappers that could hold a Node fallback\"."
+      },
+      {
+        "criterion": "Read-only: no repository file is changed; the map is written to /home/user/holyagent-work/bun-api-inventory.md",
+        "support": "`git status --short` in /home/user/holyagent returned 0 lines after writing; the only file written is the map."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "report-file",
+        "support": "/home/user/holyagent-work/bun-api-inventory.md"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T13:51:04.620Z"
 }
