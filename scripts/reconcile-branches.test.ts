@@ -930,6 +930,21 @@ describe("where the merges run", () => {
     expect(await readdir(temp)).toEqual([])
   })
 
+  test("a run on dev heals main's ancestry in a work tree too, and removes it", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    await publish(box)
+    const temp = await tempFolder()
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+
+    await succeeds(reconcileIn("dev", contextFor(box, api), temp))
+
+    expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)
+    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
+    expect(await readdir(temp)).toEqual([])
+  })
+
   test("removes the work tree when the reconcile fails", async () => {
     const box = await sandbox()
     await releasedHistory(box)
@@ -992,7 +1007,17 @@ describe("the entry point", () => {
   })
 
   test.each([
+    ["of 20 characters", "x".repeat(20)],
+    ["of 4096 characters", "x".repeat(4096)],
+  ])("accepts a token %s", async (_, token) => {
+    const result = await run(["dev"], { RECONCILE_TOKEN: token, GITHUB_REPOSITORY: "o" })
+    expect(result.errors.join("\n")).not.toContain("RECONCILE_TOKEN")
+    expect(result.errors.join("\n")).toContain("GITHUB_REPOSITORY")
+  })
+
+  test.each([
     ["too short", "ghs_short"],
+    ["of 19 characters", "y".repeat(19)],
     ["with a line break", `${statelessToken.slice(0, 40)}\n${statelessToken.slice(40)}`],
     ["with a space", `ghs_${"x".repeat(30)} ${"y".repeat(30)}`],
     ["longer than 4096 characters", "x".repeat(4097)],
