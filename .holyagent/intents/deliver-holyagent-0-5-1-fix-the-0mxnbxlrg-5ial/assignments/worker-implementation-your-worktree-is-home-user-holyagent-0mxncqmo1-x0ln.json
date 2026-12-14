@@ -9,7 +9,7 @@
   },
   "slug": "your-worktree-is-home-user-holyagent",
   "objective": "Your worktree is /home/user/holyagent-version-notice (branch feat/version-change-notice, from dev). Implement item 6 of /home/user/holyagent-work/six-defects-trace.md (read section 6): nothing tells an open session that the installed HolyAgent version changed. Add a notice that warns once per new version: for Claude Code, record the version a session started with at SessionStart and, in the UserPromptSubmit hook (root-rules-hook.ts, rootRulesReply), compare it with the newest installed version (the plugin cache's version folders, as the trace describes) and add one short context line once per newer version, saying the session still runs the old version's instructions and that a restart loads the new one; reuse the existing per-session claim mechanism (claimRulesDelivery, packages/core/src/state/delivery.ts:84-91) so it fires once. For Pi, compare the loaded extension version with the installed package.json in before_agent_start the same way. Codex has no hook: leave it and say so in the docs. Keep the hook fast (no network, no git spawn on the hot path; measure the added time) and silent when nothing changed. Add tests that fail without the change (warns once after a version change, silent otherwise, silent on the second prompt). Update docs/hooks.md. Before anything, note: the brief's 'Work tree:' line names /home/user/holyagent because of the very CLI defect being fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Write JSDoc on exported functions and types, use Effect and Effect Schema as AGENTS.md says. Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -47,5 +47,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T15:14:34.936Z"
+  },
   "createdAt": "2026-12-14T14:12:27.073Z"
 }
