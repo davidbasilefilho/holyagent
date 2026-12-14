@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxnbz54c-t8sc",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Explorer.map",
+  "role": {
+    "name": "mapper of HolyAgent's Bun-specific runtime APIs",
+    "kind": "reader",
+    "focus": "a Node fallback"
+  },
+  "slug": "inventory-every-bun-specific-api-that",
+  "objective": "Inventory every Bun-specific API that HolyAgent's shipped code uses at run time on users' machines (packages/ and the generated plugin scripts, not tests, not development scripts under scripts/), in the repository at /home/user/holyagent-fix-reconcile-token. For each: file and line, the API (Bun.file, Bun.write, Bun.spawn, $ from bun, Bun.argv, bun:sqlite, Bun.Glob, import.meta.main, Bun.hash, etc.), what it does there, and the Node equivalent (node: module or portable code). Also say how the CLI and hooks are launched today (which binary runs them, what the integrations and installers require), where a runtime choice would be made, and which existing abstractions (helpers that already wrap these APIs) could hold a fallback. Write the map to /home/user/holyagent-work/bun-api-inventory.md, grouped by module with counts.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every Bun-specific API use in shipped run-time code is listed with file:line and a Node equivalent",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report says how the CLI and hooks are launched today and names existing wrappers that could hold a fallback",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository file is changed; the map is written to /home/user/holyagent-work/bun-api-inventory.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:51:04.620Z"
+  },
+  "createdAt": "2026-12-14T13:51:04.620Z"
+}
