@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxncxrly-2l91",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of CI validation reuse by tested tree",
+    "kind": "writer"
+  },
+  "slug": "your-worktree-is-home-user-holyagent-ci",
+  "objective": "Your worktree is /home/user/holyagent-ci-reuse (branch ci/reuse-validated-tree, from dev). Deliver items 2 to 4 of the CI plan the maintainer approved on 2026-12-12; read .github/workflows/validation.yml, dev.yml, stable.yml, pr.yml, scripts/workflows.test.ts and docs/development.md first. (2) On the pull_request 'edited' event, run only the branch-model job (it checks the Conventional Commits title and the base) unless the base branch changed; the full validation runs on every other event. (3) validation.yml records the tree it actually tested (the check job tests the merge with the base, not the head, so record that merge's tree) as run output or artifact. On a push to dev or main (dev.yml, stable.yml), a job with no write credentials looks for a successful validation run with the same tree and requires all of: this repository, event pull_request, head branch from this repository (not a fork), every required job (check, windows, installers, branch-model, plus macos) concluded success. Found: skip straight to publication. Every other case runs the full validation: nothing found, a cancelled run, a fork, an API error or any doubt. Each fallback case gets a test (put the lookup logic in a script under scripts/ with Effect and Effect Schema, decoded with onExcessProperty error, so it can be unit-tested; keep the workflow YAML thin). (4) On the release PR dev to main, check, windows, macos and installers report success without running when dev's tree is already validated by (3)'s rule; branch-model and version always run. The required check names (job ids check, windows, installers, branch-model, version) must keep reporting so branch protection still sees them. Accepted loss, to state in docs/development.md: an environment change between the PR run and the push (runner image, external dependency) is no longer caught. Give contents: write to no new job. Before anything, note: the brief's 'Work tree:' line may name /home/user/holyagent because of a CLI defect fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run 'bun install --frozen-lockfile' in your worktree first. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Pin any external action to a full commit SHA with a '# vX.Y.Z' comment (scripts/workflows.test.ts checks this). Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The edited event runs only branch-model unless the base changed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A push to dev or main skips revalidation only when a same-repository, non-fork pull_request run with the same tested tree has every required job green; every other case validates fully",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fallback case (not found, cancelled, fork, API error, missing job) has a unit test",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Required check names still report on the release PR and branch-model and version always run",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run verify passes in the worktree",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/development.md describes the reuse rule and the accepted loss",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-ci-reuse"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T14:18:00.071Z"
+}
