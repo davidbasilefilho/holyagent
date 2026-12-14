@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxncblvt-rdwb",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 2,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher of the method and terms of use",
+    "kind": "reader",
+    "focus": "a HolyAgent frontend benchmark"
+  },
+  "slug": "the-maintainer-wants-a-frontend",
+  "objective": "The maintainer wants a frontend benchmark for HolyAgent with a method like whichai.dev (the code at github.com/sunkenintime/which-ai has no license, so only the method may be reused, never the code or text). Research and write to /home/user/holyagent-work/frontend-benchmark-research.md: (A) whichai.dev's method as a reader can observe it from the site and the repository's public description: prompts, how many generations per model, how results are captured, rendered and compared, voting or scoring, what is published per run; describe it in your own words. (B) The terms of use that decide whether running such a benchmark and publishing its outputs and comparisons is allowed, for each harness and subscription HolyAgent integrates with: Anthropic (Claude Code under Claude Pro/Max subscriptions and under API keys; the Consumer Terms, Commercial Terms, Usage Policy and any benchmarking or automation clauses), OpenAI (Codex under ChatGPT plans and the API; Terms of Use, Service Terms, any benchmark publication clause), and Pi with its providers (Pi is open source; the providers it calls carry their own terms, including Moonshot/Kimi and others configured in HolyAgent's Pi routing, see docs/routing.md and packages/integrations/pi in /home/user/holyagent-fix-reconcile-token). Quote the relevant clauses with URLs and dates; flag limits such as bans on automated use of consumer subscriptions, rate or usage-policy limits, rules on publishing benchmark results, and output ownership; and say for each integration and subscription whether the benchmark is allowed, allowed with conditions, or not allowed, with what is unclear. (C) Licenses of the parts the benchmark would use: Geist fonts, Base UI, Tabler Icons, Next.js, and Cloudflare hosting terms for a static or Workers site.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each integration and subscription gets a verdict on running the benchmark and publishing results, with quoted clauses, URLs and dates",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The whichai.dev method is described in the researcher's own words, with no code or text copied",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository file changes; report in /home/user/holyagent-work/frontend-benchmark-research.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T14:00:46.217Z"
+  },
+  "createdAt": "2026-12-14T14:00:46.217Z"
+}
