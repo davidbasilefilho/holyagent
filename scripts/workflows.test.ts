@@ -729,6 +729,13 @@ describe("reconcile.yml", () => {
   })
 })
 
+/**
+ * The condition of preview-evidence, which an edit that did not change the base skips: the receipt
+ * names the event's base and head, and only a validated head has a use for a new one.
+ */
+const EDIT_OR_BASE_CHANGE =
+  "(github.event.action != 'edited' || github.event.changes.base.ref.from != null)"
+
 describe("validation.yml", () => {
   const validation = parse(".github/workflows/validation.yml") as {
     on: Record<string, unknown>
@@ -738,9 +745,13 @@ describe("validation.yml", () => {
       {
         if?: string
         name?: string
+        needs?: string
+        "continue-on-error"?: boolean
+        outputs?: Record<string, string>
         permissions?: Record<string, string>
         steps?: Array<{
           name?: string
+          id?: string
           if?: string
           uses?: string
           run?: string
@@ -762,6 +773,7 @@ describe("validation.yml", () => {
       "installers",
       "macos",
       "preview-evidence",
+      "reuse",
       "version",
       "windows",
     ])
@@ -772,7 +784,8 @@ describe("validation.yml", () => {
     expect(job?.if).toBe(
       "github.event_name == 'pull_request' && " +
         "github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id && " +
-        "(github.base_ref == 'dev' || github.base_ref == 'main')",
+        "(github.base_ref == 'dev' || github.base_ref == 'main') && " +
+        EDIT_OR_BASE_CHANGE,
     )
     expect(job?.name).toBe(
       "preview-evidence repo=${{ github.repository_id }} " +
@@ -791,6 +804,53 @@ describe("validation.yml", () => {
     expect(validation.jobs["version"]?.if).toBe(
       "github.event_name == 'pull_request' && github.base_ref == 'main'",
     )
+  })
+
+  test("check, windows, macos and installers wait for the lookup and are skipped only on its word", () => {
+    const condition = "${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}"
+    for (const id of ["check", "windows", "macos", "installers"]) {
+      expect(validation.jobs[id]?.needs, id).toBe("reuse")
+      expect(validation.jobs[id]?.if, id).toBe(condition)
+    }
+    // The required check names stay jobs of this workflow, skipped (which reports as passed) or run.
+    for (const id of ["check", "windows", "installers", "branch-model", "version"])
+      expect(validation.jobs[id]?.name, id).toBeUndefined()
+  })
+
+  test("the lookup holds only the read permissions the called workflow is granted, and never fails the run", () => {
+    const lookup = validation.jobs["reuse"]
+    expect(lookup?.permissions).toEqual({ contents: "read", actions: "read" })
+    expect(lookup?.["continue-on-error"]).toBe(true)
+    expect(lookup?.needs).toBeUndefined()
+    expect(lookup?.outputs).toEqual({ reuse: "${{ steps.lookup.outputs.reuse }}" })
+    // dev.yml and stable.yml grant exactly this to the called workflow (checked above).
+    const [checkout, tools, install, step] = lookup?.steps ?? []
+    expect(checkout?.uses).toStartWith("actions/checkout@")
+    expect(checkout?.with).toEqual({ "persist-credentials": false })
+    expect(tools?.uses).toStartWith("jdx/mise-action@")
+    expect(install?.run).toBe("bun install --frozen-lockfile --ignore-scripts")
+    expect(step?.id).toBe("lookup")
+    expect(step?.run).toBe("bun scripts/validated-tree.ts reuse")
+    expect(step?.env).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      REPOSITORY_ID: "${{ github.repository_id }}",
+    })
+    expect(lookup?.steps).toHaveLength(4)
+  })
+
+  test("check records the tree it tested, last, under a name the lookup derives from the same code", () => {
+    const steps = validation.jobs["check"]?.steps ?? []
+    const [record, upload] = steps.slice(-2)
+    expect(steps.at(-3)?.name).toBe("Lint the install script")
+    expect(record?.id).toBe("tree")
+    expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
+    expect(upload?.uses).toStartWith("actions/upload-artifact@")
+    expect(upload?.with).toEqual({
+      name: "${{ steps.tree.outputs.name }}",
+      path: "${{ runner.temp }}/tested-tree.txt",
+      "if-no-files-found": "error",
+      overwrite: true,
+    })
   })
 
   test("branch-model and version guard their source before checkout", () => {
