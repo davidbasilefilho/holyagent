@@ -9839,7 +9839,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0228317 = 1,677 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",
@@ -21773,11 +21773,19 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const listedIn = (source) => listsAtPin(listed, source) ? file : elsewhere.find((other) => listsAtPin(other.sources, source))?.file;
   const wanted = piPackages(config, undefined, options.form);
   const installs = wanted.filter((source) => listedIn(source) === undefined);
-  const removals = staleManagedNames(listed, wanted);
+  const recorded = new Set((yield* listRecordedPackages(env).pipe(orElseSucceed2(() => []))).find((entry) => entry.file === resolve13(file))?.packages ?? []);
+  const removals = [];
   const lines = wanted.flatMap((source) => {
     const where = listedIn(source);
     return where === undefined ? [] : [present(`pi ${source}: already listed in ${where}`)];
   });
+  for (const name of staleManagedNames(listed, wanted)) {
+    const sources = listed.filter((source) => parseNpmSource(source)?.name === name);
+    if (sources.every((source) => recorded.has(source)))
+      removals.push({ name, sources });
+    else
+      lines.push(hint(`pi npm:${name}: kept in ${file} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:${name}${projectLevel ? " -l" : ""})`));
+  }
   if (listed.some((source) => parseNpmSource(source)?.name === "@amaster.ai/pi-computer-use"))
     lines.push(skipped("pi computer-use: legacy package registration has no ownership receipt and was kept; HolyAgent uses the official Cua Driver instead"));
   const review = yield* PiRegistrationReview;
@@ -21940,7 +21948,7 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     if (movingSource?.source === source)
       lines.push(...yield* channelReport(file, source, movingSource.version));
   }
-  for (const name of removals) {
+  for (const { name, sources } of removals) {
     const args = withScope(["remove", `npm:${name}`]);
     const command = `pi ${args.join(" ")}`;
     if (options.dryRun) {
@@ -21949,7 +21957,12 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     }
     yield* reportSetupActivity(`Removing npm:${name}`);
     const result = yield* run(args);
-    lines.push(result.exitCode === 0 ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`) : failed2(command, result));
+    if (result.exitCode !== 0) {
+      lines.push(failed2(command, result));
+      continue;
+    }
+    lines.push(skipped(`pi npm:${name}: removed with ${command}; its feature is off`));
+    yield* removeRecordedPackages(env, file, sources).pipe(catchTag2("SetupFailure", (error) => sync2(() => lines.push(hint(`pi npm:${name}: removed, but the record keeps it (${error.message})`)))));
   }
   return lines;
 });
@@ -36318,7 +36331,7 @@ import nodePath from "node:path";
 var PI_SKILLS_FOLDER = "skills";
 
 var DEFAULT_PI_FAMILY = "kimi-k3.1";
-var codexFamily = (model) => /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
+var codexFamily = (model) => /^gpt-6\.[23](?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
 var hostedFamily = (model) => model.provider === "minimax" || model.provider === "opencode-go" && /^minimax-/i.test(model.id ?? "") ? "minimax-m4" : model.provider === "zai" || model.provider === "opencode-go" && /^glm-/i.test(model.id ?? "") ? "glm-5.4" : undefined;
 var activePiFamily = (model, fallback) => model === undefined ? fallback : model.provider !== "openai-codex" ? hostedFamily(model) : model.id === undefined ? fallback ?? "gpt-6" : codexFamily(model.id);
 var FAMILIES_FOLDER = "families";

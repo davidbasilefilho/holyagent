@@ -20,9 +20,12 @@ export const EXTRA_PI_FAMILIES: ReadonlyArray<PiFamily> = [
   "glm-5.4",
 ]
 
-/** Selects the GPT-6.2 family only for an exact generation match, including model variants. */
+/**
+ * Selects the GPT-6.2 family for the 6.2 and 6.3 generations, including model variants (GPT-6.3
+ * Astra runs the 6.2 text); any other model gets the GPT-6 family.
+ */
 export const codexFamily = (model: string): PiFamily =>
-  /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6"
+  /^gpt-6\.[23](?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6"
 
 /**
  * Selects the MiniMax family for the `minimax` provider and for OpenCode Go's `minimax-*` models,
