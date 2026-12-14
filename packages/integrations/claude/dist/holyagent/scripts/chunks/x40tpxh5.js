@@ -221,7 +221,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./s93n3x6r.js";
+} from "./zgys06je.js";
 import {
   Usage,
   INTEGRATIONS2,
@@ -240,7 +240,7 @@ import {
 } from "./1cd0ab2j.js";
 import {
   package_default
-} from "./zkea5x6j.js";
+} from "./jvec73we.js";
 import {
   taskkillCommand,
   spawn
@@ -10184,7 +10184,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./vxjqawdh.js"));
+var setupCommands = () => promise(() => import("./6157yy3h.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

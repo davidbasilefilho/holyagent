@@ -124,13 +124,13 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/w609jrvv.js";
+} from "./chunks/x40tpxh5.js";
 import"./chunks/y1p4fnfh.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/s93n3x6r.js";
+} from "./chunks/zgys06je.js";
 import {
   Usage
 } from "./chunks/s0ghyems.js";
@@ -147,7 +147,7 @@ import"./chunks/7p8m2gpg.js";
 import {
   commandName,
   recordRun
-} from "./chunks/5tz5fs4r.js";
+} from "./chunks/wwkyckps.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -156,7 +156,7 @@ import"./chunks/0sncb949.js";
 import"./chunks/6wm1b8am.js";
 import {
   version
-} from "./chunks/zkea5x6j.js";
+} from "./chunks/jvec73we.js";
 import {
   spawn
 } from "./chunks/40xk4zkv.js";
@@ -1675,7 +1675,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/pkc8c7mq.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/5vtdzqa8.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1698,7 +1698,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/vxjqawdh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/6157yy3h.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2299,10 +2299,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/ytfsyxsd.js"));
+var repository = () => promise(() => import("./chunks/2yc4cmyh.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/pmhxhpg8.js")),
+  promise(() => import("./chunks/qjj1e4a8.js")),
   promise(() => import("./chunks/9an2fx5p.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2470,10 +2470,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/dzm78g5h.js")),
+  promise(() => import("./chunks/dbdz3m4a.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/5dqbg0xz.js"));
+var meterModule = () => promise(() => import("./chunks/ses8dxcv.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

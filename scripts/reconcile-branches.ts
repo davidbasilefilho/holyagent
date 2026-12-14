@@ -440,6 +440,31 @@ export const reconcileDevIntoPulls = (ctx: Context) =>
     return outcomes
   })
 
+// --- a push to dev --------------------------------------------------------------------------
+
+/**
+ * After a push to `dev`: first makes `main` an ancestor of `dev` when it is not (the same
+ * `reconcileMainIntoDev`, with every guard), then brings the open pull requests up to date. A run
+ * on `main` uses `main`'s own copy of this script, so a defect fixed on `dev` never reaches its
+ * rerun; healing here lets the next push to `dev` restore ancestry with the fixed script. Both
+ * steps run even when the first fails, and the run fails if either did.
+ */
+export const reconcileDev = (ctx: Context) =>
+  Effect.gen(function* () {
+    const settle = <A>(step: Effect.Effect<A, Failure>) =>
+      step.pipe(
+        Effect.as(undefined),
+        Effect.catch((error: Failure) => Effect.succeed(error.message)),
+      )
+    const mainFailure = yield* settle(reconcileMainIntoDev(ctx))
+    const pullsFailure = yield* settle(reconcileDevIntoPulls(ctx))
+    const failures = [
+      ...(mainFailure === undefined ? [] : [`main is not an ancestor of dev: ${mainFailure}`]),
+      ...(pullsFailure === undefined ? [] : [pullsFailure]),
+    ]
+    if (failures.length > 0) return yield* fail(failures.join("; "))
+  })
+
 // --- where the merges run -------------------------------------------------------------------
 
 /**
@@ -453,13 +478,19 @@ export const reconcileIn = (branch: "main" | "dev", ctx: Context, tempRoot: stri
   withWorktree(ctx.repo, tempRoot, (repo) =>
     branch === "main"
       ? Effect.asVoid(reconcileMainIntoDev({ ...ctx, repo }))
-      : Effect.asVoid(reconcileDevIntoPulls({ ...ctx, repo })),
+      : reconcileDev({ ...ctx, repo }),
   )
 
 // --- entry point ----------------------------------------------------------------------------
 
 const repositoryName = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
-const tokenShape = /^[\x21-\x7e]{20,255}$/
+/**
+ * What a usable token looks like: 20 to 4096 visible ASCII characters, so it cannot break the
+ * header it travels in. GitHub documents tokens as opaque and their length changes (installation
+ * tokens grew from 40 characters to about 520, `ghs_<app id>_<JWT>`, in 2026), so no length or
+ * format beyond that is assumed.
+ */
+const tokenShape = /^[\x21-\x7e]{20,4096}$/
 
 /**
  * Runs the reconciliation for a push to `main` or `dev`. The environment is read and checked first:
@@ -479,9 +510,13 @@ export const main = (
     if (env["GITHUB_REF"] !== undefined && env["GITHUB_REF"] !== `refs/heads/${branch}`)
       return yield* fail(`The workflow ref ${env["GITHUB_REF"]} is not ${branch}`)
     const token = env["RECONCILE_TOKEN"] ?? ""
-    if (!tokenShape.test(token))
+    if (token === "")
       return yield* fail(
         "RECONCILE_TOKEN is not set. It is the GitHub App installation token the workflow mints; the workflow token cannot push to dev or start the required checks (see docs/development.md, Reconciling after a squash)",
+      )
+    if (!tokenShape.test(token))
+      return yield* fail(
+        `RECONCILE_TOKEN is malformed: expected 20 to 4096 visible ASCII characters with no spaces or line breaks, got ${token.length} characters`,
       )
     const repository = env["GITHUB_REPOSITORY"] ?? ""
     if (

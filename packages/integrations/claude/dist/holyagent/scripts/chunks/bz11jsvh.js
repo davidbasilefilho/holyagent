@@ -45,7 +45,7 @@ import {
 import {
   optedOut,
   SYNCED_FILE
-} from "./5tz5fs4r.js";
+} from "./wwkyckps.js";
 import {
   spawn
 } from "./40xk4zkv.js";
