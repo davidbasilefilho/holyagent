@@ -194,20 +194,26 @@ test("the packed public setup installs the evidence-first root rule and babysit 
   expect(output.code, output.stdout + output.stderr).toBe(0)
   const home = nativeHome()
   const startup = await Bun.file(join(home, "AGENTS.md")).text()
-  expect(startup).toMatch(/before asking.*babysit.*checks.*PR conversation/i)
-  const babysit = await Bun.file(
-    join(
-      home,
-      "plugins",
-      "cache",
-      CODEX_MARKETPLACE,
-      "holyagent",
-      CODEX_ASSET_VERSION,
-      "skills",
-      "babysit",
-      "SKILL.md",
-    ),
-  ).text()
+  const skill = (name: string) =>
+    Bun.file(
+      join(
+        home,
+        "plugins",
+        "cache",
+        CODEX_MARKETPLACE,
+        "holyagent",
+        CODEX_ASSET_VERSION,
+        "skills",
+        name,
+        "SKILL.md",
+      ),
+    ).text()
+  // The root loads the asking-questions skill before any question; it carries the CI evidence rule.
+  expect(startup).toMatch(/load the HolyAgent `asking-questions` skill/)
+  expect(await skill("asking-questions")).toMatch(
+    /before asking.*babysit.*checks.*PR conversation/i,
+  )
+  const babysit = await skill("babysit")
   expect(babysit).toMatch(/restricted external dashboard is not evidence/)
   expect(babysit).toMatch(/If access is denied,.*keep that fact Unknown.*Continue independent/)
 }, 25_000)

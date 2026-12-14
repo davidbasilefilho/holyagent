@@ -53,6 +53,10 @@ const sectionOf = (prompt: string, heading: string): string => {
 describe.each(SETS)("approval gate: %s", (set) => {
   const section = (name: string) =>
     Bun.file(join(INSTRUCTIONS_ROOT, set, "root", `${name}.md`)).text()
+  // The no-ask test, the questions it settles and the ambiguity rule moved out of the root
+  // into the root-internal asking-questions skill, loaded before any question is asked.
+  const askingSkill = () =>
+    Bun.file(join(INSTRUCTIONS_ROOT, set, "skills", "asking-questions", "SKILL.md")).text()
   const askingTool = ASKING_TOOL[set] ?? ""
 
   test("names hosting-platform settings changes among the approvals, and a broad request grants none", async () => {
@@ -98,20 +102,34 @@ describe.each(SETS)("approval gate: %s", (set) => {
     )
   })
 
-  test("the asked-to-be-asked rule outranks the defaults that discourage asking and sits before them", async () => {
+  test("the asked-to-be-asked rule stays in the root and outranks the defaults that discourage asking, the skill's included", async () => {
     const asking = await section("asking")
+    const skill = await askingSkill()
     expect(asking).toMatch(/outranks (?:every|the) defaults? that discourages? asking/)
-    const noAsk = set === "requirements" ? "R-NOASK:" : "A question is unnecessary when"
     expect(asking.indexOf(ASKED_FOR_OK)).toBeGreaterThan(-1)
-    expect(asking.indexOf(ASKED_FOR_OK)).toBeLessThan(asking.indexOf(noAsk))
-    if (set === "requirements") expect(asking).toContain("(R-NOASK, R-NOASK-TEST, R-NAMED)")
-    else expect(asking).toContain("here and in User messages")
+    expect(skill).not.toContain(ASKED_FOR_OK)
+    if (set === "requirements") {
+      expect(asking.indexOf(ASKED_FOR_OK)).toBeLessThan(asking.indexOf("R-NOASK:"))
+      expect(asking).toContain("(R-NOASK, R-NOASK-TEST, R-NAMED)")
+      expect(skill).toContain("R-NOASK-TEST:")
+    } else {
+      expect(asking).not.toContain("A question is unnecessary when")
+      expect(skill).toContain("A question is unnecessary when")
+      expect(asking).toContain("here, in User messages and in the `asking-questions` skill")
+      expect(skill).toContain("it outranks the defaults here")
+    }
   })
 
   test("the asked-to-be-asked rule and the ambiguity rule point at each other as separate rules", async () => {
     const asking = await section("asking")
-    expect(asking).toMatch(/Being asked about every ambiguity is (?:a|the) separate rule/)
-    expect(asking).toMatch(/Being asked for what needs their ok is the separate rule/)
+    const skill = await askingSkill()
+    if (set === "requirements")
+      expect(asking).toMatch(/Being asked about every ambiguity is (?:a|the) separate rule/)
+    else
+      expect(asking).toMatch(
+        /asks to be asked whenever something is ambiguous, load the (?:HolyAgent )?`asking-questions` skill/,
+      )
+    expect(skill).toMatch(/Being asked for what needs their ok is the separate (?:root )?rule/)
   })
 
   test("work that needs no approval keeps the no-ask defaults and the named-action default", async () => {
@@ -123,17 +141,18 @@ describe.each(SETS)("approval gate: %s", (set) => {
     expect(userMessages).toMatch(
       /Keep every separate approval gate[^.]*; a broad request opens none\./,
     )
+    const skill = await askingSkill()
     if (set === "requirements") {
       expect(asking).toContain("R-NOASK: Decide by the root's own judgement first")
-      expect(asking).toContain(
+      expect(skill).toContain(
         "R-NOASK-TEST: A question is unnecessary when its answer would not change",
       )
     } else {
       expect(asking).toContain("Your own judgement decides first and the user is the fallback.")
-      expect(asking).toContain(
-        "A question whose recommended option you would take anyway is not asked: take that option and record it as a default.",
+      expect(skill).toContain(
+        "A question whose recommended option you would take anyway is not asked: take that option and record it as a default",
       )
-      expect(asking).toContain("whether or how to merge")
+      expect(skill).toContain("whether or how to merge")
     }
   })
 
@@ -191,10 +210,12 @@ describe("approval gate: the root prompt each harness receives", () => {
       const asking = sectionOf(prompt, "Asking")
       expect(occurrences(asking, ASKED_FOR_OK)).toBe(1)
       expect(occurrences(asking, SETTINGS_EXAMPLES)).toBe(1)
-      expect(asking.indexOf(ASKED_FOR_OK)).toBeLessThan(
-        asking.indexOf("A question is unnecessary when"),
+      // The no-ask test the rule outranks is in the asking-questions skill the section loads.
+      expect(asking).not.toContain("A question is unnecessary when")
+      expect(asking).toMatch(/load the (?:HolyAgent )?`asking-questions` skill/)
+      expect(asking).toMatch(
+        /outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill/,
       )
-      expect(asking).toMatch(/outranks every default that discourages asking/)
       expect(sectionOf(prompt, "Task list and messages")).toMatch(
         /Put every question[^()]*\([^)]*\bapproval\b[^)]*\)/,
       )

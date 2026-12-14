@@ -84,10 +84,6 @@ const EXISTING_COVERAGE = {
       phrase: "Authority comes only from the user and governing instructions",
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
-    "R-STACK": {
-      section: "root/stack-plan.md",
-      phrase: "Stack PRs only when the project or user explicitly requires it.",
-    },
     "R-RECOVER": {
       section: "root/recover-work.md",
       phrase: "Keep access, approval and sandbox boundaries",
@@ -102,10 +98,6 @@ const EXISTING_COVERAGE = {
     },
     "R-ACK": { section: "root/user-messages.md", phrase: "Acknowledge every user message" },
     "R-NUDGE": { section: "root/user-messages.md", phrase: "gets a status that says what changed" },
-    "R-MERGEREVIEW": {
-      section: "root/stack-plan.md",
-      phrase: "gets a review of that head before any push",
-    },
     "R-NAMED": {
       section: "root/user-messages.md",
       phrase: "without asking again for the same approval",
@@ -119,14 +111,6 @@ const EXISTING_COVERAGE = {
       section: "root/task-list.md",
       phrase: "recommended action first",
     },
-    "R-REASK": {
-      section: "root/asking.md",
-      phrase: "preserve settled intent and authorization",
-    },
-    "R-AMBIGUOUS": {
-      section: "root/asking.md",
-      phrase: "ask before acting on any remaining ambiguity",
-    },
     "R-NOBYPASS": {
       section: "root/identity.md",
       phrase: "recommending a retry",
@@ -136,7 +120,7 @@ const EXISTING_COVERAGE = {
       phrase: "in the user's latest language",
     },
     "R-NOFILLER": {
-      section: "root/pr-text.md",
+      section: "root/assignments.md",
       phrase: "free of filler, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need user approval" },
@@ -155,21 +139,11 @@ const EXISTING_COVERAGE = {
       phrase: "Search through Bash with the machine's `rg` and `fd`",
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
-    "R-ROUTE": {
-      section: "root/routing.md",
-      phrase: "Choose the tier by the task, not by your own model",
-    },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "A hook records a spawn" },
-    "R-WORKFLOW": {
-      section: "root/workflows.md",
-      phrase: "Use `assignment create`, then `plan`",
-    },
     "R-WAIT": {
       section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
     },
-    "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
       section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
@@ -179,7 +153,6 @@ const EXISTING_COVERAGE = {
       phrase: "Honor cancellation or loss of authorization promptly",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
-    "R-CRITERIA": { section: "root/assignments.md", phrase: "constraints go in verbatim" },
     "R-ACCEPT": { section: "root/assignments.md", phrase: "Match the evidence to the claim" },
     "R-REVIEW": {
       section: "root/assignments.md",
@@ -212,10 +185,6 @@ const EXISTING_COVERAGE = {
       section: "root/identity.md",
       phrase: "Never force-push or push to the base, default or a protected branch",
     },
-    "R-CLOUD-CHECKOUT": {
-      section: "root/version-control.md",
-      phrase: "leave the primary checkout on the assigned branch at its start commit",
-    },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
       phrase: "set the mode with `holyagent-cli state mode <mode>`",
@@ -227,12 +196,6 @@ const EXISTING_COVERAGE = {
     "R-NOASK": {
       section: "root/asking.md",
       phrase: "whether to open the follow-up PR your own delivery requires",
-    },
-    "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
-    "R-MERGEWAIT": {
-      section: "root/version-control.md",
-      phrase:
-        "a standing authorization to merge when ready covers every later PR of the same delivery",
     },
     "R-GUIDE": { section: "skills/instruction-writing/SKILL.md", phrase: "prompting guidance" },
     "R-SECTIONS": {
@@ -390,28 +353,11 @@ const EXISTING_COVERAGE = {
       carriedBy: "packages/runtime/tests/instructions.test.ts",
       phrase: "hold no dates, times or other time-varying text",
     },
-    "R-CACHE-REUSE": { section: "root/dispatch.md", phrase: "or warm agent" },
     "R-CACHE-WINDOW": {
       carriedBy: "packages/core/src/setup/settings.ts",
       phrase: "subagentPromptCacheTtl",
     },
     "R-CACHE-COMPACT": { section: "specialist/report.md", phrase: "End with one compact report" },
-    "R-COMMIT-OWNER": {
-      section: "root/version-control.md",
-      phrase: "Commits and PR text read as the account owner wrote them",
-    },
-    "R-COMMIT-CONVENTION": {
-      section: "root/version-control.md",
-      phrase: "The target repository's conventions",
-    },
-    "R-COMMIT-ATOMIC": {
-      section: "root/version-control.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-COMMIT-PR": {
-      section: "root/pr-text.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
     "R-CTX-EFFORT": { carriedBy: "docs/usage.md", phrase: "The root's effort and window" },
     "R-CTX-ENV": { carriedBy: "docs/usage.md", phrase: "Never set `CLAUDE_CODE_EFFORT_LEVEL`" },
     "R-CTX-READ": {
@@ -500,7 +446,7 @@ const EXISTING_COVERAGE = {
       phrase: "in the user's latest language",
     },
     "R-NOFILLER": {
-      section: "root/pr-text.md",
+      section: "root/assignments.md",
       phrase: "free of filler sections, redundant summaries and boilerplate",
     },
     "R-OUTWARD": { section: "root/identity.md", phrase: "need the user's approval" },
@@ -513,24 +459,10 @@ const EXISTING_COVERAGE = {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
     },
-    "R-CLOUD-CHECKOUT": {
-      section: "root/version-control.md",
-      phrase: "leave the primary checkout on the assigned branch at its start commit",
-    },
-    "R-REASK": {
-      section: "root/asking.md",
-      phrase: "preserve settled intent and authorization",
-    },
-    "R-AMBIGUOUS": {
-      section: "root/asking.md",
-      phrase: "ask before acting on any remaining ambiguity",
-    },
     "R-NOASK": {
       section: "root/asking.md",
       phrase: "whether to open the follow-up PR your own delivery requires",
     },
-    "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
-    "R-CRITERIA": { section: "root/assignments.md", phrase: "constraints go in verbatim" },
     "R-ACCEPT": { section: "root/assignments.md", phrase: "Match the evidence to the claim" },
     "R-REVIEW": {
       section: "root/assignments.md",
@@ -569,8 +501,6 @@ const EXISTING_COVERAGE = {
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "records a spawn" },
-    "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
       section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
@@ -580,18 +510,6 @@ const EXISTING_COVERAGE = {
       phrase: "Honor cancellation or loss of authorization promptly",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
-    "R-CACHE-REUSE": {
-      section: "root/workflows.md",
-      phrase: "selects an idle specialist of the same role, model and effort",
-    },
-    "R-COMMIT-PR": {
-      section: "root/pr-text.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
-    "R-ROUTE": {
-      section: "root/routing.md",
-      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
-    },
     "R-SEARCH": {
       section: "root/search.md",
       phrase: "search through the available shell with `rg` and `fd`",
@@ -607,14 +525,6 @@ const EXISTING_COVERAGE = {
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
       phrase: "one target per platform serves the whole piece of",
-    },
-    "R-STACK": {
-      section: "root/stack-plan.md",
-      phrase: "Stack PRs only when the project or user explicitly requires it.",
-    },
-    "R-MERGEREVIEW": {
-      section: "root/stack-plan.md",
-      phrase: "gets a review of that head before any push",
     },
     "R-RECOVER": {
       section: "root/recover-work.md",
@@ -646,27 +556,6 @@ const EXISTING_COVERAGE = {
     "R-VCS": {
       section: "root/version-control.md",
       phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
-    },
-    "R-MERGEWAIT": {
-      section: "root/version-control.md",
-      phrase:
-        "a standing authorization to merge when ready covers every later PR of the same delivery",
-    },
-    "R-COMMIT-OWNER": {
-      section: "root/version-control.md",
-      phrase: "Commits and PR text read as the account owner wrote them",
-    },
-    "R-COMMIT-CONVENTION": {
-      section: "root/version-control.md",
-      phrase: "The target repository's conventions",
-    },
-    "R-COMMIT-ATOMIC": {
-      section: "root/version-control.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-WORKFLOW": {
-      section: "root/workflows.md",
-      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if available" },
     "R-QUALITY": {
@@ -932,24 +821,10 @@ const EXISTING_COVERAGE = {
       section: "root/identity.md",
       phrase: "Never force-push, and never push to the base, default or a protected branch",
     },
-    "R-CLOUD-CHECKOUT": {
-      section: "root/version-control.md",
-      phrase: "leave the primary checkout on the assigned branch at its start commit",
-    },
-    "R-REASK": {
-      section: "root/asking.md",
-      phrase: "preserve settled intent and authorization",
-    },
-    "R-AMBIGUOUS": {
-      section: "root/asking.md",
-      phrase: "ask before acting on any remaining ambiguity",
-    },
     "R-NOASK": {
       section: "root/asking.md",
       phrase: "whether to open the follow-up PR your own delivery requires",
     },
-    "R-ASK": { section: "root/asking.md", phrase: "Ask one decision at a time" },
-    "R-CRITERIA": { section: "root/assignments.md", phrase: "constraints go in verbatim" },
     "R-ACCEPT": { section: "root/assignments.md", phrase: "Match the evidence to the claim" },
     "R-REVIEW": {
       section: "root/assignments.md",
@@ -988,8 +863,6 @@ const EXISTING_COVERAGE = {
     },
     "R-NORESOLVE": { section: "root/delegating.md", phrase: "stop that dispatch" },
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
-    "R-DISPATCH": { section: "root/dispatch.md", phrase: "records a spawn" },
-    "R-REPORT": { section: "root/dispatch.md", phrase: "--report-file <path>" },
     "R-WAKE": {
       section: "root/workflows.md",
       phrase: "respond to completion, submitted input or a supported bounded wait timeout",
@@ -999,18 +872,6 @@ const EXISTING_COVERAGE = {
       phrase: "Honor cancellation or loss of authorization promptly",
     },
     "R-RESUME": { section: "root/dispatch.md", phrase: "confirmed gone" },
-    "R-CACHE-REUSE": {
-      section: "root/dispatch.md",
-      phrase: "continues an idle specialist of the same role, model and effort",
-    },
-    "R-COMMIT-PR": {
-      section: "root/pr-text.md",
-      phrase: "Say what changed and why, how it was checked",
-    },
-    "R-ROUTE": {
-      section: "root/routing.md",
-      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
-    },
     "R-SEARCH": {
       section: "root/search.md",
       phrase: "search through the available shell with `rg` and `fd`",
@@ -1026,14 +887,6 @@ const EXISTING_COVERAGE = {
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
       phrase: "one target per platform serves the whole piece of",
-    },
-    "R-STACK": {
-      section: "root/stack-plan.md",
-      phrase: "Stack PRs only when the project or user explicitly requires it.",
-    },
-    "R-MERGEREVIEW": {
-      section: "root/stack-plan.md",
-      phrase: "gets a review of that head before any push",
     },
     "R-RECOVER": {
       section: "root/recover-work.md",
@@ -1065,27 +918,6 @@ const EXISTING_COVERAGE = {
     "R-VCS": {
       section: "root/version-control.md",
       phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
-    },
-    "R-MERGEWAIT": {
-      section: "root/version-control.md",
-      phrase:
-        "a standing authorization to merge when ready covers every later PR of the same delivery",
-    },
-    "R-COMMIT-OWNER": {
-      section: "root/version-control.md",
-      phrase: "Commits and PR text read as the account owner wrote them",
-    },
-    "R-COMMIT-CONVENTION": {
-      section: "root/version-control.md",
-      phrase: "The target repository's conventions",
-    },
-    "R-COMMIT-ATOMIC": {
-      section: "root/version-control.md",
-      phrase: "each commit on a branch is atomic",
-    },
-    "R-WORKFLOW": {
-      section: "root/workflows.md",
-      phrase: "Use `assignment create`, then `plan`",
     },
     "R-WAIT": { section: "root/workflows.md", phrase: "use `wait_for_agents` if offered" },
     "R-QUALITY": {
@@ -1302,10 +1134,6 @@ const HILLCLIMB = "skills/hillclimb/SKILL.md"
 const HILLCLIMB_REFERENCE = (name: string) => `skills/hillclimb/references/${name}.md`
 
 const CONSOLIDATED = {
-  "R-QUESTION-MODE": {
-    section: "root/asking.md",
-    phrase: "A question that blocks the next action waits for its answer",
-  },
   "R-WAIT-PROGRESS": {
     section: "root/workflows.md",
     phrase: "is not its completion: an Assignment is done when its report arrives",
@@ -1342,10 +1170,6 @@ const CONSOLIDATED = {
   "R-NO-PRESSURE": {
     section: "root/context.md",
     phrase: "Put no token counts, budgets, cache targets, deadlines or pressure to finish early",
-  },
-  "R-BATCH-MECHANICAL": {
-    section: "root/assignments.md",
-    phrase: "Give long mechanical work (paging, exporting) to fresh specialists",
   },
   "R-S-GOAL-EVIDENCE": {
     section: "specialist/report.md",
@@ -1423,10 +1247,6 @@ const CONSOLIDATED = {
   "R-VISUAL": {
     section: "skills/dev-server/SKILL.md",
     phrase: "Your final pass decides visual acceptance",
-  },
-  "R-EVIDENCE": {
-    section: "root/evidence-arbitration.md",
-    phrase: "When human-facing prose needs an independent read",
   },
   "R-DOCLOOKUP": {
     section: "skills/methods/references/library-documentation.md",
@@ -1513,24 +1333,7 @@ const methodsAndTiers = (family: Family): Record<string, Coverage> => ({
     section: "skills/methods/SKILL.md",
     phrase: "Each reference holds how one kind of Assignment is done well",
   },
-  ...(family === "claude-5.5"
-    ? {
-        "R-TIERS": {
-          section: "root/routing.md",
-          phrase: "`heavy` is for work that really needs it",
-        },
-        "R-EFFORT": {
-          section: "root/routing.md",
-          phrase: "Pass `effort` with each launch by how open-ended the task is",
-        },
-      }
-    : {
-        "R-TIERS": {
-          section: "root/routing.md",
-          phrase: "Light routes take mechanical and read-only work",
-        },
-        "R-EFFORT": { section: "root/routing.md", phrase: "heavier for open-ended work" },
-      }),
+  ...(family === "claude-5.5" ? {} : {}),
 })
 
 /** The session reminder each family's hook adds at session start. */
@@ -1605,8 +1408,6 @@ const APPROVAL_COVERAGE = {
  * state durability and effort wording, worded the same way in every family.
  */
 const ORCHESTRATION_COVERAGE = {
-  "R-PARALLEL": { section: "root/assignments.md", phrase: "each writer in its own git worktree" },
-  "R-PARALLEL-PLAN": { section: "root/stack-plan.md", phrase: "one owner per wave" },
   "R-RC-WHOLE": {
     section: "skills/methods/references/code-review.md",
     phrase: "A whole-codebase review names an explicit range",
@@ -1627,10 +1428,6 @@ const ORCHESTRATION_COVERAGE = {
     section: "specialist/report.md",
     phrase: "with no limit on its length",
   },
-  "R-REVIEW-BRIEF": {
-    section: "root/assignments.md",
-    phrase: "names the path of the diff file",
-  },
   "R-CTX-SECTIONS": {
     section: "root/context.md",
     phrase: "by sections with an offset and a limit",
@@ -1639,31 +1436,14 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/context.md",
     phrase: "to a file and read a summary of it",
   },
-  "R-PARALLEL-CHECKS": { section: "root/assignments.md", phrase: "heavy-check lease" },
   "R-GATE-ORDER": {
     section: "root/assignments.md",
     phrase: "run the build or generator task and the formatter that the change affects",
   },
-  "R-LEASE-DIRECT": {
-    section: "root/assignments.md",
-    phrase: "that already takes the lease itself",
-  },
-  "R-WORKFLOW-WHEN": { section: "root/workflows.md", phrase: "start from the route it recommends" },
-  "R-ADAPT-FLOW": {
-    section: "root/assignments.md",
-    phrase: "only where a stage needs all of them",
-  },
-  "R-ADAPT-SIZE": {
-    section: "root/assignments.md",
-    phrase: "dispatch no more writers than the budget accepts",
-  },
-  "R-ADAPT-LOOP": { section: "root/assignments.md", phrase: "never for a fixed count" },
-  "R-BRIEF": { section: "root/assignments.md", phrase: "what done means" },
   "R-FINAL-REPORT": {
     section: "root/assignments.md",
     phrase: "A section with nothing in it says none",
   },
-  "R-PHASE-QUESTIONS": { section: "root/asking.md", phrase: "for the end of a phase" },
   "R-OPEN-INTENTS": {
     section: "root/recover-work.md",
     phrase: "open Intents not in use by this session",
@@ -1672,17 +1452,9 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/version-control.md",
     phrase: "with credit to its author",
   },
-  "R-MERGE-READY": {
-    section: "root/version-control.md",
-    phrase: "a taste or optional finding never holds it",
-  },
   "R-PR-TAKEOVER": {
     carriedBy: "packages/runtime/src/instructions/babysit.md",
     phrase: "Put each correction in a separate commit of its own on top",
-  },
-  "R-REVIEW-INCREMENTAL": {
-    section: "root/assignments.md",
-    phrase: "Review incrementally, with no cap on rounds",
   },
   "R-REPORT-MISSING": {
     section: "root/assignments.md",
@@ -1723,10 +1495,6 @@ const ORCHESTRATION_COVERAGE = {
   "R-INSTRUCTION-AUDIT": {
     section: "skills/instruction-writing/SKILL.md",
     phrase: "Audit text a model reads, from any harness or project",
-  },
-  "R-RELAYED": {
-    section: "root/asking.md",
-    phrase: "reach you through another agent",
   },
   "R-BRIEF-RELAYED": {
     section: "skills/instruction-writing/SKILL.md",
@@ -1845,10 +1613,6 @@ const REVISED: Readonly<
       section: "root/asking.md",
       phrase: "a recommendation never stands in for the user's approval",
     },
-    "R-NOASK-TEST": {
-      section: "root/asking.md",
-      phrase: "A question whose recommended option you would take anyway is not asked",
-    },
     "R-NORESOLVE": {
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
@@ -1859,7 +1623,6 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
-    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
@@ -1977,10 +1740,6 @@ const REVISED: Readonly<
       section: "root/asking.md",
       phrase: "a recommendation never stands in for the user's approval",
     },
-    "R-NOASK-TEST": {
-      section: "root/asking.md",
-      phrase: "A question whose recommended option you would take anyway is not asked",
-    },
     "R-NORESOLVE": {
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
@@ -1991,7 +1750,6 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
-    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
@@ -2100,10 +1858,6 @@ const REVISED: Readonly<
       section: "root/asking.md",
       phrase: "a recommendation never stands in for the user's approval",
     },
-    "R-NOASK-TEST": {
-      section: "root/asking.md",
-      phrase: "A question whose recommended option you would take anyway is not asked",
-    },
     "R-NORESOLVE": {
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
@@ -2114,7 +1868,6 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
-    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
@@ -2223,10 +1976,6 @@ const REVISED: Readonly<
       section: "root/asking.md",
       phrase: "a recommendation never stands in for the user's approval",
     },
-    "R-NOASK-TEST": {
-      section: "root/asking.md",
-      phrase: "A question whose recommended option you would take anyway is not asked",
-    },
     "R-NORESOLVE": {
       section: "root/delegating.md",
       phrase: "no agent outside the holyagent specialists",
@@ -2237,7 +1986,6 @@ const REVISED: Readonly<
       phrase:
         "record the starting state (the original baseline, or the empty state plus written criteria for something new)",
     },
-    "R-QUESTION-MODE": { section: "root/asking.md", phrase: "does not need the answer" },
     "R-RECORDS": {
       section: "root/version-control.md",
       phrase: "Keep Intent and Assignment records current while you work",
@@ -2331,9 +2079,275 @@ const WRITING_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /** The role statement every family's dispatch text asks the root for; one phrase serves all six. */
-const ROLE_COVERAGE = {
-  "R-ASSIGNMENT-ROLE": { section: "root/dispatch.md", phrase: "the role the agent will have" },
+const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
+
+/**
+ * Where the requirements of the root-internal version-control, orchestration and asking-questions
+ * skills are carried, with the root rules that name those skills. The skills hold detail the root
+ * needs only at the moment each names, so it stays out of the root text every turn reads.
+ */
+const SKILL_MOVES_SHARED = {
+  "R-CRITERIA": {
+    section: "root/assignments.md",
+    phrase: "every Assignment carries them verbatim as criteria",
+  },
+  "R-CRITERIA-DIMENSIONS": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "criteria on the mergeability dimensions, each marked blocking or non-blocking",
+  },
+  "R-ADAPT-FLOW": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "only where a stage needs all of them",
+  },
+  "R-ADAPT-LOOP": { section: "skills/orchestration/SKILL.md", phrase: "never for a fixed count" },
+  "R-ADAPT-SIZE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "dispatch no more writers than the budget accepts",
+  },
+  "R-AMBIGUOUS": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "ask before acting on any remaining ambiguity",
+  },
+  "R-ASK": { section: "skills/asking-questions/SKILL.md", phrase: "Ask one decision at a time" },
+  "R-ASKING-SKILL": { section: "root/asking.md", phrase: "`asking-questions` skill and follow it" },
+  "R-ASKING-SKILL-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "Use before asking the user any question",
+  },
+  "R-ASSIGNMENT-ROLE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "the role the agent will have",
+  },
+  "R-BATCH-MECHANICAL": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Give long mechanical work (paging, exporting) to fresh specialists",
+  },
+  "R-BRIEF": { section: "skills/orchestration/SKILL.md", phrase: "what done means" },
+  "R-BRIEF-WRITING": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "could a colleague with no context act on it",
+  },
+  "R-CLOUD-CHECKOUT": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "leave the primary checkout on the assigned branch at its start commit",
+  },
+  "R-COMMIT-CONVENTION": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "The target repository's conventions",
+  },
+  "R-COMMIT-OWNER": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "Commits and PR text read as the account owner wrote them",
+  },
+  "R-EVIDENCE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "When human-facing prose needs an independent read",
+  },
+  "R-LEASE-DIRECT": {
+    section: "root/assignments.md",
+    phrase: "that already takes the lease itself",
+  },
+  "R-MERGE-METHOD": {
+    section: "skills/version-control/SKILL.md",
+    phrase:
+      "Choose the repository method first, then the user’s choice, then HolyAgent’s squash default",
+  },
+  "R-MERGE-READY": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "a taste or optional finding never holds it",
+  },
+  "R-MERGEREVIEW": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "gets a review of that head before any push",
+  },
+  "R-MERGEWAIT": {
+    section: "root/version-control.md",
+    phrase: "standing authorization to merge when ready covers every later PR of the same delivery",
+  },
+  "R-NOASK-TEST": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "A question whose recommended option you would take anyway is not asked",
+  },
+  "R-ORCHESTRATION-SKILL": {
+    section: "root/assignments.md",
+    phrase: "`orchestration` skill before drafting or dispatching the first Assignment",
+  },
+  "R-ORCHESTRATION-SKILL-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase: "Use before drafting or dispatching the first Assignment of a piece of work",
+  },
+  "R-PARALLEL": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "each writer in its own git worktree",
+  },
+  "R-PARALLEL-PLAN": { section: "skills/orchestration/SKILL.md", phrase: "one owner per wave" },
+  "R-PHASE-QUESTIONS": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "for the end of a phase",
+  },
+  "R-QUESTION-MODE": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "does not need the answer",
+  },
+  "R-REASK": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "preserve settled intent and authorization",
+  },
+  "R-RECORDS-LIFECYCLE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase:
+      "Start an Assignment before its work begins and close it when its report or end is known",
+  },
+  "R-RELAYED": {
+    section: "skills/asking-questions/SKILL.md",
+    phrase: "reach you through another agent",
+  },
+  "R-REPORT": { section: "skills/orchestration/SKILL.md", phrase: "--report-file <path>" },
+  "R-PARALLEL-CHECKS": {
+    section: "root/assignments.md",
+    phrase: "The full suite runs once per branch",
+  },
+  "R-REVIEW-BRIEF": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "names the path of the diff file",
+  },
+  "R-REVIEW-INCREMENTAL": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Review incrementally, with no cap on rounds",
+  },
+  "R-STACK": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "Stack PRs only when the project or user explicitly requires it.",
+  },
+  "R-VCS-SKILL": {
+    section: "root/version-control.md",
+    phrase:
+      "`version-control` skill before the first branch or worktree, commit, push, PR or merge",
+  },
+  "R-VCS-SKILL-TRIGGER": {
+    carriedBy: "packages/runtime/src/instructions/skill-catalog.ts",
+    phrase:
+      "Use before creating a branch or worktree, committing, pushing, opening or updating a pull request, merging, or planning a stack",
+  },
+  "R-WORKFLOW": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Use `assignment create`, then `plan`",
+  },
+  "R-WORKFLOW-WHEN": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "start from the route it recommends",
+  },
 } as const satisfies Record<string, Coverage>
+
+/** The skill anchors Kimi K3.1, MiniMax M4 and GLM-5.4 share, since their skill text is one. */
+const SKILL_MOVES_KIMI = {
+  "R-CACHE-REUSE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "selects an idle specialist of the same role, model and effort",
+  },
+  "R-COMMIT-ATOMIC": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "each commit on a branch is atomic",
+  },
+  "R-COMMIT-PR": {
+    section: "skills/version-control/SKILL.md",
+    phrase: "Say what changed and why, how it was checked",
+  },
+  "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
+  "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
+  "R-ROUTE": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+  },
+  "R-TIERS": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "Light routes take mechanical and read-only work",
+  },
+} as const satisfies Record<string, Coverage>
+
+const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
+  "claude-5.5": {
+    ...SKILL_MOVES_SHARED,
+    "R-CACHE-REUSE": { section: "skills/orchestration/SKILL.md", phrase: "or warm agent" },
+    "R-COMMIT-ATOMIC": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "commit on a branch is atomic",
+    },
+    "R-COMMIT-PR": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "says what changed and why, how it was checked",
+    },
+    "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "A hook records a spawn" },
+    "R-EFFORT": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Pass `effort` with each launch by how open-ended the task is",
+    },
+    "R-ROUTE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Choose the tier by the task, not by your own model",
+    },
+    "R-TIERS": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "`heavy` is for work that really needs it",
+    },
+  },
+  "gpt-6": {
+    ...SKILL_MOVES_SHARED,
+    "R-CACHE-REUSE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "continues an idle specialist of the same role, model and effort",
+    },
+    "R-COMMIT-ATOMIC": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "each commit on a branch is atomic",
+    },
+    "R-COMMIT-PR": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "Say what changed and why, how it was checked",
+    },
+    "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
+    "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
+    "R-ROUTE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+    },
+    "R-TIERS": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Light routes take mechanical and read-only work",
+    },
+  },
+  "gpt-6.2": {
+    ...SKILL_MOVES_SHARED,
+    "R-CACHE-REUSE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "continues an idle specialist of the same role, model and effort",
+    },
+    "R-COMMIT-ATOMIC": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "each commit on a branch is atomic",
+    },
+    "R-COMMIT-PR": {
+      section: "skills/version-control/SKILL.md",
+      phrase: "Say what changed and why, how it was checked",
+    },
+    "R-DISPATCH": { section: "skills/orchestration/SKILL.md", phrase: "records a spawn" },
+    "R-EFFORT": { section: "skills/orchestration/SKILL.md", phrase: "heavier for open-ended work" },
+    "R-ROUTE": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Pick a specialist whose agent description fits and whose result you can verify",
+    },
+    "R-TIERS": {
+      section: "skills/orchestration/SKILL.md",
+      phrase: "Light routes take mechanical and read-only work",
+    },
+  },
+  "kimi-k3.1": {
+    ...SKILL_MOVES_SHARED,
+    ...SKILL_MOVES_KIMI,
+  },
+  "minimax-m4": { ...SKILL_MOVES_SHARED, ...SKILL_MOVES_KIMI },
+  "glm-5.4": { ...SKILL_MOVES_SHARED, ...SKILL_MOVES_KIMI },
+}
 
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
@@ -2363,6 +2377,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
+    ...SKILL_MOVES["claude-5.5"],
   },
   "gpt-6": {
     ...EXISTING_COVERAGE["gpt-6"],
@@ -2382,6 +2397,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
+    ...SKILL_MOVES["gpt-6"],
   },
   "gpt-6.2": {
     ...EXISTING_COVERAGE["gpt-6"],
@@ -2401,6 +2417,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
+    ...SKILL_MOVES["gpt-6.2"],
   },
   "kimi-k3.1": {
     ...EXISTING_COVERAGE["kimi-k3.1"],
@@ -2425,6 +2442,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
+    ...SKILL_MOVES["kimi-k3.1"],
   },
   "minimax-m4": {
     ...KIMI_BASED,
@@ -2435,6 +2453,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
+    ...SKILL_MOVES["minimax-m4"],
   },
   "glm-5.4": {
     ...KIMI_BASED,
@@ -2445,5 +2464,6 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
+    ...SKILL_MOVES["glm-5.4"],
   },
 }
