@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect"
 
 /** The kind of specialist: what it is for. */
 export const Role = Schema.Literals(["Explorer", "Librarian", "Worker", "Reviewer"])
@@ -50,6 +50,43 @@ export const RoleTask = Schema.Literals([
 ])
 /** One `Role.task` id. */
 export type RoleTask = typeof RoleTask.Type
+
+/**
+ * A name from the fixed list of `names`, read without regard to case or surrounding space and
+ * decoded to the list's own spelling, so `worker.implementation` is `Worker.implementation`. A text
+ * that is none of them is refused with every valid spelling, not the first few. Decode-only: what
+ * is stored and printed keeps the strict `names` schema.
+ */
+export const caseInsensitive = <const L extends ReadonlyArray<string>>(
+  names: Schema.Literals<L>,
+  what: string,
+) =>
+  Schema.String.pipe(
+    Schema.decodeTo(names, {
+      decode: SchemaGetter.transformEffect((given: string) => {
+        const found = names.literals.find(
+          (name) => name.toLowerCase() === given.trim().toLowerCase(),
+        )
+        return found === undefined
+          ? Effect.fail(
+              new SchemaIssue.InvalidValue(
+                {
+                  message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`,
+                },
+                given,
+              ),
+            )
+          : Effect.succeed(found)
+      }),
+      encode: SchemaGetter.transform((name: L[number]) => name),
+    }),
+  )
+
+/**
+ * A `Role.task` id as it is given: any case (see {@link caseInsensitive}), decoded to
+ * {@link RoleTask}.
+ */
+export const RoleTaskName = caseInsensitive(RoleTask, "Role")
 
 /** Model alias a specialist is pinned to. */
 export const Model = Schema.Literals(["haiku", "sonnet"])

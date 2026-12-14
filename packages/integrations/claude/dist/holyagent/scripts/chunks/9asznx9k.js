@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./tf0jbd4t.js";
+} from "./b9khdghs.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -41,7 +41,7 @@ import {
   SetupFailure,
   errorMessage,
   errorDetail
-} from "./jamwndcz.js";
+} from "./n1j1vsc0.js";
 import {
   is,
   decodeUnknownEffect,
@@ -66,10 +66,10 @@ import {
   isPattern,
   Int,
   fromJsonString
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -97,8 +97,8 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./4p1qkb0a.js";
-import"./v6sqpcnp.js";
+} from "./svmj6qv2.js";
+import"./y1p4fnfh.js";
 import {
   inCloudSession,
   enabledPiProviders,
@@ -132,14 +132,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./mw9nxnwz.js";
+} from "./560hawhk.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./14d52kyt.js";
+} from "./v64395bq.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -149,7 +149,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./g1858xs3.js";
+} from "./ezv3bvp6.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -161,16 +161,16 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./sr7f0863.js";
+} from "./8wsqv7bg.js";
 import {
   HARNESSES,
   harnessOf,
   telemetryFolder,
   claudeDefaultFolder
-} from "./9pq9g5fn.js";
+} from "./wkjcehpa.js";
 import {
   telemetryDecided2
-} from "./fpb08pdh.js";
+} from "./7p8m2gpg.js";
 import"./bd27m906.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -5132,7 +5132,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./96hm3kpq.js"));
+var repository = () => promise(() => import("./3ypd84kj.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";

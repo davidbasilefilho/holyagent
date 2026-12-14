@@ -19,7 +19,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./9pq9g5fn.js";
+} from "./wkjcehpa.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -27,7 +27,7 @@ import {
   Struct,
   ArraySchema,
   fromJsonString
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   markerSet2
 } from "./bd27m906.js";
@@ -36,16 +36,16 @@ import {
   telemetryAutosync2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./fpb08pdh.js";
+} from "./7p8m2gpg.js";
 import {
   remoteProblem,
   githubRepository,
   adoptableRemote
-} from "./g1858xs3.js";
+} from "./ezv3bvp6.js";
 import {
   optedOut,
   SYNCED_FILE
-} from "./q6zzx3bz.js";
+} from "./cxa31f0h.js";
 import {
   spawn
 } from "./40xk4zkv.js";

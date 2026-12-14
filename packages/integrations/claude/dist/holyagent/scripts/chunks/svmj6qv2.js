@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./tf0jbd4t.js";
+} from "./b9khdghs.js";
 import {
   StateIo,
   CorruptRecord,
@@ -92,7 +92,7 @@ import {
   userFiles,
   SetupFailure,
   errorMessage
-} from "./jamwndcz.js";
+} from "./n1j1vsc0.js";
 import {
   is,
   decodeUnknownEffect,
@@ -123,6 +123,8 @@ import {
   fromJsonString,
   NumberFromString,
   RoleTask,
+  caseInsensitive,
+  RoleTaskName,
   Tier,
   AgentModel,
   TIER_MODELS,
@@ -139,7 +141,7 @@ import {
   BASE_AGENT_ALIASES,
   isWriter,
   isReviewer
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   Slug,
   slugOf,
@@ -158,7 +160,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -168,7 +170,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./v6sqpcnp.js";
+} from "./y1p4fnfh.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -219,7 +221,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./mw9nxnwz.js";
+} from "./560hawhk.js";
 import {
   Usage,
   INTEGRATIONS2,
@@ -227,7 +229,7 @@ import {
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./14d52kyt.js";
+} from "./v64395bq.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -246,7 +248,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./9pq9g5fn.js";
+} from "./wkjcehpa.js";
 import {
   equals,
   none,
@@ -517,13 +519,13 @@ var Goal = Struct({
     return "a goal criterion id is within the ids issued";
   return;
 }));
-var CriterionInput = Struct({
+var CriterionInput2 = Struct({
   text: Text,
   kind: optionalKey(CriterionKind),
   threshold: optionalKey(Text)
 });
 var AdditionInput = Struct({
-  ...CriterionInput.fields,
+  ...CriterionInput2.fields,
   why: optionalKey(AdditionWhy)
 });
 var CriterionEdit = Struct({
@@ -533,7 +535,7 @@ var CriterionEdit = Struct({
   threshold: optionalKey(Text)
 });
 var GoalDraftFields = {
-  criteria: optionalKey(ArraySchema(CriterionInput)),
+  criteria: optionalKey(ArraySchema(CriterionInput2)),
   additions: optionalKey(ArraySchema(AdditionInput)),
   assumptions: optionalKey(TextList)
 };
@@ -889,6 +891,10 @@ var Criterion = Struct({
   blocking: Boolean2,
   dimension: Dimension
 });
+var CriterionInput = Struct({
+  ...Criterion.fields,
+  dimension: caseInsensitive(Dimension, "Dimension")
+});
 var Acceptance = Struct({
   revision: Revision,
   carriedFrom: optionalKey(Revision),
@@ -923,12 +929,12 @@ var OperationalResource = Struct({
 var AssignmentDraft = Struct({
   intentId: IntentId,
   intentRevision: Revision,
-  roleTask: RoleTask,
+  roleTask: RoleTaskName,
   role: optionalKey(Text),
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
-  criteria: NonEmptyArray(Criterion),
+  criteria: NonEmptyArray(CriterionInput),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed3([]))),
   operationalResources: optionalKey(ArraySchema(OperationalResource)),
@@ -1080,7 +1086,7 @@ var AssignmentEdit = Struct({
   role: optionalKey(Text),
   scope: optionalKey(listEdit(Text)),
   constraints: optionalKey(listEdit(Text)),
-  criteria: optionalKey(listEdit(Criterion)),
+  criteria: optionalKey(listEdit(CriterionInput)),
   evidence: optionalKey(listEdit(Text)),
   ownershipPaths: optionalKey(listEdit(Text)),
   operationalResources: optionalKey(listEdit(OperationalResource)),
@@ -5432,6 +5438,67 @@ var renderJsonReport = (report) => [
 
 import { basename as basename5, join as join16 } from "path";
 
+var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
+var stem = (word) => {
+  if (word.length > 5 && word.endsWith("ing"))
+    return word.slice(0, -3);
+  if (word.length > 4 && word.endsWith("ied"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith("ed"))
+    return word.slice(0, -2);
+  if (word.length > 4 && word.endsWith("ies"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss"))
+    return word.slice(0, -1);
+  return word;
+};
+var contentWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !STOPWORDS.has(word)).map(stem));
+var MIN_PREFIX = 4;
+var boundaryAfter = (text, length) => length >= text.length || !/[\p{L}\p{N}]/u.test(text[length] ?? "");
+var sharesStart = (key, text) => {
+  if (!/\p{L}/u.test(key) || key.length < MIN_PREFIX || text.length < MIN_PREFIX)
+    return false;
+  return text.startsWith(key) && boundaryAfter(text, key.length) || key.startsWith(text) && boundaryAfter(key, text.length);
+};
+var MIN_SHARED = 2;
+var MIN_COVERAGE = 0.6;
+var MIN_SIMILARITY = 0.4;
+var MIN_MARGIN = 0.15;
+var similarity = (key, text) => {
+  const shared = [...key].filter((word) => text.has(word)).length;
+  if (shared < MIN_SHARED || shared / key.size < MIN_COVERAGE)
+    return 0;
+  const score = 2 * shared / (key.size + text.size);
+  return score >= MIN_SIMILARITY ? score : 0;
+};
+var holdsLiterals = (key, text) => {
+  const lower = text.toLowerCase();
+  return key.split(/\s+/).map((word) => word.replace(/[.,;:!?)\]]+$/, "").replace(/^[(["']+/, "")).filter((word) => /[\\/\d]/.test(word)).every((literal) => lower.includes(literal));
+};
+var matchCriterion = (key, candidates) => {
+  const normalized = normalizedKey(key);
+  if (normalized === "")
+    return;
+  const starting = candidates.filter(({ forms }) => forms.some((form) => sharesStart(normalized, normalizedKey(form))));
+  if (starting.length === 1)
+    return starting[0]?.item;
+  if (starting.length > 1)
+    return;
+  const words = contentWords(normalized);
+  if (words.size === 0)
+    return;
+  const [best, second] = candidates.map(({ item, forms }) => ({
+    item,
+    score: Math.max(0, ...forms.map((form) => {
+      const text = normalizedKey(form);
+      return holdsLiterals(normalized, text) ? similarity(words, contentWords(text)) : 0;
+    }))
+  })).sort((a, b) => b.score - a.score);
+  if (best === undefined || best.score === 0)
+    return;
+  return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
+};
+
 import { createHash as createHash6 } from "crypto";
 var KEY_LENGTH = 32;
 var journalKey = (input) => createHash6("sha256").update(JSON.stringify([
@@ -5623,7 +5690,7 @@ var evidenceEntries = (report) => {
   return entries;
 };
 var HAS_TEXT = /[\p{L}\p{N}]/u;
-var ownerOf = (entry, known) => {
+var ownerOf = (entry, known, fallback) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
     const keys = known.get(normalizedKey(entry.slice(0, at)));
@@ -5634,6 +5701,14 @@ var ownerOf = (entry, known) => {
       return { keys, support };
     bare ??= keys;
   }
+  if (bare === undefined && fallback !== undefined)
+    for (let at = entry.indexOf(":");at > 0; at = entry.indexOf(":", at + 1)) {
+      const keys = fallback(entry.slice(0, at));
+      if (keys === undefined)
+        continue;
+      const support = entry.slice(at + 1).trim();
+      return { keys, support: HAS_TEXT.test(support) ? support : "" };
+    }
   return bare === undefined ? undefined : { keys: bare, support: "" };
 };
 var labelOf = (text) => {
@@ -5668,6 +5743,29 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
     for (const form of forms(text))
       if (!known.has(normalizedKey(form)))
         name(normalizedKey(form), goalKey(id));
+  assignment.criteria.forEach(({ text }, index) => {
+    const number = index + 1;
+    for (const alias of [
+      `${number}`,
+      `#${number}`,
+      `criterion ${number}`,
+      `criterion #${number}`,
+      `criteria ${number}`,
+      `criteria #${number}`
+    ])
+      name(normalizedKey(alias), text);
+  });
+  const entries = evidenceEntries(report);
+  const exactlyNamed = new Set;
+  for (const entry of entries)
+    for (const key of ownerOf(entry.text, known)?.keys ?? [])
+      exactlyNamed.add(key);
+  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }));
+  const byStartOrMeaning = (head) => {
+    const text = matchCriterion(head, candidates);
+    return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text]);
+  };
+  const unmatched = [];
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -5682,13 +5780,18 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
       addSupport(open.keys, open.lines.join("; "));
     open = undefined;
   };
-  for (const entry of evidenceEntries(report)) {
-    const owner = ownerOf(entry.text, known);
+  for (const entry of entries) {
+    const continuation = open !== undefined && entry.list && !entry.gap;
+    const owner = ownerOf(entry.text, known, continuation ? undefined : byStartOrMeaning);
     if (owner === undefined) {
-      if (open !== undefined && entry.list && !entry.gap)
+      if (open !== undefined && continuation)
         open.lines.push(entry.text);
-      else
+      else {
         close();
+        const key = entry.text.split(":", 1)[0]?.trim() ?? "";
+        if (entry.text.includes(":") && key !== "" && !unmatched.includes(key))
+          unmatched.push(key);
+      }
       continue;
     }
     close();
@@ -5708,11 +5811,20 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
-  if (missing.length > 0)
+  if (missing.length > 0) {
+    const uncovered = criteria.flatMap(({ criterion, support }, index) => criterion.blocking && support === undefined ? [index + 1] : []);
     return fail3(new InsufficientAcceptance({
       id: assignment.id,
-      detail: `the report's evidence: block has no support for ${missing.join(", ")}`
+      detail: [
+        `the report's evidence: block has no support for ${missing.join(", ")}`,
+        ...uncovered.length === 0 ? [] : [`criteria left uncovered, by number: ${uncovered.join(", ")}`],
+        ...unmatched.length === 0 ? [] : [
+          `report lines that matched nothing: ${unmatched.map((key) => `"${key.slice(0, 80)}"`).join(", ")}`
+        ],
+        "name a criterion by its number (1, #1, criterion 1), its text, the start of its text or, when one criterion clearly fits, its meaning"
+      ].join("; ")
     }));
+  }
   return succeed3({
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
@@ -5736,13 +5848,16 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join16(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
-  ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
+  ...assignment.criteria.length === 0 ? [] : [
+    "Acceptance criteria:",
+    ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
+  ],
   ...section2("Required evidence", assignment.evidence),
   ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
-  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
+  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon."
 ].join(`
 `);
 var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
@@ -5846,11 +5961,15 @@ var Draft = Struct({
   intentRevision: optionalKey(Revision)
 });
 var Reference2 = Struct({ id: AssignmentId });
+var WorkTreeField = { workTree: optionalKey(String2) };
 var schemas = {
   create: Draft,
   edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
-  dispatch: Union([Reference2, Draft]),
-  start: Reference2,
+  dispatch: Union([
+    Struct({ ...Reference2.fields, ...WorkTreeField }),
+    Struct({ ...Draft.fields, ...WorkTreeField })
+  ]),
+  start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union([
     Struct({
       id: AssignmentId,
@@ -5891,7 +6010,7 @@ var servedGoal = (project, assignment) => gen(function* () {
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
 });
 var complete = (snapshot, input) => gen(function* () {
-  const { intentId, intentRevision, ...rest } = input;
+  const { intentId, intentRevision, workTree: _workTree, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
     return { ...rest, intentId, intentRevision };
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
@@ -5901,6 +6020,20 @@ var validateResources = (context, root, assignment) => assignment.operationalRes
   operationalWorktrees(root, context.env),
   operationalGitDirectory(root, context.env)
 ]).pipe(flatMap(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_;
+var requestedWorkTree = (context, root, given) => gen(function* () {
+  if (given === undefined)
+    return root;
+  const refuse = (reason) => new InvalidDraft({ message: `Work tree ${given} ${reason}` });
+  const real = (path) => io(path, () => realpath5(path));
+  const wanted = yield* real(resolve6(context.cwd, given)).pipe(mapError(() => refuse("does not exist")));
+  if (wanted === (yield* real(root).pipe(orElseSucceed(() => root))))
+    return root;
+  const listed = yield* operationalWorktrees(root, context.env);
+  for (const path of listed)
+    if ((yield* real(path).pipe(orElseSucceed(() => path))) === wanted)
+      return path;
+  return yield* refuse(`is not a work tree of this repository; its work trees are ${listed.join(", ")}`);
+});
 var create = (context, input) => gen(function* () {
   const request = yield* decode3(schemas.create, input);
   const id = yield* newId("assignment");
@@ -5942,7 +6075,8 @@ var dispatch = (context, input) => gen(function* () {
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
-    const branch = yield* workTreeBranch(root, context.env);
+    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
@@ -5983,7 +6117,7 @@ var dispatch = (context, input) => gen(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch2(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => ("id" in request) ? fail3(over) : succeed3({ over })));
+      const attempt = yield* dispatch2(project, snapshot.specialists, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => ("id" in request) ? fail3(over) : succeed3({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -5992,7 +6126,7 @@ var dispatch = (context, input) => gen(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root, branch });
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch });
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -6000,7 +6134,7 @@ var dispatch = (context, input) => gen(function* () {
       return {
         ...started,
         briefPath: path,
-        workTree: { root, ...branch === undefined ? {} : { branch } },
+        workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
@@ -6019,10 +6153,13 @@ var dispatch = (context, input) => gen(function* () {
 var start = (context, input) => gen(function* () {
   const request = yield* decode3(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => update((snapshot) => gen(function* () {
-    yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
-    return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root);
-  })).pipe(map3(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+    return yield* update((snapshot) => gen(function* () {
+      yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
+      return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
+    }));
+  }).pipe(map3(({ assignment }) => assignment)));
 });
 var record = (context, input) => gen(function* () {
   const request = yield* decode3(schemas.record, input);
@@ -9822,7 +9959,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./m5hj29qf.js"));
+var loadSettings = () => promise(() => import("./1jw0qr70.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10060,7 +10197,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./3j3yhhjw.js"));
+var setupCommands = () => promise(() => import("./9asznx9k.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10316,4 +10453,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, Criterion, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, savedChannel, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, Text, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, withStateLock, git, BOOKKEEPING, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, savedChannel, INTEGRATION_LABELS, integrationSwitch, integrationEnabled, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, shellLive, WithTrailer, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
