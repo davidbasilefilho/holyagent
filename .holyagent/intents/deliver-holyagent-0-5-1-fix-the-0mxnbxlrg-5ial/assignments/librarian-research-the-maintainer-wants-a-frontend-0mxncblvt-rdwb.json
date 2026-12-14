@@ -10,7 +10,7 @@
   },
   "slug": "the-maintainer-wants-a-frontend",
   "objective": "The maintainer wants a frontend benchmark for HolyAgent with a method like whichai.dev (the code at github.com/sunkenintime/which-ai has no license, so only the method may be reused, never the code or text). Research and write to /home/user/holyagent-work/frontend-benchmark-research.md: (A) whichai.dev's method as a reader can observe it from the site and the repository's public description: prompts, how many generations per model, how results are captured, rendered and compared, voting or scoring, what is published per run; describe it in your own words. (B) The terms of use that decide whether running such a benchmark and publishing its outputs and comparisons is allowed, for each harness and subscription HolyAgent integrates with: Anthropic (Claude Code under Claude Pro/Max subscriptions and under API keys; the Consumer Terms, Commercial Terms, Usage Policy and any benchmarking or automation clauses), OpenAI (Codex under ChatGPT plans and the API; Terms of Use, Service Terms, any benchmark publication clause), and Pi with its providers (Pi is open source; the providers it calls carry their own terms, including Moonshot/Kimi and others configured in HolyAgent's Pi routing, see docs/routing.md and packages/integrations/pi in /home/user/holyagent-fix-reconcile-token). Quote the relevant clauses with URLs and dates; flag limits such as bans on automated use of consumer subscriptions, rate or usage-policy limits, rules on publishing benchmark results, and output ownership; and say for each integration and subscription whether the benchmark is allowed, allowed with conditions, or not allowed, with what is unclear. (C) Licenses of the parts the benchmark would use: Geist fonts, Base UI, Tabler Icons, Next.js, and Cloudflare hosting terms for a static or Workers site.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -42,7 +42,9 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-14T14:00:46.217Z"
+    "startedAt": "2026-12-14T14:00:46.217Z",
+    "finishedAt": "2026-12-14T14:11:41.550Z"
   },
+  "result": "result: Benchmark research complete in /home/user/holyagent-work/frontend-benchmark-research.md (sections A-I): method, terms per integration and subscription, licenses, the maintainer's Claude plan (F), ChatGPT with Codex (G) and the stack checks (H).\nevidence:\n- Each integration and subscription gets a verdict on running the benchmark and publishing results, with quoted clauses, URLs and dates: sections B1-B5, F and G; Claude Pro/Max scripted use of unmodified Claude Code on the owner's own login is allowed with conditions (ordinary individual usage, one account, no sharing, unmodified binary, no --bare); publishing outputs allowed, labelled AI-generated; Kimi for Coding not allowed for non-interactive automation.\n- The whichai.dev method is described in the researcher's own words, with no code or text copied: section A.\n- Read-only: no repository file changes; report in /home/user/holyagent-work/frontend-benchmark-research.md: git status --short empty.\n- report-file: /home/user/holyagent-work/frontend-benchmark-research.md\n",
   "createdAt": "2026-12-14T14:00:46.217Z"
 }
