@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxnbz3tx-d9fg",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher of JavaScript runtime and package-manager tools",
+    "kind": "reader",
+    "focus": "HolyAgent"
+  },
+  "slug": "research-node-npm-pnpm-bun-and-yarn-as",
+  "objective": "Research node/npm, pnpm, bun and yarn as of December 2026 for HolyAgent's needs and recommend which to use where. HolyAgent is a Bun-first TypeScript monorepo (see the repository at /home/user/holyagent-fix-reconcile-token: package.json, bunfig.toml, mise.toml, docs/development.md 'Dependencies', install/, packages/) that ships a CLI and hooks run by users' harnesses (Claude Code, Codex, Pi) and an npm package; the maintainer wants Bun to stay the main runtime and plans a Node fallback. Cover, from primary sources (official docs, release notes, changelogs): current stable versions; runtime role (which can run the CLI and hooks, startup time, TypeScript support); package-manager role (lockfile format and reproducibility, workspaces and catalogs, install speed, supply-chain protections such as minimum release age, lifecycle-script blocking and trusted dependencies, provenance/publishing); Windows support; how each would fit HolyAgent's development toolchain and its users' installs. Write the full report with sources to /home/user/holyagent-work/runtime-tools-research.md and end with a recommendation and what it would change in the repository.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every factual claim cites a primary source URL with its date or version",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report compares the four tools on runtime role, package-manager role, supply-chain protections, Windows and fit for HolyAgent, and ends with a recommendation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository file is changed; the report is written to /home/user/holyagent-work/runtime-tools-research.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:51:02.949Z"
+  },
+  "createdAt": "2026-12-14T13:51:02.949Z"
+}
