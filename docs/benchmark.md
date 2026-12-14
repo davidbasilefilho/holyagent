@@ -1,0 +1,101 @@
+# The frontend benchmark
+
+The benchmark compares how well an agent designs a front end with HolyAgent loaded and with only Anthropic's `frontend-design` skill. Phase 1 covers one type of artifact (`web`), one harness (Claude Code) and a local viewer. The code is in `scripts/benchmark/`; `mise run verify` runs its tests, never a round.
+
+## A round
+
+A round runs serially, one run for each condition, and repeats that pair as often as asked:
+
+| Condition   | What the session loads                                                                  |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `holyagent` | The HolyAgent plugin built at a named commit, and no `frontend-design` skill            |
+| `baseline`  | Anthropic's `frontend-design` skill, as a plugin of its own, and nothing from HolyAgent |
+
+Every run starts from a fresh copy of the versioned web starter (`scripts/benchmark/starters/web`: Next.js and React with the React Compiler on, strict TypeScript, Oxlint with type-aware tsrs, Oxfmt, Base UI, Tabler Icons and Geist, built as a static export, with its own lockfile, so its dependencies are not part of the repository's). The copy is a git repository with one commit, and its locked dependencies are installed before the session starts. One unattended `claude -p` session then reads the versioned Tide prompt (`scripts/benchmark/prompts/tide-v1.md`), which asks for five distinct design visions of Tide, a personal day planner (a timeline you drag tasks onto, a focus timer that runs against it and a weekly review), as five separate routes, `/vision/1` to `/vision/5`. It names the bar: interactivity, fluidity, sensible but elegant animation and accessibility, and asks for visions that differ in layout, type, colour and motion, not only palette.
+
+The prompt and the starter are pinned by version: `PINNED_HASHES` in `scripts/benchmark/assets.ts` holds the hash each version had when it was set, a test fails when either file set changes without a new version, and every manifest records the hashes it ran with.
+
+### Isolation
+
+Each session is started with `--setting-sources project,local`, `--strict-mcp-config` and one `--plugin-dir` for its own condition. The `user` source, which holds the maintainer's own plugins, skills, hooks, agents and memory file, stays out of the session, and nothing edits the maintainer's settings. The run's folder holds only the `.claude/settings.json` the runner writes for it (see below).
+
+The session reports what it loaded at its start. The runner checks that report against the condition: the baseline must show the `frontend-design` skill and nothing named `holyagent`, and the HolyAgent run must show the HolyAgent plugin and no `frontend-design`. A session that breaks this, or reports nothing, is recorded with the exit status `isolation-violation`, is not captured, and stops the round.
+
+### The login, limits and permissions
+
+The session runs on the maintainer's own Claude Code login. `--bare` is never used, as it would stop reading the login, and the benchmark never reads or copies the token. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are removed from the session's environment, so a key cannot replace the login and bill the API.
+
+A rate limit (status 429 or 529, an overloaded service) is retried from a fresh copy after a wait that starts at one minute, doubles up to 30 minutes and is never shorter than the service asked, for at most six tries; every try is in the manifest. A plan limit (the session, weekly, Opus or Sonnet allowance) stops the round at once. A run that was stopped leaves no record, so running the same command again repeats it and skips the runs already finished.
+
+### Confinement
+
+The session never runs with `bypassPermissions`. It runs with `--permission-mode dontAsk`, in Claude Code's own sandbox, set by a project settings file the runner writes into each run's workspace (`.claude/settings.json`, from `sandboxSettings` in `scripts/benchmark/conditions.ts`). The maintainer's own settings are not touched. The file:
+
+- turns the Bash sandbox on and makes it mandatory: `sandbox.enabled`, `failIfUnavailable` (the session refuses to start when the sandbox cannot), `allowUnsandboxedCommands: false` (a command cannot retry outside it) and no `excludedCommands`
+- keeps command writes to the workspace, the temporary folder and one install cache inside the run (`BUN_INSTALL_CACHE_DIR` points there), and allows the network only to `registry.npmjs.org`, which the install needs
+- denies commands any read of the npm, `gh`, git, ssh and Claude credential files (`CREDENTIAL_FILES`), since the reachable registry could otherwise carry a token out
+- sets `autoAllowBashIfSandboxed`, so sandboxed commands run with no prompt, and `dontAsk`, which denies anything else that would prompt
+- confines the file tools, which run outside the sandbox: Edit and Write are allowed in the working directory only, reads and writes outside it are refused, `.claude` is not writable, and WebFetch and WebSearch are denied
+
+Requirements: macOS, Linux or WSL2 (on Linux and WSL2, `bubblewrap` and `socat` installed); native Windows has no sandbox, so its sessions refuse to start there (`failIfUnavailable`). Limits to know: Claude Code's documentation says the sandbox is not a security boundary, and hooks and local MCP servers run outside it, so the HolyAgent condition's plugin hooks run with the maintainer's access. This was set from the documentation (sources below, read 2026-12-14) and has not been proven by a real session from the environment that wrote it: after the first real run, read `session.jsonl` for `permission_denials` and for commands that failed on the sandbox, and widen `ALLOWED_DOMAINS` only for a host the install needs.
+
+Sources (read 2026-12-14): `https://code.claude.com/docs/en/sandboxing.md`, `https://code.claude.com/docs/en/sandbox-reference.md`, `https://code.claude.com/docs/en/sandbox-setup.md`, `https://code.claude.com/docs/en/permission-modes.md`, `https://code.claude.com/docs/en/permissions.md` and `https://code.claude.com/docs/en/settings-reference.md`.
+
+## The manifest
+
+`manifest.json` is written once, when the session ends, and never rewritten: the file is created exclusively and a second write fails. It is decoded with Effect Schema, refusing unknown fields, then checked against the domain rules (the condition and the cell agree, the baseline records the skill's hash, time runs forward). It holds:
+
+- the cell: HolyAgent version and commit (or `none`), harness and its version, model, effort, type, prompt version, starter version and repeat
+- the hashes of the prompt, the starter and, for the baseline, the `frontend-design` skill (the branch it is downloaded from moves)
+- start and end times, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported
+- what the session loaded, and one entry for each try
+
+## Capture
+
+After the session, capture runs on the agent's folder and writes `capture.json` once, with `captures/` and `logs/` beside it. The automatic gates are:
+
+| Gate                               | Passes when                                                                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Build                              | `bun run build` exits 0                                                                                                        |
+| Type check                         | `bun run typecheck` exits 0                                                                                                    |
+| Lint                               | `bun run lint` exits 0                                                                                                         |
+| No console errors                  | No console error, uncaught exception or failed request on any vision at any width, or during the video                         |
+| No serious axe violation           | axe finds no `serious` or `critical` violation on any vision at any width                                                      |
+| Five visions present, each renders | Each vision is no starter placeholder, shows some text, throws nothing at three widths, and the five look different at 1280 px |
+
+A failed build leaves the browser gates `skipped`. The built app is served by the benchmark itself, so the agent's own dev server is never involved. Capture stores a full-page Playwright screenshot of each vision at 375, 768 and 1280 px and one short desktop video in which each vision is scrolled, tabbed through, hovered and pressed. The gates are not a judgement of the design; they say which runs are worth a person's look.
+
+## Running the first round
+
+On the maintainer's machine, with Bun, git, `claude` logged in, and the dependencies installed (`bun install --frozen-lockfile`):
+
+```sh
+bunx playwright install chromium            # once: the browser and the video encoder
+bun scripts/benchmark/main.ts run \
+  --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
+```
+
+`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 60), `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
+
+The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
+
+Layout of the output folder:
+
+```text
+<out>/assets/                       the downloaded skill and one extracted plugin per commit
+<out>/<round>/round.log
+<out>/<round>/<condition>-web-r<n>/
+  manifest.json  capture.json       written once
+  prompt.md  session.jsonl          the prompt given and the session's raw stream
+  workspace/                        the agent's project, with its git history and the run's .claude/settings.json
+  cache/                            the session's install cache
+  captures/  logs/                  screenshots, video and the gates' output
+```
+
+## Viewing
+
+```sh
+bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
+```
+
+The viewer lists every run grouped by cell, with its exit status, turns, cost, time and gate count. Choosing two runs shows them side by side: both cells and numbers, the gates in one table with their findings, each vision's three screenshots, and the two videos. Only runs of the same type compare. It listens on `127.0.0.1` and serves only the `captures/` and `logs/` folders of the runs.

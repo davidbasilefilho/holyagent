@@ -14,7 +14,7 @@ import"./y1p4fnfh.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./8wsqv7bg.js";
+} from "./yfq7ms1p.js";
 import"./0sncb949.js";
 import"./6wm1b8am.js";
 import {
