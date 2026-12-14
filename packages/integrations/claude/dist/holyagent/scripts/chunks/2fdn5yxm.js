@@ -3,7 +3,7 @@
 import {
   MAX_LINE_CHARS,
   LEGACY_MACHINE2
-} from "./vzw8fmtd.js";
+} from "./wkjcehpa.js";
 import {
   decodeUnknownOption,
   String2,
@@ -62,6 +62,8 @@ var decodeRecords2 = (lines) => {
 var DEFAULT_TOP2 = 10;
 var FAILED_COMMANDS = 3;
 var isHook = (command) => command.startsWith("hook ");
+var WRAPPING_COMMANDS = new Set(["lease run"]);
+var isWrapping = (command) => WRAPPING_COMMANDS.has(command);
 var percentile2 = (sorted, p) => {
   const value = sorted[Math.max(0, Math.ceil(p / 100 * sorted.length) - 1)] ?? 0;
   return Math.round(value * 10) / 10;
@@ -148,7 +150,8 @@ var telemetryReport2 = (records, options = {}) => {
     skipped: options.skipped ?? 0,
     first: times[0],
     last: times.at(-1),
-    commands: slowest.filter(({ command }) => !isHook(command)).slice(0, top),
+    commands: slowest.filter(({ command }) => !isHook(command) && !isWrapping(command)).slice(0, top),
+    wrapped: slowest.filter(({ command }) => isWrapping(command)).slice(0, top),
     hooks: slowest.filter(({ command }) => isHook(command)).slice(0, top),
     failures,
     machines,
@@ -195,6 +198,11 @@ var renderReportText2 = (report) => {
     "Slowest hooks (by p95):",
     ...report.hooks.length === 0 ? ["  none"] : statRows(report.hooks).map((l) => `  ${l}`),
     "",
+    ...report.wrapped.length === 0 ? [] : [
+      "Commands that run another command (the time is the wrapped command's):",
+      ...statRows(report.wrapped).map((l) => `  ${l}`),
+      ""
+    ],
     "Failures by exit code:",
     ...report.failures.length === 0 ? ["  none"] : report.failures.map(({ exit, count, commands }) => `  exit ${exit}: ${count} (${commands.join(", ")})`),
     "",

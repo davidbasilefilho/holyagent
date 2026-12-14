@@ -68,6 +68,25 @@ describe("telemetryReport", () => {
     expect(report.hooks[0]).toMatchObject({ count: 3, p50: 500, p95: 900, failures: 2 })
   })
 
+  test("lists lease run apart from the slowest commands, since its time is the wrapped command's", () => {
+    const report = telemetryReport([
+      ...fixture,
+      run("lease run", 190_000),
+      run("lease run", 650_000),
+    ])
+    expect(report.commands.map(({ command }) => command)).not.toContain("lease run")
+    expect(report.commands[0]?.command).toBe("intent show")
+    expect(report.wrapped.map(({ command }) => command)).toEqual(["lease run"])
+    expect(report.wrapped[0]).toMatchObject({ count: 2, p95: 650_000 })
+    const text = renderReportText(report)
+    const commands = text.slice(text.indexOf("Slowest commands"), text.indexOf("Slowest hooks"))
+    expect(commands).not.toContain("lease run")
+    expect(text).toContain("the time is the wrapped command's")
+    expect(text.slice(text.indexOf("the time is the wrapped command's"))).toContain("lease run")
+    // Without one, no section is shown.
+    expect(renderReportText(telemetryReport(fixture))).not.toContain("wrapped command")
+  })
+
   test("limits the lists to the top entries", () => {
     const report = telemetryReport(fixture, { top: 1 })
     expect(report.commands).toHaveLength(1)
