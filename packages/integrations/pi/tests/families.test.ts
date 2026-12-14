@@ -14,6 +14,8 @@ describe("the instruction family of the active model", () => {
     [{ provider: "opencode-go", id: "kimi-k3.1" }, undefined],
     [{ provider: "kimi-coding", id: "kimi-k3.1-pro" }, undefined],
     [{ provider: "openai-codex", id: "gpt-6.2-sol" }, "gpt-6.2"],
+    [{ provider: "openai-codex", id: "gpt-6.3-astra" }, "gpt-6.2"],
+    [{ provider: "openai-codex", id: "gpt-6.1-terra" }, "gpt-6"],
   ] as const)("%o selects %s", (model, family) => {
     expect(activePiFamily(model, undefined)).toBe(family)
   })
