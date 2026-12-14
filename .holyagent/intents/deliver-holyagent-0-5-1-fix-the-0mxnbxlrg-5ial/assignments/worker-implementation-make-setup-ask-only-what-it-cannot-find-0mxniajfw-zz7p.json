@@ -40,6 +40,11 @@
       "text": "docs/telemetry.md (Choosing at setup) and the setup skill are updated; mise run build regenerates the plugins; mise run verify passes",
       "blocking": true,
       "dimension": "repo-standards"
+    },
+    {
+      "text": "The telemetry question counts as answered when the user config holds any telemetry choice (a remote set with telemetry remote, telemetry.autosync, or telemetry.enable), not only an explicit telemetry.enable, so a person who set a remote is not asked again (reproduced: telemetryDecided in packages/runtime/src/telemetry/setting.ts:86 checks only telemetry.enable); a test reproduces the hostspire case",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
