@@ -98,12 +98,22 @@ describe("the browser gates", () => {
   })
 })
 
+// Capture needs a browser and Playwright's ffmpeg, which records the video: probe both, by opening
+// a recording page, so a machine with Chrome but no ffmpeg (a CI runner) skips instead of failing.
 const browserAvailable = await chromium
   .launch()
   .catch(() => chromium.launch({ channel: "chrome" }))
   .then(async (browser) => {
-    await browser.close()
-    return true
+    const videos = await mkdtemp(join(tmpdir(), "benchmark-probe-"))
+    try {
+      const context = await browser.newContext({ recordVideo: { dir: videos } })
+      await context.newPage()
+      await context.close()
+      return true
+    } finally {
+      await browser.close()
+      await rm(videos, { recursive: true, force: true })
+    }
   })
   .catch(() => false)
 
