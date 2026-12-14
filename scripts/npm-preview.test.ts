@@ -16,6 +16,7 @@ import {
   type PreviewPackage,
   planPreview,
   previewPackages,
+  PreviewSourceMoved,
   previewVersion,
   verifyPreviewTransition,
 } from "./npm-preview.ts"
@@ -413,6 +414,7 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
   const packed = packedBy.holyagent
   const auth: string[] = []
   let moved = false
+  let devHead = source
   let listReads = 0
   let attempt = ""
   let runAttempt = 2
@@ -449,7 +451,7 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
     expect(headers.get("authorization")).toBe("Bearer test-token")
     auth.push(path)
     if (path.endsWith("/branches/dev"))
-      return json({ name: "dev", protected: true, commit: { sha: source } })
+      return json({ name: "dev", protected: true, commit: { sha: devHead } })
     if (path.endsWith("/pulls") || path.endsWith("/pulls/1")) {
       if (path.endsWith("/pulls")) listReads++
       const row = {
@@ -561,6 +563,12 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
   expect(auth.some((url) => url.endsWith("/reviews"))).toBe(false)
   if (!confirm) throw new Error("Missing write confirmation")
   await Effect.runPromise(confirm(1, source))
+  // Dev moving past the checkout before a write is a moved source; the write is refused either way.
+  devHead = prior
+  const movedBeforeWrite = await Effect.runPromise(Effect.flip(confirm(1, source)))
+  expect(movedBeforeWrite).toBeInstanceOf(PreviewSourceMoved)
+  expect(movedBeforeWrite).toMatchObject({ detail: "Protected dev moved before the write" })
+  devHead = source
   runAttempt = 3
   await expect(Effect.runPromise(confirm(1, source))).rejects.toMatchObject({
     detail: expect.stringContaining("attempt changed"),
@@ -615,7 +623,58 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
   runRepository = repository.id
   moved = true
   listReads = 0
-  expect(
-    await Effect.runPromise(Effect.flip(readPreviewPlan(process.cwd(), "test-token", request))),
-  ).toMatchObject({ detail: "Protected dev or the open PR set moved during the evidence read" })
+  // The open PR set moving is a block, not a moved source: only dev moving is.
+  const prSetMoved = await Effect.runPromise(
+    Effect.flip(readPreviewPlan(process.cwd(), "test-token", request)),
+  )
+  expect(prSetMoved).toMatchObject({
+    detail: "Protected main or the open PR set moved during the evidence read",
+  })
+  expect(prSetMoved).not.toBeInstanceOf(PreviewSourceMoved)
 }, 20000)
+
+describe("a protected dev that moves under a run", () => {
+  const checkout = Bun.spawnSync(["git", "rev-parse", "HEAD"]).stdout.toString().trim()
+  const newer = checkout.startsWith("a") ? "b".repeat(40) : "a".repeat(40)
+  /** A read whose dev branch answers with the given heads in turn, the last one for any later call. */
+  const readWith = (devHeads: readonly string[]) => {
+    let reads = 0
+    const request = (url: string) => {
+      const path = new URL(url).pathname
+      if (path.endsWith("/branches/dev")) {
+        const sha = devHeads[Math.min(reads++, devHeads.length - 1)]
+        return Promise.resolve(Response.json({ name: "dev", protected: true, commit: { sha } }))
+      }
+      if (path.endsWith("/pulls")) return Promise.resolve(Response.json([]))
+      if (path.endsWith("/dist-tags")) return Promise.resolve(Response.json({ latest: "0.3.4" }))
+      throw new Error(`Unexpected request: ${path}`)
+    }
+    return Effect.runPromise(Effect.flip(readPreviewPlan(process.cwd(), "test-token", request)))
+  }
+
+  test("is a moved source when dev is already past the checkout or passes it during the read", async () => {
+    for (const heads of [[newer], [checkout, newer]]) {
+      const error = await readWith(heads)
+      expect(error).toBeInstanceOf(PreviewSourceMoved)
+      expect(error._tag).toBe("PreviewBlocked")
+    }
+  })
+
+  test("a dev that stayed put gets no moved source from a failing read", async () => {
+    // No error at all would plan an empty channel; a missing registry answer is a plain block.
+    const request = (url: string) => {
+      const path = new URL(url).pathname
+      if (path.endsWith("/branches/dev"))
+        return Promise.resolve(
+          Response.json({ name: "dev", protected: true, commit: { sha: checkout } }),
+        )
+      if (path.endsWith("/pulls")) return Promise.resolve(Response.json([]))
+      return Promise.resolve(new Response("unavailable", { status: 503 }))
+    }
+    const error = await Effect.runPromise(
+      Effect.flip(readPreviewPlan(process.cwd(), "test-token", request)),
+    )
+    expect(error).toMatchObject({ detail: "The public npm dist-tags could not be read" })
+    expect(error).not.toBeInstanceOf(PreviewSourceMoved)
+  })
+})
