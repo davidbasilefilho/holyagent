@@ -7,5 +7,12 @@
   ],
   "revision": 1,
   "state": "Open",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Reconcile diagnosis for 0.5.1 (2026-12-14, maintainer: 'a sessão nova do 0.5.1 vai fazer isso'). Symptom: Reconcile run 49167544492 on main (merge of #292, 29c79de8) attempt 3, with APP_CLIENT_ID and APP_PRIVATE_KEY set: APP_CONFIGURED true, the app-token step mints a token, the Reconcile step env shows RECONCILE_TOKEN masked (non-empty), then 'ReconcileError: RECONCILE_TOKEN is not set'. Cause: scripts/reconcile-branches.ts main() checks tokenShape = /^[\\x21-\\x7e]{20,255}$/ and reports any mismatch as 'not set'; since 2026-10-02 GitHub mints stateless installation tokens 'ghs_APPID_JWT' of about 520 characters with two dots (github.blog changelog 2026-04-24, 2026-05-15, 2026-10-02), and GitHub advises treating tokens as opaque. Fix: raise the bound well above 520 (for example 4096 printable characters) with no fixed length, and give an empty token and a malformed one separate messages, with tests for a realistic 520-character token and an empty one. Unblocking: a rerun of the main run uses main's copy of the script, and a dev run only refreshes pull requests (reconcileIn sends dev to reconcileDevIntoPulls), so either the dev run also runs reconcileMainIntoDev first when main is not in dev (keeping every guard: tree check, -s ours, neutral check, fast-forward push), which heals this state on the next push to dev, or the owner runs the fixed script by hand per docs/development.md. Until then main 29c79de8 is not an ancestor of dev and the next release PR cannot merge. Files: scripts/reconcile-branches.ts, scripts/reconcile-branches.test.ts, docs/development.md (Reconciling after a squash), .github/workflows/reconcile.yml comments."
+    ]
+  },
   "createdAt": "2026-12-12T17:03:43.383Z"
 }
