@@ -9,7 +9,7 @@
   },
   "slug": "add-gpt-6-3-astra-model-id-gpt-6-3-astra",
   "objective": "Add GPT-6.3 Astra (model id gpt-6.3-astra, released 2026-12-11) to HolyAgent's routing data and make it usable on Pi, with no default route moving. Work only in the git worktree /home/user/holyagent-astra (branch feat/gpt-6.3-astra-routing, from dev); every path below is relative to it. The research with every fact, source and the exact change list is /home/user/holyagent-work/gpt-6.3-astra-routing.md: do its Level A and Level B (sections 4 and 5, items 1 to 8), not Level C. Follow docs/routing-data-refresh.md exactly: the CSVs in packages/core/src/routing/data/ change only through 'bunx --no-install mise run routing:refresh' from each benchmark's primary source, never by hand; a value no source publishes stays missing; if a source cannot be reached from this machine (network or bot check), stop that source, keep its rows missing or unchanged as the procedure says and report which source failed and the exact error. Re-point the gpt-6.2 guide's A1 citation (the 'Using GPT-6.2' URL now serves 'Using GPT-6.3') and apply only the generic GPT-6.3 prompting points section 6 lists as 'apply', and only where the requirements do not already say them (load the requirements skill for any instruction text change; HolyAgent does not center on top tiers). Native Codex root and every route stay as they are. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' (the mise binary is at /root/.local/bin; prepend it to PATH).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -67,7 +67,9 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-14T14:09:08.244Z"
+    "startedAt": "2026-12-14T14:09:08.244Z",
+    "finishedAt": "2026-12-14T15:14:25.164Z"
   },
+  "result": "result: GPT-6.3 Astra rows added through the documented refresh procedure; Pi gives gpt-6.3-astra the gpt-6.2 instruction family; no route, native Codex model or role file changed. Build and verify pass (6228 pass, 0 fail).\nevidence:\n  GPT-6.3 Astra rows come only from routing:refresh against primary sources; unpublished values stay missing; no CSV row is hand-edited: routing:refresh stopped on its guard because MyPriors withdrew GLM-5.3's max cost; per docs/routing-data-refresh.md \"If a source blocks or changes\" step 4 the CSVs were built with scripts/routing-data/refresh.ts into a new output directory, compared (15 component, 5 index all none, 6 cost, 5 joined rows for GPT-6.3 Astra; GLM-5.3 max missing; every MyPriors cost restated; nothing else lost) and copied over. Terminal-Bench 68.18 at max only; SWE-Atlas-QnA missing; index none. Routing data tests 36 pass.\n  Pi gives gpt-6.3-astra the gpt-6.2 instruction family, with a test that fails without the change: codexFamily matches gpt-6.[23]; families.test.ts case gpt-6.3-astra -> gpt-6.2 would fall to gpt-6 on the base regex.\n  No default route, native Codex model or role file changes: CODEX_ROUTES, CODEX_MODEL and native role files untouched; routes.ts and domains.ts changed only in cost figures in comments and evidence strings; route-pinning tests pass.\n  docs/routing-evidence.md, docs/routing-data-refresh.md, docs/pi/providers.md and the gpt-6.2 guide describe the change; mise run build and mise run verify pass: new GPT-6.3 Astra section and regenerated tables; guide A1 re-pointed, A2 added, two generic 6.3 points; build 0, verify 0.\n  Only Level A and B of the research; no commits, pushes or edits under .git or .holyagent; report the changed paths: no Level C, no commits; paths listed in the hand-back.\n  diff-file: /tmp/claude-0/s/171956625184/scratchpad/astra.diff\n  verify-log: /tmp/claude-0/s/171956625184/scratchpad/verify3.log (exit 0)\n",
   "createdAt": "2026-12-14T14:09:08.244Z"
 }
