@@ -12,7 +12,8 @@
   "state": "Ready",
   "scope": [],
   "constraints": [
-    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists"
   ],
   "criteria": [
     {
