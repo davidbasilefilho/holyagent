@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxnc9vl7-tl3i",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and correctness reviewer of the reconcile token and dev-run change",
+    "kind": "reader"
+  },
+  "slug": "review-commit-19fe968e1-range-9264293c5",
+  "objective": "Review commit 19fe968e1 (range 9264293c5..19fe968e1, diff at /home/user/holyagent-work/reconcile-fix.diff) in the work tree /home/user/holyagent-fix-reconcile-token. scripts/reconcile-branches.ts runs in .github/workflows/reconcile.yml with a GitHub App installation token that is a bypass actor on the dev ruleset (docs/development.md 'Reconciling after a squash' describes the trust model). The change (1) widens the token check from 20-255 to 20-4096 visible ASCII characters (installation tokens are now ~520 chars, ghs_<app id>_<JWT>) and splits 'not set' from 'malformed' without printing the token, and (2) makes a run on dev call reconcileMainIntoDev (unchanged, with all its guards) before reconcileDevIntoPulls, running both and failing if either failed. Judge: can anything now be pushed to dev that could change its content or that the main run could not push; can the token leak (messages, masks, Git env, header); races between a concurrent main run and dev run, and between the dev heal and the PR refresh in the same work tree; whether the error handling hides a failure; whether the tests prove the new behavior and fail without it; and whether the docs and workflow comments are accurate.",
+  "state": "Running",
+  "scope": [
+    "scripts/reconcile-branches.ts, scripts/reconcile-branches.test.ts, docs/development.md, .github/workflows/reconcile.yml at 19fe968e1"
+  ],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Nothing the dev run can push to dev changes dev's content or bypasses a guard the main run applies",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The token never appears in output, and the widened check still rejects values that could break the auth header",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new tests exercise the token bounds and the dev-run heal and would fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs and workflow comments describe the new behavior accurately",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:59:25.484Z"
+  },
+  "createdAt": "2026-12-14T13:59:25.484Z"
+}
