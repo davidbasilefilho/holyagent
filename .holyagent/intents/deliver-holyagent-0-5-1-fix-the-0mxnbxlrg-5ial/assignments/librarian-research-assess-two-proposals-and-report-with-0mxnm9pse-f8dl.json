@@ -9,7 +9,7 @@
   },
   "slug": "assess-two-proposals-and-report-with",
   "objective": "Assess two proposals and report, with recommendations, before anything is built: (1) the SessionStart hook detecting every setup item through the CLI outside the session (telemetry choice, sync, telemetry repository via gh, answers recorded from other machines, cloud or local, release channel, other settings) and telling the agent only which information is missing, the agent wording and asking the questions itself through the question tool, possibly making the setup skill unneeded for first-run questions; (2) Codex Persistent Mode for GPT-6.3 Astra (/persistent or /goal) supported in the Codex integration plain and combined with hillclimb, and whether Claude Code and Pi can emulate it efficiently within subscription plans.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md. Read source from a fresh checkout at /home/user/holyagent-lib-consolidate (dev) without editing it"
@@ -37,5 +37,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T18:39:21.195Z"
+  },
   "createdAt": "2026-12-14T18:39:14.127Z"
 }
