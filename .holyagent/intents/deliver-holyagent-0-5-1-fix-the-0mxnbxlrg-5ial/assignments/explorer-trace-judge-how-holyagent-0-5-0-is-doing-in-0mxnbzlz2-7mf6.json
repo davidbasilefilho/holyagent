@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxnbzlz2-7mf6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "analyst of HolyAgent 0.5.0 telemetry in real use",
+    "kind": "reader"
+  },
+  "slug": "judge-how-holyagent-0-5-0-is-doing-in",
+  "objective": "Judge how HolyAgent 0.5.0 is doing in real use from its telemetry. The telemetry repository is cloned at /home/user/holyagent-telemetry (events/ holds the runs every hook and CLI command records: command or hook name, duration, exit code, HolyAgent version, harness, OS, machine id; docs/telemetry.md in /home/user/holyagent-fix-reconcile-token describes the format, and holyagent-cli has a telemetry report command, see packages/runtime). Compare 0.5.0 (and its dev prereleases) with 0.4.x: failure rates (non-zero exits) per command and hook, slow hooks and commands (p50/p95 durations), per harness and OS, and any errors that recur. For every problem worth fixing, trace it to the source in /home/user/holyagent-fix-reconcile-token (file and line, the likely cause) and say how confident you are and what evidence would settle it. Write the report to /home/user/holyagent-work/telemetry-0.5.0.md with the numbers, the method and a ranked list of fixes.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Failure rates and p50/p95 durations per command and hook are given for 0.5.0 against 0.4.x, with sample sizes",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each proposed fix names its evidence, its source file and line and a confidence",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no file in either repository is changed; the report is written to /home/user/holyagent-work/telemetry-0.5.0.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:51:26.463Z"
+  },
+  "createdAt": "2026-12-14T13:51:26.463Z"
+}
