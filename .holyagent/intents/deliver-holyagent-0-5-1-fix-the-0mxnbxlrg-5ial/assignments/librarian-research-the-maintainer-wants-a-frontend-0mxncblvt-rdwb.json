@@ -46,5 +46,30 @@
     "finishedAt": "2026-12-14T14:11:41.550Z"
   },
   "result": "result: Benchmark research complete in /home/user/holyagent-work/frontend-benchmark-research.md (sections A-I): method, terms per integration and subscription, licenses, the maintainer's Claude plan (F), ChatGPT with Codex (G) and the stack checks (H).\nevidence:\n- Each integration and subscription gets a verdict on running the benchmark and publishing results, with quoted clauses, URLs and dates: sections B1-B5, F and G; Claude Pro/Max scripted use of unmodified Claude Code on the owner's own login is allowed with conditions (ordinary individual usage, one account, no sharing, unmodified binary, no --bare); publishing outputs allowed, labelled AI-generated; Kimi for Coding not allowed for non-interactive automation.\n- The whichai.dev method is described in the researcher's own words, with no code or text copied: section A.\n- Read-only: no repository file changes; report in /home/user/holyagent-work/frontend-benchmark-research.md: git status --short empty.\n- report-file: /home/user/holyagent-work/frontend-benchmark-research.md\n",
+  "acceptance": {
+    "revision": 6,
+    "carriedFrom": 2,
+    "rationale": "Verdicts per integration with quoted clauses and dates, the method in own words, and the stack checks the maintainer asked for.",
+    "criteria": [
+      {
+        "criterion": "Each integration and subscription gets a verdict on running the benchmark and publishing results, with quoted clauses, URLs and dates",
+        "support": "sections B1-B5, F and G; Claude Pro/Max scripted use of unmodified Claude Code on the owner's own login is allowed with conditions (ordinary individual usage, one account, no sharing, unmodified binary, no --bare); publishing outputs allowed, labelled AI-generated; Kimi for Coding not allowed for non-interactive automation."
+      },
+      {
+        "criterion": "The whichai.dev method is described in the researcher's own words, with no code or text copied",
+        "support": "section A."
+      },
+      {
+        "criterion": "Read-only: no repository file changes; report in /home/user/holyagent-work/frontend-benchmark-research.md",
+        "support": "git status --short empty."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "report-file",
+        "support": "/home/user/holyagent-work/frontend-benchmark-research.md"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T14:00:46.217Z"
 }
