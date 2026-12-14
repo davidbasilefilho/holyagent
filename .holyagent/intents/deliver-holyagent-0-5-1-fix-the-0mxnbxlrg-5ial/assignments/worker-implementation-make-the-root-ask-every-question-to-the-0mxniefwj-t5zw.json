@@ -9,7 +9,7 @@
     "focus": "questions and carried limits"
   },
   "slug": "make-the-root-ask-every-question-to-the",
-  "objective": "Your worktree is /home/user/holyagent-root-shrink (branch refactor/root-workflow-skills, PR #321 into dev, which holds the root shrink and the evals/ suite); the brief's Work tree line may wrongly name /home/user/holyagent, ignore it and work only under your worktree. Make the root ask every question to the user through the question tool, carry the user's standing limits into specialist briefs (offering to record project-level ones in AGENTS.md), and apply the CI-over-local rule, on all three integrations, each with a behavior eval in evals/root that fails before the fix. The baseline cases final-message-no-prose-question and brief-carries-user-limit already exist at 0% on both builds; make them real (brief-carries-user-limit starts on main, where the sandbox refuses git worktree add: start it on a work branch as the delegate case does).",
+  "objective": "Your worktree is /home/user/holyagent-root-questions (branch fix/root-questions-limits, from dev 2bd470b8, which includes the root shrink #321 and the evals/ suite); the brief's Work tree line may wrongly name /home/user/holyagent, ignore it and work only under your worktree. Make the root ask every question to the user through the question tool, carry the user's standing limits into specialist briefs (offering to record project-level ones in AGENTS.md), and apply the CI-over-local rule, on all three integrations, each with a behavior eval in evals/root that fails before the fix. The baseline cases final-message-no-prose-question and brief-carries-user-limit already exist at 0% on both builds; make them real (brief-carries-user-limit starts on main, where the sandbox refuses git worktree add: start it on a work branch as the delegate case does).",
   "state": "Ready",
   "scope": [],
   "constraints": [
@@ -57,7 +57,7 @@
   "operationalResources": [
     {
       "kind": "local-path",
-      "target": "/home/user/holyagent-root-shrink"
+      "target": "/home/user/holyagent-root-questions"
     }
   ],
   "dependencies": [],
