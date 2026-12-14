@@ -9,7 +9,7 @@
   },
   "slug": "your-worktree-is-home-user-holyagent-ci",
   "objective": "Your worktree is /home/user/holyagent-ci-reliability (branch ci/flaky-tests-and-release-cache, from dev). Deliver the reliability part of the CI plan the maintainer approved on 2026-12-12. (1) Fix the two remaining flaky tests at their cause, not by raising timeouts or skipping: packages/**/migration-files.test.ts near line 254 ('cancelled preparation releases the caller…', fails on Windows) and hooks.test.ts near line 2361 ('each hook entry that is not the CLI…', exceeds its 30 s timeout). Find the race or slow path, explain it in your report, and make the test deterministic; if a test is slow because it does real work many times, reduce the work, not the assertion. (2) Turn the jdx/mise-action cache off in the publishing jobs: .github/workflows/dev.yml (the mise-action steps at about lines 45 and 109) and .github/workflows/stable.yml (about line 42) get 'cache: false', because mise-action's README says release jobs should not use its cache; leave validation jobs as they are. (3) .github/workflows/pr.yml ('PR preview channels') turns red when dev moves during its run; make that case end cleanly (success with a notice) while any other failure still fails; read scripts/npm-preview-publisher.ts and its tests to find where it detects the moved base, and add a test. Before anything, note: the brief's 'Work tree:' line may name /home/user/holyagent because of a CLI defect fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run 'bun install --frozen-lockfile' in your worktree first. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Pin any external action to a full commit SHA with a '# vX.Y.Z' comment (scripts/workflows.test.ts checks this). Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -50,7 +50,32 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-14T15:14:36.894Z"
+    "startedAt": "2026-12-14T15:14:36.894Z",
+    "finishedAt": "2026-12-14T15:45:46.955Z"
+  },
+  "result": "result: Both flaky tests fixed at their cause, mise-action cache off in the three publishing steps, and a moved dev ends the PR preview run with a notice while every other failure still fails; mise run verify exit 0.\nevidence:\n  Both flaky tests are deterministic, with the cause named in the report and no skip, quarantine or raised timeout: migration-files.test.ts waited on a fixed 1 s wall-clock deadline for cleanup that includes a real fsync (0.7 to 1.4 s on loaded Windows runners); it now waits on the temp file's rm settling, and the two 300 ms races are plain awaits; reproduced the CI error with an injected 1.5 s fsync delay, which the new test survives. hooks.test.ts made 110 process starts in one test; split into one test per hook (22 spawns, 2.3 to 3.6 s each) and the 90 s override removed.\n  The mise-action steps in the dev.yml and stable.yml publishing jobs set cache: false and validation jobs are unchanged: cache: false on dev.yml publish and prerelease and stable.yml publish; a new workflows.test.ts test guards them; validation.yml untouched.\n  The PR preview channels run ends cleanly when dev moves mid-run and still fails on any other error, with a test: source job emits a notice and no sha, reconcile job skips, recheck sets moved and gates later steps; PreviewSourceMoved in the scripts settles to a notice; unreadable, unprotected or malformed dev, PR-set moves and npm rejections still fail; tests in workflows.test.ts, npm-preview.test.ts and npm-preview-execute.test.ts fail on the old code.\n  mise run verify passes in the worktree: exit 0, 6257 pass, 15 skip, 0 fail.\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Reviewed the workflow and test diffs; fail-closed paths kept; verify passed.",
+    "criteria": [
+      {
+        "criterion": "Both flaky tests are deterministic, with the cause named in the report and no skip, quarantine or raised timeout",
+        "support": "migration-files.test.ts waited on a fixed 1 s wall-clock deadline for cleanup that includes a real fsync (0.7 to 1.4 s on loaded Windows runners); it now waits on the temp file's rm settling, and the two 300 ms races are plain awaits; reproduced the CI error with an injected 1.5 s fsync delay, which the new test survives. hooks.test.ts made 110 process starts in one test; split into one test per hook (22 spawns, 2.3 to 3.6 s each) and the 90 s override removed."
+      },
+      {
+        "criterion": "The mise-action steps in the dev.yml and stable.yml publishing jobs set cache: false and validation jobs are unchanged",
+        "support": "cache: false on dev.yml publish and prerelease and stable.yml publish; a new workflows.test.ts test guards them; validation.yml untouched."
+      },
+      {
+        "criterion": "The PR preview channels run ends cleanly when dev moves mid-run and still fails on any other error, with a test",
+        "support": "source job emits a notice and no sha, reconcile job skips, recheck sets moved and gates later steps; PreviewSourceMoved in the scripts settles to a notice; unreadable, unprotected or malformed dev, PR-set moves and npm rejections still fail; tests in workflows.test.ts, npm-preview.test.ts and npm-preview-execute.test.ts fail on the old code."
+      },
+      {
+        "criterion": "mise run verify passes in the worktree",
+        "support": "exit 0, 6257 pass, 15 skip, 0 fail."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-14T14:17:58.936Z"
 }
