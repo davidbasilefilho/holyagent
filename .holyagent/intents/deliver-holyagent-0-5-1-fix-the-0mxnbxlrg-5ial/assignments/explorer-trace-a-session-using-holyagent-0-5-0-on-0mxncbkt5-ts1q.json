@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxncbkt5-ts1q",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 2,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "tracer of six reported HolyAgent 0.5.0 defects to their source",
+    "kind": "reader"
+  },
+  "slug": "a-session-using-holyagent-0-5-0-on",
+  "objective": "A session using HolyAgent 0.5.0 on Windows reported six problems (its evaluation, in Portuguese, is at /home/user/holyagent-work/eval-0.5.0-games-session.md). For each, confirm or refute it against the code in /home/user/holyagent-fix-reconcile-token (packages/runtime, packages/core, packages/integrations/*; the generated Claude plugin in packages/integrations/claude/dist), reproduce it where a CLI run can (run the CLI from source with bun packages/runtime/src/cli/main.ts in a temporary git repository, never in the real one), name the exact source files and lines, and propose the smallest fix with the tests it needs: (1) setup removed Pi and 'billion-context' (1M context / compaction) settings without asking; the wanted behavior is that setup undoes only what it wrote itself and asks before touching anything else; (2) 'assignment close --accept' rejected a good report because an evidence line summarized the criterion instead of copying it; wanted: accept by criterion number (c1, 1, #1) or by meaning, still with evidence; (3) 'assignment dispatch' output named the main checkout instead of the worktree the root asked for; wanted: the folder or worktree as a parameter that the brief and prompt use; (4) role names such as 'worker.implementation' in lower case fail, and an unknown subcommand like 'assignment plan' gives no 'did you mean'; wanted: case-insensitive roles and did-you-mean suggestions; (5) the root instructions are about 50 KB with repeated rules (asking questions, merging PRs); measure each harness's root size and list which Git and workflow sections could move to on-demand skills, and what evals exist to measure behavior before and after (look for an eval or plugin-eval setup in the repository); (6) nothing tells an open session that the installed HolyAgent version changed; find where a hook could detect it (SessionStart/UserPromptSubmit hooks, the installed plugin version, the state of a previous run) and how to warn once. Write the findings to /home/user/holyagent-work/six-defects-trace.md, one section per item with verdict, evidence, fix and tests.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each of the six items has a verdict (confirmed, refuted or partly) with file:line evidence or a reproduction",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each confirmed item has a smallest fix and the tests that would fail without it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only in the repository: no tracked file changes; experiments only in temporary folders; findings in /home/user/holyagent-work/six-defects-trace.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T14:00:44.825Z"
+  },
+  "createdAt": "2026-12-14T14:00:44.825Z"
+}
