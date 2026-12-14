@@ -10,7 +10,7 @@
   },
   "slug": "make-the-reconcile-script-accept-github",
   "objective": "Make the reconcile script accept GitHub's current installation tokens and let the dev run merge main into dev when the main run could not.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "scripts/reconcile-branches.ts, its test, docs/development.md and, only if needed, .github/workflows/reconcile.yml"
   ],
@@ -52,5 +52,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:35:02.326Z"
+  },
   "createdAt": "2026-12-14T13:34:54.345Z"
 }
