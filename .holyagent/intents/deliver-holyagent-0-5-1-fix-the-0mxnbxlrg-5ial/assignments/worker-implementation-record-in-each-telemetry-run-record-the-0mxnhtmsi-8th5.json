@@ -9,7 +9,7 @@
   },
   "slug": "record-in-each-telemetry-run-record-the",
   "objective": "Record, in each telemetry run record, the name of the tagged error a failed run ended with, taken from a closed list in the code, so failures in real use can be diagnosed without collecting anything sensitive.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "No version-control writes and no edits under .git or .holyagent; report changed paths",
@@ -50,5 +50,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T20:57:25.386Z"
+  },
   "createdAt": "2026-12-14T16:34:45.282Z"
 }
