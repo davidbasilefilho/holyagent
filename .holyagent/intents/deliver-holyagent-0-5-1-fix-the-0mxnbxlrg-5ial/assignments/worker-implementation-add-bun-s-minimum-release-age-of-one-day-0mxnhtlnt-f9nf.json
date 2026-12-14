@@ -9,7 +9,7 @@
   },
   "slug": "add-bun-s-minimum-release-age-of-one-day",
   "objective": "Add Bun's minimum release age of one day to the repository, with an exclusion list for the Pi host packages, and make the dependency updater choose only releases that pass the same gate, so bun install never meets a range it cannot satisfy.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Do not run mise run deps:update for real; no version-control writes and no edits under .git or .holyagent; report changed paths",
@@ -50,5 +50,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T20:53:22.323Z"
+  },
   "createdAt": "2026-12-14T16:34:43.818Z"
 }
