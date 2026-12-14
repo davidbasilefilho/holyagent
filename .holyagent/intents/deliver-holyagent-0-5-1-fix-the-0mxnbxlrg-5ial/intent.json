@@ -22,7 +22,8 @@
     "issued": 0,
     "assumptions": [
       "2026-12-14: item 1 committed on fix/reconcile-token (fix 19fe968e1, bump to 0.5.1 fec47baf5), mise run verify passed (6235 tests); independent security review running before push. Real guards hold: #292's head is dev's tip 9264293c and its tree equals main 29c79de8's, so the dev run after the squash heals ancestry.",
-      "2026-12-14: PR #311 (fix/reconcile-token, head 7cd56001644602c5645ae201e3683f4b6e37b01d) open into dev with the fix, the 0.5.1 bump and the review repairs; security review accepted (no security issue, test gap fixed). Next: required checks check, windows, installers, branch-model green, then squash into dev (authorized); then confirm the dev Reconcile run reports main is an ancestor of dev."
+      "2026-12-14: PR #311 (fix/reconcile-token, head 7cd56001644602c5645ae201e3683f4b6e37b01d) open into dev with the fix, the 0.5.1 bump and the review repairs; security review accepted (no security issue, test gap fixed). Next: required checks check, windows, installers, branch-model green, then squash into dev (authorized); then confirm the dev Reconcile run reports main is an ancestor of dev.",
+      "2026-12-14: item 1 done. PR #311 squashed into dev as 86a7a5f0 (all required checks green on head 7cd56001). The dev Reconcile run 49306286342 succeeded and pushed 5e2e90b5: main is now an ancestor of dev (compare main...dev: ahead 169, behind 0), so the next release PR can merge."
     ]
   },
   "createdAt": "2026-12-14T13:49:52.876Z"
