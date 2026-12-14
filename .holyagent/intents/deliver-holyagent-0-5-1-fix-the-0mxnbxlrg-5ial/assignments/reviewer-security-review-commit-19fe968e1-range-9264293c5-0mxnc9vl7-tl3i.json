@@ -52,5 +52,34 @@
     "finishedAt": "2026-12-14T14:04:08.338Z"
   },
   "result": "result: No security blocker in commit 19fe968e1. One blocking test gap and two docs inaccuracies. Reviewed range 9264293c5..19fe968e1 by reading it and by mutation runs on a git archive copy.\nchanged: none\nchecks:\n- bun test scripts/reconcile-branches.test.ts on 19fe968e1 -> 54 pass, 0 fail.\n- Mutation A, reconcileIn(\"dev\") calls reconcileDevIntoPulls again -> 54 pass (nothing caught the revert).\n- Mutation B, token bound back to {20,255} -> 1 fail.\n- Mutation C, heal removed from reconcileDev -> 2 fail.\n- Mutation D, upper bound dropped ({20,}) -> 1 fail.\nblockers:\n1. [tests] Nothing tested the real dev-run entry reconcileIn(\"dev\", ...); add a reconcileIn(\"dev\") test on releasedHistory with unreconciled main.\nnotes:\n- Optional: pin the 19, 20 and 4096 bounds.\n- Optional: docs/development.md said a dev run without the App setup skips only the PR refresh, and that a green dev run means main is in dev; both hold only with the App configured.\n- The dev run's trust boundary is unchanged: the same App token already ran dev's copy of the script.\nevidence:\n- Nothing the dev run can push to dev changes dev's content or bypasses a guard the main run applies: PASS (read). reconcileDev calls the unchanged reconcileMainIntoDev with every guard; concurrent main and dev runs both push fast-forward only, the loser sees main already in dev.\n- The token never appears in output, and the widened check still rejects values that could break the auth header: PASS (read, tests run). Errors print only the length; the regex has no m flag and rejects spaces, control characters, CR/LF and non-ASCII.\n- The new tests exercise the token bounds and the dev-run heal and would fail without the change: PARTIAL at 19fe968e1 (blocker 1); repaired in 7cd5600 with a reconcileIn(\"dev\") heal test (mutation A now fails 1 test, verified by the root) and 19/20/4096 bound cases (58 pass).\n- Docs and workflow comments describe the new behavior accurately: MOSTLY; both docs lines corrected in 7cd5600.\n- diff-file: /home/user/holyagent-work/reconcile-fix.diff\n",
+  "acceptance": {
+    "revision": 3,
+    "carriedFrom": 1,
+    "rationale": "No security blocker; the one test blocker and both docs points were repaired in 7cd5600, and reverting the dev-run wiring now fails a test (verified). The Intent's later revisions only add unrelated 0.5.1 items.",
+    "criteria": [
+      {
+        "criterion": "Nothing the dev run can push to dev changes dev's content or bypasses a guard the main run applies",
+        "support": "PASS (read). reconcileDev calls the unchanged reconcileMainIntoDev with every guard; concurrent main and dev runs both push fast-forward only, the loser sees main already in dev."
+      },
+      {
+        "criterion": "The token never appears in output, and the widened check still rejects values that could break the auth header",
+        "support": "PASS (read, tests run). Errors print only the length; the regex has no m flag and rejects spaces, control characters, CR/LF and non-ASCII."
+      },
+      {
+        "criterion": "The new tests exercise the token bounds and the dev-run heal and would fail without the change",
+        "support": "PARTIAL at 19fe968e1 (blocker 1); repaired in 7cd5600 with a reconcileIn(\"dev\") heal test (mutation A now fails 1 test, verified by the root) and 19/20/4096 bound cases (58 pass)."
+      },
+      {
+        "criterion": "Docs and workflow comments describe the new behavior accurately",
+        "support": "MOSTLY; both docs lines corrected in 7cd5600."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reconcile-fix.diff"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T13:59:25.484Z"
 }
