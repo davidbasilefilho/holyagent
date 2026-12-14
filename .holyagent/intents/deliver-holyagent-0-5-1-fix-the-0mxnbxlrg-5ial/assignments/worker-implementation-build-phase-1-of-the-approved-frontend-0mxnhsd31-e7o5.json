@@ -10,7 +10,7 @@
   },
   "slug": "build-phase-1-of-the-approved-frontend",
   "objective": "Build phase 1 of the approved frontend benchmark: the run and manifest schema, the runner for the web type with the Claude Code harness, capture with automatic gates, and a local results viewer, so a web round can be run on the maintainer's machine and compared.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Write everything from scratch: whichai.dev and T3 Code are references for ideas only, no copied code",
@@ -79,7 +79,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-14T18:53:50.716Z"
+    "startedAt": "2026-12-14T18:53:50.716Z",
+    "finishedAt": "2026-12-14T20:05:19.553Z"
+  },
+  "result": "# Frontend benchmark phase 1\n\n## Result\nPhase 1 of the frontend benchmark is in place:\n- the manifest schema;\n- the web runner for Claude Code, with the Tide day-planner prompt, a Next.js static-export starter and a per-run Claude Code sandbox in dontAsk mode;\n- capture with six automatic gates, screenshots at three widths and a video;\n- a local viewer.\n\nRoot addition: the sandbox denies reads of the npm, gh, git, ssh and Claude credential files, with a test.\n\nevidence:\nA manifest decoded with Effect Schema (onExcessProperty error) records the cell (HolyAgent version and commit or none, harness and version, model and effort, type, prompt version, starter version, repeat), prompt and starter hashes, start and end times, exit status, turns, tokens and reported cost; a finished run is never rewritten: schema.ts decodes with onExcessProperty \"error\" plus domain filters. schema.test.ts covers the fields, the refused unknown field and a second write failing with RecordExists. runner.test.ts skips a finished run without rewriting it.\nOne command runs a web round serially, one run per condition: HolyAgent at a named commit, and the baseline with Anthropic's frontend-design skill and no HolyAgent; each run starts from a fresh copy of the web starter with the versioned Tide prompt asking for five distinct design visions, in one unattended claude -p session on the maintainer's own login (never --bare, never reading or copying the login token), backing off on rate limits and stopping at a plan limit: no --bare is asserted in conditions.test.ts; the harness only drops ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN from the environment and never reads the login. main.ts run, runner.ts, harness.ts and workspace.ts. runner.test.ts covers the backoff, the stop after the allowed tries, the stop at a plan limit and continuing on the next call. harness.test.ts drives a stand-in claude, and a stand-in run went end to end. The session uses --permission-mode dontAsk inside Claude Code's sandbox; bypassPermissions is never used.\nEach condition sees only its own instructions: conditions.ts uses --setting-sources project,local, --strict-mcp-config and one --plugin-dir per condition, and checks for violations after the fact. conditions.test.ts covers this together with the confinement settings, including the credential-file denial, and runner.test.ts covers a recorded violation stopping the round.\nCapture stores, per run, the automatic gates (build, type check, lint, no console errors, no serious axe violation, five visions present and each renders) and Playwright screenshots at three widths plus a short interaction video: capture.ts. capture.test.ts runs against a real browser: the sound fixture passes, the broken fixture fails the expected gates, and identical visions fail. A smoke capture of the real Next.js starter passed the build, typecheck, lint, console and axe gates, failed the visions gate on the placeholders as designed, and wrote 15 screenshots and a video.\nA local results viewer lists runs by cell and shows two runs of the same type side by side with their gates and captures: viewer.ts and viewer.test.ts (5 tests).\nTests cover manifest decoding, condition isolation, the runner's orchestration with a fake harness (including rate-limit backoff and stop) and capture against a small fixture app; the report states how to run the first real round on the maintainer's machine: the seven test files under scripts/benchmark, with the steps in docs/benchmark.md under \"Running the first round\".\nmise run verify passes; Effect, Effect Schema, Bun Shell and JSDoc conventions hold; new dependencies use zeroed caret ranges; the starter's own dependencies stay out of the root workspace lockfile; README.md keeps its sections: verify exits 0 (6510 pass, 0 fail). playwright and @axe-core/playwright use zeroed carets, the starter keeps its own bun.lock, and README.md is untouched. After my credential edit, conditions.test.ts passes (17 tests) and oxfmt and oxlint are clean on the changed files.\ndocs/benchmark.md explains a round, the conditions, the manifest and how to run and view it: docs/benchmark.md, including the Confinement section with the docs read 2026-12-14.\ndiff-file: /tmp/claude-0/s/171956625184/scratchpad/benchmark-rework.diff\nverify-log: /tmp/claude-0/s/171956625184/scratchpad/verify3.log\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Reviewed the sandbox settings against the current Claude Code docs, the prompt against the approved plan and the starter; added a credential-file denial with a test; verify passed on the reworked tree.",
+    "criteria": [
+      {
+        "criterion": "A manifest decoded with Effect Schema (onExcessProperty error) records the cell (HolyAgent version and commit or none, harness and version, model and effort, type, prompt version, starter version, repeat), prompt and starter hashes, start and end times, exit status, turns, tokens and reported cost; a finished run is never rewritten",
+        "support": "schema.ts decodes with onExcessProperty \"error\" plus domain filters. schema.test.ts covers the fields, the refused unknown field and a second write failing with RecordExists. runner.test.ts skips a finished run without rewriting it."
+      },
+      {
+        "criterion": "One command runs a web round serially, one run per condition: HolyAgent at a named commit, and the baseline with Anthropic's frontend-design skill and no HolyAgent; each run starts from a fresh copy of the web starter with the versioned Tide prompt asking for five distinct design visions, in one unattended claude -p session on the maintainer's own login (never --bare, never reading or copying the login token), backing off on rate limits and stopping at a plan limit",
+        "support": "no --bare is asserted in conditions.test.ts; the harness only drops ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN from the environment and never reads the login. main.ts run, runner.ts, harness.ts and workspace.ts. runner.test.ts covers the backoff, the stop after the allowed tries, the stop at a plan limit and continuing on the next call. harness.test.ts drives a stand-in claude, and a stand-in run went end to end. The session uses --permission-mode dontAsk inside Claude Code's sandbox; bypassPermissions is never used."
+      },
+      {
+        "criterion": "Each condition sees only its own instructions: the baseline run loads no HolyAgent plugin, skill or hook, and the HolyAgent run does not load frontend-design, without changing the maintainer's own Claude settings",
+        "support": "conditions.ts uses --setting-sources project,local, --strict-mcp-config and one --plugin-dir per condition, and checks for violations after the fact. conditions.test.ts covers this together with the confinement settings, including the credential-file denial, and runner.test.ts covers a recorded violation stopping the round."
+      },
+      {
+        "criterion": "Capture stores, per run, the automatic gates (build, type check, lint, no console errors, no serious axe violation, five visions present and each renders) and Playwright screenshots at three widths plus a short interaction video",
+        "support": "capture.ts. capture.test.ts runs against a real browser: the sound fixture passes, the broken fixture fails the expected gates, and identical visions fail. A smoke capture of the real Next.js starter passed the build, typecheck, lint, console and axe gates, failed the visions gate on the placeholders as designed, and wrote 15 screenshots and a video."
+      },
+      {
+        "criterion": "A local results viewer lists runs by cell and shows two runs of the same type side by side with their gates and captures",
+        "support": "viewer.ts and viewer.test.ts (5 tests)."
+      },
+      {
+        "criterion": "Tests cover manifest decoding, condition isolation, the runner's orchestration with a fake harness (including rate-limit backoff and stop) and capture against a small fixture app; the report states how to run the first real round on the maintainer's machine",
+        "support": "the seven test files under scripts/benchmark, with the steps in docs/benchmark.md under \"Running the first round\"."
+      },
+      {
+        "criterion": "mise run verify passes; Effect, Effect Schema, Bun Shell and JSDoc conventions hold; new dependencies use zeroed caret ranges; the starter's own dependencies stay out of the root workspace lockfile; README.md keeps its sections",
+        "support": "verify exits 0 (6510 pass, 0 fail). playwright and @axe-core/playwright use zeroed carets, the starter keeps its own bun.lock, and README.md is untouched. After my credential edit, conditions.test.ts passes (17 tests) and oxfmt and oxlint are clean on the changed files."
+      },
+      {
+        "criterion": "docs/benchmark.md explains a round, the conditions, the manifest and how to run and view it",
+        "support": "docs/benchmark.md, including the Confinement section with the docs read 2026-12-14."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/benchmark-rework.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/verify3.log"
+      }
+    ]
   },
   "createdAt": "2026-12-14T16:33:46.046Z"
 }
