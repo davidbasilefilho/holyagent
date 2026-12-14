@@ -71,5 +71,42 @@
     "finishedAt": "2026-12-14T15:14:25.164Z"
   },
   "result": "result: GPT-6.3 Astra rows added through the documented refresh procedure; Pi gives gpt-6.3-astra the gpt-6.2 instruction family; no route, native Codex model or role file changed. Build and verify pass (6228 pass, 0 fail).\nevidence:\n  GPT-6.3 Astra rows come only from routing:refresh against primary sources; unpublished values stay missing; no CSV row is hand-edited: routing:refresh stopped on its guard because MyPriors withdrew GLM-5.3's max cost; per docs/routing-data-refresh.md \"If a source blocks or changes\" step 4 the CSVs were built with scripts/routing-data/refresh.ts into a new output directory, compared (15 component, 5 index all none, 6 cost, 5 joined rows for GPT-6.3 Astra; GLM-5.3 max missing; every MyPriors cost restated; nothing else lost) and copied over. Terminal-Bench 68.18 at max only; SWE-Atlas-QnA missing; index none. Routing data tests 36 pass.\n  Pi gives gpt-6.3-astra the gpt-6.2 instruction family, with a test that fails without the change: codexFamily matches gpt-6.[23]; families.test.ts case gpt-6.3-astra -> gpt-6.2 would fall to gpt-6 on the base regex.\n  No default route, native Codex model or role file changes: CODEX_ROUTES, CODEX_MODEL and native role files untouched; routes.ts and domains.ts changed only in cost figures in comments and evidence strings; route-pinning tests pass.\n  docs/routing-evidence.md, docs/routing-data-refresh.md, docs/pi/providers.md and the gpt-6.2 guide describe the change; mise run build and mise run verify pass: new GPT-6.3 Astra section and regenerated tables; guide A1 re-pointed, A2 added, two generic 6.3 points; build 0, verify 0.\n  Only Level A and B of the research; no commits, pushes or edits under .git or .holyagent; report the changed paths: no Level C, no commits; paths listed in the hand-back.\n  diff-file: /tmp/claude-0/s/171956625184/scratchpad/astra.diff\n  verify-log: /tmp/claude-0/s/171956625184/scratchpad/verify3.log (exit 0)\n",
+  "acceptance": {
+    "revision": 6,
+    "carriedFrom": 5,
+    "rationale": "Reviewed the diff against the brief; build and verify passed; the revision moved only by added maintainer requirements on the benchmark, which do not touch this work.",
+    "criteria": [
+      {
+        "criterion": "GPT-6.3 Astra rows come only from routing:refresh against primary sources; unpublished values stay missing; no CSV row is hand-edited",
+        "support": "routing:refresh stopped on its guard because MyPriors withdrew GLM-5.3's max cost; per docs/routing-data-refresh.md \"If a source blocks or changes\" step 4 the CSVs were built with scripts/routing-data/refresh.ts into a new output directory, compared (15 component, 5 index all none, 6 cost, 5 joined rows for GPT-6.3 Astra; GLM-5.3 max missing; every MyPriors cost restated; nothing else lost) and copied over. Terminal-Bench 68.18 at max only; SWE-Atlas-QnA missing; index none. Routing data tests 36 pass."
+      },
+      {
+        "criterion": "Pi gives gpt-6.3-astra the gpt-6.2 instruction family, with a test that fails without the change",
+        "support": "codexFamily matches gpt-6.[23]; families.test.ts case gpt-6.3-astra -> gpt-6.2 would fall to gpt-6 on the base regex."
+      },
+      {
+        "criterion": "No default route, native Codex model or role file changes",
+        "support": "CODEX_ROUTES, CODEX_MODEL and native role files untouched; routes.ts and domains.ts changed only in cost figures in comments and evidence strings; route-pinning tests pass."
+      },
+      {
+        "criterion": "docs/routing-evidence.md, docs/routing-data-refresh.md, docs/pi/providers.md and the gpt-6.2 guide describe the change; mise run build and mise run verify pass",
+        "support": "new GPT-6.3 Astra section and regenerated tables; guide A1 re-pointed, A2 added, two generic 6.3 points; build 0, verify 0."
+      },
+      {
+        "criterion": "Only Level A and B of the research; no commits, pushes or edits under .git or .holyagent; report the changed paths",
+        "support": "no Level C, no commits; paths listed in the hand-back."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/astra.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/verify3.log (exit 0)"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T14:09:08.244Z"
 }
