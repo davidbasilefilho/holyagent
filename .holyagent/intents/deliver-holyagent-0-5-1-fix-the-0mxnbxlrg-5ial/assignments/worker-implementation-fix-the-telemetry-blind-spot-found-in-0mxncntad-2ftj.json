@@ -73,5 +73,42 @@
     "finishedAt": "2026-12-14T15:14:23.038Z"
   },
   "result": "result: A Claude Code CLI run outside the plugin cache now records into the hooks' telemetry folder (first holyagent-* data folder with a telemetry repository or push config, else one with a machine id, else holyagent), a CLI run that lands in the unhooked holyagent folder starts the background sync itself, and lease run is listed apart from the slowest commands. Build and verify pass.\nevidence:\n  A Claude Code CLI run outside the plugin cache records into the same telemetry repository the hooks sync, with a test that fails without the change: telemetry.test.ts \"Claude Code's CLI runs and hook runs of one machine\" records a hook run and a CLI run from an outside script into holyagent-market/telemetry; it fails on the reverted source.\n  The report lists lease run apart from the slowest commands, with a test: telemetry-report.test.ts \"lists lease run apart from the slowest commands...\" fails on the reverted source and passes with the change.\n  No new recorded field; existing telemetry folders and machine ids keep working, including the Pi and Codex harnesses: RunRecord unchanged; the metadata key-list test, Pi and Codex folder tests, telemetry-machine and setup-telemetry tests pass; a new test asserts Pi and Codex folders do not move; setup's remote keeps the default folder so an existing hooks origin is not overwritten.\n  docs/telemetry.md describes the placement; mise run build and mise run verify pass: \"Where it lives\", \"Background sync\" and \"The report\" sections updated; build 0, verify 0 (6233 pass, 15 skip, 0 fail).\n  No commits, pushes or edits under .git or .holyagent; report the changed paths: none made; paths listed in the hand-back.\n  diff-file: /tmp/claude-0/s/171956625184/scratchpad/telemetry-sync.diff\n  verify-log: /tmp/claude-0/s/171956625184/scratchpad/verify.log (exit 0)\n",
+  "acceptance": {
+    "revision": 6,
+    "carriedFrom": 5,
+    "rationale": "Reviewed the diff against the brief; build and verify passed; the revision moved only by added maintainer requirements on the benchmark, which do not touch this work.",
+    "criteria": [
+      {
+        "criterion": "A Claude Code CLI run outside the plugin cache records into the same telemetry repository the hooks sync, with a test that fails without the change",
+        "support": "telemetry.test.ts \"Claude Code's CLI runs and hook runs of one machine\" records a hook run and a CLI run from an outside script into holyagent-market/telemetry; it fails on the reverted source."
+      },
+      {
+        "criterion": "The report lists lease run apart from the slowest commands, with a test",
+        "support": "telemetry-report.test.ts \"lists lease run apart from the slowest commands...\" fails on the reverted source and passes with the change."
+      },
+      {
+        "criterion": "No new recorded field; existing telemetry folders and machine ids keep working, including the Pi and Codex harnesses",
+        "support": "RunRecord unchanged; the metadata key-list test, Pi and Codex folder tests, telemetry-machine and setup-telemetry tests pass; a new test asserts Pi and Codex folders do not move; setup's remote keeps the default folder so an existing hooks origin is not overwritten."
+      },
+      {
+        "criterion": "docs/telemetry.md describes the placement; mise run build and mise run verify pass",
+        "support": "\"Where it lives\", \"Background sync\" and \"The report\" sections updated; build 0, verify 0 (6233 pass, 15 skip, 0 fail)."
+      },
+      {
+        "criterion": "No commits, pushes or edits under .git or .holyagent; report the changed paths",
+        "support": "none made; paths listed in the hand-back."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/telemetry-sync.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/verify.log (exit 0)"
+      }
+    ]
+  },
   "createdAt": "2026-12-14T14:10:15.686Z"
 }
