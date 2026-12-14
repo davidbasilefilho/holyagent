@@ -3,6 +3,15 @@ name: Validation
 # Runs on pull requests, and stable.yml and dev.yml call it for main and dev pushes so nothing is
 # tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
 # status check contexts of pull requests; the rulesets in docs/development.md require them by name.
+#
+# Two rules decide which jobs run (see "Validation" in docs/development.md):
+# - The `reuse` job lets check, windows, macos and installers be skipped when a pull request run of
+#   this repository already validated the same tree: on a push to dev or main, on the release pull
+#   request into main, and on an edit that did not change the base. Skipped jobs report as passed, so
+#   the required check names keep reporting. Whenever the lookup finds nothing, or anything but a
+#   green run, those jobs run in full.
+# - An edit that changed the base branch validates in full, with no lookup.
+# branch-model and version run on every pull request event.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
   pull_request:
@@ -14,11 +23,56 @@ permissions:
 
 # Only a pull request run is cancelled by a newer one. A push run is called by stable.yml or dev.yml,
 # which queue pushes themselves; cancelling it would fail that publish and leave the commit untagged.
+# An edit that did not change the base has a group of its own, so the run it starts neither cancels
+# the full run of the latest push nor is replaced by it.
 concurrency:
-  group: validation-${{ github.workflow }}-${{ github.ref }}
+  group: validation-${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && github.event.changes.base.ref.from == null && '-edited' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Looks for a pull request run of this repository that already validated the tree under test (see
+  # scripts/validated-tree.ts): on a push to protected dev or main, on the release pull request from
+  # dev into main, and on an edit of a same-repository pull request that did not change the base,
+  # which would otherwise report passed jobs it never ran. It holds no write permission, and a
+  # lookup that fails or cannot decide leaves `reuse` unset, which makes the jobs below validate in
+  # full.
+  reuse:
+    if: >-
+      ${{ (github.event_name == 'push' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.ref_protected) ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'edited' && github.event.changes.base.ref.from == null) ||
+      (github.event.action != 'edited' && github.base_ref == 'main' &&
+      github.event.pull_request.head.ref == 'dev'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Even a crashed lookup must not fail the run: it only means nothing is reused.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.lookup.outputs.reuse }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Look for a pull request run that validated this tree
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: bun scripts/validated-tree.ts reuse
+
   # Checks the release branch model. This PR workflow is defense in depth, not an independent
   # GitHub ruleset binding the identity of the source branch.
   branch-model:
@@ -133,6 +187,11 @@ jobs:
         run: bun scripts/pr-checks.ts version main .
 
   check:
+    needs: reuse
+    # Skipped, which reports as passed, only when the `reuse` job found the tree already validated.
+    # `!cancelled()` runs the job when `reuse` was skipped (an ordinary pull request, or an edit that
+    # changed the base) or failed (validate in full).
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -194,10 +253,29 @@ jobs:
             shellcheck install/wsl-install.sh
           fi
 
+      # Last, so the record exists only for a tree whose `check` passed. This job tests the commit
+      # GitHub checked out, which for a pull request is the merge with the base, not the head, so
+      # the tree is read from that commit. The other jobs check out the same commit. A later push,
+      # or the release pull request, finds this run by the artifact name (scripts/validated-tree.ts).
+      - name: Record the tested tree
+        id: tree
+        run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
+
+      - name: Upload the tested tree
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.tree.outputs.name }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          if-no-files-found: error
+          overwrite: true
+
   # Runs the OS-sensitive tests on native Windows with the same toolchain as `check`, so a
   # Windows-only break shows up on every pull request. `check` runs the full suite once; the list
   # is scripts/os-sensitive-tests.txt (see docs/development.md).
   windows:
+    needs: reuse
+    # The same gate as `check`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: windows-latest
     # Real Git worktree fixtures are slower here; leave time for the tests and dependency setup.
     timeout-minutes: 30
@@ -236,6 +314,9 @@ jobs:
   # The type check, lint, format check and generated files do not depend on the OS and run in
   # `check`, so macOS runs only the OS-sensitive tests.
   macos:
+    needs: reuse
+    # The same gate as `check`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 15
     steps:
@@ -254,6 +335,9 @@ jobs:
         run: mise run test:os
 
   installers:
+    needs: reuse
+    # The same gate as `check`.
+    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -285,7 +369,8 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id &&
-      (github.base_ref == 'dev' || github.base_ref == 'main')
+      (github.base_ref == 'dev' || github.base_ref == 'main') &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != null)
     name: >-
       preview-evidence repo=${{ github.repository_id }}
       pr=${{ github.event.pull_request.number }}
