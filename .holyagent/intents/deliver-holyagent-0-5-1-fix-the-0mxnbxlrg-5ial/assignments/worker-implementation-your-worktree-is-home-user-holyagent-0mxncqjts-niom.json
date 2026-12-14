@@ -9,7 +9,7 @@
   },
   "slug": "your-worktree-is-home-user-holyagent",
   "objective": "Your worktree is /home/user/holyagent-setup-keep (branch fix/setup-keep-unrecorded-pi-packages, from dev). Fix item 1 of /home/user/holyagent-work/six-defects-trace.md (read section 1): setup runs 'pi remove' on any managed Pi package the config no longer selects even when setup never installed it (packages/core/src/setup/pi-install.ts:524 and :793), so it removed the user's billion-context package unasked. The maintainer's rule: setup undoes only what it wrote itself and asks before touching anything else. Remove only packages the setup record says setup installed (the undo path at :937-941 already honours that record); for any other managed package that is no longer selected, keep it and print one line saying it was kept and how to remove it by hand (the interactive TUI review may keep asking as it does). Rewrite the tests in packages/runtime/tests/setup-pi.test.ts that encode the bug (lines about 1048, 1067, 1120, 1166) and add a test that an unrecorded package survives setup and a recorded one is removed. Update docs/settings.md or docs/setup-surfaces.md where they describe this. Before anything, note: the brief's 'Work tree:' line names /home/user/holyagent because of the very CLI defect being fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Write JSDoc on exported functions and types, use Effect and Effect Schema as AGENTS.md says. Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -53,7 +53,41 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-14T14:12:23.393Z"
+    "startedAt": "2026-12-14T14:12:23.393Z",
+    "finishedAt": "2026-12-14T15:14:13.380Z"
+  },
+  "result": "result: Setup runs pi remove only for managed Pi packages its record says it installed; any other managed package the config no longer selects is kept and named in one ~ line with the pi remove command to run by hand. mise run verify exits 0 (6228 pass, 0 fail).\nevidence:\n  Setup removes only Pi packages its record says it installed and keeps and names any other, with tests that fail without the change: pi-install.ts splits stale names into recorded and kept; new setup-pi.test.ts tests (unrecorded kept, recorded removed and forgotten by the record, failed removal keeps the record, dry run names an unrecorded package as kept) fail on the base and pass after.\n  The undo path and the TUI review keep working; existing setup tests pass: removePiPackages and the TUI are unchanged; encoding tests in setup-pi.test.ts and three in setup-capabilities.test.ts now seed the record; full verify 0 failures.\n  Docs describe the behavior; mise run build and mise run verify pass: docs/pi/installation.md, docs/pi/configuration.md, docs/components.md and the setup help text updated; build and verify exit 0.\n  Only this fix; no commits, pushes or edits under .git or .holyagent; report the changed paths: no commits or pushes; one git stash/stash pop in the worktree to confirm the tests fail on the base, tree restored; changed paths listed in the hand-back.\n  diff-file: /tmp/claude-0/s/171956625184/scratchpad/setup-keep.diff\n  verify-log: /tmp/claude-0/s/171956625184/scratchpad/verify3.log (exit 0)\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Reviewed the diff against the brief; build and verify passed in the worktree; tests shown to fail without the change.",
+    "criteria": [
+      {
+        "criterion": "Setup removes only Pi packages its record says it installed and keeps and names any other, with tests that fail without the change",
+        "support": "pi-install.ts splits stale names into recorded and kept; new setup-pi.test.ts tests (unrecorded kept, recorded removed and forgotten by the record, failed removal keeps the record, dry run names an unrecorded package as kept) fail on the base and pass after."
+      },
+      {
+        "criterion": "The undo path and the TUI review keep working; existing setup tests pass",
+        "support": "removePiPackages and the TUI are unchanged; encoding tests in setup-pi.test.ts and three in setup-capabilities.test.ts now seed the record; full verify 0 failures."
+      },
+      {
+        "criterion": "Docs describe the behavior; mise run build and mise run verify pass",
+        "support": "docs/pi/installation.md, docs/pi/configuration.md, docs/components.md and the setup help text updated; build and verify exit 0."
+      },
+      {
+        "criterion": "Only this fix; no commits, pushes or edits under .git or .holyagent; report the changed paths",
+        "support": "no commits or pushes; one git stash/stash pop in the worktree to confirm the tests fail on the base, tree restored; changed paths listed in the hand-back."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/setup-keep.diff"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/verify3.log (exit 0)"
+      }
+    ]
   },
   "createdAt": "2026-12-14T14:12:23.393Z"
 }
