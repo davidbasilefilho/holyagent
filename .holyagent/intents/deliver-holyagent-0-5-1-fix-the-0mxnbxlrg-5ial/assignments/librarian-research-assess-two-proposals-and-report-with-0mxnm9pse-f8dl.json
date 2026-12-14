@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxnm9pse-f8dl",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "setup detection and persistent mode assessor",
+    "kind": "reader"
+  },
+  "slug": "assess-two-proposals-and-report-with",
+  "objective": "Assess two proposals and report, with recommendations, before anything is built: (1) the SessionStart hook detecting every setup item through the CLI outside the session (telemetry choice, sync, telemetry repository via gh, answers recorded from other machines, cloud or local, release channel, other settings) and telling the agent only which information is missing, the agent wording and asking the questions itself through the question tool, possibly making the setup skill unneeded for first-run questions; (2) Codex Persistent Mode for GPT-6.3 Astra (/persistent or /goal) supported in the Codex integration plain and combined with hillclimb, and whether Claude Code and Pi can emulate it efficiently within subscription plans.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md. Read source from a fresh checkout at /home/user/holyagent-lib-consolidate (dev) without editing it"
+  ],
+  "criteria": [
+    {
+      "text": "For (1), it maps what the current hook and setup skill detect and ask (packages/runtime setup and hook code, the setup skill), names each item the CLI can already detect and each it cannot, explains why the hostspire session asked the telemetry question though the CLI had the answer, and recommends a design with its cost and what it removes",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "For (2), it reads Codex's current primary documentation for Persistent Mode (what it is, how the goal and completion check work, approvals, effort, usage cost) with links and dates, says how the Codex integration could support it plain and with hillclimb, and judges emulation in Claude Code (e.g. Stop hooks, /loop, scheduled wakeups) and Pi from their current docs, saying whether it is viable within subscription plans; if not, persistent mode stays Codex-specific",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every factual claim about a tool cites its primary source or the file and line read; unverified points are marked",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T18:39:14.127Z"
+}
