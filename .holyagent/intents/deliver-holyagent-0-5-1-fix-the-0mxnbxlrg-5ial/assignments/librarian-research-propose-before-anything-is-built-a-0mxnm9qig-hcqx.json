@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxnm9qig-hcqx",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "reusable hillclimb designer",
+    "kind": "reader"
+  },
+  "slug": "propose-before-anything-is-built-a",
+  "objective": "Propose, before anything is built, a design for reusable hillclimbs (and reusable persistent hillclimbs where Codex Persistent Mode exists): a saved hillclimb stored as structured data where HolyAgent state lives (state branch, current branch or local per the project's state mode), translated into a real Agent Skill that every harness discovers and invokes natively, and usable automatically by a session already running when it becomes a skill, in Claude Code, Pi and Codex. The frontend benchmark hillclimb becomes the first one.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md. Read source from a fresh checkout at /home/user/holyagent-lib-consolidate (dev) without editing it"
+  ],
+  "criteria": [
+    {
+      "text": "It confirms from current primary docs how Claude Code (skill hot-reload, /reload-skills), Pi and Codex handle a skill added mid-session, and whether reading a SKILL.md is equivalent to loading it in each; for Pi, if not native, it names a well-maintained package or what we would write",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives the stored schema (Effect Schema), where it lives per state mode, how it becomes a SKILL.md per the write-skills standard and per family, how the running session is pointed at it (preferred: the output of HolyAgent's CLI or native tools naming the SKILL.md to read; fallback: a hook or instructions), how it runs persistently where available, and how the frontend benchmark is migrated to it, with cost, risks and open questions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every factual claim about a harness cites its primary source or the file and line read; unverified points are marked",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T18:39:15.064Z"
+}
