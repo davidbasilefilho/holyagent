@@ -846,6 +846,96 @@ describe("the background sync under Pi and Codex", () => {
   })
 })
 
+describe("Claude Code's CLI runs and hook runs of one machine", () => {
+  const plugins = () => join(root, ".claude", "plugins", "data")
+  // What a hook has: the folder the host names for the installed plugin.
+  const hooksFolder = () => join(plugins(), "holyagent-market", "telemetry")
+  const defaultFolder = () => join(plugins(), "holyagent", "telemetry")
+  const outside = "/work/repo/scripts/holyagent-cli.js"
+  const record = (command: string, env: Record<string, string>, script: string) =>
+    Effect.runPromise(
+      recordRun({ command, durationMs: 1, exitCode: 0, harness: "claude", env, script }),
+    )
+  const commandsIn = async (folder: string) =>
+    (
+      await Promise.all(
+        (await runFiles(folder)).map((name) => readFile(join(folder, "events", name), "utf8")),
+      )
+    )
+      .flatMap((text) => text.split("\n").filter(Boolean))
+      .map((line) => (JSON.parse(line) as RunRecord).command)
+
+  test("a CLI run outside the plugin cache and a hook run record into the same repository", async () => {
+    const { HOME } = { HOME: root }
+    await record(
+      "hook root-rules",
+      { HOME, CLAUDE_PLUGIN_DATA: dirname(hooksFolder()) },
+      "/x/scripts/hook.js",
+    )
+    await record("assignment dispatch", { HOME }, outside)
+    expect(await commandsIn(hooksFolder())).toEqual(["hook root-rules", "assignment dispatch"])
+    expect(existsSync(defaultFolder())).toBe(false)
+    expect(telemetryFolder("claude", { HOME }, outside)).toBe(hooksFolder())
+  })
+
+  test("both runs carry the one machine id of the folder", async () => {
+    const env = { HOME: root, HOLYAGENT_HOME: join(root, ".holyagent") }
+    await record("hook root-rules", { ...env, CLAUDE_PLUGIN_DATA: dirname(hooksFolder()) }, "/x.js")
+    await record("status", env, outside)
+    expect(await readdir(join(hooksFolder(), "events"))).toHaveLength(1)
+  })
+
+  test("a folder that holds a repository or a push outcome is preferred to one that holds only an id", async () => {
+    const env = { HOME: root }
+    await mkdir(join(plugins(), "holyagent-a", "telemetry"), { recursive: true })
+    await writeFile(join(plugins(), "holyagent-a", "telemetry", "machine.json"), "{}")
+    await mkdir(join(plugins(), "holyagent-b", "telemetry"), { recursive: true })
+    await writeFile(join(plugins(), "holyagent-b", "telemetry", "push.json"), "{}")
+    // A plugin of another name is never taken for the hooks' folder.
+    await mkdir(join(plugins(), "holyagent2-c", "telemetry", ".git"), { recursive: true })
+    expect(telemetryFolder("claude", env, outside)).toBe(
+      join(plugins(), "holyagent-b", "telemetry"),
+    )
+  })
+
+  test("the default folder stays in use when no hooks folder holds anything", async () => {
+    const env = { HOME: root }
+    await mkdir(join(plugins(), "holyagent-empty", "telemetry"), { recursive: true })
+    expect(telemetryFolder("claude", env, outside)).toBe(defaultFolder())
+    // Pi and Codex keep their own folders, whatever Claude Code has.
+    await mkdir(join(plugins(), "holyagent-market", "telemetry"), { recursive: true })
+    await writeFile(join(hooksFolder(), "machine.json"), "{}")
+    expect(telemetryFolder("pi", env, outside)).toBe(join(root, ".pi/agent/holyagent/telemetry"))
+    expect(telemetryFolder("codex", env, outside)).toBe(join(root, ".codex/holyagent/telemetry"))
+  })
+
+  test("a CLI run in the default folder, which no hook records to, starts the sync", async () => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(root, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: true } }),
+    )
+    // CLAUDE_PLUGIN_DATA is empty: a CLI run outside the plugin, with no hooks folder yet.
+    const result = await cli(["telemetry"], "", { CLAUDE_PLUGIN_DATA: "" })
+    expect(result).toMatchObject({ stderr: "", code: 0 })
+    expect(existsSync(join(defaultFolder(), "synced"))).toBe(true)
+    await syncsEnded(defaultFolder())
+  })
+
+  test("a CLI run that lands in the hooks' folder starts no sync of its own", async () => {
+    await mkdir(join(root, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(root, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: true } }),
+    )
+    await mkdir(hooksFolder(), { recursive: true })
+    await writeFile(join(hooksFolder(), "machine.json"), "{}")
+    await cli(["telemetry"], "", { CLAUDE_PLUGIN_DATA: "" })
+    expect(existsSync(join(hooksFolder(), "synced"))).toBe(false)
+    expect(existsSync(defaultFolder())).toBe(false)
+  })
+})
+
 describe("the telemetry.enable setting", () => {
   const settingsFile = () => join(root, ".holyagent", "config.json")
   const configure = async (config: unknown) => {

@@ -7,7 +7,7 @@ import { homeDirectory } from "../setup/environment.ts"
 import { errorMessage } from "../setup/errors.ts"
 import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
 import { Shell, type ShellResult } from "../setup/shell.ts"
-import { type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
+import { claudeDefaultFolder, type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
 import { savedRemoteProblem } from "./remote.ts"
 import { clearSharedRemote, readSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
@@ -209,6 +209,14 @@ const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRu
     ),
   )
 
+/**
+ * The repository a setup run sets the remote in. Claude Code's is the default folder, never the
+ * installed plugin's hooks' one a CLI run records into (see `telemetryFolder`): the remote reaches
+ * the hooks' repository through the saved remote, which one with an `origin` of its own keeps.
+ */
+const remoteFolder = (harness: Harness, env: Env): string =>
+  harness === "claude" ? claudeDefaultFolder(env) : telemetryFolder(harness, env, Bun.main)
+
 const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boolean) => {
   if (choice.kind === "url") return setUrl(env, folder, choice.url, undefined, dryRun)
   if (choice.kind === "create") {
@@ -282,7 +290,7 @@ export const applyTelemetryChoices = Effect.fn("applyTelemetryChoices")(function
   if (choices.enable !== undefined)
     lines.push(...(yield* recordingLines(env, harness, folder, choices.enable, dryRun)))
   if (choices.remote !== undefined)
-    lines.push(...(yield* remoteLines(env, folder, choices.remote, dryRun)))
+    lines.push(...(yield* remoteLines(env, remoteFolder(harness, env), choices.remote, dryRun)))
   if (choices.autosync !== undefined)
     lines.push(...(yield* autosyncLines(env, harness, choices.autosync, dryRun)))
   return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
@@ -406,7 +414,7 @@ const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: 
   if (record === 1) return { choices: { enable: false }, notes } satisfies TelemetryAnswers
 
   const { remoteOf } = yield* repository()
-  const current = yield* remoteOf(telemetryFolder(harness, env, Bun.main), env).pipe(
+  const current = yield* remoteOf(remoteFolder(harness, env), env).pipe(
     Effect.orElseSucceed(() => undefined),
   )
   let remote: RemoteChoice | undefined

@@ -97,7 +97,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./nqtbqq0x.js";
+} from "./svmj6qv2.js";
 import"./y1p4fnfh.js";
 import {
   inCloudSession,
@@ -149,7 +149,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./ck9m94qv.js";
+} from "./ezv3bvp6.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -165,8 +165,9 @@ import {
 import {
   HARNESSES,
   harnessOf,
-  telemetryFolder
-} from "./vzw8fmtd.js";
+  telemetryFolder,
+  claudeDefaultFolder
+} from "./wkjcehpa.js";
 import {
   telemetryDecided2
 } from "./7p8m2gpg.js";
@@ -5131,7 +5132,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./2yc4cmyh.js"));
+var repository = () => promise(() => import("./3ypd84kj.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5230,6 +5231,7 @@ var forgetIn = (env, harness, urls, dryRun) => gen(function* () {
 }).pipe(catch_((error) => succeed3([
   `! telemetry: could not remove the remote from the ${harness} repository: ${errorMessage(error)}`
 ])));
+var remoteFolder = (harness, env) => harness === "claude" ? claudeDefaultFolder(env) : telemetryFolder(harness, env, Bun.main);
 var remoteLines = (env, folder, choice, dryRun) => {
   if (choice.kind === "url")
     return setUrl(env, folder, choice.url, undefined, dryRun);
@@ -5259,7 +5261,7 @@ var applyTelemetryChoices = fn("applyTelemetryChoices")(function* (env, harness,
   if (choices.enable !== undefined)
     lines.push(...yield* recordingLines(env, harness, folder, choices.enable, dryRun));
   if (choices.remote !== undefined)
-    lines.push(...yield* remoteLines(env, folder, choices.remote, dryRun));
+    lines.push(...yield* remoteLines(env, remoteFolder(harness, env), choices.remote, dryRun));
   if (choices.autosync !== undefined)
     lines.push(...yield* autosyncLines(env, harness, choices.autosync, dryRun));
   return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
@@ -5333,7 +5335,7 @@ Record how HolyAgent runs on this machine?`, [
   if (record === 1)
     return { choices: { enable: false }, notes };
   const { remoteOf } = yield* repository();
-  const current = yield* remoteOf(telemetryFolder(harness, env, Bun.main), env).pipe(orElseSucceed(() => {
+  const current = yield* remoteOf(remoteFolder(harness, env), env).pipe(orElseSucceed(() => {
     return;
   }));
   let remote;
