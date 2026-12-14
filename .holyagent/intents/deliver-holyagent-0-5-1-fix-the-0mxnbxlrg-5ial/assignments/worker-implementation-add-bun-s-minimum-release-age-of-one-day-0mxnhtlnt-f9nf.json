@@ -9,7 +9,7 @@
   },
   "slug": "add-bun-s-minimum-release-age-of-one-day",
   "objective": "Add Bun's minimum release age of one day to the repository, with an exclusion list for the Pi host packages, and make the dependency updater choose only releases that pass the same gate, so bun install never meets a range it cannot satisfy.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Do not run mise run deps:update for real; no version-control writes and no edits under .git or .holyagent; report changed paths",
@@ -51,9 +51,46 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "ac17d951ec3128d9c",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-14T20:53:22.323Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-14T20:53:22.323Z",
+    "finishedAt": "2026-12-14T20:56:50.214Z"
+  },
+  "result": "result: bunfig.toml gate (86400 s, eight @earendil-works names) added; the updater reads it and picks only gate-passing releases; tests and docs added.\nchanged: bunfig.toml, scripts/dependency-pins.ts, scripts/update-dependencies.ts, scripts/update-dependencies.test.ts, docs/development.md\nchecks: bun test scripts/update-dependencies.test.ts scripts/dependency-ranges.test.ts scripts/dependency-pins.test.ts -> 0, 234 pass 0 fail; bunx --no-install mise run check -> 0; oxlint on the three scripts -> 0; oxfmt --check -> 0. Full mise run verify not run locally (CI runs it).\nblockers: none\nquestions: none\nnotes: Bun matches exclude names exactly (no scope wildcard), so all 8 @earendil-works packages in bun.lock are listed (the four declared plus pi-codemode, pi-mcp, pi-schema, pi-telemetry, which pi-coding-agent pins by exact version); a test fails if bun.lock gains one that bunfig.toml lacks. The updater now fetches the full packument (the abbreviated one has no time map). It does not replicate Bun's stability check for bursts just outside the gate. minimumReleaseAge is read as a number of seconds only; a unit string such as \"1d\" makes the updater fail with a FileError.\nevidence:\ndiff-file: /tmp/claude-0/s/171956625184/scratchpad/assignment-0mxnhtlnt-f9nf.diff (git diff of the five paths)\nverify-log: targeted run: bun test scripts/update-dependencies.test.ts scripts/dependency-ranges.test.ts scripts/dependency-pins.test.ts -> 234 pass, 0 fail, exit 0; mise run check exit 0; full verify runs in CI\nbunfig.toml sets [install] minimumReleaseAge to one day (86400) and minimumReleaseAgeExcludes to the @earendil-works packages the repository depends on, by name: bunfig.toml lines 1-17; test \"the repository's bunfig.toml gates at one day and excludes every @earendil-works package\" reads bun.lock and passes\nscripts/update-dependencies.ts picks, for each npm package and pi-packages.json entry, the newest stable release that is at least one day old by the packument's time field, unless the package is excluded, reading the age and the list from bunfig.toml so there is one source; a release with no usable time is treated as Bun treats it: releaseOf (gate param, filter by passesReleaseGate in dependency-pins.ts), readReleaseGate, wired into surveyPackages and surveyPiPackages; missing time passes, unparseable time is refused\nTests cover a release younger than the gate being skipped, an excluded package taking it anyway, a missing or malformed time, and the gate values read from bunfig.toml; they fail without the change: describe \"the release-age gate\" in scripts/update-dependencies.test.ts (young skipped, exact-age taken, excluded and version-only excludes, missing/non-map/malformed time, no passing release, bunfig read, Pi pins end to end); they import the new readReleaseGate and ReleaseGate, so they fail on the base\nmise run verify passes; docs/development.md (Dependencies) explains the gate and the exclusions; no dependency pin or lockfile is edited by hand: verify not run locally per the maintainer's rule (CI runs it), targeted tests + check + lint + fmt pass; docs/development.md Dependencies paragraph added; git status shows no change to bun.lock, mise.lock or any pin file\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Diff read: bunfig gate with all eight @earendil-works names (test ties it to bun.lock), updater filters by the full packument's time map through passesReleaseGate, gate read from bunfig.toml; targeted tests 234 pass, check/lint/format pass; full verify left to CI per the maintainer's CI-over-local rule.",
+    "criteria": [
+      {
+        "criterion": "bunfig.toml sets [install] minimumReleaseAge to one day (86400) and minimumReleaseAgeExcludes to the @earendil-works packages the repository depends on, by name",
+        "support": "bunfig.toml lines 1-17; test \"the repository's bunfig.toml gates at one day and excludes every @earendil-works package\" reads bun.lock and passes"
+      },
+      {
+        "criterion": "scripts/update-dependencies.ts picks, for each npm package and pi-packages.json entry, the newest stable release that is at least one day old by the packument's time field, unless the package is excluded, reading the age and the list from bunfig.toml so there is one source; a release with no usable time is treated as Bun treats it",
+        "support": "releaseOf (gate param, filter by passesReleaseGate in dependency-pins.ts), readReleaseGate, wired into surveyPackages and surveyPiPackages; missing time passes, unparseable time is refused"
+      },
+      {
+        "criterion": "Tests cover a release younger than the gate being skipped, an excluded package taking it anyway, a missing or malformed time, and the gate values read from bunfig.toml; they fail without the change",
+        "support": "describe \"the release-age gate\" in scripts/update-dependencies.test.ts (young skipped, exact-age taken, excluded and version-only excludes, missing/non-map/malformed time, no passing release, bunfig read, Pi pins end to end); they import the new readReleaseGate and ReleaseGate, so they fail on the base"
+      },
+      {
+        "criterion": "mise run verify passes; docs/development.md (Dependencies) explains the gate and the exclusions; no dependency pin or lockfile is edited by hand",
+        "support": "verify not run locally per the maintainer's rule (CI runs it), targeted tests + check + lint + fmt pass; docs/development.md Dependencies paragraph added; git status shows no change to bun.lock, mise.lock or any pin file"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/assignment-0mxnhtlnt-f9nf.diff (git diff of the five paths)"
+      },
+      {
+        "label": "verify-log",
+        "support": "targeted run: bun test scripts/update-dependencies.test.ts scripts/dependency-ranges.test.ts scripts/dependency-pins.test.ts -> 234 pass, 0 fail, exit 0; mise run check exit 0; full verify runs in CI"
+      }
+    ]
   },
   "createdAt": "2026-12-14T16:34:43.818Z"
 }
