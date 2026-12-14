@@ -15,7 +15,8 @@
   "constraints": [
     "Write everything from scratch: whichai.dev and T3 Code are references for ideas only, no copied code",
     "No Cloudflare writes and no real claude runs from this container; the real round runs later on the maintainer's machine",
-    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists"
   ],
   "criteria": [
     {
