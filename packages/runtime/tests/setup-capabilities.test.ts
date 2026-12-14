@@ -10,6 +10,7 @@ import { CAPABILITIES } from "../src/config/capabilities.ts"
 import { piPackages } from "../src/config/packages.ts"
 import { defaultConfig } from "../src/config/schema.ts"
 import { chooseForm } from "../src/setup/form.ts"
+import { addRecordedPackage } from "../src/setup/record.ts"
 import { setup } from "../src/setup/steps.ts"
 import { fakeShell, scratch, writeCompleteSettings } from "./setup-fixture.ts"
 
@@ -41,6 +42,9 @@ const userConfig = () => join(home, ".holyagent", "config.json")
 const projectConfig = () => join(project, ".holyagent", "config.json")
 const globalSettings = () => join(home, ".pi", "agent", "settings.json")
 const IN_USE = { HOLYAGENT_HOST: "pi" }
+/** Records that setup installed `source` into Pi's global settings, so a later run may remove it. */
+const recordInstalled = (source: string) =>
+  Effect.runPromise(addRecordedPackage({ HOME: home }, globalSettings(), source))
 const withPi = () => fakeShell({ commands: ["bun", "pi"] })
 const piCommands = (shell: ReturnType<typeof fakeShell>) =>
   shell.calls.filter((call) => call.command === "pi").map((call) => call.line)
@@ -76,6 +80,7 @@ describe("a capability flag in setup", () => {
       pi: { features: { ask: false }, codemode: { maxWorkers: 2 } },
     })
     await write(globalSettings(), { packages: ALL })
+    await recordInstalled(TODO)
     const shell = withPi()
     const report = await runSetup(shell, { capabilities: { todo: false } })
     expect(await read(userConfig())).toEqual({
@@ -104,6 +109,7 @@ describe("a capability flag in setup", () => {
     const piFff = join(home, ".pi", "agent", "pi-fff.json")
     const FFF = ALL.find((source) => source.includes("pi-fff")) as string
     await write(globalSettings(), { packages: ALL })
+    await recordInstalled(FFF)
     await runSetup(withPi())
     expect(await read(piFff)).toEqual({ mode: "override", enableHomeDirScanning: false })
 
@@ -131,6 +137,7 @@ describe("a capability flag in setup", () => {
 
   test("a dry run writes no config and plans the install or removal the choice would cause", async () => {
     await write(globalSettings(), { packages: ALL })
+    await recordInstalled(TODO)
     const shell = withPi()
     const report = await runSetup(shell, { capabilities: { todo: false }, dryRun: true })
     expect(await Bun.file(userConfig()).exists()).toBe(false)
