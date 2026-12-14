@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./6eygn7r7.js";
+} from "./b9khdghs.js";
 import {
   StateIo,
   CorruptRecord,
@@ -221,7 +221,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./zgys06je.js";
+} from "./560hawhk.js";
 import {
   Usage,
   INTEGRATIONS2,
@@ -229,7 +229,7 @@ import {
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./s0ghyems.js";
+} from "./v64395bq.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -9946,7 +9946,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./ahm7gcnb.js"));
+var loadSettings = () => promise(() => import("./1jw0qr70.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10184,7 +10184,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./6157yy3h.js"));
+var setupCommands = () => promise(() => import("./afrkphyh.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
