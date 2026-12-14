@@ -464,7 +464,9 @@ export interface PiInstallOptions {
  * the project's file or the global one for `project` and `local`, as doctor counts them), and `pi
  * remove npm:<name>` for each managed package (the values of {@link FEATURE_PACKAGES}, the web kit
  * and the provider profile packages) that the settings of the chosen scope list but the config no
- * longer selects, because only those two commands write the `packages` list that Pi loads from.
+ * longer selects and that setup's record says it installed ({@link listRecordedPackages}), because
+ * only those two commands write the `packages` list that Pi loads from. A managed package setup did
+ * not install is the user's: it stays, and a `~` line names the `pi remove` command to run by hand.
  * Removal touches the chosen scope's file only. Scope `user` works on Pi's global settings and
  * decides from the user's HolyAgent config alone ({@link loadPiConfig}), so the repository it runs
  * in cannot remove a global package; `project` and `local` work on the project's
@@ -521,11 +523,32 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
 
   const wanted = piPackages(config, undefined, options.form)
   const installs = wanted.filter((source) => listedIn(source) === undefined)
-  const removals = staleManagedNames(listed, wanted)
+  // Setup takes back only what it installed itself: a stale managed package is removed when every
+  // entry the file lists for it is a source the record says setup installed, and otherwise it is
+  // the user's and stays, named in a `~` line. An unreadable record counts as empty, so nothing
+  // is removed on a guess.
+  const recorded = new Set(
+    (yield* listRecordedPackages(env).pipe(
+      Effect.orElseSucceed(
+        () => [] as ReadonlyArray<{ file: string; packages: ReadonlyArray<string> }>,
+      ),
+    )).find((entry) => entry.file === resolve(file))?.packages ?? [],
+  )
+  const removals: Array<{ readonly name: string; readonly sources: ReadonlyArray<string> }> = []
   const lines: Array<string> = wanted.flatMap((source) => {
     const where = listedIn(source)
     return where === undefined ? [] : [present(`pi ${source}: already listed in ${where}`)]
   })
+  for (const name of staleManagedNames(listed, wanted)) {
+    const sources = listed.filter((source) => parseNpmSource(source)?.name === name)
+    if (sources.every((source) => recorded.has(source))) removals.push({ name, sources })
+    else
+      lines.push(
+        hint(
+          `pi npm:${name}: kept in ${file} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:${name}${projectLevel ? " -l" : ""})`,
+        ),
+      )
+  }
   if (listed.some((source) => parseNpmSource(source)?.name === "@amaster.ai/pi-computer-use"))
     lines.push(
       skipped(
@@ -790,7 +813,7 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
     if (movingSource?.source === source)
       lines.push(...(yield* channelReport(file, source, movingSource.version)))
   }
-  for (const name of removals) {
+  for (const { name, sources } of removals) {
     const args = withScope(["remove", `npm:${name}`])
     const command = `pi ${args.join(" ")}`
     if (options.dryRun) {
@@ -799,10 +822,17 @@ export const installPiPackages = Effect.fn("installPiPackages")(function* (
     }
     yield* reportSetupActivity(`Removing npm:${name}`)
     const result = yield* run(args)
-    lines.push(
-      result.exitCode === 0
-        ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`)
-        : failed(command, result),
+    if (result.exitCode !== 0) {
+      lines.push(failed(command, result))
+      continue
+    }
+    lines.push(skipped(`pi npm:${name}: removed with ${command}; its feature is off`))
+    yield* removeRecordedPackages(env, file, sources).pipe(
+      Effect.catchTag("SetupFailure", (error) =>
+        Effect.sync(() =>
+          lines.push(hint(`pi npm:${name}: removed, but the record keeps it (${error.message})`)),
+        ),
+      ),
     )
   }
   return lines
