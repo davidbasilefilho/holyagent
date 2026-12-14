@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxniaiad-s106",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "telemetry scheduled sync implementer",
+    "kind": "writer"
+  },
+  "slug": "make-the-telemetry-background-sync",
+  "objective": "Make the telemetry background sync independent of sessions: a native OS scheduler entry per machine on Windows, macOS and Linux, and in the cloud a sync at the end of each turn plus a loop while the container lives, every telemetry.syncInterval minutes (default 30).",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Do not register a real scheduler entry on this machine outside a test sandbox; no version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "With telemetry.autosync on, setup registers one user-level scheduler entry per machine (Task Scheduler on Windows, a LaunchAgent on macOS, a systemd user timer on Linux, cron where systemd user units are unavailable), written from TypeScript with Bun Shell and as little platform-specific code as possible, that runs a launcher in the user-level HolyAgent telemetry folder with an absolute bun path; the launcher finds the newest installed HolyAgent CLI and syncs every harness's telemetry repository on the machine",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "telemetry.syncInterval (minutes, default 30, validated) sets the period of both the local entry and the cloud loop; a changed value re-registers the local entry at the next setup or telemetry sync; setup's undo and turning autosync off remove exactly the entry setup registered",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a cloud session (CLAUDE_CODE_REMOTE=true, or a Codex cloud environment) records leave before the container ends: the Claude Stop hook starts a detached sync when unsent records exist (in Codex, the next HolyAgent command does), and the environment's setup line starts a loop at the interval; no run waits for git",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the definition generated for each OS, registration and removal through a fake shell, the interval setting and its validation, the launcher choosing the newest CLI, and the cloud end-of-turn trigger only when unsent records exist; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md (Background sync) and setup's text describe the scheduler, the cloud path and the interval with the privacy promise unchanged; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-schedule"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:47:52.599Z"
+}
