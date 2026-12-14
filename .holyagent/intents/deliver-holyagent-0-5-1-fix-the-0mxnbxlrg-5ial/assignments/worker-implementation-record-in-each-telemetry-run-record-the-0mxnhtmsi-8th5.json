@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxnhtmsi-8th5",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "telemetry error-name implementer",
+    "kind": "writer"
+  },
+  "slug": "record-in-each-telemetry-run-record-the",
+  "objective": "Record, in each telemetry run record, the name of the tagged error a failed run ended with, taken from a closed list in the code, so failures in real use can be diagnosed without collecting anything sensitive.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "A failed CLI or hook run's record gains an optional error field holding only the _tag of its tagged error when that tag is in a closed, exported allow-list of HolyAgent error names; any other failure records a fixed placeholder, and no message, path, argument, value or content is ever recorded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Older and newer records still decode where the reader expects them (report, sync, limits), and a record from this version decodes with onExcessProperty error in the current reader",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover an allowed tag recorded, an unknown tag recorded as the placeholder, a successful run with no field, and that no message or path reaches a record; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs on telemetry and setup's telemetry text describe the new field and its limits in the same change; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-error"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:34:45.282Z"
+}
