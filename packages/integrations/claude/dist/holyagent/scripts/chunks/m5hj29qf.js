@@ -4,7 +4,7 @@ import {
   Usage,
   INTEGRATIONS2,
   refuseLinks
-} from "./pcy2thsp.js";
+} from "./14d52kyt.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -21,7 +21,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./0vd70cvs.js";
+} from "./tf0jbd4t.js";
 import"./jamwndcz.js";
 import"./613zeda3.js";
 import {
