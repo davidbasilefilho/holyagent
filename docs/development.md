@@ -32,6 +32,7 @@ packages/
 .github/                        the CI, publish and release workflows and the tag-release action
 scripts/                        Bun scripts behind the mise tasks: hooks, versions, the dependency updater, PR checks
 scripts/routing-data/           the routing-data scrapers and join (`routing:refresh`, never part of `verify`; docs/routing-data-refresh.md)
+scripts/benchmark/              the frontend benchmark: the round runner, capture, results viewer, versioned prompt and starter (`mise run benchmark`, never part of `verify`; docs/benchmark.md)
 install/wsl-install.sh          prerequisites installer (WSL Ubuntu): Bun, Node LTS, git, gh; --dev adds mise
 install/windows-install.ps1     the same for native Windows (PowerShell; -Dev adds mise)
 docs/                           these pages; docs/pi holds the Pi integration's docs, its decisions and the research behind them

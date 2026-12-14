@@ -15,5 +15,5 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["packages", "scripts"],
-  "exclude": ["**/node_modules"]
+  "exclude": ["**/node_modules", "scripts/benchmark/starters", "scripts/benchmark/fixtures"]
 }

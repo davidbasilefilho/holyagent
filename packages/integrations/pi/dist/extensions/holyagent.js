@@ -18529,6 +18529,7 @@ var package_default = {
   },
   devDependencies: {
     "@anthropic-ai/claude-code": "^2.0.0",
+    "@axe-core/playwright": "^4.0.0",
     "@opentui/core": "^0.9.0",
     "@opentui/solid": "^0.9.0",
     "@types/bun": "^1.0.0",
@@ -18536,6 +18537,7 @@ var package_default = {
     "eslint-plugin-jsdoc": "^65.0.0",
     oxfmt: "^0.82.0",
     oxlint: "^1.0.0",
+    playwright: "^1.0.0",
     "solid-js": "^1.0.0",
     tsrs: "^7.1.0-beta.tsrs3"
   },

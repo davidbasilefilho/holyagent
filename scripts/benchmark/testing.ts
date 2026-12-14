@@ -1,0 +1,62 @@
+import type { CaptureReport, Condition, Gate, Manifest } from "./schema.ts"
+import { GATES, VISION_COUNT, WIDTHS } from "./schema.ts"
+
+/** Test builders for the benchmark's records; not part of any command. */
+
+/** A valid manifest of a finished run of `condition`, repeat 1 of round `r1`. */
+export const aManifest = (condition: Condition, overrides: Partial<Manifest> = {}): Manifest => ({
+  schemaVersion: 1,
+  runId: `${condition}-web-r1`,
+  round: "r1",
+  condition,
+  cell: {
+    holyagent: condition === "holyagent" ? { version: "0.5.0", commit: "a".repeat(40) } : "none",
+    harness: { name: "claude-code", version: "2.1.346" },
+    model: "opus",
+    effort: "high",
+    type: "web",
+    promptVersion: "tide-v1",
+    starterVersion: "web-v1",
+    repeat: 1,
+  },
+  hashes: {
+    prompt: "b".repeat(64),
+    starter: "c".repeat(64),
+    ...(condition === "baseline" ? { frontendDesign: "d".repeat(64) } : {}),
+  },
+  startedAt: "2026-12-14T10:00:00Z",
+  endedAt: "2026-12-14T10:20:00Z",
+  exit: { status: "completed", code: 0 },
+  turns: 42,
+  tokens: { input: 1000, output: 2000, cacheCreation: 300, cacheRead: 4000 },
+  costUsd: 1.5,
+  attempts: [
+    { startedAt: "2026-12-14T10:00:00Z", endedAt: "2026-12-14T10:20:00Z", outcome: "finished" },
+  ],
+  ...overrides,
+})
+
+/** A gate that passed or failed. */
+export const aGate = (status: Gate["status"], findings: ReadonlyArray<string> = []): Gate => ({
+  status,
+  summary: status === "pass" ? "ok" : "not ok",
+  findings,
+  durationMs: 10,
+})
+
+/** A capture report whose six gates all have `status`, with the 15 screenshots and a video. */
+export const aCapture = (runId: string, status: Gate["status"]): CaptureReport => ({
+  schemaVersion: 1,
+  runId,
+  startedAt: "2026-12-14T10:21:00Z",
+  endedAt: "2026-12-14T10:25:00Z",
+  gates: Object.fromEntries(GATES.map((gate) => [gate, aGate(status)])) as CaptureReport["gates"],
+  screenshots: Array.from({ length: VISION_COUNT }, (_, index) =>
+    WIDTHS.map((width) => ({
+      vision: index + 1,
+      width,
+      file: `captures/vision-${index + 1}-${width}.png`,
+    })),
+  ).flat(),
+  video: "captures/interaction.webm",
+})

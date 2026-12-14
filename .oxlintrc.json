@@ -61,6 +61,8 @@
     "/packages/integrations/pi/dist-standalone/**",
     "/packages/integrations/claude/src/wrapper.sh",
     "/.holyagent/**",
+    "/scripts/benchmark/starters/**",
+    "/scripts/benchmark/fixtures/**",
     "/.agents/skills/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",

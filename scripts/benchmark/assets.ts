@@ -1,0 +1,241 @@
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
+import { dirname, join, relative } from "node:path"
+
+import { $ } from "bun"
+import { Effect, Schema } from "effect"
+
+import { AssetFailed } from "./errors.ts"
+
+/** The folder of the benchmark's own inputs: `prompts/`, `starters/` and `fixtures/`. */
+export const BENCHMARK_DIRECTORY = import.meta.dir
+
+/** The repository this benchmark lives in. */
+export const REPOSITORY_ROOT = join(BENCHMARK_DIRECTORY, "..", "..")
+
+/** The versioned prompt a round gives every run. Change the file and its version together. */
+export const PROMPT_VERSION = "tide-v1"
+
+/** The versioned web starter every run copies. Change the folder and its version together. */
+export const STARTER_VERSION = "web-v1"
+
+/**
+ * What the prompt and the starter hashed to when their version was set. A change to either file set
+ * without a new version would silently compare runs of different inputs; the assets test fails on
+ * it.
+ */
+export const PINNED_HASHES: Readonly<Record<string, string>> = {
+  [PROMPT_VERSION]: "89b7be16c5b82e325fdf414307a7dff20ab19fdd0a6fd6bc2856d81fade52674",
+  [STARTER_VERSION]: "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e",
+}
+
+/** The file of a prompt version. */
+export const promptFile = (version: string) => join(BENCHMARK_DIRECTORY, "prompts", `${version}.md`)
+
+/** The folder of a starter version (the web starter for `web-v1`). */
+export const starterDirectory = (version: string) =>
+  join(BENCHMARK_DIRECTORY, "starters", version.replace(/-v\d+$/, ""))
+
+/** Names a copy or a hash of a folder leaves out: what an install or a build makes. */
+const GENERATED = new Set(["node_modules", "dist", "out", ".next", ".git"])
+
+/** Whether a path inside a starter is generated and so is neither copied nor hashed. */
+export const isGenerated = (relativePath: string) =>
+  relativePath.split(/[\\/]/).some((part) => GENERATED.has(part))
+
+/** The SHA-256 of bytes, in hex. */
+export const sha256 = (data: string | Uint8Array) => {
+  const hasher = new Bun.CryptoHasher("sha256")
+  hasher.update(data)
+  return hasher.digest("hex")
+}
+
+/**
+ * The hash of a text with its line endings made `\n`, so a checkout with other line endings hashes
+ * as the committed file does.
+ */
+export const hashText = (text: string) => sha256(text.replaceAll("\r\n", "\n"))
+
+/**
+ * The hash of a folder: every file but the generated ones, in path order, each as its relative path
+ * and its content, so a renamed, added, removed or edited file changes it.
+ */
+export const hashDirectory = (dir: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const entries = await readdir(dir, { recursive: true, withFileTypes: true })
+      const files = entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll("\\", "/"))
+        .filter((path) => !isGenerated(path))
+        .toSorted()
+      const hasher = new Bun.CryptoHasher("sha256")
+      for (const path of files) {
+        hasher.update(`${path}\n${hashText(await readFile(join(dir, path), "utf8"))}\n`)
+      }
+      return hasher.digest("hex")
+    },
+    catch: (cause) => new AssetFailed({ detail: `cannot hash ${dir}: ${String(cause)}` }),
+  })
+
+/** The text of a prompt version and its hash. */
+export const loadPrompt = (version: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const text = await readFile(promptFile(version), "utf8")
+      return { version, text, hash: hashText(text) }
+    },
+    catch: (cause) => new AssetFailed({ detail: `no prompt ${version}: ${String(cause)}` }),
+  })
+
+/** The copy of the starter a round uses, with its hash. */
+export const loadStarter = (version: string) =>
+  hashDirectory(starterDirectory(version)).pipe(
+    Effect.map((hash) => ({ version, dir: starterDirectory(version), hash })),
+  )
+
+/**
+ * Anthropic's frontend-design skill, as published in `anthropics/skills` (Apache-2.0). The baseline
+ * condition loads it as a plugin of its own; each run records the hash of the text it loaded, since
+ * the branch it is fetched from moves.
+ */
+export const FRONTEND_DESIGN_URL =
+  "https://raw.githubusercontent.com/anthropics/skills/main/skills/frontend-design"
+
+/** A plugin folder that holds the frontend-design skill, with the hash of its `SKILL.md`. */
+export interface FrontendDesign {
+  readonly dir: string
+  readonly hash: string
+}
+
+const FRONTEND_DESIGN_PLUGIN = JSON.stringify(
+  {
+    name: "frontend-design",
+    version: "0.0.0",
+    description: "Anthropic's frontend-design skill, as published in anthropics/skills.",
+    license: "Apache-2.0",
+  },
+  null,
+  2,
+)
+
+/** Reads the hash of the skill in a plugin folder, failing when the folder holds no skill. */
+export const frontendDesignAt = (dir: string) =>
+  Effect.tryPromise({
+    try: async () => ({
+      dir,
+      hash: hashText(await readFile(join(dir, "skills", "frontend-design", "SKILL.md"), "utf8")),
+    }),
+    catch: () =>
+      new AssetFailed({
+        detail: `${dir} holds no skills/frontend-design/SKILL.md; point --frontend-design at a plugin folder that does`,
+      }),
+  })
+
+const download = (url: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+      return await response.text()
+    },
+    catch: (cause) => new AssetFailed({ detail: `cannot download ${url}: ${String(cause)}` }),
+  })
+
+/**
+ * The frontend-design plugin folder under `assets`: reused when it is there, else downloaded from
+ * {@link FRONTEND_DESIGN_URL} (the skill and its license) into a plugin layout.
+ */
+export const ensureFrontendDesign = (assets: string, fetchText = download) =>
+  Effect.gen(function* () {
+    const dir = join(assets, "frontend-design")
+    const skill = join(dir, "skills", "frontend-design")
+    const present = yield* frontendDesignAt(dir).pipe(Effect.option)
+    if (present._tag === "Some") return present.value
+    const [text, license] = yield* Effect.all([
+      fetchText(`${FRONTEND_DESIGN_URL}/SKILL.md`),
+      fetchText(`${FRONTEND_DESIGN_URL}/LICENSE.txt`),
+    ])
+    yield* Effect.tryPromise({
+      try: async () => {
+        await mkdir(skill, { recursive: true })
+        await mkdir(join(dir, ".claude-plugin"), { recursive: true })
+        await writeFile(join(skill, "SKILL.md"), text)
+        await writeFile(join(skill, "LICENSE.txt"), license)
+        await writeFile(join(dir, ".claude-plugin", "plugin.json"), FRONTEND_DESIGN_PLUGIN)
+      },
+      catch: (cause) => new AssetFailed({ detail: `cannot save the skill: ${String(cause)}` }),
+    })
+    return yield* frontendDesignAt(dir)
+  })
+
+/** The built Claude Code plugin of HolyAgent, as the repository commits it. */
+export const HOLYAGENT_PLUGIN_PATH = "packages/integrations/claude/dist/holyagent"
+
+/** HolyAgent at one commit: the plugin folder to load and what the cell records. */
+export interface HolyAgentBuild {
+  readonly pluginDir: string
+  readonly version: string
+  readonly commit: string
+}
+
+const PluginManifest = Schema.Struct({ version: Schema.String })
+
+/**
+ * The HolyAgent plugin of `ref` in the repository at `repository`, extracted with `git archive`
+ * into `assets` (one folder for each commit, reused afterwards). The working tree is never read, so
+ * the run measures the named commit and not what happens to be checked out.
+ */
+export const ensureHolyAgent = (repository: string, ref: string, assets: string) =>
+  Effect.gen(function* () {
+    const resolved = yield* Effect.tryPromise({
+      try: async () =>
+        (
+          await $`git -C ${repository} rev-parse --verify ${`${ref}^{commit}`}`.quiet().text()
+        ).trim(),
+      catch: () => new AssetFailed({ detail: `${ref} is not a commit of ${repository}` }),
+    })
+    const root = join(assets, `holyagent-${resolved}`)
+    const pluginDir = join(root, HOLYAGENT_PLUGIN_PATH)
+    const manifestPath = join(pluginDir, ".claude-plugin", "plugin.json")
+    const read = Effect.tryPromise({
+      try: async () => readFile(manifestPath, "utf8"),
+      catch: () =>
+        new AssetFailed({
+          detail: `commit ${resolved} does not commit the plugin at ${HOLYAGENT_PLUGIN_PATH}`,
+        }),
+    })
+    const existing = yield* read.pipe(Effect.option)
+    if (existing._tag === "None") {
+      yield* Effect.tryPromise({
+        try: async () => {
+          await mkdir(root, { recursive: true })
+          const archive =
+            await $`git -C ${repository} archive --format=tar ${resolved} ${HOLYAGENT_PLUGIN_PATH}`
+              .quiet()
+              .arrayBuffer()
+          const result = await $`tar -x -C ${root} < ${new Response(archive)}`.quiet().nothrow()
+          if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+        },
+        catch: (cause) =>
+          new AssetFailed({ detail: `cannot extract the plugin of ${resolved}: ${String(cause)}` }),
+      })
+    }
+    const text = yield* read
+    const { version } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PluginManifest))(
+      text,
+    ).pipe(Effect.mapError((error) => new AssetFailed({ detail: error.message })))
+    return { pluginDir, version, commit: resolved } satisfies HolyAgentBuild
+  })
+
+/** Copies a starter into a new folder, leaving out what an install or a build made. */
+export const copyStarter = (from: string, to: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      await mkdir(dirname(to), { recursive: true })
+      await cp(from, to, {
+        recursive: true,
+        filter: (source) => !isGenerated(relative(from, source)),
+      })
+    },
+    catch: (cause) => new AssetFailed({ detail: `cannot copy ${from}: ${String(cause)}` }),
+  })

@@ -1,0 +1,10 @@
+{
+  "name": "benchmark-fixture-app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "typecheck": "bun check.ts",
+    "lint": "bun check.ts"
+  }
+}
