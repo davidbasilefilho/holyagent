@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxnnghti-t72t",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "reusable hillclimb implementer",
+    "kind": "writer"
+  },
+  "slug": "your-worktree-is-home-user-holyagent",
+  "objective": "Your worktree is /home/user/holyagent-hillclimbs (branch feat/reusable-hillclimbs, from dev); the brief's Work tree line may wrongly name /home/user/holyagent, ignore it and work only under your worktree. Build reusable hillclimbs as designed in the accepted report /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxnm9qig-hcqx.md, with the maintainer's answers: only hillclimbs created or approved on this clone become skills; one neutral SKILL.md body; auto-invocable with a warning past 20; generated skills excluded from git in every mode; unset state mode saves as local with the notice; Pi reload handoff written in HolyAgent's extension; persistent runs Codex-only.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "The repository has CI: run targeted tests and mise run build locally and mise run verify once at the end; leave cross-platform validation to the PR's CI",
+    "The frontend benchmark migration waits for its runner (benchmark phase 1); leave a clear hook for it, do not build the benchmark"
+  ],
+  "criteria": [
+    {
+      "text": "A saved hillclimb is a new state record kind (Effect Schema, decoded with onExcessProperty error) stored per state mode through holyagent-cli only, with save, list, show, approve and remove commands; a record from another clone is not materialized until approved on this clone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each approved record is generated as a SKILL.md to the write-skills standard in .claude/skills/ and .agents/skills/, excluded from git via .git/info/exclude, with a content hash in metadata detecting hand edits; the CLI's save and start output names the SKILL.md path to read so a running session uses it at once in Claude Code, Pi and Codex; Pi gets a reload handoff in HolyAgent's extension; a hillclimb start creates an ordinary Intent; Codex gets a printed persistent goal text within its 4000-character limit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the schema, each state mode, trust gating, generation and hash detection, the 20-record warning and the CLI output pointing to the skill; docs describe the feature",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "JSDoc on every export; mise run build; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-hillclimbs"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T19:12:30.006Z"
+}
