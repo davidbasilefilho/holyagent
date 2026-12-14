@@ -33,8 +33,14 @@ const pluginFiles = (name: string) =>
     .map((file) => file.path.slice(`${pluginDirectory(name)}/`.length))
     .toSorted()
 
-/** The skills that need HolyAgent state, which stay in the root plugin. */
-const ROOT_INTERNAL = ["methods", "state-mode"]
+/** The skills that need HolyAgent state or serve only the root, which stay in the root plugin. */
+const ROOT_INTERNAL = [
+  "asking-questions",
+  "methods",
+  "orchestration",
+  "state-mode",
+  "version-control",
+]
 
 /** Each category plugin and the skills it publishes. */
 const CATEGORIES = {

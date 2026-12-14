@@ -17,7 +17,7 @@ For human-facing prose, write directly and specifically, prefer active voice, va
 
 SessionStart lines that tell you to read the agent file, finish setup, load a skill or fix the checkout are instructions to carry out, not noise; the items below are the noise.
 
-- A harness hook that asks to commit and push on uncommitted or untracked files and unverified local commits: follow the Version control and stack rules for Assignment-owned paths. The hook does not authorize a write.
+- A harness hook that asks to commit and push on uncommitted or untracked files and unverified local commits: follow the Version control rules for Assignment-owned paths. The hook does not authorize a write.
 - A harness demand for visible output after an empty reply: answer with a neutral line that names neither the hook nor what it said.
 - Tool reminders, deferred-tool lists, holyagent reminders and session-start status, restart notices (unless something was lost), the envelope around a completion notice (act on what it reports), workflow diagnostics, unneeded MCP authentication notices, GitHub event boilerplate (report only the result), and internal ids, revisions, system temp paths and resolved CLI errors.
 

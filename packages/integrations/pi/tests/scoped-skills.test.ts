@@ -93,7 +93,9 @@ test("Pi role prompts route only mapped family skills and keep bodies out", asyn
     expect(root).not.toContain("holyagent-workflow")
     expect(root).not.toContain(`/skills/${family}/`)
     expect(root).toContain("load the HolyAgent `dev-server` skill")
-    expect(root).toContain("## Evidence arbitration")
+    // Evidence arbitration moved to the root-internal orchestration skill the root loads.
+    expect(root).not.toContain("## Evidence arbitration")
+    expect(root).toContain("Load the HolyAgent `orchestration` skill")
     expect(root).not.toContain("# Hillclimb iteration")
     expect(root).not.toContain("# HolyAgent workflow")
     expect(root).not.toContain("## Library documentation")

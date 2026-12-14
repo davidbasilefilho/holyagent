@@ -4,10 +4,54 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
-import { CODEX_ROOT_TEXT } from "../src/setup/codex/assets.ts"
+import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
 
 const claude = join(import.meta.dir, "../../integrations/claude/dist/holyagent/agents/holyagent.md")
+
+/**
+ * The root-internal skills each root loads on demand: the orchestration, version-control and asking
+ * detail moved out of the root text into them, so a rule "reaches" a root when its root text or one
+ * of these skills, as that harness receives them, carries it.
+ */
+const ROOT_SKILLS = ["asking-questions", "orchestration", "version-control"] as const
+
+const claudeSkills = async (): Promise<string> =>
+  (
+    await Promise.all(
+      ROOT_SKILLS.map((name) =>
+        Bun.file(
+          join(import.meta.dir, `../../integrations/claude/dist/holyagent/skills/${name}/SKILL.md`),
+        ).text(),
+      ),
+    )
+  ).join("\n")
+
+const piSkills = async (family: string): Promise<string> =>
+  (
+    await Promise.all(
+      ROOT_SKILLS.map((name) =>
+        Bun.file(
+          join(import.meta.dir, `../../integrations/pi/dist/skills/${family}/${name}/SKILL.md`),
+        ).text(),
+      ),
+    )
+  ).join("\n")
+
+const codexSkills = ROOT_SKILLS.map(
+  (name) => codexSkillFiles.find(({ path }) => path === `skills/${name}/SKILL.md`)?.content ?? "",
+).join("\n")
+
+/** Each harness's root text, Codex last, joined with the root-internal skills it receives. */
+const rootsWithSkills = async (): Promise<ReadonlyArray<readonly [string, string]>> => [
+  ["Claude", `${await Bun.file(claude).text()}\n${await claudeSkills()}`],
+  ...(await Promise.all(
+    Object.entries(PI_ROOT_PROMPTS).map(
+      async ([family, prompt]) => [family, `${prompt}\n${await piSkills(family)}`] as const,
+    ),
+  )),
+  ["Codex", `${CODEX_ROOT_TEXT}\n${codexSkills}`],
+]
 
 test("each root receives one recovery rule without giving it additional authority", async () => {
   const prompts = [
@@ -25,8 +69,9 @@ test("each root receives one recovery rule without giving it additional authorit
 
 test("effective root guidance keeps independent work moving while rejecting overlapping authority", async () => {
   const prompts = [await Bun.file(claude).text(), ...Object.values(PI_ROOT_PROMPTS)]
-  for (const text of [...prompts, CODEX_ROOT_TEXT]) {
+  for (const [, text] of await rootsWithSkills())
     expect(text).toContain("Serialize only for a real dependency")
+  for (const text of [...prompts, CODEX_ROOT_TEXT]) {
     expect(text).toContain("stop that dispatch")
     expect(text).toContain("Proceed with authorized direct or independent work")
     expect(text).not.toContain("no polling, steering")
@@ -41,12 +86,7 @@ test("effective root guidance keeps independent work moving while rejecting over
 })
 
 test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
-  const prompts = [
-    await Bun.file(claude).text(),
-    ...Object.values(PI_ROOT_PROMPTS),
-    CODEX_ROOT_TEXT,
-  ]
-  for (const text of prompts) {
+  for (const [surface, text] of await rootsWithSkills()) {
     expect(text).toContain("each writer in its own git worktree")
     expect(text).toContain("removed by you after its PR merges")
     expect(text).toContain("the machine budget the CLI reports")
@@ -61,8 +101,7 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     expect(text).toContain("open Intents not in use by this session")
     expect(text).toContain("recommending continue, park or close")
     // Codex has no hook: its root reads the open Intents itself and the line about the hook is gone.
-    if (text !== CODEX_ROOT_TEXT)
-      expect(text).toContain("The hook only notifies; it closes nothing")
+    if (surface !== "Codex") expect(text).toContain("The hook only notifies; it closes nothing")
     const lower = text.toLowerCase()
     for (const section of ["what needs the user", "what changed", "what was found"])
       expect(lower).toContain(section)
@@ -142,10 +181,16 @@ test.each([
   const startup = await Effect.runPromise(
     codexStartupFiles(join(import.meta.dir, "unused-profile")),
   )
+  // The asking-questions skill, loaded before any question, carries the CI and PR evidence rule.
+  const piSurfaces = await Promise.all(
+    Object.entries(PI_ROOT_PROMPTS).map(
+      async ([family, prompt]) => [family, `${prompt}\n${await piSkills(family)}`] as const,
+    ),
+  )
   const surfaces = {
-    Claude: await Bun.file(claude).text(),
-    ...PI_ROOT_PROMPTS,
-    "Codex startup": startup.find(({ path }) => path === "AGENTS.md")?.content ?? "",
+    Claude: `${await Bun.file(claude).text()}\n${await claudeSkills()}`,
+    ...Object.fromEntries(piSurfaces),
+    "Codex startup": `${startup.find(({ path }) => path === "AGENTS.md")?.content ?? ""}\n${codexSkills}`,
   }
   const missing = Object.entries(surfaces).flatMap(([surface, text]) =>
     checks.filter((check) => !check.test(text)).map((check) => `${surface} is missing ${check}`),

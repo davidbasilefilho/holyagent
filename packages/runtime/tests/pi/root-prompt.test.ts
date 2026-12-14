@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { readFileSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -26,14 +27,23 @@ describe("the Pi root prompt", () => {
   })
 
   test("the assembled prompt offers bounded direct work and material independent review in every Pi family", () => {
-    for (const prompt of Object.values(PI_ROOT_PROMPTS)) {
+    for (const [family, prompt] of Object.entries(PI_ROOT_PROMPTS)) {
       expect(prompt).toContain("Delegate when the work splits into independent pieces")
       expect(prompt).toMatch(/otherwise work directly/i)
       expect(prompt).toContain("Use an independent reviewer when task complexity, material risk")
       expect(prompt).toContain(
         "Address optional changes only when materially useful and within scope",
       )
-      expect(prompt).toContain("exact paths for authorized direct edits or accepted Assignments")
+      // Commit staging moved to the root-internal version-control skill the root loads first.
+      expect(prompt).toContain(
+        "`version-control` skill before the first branch or worktree, commit",
+      )
+      expect(
+        readFileSync(
+          join(ROOT_FOLDER, "..", "..", family, "skills", "version-control", "SKILL.md"),
+          "utf8",
+        ),
+      ).toContain("exact paths for authorized direct edits or accepted Assignments")
       expect(prompt).toContain("A validated vulnerability introduced or worsened")
       expect(prompt).not.toMatch(
         /Workflows run all new work|one-entry workflow|Run no gates|one more repair round|paid for on each call|cap it at|run all work through an Intent|leave implementation to specialists/i,

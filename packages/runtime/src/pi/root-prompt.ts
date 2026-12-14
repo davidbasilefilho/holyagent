@@ -5,15 +5,11 @@ import glmContext from "../instructions/glm-5.4/root/context.md" with { type: "t
 import glmDelegating from "../instructions/glm-5.4/root/delegating.md" with { type: "text" }
 import glmDispatch from "../instructions/glm-5.4/root/dispatch.md" with { type: "text" }
 import glmEvidenceAndSteering from "../instructions/glm-5.4/root/evidence-and-steering.md" with { type: "text" }
-import glmEvidenceArbitration from "../instructions/glm-5.4/root/evidence-arbitration.md" with { type: "text" }
 import glmIdentity from "../instructions/glm-5.4/root/identity.md" with { type: "text" }
-import glmInstructionGuidelines from "../instructions/glm-5.4/root/instruction-guidelines.md" with { type: "text" }
-import glmPrText from "../instructions/glm-5.4/root/pr-text.md" with { type: "text" }
 import glmRecoverWork from "../instructions/glm-5.4/root/recover-work.md" with { type: "text" }
 import glmRouting from "../instructions/glm-5.4/root/routing.md" with { type: "text" }
 import glmSearch from "../instructions/glm-5.4/root/search.md" with { type: "text" }
 import glmSkills from "../instructions/glm-5.4/root/skills.md" with { type: "text" }
-import glmStackPlan from "../instructions/glm-5.4/root/stack-plan.md" with { type: "text" }
 import glmTaskList from "../instructions/glm-5.4/root/task-list.md" with { type: "text" }
 import glmUserMessages from "../instructions/glm-5.4/root/user-messages.md" with { type: "text" }
 import glmVersionControl from "../instructions/glm-5.4/root/version-control.md" with { type: "text" }
@@ -28,15 +24,11 @@ import gpt62Context from "../instructions/gpt-6.2/root/context.md" with { type: 
 import gpt62Delegating from "../instructions/gpt-6.2/root/delegating.md" with { type: "text" }
 import gpt62Dispatch from "../instructions/gpt-6.2/root/dispatch.md" with { type: "text" }
 import gpt62EvidenceAndSteering from "../instructions/gpt-6.2/root/evidence-and-steering.md" with { type: "text" }
-import gpt62EvidenceArbitration from "../instructions/gpt-6.2/root/evidence-arbitration.md" with { type: "text" }
 import gpt62Identity from "../instructions/gpt-6.2/root/identity.md" with { type: "text" }
-import gpt62InstructionGuidelines from "../instructions/gpt-6.2/root/instruction-guidelines.md" with { type: "text" }
-import gpt62PrText from "../instructions/gpt-6.2/root/pr-text.md" with { type: "text" }
 import gpt62RecoverWork from "../instructions/gpt-6.2/root/recover-work.md" with { type: "text" }
 import gpt62Routing from "../instructions/gpt-6.2/root/routing.md" with { type: "text" }
 import gpt62Search from "../instructions/gpt-6.2/root/search.md" with { type: "text" }
 import gpt62Skills from "../instructions/gpt-6.2/root/skills.md" with { type: "text" }
-import gpt62StackPlan from "../instructions/gpt-6.2/root/stack-plan.md" with { type: "text" }
 import gpt62TaskList from "../instructions/gpt-6.2/root/task-list.md" with { type: "text" }
 import gpt62UserMessages from "../instructions/gpt-6.2/root/user-messages.md" with { type: "text" }
 import gpt62VersionControl from "../instructions/gpt-6.2/root/version-control.md" with { type: "text" }
@@ -51,15 +43,11 @@ import gptContext from "../instructions/gpt-6/root/context.md" with { type: "tex
 import gptDelegating from "../instructions/gpt-6/root/delegating.md" with { type: "text" }
 import gptDispatch from "../instructions/gpt-6/root/dispatch.md" with { type: "text" }
 import gptEvidenceAndSteering from "../instructions/gpt-6/root/evidence-and-steering.md" with { type: "text" }
-import gptEvidenceArbitration from "../instructions/gpt-6/root/evidence-arbitration.md" with { type: "text" }
 import gptIdentity from "../instructions/gpt-6/root/identity.md" with { type: "text" }
-import gptInstructionGuidelines from "../instructions/gpt-6/root/instruction-guidelines.md" with { type: "text" }
-import gptPrText from "../instructions/gpt-6/root/pr-text.md" with { type: "text" }
 import gptRecoverWork from "../instructions/gpt-6/root/recover-work.md" with { type: "text" }
 import gptRouting from "../instructions/gpt-6/root/routing.md" with { type: "text" }
 import gptSearch from "../instructions/gpt-6/root/search.md" with { type: "text" }
 import gptSkills from "../instructions/gpt-6/root/skills.md" with { type: "text" }
-import gptStackPlan from "../instructions/gpt-6/root/stack-plan.md" with { type: "text" }
 import gptTaskList from "../instructions/gpt-6/root/task-list.md" with { type: "text" }
 import gptUserMessages from "../instructions/gpt-6/root/user-messages.md" with { type: "text" }
 import gptVersionControl from "../instructions/gpt-6/root/version-control.md" with { type: "text" }
@@ -74,15 +62,11 @@ import kimiContext from "../instructions/kimi-k3.1/root/context.md" with { type:
 import kimiDelegating from "../instructions/kimi-k3.1/root/delegating.md" with { type: "text" }
 import kimiDispatch from "../instructions/kimi-k3.1/root/dispatch.md" with { type: "text" }
 import kimiEvidenceAndSteering from "../instructions/kimi-k3.1/root/evidence-and-steering.md" with { type: "text" }
-import kimiEvidenceArbitration from "../instructions/kimi-k3.1/root/evidence-arbitration.md" with { type: "text" }
 import kimiIdentity from "../instructions/kimi-k3.1/root/identity.md" with { type: "text" }
-import kimiInstructionGuidelines from "../instructions/kimi-k3.1/root/instruction-guidelines.md" with { type: "text" }
-import kimiPrText from "../instructions/kimi-k3.1/root/pr-text.md" with { type: "text" }
 import kimiRecoverWork from "../instructions/kimi-k3.1/root/recover-work.md" with { type: "text" }
 import kimiRouting from "../instructions/kimi-k3.1/root/routing.md" with { type: "text" }
 import kimiSearch from "../instructions/kimi-k3.1/root/search.md" with { type: "text" }
 import kimiSkills from "../instructions/kimi-k3.1/root/skills.md" with { type: "text" }
-import kimiStackPlan from "../instructions/kimi-k3.1/root/stack-plan.md" with { type: "text" }
 import kimiTaskList from "../instructions/kimi-k3.1/root/task-list.md" with { type: "text" }
 import kimiUserMessages from "../instructions/kimi-k3.1/root/user-messages.md" with { type: "text" }
 import kimiVersionControl from "../instructions/kimi-k3.1/root/version-control.md" with { type: "text" }
@@ -97,15 +81,11 @@ import minimaxContext from "../instructions/minimax-m4/root/context.md" with { t
 import minimaxDelegating from "../instructions/minimax-m4/root/delegating.md" with { type: "text" }
 import minimaxDispatch from "../instructions/minimax-m4/root/dispatch.md" with { type: "text" }
 import minimaxEvidenceAndSteering from "../instructions/minimax-m4/root/evidence-and-steering.md" with { type: "text" }
-import minimaxEvidenceArbitration from "../instructions/minimax-m4/root/evidence-arbitration.md" with { type: "text" }
 import minimaxIdentity from "../instructions/minimax-m4/root/identity.md" with { type: "text" }
-import minimaxInstructionGuidelines from "../instructions/minimax-m4/root/instruction-guidelines.md" with { type: "text" }
-import minimaxPrText from "../instructions/minimax-m4/root/pr-text.md" with { type: "text" }
 import minimaxRecoverWork from "../instructions/minimax-m4/root/recover-work.md" with { type: "text" }
 import minimaxRouting from "../instructions/minimax-m4/root/routing.md" with { type: "text" }
 import minimaxSearch from "../instructions/minimax-m4/root/search.md" with { type: "text" }
 import minimaxSkills from "../instructions/minimax-m4/root/skills.md" with { type: "text" }
-import minimaxStackPlan from "../instructions/minimax-m4/root/stack-plan.md" with { type: "text" }
 import minimaxTaskList from "../instructions/minimax-m4/root/task-list.md" with { type: "text" }
 import minimaxUserMessages from "../instructions/minimax-m4/root/user-messages.md" with { type: "text" }
 import minimaxVersionControl from "../instructions/minimax-m4/root/version-control.md" with { type: "text" }
@@ -119,8 +99,8 @@ import { stripCitations } from "../instructions/skills.ts"
 /**
  * The sections of the root prompt as files of a family's `root/` folder, in prompt order: the same
  * files in the same order as the Claude root agent (`ROOT_SECTIONS`), which a test compares. The
- * history rules continue the bullet list of the version-control rules, so they join with a single
- * newline.
+ * history rules are the list that the version-control rules' last line introduces, so they join
+ * with a single newline.
  */
 export const PI_ROOT_SECTIONS: ReadonlyArray<string> = [
   "identity.md",
@@ -138,12 +118,8 @@ export const PI_ROOT_SECTIONS: ReadonlyArray<string> = [
   "workflows.md",
   "search.md",
   "assignments.md",
-  "evidence-arbitration.md",
-  "instruction-guidelines.md",
   "version-control.md",
   "../shared/history-rules.md",
-  "stack-plan.md",
-  "pr-text.md",
   "asking.md",
   "skills.md",
 ]
@@ -156,15 +132,11 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "delegating.md": kimiDelegating,
     "dispatch.md": kimiDispatch,
     "evidence-and-steering.md": kimiEvidenceAndSteering,
-    "evidence-arbitration.md": kimiEvidenceArbitration,
     "identity.md": kimiIdentity,
-    "instruction-guidelines.md": kimiInstructionGuidelines,
-    "pr-text.md": kimiPrText,
     "recover-work.md": kimiRecoverWork,
     "routing.md": kimiRouting,
     "search.md": kimiSearch,
     "skills.md": kimiSkills,
-    "stack-plan.md": kimiStackPlan,
     "task-list.md": kimiTaskList,
     "user-messages.md": kimiUserMessages,
     "version-control.md": kimiVersionControl,
@@ -181,15 +153,11 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "delegating.md": gptDelegating,
     "dispatch.md": gptDispatch,
     "evidence-and-steering.md": gptEvidenceAndSteering,
-    "evidence-arbitration.md": gptEvidenceArbitration,
     "identity.md": gptIdentity,
-    "instruction-guidelines.md": gptInstructionGuidelines,
-    "pr-text.md": gptPrText,
     "recover-work.md": gptRecoverWork,
     "routing.md": gptRouting,
     "search.md": gptSearch,
     "skills.md": gptSkills,
-    "stack-plan.md": gptStackPlan,
     "task-list.md": gptTaskList,
     "user-messages.md": gptUserMessages,
     "version-control.md": gptVersionControl,
@@ -206,15 +174,11 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "delegating.md": gpt62Delegating,
     "dispatch.md": gpt62Dispatch,
     "evidence-and-steering.md": gpt62EvidenceAndSteering,
-    "evidence-arbitration.md": gpt62EvidenceArbitration,
     "identity.md": gpt62Identity,
-    "instruction-guidelines.md": gpt62InstructionGuidelines,
-    "pr-text.md": gpt62PrText,
     "recover-work.md": gpt62RecoverWork,
     "routing.md": gpt62Routing,
     "search.md": gpt62Search,
     "skills.md": gpt62Skills,
-    "stack-plan.md": gpt62StackPlan,
     "task-list.md": gpt62TaskList,
     "user-messages.md": gpt62UserMessages,
     "version-control.md": gpt62VersionControl,
@@ -231,15 +195,11 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "delegating.md": minimaxDelegating,
     "dispatch.md": minimaxDispatch,
     "evidence-and-steering.md": minimaxEvidenceAndSteering,
-    "evidence-arbitration.md": minimaxEvidenceArbitration,
     "identity.md": minimaxIdentity,
-    "instruction-guidelines.md": minimaxInstructionGuidelines,
-    "pr-text.md": minimaxPrText,
     "recover-work.md": minimaxRecoverWork,
     "routing.md": minimaxRouting,
     "search.md": minimaxSearch,
     "skills.md": minimaxSkills,
-    "stack-plan.md": minimaxStackPlan,
     "task-list.md": minimaxTaskList,
     "user-messages.md": minimaxUserMessages,
     "version-control.md": minimaxVersionControl,
@@ -256,15 +216,11 @@ const TEXTS: Readonly<Record<PiFamily, Readonly<Record<string, string>>>> = {
     "delegating.md": glmDelegating,
     "dispatch.md": glmDispatch,
     "evidence-and-steering.md": glmEvidenceAndSteering,
-    "evidence-arbitration.md": glmEvidenceArbitration,
     "identity.md": glmIdentity,
-    "instruction-guidelines.md": glmInstructionGuidelines,
-    "pr-text.md": glmPrText,
     "recover-work.md": glmRecoverWork,
     "routing.md": glmRouting,
     "search.md": glmSearch,
     "skills.md": glmSkills,
-    "stack-plan.md": glmStackPlan,
     "task-list.md": glmTaskList,
     "user-messages.md": glmUserMessages,
     "version-control.md": glmVersionControl,

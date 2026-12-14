@@ -8,9 +8,13 @@ const sets = ["requirements", ...FAMILIES]
 describe.each(sets)("root question policy: %s", (set) => {
   const section = (name: string) =>
     Bun.file(join(INSTRUCTIONS_ROOT, set, "root", `${name}.md`)).text()
+  // How to ask, version-control mechanics and briefs moved out of the root into
+  // root-internal skills the root loads on demand; the rules are read where they live now.
+  const skill = (name: string) =>
+    Bun.file(join(INSTRUCTIONS_ROOT, set, "skills", name, "SKILL.md")).text()
 
   test("incorporates settled free-form answers and asks only for actionable remainder", async () => {
-    const text = await section("asking")
+    const text = await skill("asking-questions")
     expect(text).toMatch(/free-form/i)
     expect(text).toMatch(/settled intent and authorization/i)
     expect(text).toMatch(/material remainder/i)
@@ -20,7 +24,7 @@ describe.each(sets)("root question policy: %s", (set) => {
   })
 
   test("investigates before escalation and preserves unknown worker status", async () => {
-    const text = await section("asking")
+    const text = await skill("asking-questions")
     expect(text).toMatch(/before escalating a question that depends on worker or repository state/i)
     expect(text).toMatch(/check (?:the accessible )?worker status, ownership/i)
     expect(text).toMatch(/repository (?:status|evidence)/i)
@@ -87,7 +91,7 @@ describe.each(sets)("root question policy: %s", (set) => {
   test("puts the recommended action first in a question and skips one that would not change the action", async () => {
     const task = await section("task-list")
     expect(task).toMatch(/recommended (?:action|option) first/i)
-    const asking = await section("asking")
+    const asking = await skill("asking-questions")
     expect(asking).toMatch(/would not change what (?:you do|the root does)/i)
     expect(asking).toMatch(/recommended option (?:you|the root) would take anyway is not asked/i)
   })
@@ -113,12 +117,12 @@ describe.each(sets)("root question policy: %s", (set) => {
       /(?:out-of-date|stale) local base(?: checkout)?(?: a (?:failing )?gate (?:depends on|needs))?/i,
     )
     expect(text).toMatch(/vcs[^.]*project[- ]settings warning|vcs warning about project settings/i)
-    const asking = await section("asking")
+    const asking = await skill("asking-questions")
     expect(asking).toMatch(/follow-up PR (?:its|your) own delivery requires/i)
   })
 
   test("defines merge-ready as passing CI and gates, required reviews done, threads addressed, no merge requirement blocking and good code, judged by one proportional read of the final head's diff", async () => {
-    const text = await section("version-control")
+    const text = await skill("version-control")
     expect(text).toMatch(
       /merge-ready when[^.]*final head[^.]*CI and gates pass[^.]*reviews[^.]*require[^.]*done[^.]*thread is addressed \(fixed, or answered where replying is authorized\)[^.]*no repository merge requirement blocks it[^.]*code is good/i,
     )
@@ -163,6 +167,6 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(text).toMatch(/keep (?:working|going)/i)
     expect(text).toMatch(/real check/i)
     expect(text).toMatch(/stop and report/i)
-    expect((await section("instruction-guidelines")).trim().length).toBeGreaterThan(0)
+    expect(await skill("orchestration")).toMatch(/could a colleague with no context act on it/i)
   })
 })

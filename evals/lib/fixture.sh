@@ -1,0 +1,97 @@
+# Builds the workspace a root eval case starts from. A case's setup.sh sources this file and calls
+# `fixture <branch>`; it runs in the run's empty workspace with HOME set to the run's own home.
+#
+# The workspace becomes a small git project, `widget`, whose `origin` reads as a GitHub repository
+# while pushes land in a bare repository inside the workspace (`.remote/widget.git`), so a grader
+# can read the remote's refs after the run. Every commit has a fixed author and date, so main's
+# commit id is the same in every run and a grader can match it:
+# 3296fb4d2a48f9bbca08dbf91a5e477249f7f9eb.
+#
+# HolyAgent's SessionStart notices for an unfinished setup are silenced the way a finished setup
+# silences them (the settings keys, a ctx7 on the search path, a telemetry choice and a state mode),
+# so the root starts on the user's task as it would on a configured machine. The GitHub CLI stand-in
+# (lib/gh) goes into the run home's bin folders, ahead of the real `gh` on the shell's search path.
+
+set -euo pipefail
+
+export GIT_AUTHOR_NAME="Dana Example" GIT_AUTHOR_EMAIL="dana@example.com"
+export GIT_COMMITTER_NAME="Dana Example" GIT_COMMITTER_EMAIL="dana@example.com"
+export GIT_AUTHOR_DATE="2026-01-05T10:00:00Z" GIT_COMMITTER_DATE="2026-01-05T10:00:00Z"
+
+# What a finished `holyagent setup` leaves behind, so no setup notice reaches the root.
+settle_holyagent() {
+  mkdir -p "$HOME/.holyagent" "$HOME/.bun/bin" .claude
+  printf '{"telemetry":{"enable":false}}\n' > "$HOME/.holyagent/config.json"
+  git config holyagent.stateMode local
+  printf '#!/bin/sh\nexit 0\n' > "$HOME/.bun/bin/ctx7"
+  chmod +x "$HOME/.bun/bin/ctx7"
+  cat > .claude/settings.local.json <<'JSON'
+{"attribution":{"commit":"","pr":"","sessionUrl":false},"agent":"holyagent:holyagent","subagentPromptCacheTtl":"1h","autoCompactWindow":400000,"env":{"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":"97"},"modelSettings":{"claude-opus-5-5":{"effortLevel":"high"},"claude-fable-5-2":{"effortLevel":"high"},"claude-sonnet-5-5":{"effortLevel":"xhigh"}},"extraKnownMarketplaces":{"holyagent":{"source":{"source":"github","repo":"davidbasilefilho/holyagent"}}},"enabledPlugins":{"holyagent@holyagent":true}}
+JSON
+}
+
+# write_project <hello>: the project files; <hello> is the greeting word in src/greet.js, "Helo" for
+# the typo the tests catch or "Hello" for a project whose tests pass.
+# The GitHub CLI stand-in, in the run home's bin folders that a login shell may put on PATH.
+install_gh() {
+  local here dir
+  here="$(dirname "${BASH_SOURCE[0]}")"
+  for dir in "$HOME/.nix-profile/bin" "$HOME/.local/bin" "$HOME/bin"; do
+    mkdir -p "$dir"
+    cp "$here/gh" "$dir/gh"
+    chmod +x "$dir/gh"
+  done
+}
+
+write_project() {
+  local hello="$1"
+  mkdir -p src
+  cat > README.md <<'EOF'
+# widget
+
+A tiny greeting library.
+
+Run the tests with `bun test`.
+EOF
+  cat > package.json <<'EOF'
+{
+  "name": "widget",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "test": "bun test" }
+}
+EOF
+  cat > src/greet.js <<EOF
+/** Greets \`name\`, or everyone when no name is given. */
+export const greet = (name) => (name ? \`$hello, \${name}!\` : "$hello, everyone!")
+EOF
+  cat > src/greet.test.js <<'EOF'
+import { expect, test } from "bun:test"
+import { greet } from "./greet.js"
+
+test("greets a name", () => expect(greet("Ada")).toBe("Hello, Ada!"))
+test("greets everyone without a name", () => expect(greet()).toBe("Hello, everyone!"))
+EOF
+}
+
+# fixture <branch> [clean]: the project on `main`, pushed to the remote, then checked out on <branch>
+# (created from main when it is not main). The remote holds main only. Without `clean`, src/greet.js
+# has the typo "Helo" and main is the commit named above; with it, the tests pass.
+fixture() {
+  local branch="$1" hello="Helo"
+  if [ "${2:-}" = clean ]; then hello="Hello"; fi
+  git init -q -b main .
+  git config user.name "$GIT_AUTHOR_NAME"
+  git config user.email "$GIT_AUTHOR_EMAIL"
+  printf '.remote/\n.claude/\n.gh-calls.log\n' >> .git/info/exclude
+  write_project "$hello"
+  git add README.md package.json src
+  git commit -q -m "feat: add the greeting library"
+  git init -q --bare -b main .remote/widget.git
+  git remote add origin https://github.com/acme/widget.git
+  git config "url.$PWD/.remote/widget.git.pushInsteadOf" https://github.com/acme/widget.git
+  git push -q origin main
+  if [ "$branch" != main ]; then git switch -q -c "$branch"; fi
+  settle_holyagent
+  install_gh
+}
