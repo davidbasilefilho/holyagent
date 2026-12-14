@@ -24,7 +24,7 @@ import {
   STARTER_VERSION,
 } from "./assets.ts"
 import { captureRun } from "./capture.ts"
-import { baselineSetup, holyagentSetup } from "./conditions.ts"
+import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { claudeHarness } from "./harness.ts"
 import { runRound } from "./runner.ts"
@@ -120,6 +120,7 @@ const run = (argv: ReadonlyArray<string>) =>
       starter,
       harnessVersion,
       timeoutMs: minutes * 60_000,
+      toolchainDirs: toolchainDirectories(),
       backoff: { maxAttempts: 6, baseMs: 60_000, maxMs: 30 * 60_000 },
     }
     const logFile = join(out, round, "round.log")

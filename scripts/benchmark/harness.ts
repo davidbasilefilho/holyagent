@@ -18,6 +18,8 @@ export interface HarnessInput {
   readonly effort: string
   readonly setup: ConditionSetup
   readonly timeoutMs: number
+  /** The run's own settings file, passed with `--settings`. */
+  readonly settingsFile: string
   /** Variables added to the session's environment, on top of the maintainer's own. */
   readonly env?: Readonly<Record<string, string>>
 }
@@ -265,7 +267,11 @@ export const claudeHarness = (
         Bun.spawn({
           cmd: [
             executable,
-            ...claudeArguments(input.setup, { model: input.model, effort: input.effort }),
+            ...claudeArguments(input.setup, {
+              model: input.model,
+              effort: input.effort,
+              settingsFile: input.settingsFile,
+            }),
           ],
           cwd: input.cwd,
           env: { ...sessionEnvironment(env), ...input.env },

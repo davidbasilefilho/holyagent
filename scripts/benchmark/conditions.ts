@@ -1,3 +1,6 @@
+import { realpathSync } from "node:fs"
+import { dirname } from "node:path"
+
 import type { Condition, Loaded } from "./schema.ts"
 
 /**
@@ -27,6 +30,8 @@ export const baselineSetup = (frontendDesignDir: string): ConditionSetup => ({
 export interface SessionOptions {
   readonly model: string
   readonly effort: string
+  /** The run's own settings file ({@link sandboxSettings}), kept outside the workspace. */
+  readonly settingsFile: string
 }
 
 /**
@@ -34,7 +39,12 @@ export interface SessionOptions {
  *
  * - `--setting-sources project,local` leaves out the `user` source, where the maintainer's own
  *   plugins, skills, hooks, agents and memory file live; the condition's `--plugin-dir` folders and
- *   the run's own `.claude/settings.json` ({@link sandboxSettings}) are what is loaded.
+ *   the run's own settings file are what is loaded.
+ * - `--settings` names that file ({@link sandboxSettings}). It sits in the run's folder, outside the
+ *   workspace, because Claude Code ignores the allow rules of an untrusted workspace's own
+ *   `.claude/settings.json` (so Edit and Write would be denied in `dontAsk`) and, under
+ *   `blockReadsOutsideWorkingDirectories`, its `allowRead` entries too. A flag file counts for
+ *   both, and the agent cannot edit it, since writes outside the workspace are refused.
  * - `--strict-mcp-config` ignores every MCP server that is not named on this command line.
  * - The login is the maintainer's own: `--bare` is never used, as it would stop reading it.
  * - `dontAsk` is the unattended permission mode that stays inside the sandbox: a call that would
@@ -56,6 +66,8 @@ export const claudeArguments = (setup: ConditionSetup, options: SessionOptions) 
   "project,local",
   "--strict-mcp-config",
   "--no-session-persistence",
+  "--settings",
+  options.settingsFile,
   ...setup.pluginDirs.flatMap((dir) => ["--plugin-dir", dir]),
 ]
 
@@ -78,27 +90,48 @@ export const CREDENTIAL_FILES: ReadonlyArray<string> = [
 ]
 
 /**
- * The project settings of one run (`<workspace>/.claude/settings.json`), written fresh for each run
- * so the maintainer's own settings are never touched. They confine the session to its run:
+ * The directories that hold the binaries a session runs (`bun`, `node`), resolved through their
+ * symlinks. Under `blockReadsOutsideWorkingDirectories` a sandboxed command cannot read the home
+ * folder, where Bun and version managers usually install, so these directories are opened for
+ * reading and nothing else of the home folder is. A name that is not on the PATH is left out.
+ */
+export const toolchainDirectories = (
+  names: ReadonlyArray<string> = ["bun", "node"],
+  which: (name: string) => string | null = Bun.which,
+  realpath: (path: string) => string = realpathSync,
+): Array<string> => [
+  ...new Set(
+    names.flatMap((name) => {
+      const found = which(name)
+      return found === null ? [] : [dirname(realpath(found))]
+    }),
+  ),
+]
+
+/**
+ * The settings of one run, written fresh into the run's folder and passed with `--settings`, so the
+ * maintainer's own settings are never touched. They confine the session to its run:
  *
  * - Claude Code's Bash sandbox is on and required (`failIfUnavailable`), with no unsandboxed retry
  *   (`allowUnsandboxedCommands: false`) and no excluded command. Sandboxed commands write only to
  *   the workspace, the temporary folder and `cacheDirectory` (the install cache of this run), and
  *   reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They cannot read
- *   {@link CREDENTIAL_FILES}.
+ *   {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the toolchain
+ *   ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a condition
+ *   runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
  * - The file tools (Edit and Write) sit outside the sandbox, so permission rules confine them: they
  *   are allowed in the working directory only, refused outside it, and refused on `.claude`. Reads
  *   outside the working directory are refused as well, and the web tools are denied.
  * - `dontAsk` with `autoAllowBashIfSandboxed` lets the session run unattended with no prompt.
  */
-export const sandboxSettings = (cacheDirectory: string) => ({
+export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyArray<string>) => ({
   sandbox: {
     enabled: true,
     failIfUnavailable: true,
     autoAllowBashIfSandboxed: true,
     allowUnsandboxedCommands: false,
     excludedCommands: [] as Array<string>,
-    filesystem: { allowWrite: [cacheDirectory] },
+    filesystem: { allowWrite: [cacheDirectory], allowRead: [...readableDirs] },
     credentials: { files: CREDENTIAL_FILES.map((path) => ({ path, mode: "deny" as const })) },
     network: { allowedDomains: [...ALLOWED_DOMAINS] },
   },
