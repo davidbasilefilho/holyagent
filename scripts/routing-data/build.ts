@@ -109,6 +109,15 @@ export const MODELS: ReadonlyArray<Target> = [
     mp: "claude-haiku-5.5",
   },
   {
+    model: "GPT-6.3 Astra",
+    grid: "Codex",
+    fc: "GPT-6.3 Astra",
+    tb: "GPT-6.3 Astra",
+    qna: "GPT 6.3 Astra",
+    aa: "GPT-6.3 Astra",
+    mp: "gpt-6.3-astra",
+  },
+  {
     model: "GPT-6.2 Astra",
     grid: "Codex",
     fc: "GPT-6.2 Astra",

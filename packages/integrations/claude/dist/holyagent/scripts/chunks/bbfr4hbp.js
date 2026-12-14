@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./0vd70cvs.js";
+} from "./tf0jbd4t.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -97,7 +97,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./7apadd6w.js";
+} from "./axtf6ern.js";
 import"./v6sqpcnp.js";
 import {
   inCloudSession,
@@ -132,14 +132,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./pdtzasa2.js";
+} from "./20ng17c5.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./pcy2thsp.js";
+} from "./14d52kyt.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
