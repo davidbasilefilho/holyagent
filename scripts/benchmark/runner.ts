@@ -16,6 +16,7 @@ import type { Harness } from "./harness.ts"
 import type { Attempt, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
 import {
   CACHE_DIR,
+  SETTINGS_FILE,
   ensureDirectory,
   fileExists,
   MANIFEST_FILE,
@@ -60,6 +61,8 @@ export interface RoundConfig {
   readonly harnessVersion: string
   /** How long one session may run before it is stopped. */
   readonly timeoutMs: number
+  /** The directories of the binaries a session runs, opened for reading inside the sandbox. */
+  readonly toolchainDirs: ReadonlyArray<string>
   readonly backoff: Backoff
 }
 
@@ -150,9 +153,10 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       // The run's own confinement: the sandbox settings, and an install cache inside the run.
       const cache = join(dir, CACHE_DIR)
       yield* ensureDirectory(cache)
+      const settingsFile = join(dir, SETTINGS_FILE)
       yield* writeText(
-        join(workspace, ".claude", "settings.json"),
-        `${JSON.stringify(sandboxSettings(cache), undefined, 2)}\n`,
+        settingsFile,
+        `${JSON.stringify(sandboxSettings(cache, [...config.toolchainDirs, ...plan.setup.pluginDirs]), undefined, 2)}\n`,
       )
       const attemptStarted = deps.now()
       yield* deps.log(`${runId}: starting try ${attempt}`)
@@ -164,6 +168,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         effort: config.effort,
         setup: plan.setup,
         timeoutMs: config.timeoutMs,
+        settingsFile,
         env: sessionExtras(cache),
       })
       const attemptEnded = deps.now()
