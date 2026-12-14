@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0mxnbzn2x-vewi",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher of GPT-6.3 Astra routing",
+    "kind": "reader",
+    "focus": "HolyAgent"
+  },
+  "slug": "prepare-gpt-6-3-astra-routing-for",
+  "objective": "Prepare GPT-6.3 Astra routing for HolyAgent 0.5.1. In /home/user/holyagent-fix-reconcile-token, read docs/routing.md, docs/routing-evidence.md, docs/routing-data-refresh.md (the only allowed way to refresh routing data: each benchmark's primary source, no proxy, estimate or interpolation; a value no source publishes stays missing), packages/core/src/routing/ and the Codex integration's model and role settings (packages/integrations/codex), and the GPT family instruction folders and guides under the requirements tree (gpt-6, gpt-6.2). Then, from OpenAI's primary sources (https://developers.openai.com/api/docs/guides/latest-model 'Using GPT-6.3' and the model pages, released 2026-12-11) and each benchmark's own primary source as docs/routing-data-refresh.md lists them, establish: the GPT-6.3 tiers (Astra and any others) with model ids, reasoning efforts, context and pricing; which benchmark values are published by primary sources and which stay missing; what code, data and docs must change to route to GPT-6.3 Astra (and whether 'mise run routing:refresh' can fetch it); and which generic parts of OpenAI's GPT-6.3 prompting guidance apply to HolyAgent's GPT family instructions (the maintainer: take only generic guidance, HolyAgent does not center on top tiers). Write the report to /home/user/holyagent-work/gpt-6.3-astra-routing.md with sources and a concrete change list.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every model fact and benchmark value cites its primary source; values no primary source publishes are marked missing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report gives a concrete change list (files, data rows, docs) for routing to GPT-6.3 Astra and says whether routing:refresh covers it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository file is changed; the report is written to /home/user/holyagent-work/gpt-6.3-astra-routing.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:51:27.897Z"
+  },
+  "createdAt": "2026-12-14T13:51:27.897Z"
+}
