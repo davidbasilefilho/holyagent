@@ -110,9 +110,9 @@ const provenanceStatement = Schema.Struct({
 })
 
 /**
- * A missing exact registry version, or its tarball not yet served, is pending. All other evidence
- * failures are hard. Only the missing version is unpublished; a listed version whose tarball is
- * missing was published.
+ * A missing exact registry version, its tarball not yet served, or only one of its two attestations
+ * served is pending. All other evidence failures are hard. Only the missing version is unpublished;
+ * a listed version whose tarball is missing was published.
  */
 export class DevPublicationError extends Data.TaggedError("DevPublicationError")<{
   readonly detail: string
@@ -402,8 +402,16 @@ const pinnedProof = Effect.fn("matchVerifiedDevProvenance")(function* (
     return yield* denied("npm did not verify the exact published dev package")
   const provenance = record.attestationBundles.find((item) => item.predicateType === SLSA)?.bundle
   const published = record.attestationBundles.find((item) => item.predicateType === PUBLISH)?.bundle
-  if (record.attestationBundles.length !== 2 || !provenance || !published)
-    return yield* denied("Both verified npm publish and SLSA provenance attestations are required")
+  if (record.attestationBundles.length !== 2 || !provenance || !published) {
+    // npm's answers about a fresh version are not yet consistent: in run 49306439768 the publish
+    // job confirmed both attestations and the next job, 26 seconds later, was served only one.
+    // A lone bundle (the audit schema admits only those two types) is therefore pending; none or
+    // a duplicate stays a hard failure.
+    const detail = "Both verified npm publish and SLSA provenance attestations are required"
+    return yield* record.attestationBundles.length === 1
+      ? new DevPublicationError({ detail, pending: true })
+      : denied(detail)
+  }
 
   const source = `https://github.com/${repository}`
   const certBytes = parseBase64(provenance.verificationMaterial.certificate?.rawBytes ?? "")

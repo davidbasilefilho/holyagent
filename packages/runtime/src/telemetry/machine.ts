@@ -17,7 +17,7 @@ import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
 import { userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Data, Effect, Schema } from "effect"
 
-import { EVENTS_FOLDER, harnessOf, telemetryFolder } from "./folder.ts"
+import { claudeDefaultFolder, EVENTS_FOLDER, harnessOf } from "./folder.ts"
 import { MAX_FILE_BYTES, sizeOf } from "./limits.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -282,7 +282,7 @@ export const claudeMachineId = (env: Env): Effect.Effect<string | undefined> =>
               .map((name) => join(plugins, name, "telemetry")),
           ),
         )
-        const folders = [telemetryFolder("claude", env, ""), ...(yield* named)]
+        const folders = [claudeDefaultFolder(env), ...(yield* named)]
         const found: Array<{ readonly id: string; readonly used: boolean }> = []
         for (const candidate of folders) {
           const id = yield* readIdFile(join(candidate, MACHINE_FILE))

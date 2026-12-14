@@ -2548,55 +2548,70 @@ describe("the hooks as the host runs them", () => {
     expect(broken.stderr).toStartWith("holyagent hook workflow: ")
   })
 
-  test("each hook entry that is not the CLI answers exactly as the full CLI does, for every payload", async () => {
-    const small = (await entries()).filter(
+  /** The hooks that run from a bundle of their own: every one that reads the project or the rules. */
+  const SMALL_HOOKS = [
+    "agent-launch",
+    "cloud-child",
+    "root-rules",
+    "session-start",
+    "stop-reminder",
+  ] as const
+
+  /** The entries of {@link SMALL_HOOKS}; the gated rules hook is another entry of `root-rules`. */
+  const smallEntries = async () =>
+    (await entries()).filter(
       (entry) =>
-        ["session-start", "root-rules", "agent-launch", "cloud-child", "stop-reminder"].includes(
-          entry.name,
-        ) && !entry.args.some((arg) => arg.endsWith("/cloud-gate.js")),
+        (SMALL_HOOKS as ReadonlyArray<string>).includes(entry.name) &&
+        !entry.args.some((arg) => arg.endsWith("/cloud-gate.js")),
     )
-    // Every hook of hooks.json that reads the project or the rules runs from its own bundle.
-    expect(small.map((entry) => entry.name).toSorted()).toEqual([
-      "agent-launch",
-      "cloud-child",
-      "root-rules",
-      "session-start",
-      "stop-reminder",
-    ])
+
+  test("every hook of hooks.json that reads the project or the rules runs from its own bundle, not the full CLI", async () => {
+    const small = await smallEntries()
+    expect(small.map((entry) => entry.name).toSorted()).toEqual([...SMALL_HOOKS])
     for (const entry of small)
       expect(entry.args.some((arg) => arg.endsWith("/holyagent.js"))).toBe(false)
-    const payloads: ReadonlyArray<unknown> = [
-      { hook_event_name: "UserPromptSubmit", session_id: "same-1", prompt: "x" },
-      { hook_event_name: "UserPromptSubmit", session_id: "../escape" },
-      { hook_event_name: "UserPromptSubmit", agent_type: "holyagent", session_id: "same-2" },
-      { hook_event_name: "UserPromptSubmit", agent_id: "sub", session_id: "same-3" },
-      { hook_event_name: "SessionStart", source: "startup", session_id: "same-4" },
-      {
-        hook_event_name: "Stop",
-        session_id: "same-5",
-        stop_hook_active: false,
-        background_tasks: [],
-        session_crons: [],
-      },
-      {
-        hook_event_name: "PostToolUse",
-        session_id: "same-6",
-        tool_name: "Agent",
-        tool_input: { prompt: "Role: Worker.implementation. Assignment: assignment-0abc-defg." },
-        tool_response: { agentId: "agent-1" },
-      },
-      {
-        hook_event_name: "PostToolUse",
-        session_id: "same-7",
-        tool_name: "mcp__claude-code-remote__create_session",
-        tool_response: { id: "session_1" },
-      },
-      "not json",
-      "[]",
-      "",
-    ]
-    for (const entry of small)
-      for (const payload of payloads) {
+  })
+
+  const PARITY_PAYLOADS: ReadonlyArray<unknown> = [
+    { hook_event_name: "UserPromptSubmit", session_id: "same-1", prompt: "x" },
+    { hook_event_name: "UserPromptSubmit", session_id: "../escape" },
+    { hook_event_name: "UserPromptSubmit", agent_type: "holyagent", session_id: "same-2" },
+    { hook_event_name: "UserPromptSubmit", agent_id: "sub", session_id: "same-3" },
+    { hook_event_name: "SessionStart", source: "startup", session_id: "same-4" },
+    {
+      hook_event_name: "Stop",
+      session_id: "same-5",
+      stop_hook_active: false,
+      background_tasks: [],
+      session_crons: [],
+    },
+    {
+      hook_event_name: "PostToolUse",
+      session_id: "same-6",
+      tool_name: "Agent",
+      tool_input: { prompt: "Role: Worker.implementation. Assignment: assignment-0abc-defg." },
+      tool_response: { agentId: "agent-1" },
+    },
+    {
+      hook_event_name: "PostToolUse",
+      session_id: "same-7",
+      tool_name: "mcp__claude-code-remote__create_session",
+      tool_response: { id: "session_1" },
+    },
+    "not json",
+    "[]",
+    "",
+  ]
+
+  // One test for each hook, with its own timeout: every payload goes through the hook's own bundle
+  // and through the full CLI, so a hook makes 22 process starts, about 3 s alone. All five in one
+  // test made 110 in a row, 12 to 29 s on the CI runners and so close to the limit that a loaded
+  // runner could cross it.
+  for (const name of SMALL_HOOKS)
+    test(`the ${name} hook entry answers exactly as the full CLI does, for every payload`, async () => {
+      const entry = (await smallEntries()).find((candidate) => candidate.name === name)
+      if (entry === undefined) throw new Error(`no ${name} entry of its own`)
+      for (const payload of PARITY_PAYLOADS) {
         const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
         const again = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
         const env = (folder: string) => ({
@@ -2618,9 +2633,7 @@ describe("the hooks as the host runs them", () => {
           await rm(again, { recursive: true, force: true })
         }
       }
-    // 110 process starts in a row (5 entries, 11 payloads, each through its own bundle and the full
-    // CLI): about 12 s alone, and more than twice that while the heavier test files share the runner.
-  }, 90_000)
+    })
 
   test("no hook guards the model of a launch: the entry is gone from hooks.json and the CLI no longer has the command", async () => {
     expect((await entries()).map((entry) => entry.name)).not.toContain("model-guard")

@@ -7,12 +7,12 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs"
-import { join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
+import { DEFAULT_CLAUDE_DATA, EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryFlags } from "./setting.ts"
 import { adoptableRemote } from "./shared-remote.ts"
@@ -38,17 +38,31 @@ export const SYNC_INTERVAL_MS = 60 * 60 * 1000
 /** The hook whose run also starts the background sync, once per session, in Claude Code. */
 const SYNC_TRIGGER = "hook session-start"
 
+/** The start of every hook's name. */
+const HOOK_PREFIX = "hook "
+
 /** The run of the sync itself, which never starts another. */
 const SYNC_COMMAND = "telemetry sync"
 
 /**
  * Whether a recorded run may start the background sync. Claude Code has a session-start hook, which
- * starts it once per session. Pi and Codex have no such hook the CLI sees (Pi's extension runs in
- * process, and Codex has no hooks), so the first run of any command after {@link SYNC_INTERVAL_MS}
- * starts it there; the run of the sync itself does not.
+ * starts it once per session. A CLI run of Claude Code (any command but a hook) starts it too when
+ * it records to the default folder `plugins/data/holyagent`, which no hook records to: there is no
+ * installed plugin's folder to find (see `telemetryFolder`), so nothing else would ever sync it. Pi
+ * and Codex have no such hook the CLI sees (Pi's extension runs in process, and Codex has no
+ * hooks), so the first run of any command after {@link SYNC_INTERVAL_MS} starts it there; the run
+ * of the sync itself does not.
  */
-const startsSync = ({ harness, command }: { harness: Harness; command: string }): boolean =>
-  harness === "claude" ? command === SYNC_TRIGGER : command !== SYNC_COMMAND
+const startsSync = (
+  { harness, command }: { harness: Harness; command: string },
+  folder: string,
+): boolean =>
+  harness === "claude"
+    ? command === SYNC_TRIGGER ||
+      (command !== SYNC_COMMAND &&
+        !command.startsWith(HOOK_PREFIX) &&
+        basename(dirname(folder)) === DEFAULT_CLAUDE_DATA)
+    : command !== SYNC_COMMAND
 
 /**
  * What a run records, and nothing else: the command or hook name, how long the process ran, its
@@ -274,12 +288,12 @@ const append = (
       )
     }),
     Effect.flatMap(() =>
-      startsSync(context) && context.command !== ADOPT_COMMAND
+      startsSync(context, folder) && context.command !== ADOPT_COMMAND
         ? adoptSoon(folder, context, script)
         : Effect.void,
     ),
     Effect.flatMap(() =>
-      autosync && startsSync(context) ? syncSoon(folder, context, script) : Effect.void,
+      autosync && startsSync(context, folder) ? syncSoon(folder, context, script) : Effect.void,
     ),
     Effect.ignore,
   )
