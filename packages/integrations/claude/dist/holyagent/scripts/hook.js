@@ -27240,11 +27240,19 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const listedIn = (source) => listsAtPin(listed, source) ? file : elsewhere.find((other) => listsAtPin(other.sources, source))?.file;
   const wanted = piPackages(config, undefined, options.form);
   const installs = wanted.filter((source) => listedIn(source) === undefined);
-  const removals = staleManagedNames(listed, wanted);
+  const recorded = new Set((yield* listRecordedPackages(env).pipe(orElseSucceed2(() => []))).find((entry) => entry.file === resolve13(file))?.packages ?? []);
+  const removals = [];
   const lines = wanted.flatMap((source) => {
     const where = listedIn(source);
     return where === undefined ? [] : [present(`pi ${source}: already listed in ${where}`)];
   });
+  for (const name of staleManagedNames(listed, wanted)) {
+    const sources = listed.filter((source) => parseNpmSource(source)?.name === name);
+    if (sources.every((source) => recorded.has(source)))
+      removals.push({ name, sources });
+    else
+      lines.push(hint(`pi npm:${name}: kept in ${file} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:${name}${projectLevel ? " -l" : ""})`));
+  }
   if (listed.some((source) => parseNpmSource(source)?.name === "@amaster.ai/pi-computer-use"))
     lines.push(skipped("pi computer-use: legacy package registration has no ownership receipt and was kept; HolyAgent uses the official Cua Driver instead"));
   const review = yield* PiRegistrationReview;
@@ -27407,7 +27415,7 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     if (movingSource?.source === source)
       lines.push(...yield* channelReport(file, source, movingSource.version));
   }
-  for (const name of removals) {
+  for (const { name, sources } of removals) {
     const args = withScope(["remove", `npm:${name}`]);
     const command = `pi ${args.join(" ")}`;
     if (options.dryRun) {
@@ -27416,7 +27424,12 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     }
     yield* reportSetupActivity(`Removing npm:${name}`);
     const result = yield* run(args);
-    lines.push(result.exitCode === 0 ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`) : failed2(command, result));
+    if (result.exitCode !== 0) {
+      lines.push(failed2(command, result));
+      continue;
+    }
+    lines.push(skipped(`pi npm:${name}: removed with ${command}; its feature is off`));
+    yield* removeRecordedPackages(env, file, sources).pipe(catchTag2("SetupFailure", (error) => sync2(() => lines.push(hint(`pi npm:${name}: removed, but the record keeps it (${error.message})`)))));
   }
   return lines;
 });

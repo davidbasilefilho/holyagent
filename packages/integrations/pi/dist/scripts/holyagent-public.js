@@ -23612,11 +23612,19 @@ var init_pi_install = __esm(() => {
     const listedIn = (source) => listsAtPin(listed, source) ? file : elsewhere.find((other) => listsAtPin(other.sources, source))?.file;
     const wanted = piPackages(config, undefined, options.form);
     const installs = wanted.filter((source) => listedIn(source) === undefined);
-    const removals = staleManagedNames(listed, wanted);
+    const recorded = new Set((yield* listRecordedPackages(env).pipe(orElseSucceed2(() => []))).find((entry) => entry.file === resolve13(file))?.packages ?? []);
+    const removals = [];
     const lines = wanted.flatMap((source) => {
       const where = listedIn(source);
       return where === undefined ? [] : [present(`pi ${source}: already listed in ${where}`)];
     });
+    for (const name of staleManagedNames(listed, wanted)) {
+      const sources = listed.filter((source) => parseNpmSource(source)?.name === name);
+      if (sources.every((source) => recorded.has(source)))
+        removals.push({ name, sources });
+      else
+        lines.push(hint(`pi npm:${name}: kept in ${file} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:${name}${projectLevel ? " -l" : ""})`));
+    }
     if (listed.some((source) => parseNpmSource(source)?.name === "@amaster.ai/pi-computer-use"))
       lines.push(skipped("pi computer-use: legacy package registration has no ownership receipt and was kept; HolyAgent uses the official Cua Driver instead"));
     const review = yield* PiRegistrationReview;
@@ -23779,7 +23787,7 @@ var init_pi_install = __esm(() => {
       if (movingSource?.source === source)
         lines.push(...yield* channelReport(file, source, movingSource.version));
     }
-    for (const name of removals) {
+    for (const { name, sources } of removals) {
       const args = withScope(["remove", `npm:${name}`]);
       const command = `pi ${args.join(" ")}`;
       if (options.dryRun) {
@@ -23788,7 +23796,12 @@ var init_pi_install = __esm(() => {
       }
       yield* reportSetupActivity(`Removing npm:${name}`);
       const result = yield* run(args);
-      lines.push(result.exitCode === 0 ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`) : failed2(command, result));
+      if (result.exitCode !== 0) {
+        lines.push(failed2(command, result));
+        continue;
+      }
+      lines.push(skipped(`pi npm:${name}: removed with ${command}; its feature is off`));
+      yield* removeRecordedPackages(env, file, sources).pipe(catchTag2("SetupFailure", (error) => sync2(() => lines.push(hint(`pi npm:${name}: removed, but the record keeps it (${error.message})`)))));
     }
     return lines;
   });
@@ -40518,7 +40531,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
     notes: [
       "Pi setup uses user scope by default and checks that T3 Code was opened at least once. It does not change Claude Code settings unless you also select Claude Code in bare interactive setup",
       "installs or reuses the required ctx7 CLI and checks public documentation without signing in. Setup no longer installs external Context7 skills or rules; existing files are left in place",
-      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list but the config turns off; scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is false; re-run setup after changing pi.features or pi.web in the config",
+      "when Pi is in use (HOLYAGENT_HOST=pi, or pi on PATH; not in a cloud session), makes Pi's packages match the HolyAgent config: `pi install npm:<name>@<pin>` for each package the config enables that Pi's settings do not list at that pin, and `pi remove npm:<name>` for each feature package the settings list, the config turns off and setup recorded installing (any other is kept, with a ~ line naming the pi remove command to run by hand); scope user works on Pi's global settings, project and local on the project's .pi/settings.json with -l; nothing runs while pi.enable is false; re-run setup after changing pi.features or pi.web in the config",
       "internal Claude entry only: merges these keys into the settings file of --scope without changing any value already set, except the root's effort below: attribution, subagentPromptCacheTtl, agent holyagent:holyagent (the root agent: Claude Code deprecated a plugin setting the session's agent, so the user settings carry it; a different agent you set stays), autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97 (HolyAgent's compaction default, which with them reproduces Claude Code's Auto experiment window in every session), modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5 (the root's effort, which the root agent file cannot set on the main thread; each run of setup sets it, replacing a different value (reporting the replaced one) and adding the key to an entry that /effort auto left without one, except with --keep-effort, which writes it only for a model without a modelSettings entry and is what to use when completing missing settings and not re-applying HolyAgent's defaults; afterwards the model and the effort are yours to change with /model, /effort or by editing modelSettings, since nothing reverts them (doctor --fix keeps them too) and neither the check nor the SessionStart notice reports them; not in --scope project), extraKnownMarketplaces and enabledPlugins; it removes the modelSettings autoCompactWindow 450000 that earlier versions wrote for the Opus 5.5 root when the record shows setup added it and the value is unchanged (any other value stays)",
       "internal Claude entry only: in --scope project, the shared .claude/settings.json that every collaborator of the repository reads, the compaction keys are written only for --compaction apply, which records the answer; --compaction keep records it and writes nothing; unanswered, setup prints a `~` note and treats nothing as missing; the other scopes write the compaction keys without asking, and there --compaction apply changes nothing while --compaction keep records the answer for the file (the unset defaults are still written); when the user settings override the 400000 window (a modelSettings autoCompactWindow above it, autoCompactEnabled false, or CLAUDE_CODE_AUTO_COMPACT_WINDOW above it in the settings env), setup prints one `~ compaction:` line that suggests /autocompact auto all or --compaction keep, the SessionStart line says the same until a keep is recorded for the user or local settings, and nothing prints while the default holds",
       "internal Claude entry only: Claude Code's built-in git instructions stay in force by default, because HolyAgent's root follows them where they agree with its own rules and governs only where they differ; setup says nothing about includeGitInstructions and treats it as no required key; --git-instructions apply writes includeGitInstructions false (never over a value already set) and records the answer for a user who wants them dropped, --git-instructions keep writes nothing and records the answer",
