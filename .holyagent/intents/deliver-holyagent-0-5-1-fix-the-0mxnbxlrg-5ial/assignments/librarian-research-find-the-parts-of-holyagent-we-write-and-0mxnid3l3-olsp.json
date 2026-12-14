@@ -10,7 +10,7 @@
   },
   "slug": "find-the-parts-of-holyagent-we-write-and",
   "objective": "Find the parts of HolyAgent we write and maintain ourselves that a Bun or TypeScript API or an established modern library could replace, and report each with the library, what it would remove, and the trade-off, so the maintainer can choose before anything is replaced.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: no edits, no version-control writes"
@@ -44,5 +44,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T16:50:04.273Z"
+  },
   "createdAt": "2026-12-14T16:49:53.511Z"
 }
