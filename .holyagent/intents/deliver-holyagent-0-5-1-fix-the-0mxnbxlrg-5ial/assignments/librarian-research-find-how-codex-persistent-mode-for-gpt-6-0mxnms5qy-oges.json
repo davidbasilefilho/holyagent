@@ -9,7 +9,7 @@
   },
   "slug": "find-how-codex-persistent-mode-for-gpt-6",
   "objective": "Find how Codex Persistent Mode for gpt-6.3-astra works at the mechanism level, not the announcement, and from that judge whether Claude Code and Pi can emulate it efficiently within subscription plans. The maintainer rejected Claude Code's /goal as an equivalent: it is not the same thing.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md, ending with an evidence: block whose lines start with each criterion text or the label report-file. Clone third-party sources only under /tmp/claude-0/s/171956625184/scratchpad"
@@ -37,5 +37,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T18:53:40.398Z"
+  },
   "createdAt": "2026-12-14T18:53:34.619Z"
 }
