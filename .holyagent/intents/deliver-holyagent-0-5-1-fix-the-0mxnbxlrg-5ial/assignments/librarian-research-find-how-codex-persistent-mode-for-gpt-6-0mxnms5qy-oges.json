@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxnms5qy-oges",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "Persistent Mode mechanism researcher",
+    "kind": "reader"
+  },
+  "slug": "find-how-codex-persistent-mode-for-gpt-6",
+  "objective": "Find how Codex Persistent Mode for gpt-6.3-astra works at the mechanism level, not the announcement, and from that judge whether Claude Code and Pi can emulate it efficiently within subscription plans. The maintainer rejected Claude Code's /goal as an equivalent: it is not the same thing.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md, ending with an evidence: block whose lines start with each criterion text or the label report-file. Clone third-party sources only under /tmp/claude-0/s/171956625184/scratchpad"
+  ],
+  "criteria": [
+    {
+      "text": "It explains the mechanism from primary sources: the openai/codex source (the persistent effort path, the injected developer message, how a turn continues, rests without tokens and resumes, the completion check and the final signal, deadlines of 12 versus 24 hours, what the client does versus the model or API server side), the OpenAI persistent-reasoning API guide and the Responses API fields involved, with file:line and URLs with dates; it separates what runs model- or server-side (which no harness can copy) from what runs in the client",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "It states precisely how Persistent Mode differs from Claude Code's /goal and from a Stop-hook loop, and for Claude Code and Pi designs the closest efficient emulation of each client-side part (e.g. the server-side resting replaced by what, the completion check by what, the developer message by what), with its token and plan cost per idle hour and per check, and a verdict per harness: viable within a subscription plan, viable only via API, or not viable",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every factual claim cites its primary source or file:line; unverified points are marked and listed, with what a live Codex CLI run would settle",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T18:53:34.619Z"
+}
