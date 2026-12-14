@@ -9,7 +9,7 @@
   },
   "slug": "your-worktree-is-home-user-holyagent",
   "objective": "Your worktree is /home/user/holyagent-version-notice (branch feat/version-change-notice, from dev). Implement item 6 of /home/user/holyagent-work/six-defects-trace.md (read section 6): nothing tells an open session that the installed HolyAgent version changed. Add a notice that warns once per new version: for Claude Code, record the version a session started with at SessionStart and, in the UserPromptSubmit hook (root-rules-hook.ts, rootRulesReply), compare it with the newest installed version (the plugin cache's version folders, as the trace describes) and add one short context line once per newer version, saying the session still runs the old version's instructions and that a restart loads the new one; reuse the existing per-session claim mechanism (claimRulesDelivery, packages/core/src/state/delivery.ts:84-91) so it fires once. For Pi, compare the loaded extension version with the installed package.json in before_agent_start the same way. Codex has no hook: leave it and say so in the docs. Keep the hook fast (no network, no git spawn on the hot path; measure the added time) and silent when nothing changed. Add tests that fail without the change (warns once after a version change, silent otherwise, silent on the second prompt). Update docs/hooks.md. Before anything, note: the brief's 'Work tree:' line names /home/user/holyagent because of the very CLI defect being fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Write JSDoc on exported functions and types, use Effect and Effect Schema as AGENTS.md says. Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -53,7 +53,41 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-14T15:14:34.936Z"
+    "startedAt": "2026-12-14T15:14:34.936Z",
+    "finishedAt": "2026-12-14T16:14:05.494Z"
+  },
+  "result": "result: Claude Code and Pi warn once when the installed HolyAgent is newer than the running one, and stay silent otherwise; Codex is documented as having no notice.\n\nevidence:\n  A Claude Code session and a Pi session get one notice after the installed version changes and none otherwise; tested: packages/integrations/claude/tests/hooks.test.ts \"a plugin update while the session is open\" (11 tests: once per version, again for a newer one, silence when unchanged and on the second prompt, 0.10.0 vs 0.9.0, no start marker, racing prompts, subagent, specialist, no session id, non-version folder, unusable marker folder); packages/integrations/pi/tests/extension.test.ts \"an update of the package while the session is open\" (5 tests); packages/runtime/tests/version-notice.test.ts (14). Positive tests fail with the feature disabled.\n  The UserPromptSubmit and session-start hooks stay fast and their existing output is unchanged when the version is the same: the 17 existing root-rules tests, the session-start tests and the Pi extension tests pass unchanged (one more handler line in pi.test.ts); about 0.2 ms per prompt and 0.3 ms per session start in process; whole-process hook runs indistinguishable from the base bundle.\n  docs/hooks.md describes the notice and that Codex has none; mise run build and mise run verify pass: docs/hooks.md and docs/pi/extensions.md updated; mise run build exit 0; mise run verify exit 0 (6256 pass, 15 skip, 0 fail).\n  Only this notice; no commits, pushes or edits under .git or .holyagent; report the changed paths: changed paths listed in the writer's report; the root reviewed the diff and owns version control.\n  diff-file: /tmp/claude-0/s/171956625184/scratchpad/version-notice.diff (sources, tests and docs; generated dist reproducible with mise run build)\n  verify-log: /tmp/claude-0/s/171956625184/scratchpad/verify2.log (mise run verify, exit 0)\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Diff reviewed: semver-correct compare, silent on every failure, once per version on both hosts; verify passed.",
+    "criteria": [
+      {
+        "criterion": "A Claude Code session and a Pi session get one notice after the installed version changes and none otherwise; tested",
+        "support": "packages/integrations/claude/tests/hooks.test.ts \"a plugin update while the session is open\" (11 tests: once per version, again for a newer one, silence when unchanged and on the second prompt, 0.10.0 vs 0.9.0, no start marker, racing prompts, subagent, specialist, no session id, non-version folder, unusable marker folder); packages/integrations/pi/tests/extension.test.ts \"an update of the package while the session is open\" (5 tests); packages/runtime/tests/version-notice.test.ts (14). Positive tests fail with the feature disabled."
+      },
+      {
+        "criterion": "The UserPromptSubmit and session-start hooks stay fast and their existing output is unchanged when the version is the same",
+        "support": "the 17 existing root-rules tests, the session-start tests and the Pi extension tests pass unchanged (one more handler line in pi.test.ts); about 0.2 ms per prompt and 0.3 ms per session start in process; whole-process hook runs indistinguishable from the base bundle."
+      },
+      {
+        "criterion": "docs/hooks.md describes the notice and that Codex has none; mise run build and mise run verify pass",
+        "support": "docs/hooks.md and docs/pi/extensions.md updated; mise run build exit 0; mise run verify exit 0 (6256 pass, 15 skip, 0 fail)."
+      },
+      {
+        "criterion": "Only this notice; no commits, pushes or edits under .git or .holyagent; report the changed paths",
+        "support": "changed paths listed in the writer's report; the root reviewed the diff and owns version control."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/version-notice.diff (sources, tests and docs; generated dist reproducible with mise run build)"
+      },
+      {
+        "label": "verify-log",
+        "support": "/tmp/claude-0/s/171956625184/scratchpad/verify2.log (mise run verify, exit 0)"
+      }
+    ]
   },
   "createdAt": "2026-12-14T14:12:27.073Z"
 }
