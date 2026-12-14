@@ -12,7 +12,7 @@ import { hasStateFolder } from "../hooks/state-folder.ts"
 import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
 import { setupNotice } from "../setup/check.ts"
 import { cloudRunNotice } from "../setup/cloud-run.ts"
-import { isSessionId, markRulesDelivered } from "../state/delivery.ts"
+import { isSessionId, markRulesDelivered, recordStartedVersion } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { legacyFoldersWithState } from "../state/legacy.ts"
@@ -42,6 +42,7 @@ import {
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
+import { BUNDLED_VERSION } from "./version.ts"
 import { workflowReply } from "./workflow-hook.ts"
 
 // The host reads a hook's stdout as JSON and treats exit 2 as a block, while any other failure
@@ -170,7 +171,7 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the plugin version the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -281,16 +282,23 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
               : Effect.void,
           ),
         )
+      // The version this session runs, for the first prompt after a plugin update to compare with
+      // the installed one (see `root-rules`). Best effort and first, so a failure of the rest of
+      // the hook cannot skip it and a marker that cannot be written costs only the notice.
+      const recordStarted = isSessionId(payload.session_id)
+        ? recordStartedVersion(payload.session_id, BUNDLED_VERSION).pipe(Effect.ignore)
+        : Effect.void
       // A main thread that is not the root is sent to the root file by the takeover line, and that
       // file opens with the core, so the core is added only where the file cannot be read.
-      return rootFileReadable(call.env).pipe(
+      return recordStarted.pipe(
+        Effect.andThen(rootFileReadable(call.env)),
         Effect.flatMap((readable) => start(rootCore(payload, call.env, !readable))),
       )
     },
   ),
   hook(
     "root-rules",
-    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; nothing for later events, the root, a subagent, a PreToolUse outside a cloud session or a payload with no usable session id",
+    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`): on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when a newer version of the plugin is installed than the one the session started with (the newest version folder beside the plugin folder in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per newer version; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root whose version did not change",
     (payload, call) =>
       rootRulesReply(payload, call.env).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),

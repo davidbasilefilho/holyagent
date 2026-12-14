@@ -1,12 +1,23 @@
 import { join } from "node:path"
 
-import { claimRulesDelivery, isSessionId } from "@holyagent/core/state/delivery.ts"
+import {
+  claimRulesDelivery,
+  isSessionId,
+  readStartedVersion,
+} from "@holyagent/core/state/delivery.ts"
 import { Effect } from "effect"
 
+import {
+  compareVersions,
+  isVersion,
+  newestInstalledVersion,
+  versionChangeNotice,
+} from "../hooks/version-notice.ts"
 import { ROOT_CORE } from "../instructions/claude-5.5/root-core.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
+import { BUNDLED_VERSION } from "./version.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
 export const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set([
@@ -60,13 +71,43 @@ export const rootCore = (
           () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
         )
 
+const reply = (event: string, additionalContext: string): string =>
+  `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}\n`
+
+/**
+ * The line that tells a session its plugin was updated since it started, or undefined: the newest
+ * version folder beside the running plugin folder in the plugin cache is newer than the version the
+ * session started with (the one `session-start` recorded, else the version of this script, which
+ * the host loaded when the session's process began), and this session has not been told of that
+ * version yet. It claims one marker per session and version, through the same exclusive create as
+ * the rules, so a version is announced once, even when prompts race. One directory read and two
+ * small marker reads; no network and no git. Every failure reads as nothing to say.
+ */
+export const versionNoticeFor = (
+  sessionId: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const installed = yield* newestInstalledVersion(env.CLAUDE_PLUGIN_ROOT)
+    if (installed === undefined) return undefined
+    const recorded = yield* readStartedVersion(sessionId)
+    const started = isVersion(recorded) ? recorded : BUNDLED_VERSION
+    if (compareVersions(installed, started) <= 0) return undefined
+    const first = yield* claimRulesDelivery(`${sessionId}.update-${installed}`)
+    return first
+      ? `holyagent: ${versionChangeNotice(started, installed)} Tell the user this in one sentence.`
+      : undefined
+  }).pipe(Effect.orElseSucceed(() => undefined))
+
 /**
  * The stdout of the `root-rules` hook for a payload: on the first event of a main thread that is
  * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
- * cloud session), the core root rules as context, once per session; the empty text, which says
- * nothing, for later events, the root, a subagent, a PreToolUse outside a cloud session and a
- * payload with no usable session id. Both the CLI's `hook root-rules` and the plugin's small entry
- * (`cloud-gate.ts`) answer through here, so they cannot differ.
+ * cloud session), the core root rules as context, once per session; on a UserPromptSubmit of any
+ * main thread, the root included, one line when the plugin was updated since the session started,
+ * once per newer version (see {@link versionNoticeFor}); the empty text, which says nothing, for
+ * later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session
+ * id and a root whose version did not change. Both the CLI's `hook root-rules` and the plugin's
+ * small entry (`cloud-gate.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
@@ -75,26 +116,28 @@ export const rootRulesReply = (
   const core = rootCore(payload, env)
   const event = payload.hook_event_name
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined
+  const sessionId = payload.session_id
   if (
-    core === undefined ||
     !(event === "UserPromptSubmit" || (event === "PreToolUse" && cloud !== undefined)) ||
     !isMainThread(payload) ||
-    !isSessionId(payload.session_id)
+    !isSessionId(sessionId)
   )
     return Effect.succeed("")
-  return claimRulesDelivery(payload.session_id).pipe(
-    Effect.map((first) =>
-      first
-        ? `${JSON.stringify({
-            hookSpecificOutput: {
-              hookEventName: event,
-              additionalContext: bareContext(core, cloud),
-            },
-          })}\n`
-        : "",
-    ),
-    // This can run on every tool call, so a marker folder that cannot be used (another account's,
-    // a link, read-only or full) must not fail each call: the late delivery is skipped quietly.
-    Effect.catch(() => Effect.succeed("")),
-  )
+  return Effect.gen(function* () {
+    // The late delivery is for a main thread that is not the root, once per session. This can run
+    // on every tool call, so a marker folder that cannot be used (another account's, a link,
+    // read-only or full) must not fail each call: the late delivery is skipped quietly.
+    const rules =
+      core !== undefined &&
+      (yield* claimRulesDelivery(sessionId).pipe(Effect.orElseSucceed(() => false)))
+        ? core
+        : undefined
+    const update =
+      event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined
+    return rules !== undefined
+      ? reply(event, bareContext(rules, cloud, update))
+      : update === undefined
+        ? ""
+        : reply(event, update)
+  })
 }

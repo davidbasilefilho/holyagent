@@ -8028,7 +8028,7 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   env: process.env
 }))));
 
-import { lstat, mkdir, open } from "fs/promises";
+import { lstat, mkdir, open, rm, writeFile } from "fs/promises";
 import { tmpdir, userInfo } from "os";
 import { join as join6 } from "path";
 
@@ -8073,6 +8073,59 @@ var ensureMarkers = () => {
 };
 var create = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed5(false)));
 var claimRulesDelivery = create;
+var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
+var STARTED_BYTES = 80;
+var readStartedVersion = (sessionId) => {
+  const file = startedOf(sessionId);
+  return ensureMarkers().pipe(andThen2(io(file, () => Bun.file(file).slice(0, STARTED_BYTES).text())), map4((text) => text.trim() || undefined), orElseSucceed2(() => {
+    return;
+  }));
+};
+
+import { readdir, readFile } from "fs/promises";
+import { basename as basename2, dirname as dirname4, join as join7 } from "path";
+var VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+var LONGEST_VERSION = 64;
+var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION.test(text);
+var NUMERIC = /^\d+$/;
+var compareIdentifiers = (left, right) => {
+  const leftNumber = NUMERIC.test(left);
+  const rightNumber = NUMERIC.test(right);
+  if (leftNumber && rightNumber)
+    return Math.sign(Number(left) - Number(right));
+  if (leftNumber)
+    return -1;
+  if (rightNumber)
+    return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+var compareVersions = (left, right) => {
+  const a = VERSION.exec(left);
+  const b = VERSION.exec(right);
+  if (a === null || b === null)
+    return 0;
+  for (const at of [1, 2, 3]) {
+    const order = Math.sign(Number(a[at]) - Number(b[at]));
+    if (order !== 0)
+      return order;
+  }
+  const first = a[4]?.split(".");
+  const second = b[4]?.split(".");
+  if (first === undefined || second === undefined)
+    return first === second ? 0 : first === undefined ? 1 : -1;
+  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
+    const order = compareIdentifiers(first[at] ?? "", second[at] ?? "");
+    if (order !== 0)
+      return order;
+  }
+  return Math.sign(first.length - second.length);
+};
+var newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined);
+var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename2(root)) ? succeed5(undefined) : tryPromise2(() => readdir(dirname4(root), { withFileTypes: true })).pipe(map4((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
+  return;
+}));
+var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
+var versionChangeNotice = (running, installed) => `this session runs HolyAgent ${running}, but ${installed} is installed. The session still follows the ${running} instructions; restart it to load ${installed}.`;
 
 var delegating_default = `## Delegating
 
@@ -8146,6 +8199,9 @@ var bareContext = (core, cloud, notice) => [
 
 `);
 
+var PackageIdentity2 = Struct({ name: Literal2("holyagent"), version: String5 });
+var BUNDLED_VERSION = version;
+
 var ROOT_AGENTS = new Set([
   "holyagent",
   "holyagent:holyagent"
@@ -8155,19 +8211,33 @@ var isMainThread = (payload) => payload.agent_id === undefined && !isSpecialist(
 var rootCore = (payload, env, withCore = true) => ROOT_AGENTS.has(payload.agent_type) ? undefined : [ROOT_TAKEOVER, ...withCore ? [ROOT_CORE] : []].join(`
 
 `).replaceAll("${CLAUDE_PLUGIN_ROOT}", () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}");
+var reply = (event, additionalContext) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}
+`;
+var versionNoticeFor = (sessionId, env) => gen2(function* () {
+  const installed = yield* newestInstalledVersion(env.CLAUDE_PLUGIN_ROOT);
+  if (installed === undefined)
+    return;
+  const recorded = yield* readStartedVersion(sessionId);
+  const started = isVersion(recorded) ? recorded : BUNDLED_VERSION;
+  if (compareVersions(installed, started) <= 0)
+    return;
+  const first = yield* claimRulesDelivery(`${sessionId}.update-${installed}`);
+  return first ? `holyagent: ${versionChangeNotice(started, installed)} Tell the user this in one sentence.` : undefined;
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
 var rootRulesReply = (payload, env) => {
   const core = rootCore(payload, env);
   const event = payload.hook_event_name;
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;
-  if (core === undefined || !(event === "UserPromptSubmit" || event === "PreToolUse" && cloud !== undefined) || !isMainThread(payload) || !isSessionId(payload.session_id))
+  const sessionId = payload.session_id;
+  if (!(event === "UserPromptSubmit" || event === "PreToolUse" && cloud !== undefined) || !isMainThread(payload) || !isSessionId(sessionId))
     return succeed5("");
-  return claimRulesDelivery(payload.session_id).pipe(map4((first) => first ? `${JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: event,
-      additionalContext: bareContext(core, cloud)
-    }
-  })}
-` : ""), catch_2(() => succeed5("")));
+  return gen2(function* () {
+    const rules = core !== undefined && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? core : undefined;
+    const update = event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined;
+    return rules !== undefined ? reply(event, bareContext(rules, cloud, update)) : update === undefined ? "" : reply(event, update);
+  });
 };
 
 await runHookEntry("root-rules", (payload) => rootRulesReply(payload, process.env));

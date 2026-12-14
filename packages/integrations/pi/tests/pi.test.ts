@@ -733,6 +733,7 @@ describe("the extension", () => {
         "on before_agent_start",
         "on before_agent_start",
         "on before_agent_start",
+        "on before_agent_start",
         "on before_provider_request",
         "on context_with_system",
         "on input",

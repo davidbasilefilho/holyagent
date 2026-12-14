@@ -31,6 +31,7 @@ import type { Snapshot } from "@holyagent/core/state/store.ts"
 import { Cause, Data, Effect, Exit, Fiber, Schema } from "effect"
 
 import type { IntentRequirements } from "../../../runtime/src/cli/sessioncontext.ts"
+import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { literalWorkflowName, workflowRefusal } from "../../../runtime/src/cli/workflow-check.ts"
 import {
   BROWSER_SERVER_COMMAND,
@@ -52,6 +53,11 @@ import {
   type ProjectState,
 } from "../../../runtime/src/hooks/pi-context.ts"
 import { hasStateFolder } from "../../../runtime/src/hooks/state-folder.ts"
+import {
+  compareVersions,
+  installedPackageVersion,
+  versionChangeNotice,
+} from "../../../runtime/src/hooks/version-notice.ts"
 import { cmdExeArguments, type CmdLaunch } from "../../../runtime/src/pi/bash/cmd.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
@@ -2077,6 +2083,31 @@ export const createExtension =
       }
     pi.on("before_agent_start", noticeOnce("setupNotice"))
     pi.on("before_agent_start", noticeOnce("readiness"))
+    // Pi loads the extension once per process and an install replaces the package in place, so the
+    // code of a running session can be older than the `package.json` on disk. The first run after
+    // an update says so, once for each newer version, and nothing is said while the versions match.
+    // A specialist's short run is never told. One small file read per run; no network, no git.
+    let announcedVersion: string | undefined
+    pi.on(
+      "before_agent_start",
+      (): Promise<BeforeAgentStartEventResult | undefined> | undefined => {
+        if (isChild()) return undefined
+        return Effect.runPromise(
+          installedPackageVersion(packageRoot).pipe(
+            Effect.map((installed): BeforeAgentStartEventResult | undefined => {
+              if (
+                installed === undefined ||
+                installed === announcedVersion ||
+                compareVersions(installed, BUNDLED_VERSION) <= 0
+              )
+                return undefined
+              announcedVersion = installed
+              return { message: notice(versionChangeNotice(BUNDLED_VERSION, installed)) }
+            }),
+          ),
+        )
+      },
+    )
     // Only a specialist ever has this notice (the root's `apply_patch` is never activated, and no
     // server of the screen capability is registered for it).
     pi.on("before_agent_start", (): BeforeAgentStartEventResult | undefined => {
