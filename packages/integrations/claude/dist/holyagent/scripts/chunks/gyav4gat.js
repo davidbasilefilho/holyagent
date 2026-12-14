@@ -97,7 +97,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./g3vhh1j7.js";
+} from "./4vpg2qtw.js";
 import"./v6sqpcnp.js";
 import {
   inCloudSession,
@@ -132,7 +132,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./pdtzasa2.js";
+} from "./sz5sr4xd.js";
 import {
   Usage,
   SCOPES,
@@ -161,7 +161,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./wmnjtq68.js";
+} from "./sr7f0863.js";
 import {
   HARNESSES,
   harnessOf,
@@ -177,7 +177,7 @@ import"./0sncb949.js";
 import"./6wm1b8am.js";
 import {
   version
-} from "./zkea5x6j.js";
+} from "./jvec73we.js";
 import {
   isNone,
   isSome,
@@ -5132,7 +5132,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./cjv7vm44.js"));
+var repository = () => promise(() => import("./96hm3kpq.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";

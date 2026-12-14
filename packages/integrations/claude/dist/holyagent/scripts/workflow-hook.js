@@ -6873,7 +6873,7 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { basename, dirname as dirname3, join as join5 } from "path";
-var version = "0.5.0";
+var version = "0.5.1";
 
 import { existsSync, readdirSync } from "fs";
 import { homedir } from "os";

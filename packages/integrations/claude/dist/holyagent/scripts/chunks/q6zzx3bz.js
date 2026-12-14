@@ -16,7 +16,7 @@ import {
 } from "./g1858xs3.js";
 import {
   version
-} from "./zkea5x6j.js";
+} from "./jvec73we.js";
 import {
   void_,
   try_,
