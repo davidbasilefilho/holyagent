@@ -10,7 +10,7 @@
   },
   "slug": "build-phase-1-of-the-approved-frontend",
   "objective": "Build phase 1 of the approved frontend benchmark: the run and manifest schema, the runner for the web type with the Claude Code harness, capture with automatic gates, and a local results viewer, so a web round can be run on the maintainer's machine and compared.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Write everything from scratch: whichai.dev and T3 Code are references for ideas only, no copied code",
@@ -73,5 +73,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T18:53:50.716Z"
+  },
   "createdAt": "2026-12-14T16:33:46.046Z"
 }
