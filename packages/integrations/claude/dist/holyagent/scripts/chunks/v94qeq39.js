@@ -3497,6 +3497,16 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
+var caseInsensitive = (names, what) => String2.pipe(decodeTo(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    return found === undefined ? fail3(new InvalidValue({
+      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given)) : succeed3(found);
+  }),
+  encode: transform((name) => name)
+}));
+var RoleTaskName = caseInsensitive(RoleTask, "Role");
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -3580,4 +3590,4 @@ var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, 
 var isWriter = (roleTask) => SPECS[roleTask].mutability === "ScopedWrite";
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
-export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, RoleTask, Tier, AgentModel, TIER_MODELS, tierOfModel, AgentKind, baseAgentNamed, LaunchEffort, BASE_AGENT_EFFORT, IntendedLaunch, routeFor, agentFor, agentsFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };
+export { transform, is, decodeUnknownEffect, decodeUnknownOption, decodeUnknownSync, encodeEffect, optionalKey, optional, toType, toEncoded, Literal, Unknown, String2, Number2, Boolean2, Struct, Record, StructWithRest, Tuple, TupleWithRest, ArraySchema, NonEmptyArray, Union, Literals, NullOr, decodeTo, withDecodingDefaultKey, makeFilter, isPattern, Finite, isFinite, isGreaterThanOrEqualTo, isBetween, Int, NonEmptyString, fromJsonString, NumberFromString, RoleTask, caseInsensitive, RoleTaskName, Tier, AgentModel, TIER_MODELS, tierOfModel, AgentKind, baseAgentNamed, LaunchEffort, BASE_AGENT_EFFORT, IntendedLaunch, routeFor, agentFor, agentsFor, isHeadlessScreenAgent, ROUTES, BASE_AGENT_ALIASES, isWriter, isReviewer };

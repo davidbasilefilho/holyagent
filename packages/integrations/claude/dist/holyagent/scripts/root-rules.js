@@ -6871,7 +6871,7 @@ import {
   writeFileSync as writeFileSync2
 } from "fs";
 import { join as join5 } from "path";
-var version = "0.5.0";
+var version = "0.5.1";
 
 import { homedir } from "os";
 import { isAbsolute, join, resolve as resolve3 } from "path";
@@ -6963,6 +6963,16 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
+var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    return found === undefined ? fail5(new InvalidValue({
+      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given)) : succeed5(found);
+  }),
+  encode: transform((name) => name)
+}));
+var RoleTaskName = caseInsensitive(RoleTask, "Role");
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -7575,7 +7585,12 @@ var pathProblem = (path) => {
 };
 var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? undefined));
 var WHOLE_TREE = ".";
-var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
+var ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+};
 var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
 
 var MAX_SNOOZE_STOPS = 100;
@@ -7612,6 +7627,10 @@ var Criterion = Struct({
   blocking: Boolean3,
   dimension: Dimension
 });
+var CriterionInput2 = Struct({
+  ...Criterion.fields,
+  dimension: caseInsensitive(Dimension, "Dimension")
+});
 var Acceptance = Struct({
   revision: Revision,
   carriedFrom: optionalKey2(Revision),
@@ -7646,12 +7665,12 @@ var OperationalResource = Struct({
 var AssignmentDraft = Struct({
   intentId: IntentId,
   intentRevision: Revision,
-  roleTask: RoleTask,
+  roleTask: RoleTaskName,
   role: optionalKey2(Text),
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
-  criteria: NonEmptyArray(Criterion),
+  criteria: NonEmptyArray(CriterionInput2),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
   ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
   operationalResources: optionalKey2(ArraySchema(OperationalResource)),
@@ -7718,7 +7737,7 @@ var AssignmentEdit = Struct({
   role: optionalKey2(Text),
   scope: optionalKey2(listEdit(Text)),
   constraints: optionalKey2(listEdit(Text)),
-  criteria: optionalKey2(listEdit(Criterion)),
+  criteria: optionalKey2(listEdit(CriterionInput2)),
   evidence: optionalKey2(listEdit(Text)),
   ownershipPaths: optionalKey2(listEdit(Text)),
   operationalResources: optionalKey2(listEdit(OperationalResource)),

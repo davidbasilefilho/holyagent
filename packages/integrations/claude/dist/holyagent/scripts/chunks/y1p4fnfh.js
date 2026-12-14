@@ -3,7 +3,7 @@
 import {
   String2,
   makeFilter
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 
 import { sep } from "path";
 var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
@@ -24,7 +24,12 @@ var pathProblem = (path) => {
 };
 var PortablePath = String2.check(makeFilter((path) => pathProblem(path) ?? undefined));
 var WHOLE_TREE = ".";
-var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
+var ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+};
 var OwnershipPath = String2.check(makeFilter((path) => ownershipProblem(path) ?? undefined));
 var pathsOverlap = (a, b) => {
   if (a === WHOLE_TREE || b === WHOLE_TREE)

@@ -9608,6 +9608,16 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
+var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    return found === undefined ? fail5(new InvalidValue({
+      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given)) : succeed6(found);
+  }),
+  encode: transform((name) => name)
+}));
+var RoleTaskName = caseInsensitive(RoleTask, "Role");
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -9839,7 +9849,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0228317 = 1,677 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",
@@ -11469,7 +11479,12 @@ var pathProblem = (path) => {
 };
 var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? undefined));
 var WHOLE_TREE = ".";
-var ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path);
+var ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+};
 var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
 var pathsOverlap = (a, b) => {
   if (a === WHOLE_TREE || b === WHOLE_TREE)
@@ -11571,6 +11586,10 @@ var Criterion = Struct({
   blocking: Boolean3,
   dimension: Dimension
 });
+var CriterionInput2 = Struct({
+  ...Criterion.fields,
+  dimension: caseInsensitive(Dimension, "Dimension")
+});
 var Acceptance = Struct({
   revision: Revision,
   carriedFrom: optionalKey2(Revision),
@@ -11605,12 +11624,12 @@ var OperationalResource = Struct({
 var AssignmentDraft = Struct({
   intentId: IntentId,
   intentRevision: Revision,
-  roleTask: RoleTask,
+  roleTask: RoleTaskName,
   role: optionalKey2(Text),
   objective: Text,
   scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  criteria: NonEmptyArray(Criterion),
+  criteria: NonEmptyArray(CriterionInput2),
   evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   operationalResources: optionalKey2(ArraySchema(OperationalResource)),
@@ -11762,7 +11781,7 @@ var AssignmentEdit = Struct({
   role: optionalKey2(Text),
   scope: optionalKey2(listEdit(Text)),
   constraints: optionalKey2(listEdit(Text)),
-  criteria: optionalKey2(listEdit(Criterion)),
+  criteria: optionalKey2(listEdit(CriterionInput2)),
   evidence: optionalKey2(listEdit(Text)),
   ownershipPaths: optionalKey2(listEdit(Text)),
   operationalResources: optionalKey2(listEdit(OperationalResource)),
@@ -16280,6 +16299,67 @@ var renderJsonReport = (report) => [
 
 import { basename as basename5, join as join20 } from "node:path";
 
+var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
+var stem = (word) => {
+  if (word.length > 5 && word.endsWith("ing"))
+    return word.slice(0, -3);
+  if (word.length > 4 && word.endsWith("ied"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith("ed"))
+    return word.slice(0, -2);
+  if (word.length > 4 && word.endsWith("ies"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss"))
+    return word.slice(0, -1);
+  return word;
+};
+var contentWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !STOPWORDS.has(word)).map(stem));
+var MIN_PREFIX = 4;
+var boundaryAfter = (text, length) => length >= text.length || !/[\p{L}\p{N}]/u.test(text[length] ?? "");
+var sharesStart = (key, text) => {
+  if (!/\p{L}/u.test(key) || key.length < MIN_PREFIX || text.length < MIN_PREFIX)
+    return false;
+  return text.startsWith(key) && boundaryAfter(text, key.length) || key.startsWith(text) && boundaryAfter(key, text.length);
+};
+var MIN_SHARED = 2;
+var MIN_COVERAGE = 0.6;
+var MIN_SIMILARITY = 0.4;
+var MIN_MARGIN = 0.15;
+var similarity = (key, text) => {
+  const shared = [...key].filter((word) => text.has(word)).length;
+  if (shared < MIN_SHARED || shared / key.size < MIN_COVERAGE)
+    return 0;
+  const score = 2 * shared / (key.size + text.size);
+  return score >= MIN_SIMILARITY ? score : 0;
+};
+var holdsLiterals = (key, text) => {
+  const lower = text.toLowerCase();
+  return key.split(/\s+/).map((word) => word.replace(/[.,;:!?)\]]+$/, "").replace(/^[(["']+/, "")).filter((word) => /[\\/\d]/.test(word)).every((literal) => lower.includes(literal));
+};
+var matchCriterion = (key, candidates) => {
+  const normalized = normalizedKey(key);
+  if (normalized === "")
+    return;
+  const starting = candidates.filter(({ forms }) => forms.some((form) => sharesStart(normalized, normalizedKey(form))));
+  if (starting.length === 1)
+    return starting[0]?.item;
+  if (starting.length > 1)
+    return;
+  const words = contentWords(normalized);
+  if (words.size === 0)
+    return;
+  const [best, second] = candidates.map(({ item, forms }) => ({
+    item,
+    score: Math.max(0, ...forms.map((form) => {
+      const text = normalizedKey(form);
+      return holdsLiterals(normalized, text) ? similarity(words, contentWords(text)) : 0;
+    }))
+  })).sort((a, b) => b.score - a.score);
+  if (best === undefined || best.score === 0)
+    return;
+  return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
+};
+
 import { createHash as createHash6 } from "node:crypto";
 var KEY_LENGTH = 32;
 var journalKey = (input) => createHash6("sha256").update(JSON.stringify([
@@ -16471,7 +16551,7 @@ var evidenceEntries = (report) => {
   return entries;
 };
 var HAS_TEXT = /[\p{L}\p{N}]/u;
-var ownerOf = (entry, known) => {
+var ownerOf = (entry, known, fallback) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
     const keys = known.get(normalizedKey(entry.slice(0, at)));
@@ -16482,6 +16562,14 @@ var ownerOf = (entry, known) => {
       return { keys, support };
     bare ??= keys;
   }
+  if (bare === undefined && fallback !== undefined)
+    for (let at = entry.indexOf(":");at > 0; at = entry.indexOf(":", at + 1)) {
+      const keys = fallback(entry.slice(0, at));
+      if (keys === undefined)
+        continue;
+      const support = entry.slice(at + 1).trim();
+      return { keys, support: HAS_TEXT.test(support) ? support : "" };
+    }
   return bare === undefined ? undefined : { keys: bare, support: "" };
 };
 var labelOf = (text) => {
@@ -16516,6 +16604,29 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
     for (const form of forms(text))
       if (!known.has(normalizedKey(form)))
         name(normalizedKey(form), goalKey(id));
+  assignment.criteria.forEach(({ text }, index) => {
+    const number = index + 1;
+    for (const alias of [
+      `${number}`,
+      `#${number}`,
+      `criterion ${number}`,
+      `criterion #${number}`,
+      `criteria ${number}`,
+      `criteria #${number}`
+    ])
+      name(normalizedKey(alias), text);
+  });
+  const entries = evidenceEntries(report);
+  const exactlyNamed = new Set;
+  for (const entry of entries)
+    for (const key of ownerOf(entry.text, known)?.keys ?? [])
+      exactlyNamed.add(key);
+  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }));
+  const byStartOrMeaning = (head) => {
+    const text = matchCriterion(head, candidates);
+    return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text]);
+  };
+  const unmatched = [];
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -16530,13 +16641,18 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
       addSupport(open.keys, open.lines.join("; "));
     open = undefined;
   };
-  for (const entry of evidenceEntries(report)) {
-    const owner = ownerOf(entry.text, known);
+  for (const entry of entries) {
+    const continuation = open !== undefined && entry.list && !entry.gap;
+    const owner = ownerOf(entry.text, known, continuation ? undefined : byStartOrMeaning);
     if (owner === undefined) {
-      if (open !== undefined && entry.list && !entry.gap)
+      if (open !== undefined && continuation)
         open.lines.push(entry.text);
-      else
+      else {
         close();
+        const key = entry.text.split(":", 1)[0]?.trim() ?? "";
+        if (entry.text.includes(":") && key !== "" && !unmatched.includes(key))
+          unmatched.push(key);
+      }
       continue;
     }
     close();
@@ -16556,11 +16672,20 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
-  if (missing.length > 0)
+  if (missing.length > 0) {
+    const uncovered = criteria.flatMap(({ criterion, support }, index) => criterion.blocking && support === undefined ? [index + 1] : []);
     return fail5(new InsufficientAcceptance({
       id: assignment.id,
-      detail: `the report's evidence: block has no support for ${missing.join(", ")}`
+      detail: [
+        `the report's evidence: block has no support for ${missing.join(", ")}`,
+        ...uncovered.length === 0 ? [] : [`criteria left uncovered, by number: ${uncovered.join(", ")}`],
+        ...unmatched.length === 0 ? [] : [
+          `report lines that matched nothing: ${unmatched.map((key) => `"${key.slice(0, 80)}"`).join(", ")}`
+        ],
+        "name a criterion by its number (1, #1, criterion 1), its text, the start of its text or, when one criterion clearly fits, its meaning"
+      ].join("; ")
     }));
+  }
   return succeed6({
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
@@ -16587,13 +16712,16 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join20(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
-  ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
+  ...assignment.criteria.length === 0 ? [] : [
+    "Acceptance criteria:",
+    ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
+  ],
   ...section2("Required evidence", assignment.evidence),
   ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
-  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
+  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon."
 ].join(`
 `);
 var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
@@ -16697,11 +16825,15 @@ var Draft = Struct({
   intentRevision: optionalKey2(Revision)
 });
 var Reference2 = Struct({ id: AssignmentId });
+var WorkTreeField = { workTree: optionalKey2(String5) };
 var schemas = {
   create: Draft,
   edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
-  dispatch: Union2([Reference2, Draft]),
-  start: Reference2,
+  dispatch: Union2([
+    Struct({ ...Reference2.fields, ...WorkTreeField }),
+    Struct({ ...Draft.fields, ...WorkTreeField })
+  ]),
+  start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union2([
     Struct({
       id: AssignmentId,
@@ -16742,7 +16874,7 @@ var servedGoal = (project, assignment) => gen2(function* () {
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
 });
 var complete = (snapshot, input) => gen2(function* () {
-  const { intentId, intentRevision, ...rest } = input;
+  const { intentId, intentRevision, workTree: _workTree, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
     return { ...rest, intentId, intentRevision };
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
@@ -16752,6 +16884,20 @@ var validateResources = (context, root, assignment) => assignment.operationalRes
   operationalWorktrees(root, context.env),
   operationalGitDirectory(root, context.env)
 ]).pipe(flatMap2(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_3;
+var requestedWorkTree = (context, root, given) => gen2(function* () {
+  if (given === undefined)
+    return root;
+  const refuse = (reason) => new InvalidDraft({ message: `Work tree ${given} ${reason}` });
+  const real = (path) => io(path, () => realpath6(path));
+  const wanted = yield* real(resolve8(context.cwd, given)).pipe(mapError2(() => refuse("does not exist")));
+  if (wanted === (yield* real(root).pipe(orElseSucceed2(() => root))))
+    return root;
+  const listed = yield* operationalWorktrees(root, context.env);
+  for (const path of listed)
+    if ((yield* real(path).pipe(orElseSucceed2(() => path))) === wanted)
+      return path;
+  return yield* refuse(`is not a work tree of this repository; its work trees are ${listed.join(", ")}`);
+});
 var create2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.create, input);
   const id = yield* newId("assignment");
@@ -16793,7 +16939,8 @@ var dispatch2 = (context, input) => gen2(function* () {
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir2()))));
-    const branch = yield* workTreeBranch(root, context.env);
+    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
@@ -16834,7 +16981,7 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, ...budget === undefined ? {} : { budget } }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -16843,7 +16990,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root, branch });
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch });
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -16851,7 +16998,7 @@ var dispatch2 = (context, input) => gen2(function* () {
       return {
         ...started,
         briefPath: path,
-        workTree: { root, ...branch === undefined ? {} : { branch } },
+        workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
@@ -16870,10 +17017,13 @@ var dispatch2 = (context, input) => gen2(function* () {
 var start = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
-    yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
-    return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root);
-  })).pipe(map4(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen2(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+    return yield* update((snapshot) => gen2(function* () {
+      yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
+      return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
+    }));
+  }).pipe(map4(({ assignment }) => assignment)));
 });
 var record3 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.record, input);
@@ -18348,7 +18498,7 @@ var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} in
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
 import { join as join30, resolve as resolve11 } from "node:path";
-var version = "0.5.0";
+var version = "0.5.1";
 var package_default = {
   name: "holyagent",
   version,
@@ -21774,11 +21924,19 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
   const listedIn = (source) => listsAtPin(listed, source) ? file : elsewhere.find((other) => listsAtPin(other.sources, source))?.file;
   const wanted = piPackages(config, undefined, options.form);
   const installs = wanted.filter((source) => listedIn(source) === undefined);
-  const removals = staleManagedNames(listed, wanted);
+  const recorded = new Set((yield* listRecordedPackages(env).pipe(orElseSucceed2(() => []))).find((entry) => entry.file === resolve13(file))?.packages ?? []);
+  const removals = [];
   const lines = wanted.flatMap((source) => {
     const where = listedIn(source);
     return where === undefined ? [] : [present(`pi ${source}: already listed in ${where}`)];
   });
+  for (const name of staleManagedNames(listed, wanted)) {
+    const sources = listed.filter((source) => parseNpmSource(source)?.name === name);
+    if (sources.every((source) => recorded.has(source)))
+      removals.push({ name, sources });
+    else
+      lines.push(hint(`pi npm:${name}: kept in ${file} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:${name}${projectLevel ? " -l" : ""})`));
+  }
   if (listed.some((source) => parseNpmSource(source)?.name === "@amaster.ai/pi-computer-use"))
     lines.push(skipped("pi computer-use: legacy package registration has no ownership receipt and was kept; HolyAgent uses the official Cua Driver instead"));
   const review = yield* PiRegistrationReview;
@@ -21941,7 +22099,7 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     if (movingSource?.source === source)
       lines.push(...yield* channelReport(file, source, movingSource.version));
   }
-  for (const name of removals) {
+  for (const { name, sources } of removals) {
     const args = withScope(["remove", `npm:${name}`]);
     const command = `pi ${args.join(" ")}`;
     if (options.dryRun) {
@@ -21950,7 +22108,12 @@ var installPiPackages = fn2("installPiPackages")(function* (env, options) {
     }
     yield* reportSetupActivity(`Removing npm:${name}`);
     const result = yield* run(args);
-    lines.push(result.exitCode === 0 ? skipped(`pi npm:${name}: removed with ${command}; its feature is off`) : failed2(command, result));
+    if (result.exitCode !== 0) {
+      lines.push(failed2(command, result));
+      continue;
+    }
+    lines.push(skipped(`pi npm:${name}: removed with ${command}; its feature is off`));
+    yield* removeRecordedPackages(env, file, sources).pipe(catchTag2("SetupFailure", (error) => sync2(() => lines.push(hint(`pi npm:${name}: removed, but the record keeps it (${error.message})`)))));
   }
   return lines;
 });
@@ -36366,7 +36529,7 @@ import nodePath from "node:path";
 var PI_SKILLS_FOLDER = "skills";
 
 var DEFAULT_PI_FAMILY = "kimi-k3.1";
-var codexFamily = (model) => /^gpt-6\.2(?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
+var codexFamily = (model) => /^gpt-6\.[23](?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6";
 var hostedFamily = (model) => model.provider === "minimax" || model.provider === "opencode-go" && /^minimax-/i.test(model.id ?? "") ? "minimax-m4" : model.provider === "zai" || model.provider === "opencode-go" && /^glm-/i.test(model.id ?? "") ? "glm-5.4" : undefined;
 var activePiFamily = (model, fallback) => model === undefined ? fallback : model.provider !== "openai-codex" ? hostedFamily(model) : model.id === undefined ? fallback ?? "gpt-6" : codexFamily(model.id);
 var FAMILIES_FOLDER = "families";
