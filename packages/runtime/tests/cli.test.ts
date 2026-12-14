@@ -739,7 +739,7 @@ describe("report and prompt", () => {
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
       `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
-      "Acceptance criteria:\n- [blocking] parses (behavior)",
+      "Acceptance criteria:\n1. [blocking] parses (behavior)",
       "Required evidence:\n- tests",
       "End your report with an `evidence:` line",
     ].map((part) => brief.indexOf(part))
@@ -888,6 +888,123 @@ describe("close without a report, and report matching", () => {
 
     const both = report("Handles errors: network: retried 3 times", "handles errors: caught")
     expect(data(await cli(close, both))).toMatchObject({ accepted: true })
+  })
+
+  describe("a criterion named by its number, its start or its meaning", () => {
+    const criteria = [
+      {
+        text: "Each of the six items has a verdict with file evidence",
+        blocking: true,
+        dimension: "behavior",
+      },
+      { text: "Read-only in the repository", blocking: true, dimension: "scope" },
+      { text: "The report ends with an evidence block", blocking: false, dimension: "style" },
+    ]
+    const start = async () => {
+      await createIntent()
+      const id = String(
+        data(await cli(["assignment", "dispatch"], writer({ criteria, evidence: ["checks"] }))).id,
+      )
+      data(await cli(["assignment", "record", id, "--agent", "agent-1"]))
+      return {
+        id,
+        close: (...lines: ReadonlyArray<string>) =>
+          cli(
+            ["assignment", "close", id, "--outcome", "success", "--accept", "ok"],
+            report(...lines),
+          ),
+        accepted: async () =>
+          (data(await cli(["assignment", "show", id, "--full"])) as any).acceptance.criteria,
+      }
+    }
+
+    test("the brief numbers its criteria and says to name them by number", async () => {
+      await createIntent()
+      const dispatched = data(
+        await cli(["assignment", "dispatch"], writer({ criteria, evidence: ["checks"] })),
+      )
+      const brief = await Bun.file(briefPathOf(String(dispatched.prompt))).text()
+      expect(brief).toContain(
+        "Acceptance criteria:\n1. [blocking] Each of the six items has a verdict with file evidence (behavior)\n2. [blocking] Read-only in the repository (scope)\n3. [non-blocking] The report ends with an evidence block (style)",
+      )
+      expect(brief).toContain("A criterion may be named by its number (`1` or `#1`)")
+    })
+
+    test("a number names its criterion in each of its forms", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "1: six verdicts, each with file:line",
+        "criterion 2: no writes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts, each with file:line" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+      ])
+      const hashed = await start()
+      expect(data(await hashed.close("#1: ok", "#2: ok", "checks: ran"))).toMatchObject({
+        accepted: true,
+      })
+    })
+
+    test("a number that names no criterion, or has no support, supports nothing and is listed", async () => {
+      const work = await start()
+      const outside = await work.close("1: ok", "7: ok", "checks: ran")
+      expect(outside.code).toBe(3)
+      expect(outside.stderr).toContain('criterion "Read-only in the repository"')
+      expect(outside.stderr).toContain("criteria left uncovered, by number: 2")
+      expect(outside.stderr).toContain('report lines that matched nothing: "7"')
+      const bare = await work.close("1: ok", "2:", "checks: ran")
+      expect(bare.code).toBe(3)
+      expect(bare.stderr).toContain('criterion "Read-only in the repository"')
+    })
+
+    test("a unique start of a criterion names it, and a start that fits two names neither", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "Each of the six items has a verdict: yes",
+        "read only: yes",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      const both = await start()
+      const refused = await both.close("The: ok", "Read-only in the repository: ok", "checks: ran")
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain("Each of the six items")
+    })
+
+    test("a line that clearly fits one criterion by its words names it, and an ambiguous one names none", async () => {
+      const work = await start()
+      const closed = await work.close(
+        "six verdicts backed by file evidence: all present",
+        "the repository was read-only throughout: read-only held",
+        "checks: ran",
+      )
+      expect(data(closed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "all present" },
+        { criterion: criteria[1]?.text, support: "read-only held" },
+      ])
+      const vague = await start()
+      const refused = await vague.close(
+        "evidence about the repository: seen",
+        "1: ok",
+        "checks: ran",
+      )
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain('criterion "Read-only in the repository"')
+      expect(refused.stderr).toContain(
+        'report lines that matched nothing: "evidence about the repository"',
+      )
+    })
+
+    test("a required evidence label still needs its line", async () => {
+      const work = await start()
+      const refused = await work.close("1: ok", "2: ok")
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain('evidence label "checks"')
+    })
   })
 
   test("a criterion text that holds a colon takes the line keyed by all of it", async () => {
@@ -1125,13 +1242,15 @@ describe("command line", () => {
     expect(help.stdout).not.toContain("assignment")
   })
 
-  test("a bad role task is reported in one short line", async () => {
+  test("a bad role task is reported in one line that lists every valid role", async () => {
     await createIntent()
     const result = await cli(["assignment", "dispatch"], writer({ roleTask: "Worker.nope" }))
     expect(result.code).toBe(2)
     expect(result.stderr).toContain('["roleTask"]')
-    expect(result.stderr).toContain("choices")
-    expect(result.stderr.length).toBeLessThan(500)
+    expect(result.stderr).toContain("Worker.implementation")
+    expect(result.stderr).toContain("Reviewer.artifact")
+    expect(result.stderr).not.toContain("choices")
+    expect(result.stderr.split("\n").filter((line) => line.startsWith("error:"))).toHaveLength(1)
     expect(result.stderr).not.toContain("excess property")
   })
 })

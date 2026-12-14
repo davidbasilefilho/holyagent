@@ -32,8 +32,10 @@ import {
   AgentModel,
   IntendedLaunch,
   isWriter,
+  caseInsensitive,
   LaunchEffort,
   RoleTask,
+  RoleTaskName,
   Tier,
 } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
@@ -58,6 +60,15 @@ export const Criterion = Schema.Struct({
 })
 /** One acceptance criterion. */
 export type Criterion = typeof Criterion.Type
+
+/**
+ * A {@link Criterion} as it is given in a draft or an edit: its dimension in any case, so `Behavior`
+ * is `behavior`. Stored records keep the strict {@link Criterion}.
+ */
+export const CriterionInput = Schema.Struct({
+  ...Criterion.fields,
+  dimension: caseInsensitive(Dimension, "Dimension"),
+})
 
 /** The root's review of one Succeeded Assignment, with the support it found for each check. */
 export const Acceptance = Schema.Struct({
@@ -129,7 +140,7 @@ export type OperationalResource = typeof OperationalResource.Type
 export const AssignmentDraft = Schema.Struct({
   intentId: IntentId,
   intentRevision: Revision,
-  roleTask: RoleTask,
+  roleTask: RoleTaskName,
   /**
    * The role the agent will have, in the root's own words: `security reviewer for the setup undo
    * paths` (see {@link roleOf}). Absent, the role is derived from the role task.
@@ -138,7 +149,7 @@ export const AssignmentDraft = Schema.Struct({
   objective: Text,
   scope: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   constraints: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
-  criteria: Schema.NonEmptyArray(Criterion),
+  criteria: Schema.NonEmptyArray(CriterionInput),
   evidence: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   // Checked by createAssignment, which names the offending path.
   ownershipPaths: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
@@ -403,7 +414,7 @@ export const AssignmentEdit = Schema.Struct({
   role: Schema.optionalKey(Text),
   scope: Schema.optionalKey(listEdit(Text)),
   constraints: Schema.optionalKey(listEdit(Text)),
-  criteria: Schema.optionalKey(listEdit(Criterion)),
+  criteria: Schema.optionalKey(listEdit(CriterionInput)),
   evidence: Schema.optionalKey(listEdit(Text)),
   ownershipPaths: Schema.optionalKey(listEdit(Text)),
   operationalResources: Schema.optionalKey(listEdit(OperationalResource)),

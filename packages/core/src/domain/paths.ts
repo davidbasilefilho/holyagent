@@ -32,8 +32,13 @@ export const WHOLE_TREE = "."
  * Why a path cannot be owned by an Assignment, or undefined: a portable project path (see
  * {@link pathProblem}) or {@link WHOLE_TREE}, which no other file path may be.
  */
-export const ownershipProblem = (path: string): string | undefined =>
-  path === WHOLE_TREE ? undefined : pathProblem(path)
+export const ownershipProblem = (path: string): string | undefined => {
+  if (path === WHOLE_TREE) return undefined
+  const problem = pathProblem(path)
+  return problem === "absolute path"
+    ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it"
+    : problem
+}
 
 /** A path an Assignment can own (see {@link ownershipProblem}). */
 export const OwnershipPath = Schema.String.check(

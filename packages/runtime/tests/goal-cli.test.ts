@@ -372,6 +372,23 @@ describe("--serves and acceptance", () => {
     })
   })
 
+  test("c1 stays the goal criterion while 1 names the first Assignment criterion", async () => {
+    await createGoal()
+    const id = await dispatchAndRecord({ serves: ["c1"] })
+    const only = await close(id, evidence("1: ran it", "tests: passed"))
+    expect(only.code).toBe(3)
+    expect(only.stderr).toContain('goal criterion c1 "p95 latency of /search drops"')
+    expect(only.stderr).not.toContain('criterion "parses"')
+    const closed = await close(id, evidence("1: ran it", "c1: p95 460ms", "tests: passed"))
+    expect(data(closed)).toMatchObject({ accepted: true })
+    expect(data(await hostCli(["assignment", "show", id, "--full"]))).toMatchObject({
+      acceptance: {
+        criteria: [{ criterion: "parses", support: "ran it" }],
+        goal: [{ criterion: "c1", support: "p95 460ms" }],
+      },
+    })
+  })
+
   test("a line for text an Assignment criterion shares with a served goal criterion supports only the Assignment criterion", async () => {
     await createGoal()
     const same = {
