@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxnbz6bp-nt8l",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 1,
+  "roleTask": "Explorer.map",
+  "role": {
+    "name": "measurer of the Codex root instruction growth in 0.5.0",
+    "kind": "reader"
+  },
+  "slug": "in-the-repository-at-home-user-holyagent",
+  "objective": "In the repository at /home/user/holyagent-fix-reconcile-token (git tags holyagent-0.4.5 and holyagent-0.5.0 exist on origin; fetch them if missing), find the Codex root instructions (the HolyAgent root prompt the Codex integration installs; see packages/integrations/codex and the instruction families under the requirements tree, e.g. gpt-6.2) and compare their size between holyagent-0.4.5 and the current dev (HEAD of this checkout), in bytes, words and an estimated token count, alongside the Claude root (packages/integrations/claude/dist/holyagent/agents/holyagent.md) and the Pi root (assembled by packages/runtime/src/pi/root-prompt.ts) for the same two versions. Then list, section by section, what the Codex root gained and lost between the two versions, with the source files that produce each part and the commits or PRs that added the growth. Write it to /home/user/holyagent-work/codex-root-growth.md.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Sizes for the Codex, Claude and Pi roots at 0.4.5 and current dev are given with the method used",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each growth in the Codex root is listed with its source file and the commit or PR that added it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only: no repository file is changed; the report is written to /home/user/holyagent-work/codex-root-growth.md",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T13:51:06.182Z"
+  },
+  "createdAt": "2026-12-14T13:51:06.182Z"
+}
