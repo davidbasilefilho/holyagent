@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxnm91tm-vb8e",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "library consolidation implementer",
+    "kind": "writer"
+  },
+  "slug": "replace-the-hand-written-version",
+  "objective": "Replace the hand-written version comparators with effect/SemVer and the three tiny glob matchers with effect/Glob, and consolidate the duplicated process-group kill, atomic write and GitHub REST fetch code into one internal helper each, as the library audit (assignment-0mxnid3l3-olsp report) ranks them.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "The repository has CI: run targeted tests and mise run build locally, and mise run verify once at the end; leave full cross-platform validation to the PR's CI",
+    "No new dependency: effect is already a dependency"
+  ],
+  "criteria": [
+    {
+      "text": "Version ordering in version-notice.ts, version-range.ts (caret match via SemVerRange), bump-version.ts, dependency-pins.ts and the Pi extension uses effect/SemVer; isVersion's validation and length cap, the non-version-compares-as-0 rule and commandSpecifier stay; behavior is unchanged for every existing test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "patternRegExp (core/src/pi/tools.ts) and matchesPattern (core/src/state/scan.ts) use effect/Glob with the existing rules kept (star does not cross a slash; the dot-entry rule), under Node as well as Bun",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "One process-group kill export in packages/core/src/state/process.ts, keeping the absolute System32 taskkill path and never signalling pid 0 or 1, is used by tree.ts, ctx7-anonymous.ts and browser-launch.ts (keeping browser-launch's SIGTERM-then-grace order where it stops a group); one atomic-write helper replaces commitFile and writeFileAtomic with adapters for their error types; one GitHub REST request helper extracted from scripts/reconcile-github.ts serves npm-publishing.ts, dev-prerelease-recovery.ts and npm-preview-live.ts with their timeouts and redirect error kept",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "JSDoc on every new export; mise run build has no unexplained generated diff; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-lib-consolidate"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T18:38:43.067Z"
+}
