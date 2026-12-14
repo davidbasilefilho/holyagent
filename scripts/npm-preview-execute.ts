@@ -6,6 +6,7 @@ import {
   type PreviewChange,
   type PreviewEvidence,
   type PreviewPackage,
+  PreviewSourceMoved,
   samePreviewTags,
   verifyPreviewTransition,
   withPreviewTag,
@@ -54,7 +55,8 @@ export const executePreview = Effect.fn("executeOneValidatedPreview")(function* 
 ) {
   const first = yield* io.evidence()
   const plan = yield* planPreview(first)
-  if (plan.sourceSha !== operation.source) return yield* deny("The protected preview source moved")
+  if (plan.sourceSha !== operation.source)
+    return yield* new PreviewSourceMoved({ detail: "The protected preview source moved" })
   if (operation.op === "tag") {
     // No mutable parameters or caller-provided authorization can escape the current plan.
     if (!plan.changes.some((change) => JSON.stringify(change) === JSON.stringify(operation.change)))

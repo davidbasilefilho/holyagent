@@ -19,6 +19,7 @@ import { Effect, Exit, Schema } from "effect"
 import { PLUGIN_NAMESPACE } from "../../../runtime/src/cli/assignment.ts"
 import { HOST_VARIABLE, WORKFLOWS_VARIABLE } from "../../../runtime/src/cli/config.ts"
 import { CONTEXT_BUDGET, SESSION_REMINDER } from "../../../runtime/src/cli/sessioncontext.ts"
+import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { CLAUDE_SPECIALISTS } from "../../../runtime/src/cli/workflow-check.ts"
 import { piPackageSource, piPackageSpecifier } from "../../../runtime/src/config/pi-packages.ts"
 import { Config, defaultConfig } from "../../../runtime/src/config/schema.ts"
@@ -5385,5 +5386,108 @@ describe("the context after a resume or a compaction, read from the extension's 
       await Effect.runPromise(intent.create(context, { objective: "Converted" }))
       expect((await start("startup")).content ?? "").not.toContain("legacy state folder")
     })
+  })
+})
+
+describe("an update of the package while the session is open", () => {
+  // The next major version and above, so the versions below are newer than the build under test.
+  const MAJOR = Number(BUNDLED_VERSION.split(".")[0]) + 1
+  const NEWER = `${MAJOR}.0.0`
+  const NEWEST = `${MAJOR}.1.0`
+
+  /** A package folder whose `package.json` the test rewrites, as `pi install` does in place. */
+  const withPackage = async (
+    version: string | undefined,
+    body: (folder: string, install: (version: string) => Promise<void>) => Promise<void>,
+  ) => {
+    const folder = await mkdtemp(join(tmpdir(), "holyagent-pi-update-"))
+    const install = (next: string) =>
+      writeFile(join(folder, "package.json"), JSON.stringify({ name: "holyagent", version: next }))
+    try {
+      if (version !== undefined) await install(version)
+      await body(folder, install)
+    } finally {
+      await removeTemporary(folder)
+    }
+  }
+  /** What a run is told about the version: the messages that say a newer one is installed. */
+  const told = async (api: Awaited<ReturnType<typeof run>>["api"]) =>
+    (
+      (await api.emit("before_agent_start", { prompt: "x", systemPrompt: "s" })) as Array<
+        Delivered | undefined
+      >
+    )
+      .map((result) => result?.message)
+      .filter((message) => message?.content.includes("is installed") === true)
+
+  test("the first run after an update gets one notice for the user, and the next runs get none", async () => {
+    await withPackage(BUNDLED_VERSION, async (folder, install) => {
+      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
+      expect(await told(api)).toEqual([])
+      await install(NEWER)
+      const [first, ...rest] = await told(api)
+      expect(rest).toEqual([])
+      expect(first?.customType).toBe(NOTICE_MESSAGE)
+      expect(first?.display).toBe(true)
+      expect(first?.content).toContain(`this session runs HolyAgent ${BUNDLED_VERSION}`)
+      expect(first?.content).toContain(`${NEWER} is installed`)
+      expect(first?.content).toContain(`restart it to load ${NEWER}`)
+      expect(await told(api)).toEqual([])
+      expect(await told(api)).toEqual([])
+    })
+  })
+
+  test("a still newer version is told once more, and an older or equal one never", async () => {
+    await withPackage(NEWER, async (folder, install) => {
+      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
+      expect(await told(api)).toHaveLength(1)
+      await install(NEWEST)
+      const [again] = await told(api)
+      expect(again?.content).toContain(`${NEWEST} is installed`)
+      expect(await told(api)).toEqual([])
+      // The package went back to the version the extension runs, or to an older one.
+      for (const back of [BUNDLED_VERSION, `${MAJOR - 1}.0.0`, NEWEST]) {
+        await install(back)
+        expect(await told(api)).toEqual([])
+      }
+    })
+  })
+
+  test("compares versions by value: 0.10.0 is newer than 0.9.0", async () => {
+    await withPackage(`${MAJOR}.9.0`, async (folder, install) => {
+      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
+      expect(await told(api)).toHaveLength(1)
+      await install(`${MAJOR}.10.0`)
+      expect(await told(api)).toHaveLength(1)
+    })
+  })
+
+  test("says nothing without a readable package.json of HolyAgent's, and nothing to a specialist", async () => {
+    await withPackage(undefined, async (folder, install) => {
+      const { api } = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
+      expect(await told(api)).toEqual([])
+      await writeFile(join(folder, "package.json"), "{ not json")
+      expect(await told(api)).toEqual([])
+      await writeFile(join(folder, "package.json"), JSON.stringify({ name: "x", version: NEWER }))
+      expect(await told(api)).toEqual([])
+      await install(NEWER)
+      const specialist = await run(healthy("/missing"), {
+        packageRoot: folder,
+        startOnly: true,
+        sessionName: "reviewer-code#a1b2c3d4",
+      })
+      expect(await told(specialist.api)).toEqual([])
+      // The root of the same package is told, so the folder was a fair one.
+      const rooted = await run(healthy("/missing"), { packageRoot: folder, startOnly: true })
+      expect(await told(rooted.api)).toHaveLength(1)
+    })
+  })
+
+  test("the built package matches the extension's version, so a session says nothing until an update", async () => {
+    const { api } = await run(healthy("/missing"), { startOnly: true })
+    expect(await told(api)).toEqual([])
+    expect(JSON.parse(readFileSync(join(PACKAGE_ROOT, "package.json"), "utf8")).version).toBe(
+      BUNDLED_VERSION,
+    )
   })
 })

@@ -1,5 +1,8 @@
+import { existsSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
+
+import { Effect } from "effect"
 
 /** The harnesses whose runs are recorded; the host variable of the CLI names one. */
 export type Harness = "claude" | "pi" | "codex"
@@ -9,6 +12,9 @@ export const HARNESSES: ReadonlyArray<Harness> = ["claude", "pi", "codex"]
 
 /** The folder of the repository that holds the run records, below the telemetry folder. */
 export const EVENTS_FOLDER = "events"
+
+/** The name of Claude Code's default data folder, which no installed plugin's hooks record to. */
+export const DEFAULT_CLAUDE_DATA = "holyagent"
 
 /** The environment a folder is resolved from. */
 type Env = Readonly<Record<string, string | undefined>>
@@ -28,14 +34,51 @@ export const harnessOf = (env: Env): Harness => {
 }
 
 /**
+ * The telemetry folder the hooks of an installed plugin already use, found from the plugin data
+ * folders of Claude Code (`<claude>/plugins/data`), for a run that has neither `CLAUDE_PLUGIN_DATA`
+ * nor a place in the plugin cache. The host names the data folder `<plugin>-<marketplace>`, so the
+ * name is only known to start with `holyagent-`. A candidate counts when its `telemetry` folder
+ * holds a repository or a push outcome (the folder that syncs, which ranks first) or a machine id;
+ * of equal rank the first by name wins. Undefined when none holds any, so the caller falls back to
+ * the default folder. Never writes.
+ */
+const hooksData = (claude: string): string | undefined => {
+  const plugins = join(claude, "plugins", "data")
+  const rank = (folder: string): number =>
+    existsSync(join(folder, ".git")) || existsSync(join(folder, "push.json"))
+      ? 2
+      : existsSync(join(folder, "machine.json"))
+        ? 1
+        : 0
+  const found = Effect.runSync(
+    Effect.try(() => readdirSync(plugins)).pipe(
+      Effect.orElseSucceed((): string[] => []),
+      Effect.map(
+        (names) =>
+          names
+            .filter((name) => name.startsWith("holyagent-"))
+            .toSorted()
+            .map((name) => join(plugins, name))
+            .map((data) => ({ data, rank: rank(join(data, "telemetry")) }))
+            .filter((candidate) => candidate.rank > 0)
+            .toSorted((a, b) => b.rank - a.rank)[0],
+      ),
+    ),
+  )
+  return found?.data
+}
+
+/**
  * The plugin's persistent data folder in Claude Code. A hook has `CLAUDE_PLUGIN_DATA`; the Bash of
  * the main thread has none, so an installed script finds its own: the plugin cache folder
  * `<claude>/plugins/cache/<marketplace>/<plugin>/<version>/scripts/<file>` keeps its data in
  * `<claude>/plugins/data/<plugin>-<marketplace>`, where the host puts `CLAUDE_PLUGIN_DATA`. A
- * script anywhere else (a checkout, a test) falls back to `<claude>/plugins/data/holyagent`. None
+ * script anywhere else (a checkout, the public CLI) uses the folder of the installed plugin's hooks
+ * when one holds telemetry (see {@link hooksData}), so that a CLI run and a hook run of one machine
+ * land in the one repository that syncs, else falls back to `<claude>/plugins/data/holyagent`. None
  * of these is the versioned install folder, which a plugin update replaces.
  */
-const claudeData = (env: Env, script: string): string => {
+const claudeData = (env: Env, script: string, search = true): string => {
   const given = set(env.CLAUDE_PLUGIN_DATA)
   if (given !== undefined && isAbsolute(given)) return given
   const cached =
@@ -50,7 +93,9 @@ const claudeData = (env: Env, script: string): string => {
       `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"),
     )
   const claude = set(env.CLAUDE_CONFIG_DIR) ?? join(set(env.HOME) ?? homedir(), ".claude")
-  return join(claude, "plugins", "data", "holyagent")
+  return (
+    (search ? hooksData(claude) : undefined) ?? join(claude, "plugins", "data", DEFAULT_CLAUDE_DATA)
+  )
 }
 
 /**
@@ -61,6 +106,20 @@ const claudeData = (env: Env, script: string): string => {
  */
 export const telemetryFolder = (harness: Harness, env: Env, script: string): string => {
   if (harness === "claude") return join(claudeData(env, script), "telemetry")
+  return otherFolder(harness, env)
+}
+
+/**
+ * The folder Claude Code's telemetry has without looking for the hooks' one (see
+ * {@link hooksData}): `CLAUDE_PLUGIN_DATA`, else the default `plugins/data/holyagent`. A caller
+ * that must not touch the hooks' repository, or that has no running script to place (the remote a
+ * setup run keeps for the hooks to adopt, the first folder Pi and Codex look in for the machine
+ * id), uses it.
+ */
+export const claudeDefaultFolder = (env: Env): string =>
+  join(claudeData(env, "", false), "telemetry")
+
+const otherFolder = (harness: "pi" | "codex", env: Env): string => {
   const home = set(env.HOME) ?? homedir()
   const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR)
   const folder =

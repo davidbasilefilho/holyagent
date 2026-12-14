@@ -6924,6 +6924,16 @@ var RoleTask = Literals([
   "Reviewer.security",
   "Reviewer.artifact"
 ]);
+var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    return found === undefined ? fail5(new InvalidValue({
+      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given)) : succeed5(found);
+  }),
+  encode: transform((name) => name)
+}));
+var RoleTaskName = caseInsensitive(RoleTask, "Role");
 var Model = Literals(["haiku", "sonnet"]);
 var Tier = Literals(["light", "default", "heavy"]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -7095,7 +7105,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0228317 = 1,677 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",

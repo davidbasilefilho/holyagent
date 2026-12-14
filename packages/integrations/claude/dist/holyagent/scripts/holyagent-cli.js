@@ -4,7 +4,7 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/0vd70cvs.js";
+} from "./chunks/b9khdghs.js";
 import {
   StateIo,
   io,
@@ -12,7 +12,7 @@ import {
   nativeEnvValue,
   definedEnv,
   homeDirectory
-} from "./chunks/jamwndcz.js";
+} from "./chunks/n1j1vsc0.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -26,10 +26,10 @@ import {
   RoleTask,
   AgentKind,
   LaunchEffort
-} from "./chunks/613zeda3.js";
+} from "./chunks/v94qeq39.js";
 import {
   stateDirectory
-} from "./chunks/btwwa9nt.js";
+} from "./chunks/yz2t387z.js";
 import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
@@ -43,7 +43,7 @@ import {
   snoozeAssignment,
   parkIntent,
   resumeIntent,
-  Criterion,
+  CriterionInput,
   AssignmentState,
   roleOfAssignment,
   launchOfAssignment,
@@ -124,34 +124,34 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/cwe1amkm.js";
-import"./chunks/v6sqpcnp.js";
+} from "./chunks/svmj6qv2.js";
+import"./chunks/y1p4fnfh.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/sz5sr4xd.js";
+} from "./chunks/560hawhk.js";
 import {
   Usage
-} from "./chunks/pcy2thsp.js";
+} from "./chunks/v64395bq.js";
 import"./chunks/bd27m906.js";
 import {
   savedRemoteProblem,
   writeSharedRemote
-} from "./chunks/03jhja20.js";
+} from "./chunks/ezv3bvp6.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/49xr6050.js";
-import"./chunks/fpb08pdh.js";
+} from "./chunks/wkjcehpa.js";
+import"./chunks/7p8m2gpg.js";
 import {
   commandName,
   recordRun
-} from "./chunks/sejskmf0.js";
+} from "./chunks/cxa31f0h.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/w94rqxfj.js";
+} from "./chunks/1spgpdkn.js";
 import"./chunks/0sncb949.js";
 import"./chunks/6wm1b8am.js";
 import {
@@ -535,9 +535,10 @@ var usages = {
   },
   "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS})`,
+    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft.",
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree.",
+      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
       ...DRAFT_NOTES
     ]
   },
@@ -736,17 +737,21 @@ var draftFlags = {
   "intent-revision": one
 };
 var decodeCriterion = (raw, usage) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
+  return parts === null ? fail3(invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode(CriterionInput, { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }, usage);
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
-  const args = yield* readAgentFlags(argv, { ...draftFlags, ...command === "assignment dispatch" ? { id: one } : {} }, usage);
+  const dispatching = command === "assignment dispatch";
+  const args = yield* readAgentFlags(argv, { ...draftFlags, ...dispatching ? { id: one, "work-tree": one } : {} }, usage);
   yield* withoutPositionals(args, usage);
   const id = value(args, "id");
+  const workTree = value(args, "work-tree");
+  const withTree = (input) => workTree === undefined ? input : { ...input, workTree };
   if (id !== undefined) {
-    if (Object.keys(args.values).length !== 1 || args.switches.size !== 0)
-      return yield* invalid(usage, "Use --id on its own to dispatch an existing Assignment");
-    return { argv: [], input: { id: yield* decode(AssignmentId, id, usage) } };
+    const others = Object.keys(args.values).filter((name) => name !== "work-tree");
+    if (others.length !== 1 || args.switches.size !== 0)
+      return yield* invalid(usage, "Use --id on its own (with --work-tree if needed) to dispatch an existing Assignment");
+    return { argv: [], input: withTree({ id: yield* decode(AssignmentId, id, usage) }) };
   }
   const roleTask = value(args, "role-task");
   const objective = value(args, "objective");
@@ -792,7 +797,10 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
   };
-  return { argv: [], input: yield* decode(schemas.create, draft, usage) };
+  return {
+    argv: [],
+    input: withTree(yield* decode(schemas.create, draft, usage))
+  };
 });
 var EDIT_LISTS = [
   { flag: "scope", field: "scope" },
@@ -810,8 +818,12 @@ var EDIT_LISTS = [
   { flag: "serves", field: "serves", options: { commas: true } }
 ];
 var decodeCriterionFlag = (raw) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail3(invalid("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] });
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
+  return parts === null ? fail3(invalid("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed3({
+    blocking: parts[1]?.toLowerCase() === "blocking",
+    dimension: parts[2],
+    text: parts[3]
+  });
 };
 var assignmentEditInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -1160,6 +1172,13 @@ var settingNotes = (changed, scope, setting, value) => ({
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
 var readBack = (scope) => (error) => scope === "clone" ? succeed3({ unresolved: error.message }) : fail3(error);
+var workTreeOf = (call, fromInput) => {
+  const fromFlag = stringFlag(call.args, "work-tree");
+  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail3(new Usage({
+    message: `--work-tree ${fromFlag} and the input's workTree ${fromInput} name different work trees`,
+    hint: "Give the work tree once."
+  })) : succeed3(fromFlag ?? fromInput);
+};
 var coreCommand = (name) => (call) => gen(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -1247,9 +1266,11 @@ var coreCommand = (name) => (call) => gen(function* () {
       return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
-      const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError((error) => error instanceof InvalidDraft ? new InvalidDraft({
+      const given = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? schemas.dispatch.members[0] : schemas.dispatch.members[1]).pipe(mapError((error) => error instanceof InvalidDraft ? new InvalidDraft({
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
       }) : error));
+      const asked = yield* workTreeOf(call, given.workTree);
+      const input = { ...given, ...asked === undefined ? {} : { workTree: asked } };
       const started = yield* dispatch(context, input);
       const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
       const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason, workTree } : present2({
@@ -1263,7 +1284,11 @@ var coreCommand = (name) => (call) => gen(function* () {
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
     case "assignment start": {
-      const found = yield* start(context, { id });
+      const workTree = yield* workTreeOf(call, undefined);
+      const found = yield* start(context, {
+        id,
+        ...workTree === undefined ? {} : { workTree }
+      });
       return { id, state: found.state, agent: runnerOf(found) };
     }
     case "assignment record": {
@@ -1448,8 +1473,9 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
+var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
 var DISPATCH_NOTES = [
-  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
@@ -1467,7 +1493,7 @@ var recordHelp = (words) => ({
 });
 var closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
-  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
+  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
   `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
 ];
@@ -1510,30 +1536,32 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "dispatch"],
-    usage: "assignment dispatch [--input <json>]",
+    usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment and say how to run it: spawn an agent or continue a warm one. A new draft is created and started in one step",
-    input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
+    input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
       ...DRAFT_NOTES2,
       'dispatching a Ready Assignment takes {"id": "<id>"}',
-      ...DISPATCH_NOTES
+      ...DISPATCH_NOTES,
+      WORK_TREE_NOTE
     ],
-    flags: { input: "string" },
+    flags: { input: "string", "work-tree": "string" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment dispatch")
   },
   {
     path: ["assignment", "start"],
-    usage: "assignment start <id>",
+    usage: "assignment start <id> [--work-tree <path>]",
     summary: "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
     notes: [
       "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+      WORK_TREE_NOTE,
       "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom"
     ],
-    flags: {},
+    flags: { "work-tree": "string" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment start")
@@ -1647,7 +1675,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/6xzv2j4b.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/5vtdzqa8.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1670,7 +1698,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/a9bybm0q.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/9asznx9k.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2271,11 +2299,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/5tfvf3hd.js"));
+var repository = () => promise(() => import("./chunks/3ypd84kj.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/wbza6eje.js")),
-  promise(() => import("./chunks/rqmsm90y.js"))
+  promise(() => import("./chunks/tpneyrjj.js")),
+  promise(() => import("./chunks/x7ddng26.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2331,8 +2359,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/q9g4d0tw.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/j99tzem3.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/mbrhaqy6.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/m6brjvrv.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2442,10 +2470,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/m64w4e9a.js")),
+  promise(() => import("./chunks/6s2vkt0v.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/82pnb85n.js"));
+var meterModule = () => promise(() => import("./chunks/ses8dxcv.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2566,6 +2594,43 @@ var readInputBy = (host, pick, inline) => gen(function* () {
   const { source, text } = yield* payloadOf(host, inline);
   return yield* decodeJsonInputBy(text, pick, source);
 });
+
+var distance = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1;i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1;j <= b.length; j += 1)
+      next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length] ?? 0;
+};
+var LIMIT = 3;
+var suggestCommands = (typed, paths) => {
+  const flag = typed.findIndex((word) => word.startsWith("-"));
+  const words = (flag === -1 ? typed : typed.slice(0, flag)).slice(0, 2);
+  if (words.length === 0)
+    return [];
+  const found = new Set;
+  words.forEach((_, from) => {
+    if (from > 0) {
+      for (const path of paths)
+        if (path.every((word, at) => words[from + at] === word))
+          found.add(path.join(" "));
+    }
+  });
+  const known = new Set(paths.map((path) => path.join(" ")));
+  const typedText = words.join(" ");
+  const near = (candidate) => {
+    const allowed = Math.min(3, Math.max(1, Math.floor(candidate.length / 5)));
+    return candidate !== typedText && distance(typedText, candidate) <= allowed;
+  };
+  const candidates = words.length === 1 ? [...new Set(paths.map((path) => path[0] ?? ""))] : paths.filter((path) => path.length === words.length).map((path) => path.join(" "));
+  const close = candidates.filter((candidate) => known.has(candidate) || words.length === 1).filter(near).toSorted((a, b) => distance(typedText, a) - distance(typedText, b));
+  for (const candidate of close)
+    found.add(candidate);
+  return [...found].slice(0, LIMIT);
+};
 
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
 ${plainText(output.label)}:
@@ -2788,7 +2853,7 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
       }
     } : result;
   }
-  if (first === "--version" || first === "-v") {
+  if (first === "--version" || first === "-v" || first === "version" && !commands.some(({ path }) => path[0] === "version")) {
     if (surface === "agent" && argv.length > 1)
       return yield* new Usage({
         message: "The version flag takes no arguments",
@@ -2814,9 +2879,15 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
       return showHelp(listed(group, agent), agent, surface, profile, [first]);
     }
     const program = surface === "agent" ? "holyagent-cli" : "holyagent";
+    const agent = yield* hostForText(host.env);
+    const suggested = suggestCommands(argv, listed(commands, agent).map(({ path }) => path));
+    const closest = suggested.map((path) => `\`${program} ${path}\``);
     return yield* new Usage({
       message: `Unknown command ${argv.slice(0, 2).join(" ")}`,
-      hint: group.length > 0 ? `Run \`${program} ${first} --help\` for its commands.` : `Run \`${program} --help\` for the commands.`
+      hint: [
+        ...closest.length === 0 ? [] : [`Did you mean ${closest.join(" or ")}?`],
+        group.length > 0 ? `Run \`${program} ${first} --help\` for its commands.` : `Run \`${program} --help\` for the commands.`
+      ].join(" ")
     });
   }
   if (surface === "public" && first === "setup" && command.path.length === 1 && second !== undefined && !second.startsWith("-"))

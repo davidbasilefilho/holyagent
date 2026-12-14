@@ -8,7 +8,7 @@ import {
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./jamwndcz.js";
+} from "./n1j1vsc0.js";
 import {
   transform,
   decodeUnknownEffect,
@@ -36,11 +36,11 @@ import {
   fromJsonString,
   RoleTask,
   isReviewer
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   CONFIG_FILE,
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import {
   THINKING_RANK,
   stepDown,
@@ -209,7 +209,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0199695 = 1,917 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+      basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0228317 = 1,677 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
     },
     {
       provider: "zai",

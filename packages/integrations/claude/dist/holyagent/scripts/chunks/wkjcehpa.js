@@ -6,11 +6,11 @@ import {
   Struct,
   isPattern,
   fromJsonString
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   firstNonEmpty2,
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import {
   TaggedError,
   forEach,
@@ -26,13 +26,16 @@ import {
   tapError,
   ignore,
   orElseSucceed,
-  ensuring
+  ensuring,
+  runSync
 } from "./2yc1n5w2.js";
 
+import { existsSync, readdirSync } from "fs";
 import { homedir } from "os";
 import { isAbsolute, join, resolve } from "path";
 var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
+var DEFAULT_CLAUDE_DATA = "holyagent";
 var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -41,7 +44,13 @@ var harnessOf = (env) => {
   const host = set(env.HOLYAGENT_HOST);
   return host === "pi" || host === "codex" ? host : "claude";
 };
-var claudeData = (env, script) => {
+var hooksData = (claude) => {
+  const plugins = join(claude, "plugins", "data");
+  const rank = (folder) => existsSync(join(folder, ".git")) || existsSync(join(folder, "push.json")) ? 2 : existsSync(join(folder, "machine.json")) ? 1 : 0;
+  const found = runSync(try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join(plugins, name)).map((data) => ({ data, rank: rank(join(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
+  return found?.data;
+};
+var claudeData = (env, script, search = true) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
   if (given !== undefined && isAbsolute(given))
     return given;
@@ -49,11 +58,15 @@ var claudeData = (env, script) => {
   if (cached?.claude !== undefined)
     return join(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
   const claude = set(env.CLAUDE_CONFIG_DIR) ?? join(set(env.HOME) ?? homedir(), ".claude");
-  return join(claude, "plugins", "data", "holyagent");
+  return (search ? hooksData(claude) : undefined) ?? join(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
 };
 var telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
     return join(claudeData(env, script), "telemetry");
+  return otherFolder(harness, env);
+};
+var claudeDefaultFolder = (env) => join(claudeData(env, "", false), "telemetry");
+var otherFolder = (harness, env) => {
   const home = set(env.HOME) ?? homedir();
   const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
   const folder = given !== undefined ? resolve(given) : harness === "codex" ? join(home, ".codex") : join(home, ".pi", "agent");
@@ -62,10 +75,10 @@ var telemetryFolder = (harness, env, script) => {
 
 import {
   appendFileSync,
-  existsSync,
+  existsSync as existsSync2,
   linkSync,
   mkdirSync,
-  readdirSync,
+  readdirSync as readdirSync2,
   readFileSync,
   renameSync,
   rmdirSync,
@@ -162,10 +175,10 @@ var place = (file, id, replace) => {
 };
 var moveRuns = (folder, from, to) => try_(() => {
   const source = join2(folder, EVENTS_FOLDER, from);
-  if (!existsSync(source))
+  if (!existsSync2(source))
     return [];
   mkdirSync(join2(folder, EVENTS_FOLDER, to), { recursive: true });
-  return readdirSync(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+  return readdirSync2(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
 }).pipe(flatMap((names) => forEach(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen(try_(() => rmdirSync(join2(folder, EVENTS_FOLDER, from))).pipe(ignore)));
 var moveRun = (folder, from, to, name) => {
   const file = join2(folder, EVENTS_FOLDER, from, name);
@@ -174,7 +187,7 @@ var moveRun = (folder, from, to, name) => {
     return try_(() => rmSync(file, { force: true }));
   if (!name.endsWith(".jsonl"))
     return void_;
-  if (!existsSync(into))
+  if (!existsSync2(into))
     return try_(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_;
@@ -189,39 +202,39 @@ var moveRun = (folder, from, to, name) => {
 var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {
   const local = join2(folder, MACHINE_FILE2);
   const own = yield* readIdFile(local);
-  const alone = () => own === undefined ? place(local, newId(), existsSync(local)) : succeed3(own);
+  const alone = () => own === undefined ? place(local, newId(), existsSync2(local)) : succeed3(own);
   if (shared === undefined)
     return yield* alone();
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
   const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
-  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(orElseSucceed(() => {
+  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync2(shared)).pipe(orElseSucceed(() => {
     return;
   })));
   if (stands === undefined)
     return yield* alone();
   if (stands !== own) {
     const moved = own === undefined ? void_ : moveRuns(folder, own, stands);
-    yield* moved.pipe(andThen(place(local, stands, existsSync(local))), ignore);
+    yield* moved.pipe(andThen(place(local, stands, existsSync2(local))), ignore);
   }
   return stands;
 });
 var claudeMachineId2 = (env) => harnessOf(env) === "claude" ? succeed3(undefined) : gen(function* () {
   const plugins = join2(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join2(firstNonEmpty2(env["HOME"]) ?? homedir2(), ".claude"), "plugins", "data");
-  const named = try_(() => readdirSync(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name, "telemetry"))));
-  const folders = [telemetryFolder("claude", env, ""), ...yield* named];
+  const named = try_(() => readdirSync2(plugins)).pipe(orElseSucceed(() => []), map3((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name, "telemetry"))));
+  const folders = [claudeDefaultFolder(env), ...yield* named];
   const found = [];
   for (const candidate of folders) {
     const id = yield* readIdFile(join2(candidate, MACHINE_FILE2));
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync(join2(candidate, ".git")) || existsSync(join2(candidate, EVENTS_FOLDER))
+        used: existsSync2(join2(candidate, ".git")) || existsSync2(join2(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
 });
 var MACHINE_META_FILE2 = "meta.json";
 
-export { HARNESSES, EVENTS_FOLDER, harnessOf, telemetryFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };
+export { HARNESSES, EVENTS_FOLDER, DEFAULT_CLAUDE_DATA, harnessOf, telemetryFolder, claudeDefaultFolder, MAX_FILE_BYTES, MAX_META_BYTES, MAX_LINE_CHARS, MAX_RUN_FILES, MAX_MACHINES, sizeOf, tooLarge, tooMany, withinTotal, treeProblem, MACHINE_FILE2, LEGACY_MACHINE2, isMachineId2, MachineFailed2, sharedMachineFile2, readMachineId2, ensureMachineId2, claudeMachineId2, MACHINE_META_FILE2 };

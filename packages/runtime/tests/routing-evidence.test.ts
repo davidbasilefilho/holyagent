@@ -168,8 +168,8 @@ describe("the Codex rows follow the stated rules over the collected data", () =>
     const scores = efforts.map((effort) => frontierCodeAt(sol, effort) ?? Number.NaN)
     expect(scores).toEqual([38.29, 39.72, 39.78])
     expect((scores[2] ?? 0) - (scores[0] ?? 0)).toBeLessThan(NEAR_TIE)
-    expect(costAt(sol, "medium")).toBe(0.0199695)
-    expect(costAt(sol, "xhigh")).toBe(0.0379498)
+    expect(costAt(sol, "medium")).toBe(0.0228317)
+    expect(costAt(sol, "xhigh")).toBe(0.0448434)
     for (const key of CODE_ROLES) {
       expect(derivedEffort(key, sol), key).toBe("medium")
       expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.2-sol", thinking: "medium" })
@@ -302,13 +302,13 @@ describe("the Claude Code roles follow the same rules", () => {
     expect(derivedEffort("Worker.mechanical", sol)).toBe("medium")
   })
 
-  test("Sonnet's lower efforts do not replace Haiku xhigh: medium scores below it and costs more, high matches it at nine times the cost", () => {
+  test("Sonnet's lower efforts do not replace Haiku xhigh: medium scores below it and costs more, high matches it at eight times the cost", () => {
     expect(frontierCodeAt(sonnet, "medium")).toBeLessThan(frontierCodeAt(haiku, "xhigh") ?? 0)
     expect(costAt(sonnet, "medium")).toBeGreaterThan(costAt(haiku, "xhigh") ?? Infinity)
     expect(
       Math.abs((frontierCodeAt(sonnet, "high") ?? 0) - (frontierCodeAt(haiku, "xhigh") ?? 0)),
     ).toBeLessThan(NEAR_TIE)
-    expect(costAt(sonnet, "high")).toBeGreaterThan(9 * (costAt(haiku, "xhigh") ?? Infinity))
+    expect(costAt(sonnet, "high")).toBeGreaterThan(8 * (costAt(haiku, "xhigh") ?? Infinity))
   })
 
   test("Sonnet's measured rows rise with effort where the arena measured two", () => {
@@ -369,8 +369,8 @@ describe("costs", () => {
     for (const name of ["MiniMax-M4", "MiniMax-M3.1-Flash", "Kimi K3.1 Pro", "GLM-5.4"])
       for (const effort of ["low", "medium", "high", "xhigh", "max"])
         expect(costAt(name, effort), `${name} ${effort}`).toBeUndefined()
-    expect(costAt("GPT-6.2 Sol", "xhigh")).toBe(0.0379498)
-    expect(costAt("GLM-5.3-Flash", "max")).toBe(0.0174564)
+    expect(costAt("GPT-6.2 Sol", "xhigh")).toBe(0.0448434)
+    expect(costAt("GLM-5.3-Flash", "max")).toBe(0.0209939)
     expect(costAt("GLM-5.3-Flash", "high")).toBeUndefined()
   })
 
