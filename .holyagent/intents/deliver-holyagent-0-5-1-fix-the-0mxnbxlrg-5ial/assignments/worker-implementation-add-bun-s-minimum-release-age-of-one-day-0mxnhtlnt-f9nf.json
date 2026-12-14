@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxnhtlnt-f9nf",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "dependency age gate implementer",
+    "kind": "writer"
+  },
+  "slug": "add-bun-s-minimum-release-age-of-one-day",
+  "objective": "Add Bun's minimum release age of one day to the repository, with an exclusion list for the Pi host packages, and make the dependency updater choose only releases that pass the same gate, so bun install never meets a range it cannot satisfy.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Do not run mise run deps:update for real; no version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "bunfig.toml sets [install] minimumReleaseAge to one day (86400) and minimumReleaseAgeExcludes to the @earendil-works packages the repository depends on, by name",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "scripts/update-dependencies.ts picks, for each npm package and pi-packages.json entry, the newest stable release that is at least one day old by the packument's time field, unless the package is excluded, reading the age and the list from bunfig.toml so there is one source; a release with no usable time is treated as Bun treats it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover a release younger than the gate being skipped, an excluded package taking it anyway, a missing or malformed time, and the gate values read from bunfig.toml; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run verify passes; docs/development.md (Dependencies) explains the gate and the exclusions; no dependency pin or lockfile is edited by hand",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-release-age"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:34:43.818Z"
+}
