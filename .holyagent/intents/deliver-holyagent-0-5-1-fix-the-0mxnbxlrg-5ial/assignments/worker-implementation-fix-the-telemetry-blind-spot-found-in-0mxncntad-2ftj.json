@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxncntad-2ftj",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 5,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the telemetry fix",
+    "kind": "writer",
+    "focus": "CLI runs that never sync"
+  },
+  "slug": "fix-the-telemetry-blind-spot-found-in",
+  "objective": "Fix the telemetry blind spot found in /home/user/holyagent-work/telemetry-0.5.0.md (finding 1, read it): for the Claude Code harness, a CLI run from outside the plugin cache records into ~/.claude/plugins/data/holyagent/telemetry (packages/runtime/src/telemetry/folder.ts:38-52) while the hooks record into the plugin's own data folder (CLAUDE_PLUGIN_DATA, holyagent-<marketplace>), and only hook session-start starts the sync (packages/runtime/src/telemetry/record.ts:50-51), so CLI runs since 2026-12-11 never reached the telemetry remote. Make CLI runs and hook runs of the same machine end in the repository that syncs: prefer making the CLI find the hooks' existing telemetry folder (one that holds the machine id, push or remote configuration) before falling back to holyagent, and if that cannot cover a case, let a CLI run start the background sync too. Keep the privacy contract in docs/telemetry.md unchanged (no new recorded fields). Also show lease run apart from the slowest-commands list of the report, because its duration is the wrapped command's (finding 5). Work only in the git worktree /home/user/holyagent-telemetry-sync (branch fix/telemetry-cli-sync, from dev); every path is relative to it; your tests go in its packages/runtime/tests/telemetry*.test.ts files and the docs in its docs/telemetry.md (both listed as operational paths). Add tests that fail without the change: a CLI run outside the cache and a hook run reach the same repository; lease run does not top the slowest list. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' (prepend /root/.local/bin to PATH for mise).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A Claude Code CLI run outside the plugin cache records into the same telemetry repository the hooks sync, with a test that fails without the change",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report lists lease run apart from the slowest commands, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No new recorded field; existing telemetry folders and machine ids keep working, including the Pi and Codex harnesses",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "docs/telemetry.md describes the placement; mise run build and mise run verify pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "No commits, pushes or edits under .git or .holyagent; report the changed paths",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-sync"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-sync/packages/runtime/tests"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-sync/docs/telemetry.md"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T14:10:15.686Z"
+  },
+  "createdAt": "2026-12-14T14:10:15.686Z"
+}
