@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mxnngh55-p338",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Codex Persistent Mode implementer",
+    "kind": "writer"
+  },
+  "slug": "your-worktree-is-home-user-holyagent",
+  "objective": "Your worktree is /home/user/holyagent-codex-persistent (branch feat/codex-persistent-mode, from dev); the brief's Work tree line may wrongly name /home/user/holyagent, ignore it and work only under your worktree. Support Codex Persistent Mode (gpt-6.3-astra, effort persistent) in the Codex integration, following the accepted mechanism report /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxnms5qy-oges.md and the assessment assignment-0mxnm9pse-f8dl.md (section 2) in the same folder.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "The repository has CI: run targeted tests and mise run build locally and mise run verify once at the end; leave cross-platform validation to the PR's CI"
+  ],
+  "criteria": [
+    {
+      "text": "Codex setup never writes or overrides the reasoning effort, so a person's persistent choice survives setup and updates; a test proves an existing persistent effort is kept",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Codex root text for the gpt-6.3 family gets a short persistent-aware section: in a persistent turn the goal text becomes the Intent's criteria, wait_agent is used while specialists run, and the Intent closes only when its criteria are verified; the hillclimb skill gets a note for that family that a persistent goal carries the locked criterion, the check, the guardrails and an explicit stop clause, so persistent continuation does not override hillclimb's stop rule",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Edits go through the requirements procedure (requirements tree, family translations, coverage); the Codex root stays under its byte budget; docs/codex or the Codex README states that persistent mode is Codex-only and that HolyAgent cannot switch it on; mise run build; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-codex-persistent"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T19:12:29.129Z"
+}
