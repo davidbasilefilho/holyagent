@@ -5,7 +5,13 @@ import { delimiter, join } from "node:path"
 
 import { Effect } from "effect"
 
-import { isCaretBoundary, isMiseVersion, isPypiRange, parseMiseTools } from "./dependency-pins.ts"
+import {
+  isCaretBoundary,
+  isMiseVersion,
+  isPypiRange,
+  parseMiseTools,
+  type ReleaseGate,
+} from "./dependency-pins.ts"
 import {
   checkMiseLock,
   CommandError,
@@ -22,6 +28,7 @@ import {
   PinsBehind,
   PYPI_PACKAGE_PINS,
   pypiReleaseOf,
+  readReleaseGate,
   releaseOf,
   renderPiPins,
   renderPypiPins,
@@ -409,6 +416,188 @@ describe("releaseOf major cap", () => {
     } finally {
       await server.stop(true)
     }
+  })
+})
+
+describe("the release-age gate", () => {
+  const DAY = 86_400_000
+  const NOW = Date.UTC(2026, 11, 14, 12)
+  const ago = (ms: number) => new Date(NOW - ms).toISOString()
+  const gate = (excludes: ReadonlyArray<string> = []): ReleaseGate => ({
+    minimumAgeMs: DAY,
+    excludes,
+    now: NOW,
+  })
+
+  /** A packument with `time`, where `time` is the publish date by version, as the registry sends it. */
+  const packument = (latest: string, time: unknown, versions: ReadonlyArray<string>) =>
+    JSON.stringify({
+      "dist-tags": { latest },
+      versions: Object.fromEntries(versions.map((version) => [version, {}])),
+      ...(time === undefined ? {} : { time }),
+    })
+
+  const serve = (answer: string) => Bun.serve({ port: 0, fetch: () => new Response(answer) })
+
+  const pick = async (
+    name: string,
+    answer: string,
+    gated: ReleaseGate = gate(),
+  ): Promise<string> => {
+    const server = serve(answer)
+    try {
+      return await Effect.runPromise(
+        releaseOf(name, `http://127.0.0.1:${server.port}`, 5000, gated),
+      )
+    } finally {
+      await server.stop(true)
+    }
+  }
+
+  const FRESH = packument("1.2.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY / 2) }, [
+    "1.1.0",
+    "1.2.0",
+  ])
+
+  test("skips a release younger than the gate, even when it is the latest tag", async () => {
+    expect(await pick("pkg", FRESH)).toBe("1.1.0")
+  })
+
+  test("takes a release that is exactly as old as the gate", async () => {
+    const exact = packument("1.2.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY) }, [
+      "1.1.0",
+      "1.2.0",
+    ])
+    expect(await pick("pkg", exact)).toBe("1.2.0")
+  })
+
+  test("an excluded package takes the young release anyway", async () => {
+    expect(await pick("pkg", FRESH, gate(["pkg"]))).toBe("1.2.0")
+  })
+
+  test("a version-only exclusion exempts that version and no other", async () => {
+    const two = packument(
+      "1.3.0",
+      { "1.1.0": ago(3 * DAY), "1.2.0": ago(DAY / 4), "1.3.0": ago(DAY / 2) },
+      ["1.1.0", "1.2.0", "1.3.0"],
+    )
+    expect(await pick("pkg", two, gate(["pkg@1.2.0"]))).toBe("1.2.0")
+    expect(await pick("pkg", two, gate(["@scope/pkg@1.2.0"]))).toBe("1.1.0")
+    expect(await pick("@scope/pkg", two, gate(["@scope/pkg@1.0.0 || 1.3.0"]))).toBe("1.3.0")
+  })
+
+  test("a package without a time field passes, as in Bun", async () => {
+    expect(await pick("pkg", packument("1.2.0", undefined, ["1.1.0", "1.2.0"]))).toBe("1.2.0")
+  })
+
+  test("a version missing from time passes, one with a malformed time is refused", async () => {
+    const versions = ["1.1.0", "1.2.0", "1.3.0"]
+    const missing = packument("1.3.0", { "1.1.0": ago(3 * DAY), "1.2.0": ago(2 * DAY) }, versions)
+    expect(await pick("pkg", missing)).toBe("1.3.0")
+    for (const bad of ["not a date", "", 1_700_000_000, null, { at: "now" }]) {
+      const malformed = packument("1.3.0", { "1.2.0": ago(2 * DAY), "1.3.0": bad }, versions)
+      expect(await pick("pkg", malformed)).toBe("1.2.0")
+    }
+  })
+
+  test("a time that is not a map leaves every version without a date", async () => {
+    expect(await pick("pkg", packument("1.2.0", "yesterday", ["1.1.0", "1.2.0"]))).toBe("1.2.0")
+  })
+
+  test("fails with a SourceError when no release passes the gate", async () => {
+    const server = serve(packument("1.0.0", { "1.0.0": ago(DAY / 2) }, ["1.0.0"]))
+    try {
+      const error = await Effect.runPromise(
+        Effect.flip(releaseOf("pkg", `http://127.0.0.1:${server.port}`, 5000, gate())),
+      )
+      expect(error).toBeInstanceOf(SourceError)
+    } finally {
+      await server.stop(true)
+    }
+  })
+
+  describe("read from bunfig.toml", () => {
+    const bunfig = (text: string) => Bun.write(join(root, "bunfig.toml"), text)
+
+    test("takes the age in seconds and the excludes from the [install] table", async () => {
+      await bunfig(
+        `[install]\nminimumReleaseAge = 86400\nminimumReleaseAgeExcludes = ["a", "@b/c"]\n\n[test]\npreload = []\n`,
+      )
+      expect(await Effect.runPromise(readReleaseGate(root, NOW))).toEqual({
+        minimumAgeMs: DAY,
+        excludes: ["a", "@b/c"],
+        now: NOW,
+      })
+    })
+
+    test("leaves the gate off without a file or without an age", async () => {
+      expect((await Effect.runPromise(readReleaseGate(root, NOW))).minimumAgeMs).toBe(0)
+      await bunfig(`[test]\npreload = []\n`)
+      expect(await Effect.runPromise(readReleaseGate(root, NOW))).toEqual({
+        minimumAgeMs: 0,
+        excludes: [],
+        now: NOW,
+      })
+    })
+
+    test("fails with a FileError on a file that is not valid TOML or has a wrong type", async () => {
+      await bunfig("[install\n")
+      expect(await Effect.runPromise(Effect.flip(readReleaseGate(root, NOW)))).toBeInstanceOf(
+        FileError,
+      )
+      await bunfig(`[install]\nminimumReleaseAge = "a day"\n`)
+      expect(await Effect.runPromise(Effect.flip(readReleaseGate(root, NOW)))).toBeInstanceOf(
+        FileError,
+      )
+    })
+
+    test("steers the Pi pins: a young release is skipped unless its package is excluded", async () => {
+      const now = Date.now()
+      const young = new Date(now - 3_600_000).toISOString()
+      const old = new Date(now - 3 * DAY).toISOString()
+      const answers = {
+        "pi-web-kit": packument("0.6.0", { "0.5.0": old, "0.6.0": young }, ["0.5.0", "0.6.0"]),
+        "@scope%2Fext": packument("1.3.0", { "1.2.0": old, "1.3.0": young }, ["1.2.0", "1.3.0"]),
+      }
+      await Bun.write(
+        join(root, PI_PACKAGE_PINS),
+        JSON.stringify({ "pi-web-kit": "^0.4.0", "@scope/ext": "^1.0.0" }),
+      )
+      const server = Bun.serve({
+        port: 0,
+        fetch: (request) =>
+          new Response(answers[new URL(request.url).pathname.slice(1) as keyof typeof answers]),
+      })
+      try {
+        await bunfig(
+          `[install]\nminimumReleaseAge = 86400\nminimumReleaseAgeExcludes = ["@scope/ext"]\n`,
+        )
+        const { latest } = await Effect.runPromise(
+          surveyPiPackages(root, `http://127.0.0.1:${server.port}`),
+        )
+        // pi-web-kit 0.6.0 is a few hours old, so the newest release that passes is 0.5.0; the
+        // excluded @scope/ext takes 1.3.0 although it is as young.
+        expect(Object.fromEntries(latest)).toEqual({
+          "pi-web-kit": "^0.5.0",
+          "@scope/ext": "^1.0.0",
+        })
+      } finally {
+        await server.stop(true)
+      }
+    })
+  })
+
+  test("the repository's bunfig.toml gates at one day and excludes every @earendil-works package", async () => {
+    const repository = join(import.meta.dir, "..")
+    const found = await Effect.runPromise(readReleaseGate(repository, NOW))
+    expect(found.minimumAgeMs).toBe(DAY)
+    const locked = new Set(
+      (await Bun.file(join(repository, "bun.lock")).text())
+        .match(/"@earendil-works\/[a-z-]+"(?=: \[)/g)
+        ?.map((quoted) => quoted.slice(1, -1)),
+    )
+    expect(locked.size).toBeGreaterThan(0)
+    expect([...locked].filter((name) => !found.excludes.includes(name))).toEqual([])
   })
 })
 
