@@ -375,19 +375,22 @@ describe("the command line", () => {
 describe("a bump followed by one build", () => {
   // The build bundles the repository it sits in, so the test runs it in a copy of the sources. The
   // installed dependencies are linked, not copied, and the built plugin and Pi package are left
-  // out: the build makes them again.
+  // out: the build makes them again. The eval runs' temporary folder (`evals/run.sh`) is left out
+  // too: a run in progress keeps sockets there, which cannot be copied.
   const SKIPPED = ["node_modules", ".git", ".holyagent"]
   const BUILT = [
     ...["claude", "pi"].map((name) => join(repository, `packages/integrations/${name}/dist`)),
     join(repository, "packages/integrations/pi/dist-standalone"),
   ]
+  const EVAL_TEMP = join(repository, ".e")
 
   test("leaves every copy, the plugin and marketplace manifests included, at the new version", async () => {
     const copy = mkdtempSync(join(tmpdir(), "holyagent-build-bump-"))
     try {
       cpSync(repository, copy, {
         recursive: true,
-        filter: (path) => !BUILT.includes(path) && !SKIPPED.includes(basename(path)),
+        filter: (path) =>
+          !BUILT.includes(path) && path !== EVAL_TEMP && !SKIPPED.includes(basename(path)),
       })
       symlinkSync(
         join(repository, "node_modules"),

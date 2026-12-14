@@ -1,0 +1,56 @@
+---
+name: version-control
+description: "@catalog"
+---
+
+# Version control
+
+This skill holds how to branch, commit, push, open a pull request and merge. Whether to do each still follows your root rules: merging, force-pushing and pushing to the base, default or a protected branch need the user's approval, branches stay unless the user asks to delete one, and the history rules hold at every commit. The target repository's conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md, its branch and PR history) come first (Precedence), because the PR must be mergeable there.
+
+## Commit and PR text
+
+Commits and PR text read as the account owner wrote them, in English and the target repository's format unless its convention says otherwise. They name no agent, model or tool, Assignment, review round or "the user", and carry no attribution trailer, `Co-Authored-By`, session or "generated with" line. The history describes the change, not the process that made it, and the owner is accountable for it.
+
+Stage only the exact paths for authorized direct edits or accepted Assignments and check the staged diff for unrelated changes. In work mode include changed Intent state, excluding `.holyagent/local/`. In branch and local state modes, keep Intent state out of work commits.
+
+The target repository's conventions come first: its language, headline format (for example Conventional Commits), body style and PR template. Without a convention, write an imperative headline under about 72 characters and a short body saying why when the headline does not.
+
+## With plain Git
+
+- Identity: use the user's configured Git author. Verify it with `git var GIT_AUTHOR_IDENT` before the first commit. If missing or set to an agent, stop and report it without editing Git config.
+- Branches: start from the intended base, or the named predecessor only for a required stack with `git switch -c <name> <start>` outside a cloud session (inside one, the next bullet), named as the stack plan sets, and use a git worktree for parallel branches. `git remote -v` and `gh repo view` supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first. Work on a branch of your own as the identity rules say, and never work around a refused push.
+- In a cloud session leave the primary checkout on the assigned branch at its start commit, with no commits and no other checkout there: create each branch, work and check out commits for review in a git worktree (`git worktree add -b <name> <path> <start>`), since the session panel shows the primary checkout's diff.
+- Commits: each commit on a branch is atomic (one logical change that builds and passes the gates on its own, generated files included) and a Conventional Commit, so review and bisect stay readable.
+- Push: `git push -u origin <branch>…` at the push step of the order in Assignments and acceptance (a user instruction to the contrary outranks it); when branch mode has state for this work, push `holyagent/state` in the same step so the records reach the remote with the work. A rewrite of published history goes to the user.
+- Before a commit: read `git status` and `git diff` of the paths so the commit contains only the intended change, and check them for secrets (`.env`, keys, tokens), which stay out of history for good; if one is there, ask the user.
+- A failed hook means the commit did not happen: fix the cause, re-stage and retry the commit.
+
+## Stack plan
+
+### Shape
+
+- By default, start the work branch from the intended integration base and open one ordinary PR back to that base. Keep dependent assignments within that PR as reviewed commits. Independent deliveries may have separate PRs targeting the same base. Stack PRs only when the project or user explicitly requires it.
+- An open PR, related work or a recently updated branch does not opt the project into stacking. When a stack is explicitly required, start its first PR from the base and target only a named, related predecessor for a dependent PR. Never build on forks or other contributors’ branches without authorization.
+- Before cutting a branch, check the intended PR target against the repository’s branch rules. If a requested stack target is barred, use the permitted integration base instead. Verify real PR bases rather than inferring them from names.
+
+### Merging forward
+
+- In a required stack, when lower PRs change, merge forward with merge commits (`git merge <lower-branch>` on the branch above), once per batch of repairs, and push the affected branches together. Before stacking on a lagging open stack, merge the base into its lowest branch, then forward up the stack.
+- After a lower PR squash-merges, retarget the next PR to the base, since its commits are no longer in the base's history. If the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>` (no content change); otherwise merge the base and resolve as for any merge-forward.
+- A merge made outside review (a merge-forward, a conflict resolution, a merge from the base) gets a review of that head before any push. Never merge a generated file; rebuild it with the project's build task.
+
+### Pushing
+
+- In the same step as each push, open the pushed branch's PR ready for review with `holyagent-cli vcs pr --base <b> --title <t> --body-file <f>` (or update it with `vcs pr --update <n>`), so nothing stays only local. Each PR's head passes the gates, whether it targets the integration base or an explicitly required predecessor. Pushing the reviewed branches and opening their PRs needs no question: it is the planned last step of the work.
+- Branch names follow the repository's convention, which also decides any other branch the plan needs (an integration branch, where it is cut from and who cuts it). A base the convention names but the remote lacks is cut from the start the convention gives, carrying only that start, and pushed as part of this plan without asking (Precedence). Pushing commits onto an existing base needs the user's approval.
+- Without a convention for work branches, use `exp/<experiment>/<type>/<change>` for work with no published version and `release/<version>/<type>/<change>` when the repository has tags or releases, keeping the project's real version string. Settle that from what you already know, without searching tags or remote refs. A name grants no merge, release or deploy authority.
+
+## PR text
+
+Say what changed and why, how it was checked and what remains (only what is left for the account owner), concisely, for a reviewer who has not seen the conversation. Write it from `git diff <target>...HEAD` (the PR's actual target: the integration base, or its named predecessor in a required stack) and the full commit list, not the last commit, since the PR carries every commit on the branch. Follow the repository's PR template when one exists (`.github/pull_request_template.md` or `PULL_REQUEST_TEMPLATE/`), because reviewers expect its sections.
+
+## Merging
+
+A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good: mergeable first (the repository's protection, review bar and conventions), then readable, well organized, efficient and secure, and correct with tests where behavior changed. Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one. A valid review of the same head counts and a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it.
+
+Merge only within the authorization your root rules describe, after the rechecks they name. Choose the repository method first, then the user’s choice, then HolyAgent’s squash default, with the PR title as the Conventional summary so the base keeps one commit per PR; branch protection, merge settings and conventions decide first. For an authorized stack, recheck each actual base.

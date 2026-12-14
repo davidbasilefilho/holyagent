@@ -429,12 +429,14 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
 
   test("teach structured agent CLI results, typed flags, and report files", () => {
     const dispatch = read(join(FAMILY, "root/dispatch.md"))
+    // The dispatch steps moved to the root-internal orchestration skill; the CLI contract stays.
+    const orchestration = read(join(FAMILY, "skills/orchestration/SKILL.md"))
     expect(dispatch).toContain("holyagent-cli")
     expect(dispatch).toContain("TOON")
     expect(dispatch).toContain("typed flags")
-    expect(dispatch).toContain("`prompt` value")
-    expect(dispatch).toContain("--report-file <path>")
-    expect(dispatch).not.toMatch(/--input|\bstdin\b/)
+    expect(orchestration).toContain("`prompt` value")
+    expect(orchestration).toContain("--report-file <path>")
+    expect(`${dispatch}\n${orchestration}`).not.toMatch(/--input|\bstdin\b/)
   })
 })
 
@@ -642,7 +644,8 @@ describe("instruction sources", () => {
 
   test("all root families use the integration base unless the project or user requires a stack", () => {
     for (const family of FAMILIES) {
-      const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))
+      // The stack plan moved to the root-internal version-control skill.
+      const plan = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
       expect(plan).toContain("open one ordinary PR back to that base")
       expect(plan).toContain("Stack PRs only when the project or user explicitly requires it.")
       expect(plan).toContain("does not opt the project into stacking")
@@ -653,7 +656,8 @@ describe("instruction sources", () => {
   test("have every root create the work branch's worktree before reading the repo when on the base, default or an assigned branch, and work only there, with the cloud primary-checkout rule kept", () => {
     for (const family of FAMILIES) {
       const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
-      const control = read(join(INSTRUCTIONS, family, "root/version-control.md"))
+      // The cloud primary-checkout rule moved to the root-internal version-control skill.
+      const control = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
       expect({
         family,
         found: identity.includes(
@@ -687,12 +691,13 @@ describe("instruction sources", () => {
   test("have every root say where the branch name convention is read and settle the fallback names without searching tags or remote refs", () => {
     for (const family of FAMILIES) {
       const identity = read(join(INSTRUCTIONS, family, "root/identity.md"))
-      const plan = read(join(INSTRUCTIONS, family, "root/stack-plan.md"))
+      // Branch naming moved with the stack plan to the root-internal version-control skill.
+      const plan = read(join(INSTRUCTIONS, family, "skills/version-control/SKILL.md"))
       expect({
         family,
         found:
           /\(CONTRIBUTING, AGENTS\.md,? (or )?CLAUDE\.md, else (the names of its )?recent branch(es)?\)/.test(
-            identity,
+            `${identity}\n${plan}`,
           ),
       }).toEqual({ family, found: true })
       expect({

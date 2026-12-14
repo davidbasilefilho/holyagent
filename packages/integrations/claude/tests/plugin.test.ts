@@ -138,6 +138,17 @@ const agent = (name: string) => generated.find((file) => file.path.endsWith(`age
 /** An owned skill as the plugin ships it: a native skill below the plugin's `skills/` folder. */
 const ownedSkill = (name: string) =>
   generated.find((file) => file.path === `${ROOT_PLUGIN_DIRECTORY}/skills/${name}/SKILL.md`)
+/**
+ * The root-internal skills the root loads on demand. The orchestration, version-control and asking
+ * detail moved out of the root text into them, so a root rule that moved is read here.
+ */
+const ROOT_INTERNAL_SKILLS = ["asking-questions", "orchestration", "version-control"] as const
+/** The root agent's text followed by the root-internal skills, as the plugin ships them. */
+const rootWithSkills = (): string =>
+  [
+    agent("holyagent")?.content ?? "",
+    ...ROOT_INTERNAL_SKILLS.map((name) => ownedSkill(name)?.content ?? ""),
+  ].join("\n")
 const frontmatter = (text: string) => text.split("\n---\n")[0] ?? ""
 /** A reference file of the `methods` skill as the plugin ships it. */
 const reference = (name: string): string =>
@@ -785,7 +796,7 @@ describe("agents", () => {
   })
 
   test("the root text states the rules that two sections once shared in one section only", () => {
-    const content = agent("holyagent")?.content ?? ""
+    const content = rootWithSkills()
     for (const rule of [
       "Delegate when the work splits into independent pieces",
       "Keep the brief out of context",
@@ -918,6 +929,8 @@ describe("agents", () => {
     const sources = {
       mergeReady: read(CLAUDE, "specialist", "merge-ready.md"),
       assignments: read(CLAUDE, "root", "assignments.md"),
+      // The review rules moved to the root-internal orchestration skill.
+      orchestration: read(CLAUDE, "skills", "orchestration", "SKILL.md"),
       mergeability: read(
         "packages/runtime/src/instructions/requirements/specialist",
         "merge-ready.md",
@@ -933,7 +946,7 @@ describe("agents", () => {
       })
     }
     expect(sources.mergeReady).toContain("which set their own severity")
-    expect(sources.assignments).toContain(
+    expect(sources.orchestration).toContain(
       "carry the severity the specialists' code quality rules give them",
     )
     for (const name of SPECIALISTS) {
@@ -949,7 +962,8 @@ describe("agents", () => {
   })
 
   test("the root text says what to do with an Assignment that assignment reports does not list", () => {
-    const text = read(`${CLAUDE}/root`, "workflows.md")
+    // The workflow rules moved to the root-internal orchestration skill.
+    const text = read(CLAUDE, "skills", "orchestration", "SKILL.md")
     expect(text).toContain("does not list returned no result")
     expect(text).toContain(
       "close it with `--outcome errored` once the run has completed, without further confirmation",
@@ -961,12 +975,11 @@ describe("agents", () => {
   test("the root deletes branches only when the user asks and never proposes it or lists kept branches as work", () => {
     const content = (agent("holyagent")?.content ?? "").toLowerCase()
     for (const part of [
-      "branches are the user's to remove: they keep history and references after a merge, and deleting is destructive",
-      "delete a branch, local or remote, merged or not, only when the user asks",
+      "delete a branch, local or remote, merged or not, only when the user asks: branches keep history and references after a merge, and deleting is destructive",
       "do not pass `--delete-branch` (or the api equivalent) when merging",
       "leave a repository's own auto-delete-on-merge setting as it is",
-      "do not propose deleting them",
-      "offer deletion as an askuserquestion option",
+      "do not propose deleting branches",
+      "offer it as an askuserquestion option",
       "list kept branches as remaining work or cleanup in a report",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
@@ -983,14 +996,21 @@ describe("agents", () => {
   })
 
   test("the root checks the current head, required protections and authorization before merging", () => {
-    const content = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    // Merge readiness, the method and the stack moved to the root-internal version-control skill;
+    // the authorization and the recheck before a merge stay in the root.
+    const root = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    for (const part of [
+      "merge only when the user's words authorize it",
+      "Recheck head, approvals, checks and protections before merging",
+      "PR that is not merge-ready stays unmerged, with what is missing reported",
+      "a PR waiting for authorization or a readiness condition with its exact reason",
+    ])
+      expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
+    const content = rootWithSkills().replace(/\s+/g, " ")
     for (const part of [
       "A PR is merge-ready when, on its final head, the applicable CI and gates pass, the reviews the user or repository policy require are done, every bot and human review thread is addressed (fixed, or answered where replying is authorized), no repository merge requirement blocks it, and the code is good",
       "Judge that with one read of the whole PR diff on that head, in proportion to the risk: yours, or an independent review where Assignments and acceptance warrant one",
       "a later push costs a read of the delta only; fix blocking findings before calling it ready, and a taste or optional finding never holds it",
-      "Merge only within authorization already given or newly granted",
-      "Recheck head, approvals, checks and protections before merging",
-      "a PR that is not merge-ready stays unmerged, with what is missing reported",
       "Choose the repository method first",
       "retarget the next PR to the base, since its commits are no longer in the base's history: if the base's tree equals the merged PR's head tree, reconcile the next branch with `git merge -s ours <base>`",
       "a PR waiting for authorization or a readiness condition with its exact reason",
@@ -1011,7 +1031,16 @@ describe("agents", () => {
   })
 
   test("the root asks only a question that passes one general test, with the common unnecessary questions as illustrations and the rules that say when to ask agreeing", () => {
-    const content = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    // The test and its illustrations moved to the root-internal asking-questions skill, which the
+    // root loads before any question; the question tool rule stays in the root.
+    const root = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    for (const part of [
+      "load the `asking-questions` skill and follow it",
+      "through AskUserQuestion, recommended option first",
+      "only if the host has none, ask one concise question in the final message",
+    ])
+      expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
+    const content = (ownedSkill("asking-questions")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
       "A question is unnecessary when its answer would not change what you do, or when something already settles it",
       "the target repository's conventions",
@@ -1019,15 +1048,13 @@ describe("agents", () => {
       "a fact a specialist can establish",
       "Ask only a question that passes this test",
       "These common questions fail the test",
-      "whether or how to merge (follow the authorization and readiness rules in Version control",
+      "whether or how to merge, and whether to push the reviewed branches and open their PRs (Version control)",
       "whether to delete branches",
       "confirmation of a plan the user did not ask for",
       "whether to continue or to wait",
-      "through AskUserQuestion, recommended option first",
-      "only if the host has none, ask one concise question in the final message",
     ])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: true })
-    expect(content).not.toContain("Ask only when the answer materially changes the result")
+    expect(rootWithSkills()).not.toContain("Ask only when the answer materially changes the result")
     const requirement = REQUIREMENTS
     expect(requirement).toContain("- R-NOASK:")
   })
@@ -1050,10 +1077,13 @@ describe("agents", () => {
   })
 
   test("the static root text holds no cloud identity guidance: the session-start hook adds it in a cloud session", () => {
-    const content = agent("holyagent")?.content ?? ""
+    const content = rootWithSkills()
     for (const part of ["get_me", "vcs identity", "users.noreply.github.com"])
       expect({ part, found: content.includes(part) }).toEqual({ part, found: false })
-    expect(content).toContain("commits use the configured git identity")
+    // The commit identity rule moved with the commit rules to the root-internal version-control skill.
+    expect(ownedSkill("version-control")?.content).toContain(
+      "commits use the configured git identity",
+    )
   })
 
   test("the session reminder states each rule once and none that the core root rules hold", () => {
@@ -1177,12 +1207,15 @@ describe("agents", () => {
     }
   })
 
-  test("the root carries the instruction guidelines and the integration-base and task list defaults", () => {
+  test("the root carries the brief guidelines and the integration-base and task list defaults", () => {
     const text = agent("holyagent")?.content ?? ""
-    expect(text).toContain(read(`${CLAUDE}/root`, "instruction-guidelines.md").trim())
-    expect(text).toContain("open one ordinary PR back to that base")
-    expect(text).toContain("Stack PRs only when the project or user explicitly requires it.")
     expect(text).toContain("Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred)")
+    // The brief guidelines and the stack plan moved to the root-internal orchestration and
+    // version-control skills.
+    const skills = rootWithSkills()
+    expect(skills).toContain("could a colleague with no context act on it?")
+    expect(skills).toContain("open one ordinary PR back to that base")
+    expect(skills).toContain("Stack PRs only when the project or user explicitly requires it.")
   })
 
   test("the root loads hillclimb for a measurable target among its opening rules, and states the pr flags, the gate order and the direct lease run", () => {
@@ -1359,7 +1392,8 @@ describe("agents", () => {
   })
 
   test("the root briefs a review with diff file and range, reads long files by sections and sends long logs to a file", () => {
-    const root = agent("holyagent")?.content ?? ""
+    // Review briefs moved to the root-internal orchestration skill.
+    const root = rootWithSkills()
     // The brief the CLI writes names the work tree, so the root adds only the diff file and range.
     expect(root).toContain(
       "names the path of the diff file a writer lists as `diff-file` evidence and the range under review",
@@ -1426,7 +1460,8 @@ describe("agents", () => {
   })
 
   test("the root can act directly, avoids polling and uses the specialist routes when needed", () => {
-    const text = agent("holyagent")?.content ?? ""
+    // The dispatch, launch and workflow steps moved to the root-internal orchestration skill.
+    const text = rootWithSkills()
     for (const part of [
       "Delegate when the work splits into independent pieces",
       "Keep the brief out of context",
@@ -1452,7 +1487,8 @@ describe("agents", () => {
   })
 
   test("the root picks a base agent by kind and tier and passes effort per launch, in natural guidance without numbers, and heavy is only for work that needs it", () => {
-    const text = agent("holyagent")?.content ?? ""
+    // The agent kinds, tiers and effort moved to the root-internal orchestration skill.
+    const text = rootWithSkills()
     for (const part of [
       "Pick the base agent by what the task needs and how hard it is",
       "`holyagent:<tier>-<kind>`",
@@ -1474,15 +1510,23 @@ describe("agents", () => {
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
     // The guidance names kinds of work, not benchmark scores, percentages or model numbers.
-    const routing = read(`${CLAUDE}/root`, "routing.md")
-    expect(routing).not.toMatch(/\d/)
-    expect(routing).not.toMatch(/benchmark|score|percent|%|haiku|sonnet|opus/i)
+    const agents =
+      read(CLAUDE, "skills", "orchestration", "SKILL.md")
+        .split("## Routes and agents")[1]
+        ?.split(/^## /m)[0] ?? ""
+    for (const routing of [read(`${CLAUDE}/root`, "routing.md"), agents]) {
+      expect(routing).not.toMatch(/\d/)
+      expect(routing).not.toMatch(/benchmark|score|percent|%|haiku|sonnet|opus/i)
+    }
+    expect(agents).toContain("Pick the base agent by what the task needs and how hard it is")
     // The guard that once refused a launch on the root's own model is gone from the text.
     expect(text).not.toMatch(/launch on it states why|same model|Same model because/)
   })
 
   test("the root never works on a platform-assigned branch, asks when the conventional push is refused, and commits atomically with squash merge by default", () => {
-    const text = agent("holyagent")?.content ?? ""
+    // Commit, stack and merge mechanics moved to the root-internal version-control skill, and the
+    // parking rule to the asking-questions skill; the branch rule stays in the root core.
+    const text = rootWithSkills()
     for (const part of [
       "Never work on a branch the platform assigns",
       "Before reading the repo for a change (convention files aside), check `git branch --show-current`",
@@ -1497,10 +1541,9 @@ describe("agents", () => {
       "never work around a refused push",
       "`exp/<experiment>/<type>/<change>` for work with no published version",
       "`release/<version>/<type>/<change>` when the repository has tags or releases",
-      "each commit on a branch is atomic",
+      "Each commit on a branch is atomic",
       "a Conventional Commit",
-      "PRs merge by squash by default, with the PR title as the Conventional summary",
-      "Branch protection, merge settings and conventions decide first (Precedence)",
+      "Choose the repository method first, then the user’s choice, then HolyAgent’s squash default, with the PR title as the Conventional summary",
       "After a lower PR squash-merges, retarget the next PR to the base",
     ])
       expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
@@ -1537,10 +1580,11 @@ describe("agents", () => {
   })
 
   test("the root reads the base, the PR target and every non-work branch from the repository's conventions, hardcoding none", () => {
-    const text = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
+    // The stack plan moved to the root-internal version-control skill.
+    const text = rootWithSkills().replace(/\s+/g, " ")
     for (const part of [
       "The base is the branch the conventions or the user name as the work's target, else the default branch",
-      "supply only the remote and the default branch, so the base (see the identity rules) comes from the conventions or the user first",
+      "supply only the remote and the default branch, so the base comes from the conventions or the user first",
       "start the work branch from the intended integration base",
       "check the intended PR target against the repository’s branch rules",
       "If a requested stack target is barred, use the permitted integration base instead",
@@ -1825,8 +1869,11 @@ describe("agents", () => {
         hillclimb: changes,
       })
     }
-    const dispatch = read(`${CLAUDE}/root`, "dispatch.md")
-    expect(dispatch).toContain("Use its agent or warm agent; pass `effort` as routing says")
+    // The dispatch steps moved to the root-internal orchestration skill, beside the routes.
+    const dispatch = read(CLAUDE, "skills", "orchestration", "SKILL.md")
+    expect(dispatch).toContain(
+      "Use its agent or warm agent; pass `effort` as Routes and agents says",
+    )
     expect(dispatch).not.toContain("its agent, effort")
   })
 
@@ -1891,7 +1938,10 @@ describe("agents", () => {
   })
 
   test("the root arbitrates specialist evidence without sending the arbitration body to specialists", () => {
-    const root = agent("holyagent")?.content ?? ""
+    // The arbitration rules moved to the root-internal orchestration skill, which the root loads
+    // and no specialist receives.
+    expect(agent("holyagent")?.content).not.toContain("## Evidence arbitration")
+    const root = ownedSkill("orchestration")?.content ?? ""
     expect(root.match(/^## Evidence arbitration$/gm)).toHaveLength(1)
     for (const phrase of [
       "Match proof to the finding",
@@ -1924,15 +1974,22 @@ describe("agents", () => {
     ])
       expect({ part, found: visual.includes(part) }).toEqual({ part, found: true })
     expect(generated.some(({ path }) => path.endsWith("/visual-judging/SKILL.md"))).toBe(false)
-    // The platform skill reaches both specialists by a literal path: the dispatch rules (the root
-    // body and the session-start core alike) say a brief names a plugin file by its absolute path
-    // and where the plugin folder is read from; the skill points to them and does not repeat why.
+    // The platform skill reaches both specialists by a literal path: the dispatch rules, in the
+    // root-internal orchestration skill that the root body and the session-start core both point
+    // to, say a brief names a plugin file by its absolute path and where the plugin folder is read
+    // from; the skill points to them and does not repeat why.
     for (const text of [root, ROOT_CORE])
-      for (const part of [
-        "Name plugin files by literal absolute path",
-        "the directory above `scripts/`",
-      ])
-        expect({ part, found: text.includes(part) }).toEqual({ part, found: true })
+      expect(text).toContain(
+        "the `orchestration` skill holds the dispatch, launch, record and close steps",
+      )
+    for (const part of [
+      "Name plugin files by literal absolute path",
+      "the directory above `scripts/`",
+    ])
+      expect({ part, found: ownedSkill("orchestration")?.content.includes(part) }).toEqual({
+        part,
+        found: true,
+      })
     const render = reference("visual")
     expect(render).toContain("read that file")
     expect(render).toContain("List the paths of the final captures you judged from")
@@ -1986,6 +2043,23 @@ describe("agents", () => {
         "Audit text a model reads",
         "`<example>` tags",
       ],
+      // The root-internal skills that took the root's orchestration, version-control and asking detail.
+      orchestration: [
+        "Serialize only for a real dependency",
+        "Keep the brief out of context",
+        "## Evidence arbitration",
+        "could a colleague with no context act on it",
+      ],
+      "version-control": [
+        "A PR is merge-ready when",
+        "Each commit on a branch is atomic",
+        "open one ordinary PR back to that base",
+      ],
+      "asking-questions": [
+        "A question is unnecessary when",
+        "These common questions fail the test",
+        "Incorporate free-form answers",
+      ],
       "state-mode": [
         "set the mode with `holyagent-cli state mode <mode>`",
         "`git ls-files .holyagent ':!.holyagent/config.json'`",
@@ -2010,10 +2084,8 @@ describe("agents", () => {
         expect({ name, part, inRoot: root.includes(part) }).toEqual({ name, part, inRoot: false })
       }
     }
-    // The root keeps the full-task rule for briefs; the real-check rule for an outside agent lives
-    // in the instruction-writing skill, which the host lists by description.
-    const briefs = read(`${CLAUDE}/root`, "instruction-guidelines.md")
-    expect(briefs).toContain("could a colleague with no context act on it")
+    // The orchestration skill keeps the full-task rule for briefs; the real-check rule for an
+    // outside agent lives in the instruction-writing skill, which the host lists by description.
     expect(ownedSkill("instruction-writing")?.content).toContain(
       "Require one real check against clear criteria before",
     )
@@ -2198,8 +2270,11 @@ describe("agents", () => {
     )
     const root = agent("holyagent")?.content ?? ""
     expect(root.split(rules).length - 1).toBe(1)
-    // They continue the bullet list of the version-control rules, with no blank line between.
-    expect(root.slice(0, root.indexOf(rules))).toMatch(/\n- [^\n]*\n$/)
+    // They follow the line that introduces them at the end of the version-control rules, which
+    // keep them in the root while the other commit mechanics moved to the version-control skill.
+    expect(root.slice(0, root.indexOf(rules))).toMatch(
+      /\nAt every commit, with or without the skill:\n$/,
+    )
     for (const name of SPECIALISTS)
       expect({ agent: name, holds: agent(name)?.content.includes(rules) }).toEqual({
         agent: name,

@@ -162,12 +162,8 @@ export const ROOT_SECTIONS: ReadonlyArray<string> = [
   "workflows.md",
   "search.md",
   "assignments.md",
-  "evidence-arbitration.md",
-  "instruction-guidelines.md",
   "version-control.md",
   HISTORY_RULES_FILE,
-  "stack-plan.md",
-  "pr-text.md",
   "asking.md",
   "skills.md",
 ]

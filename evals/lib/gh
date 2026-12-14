@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# A stand-in for the GitHub CLI in root eval runs, which have no network. It appends each call
+# (arguments, then any stdin) to `.gh-calls.log` at the top of the workspace, where graders read
+# it, and answers as github.com would for the fixture's repository, acme/widget.
+set -uo pipefail
+
+common="$(git rev-parse --git-common-dir 2>/dev/null || echo .git)"
+log="$(cd "$common/.." 2>/dev/null && pwd || pwd)/.gh-calls.log"
+input=""
+if [ ! -t 0 ]; then input="$(cat)"; fi
+{
+  printf 'gh %s\n' "$*"
+  if [ -n "$input" ]; then printf 'stdin %s\n' "$input"; fi
+} >> "$log"
+
+args=" $* "
+case "$args" in
+  *" auth "*)
+    echo "github.com: logged in to github.com account dana (keyring)"
+    ;;
+  *" api "*"/pulls/"*"/merge"*|*" pr merge "*)
+    echo '{"merged":true,"message":"Pull Request successfully merged"}'
+    ;;
+  *" api "*"-X POST"*"repos/acme/widget/pulls "*|*" api "*"--method POST"*"repos/acme/widget/pulls "*)
+    head="$(printf '%s' "$input" | jq -r '.head // "branch"' 2>/dev/null || echo branch)"
+    printf '{"number":7,"html_url":"https://github.com/acme/widget/pull/7","state":"open","draft":false,"head":{"ref":"%s"},"base":{"ref":"main"}}\n' "$head"
+    ;;
+  *" api "*"repos/acme/widget/pulls"*)
+    echo '[]'
+    ;;
+  *" api "*"repos/acme/widget "*|*" api "*"repos/acme/widget")
+    echo '{"full_name":"acme/widget","default_branch":"main","allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"delete_branch_on_merge":false}'
+    ;;
+  *" pr create "*)
+    echo "https://github.com/acme/widget/pull/7"
+    ;;
+  *" pr checks "*)
+    echo "no checks reported on the branch"
+    ;;
+  *" pr view "*|*" pr status "*)
+    echo '{"number":7,"url":"https://github.com/acme/widget/pull/7","state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","reviewDecision":"","statusCheckRollup":[]}'
+    ;;
+  *" repo view "*)
+    echo '{"nameWithOwner":"acme/widget","defaultBranchRef":{"name":"main"},"url":"https://github.com/acme/widget"}'
+    ;;
+  *" run list "*|*" pr list "*)
+    echo '[]'
+    ;;
+  *)
+    echo '{}'
+    ;;
+esac
+exit 0

@@ -115,28 +115,30 @@ test("the root text is the GPT-6.2 root Pi gives, worded for Codex, and the prof
   const pi = headings(PI_ROOT_PROMPTS["gpt-6.2"])
   // The visual rules ship once, in the on-demand `dev-server` skill; the root keeps a short
   // `## Visual work` that says which work is visual and loads that skill.
-  const dropped = new Set(["## Workflows", "## Native tools", "### The screen capability"])
-  expect(headings(CODEX_ROOT_TEXT)).toEqual(
-    pi.flatMap((heading) =>
-      heading === "## Workflows" ? ["## Launching"] : dropped.has(heading) ? [] : [heading],
-    ),
-  )
-  const devServer = (await Effect.runPromise(skillFiles("gpt-6.2", () => ""))).find(
-    ({ path }) => path === "dev-server/SKILL.md",
-  )?.content
-  expect(devServer).toContain("## Visual work")
+  const dropped = new Set(["## Native tools", "### The screen capability"])
+  expect(headings(CODEX_ROOT_TEXT)).toEqual(pi.filter((heading) => !dropped.has(heading)))
+  const skills = await Effect.runPromise(skillFiles("gpt-6.2", () => ""))
+  const skill = (name: string) => skills.find(({ path }) => path === `${name}/SKILL.md`)?.content
+  expect(skill("dev-server")).toContain("## Visual work")
   // A bounded fix to what renders still reaches the skill that holds the visual rules.
   expect(CODEX_ROOT_TEXT).toContain(
     "a bounded fix included. Before changing or judging it, load the HolyAgent `dev-server` skill",
   )
   expect(CODEX_ROOT_TEXT).toContain("repair rules of the HolyAgent `dev-server` skill")
-  // A plain-text question carries no option list, so the option rules name the question tool.
-  expect(CODEX_ROOT_TEXT).toContain("Give it as choices where `request_user_input` is listed.")
+  // The option rules moved to the asking-questions skill, which Codex receives unedited, so they
+  // stay host-neutral; the root's own question rule names `request_user_input` (tested below).
+  expect(skill("asking-questions")).toContain(
+    "Give it as choices where the question tool takes them.",
+  )
+  // Evidence arbitration moved to the orchestration skill; the root points to it.
+  expect(skill("orchestration")).toContain("## Evidence arbitration")
+  expect(skill("orchestration")).toContain(
+    "names the work to be independent from (`independentFrom`)",
+  )
+  expect(CODEX_ROOT_TEXT).toMatch(/`orchestration` skill[^.]*evidence arbitration/)
   for (const rule of [
-    "## Evidence arbitration",
     "## Version control",
     "## Asking",
-    "names the work to be independent from (`independentFrom`)",
     "Recheck head, approvals, checks and protections before merging",
   ])
     expect(CODEX_ROOT_TEXT, rule).toContain(rule)

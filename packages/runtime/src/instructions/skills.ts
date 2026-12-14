@@ -367,6 +367,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
   readonly standalone?: string
 }> = [
   {
+    name: "asking-questions",
+    when: "you are about to ask the user a question, or the user asks to be asked whenever something is ambiguous",
+    roles: [],
+  },
+  {
     name: "babysit",
     standalone: "delivery",
     when: "a finished change must reach its destination: you are about to open its PR, or have just pushed it, updated its PR or merged it, or you take over someone else's PR, and its checks, reviews and authorized outputs need following",
@@ -405,6 +410,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     roles: [...RoleTask.literals, ...AgentKind.literals],
   },
   {
+    name: "orchestration",
+    when: "you are about to draft or dispatch the first Assignment of a piece of work, plan parallel writers or a fan-out, choose a route, agent or reviewer, judge a contested finding or write a workflow script",
+    roles: [],
+  },
+  {
     name: "state-mode",
     when: "you are about to run the first `intent create` in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`), or work is resumed or handed off",
     roles: [],
@@ -413,6 +423,11 @@ export const OWNED_SKILLS: ReadonlyArray<{
     name: "user-busy",
     standalone: "delivery",
     when: "the user is away, busy or says not to ask",
+    roles: [],
+  },
+  {
+    name: "version-control",
+    when: "you are about to make the first branch or worktree, commit, push, pull request or merge of a piece of work",
     roles: [],
   },
   {
