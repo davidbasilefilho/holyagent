@@ -8,8 +8,8 @@ import {
   telemetryReport2,
   renderReportJson2,
   renderReportText2
-} from "./ptdag2vs.js";
-import"./49xr6050.js";
+} from "./sem95x29.js";
+import"./9pq9g5fn.js";
 import"./btwwa9nt.js";
 import"./613zeda3.js";
 export {

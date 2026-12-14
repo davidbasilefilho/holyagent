@@ -19,7 +19,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./49xr6050.js";
+} from "./9pq9g5fn.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -41,11 +41,11 @@ import {
   remoteProblem,
   githubRepository,
   adoptableRemote
-} from "./03jhja20.js";
+} from "./g1858xs3.js";
 import {
   optedOut,
   SYNCED_FILE
-} from "./8xtf5d3v.js";
+} from "./5mcs2dee.js";
 import {
   spawn
 } from "./40xk4zkv.js";
