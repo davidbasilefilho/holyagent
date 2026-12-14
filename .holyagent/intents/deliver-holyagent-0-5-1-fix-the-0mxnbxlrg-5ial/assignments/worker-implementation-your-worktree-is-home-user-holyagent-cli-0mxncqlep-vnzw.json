@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxncqlep-vnzw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of CLI acceptance, work-tree and role-name fixes",
+    "kind": "writer"
+  },
+  "slug": "your-worktree-is-home-user-holyagent-cli",
+  "objective": "Your worktree is /home/user/holyagent-cli-ux (branch feat/cli-acceptance-worktree-roles, from dev). Implement items 2, 3 and 4 of /home/user/holyagent-work/six-defects-trace.md (read sections 2 to 4) as three separate, self-contained changes I will commit one by one (keep them in distinct files where you can and list which paths belong to which item): (2) acceptance: number an Assignment's criteria in the brief (renderPrompt, packages/core/src/api/report.ts:293-299) and let 'assignment close --accept' match an evidence line by criterion number ('1', '#1', 'criterion 1'), by its text as today, by a unique prefix, or by meaning when exactly one criterion clearly matches on content words (a conservative, deterministic similarity with a margin over the runner-up; never accept an ambiguous match); keep 'c1' for goal criteria; still require evidence for every criterion; on refusal list the report keys that matched nothing and the criteria left uncovered. The maintainer asked for 'accept by criterion number or by meaning, with evidence'. (3) work tree: add an optional work-tree parameter (flag and input field) to 'assignment dispatch' and 'assignment start', validated as an existing git worktree of the same repository (see operationalWorktrees, packages/core/src/state/tree.ts:405), and use it as the brief's and prompt's work tree; state and Intent still resolve from the current directory. Also accept an absolute path inside that work tree where today absolute ownership paths are refused, or make the refusal hint name the work-tree flag. (4) names: make role names and criterion dimensions case-insensitive at decode time (route.ts:31, assignment.ts:42), show the full list of valid roles instead of '… (18 choices)', and give a 'did you mean' suggestion for an unknown command or subcommand (engine.ts:441-451), including 'version' pointing to --version (telemetry shows agents running 'holyagent-cli version' and failing with exit 2; accepting 'version' as an alias of --version is also fine). Add tests for each that fail without the change. Update docs/agent-cli-output.md or the CLI docs that describe these commands. Before anything, note: the brief's 'Work tree:' line names /home/user/holyagent because of the very CLI defect being fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Write JSDoc on exported functions and types, use Effect and Effect Schema as AGENTS.md says. Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "close --accept matches by number, text, unique prefix or one clear meaning match, refuses ambiguity, lists unmatched keys, and still needs evidence for every criterion; tested",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "dispatch and start take a validated work-tree parameter that the brief and prompt use; tested",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Role names and dimensions are case-insensitive, the role list is complete, and unknown commands (version included) get a suggestion; tested",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Existing CLI output, TOON shapes and tests keep working except where the change is intended",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Docs describe the new inputs; mise run build and mise run verify pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Only items 2 to 4; no commits, pushes or edits under .git or .holyagent; report the changed paths per item",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-cli-ux"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T14:12:25.442Z"
+  },
+  "createdAt": "2026-12-14T14:12:25.442Z"
+}
