@@ -1088,7 +1088,7 @@ describe("holyagent setup, Pi packages", () => {
       "- pi npm:@juicesharp/rpiv-todo: removed with pi remove npm:@juicesharp/rpiv-todo; its feature is off",
     )
     expect(await recordedPackages()).toEqual([
-      { file: globalSettings(), packages: [DEFAULT_SOURCES[0]] },
+      { file: globalSettings(), packages: [DEFAULT_SOURCES[0] as string] },
     ])
   })
 
