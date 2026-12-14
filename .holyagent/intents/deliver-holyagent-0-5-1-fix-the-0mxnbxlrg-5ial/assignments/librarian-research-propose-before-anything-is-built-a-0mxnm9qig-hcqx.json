@@ -9,7 +9,7 @@
   },
   "slug": "propose-before-anything-is-built-a",
   "objective": "Propose, before anything is built, a design for reusable hillclimbs (and reusable persistent hillclimbs where Codex Persistent Mode exists): a saved hillclimb stored as structured data where HolyAgent state lives (state branch, current branch or local per the project's state mode), translated into a real Agent Skill that every harness discovers and invokes natively, and usable automatically by a session already running when it becomes a skill, in Claude Code, Pi and Codex. The frontend benchmark hillclimb becomes the first one.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: change no repository file; write only your report to /home/user/holyagent-work/reports/.holyagent/local/reports/<assignment id>.md. Read source from a fresh checkout at /home/user/holyagent-lib-consolidate (dev) without editing it"
@@ -37,5 +37,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T18:39:22.428Z"
+  },
   "createdAt": "2026-12-14T18:39:15.064Z"
 }
