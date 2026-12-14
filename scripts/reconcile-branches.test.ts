@@ -10,6 +10,7 @@ import {
   conflictComment,
   type Context,
   main,
+  reconcileDev,
   reconcileDevIntoPulls,
   reconcileIn,
   reconcileMainIntoDev,
@@ -793,6 +794,63 @@ describe("dev into open pull requests", () => {
   })
 })
 
+describe("a push to dev", () => {
+  test("makes main an ancestor of dev when a run on main could not, then refreshes the pull requests", async () => {
+    const box = await sandbox()
+    const { squash, released, dev } = await releasedHistory(box)
+    const tip = await prBranch(box, "feature-b", dev, { "d.txt": "d\n" })
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    state.commitPulls.set(squash, [releasePull(squash, released)])
+    state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+
+    await succeeds(reconcileDev(contextFor(box, api)))
+
+    const after = await remoteSha(box, "dev")
+    expect((await g(box.remote, "rev-list", "--parents", "-n", "1", after)).split(" ")).toEqual([
+      after,
+      dev,
+      squash,
+    ])
+    expect(await remoteTree(box, "dev")).toBe(await g(box.seed, "rev-parse", `${dev}^{tree}`))
+    // The pull request was brought up to date with the dev that now holds main.
+    expect(await remoteIsAncestor(box, after, "feature-b")).toBe(true)
+    expect(await g(box.remote, "show", "feature-b:d.txt")).toBe("d")
+  })
+
+  test("still refreshes the pull requests when main cannot be reconciled, and fails naming why", async () => {
+    const box = await sandbox()
+    const { dev } = await releasedHistory(box)
+    const tip = await prBranch(box, "feature-b", dev, { "d.txt": "d\n" })
+    await commit(box.seed, { "e.txt": "e\n" }, "feat: four")
+    await publish(box)
+    const { api, state } = fakeGitHub(box)
+    // No merged pull request from dev is known for main, so the main guard refuses.
+    state.pulls = [pullOf({ number: 3, head: "feature-b", headSha: tip })]
+    const devBefore = await remoteSha(box, "dev")
+
+    const message = await failsWith(reconcileDev(contextFor(box, api)))
+
+    expect(message).toContain("main is not an ancestor of dev")
+    expect(message).toContain("exactly one pull request from dev")
+    expect(await remoteSha(box, "dev")).toBe(devBefore)
+    expect(await remoteIsAncestor(box, devBefore, "feature-b")).toBe(true)
+  })
+
+  test("leaves dev alone when main is already in it", async () => {
+    const box = await sandbox()
+    const base = await devHistory(box)
+    await squashOnDev(box, base, { "a.txt": "1\n2 dev\n3\n" })
+    await publish(box)
+    const { api } = fakeGitHub(box)
+    const before = await remoteSha(box, "dev")
+
+    await succeeds(reconcileDev(contextFor(box, api)))
+
+    expect(await remoteSha(box, "dev")).toBe(before)
+  })
+})
+
 describe("where the merges run", () => {
   /** A folder that stands for RUNNER_TEMP, removed with the sandboxes. */
   const tempFolder = async () => {
@@ -909,6 +967,42 @@ describe("the entry point", () => {
     expect(result.exitCode).toBe(1)
     expect(result.errors.join("\n")).toContain("RECONCILE_TOKEN is not set")
     expect(result.errors.join("\n")).toContain("GitHub App installation token")
+  })
+
+  test("an empty token is reported as not set", async () => {
+    const result = await run(["main"], { RECONCILE_TOKEN: "", GITHUB_REPOSITORY: "o/r" })
+    expect(result.exitCode).toBe(1)
+    expect(result.errors.join("\n")).toContain("RECONCILE_TOKEN is not set")
+  })
+
+  /** An installation token as GitHub has minted them since 2026: `ghs_<app id>_<JWT>`. */
+  const base64url = (length: number) =>
+    Array.from({ length }, (_, index) =>
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".charAt((index * 7) % 64),
+    ).join("")
+  const statelessToken = `ghs_1234567_${base64url(36)}.${base64url(380)}.${base64url(86)}`
+
+  test("accepts a stateless installation token of about 520 characters", async () => {
+    expect(statelessToken.length).toBeGreaterThan(500)
+    // The token passes its check, so the run stops at the next one, the repository name.
+    const result = await run(["dev"], { RECONCILE_TOKEN: statelessToken, GITHUB_REPOSITORY: "o" })
+    expect(result.exitCode).toBe(1)
+    expect(result.errors.join("\n")).not.toContain("RECONCILE_TOKEN")
+    expect(result.errors.join("\n")).toContain("GITHUB_REPOSITORY")
+  })
+
+  test.each([
+    ["too short", "ghs_short"],
+    ["with a line break", `${statelessToken.slice(0, 40)}\n${statelessToken.slice(40)}`],
+    ["with a space", `ghs_${"x".repeat(30)} ${"y".repeat(30)}`],
+    ["longer than 4096 characters", "x".repeat(4097)],
+  ])("reports a token %s as malformed, without printing it", async (_, token) => {
+    const result = await run(["main"], { RECONCILE_TOKEN: token, GITHUB_REPOSITORY: "o/r" })
+    expect(result.exitCode).toBe(1)
+    const errors = result.errors.join("\n")
+    expect(errors).toContain("RECONCILE_TOKEN is malformed")
+    expect(errors).toContain(`got ${token.length} characters`)
+    expect(errors).not.toContain(token.slice(0, 20))
   })
 
   test.each([[[]], [["feature"]], [["main", "dev"]]])("rejects the arguments %j", async (args) => {
