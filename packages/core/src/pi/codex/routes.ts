@@ -23,7 +23,7 @@ const choice = (model: string, thinking: Thinking): RouteChoice => ({ model, thi
  * medium; the root and the two visual specialists on Sol at `xhigh`; the writing specialists on
  * Terra at `xhigh`, the highest level Pi runs it at. Medium is what the heavy rule gives over
  * FrontierCode 2.0 (1 of the Coding Agent Index's 3 components): 38.29 against 39.78 at `xhigh`,
- * inside the 2-point near-tie, at $0.0199695 against $0.0379498 per task. The light specialists
+ * inside the 2-point near-tie, at $0.0228317 against $0.0448434 per task. The light specialists
  * take the best points per subscription dollar among the runnable levels of a model whose index at
  * max reaches the quality floor (Luna is below it). The root and the visual specialists stay at
  * `xhigh` because the boards that judge them (E7 and E8, E5 and E6) hold Sol's rows at max only, so

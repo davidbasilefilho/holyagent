@@ -15,7 +15,7 @@ import { DOMAIN_ORDER, ROLE_DOMAIN, type Basis, type Domain } from "./domains.ts
 
 /**
  * The evidence behind each role's model and effort and documented in docs/routing-evidence.md: the
- * routing dataset (`../routing/primary-data.ts`, read 2026-12-10: the Coding Agent Index at max and
+ * routing dataset (`../routing/primary-data.ts`, read 2026-12-14: the Coding Agent Index at max and
  * FrontierCode 2.0 per level from their publishers, MyPriors' subscription cost per task), the
  * arena.ai boards (read 2026-12-07) and the board each role is judged on. The arena rows are the
  * routed models plus GPT-6.1 Sol, which the conflicts cite; the full boards are in the docs.
@@ -44,12 +44,12 @@ export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E1: {
     name: "Coding Agent Index at max (AA's method on the components' primary sources)",
     url: "https://artificialanalysis.ai/methodology/coding-agents-benchmarking",
-    date: "2026-12-10",
+    date: "2026-12-14",
   },
   E12: {
     name: "FrontierCode 2.0 per reasoning level (1 of 3 components of E1)",
     url: "https://cognition.com/frontiercode",
-    date: "2026-12-10",
+    date: "2026-12-14",
   },
   E5: {
     name: "arena.ai WebDev",

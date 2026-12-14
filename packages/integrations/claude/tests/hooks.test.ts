@@ -22,6 +22,7 @@ import {
   ROOT_TAKEOVER,
   SESSION_REMINDER,
 } from "../../../runtime/src/cli/sessioncontext.ts"
+import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { toPosix } from "../../../runtime/src/domain/paths.ts"
 import { BASE_AGENTS, ROUTES } from "../../../runtime/src/domain/route.ts"
 import { ROOT_CORE } from "../../../runtime/src/instructions/claude-5.5/root-core.ts"
@@ -2033,6 +2034,195 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       await rm(blocked, { recursive: true, force: true })
     }
   })
+
+  describe("a plugin update while the session is open", () => {
+    // The next major version and above, so the folders below are newer than the build under test.
+    const MAJOR = Number(BUNDLED_VERSION.split(".")[0]) + 1
+    const NEWER = `${MAJOR}.0.0`
+    const NEWEST = `${MAJOR}.1.0`
+    const ROOT_AGENT = { agent_type: "holyagent" }
+    const markerOf = (markers: string, name: string) => join(folderIn(markers), name)
+
+    /**
+     * A plugin cache as the host lays it out, `plugins/cache/<marketplace>/<plugin>/<version>`,
+     * holding the folder of the build under test, and a temporary folder of its own for the session
+     * markers. `install` adds a version folder, as a plugin update does.
+     */
+    const withCache = async (
+      body: (cache: {
+        readonly env: Record<string, string>
+        readonly plugin: string
+        readonly markers: string
+        readonly install: (version: string) => Promise<void>
+      }) => Promise<void>,
+    ) => {
+      const folder = await mkdtemp(join(tmpdir(), "holyagent-hook-cache-"))
+      const plugin = join(folder, "plugins", "cache", "market", "holyagent")
+      const markers = join(folder, "tmp")
+      try {
+        await mkdir(join(plugin, BUNDLED_VERSION), { recursive: true })
+        await mkdir(markers)
+        await body({
+          env: { CLAUDE_PLUGIN_ROOT: join(plugin, BUNDLED_VERSION), ...temporaryIn(markers) },
+          plugin,
+          markers,
+          install: (version) => mkdir(join(plugin, version)),
+        })
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    }
+    const startRoot = (id: string, env: Record<string, string>, source = "startup") =>
+      hook("session-start", { ...start(id, source), ...ROOT_AGENT }, project, env)
+    const promptRoot = (id: string, env: Record<string, string>) =>
+      root("root-rules", prompt(id, ROOT_AGENT), env)
+    /** The line a prompt added, with the checks every answer has to pass. */
+    const said = (result: { stdout: string; stderr: string; code: number }) => {
+      expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
+      expect(addedContext(result.stdout)?.hookEventName).toBe("UserPromptSubmit")
+      return additionalOf(result.stdout)
+    }
+
+    test("tells the root once after an update, and once more for a still newer version, never while the version is the same", async () => {
+      await withCache(async ({ env, install }) => {
+        expect(await startRoot("u1", env)).toEqual(nothing)
+        expect(await promptRoot("u1", env)).toEqual(nothing)
+        await install(NEWER)
+        const first = said(await promptRoot("u1", env))
+        expect(first).toContain(`this session runs HolyAgent ${BUNDLED_VERSION}`)
+        expect(first).toContain(`${NEWER} is installed`)
+        expect(first).toContain(`restart it to load ${NEWER}`)
+        expect(first).not.toContain("\n")
+        expect(await promptRoot("u1", env)).toEqual(nothing)
+        expect(await promptRoot("u1", env)).toEqual(nothing)
+        await install(NEWEST)
+        const again = said(await promptRoot("u1", env))
+        expect(again).toContain(`${NEWEST} is installed`)
+        expect(again).toContain(`this session runs HolyAgent ${BUNDLED_VERSION}`)
+        expect(await promptRoot("u1", env)).toEqual(nothing)
+      })
+    })
+
+    test("keeps sessions apart: each open session is told once", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(NEWER)
+        expect(said(await promptRoot("u2a", env))).toContain(`${NEWER} is installed`)
+        expect(said(await promptRoot("u2b", env))).toContain(`${NEWER} is installed`)
+        expect(await promptRoot("u2a", env)).toEqual(nothing)
+        expect(await promptRoot("u2b", env)).toEqual(nothing)
+      })
+    })
+
+    test("compares versions by value: 0.10.0 is newer than 0.9.0", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(`${MAJOR}.9.0`)
+        await install(`${MAJOR}.10.0`)
+        expect(said(await promptRoot("u3", env))).toContain(`${MAJOR}.10.0 is installed`)
+      })
+    })
+
+    test("compares with the version session-start recorded, and a later session-start records the version it runs", async () => {
+      await withCache(async ({ env, markers }) => {
+        await startRoot("u4", env)
+        const file = markerOf(markers, "u4.started")
+        expect(await readFile(file, "utf8")).toBe(BUNDLED_VERSION)
+        // A session that started on an older plugin than the one installed now.
+        await writeFile(file, "0.0.1")
+        const told = said(await promptRoot("u4", env))
+        expect(told).toContain("this session runs HolyAgent 0.0.1")
+        expect(told).toContain(`${BUNDLED_VERSION} is installed`)
+        // A resumed session may be a new process that loaded the newer plugin: its record follows.
+        await startRoot("u4", env, "resume")
+        expect(await readFile(file, "utf8")).toBe(BUNDLED_VERSION)
+      })
+    })
+
+    test("a session that never ran session-start compares with the version of the hook that runs", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(NEWER)
+        expect(said(await promptRoot("u5", env))).toContain(
+          `this session runs HolyAgent ${BUNDLED_VERSION}, but ${NEWER} is installed`,
+        )
+      })
+    })
+
+    test("a main thread that is not the root gets the rules and the line in one context, and the line only once", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(NEWER)
+        const first = said(await root("root-rules", prompt("u6"), env))
+        expect(first).toContain("You are the root.")
+        expect(first).toContain(`${NEWER} is installed`)
+        expect(await root("root-rules", prompt("u6"), env)).toEqual(nothing)
+      })
+    })
+
+    test("a session that already has its rules is told of the update by itself", async () => {
+      await withCache(async ({ env, install }) => {
+        const started = await hook("session-start", start("u7"), project, env)
+        expect(additionalOf(started.stdout)).toContain("You are the root.")
+        expect(await root("root-rules", prompt("u7"), env)).toEqual(nothing)
+        await install(NEWER)
+        const told = said(await root("root-rules", prompt("u7"), env))
+        expect(told).toContain(`${NEWER} is installed`)
+        expect(told).not.toContain("You are the root.")
+      })
+    })
+
+    test("delivers once when prompts of one session race", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(NEWER)
+        const results = await Promise.all(Array.from({ length: 6 }, () => promptRoot("u8", env)))
+        expect(results.filter((result) => result.stdout !== "")).toHaveLength(1)
+        for (const result of results)
+          expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
+      })
+    })
+
+    test("says nothing for a subagent, a specialist, a payload with no usable session, a later event and a PreToolUse", async () => {
+      await withCache(async ({ env, install }) => {
+        await install(NEWER)
+        for (const payload of [
+          prompt("u9", { agent_id: "agent-1", agent_type: "general-purpose" }),
+          prompt("u9", { agent_id: "agent-1" }),
+          prompt("u9", { agent_type: "holyagent:worker-debugging" }),
+          prompt("../escape", ROOT_AGENT),
+          prompt("", ROOT_AGENT),
+          { hook_event_name: "UserPromptSubmit", ...ROOT_AGENT },
+          { hook_event_name: "Stop", session_id: "u9", ...ROOT_AGENT },
+          tool("u9", ROOT_AGENT),
+        ]) {
+          expect(await root("root-rules", payload, env)).toEqual(nothing)
+          expect(await root("root-rules", payload, { ...env, ...CLOUD_ENV })).toEqual(nothing)
+        }
+        // None of them used up the notice.
+        expect(said(await promptRoot("u9", env))).toContain(`${NEWER} is installed`)
+      })
+    })
+
+    test("says nothing where there is no plugin cache to compare: another plugin folder, none set, a missing one", async () => {
+      await withCache(async ({ env, plugin, install }) => {
+        await install(NEWER)
+        await mkdir(join(plugin, "checkout"))
+        const { CLAUDE_PLUGIN_ROOT: _installed, ...unset } = env
+        for (const changed of [
+          { ...env, CLAUDE_PLUGIN_ROOT: join(plugin, "checkout") },
+          unset,
+          { ...env, CLAUDE_PLUGIN_ROOT: join(plugin, "missing", BUNDLED_VERSION) },
+        ])
+          expect(await promptRoot("u10", changed)).toEqual(nothing)
+      })
+    })
+
+    test("says nothing when the marker folder cannot be used, and the hooks still answer", async () => {
+      await withCache(async ({ env, markers, install }) => {
+        await install(NEWER)
+        await writeFile(folderIn(markers), "a file where the folder should be")
+        expect(await startRoot("u11", env)).toEqual(nothing)
+        expect(await promptRoot("u11", env)).toEqual(nothing)
+        expect(await promptRoot("u11", env)).toEqual(nothing)
+      })
+    })
+  })
 })
 
 describe("hook session-start, when the project state cannot be read", () => {
@@ -2358,55 +2548,70 @@ describe("the hooks as the host runs them", () => {
     expect(broken.stderr).toStartWith("holyagent hook workflow: ")
   })
 
-  test("each hook entry that is not the CLI answers exactly as the full CLI does, for every payload", async () => {
-    const small = (await entries()).filter(
+  /** The hooks that run from a bundle of their own: every one that reads the project or the rules. */
+  const SMALL_HOOKS = [
+    "agent-launch",
+    "cloud-child",
+    "root-rules",
+    "session-start",
+    "stop-reminder",
+  ] as const
+
+  /** The entries of {@link SMALL_HOOKS}; the gated rules hook is another entry of `root-rules`. */
+  const smallEntries = async () =>
+    (await entries()).filter(
       (entry) =>
-        ["session-start", "root-rules", "agent-launch", "cloud-child", "stop-reminder"].includes(
-          entry.name,
-        ) && !entry.args.some((arg) => arg.endsWith("/cloud-gate.js")),
+        (SMALL_HOOKS as ReadonlyArray<string>).includes(entry.name) &&
+        !entry.args.some((arg) => arg.endsWith("/cloud-gate.js")),
     )
-    // Every hook of hooks.json that reads the project or the rules runs from its own bundle.
-    expect(small.map((entry) => entry.name).toSorted()).toEqual([
-      "agent-launch",
-      "cloud-child",
-      "root-rules",
-      "session-start",
-      "stop-reminder",
-    ])
+
+  test("every hook of hooks.json that reads the project or the rules runs from its own bundle, not the full CLI", async () => {
+    const small = await smallEntries()
+    expect(small.map((entry) => entry.name).toSorted()).toEqual([...SMALL_HOOKS])
     for (const entry of small)
       expect(entry.args.some((arg) => arg.endsWith("/holyagent.js"))).toBe(false)
-    const payloads: ReadonlyArray<unknown> = [
-      { hook_event_name: "UserPromptSubmit", session_id: "same-1", prompt: "x" },
-      { hook_event_name: "UserPromptSubmit", session_id: "../escape" },
-      { hook_event_name: "UserPromptSubmit", agent_type: "holyagent", session_id: "same-2" },
-      { hook_event_name: "UserPromptSubmit", agent_id: "sub", session_id: "same-3" },
-      { hook_event_name: "SessionStart", source: "startup", session_id: "same-4" },
-      {
-        hook_event_name: "Stop",
-        session_id: "same-5",
-        stop_hook_active: false,
-        background_tasks: [],
-        session_crons: [],
-      },
-      {
-        hook_event_name: "PostToolUse",
-        session_id: "same-6",
-        tool_name: "Agent",
-        tool_input: { prompt: "Role: Worker.implementation. Assignment: assignment-0abc-defg." },
-        tool_response: { agentId: "agent-1" },
-      },
-      {
-        hook_event_name: "PostToolUse",
-        session_id: "same-7",
-        tool_name: "mcp__claude-code-remote__create_session",
-        tool_response: { id: "session_1" },
-      },
-      "not json",
-      "[]",
-      "",
-    ]
-    for (const entry of small)
-      for (const payload of payloads) {
+  })
+
+  const PARITY_PAYLOADS: ReadonlyArray<unknown> = [
+    { hook_event_name: "UserPromptSubmit", session_id: "same-1", prompt: "x" },
+    { hook_event_name: "UserPromptSubmit", session_id: "../escape" },
+    { hook_event_name: "UserPromptSubmit", agent_type: "holyagent", session_id: "same-2" },
+    { hook_event_name: "UserPromptSubmit", agent_id: "sub", session_id: "same-3" },
+    { hook_event_name: "SessionStart", source: "startup", session_id: "same-4" },
+    {
+      hook_event_name: "Stop",
+      session_id: "same-5",
+      stop_hook_active: false,
+      background_tasks: [],
+      session_crons: [],
+    },
+    {
+      hook_event_name: "PostToolUse",
+      session_id: "same-6",
+      tool_name: "Agent",
+      tool_input: { prompt: "Role: Worker.implementation. Assignment: assignment-0abc-defg." },
+      tool_response: { agentId: "agent-1" },
+    },
+    {
+      hook_event_name: "PostToolUse",
+      session_id: "same-7",
+      tool_name: "mcp__claude-code-remote__create_session",
+      tool_response: { id: "session_1" },
+    },
+    "not json",
+    "[]",
+    "",
+  ]
+
+  // One test for each hook, with its own timeout: every payload goes through the hook's own bundle
+  // and through the full CLI, so a hook makes 22 process starts, about 3 s alone. All five in one
+  // test made 110 in a row, 12 to 29 s on the CI runners and so close to the limit that a loaded
+  // runner could cross it.
+  for (const name of SMALL_HOOKS)
+    test(`the ${name} hook entry answers exactly as the full CLI does, for every payload`, async () => {
+      const entry = (await smallEntries()).find((candidate) => candidate.name === name)
+      if (entry === undefined) throw new Error(`no ${name} entry of its own`)
+      for (const payload of PARITY_PAYLOADS) {
         const markers = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
         const again = await mkdtemp(join(tmpdir(), "holyagent-hook-same-markers-"))
         const env = (folder: string) => ({
@@ -2428,9 +2633,7 @@ describe("the hooks as the host runs them", () => {
           await rm(again, { recursive: true, force: true })
         }
       }
-    // 110 process starts in a row (5 entries, 11 payloads, each through its own bundle and the full
-    // CLI): about 12 s alone, and more than twice that while the heavier test files share the runner.
-  }, 90_000)
+    })
 
   test("no hook guards the model of a launch: the entry is gone from hooks.json and the CLI no longer has the command", async () => {
     expect((await entries()).map((entry) => entry.name)).not.toContain("model-guard")

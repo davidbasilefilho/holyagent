@@ -111,6 +111,17 @@ export class PreviewBlocked extends Data.TaggedError("PreviewBlocked")<{
   readonly detail: string
 }> {}
 
+/**
+ * The protected dev branch no longer points at the commit this run checked out. Nothing is wrong
+ * with the evidence: the push that moved dev started a run of its own, which reconciles from the
+ * new head, so this run ends without writing anything more. It is still a PreviewBlocked for every
+ * caller that does not tell the two apart.
+ */
+export class PreviewSourceMoved extends PreviewBlocked {
+  /** Tells a moved source from the other blocks, which the class shape alone does not. */
+  readonly moved = true as const
+}
+
 const refused = (detail: string) => new PreviewBlocked({ detail })
 
 /** Validate the evidence shape; use the planner to check the authorization and consistency rules. */

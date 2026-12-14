@@ -9,6 +9,7 @@ import {
   type PreviewEvidence,
   type PreviewPackage,
   previewPackages,
+  PreviewSourceMoved,
 } from "./npm-preview.ts"
 
 const repo = "davidbasilefilho/holyagent"
@@ -156,7 +157,9 @@ export const readPreviewEvidence = (
         .text()
         .trim()
       if (source.commit.sha !== checkout)
-        throw denied("Use a trusted checkout of the current protected dev SHA")
+        throw new PreviewSourceMoved({
+          detail: "Protected dev moved past the checkout before the evidence read",
+        })
       const validationOf = async (p: typeof Pull.Type) => {
         const runs = await git(
           `actions/workflows/validation.yml/runs?event=pull_request&head_sha=${p.head.sha}&per_page=100`,
@@ -307,12 +310,13 @@ export const readPreviewEvidence = (
         Promise.all(previewPackages.map((name) => registry(`-/package/${name}/dist-tags`))),
         main ? protectedBranch("main") : Promise.resolve(undefined),
       ])
+      if (current.commit.sha !== checkout)
+        throw new PreviewSourceMoved({ detail: "Protected dev moved during the evidence read" })
       if (
-        current.commit.sha !== checkout ||
         currentMain?.commit.sha !== main?.commit.sha ||
         JSON.stringify(observedPRs(all)) !== JSON.stringify(observedPRs(after))
       )
-        throw denied("Protected dev or the open PR set moved during the evidence read")
+        throw denied("Protected main or the open PR set moved during the evidence read")
       const [mainTags, skillsTags] = tagResponses
       if (!mainTags?.ok || !skillsTags?.ok)
         throw denied("The public npm dist-tags could not be read")
@@ -329,12 +333,13 @@ export const readPreviewEvidence = (
                 git(`pulls/${number}`, Pull),
                 main ? protectedBranch("main") : Promise.resolve(undefined),
               ])
+              if (protectedDev.commit.sha !== checkout)
+                throw new PreviewSourceMoved({ detail: "Protected dev moved before the write" })
               if (
-                protectedDev.commit.sha !== checkout ||
                 protectedMain?.commit.sha !== main?.commit.sha ||
                 JSON.stringify(observedPRs([exact])) !== JSON.stringify(observedPRs([selected]))
               )
-                throw denied("The protected source or selected PR moved before the write")
+                throw denied("Protected main or the selected PR moved before the write")
               const now = await validationOf(exact)
               if (now.state !== "success" || now.attempt !== observed.attempt)
                 throw denied("The successful validation attempt changed before the write")

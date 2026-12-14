@@ -597,9 +597,15 @@ describe("the real machine", () => {
       }
       return false
     }
+    // The shell creates the file before `echo` writes the pid, so an empty read means "not yet":
+    // taken as a number it would be 0, and `kill(0, 0)` reaches this test's own group, never gone.
     const pidOf = async (pidFile: string) => {
-      for (let attempt = 0; attempt < 100 && !existsSync(pidFile); attempt += 1) await Bun.sleep(20)
-      return Number((await readFile(pidFile, "utf8")).trim())
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const text = existsSync(pidFile) ? (await readFile(pidFile, "utf8")).trim() : ""
+        if (/^[1-9][0-9]*$/.test(text)) return Number(text)
+        await Bun.sleep(20)
+      }
+      throw new Error(`no pid in ${pidFile}`)
     }
 
     posix("ends the leader and the helpers in its group", async () => {

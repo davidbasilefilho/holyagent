@@ -174,7 +174,7 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   expect(jobs.source?.if).toContain("github.event_name == 'schedule'")
   expect(jobs.source?.permissions?.["id-token"]).toBeUndefined()
   expect(job.steps[0]?.run).toContain(".protected == true")
-  expect(job.steps[0]?.run).toContain('test "$actual" = "$EXPECTED_SHA"')
+  expect(job.steps[0]?.run).toContain('[[ "$actual" != "$EXPECTED_SHA" ]]')
   expect(job.steps[1]?.with).toEqual({
     ref: "${{ needs.source.outputs.sha }}",
     "persist-credentials": false,
@@ -184,6 +184,115 @@ test("npm preview authority is opt-in and runs protected code without PR event o
   expect(source).not.toMatch(
     /pull_request_target|workflow_run|download-artifact|NPM_TOKEN|PREVIEW_REVIEWERS|secrets\./,
   )
+})
+
+describe("pr.yml when protected dev moves", () => {
+  const file = ".github/workflows/pr.yml"
+  type Step = { id?: string; if?: string; run?: string }
+  const jobs = parse(file)["jobs"] as Record<string, { if?: string; steps: Step[] }>
+  const sha = "1".repeat(40)
+  const newer = "2".repeat(40)
+  const branch = (head: string, protectedBranch = true) =>
+    JSON.stringify({ name: "dev", protected: protectedBranch, commit: { sha: head } })
+
+  /** Runs the step's script with `gh` answering as the branch API does, or failing. */
+  const runStep = (
+    step: Step | undefined,
+    env: Record<string, string>,
+    answer: string | undefined,
+  ) => {
+    const dir = mkdtempSync(join(tmpdir(), "pr-moved-"))
+    try {
+      const output = join(dir, "github-output")
+      const stub = answer === undefined ? "gh() { return 1; }" : `gh() { printf '%s' "$ANSWER"; }`
+      const result = Bun.spawnSync(["bash", "-c", `${stub}\n${step?.run ?? "exit 2"}`], {
+        cwd: dir,
+        env: { ...process.env, GITHUB_OUTPUT: output, ANSWER: answer ?? "", ...env },
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      return {
+        code: result.exitCode,
+        stdout: result.stdout.toString(),
+        output: existsSync(output) ? readFileSync(output, "utf8") : "",
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+  const notice = "::notice title=Protected dev moved::"
+
+  describe("the source job", () => {
+    const step = jobs["source"]?.steps[0]
+    const push = { GITHUB_EVENT_NAME: "push", GITHUB_SHA: sha }
+
+    test("hands on the pushed commit while dev still is it", () => {
+      expect(runStep(step, push, branch(sha))).toMatchObject({ code: 0, output: `sha=${sha}\n` })
+    })
+
+    test("ends cleanly with a notice and no commit once dev has moved past the push", () => {
+      const result = runStep(step, push, branch(newer))
+      expect(result.code).toBe(0)
+      expect(result.stdout).toContain(notice)
+      expect(result.output).toBe("")
+    })
+
+    test("takes the current dev for a scheduled run, whichever commit the run belongs to", () => {
+      const result = runStep(
+        step,
+        { GITHUB_EVENT_NAME: "schedule", GITHUB_SHA: sha },
+        branch(newer),
+      )
+      expect(result).toMatchObject({ code: 0, output: `sha=${newer}\n` })
+    })
+
+    test("still fails when dev cannot be read, is not protected or is not a commit", () => {
+      for (const answer of [undefined, branch(sha, false), branch("not-a-sha"), ""]) {
+        const result = runStep(step, push, answer)
+        expect(result.code, String(answer)).not.toBe(0)
+        expect(result.stdout, String(answer)).not.toContain(notice)
+        expect(result.output, String(answer)).toBe("")
+      }
+    })
+  })
+
+  describe("the reconcile job", () => {
+    const reconcile = jobs["reconcile"]
+    const recheck = reconcile?.steps[0]
+    const given = { EXPECTED_SHA: sha }
+
+    test("is skipped when the source job found dev moved", () => {
+      expect(reconcile?.if).toBe("needs.source.outputs.sha != ''")
+    })
+
+    test("rechecks dev before anything else and runs on only while dev still is the given commit", () => {
+      expect(recheck?.id).toBe("recheck")
+      expect(runStep(recheck, given, branch(sha))).toEqual({ code: 0, stdout: "", output: "" })
+      const moved = runStep(recheck, given, branch(newer))
+      expect(moved.code).toBe(0)
+      expect(moved.stdout).toContain(notice)
+      expect(moved.output).toBe("moved=true\n")
+      // No step after the recheck, the checkout of source code included, runs once dev has moved.
+      const later = reconcile?.steps.slice(1) ?? []
+      expect(later.length).toBeGreaterThan(0)
+      for (const { if: condition } of later)
+        expect(condition).toBe("steps.recheck.outputs.moved != 'true'")
+    })
+
+    test("still fails when dev cannot be read, is not protected or the given commit is not one", () => {
+      for (const [env, answer] of [
+        [given, undefined],
+        [given, branch(sha, false)],
+        [given, ""],
+        [{ EXPECTED_SHA: "main" }, branch(sha)],
+      ] as const) {
+        const result = runStep(recheck, env, answer)
+        expect(result.code, String(answer)).not.toBe(0)
+        expect(result.stdout, String(answer)).not.toContain(notice)
+        expect(result.output, String(answer)).toBe("")
+      }
+    })
+  })
 })
 
 describe("publication authority", () => {
@@ -550,6 +659,22 @@ describe("the publishing workflows", () => {
     },
   )
 
+  test.each([
+    ["dev", ["publish", "prerelease"]],
+    ["stable", ["publish"]],
+  ])("%s.yml's publishing jobs set up mise without its cache", (name, ids) => {
+    const workflow = parse(`.github/workflows/${name}.yml`) as {
+      jobs: Record<string, { steps?: Array<{ uses?: string; with?: Record<string, unknown> }> }>
+    }
+    for (const id of ids) {
+      const setups = (workflow.jobs[id]?.steps ?? []).filter((step) =>
+        step.uses?.startsWith("jdx/mise-action@"),
+      )
+      expect(setups.length, `${name}.yml#${id}`).toBeGreaterThan(0)
+      for (const step of setups) expect(step.with?.["cache"], `${name}.yml#${id}`).toBe(false)
+    }
+  })
+
   test("stable's release job follows only a successful publish", () => {
     const stable = parse(".github/workflows/stable.yml") as {
       jobs: Record<string, { needs?: string; if?: string; permissions?: Record<string, string> }>
@@ -729,6 +854,13 @@ describe("reconcile.yml", () => {
   })
 })
 
+/**
+ * The condition of preview-evidence, which an edit that did not change the base skips: the receipt
+ * names the event's base and head, and only a validated head has a use for a new one.
+ */
+const EDIT_OR_BASE_CHANGE =
+  "(github.event.action != 'edited' || github.event.changes.base.ref.from != null)"
+
 describe("validation.yml", () => {
   const validation = parse(".github/workflows/validation.yml") as {
     on: Record<string, unknown>
@@ -738,9 +870,13 @@ describe("validation.yml", () => {
       {
         if?: string
         name?: string
+        needs?: string
+        "continue-on-error"?: boolean
+        outputs?: Record<string, string>
         permissions?: Record<string, string>
         steps?: Array<{
           name?: string
+          id?: string
           if?: string
           uses?: string
           run?: string
@@ -762,6 +898,7 @@ describe("validation.yml", () => {
       "installers",
       "macos",
       "preview-evidence",
+      "reuse",
       "version",
       "windows",
     ])
@@ -772,7 +909,8 @@ describe("validation.yml", () => {
     expect(job?.if).toBe(
       "github.event_name == 'pull_request' && " +
         "github.event.pull_request.head.repo.id == github.event.pull_request.base.repo.id && " +
-        "(github.base_ref == 'dev' || github.base_ref == 'main')",
+        "(github.base_ref == 'dev' || github.base_ref == 'main') && " +
+        EDIT_OR_BASE_CHANGE,
     )
     expect(job?.name).toBe(
       "preview-evidence repo=${{ github.repository_id }} " +
@@ -791,6 +929,53 @@ describe("validation.yml", () => {
     expect(validation.jobs["version"]?.if).toBe(
       "github.event_name == 'pull_request' && github.base_ref == 'main'",
     )
+  })
+
+  test("check, windows, macos and installers wait for the lookup and are skipped only on its word", () => {
+    const condition = "${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}"
+    for (const id of ["check", "windows", "macos", "installers"]) {
+      expect(validation.jobs[id]?.needs, id).toBe("reuse")
+      expect(validation.jobs[id]?.if, id).toBe(condition)
+    }
+    // The required check names stay jobs of this workflow, skipped (which reports as passed) or run.
+    for (const id of ["check", "windows", "installers", "branch-model", "version"])
+      expect(validation.jobs[id]?.name, id).toBeUndefined()
+  })
+
+  test("the lookup holds only the read permissions the called workflow is granted, and never fails the run", () => {
+    const lookup = validation.jobs["reuse"]
+    expect(lookup?.permissions).toEqual({ contents: "read", actions: "read" })
+    expect(lookup?.["continue-on-error"]).toBe(true)
+    expect(lookup?.needs).toBeUndefined()
+    expect(lookup?.outputs).toEqual({ reuse: "${{ steps.lookup.outputs.reuse }}" })
+    // dev.yml and stable.yml grant exactly this to the called workflow (checked above).
+    const [checkout, tools, install, step] = lookup?.steps ?? []
+    expect(checkout?.uses).toStartWith("actions/checkout@")
+    expect(checkout?.with).toEqual({ "persist-credentials": false })
+    expect(tools?.uses).toStartWith("jdx/mise-action@")
+    expect(install?.run).toBe("bun install --frozen-lockfile --ignore-scripts")
+    expect(step?.id).toBe("lookup")
+    expect(step?.run).toBe("bun scripts/validated-tree.ts reuse")
+    expect(step?.env).toEqual({
+      GH_TOKEN: "${{ github.token }}",
+      REPOSITORY_ID: "${{ github.repository_id }}",
+    })
+    expect(lookup?.steps).toHaveLength(4)
+  })
+
+  test("check records the tree it tested, last, under a name the lookup derives from the same code", () => {
+    const steps = validation.jobs["check"]?.steps ?? []
+    const [record, upload] = steps.slice(-2)
+    expect(steps.at(-3)?.name).toBe("Lint the install script")
+    expect(record?.id).toBe("tree")
+    expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
+    expect(upload?.uses).toStartWith("actions/upload-artifact@")
+    expect(upload?.with).toEqual({
+      name: "${{ steps.tree.outputs.name }}",
+      path: "${{ runner.temp }}/tested-tree.txt",
+      "if-no-files-found": "error",
+      overwrite: true,
+    })
   })
 
   test("branch-model and version guard their source before checkout", () => {

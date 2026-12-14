@@ -13,6 +13,7 @@ import {
   type PreviewChange,
   type PreviewEvidence,
   previewPackages,
+  PreviewSourceMoved,
   samePreviewTags,
   withPreviewTag,
 } from "./npm-preview.ts"
@@ -113,6 +114,23 @@ export const reconcilePreviews = Effect.fn("reconcileNpmPreviews")(function* (
   }
   return yield* denied("Preview write budget reached; continue with a fresh workflow run")
 })
+
+/**
+ * Report a run whose protected dev moved as finished: print a notice and succeed, since the push
+ * that moved dev started a run of its own, which reconciles from the new head. Every other block
+ * still fails the run.
+ */
+export const settlePreviews = <A, R>(reconcile: Effect.Effect<A, PreviewBlocked, R>) =>
+  reconcile.pipe(
+    Effect.map((plan): A | undefined => plan),
+    Effect.catchTag("PreviewBlocked", (error) =>
+      error instanceof PreviewSourceMoved
+        ? Console.log(
+            `::notice title=Protected dev moved::${error.detail}; this run writes nothing more and the run for the newer head reconciles the previews`,
+          ).pipe(Effect.as(undefined))
+        : Effect.fail(error),
+    ),
+  )
 
 const isoEnv = () =>
   Object.fromEntries(
@@ -257,7 +275,8 @@ if (import.meta.main)
           ).pipe(Effect.orDie),
       )
     }).pipe(
-      Effect.andThen((plan) => Console.log(JSON.stringify(plan, null, 2))),
+      settlePreviews,
+      Effect.andThen((plan) => (plan ? Console.log(JSON.stringify(plan, null, 2)) : Effect.void)),
       Effect.catchTag("PreviewBlocked", ({ detail }) =>
         Console.error(detail).pipe(
           Effect.andThen(

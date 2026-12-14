@@ -1,7 +1,7 @@
 import { assignment, intent } from "@holyagent/core"
 import { Effect, Schema } from "effect"
 
-import { Criterion, IMMUTABLE_ASSIGNMENT_FIELDS } from "../domain/assignment.ts"
+import { CriterionInput, IMMUTABLE_ASSIGNMENT_FIELDS } from "../domain/assignment.ts"
 import { AssignmentId, IntentId } from "../domain/ids.ts"
 import { IMMUTABLE_INTENT_FIELDS } from "../domain/intent.ts"
 import { Text } from "../domain/primitives.ts"
@@ -72,9 +72,10 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS})`,
+    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft.",
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree.",
+      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
       ...DRAFT_NOTES,
     ],
   },
@@ -373,31 +374,38 @@ const draftFlags = {
 }
 
 const decodeCriterion = (raw: string, usage: string) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw)
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
   return parts === null
     ? Effect.fail(
         invalid(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text"),
       )
     : decode(
-        Criterion,
-        { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] },
+        CriterionInput,
+        { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] },
         usage,
       )
 }
 
 const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>
   Effect.gen(function* () {
+    const dispatching = command === "assignment dispatch"
     const args = yield* readAgentFlags(
       argv,
-      { ...draftFlags, ...(command === "assignment dispatch" ? { id: one } : {}) },
+      { ...draftFlags, ...(dispatching ? { id: one, "work-tree": one } : {}) },
       usage,
     )
     yield* withoutPositionals(args, usage)
     const id = value(args, "id")
+    const workTree = value(args, "work-tree")
+    const withTree = (input: object) => (workTree === undefined ? input : { ...input, workTree })
     if (id !== undefined) {
-      if (Object.keys(args.values).length !== 1 || args.switches.size !== 0)
-        return yield* invalid(usage, "Use --id on its own to dispatch an existing Assignment")
-      return { argv: [], input: { id: yield* decode(AssignmentId, id, usage) } }
+      const others = Object.keys(args.values).filter((name) => name !== "work-tree")
+      if (others.length !== 1 || args.switches.size !== 0)
+        return yield* invalid(
+          usage,
+          "Use --id on its own (with --work-tree if needed) to dispatch an existing Assignment",
+        )
+      return { argv: [], input: withTree({ id: yield* decode(AssignmentId, id, usage) }) }
     }
     const roleTask = value(args, "role-task")
     const objective = value(args, "objective")
@@ -449,7 +457,10 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(revision === undefined ? {} : { intentRevision: Number(revision) }),
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
-    return { argv: [], input: yield* decode(assignment.schemas.create, draft, usage) }
+    return {
+      argv: [],
+      input: withTree(yield* decode(assignment.schemas.create, draft, usage)),
+    }
   })
 
 /** The lists of an Assignment edit: the flag word, the field it edits and how a value reads. */
@@ -474,7 +485,7 @@ const EDIT_LISTS: ReadonlyArray<{
 ]
 
 const decodeCriterionFlag = (raw: string) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw)
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw)
   return parts === null
     ? Effect.fail(
         invalid(
@@ -482,7 +493,11 @@ const decodeCriterionFlag = (raw: string) => {
           "a criterion item expects blocking:dimension:text or advisory:dimension:text",
         ),
       )
-    : Effect.succeed({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] })
+    : Effect.succeed({
+        blocking: parts[1]?.toLowerCase() === "blocking",
+        dimension: parts[2],
+        text: parts[3],
+      })
 }
 
 const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
