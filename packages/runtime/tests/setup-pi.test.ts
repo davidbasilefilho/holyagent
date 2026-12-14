@@ -24,6 +24,7 @@ import {
   piAgentDirectory,
 } from "../src/setup/pi-check.ts"
 import { staleManagedNames } from "../src/setup/pi-install.ts"
+import { addRecordedPackage, listRecordedPackages } from "../src/setup/record.ts"
 import { setup } from "../src/setup/steps.ts"
 import {
   BROWSE_LAST_SEEN_TEXT,
@@ -902,6 +903,11 @@ const piCommands = (shell: ReturnType<typeof fakeShell>) =>
 
 describe("holyagent setup, Pi packages", () => {
   const withPi = () => fakeShell({ commands: ["bun", "pi"] })
+  const TODO_SOURCE = DEFAULT_SOURCES.find((source) => source.includes("rpiv-todo")) as string
+  /** Records that setup installed `source` into `file`, as a `pi install` it ran would have. */
+  const recordInstalled = (file: string, source: string) =>
+    Effect.runPromise(addRecordedPackage({ HOME: home }, file, source))
+  const recordedPackages = () => Effect.runPromise(listRecordedPackages({ HOME: home }))
 
   test("public apply checks the Pi host before changing settings or running an installer", async () => {
     await mkdir(join(home, ".t3"), { recursive: true })
@@ -1050,9 +1056,52 @@ describe("holyagent setup, Pi packages", () => {
     await write(globalSettings(), {
       packages: [SOURCE, "npm:some-other-package@1.0.0", ...DEFAULT_SOURCES],
     })
+    await recordInstalled(globalSettings(), TODO_SOURCE)
     const shell = withPi()
     await runSetup(shell)
     expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
+  })
+
+  test("a managed package setup did not install is kept and named, not removed", async () => {
+    await setConfig({ pi: { features: { todo: false } } })
+    const prior = { packages: [SOURCE, ...DEFAULT_SOURCES] }
+    await write(globalSettings(), prior)
+    const shell = withPi()
+    const report = await runSetup(shell)
+    expect(piCommands(shell)).toEqual([])
+    expect(piStep(report)).toContain(
+      `~ pi npm:@juicesharp/rpiv-todo: kept in ${globalSettings()} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:@juicesharp/rpiv-todo)`,
+    )
+    expect(piStep(report).some((line) => line.includes("removed with"))).toBe(false)
+    expect((await Bun.file(globalSettings()).json()).packages).toEqual(prior.packages)
+  })
+
+  test("a package setup recorded installing is removed when its feature is turned off, and the record forgets it", async () => {
+    await setConfig({ pi: { features: { todo: false } } })
+    await write(globalSettings(), FULL())
+    await recordInstalled(globalSettings(), TODO_SOURCE)
+    await recordInstalled(globalSettings(), DEFAULT_SOURCES[0] as string)
+    const shell = withPi()
+    const report = await runSetup(shell)
+    expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
+    expect(piStep(report)).toContain(
+      "- pi npm:@juicesharp/rpiv-todo: removed with pi remove npm:@juicesharp/rpiv-todo; its feature is off",
+    )
+    expect(await recordedPackages()).toEqual([
+      { file: globalSettings(), packages: [DEFAULT_SOURCES[0] as string] },
+    ])
+  })
+
+  test("a failed removal keeps the record, so the next run tries again", async () => {
+    await setConfig({ pi: { features: { todo: false } } })
+    await write(globalSettings(), FULL())
+    await recordInstalled(globalSettings(), TODO_SOURCE)
+    const shell = fakeShell({
+      commands: ["bun", "pi"],
+      respond: (line) => (line.startsWith("pi remove") ? { exitCode: 1 } : undefined),
+    })
+    await runSetup(shell)
+    expect(await recordedPackages()).toEqual([{ file: globalSettings(), packages: [TODO_SOURCE] }])
   })
 
   test("does nothing while pi.enable is false", async () => {
@@ -1067,6 +1116,7 @@ describe("holyagent setup, Pi packages", () => {
   test("a dry run says what it would run and runs nothing", async () => {
     await setConfig({ pi: { features: { todo: false } } })
     await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES.slice(1)] })
+    await recordInstalled(globalSettings(), TODO_SOURCE)
     const shell = withPi()
     const report = await runSetup(shell, { dryRun: true })
     expect(shell.calls).toEqual([])
@@ -1075,6 +1125,18 @@ describe("holyagent setup, Pi packages", () => {
     )
     expect(piStep(report).at(-1)).toBe(
       "- pi npm:@juicesharp/rpiv-todo: would remove with pi remove npm:@juicesharp/rpiv-todo; its feature is off",
+    )
+  })
+
+  test("a dry run names an unrecorded stale package as kept and does not say it would remove it", async () => {
+    await setConfig({ pi: { features: { todo: false } } })
+    await write(globalSettings(), FULL())
+    const shell = withPi()
+    const report = await runSetup(shell, { dryRun: true })
+    expect(shell.calls).toEqual([])
+    expect(piStep(report).some((line) => line.includes("would remove"))).toBe(false)
+    expect(piStep(report)).toContain(
+      `~ pi npm:@juicesharp/rpiv-todo: kept in ${globalSettings()} (its feature is off, but setup did not install it; remove it by hand with pi remove npm:@juicesharp/rpiv-todo)`,
     )
   })
 
@@ -1120,6 +1182,7 @@ describe("holyagent setup, Pi packages", () => {
   test("a project-scope setup removes what the project's config turns off, from the project's settings", async () => {
     await setProjectConfig({ pi: { features: { todo: false } } })
     await write(projectSettings(), FULL())
+    await recordInstalled(projectSettings(), TODO_SOURCE)
     const shell = withPi()
     await runSetup(shell, { scope: "project" })
     expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo -l"])
@@ -1167,6 +1230,8 @@ describe("holyagent setup, Pi packages", () => {
     await setConfig({ pi: { features: { todo: false } } })
     await write(globalSettings(), FULL())
     await write(projectSettings(), FULL())
+    await recordInstalled(globalSettings(), TODO_SOURCE)
+    await recordInstalled(projectSettings(), TODO_SOURCE)
     const shell = withPi()
     await runSetup(shell)
     expect(piCommands(shell)).toEqual(["pi remove npm:@juicesharp/rpiv-todo"])
