@@ -34,8 +34,11 @@ const EDIT_NOTES: ReadonlyArray<string> = [
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment",
 ]
 
+const WORK_TREE_NOTE =
+  "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used"
+
 const DISPATCH_NOTES: ReadonlyArray<string> = [
-  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored",
 ]
 
@@ -61,7 +64,7 @@ const recordHelp = (words: HostWords) => ({
 
 const closeNotes = (words: HostWords): ReadonlyArray<string> => [
   "pass the report through a quoted heredoc so it stays intact",
-  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
+  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
   `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
 ]
@@ -135,32 +138,34 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "dispatch"],
-    usage: "assignment dispatch [--input <json>]",
+    usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary:
       "Start an Assignment and say how to run it: spawn an agent or continue a warm one. A new draft is created and started in one step",
-    input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
+    input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
       ...DRAFT_NOTES,
       'dispatching a Ready Assignment takes {"id": "<id>"}',
       ...DISPATCH_NOTES,
+      WORK_TREE_NOTE,
     ],
-    flags: { input: "string" },
+    flags: { input: "string", "work-tree": "string" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment dispatch"),
   },
   {
     path: ["assignment", "start"],
-    usage: "assignment start <id>",
+    usage: "assignment start <id> [--work-tree <path>]",
     summary:
       "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
     notes: [
       "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+      WORK_TREE_NOTE,
       "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom",
     ],
-    flags: {},
+    flags: { "work-tree": "string" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment start"),

@@ -10942,7 +10942,15 @@ var init_files = __esm(() => {
   strict = { onExcessProperty: "error" };
 });
 
-var Role, Task, RoleTask, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+var Role, Task, RoleTask, caseInsensitive = (names, what) => String6.pipe(decodeTo2(names, {
+  decode: transformEffect((given) => {
+    const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
+    return found === undefined ? fail5(new InvalidValue({
+      message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
+    }, given)) : succeed6(found);
+  }),
+  encode: transform((name) => name)
+})), RoleTaskName, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
   const kind = kindOf(own);
   return {
@@ -10998,6 +11006,7 @@ var init_route = __esm(() => {
     "Reviewer.security",
     "Reviewer.artifact"
   ]);
+  RoleTaskName = caseInsensitive(RoleTask, "Role");
   Model = Literals(["haiku", "sonnet"]);
   Tier = Literals(["light", "default", "heavy"]);
   AgentModel = Literals(["haiku", "sonnet", "opus"]);
@@ -12811,7 +12820,12 @@ var UNSAFE_CHARACTERS, pathProblem = (path) => {
       return "trailing dot or space";
   }
   return;
-}, PortablePath, WHOLE_TREE = ".", ownershipProblem = (path) => path === WHOLE_TREE ? undefined : pathProblem(path), OwnershipPath, pathsOverlap = (a, b) => {
+}, PortablePath, WHOLE_TREE = ".", ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+}, OwnershipPath, pathsOverlap = (a, b) => {
   if (a === WHOLE_TREE || b === WHOLE_TREE)
     return true;
   const left = a.toLowerCase();
@@ -12989,7 +13003,7 @@ var init_role = __esm(() => {
 });
 
 import { isAbsolute } from "path";
-var Dimension, Criterion, Acceptance, Specialist, AssignmentState, OperationalResource, AssignmentDraft, fields, coherenceProblem = (row) => {
+var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentState, OperationalResource, AssignmentDraft, fields, coherenceProblem = (row) => {
   const { state, specialist, result, acceptance } = row;
   if (state === "Ready")
     return specialist || result || acceptance ? "a Ready Assignment has no run yet" : undefined;
@@ -13216,6 +13230,10 @@ var init_assignment = __esm(() => {
     blocking: Boolean3,
     dimension: Dimension
   });
+  CriterionInput2 = Struct({
+    ...Criterion.fields,
+    dimension: caseInsensitive(Dimension, "Dimension")
+  });
   Acceptance = Struct({
     revision: Revision,
     carriedFrom: optionalKey2(Revision),
@@ -13250,12 +13268,12 @@ var init_assignment = __esm(() => {
   AssignmentDraft = Struct({
     intentId: IntentId,
     intentRevision: Revision,
-    roleTask: RoleTask,
+    roleTask: RoleTaskName,
     role: optionalKey2(Text),
     objective: Text,
     scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
     constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-    criteria: NonEmptyArray(Criterion),
+    criteria: NonEmptyArray(CriterionInput2),
     evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
     ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
     operationalResources: optionalKey2(ArraySchema(OperationalResource)),
@@ -13310,7 +13328,7 @@ var init_assignment = __esm(() => {
     role: optionalKey2(Text),
     scope: optionalKey2(listEdit(Text)),
     constraints: optionalKey2(listEdit(Text)),
-    criteria: optionalKey2(listEdit(Criterion)),
+    criteria: optionalKey2(listEdit(CriterionInput2)),
     evidence: optionalKey2(listEdit(Text)),
     ownershipPaths: optionalKey2(listEdit(Text)),
     operationalResources: optionalKey2(listEdit(OperationalResource)),
@@ -17699,6 +17717,59 @@ var init_jsonreport = __esm(() => {
   KNOWN = new Set(Object.keys(REPORT_FIELDS.fields));
 });
 
+var STOPWORDS, stem = (word) => {
+  if (word.length > 5 && word.endsWith("ing"))
+    return word.slice(0, -3);
+  if (word.length > 4 && word.endsWith("ied"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith("ed"))
+    return word.slice(0, -2);
+  if (word.length > 4 && word.endsWith("ies"))
+    return `${word.slice(0, -3)}y`;
+  if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss"))
+    return word.slice(0, -1);
+  return word;
+}, contentWords = (text) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 1 && !STOPWORDS.has(word)).map(stem)), MIN_PREFIX = 4, boundaryAfter = (text, length) => length >= text.length || !/[\p{L}\p{N}]/u.test(text[length] ?? ""), sharesStart = (key, text) => {
+  if (!/\p{L}/u.test(key) || key.length < MIN_PREFIX || text.length < MIN_PREFIX)
+    return false;
+  return text.startsWith(key) && boundaryAfter(text, key.length) || key.startsWith(text) && boundaryAfter(key, text.length);
+}, MIN_SHARED = 2, MIN_COVERAGE = 0.6, MIN_SIMILARITY = 0.4, MIN_MARGIN = 0.15, similarity = (key, text) => {
+  const shared = [...key].filter((word) => text.has(word)).length;
+  if (shared < MIN_SHARED || shared / key.size < MIN_COVERAGE)
+    return 0;
+  const score = 2 * shared / (key.size + text.size);
+  return score >= MIN_SIMILARITY ? score : 0;
+}, holdsLiterals = (key, text) => {
+  const lower = text.toLowerCase();
+  return key.split(/\s+/).map((word) => word.replace(/[.,;:!?)\]]+$/, "").replace(/^[(["']+/, "")).filter((word) => /[\\/\d]/.test(word)).every((literal) => lower.includes(literal));
+}, matchCriterion = (key, candidates) => {
+  const normalized = normalizedKey(key);
+  if (normalized === "")
+    return;
+  const starting = candidates.filter(({ forms }) => forms.some((form) => sharesStart(normalized, normalizedKey(form))));
+  if (starting.length === 1)
+    return starting[0]?.item;
+  if (starting.length > 1)
+    return;
+  const words = contentWords(normalized);
+  if (words.size === 0)
+    return;
+  const [best, second] = candidates.map(({ item, forms }) => ({
+    item,
+    score: Math.max(0, ...forms.map((form) => {
+      const text = normalizedKey(form);
+      return holdsLiterals(normalized, text) ? similarity(words, contentWords(text)) : 0;
+    }))
+  })).sort((a, b) => b.score - a.score);
+  if (best === undefined || best.score === 0)
+    return;
+  return best.score - (second?.score ?? 0) >= MIN_MARGIN ? best.item : undefined;
+};
+var init_criterion_match = __esm(() => {
+  init_key();
+  STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
+});
+
 import { createHash as createHash6 } from "crypto";
 var KEY_LENGTH = 32, journalKey = (input) => createHash6("sha256").update(JSON.stringify([
   input.prompt,
@@ -17878,7 +17949,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     gap = false;
   }
   return entries;
-}, HAS_TEXT, ownerOf = (entry, known) => {
+}, HAS_TEXT, ownerOf = (entry, known, fallback) => {
   let bare;
   for (let at = entry.lastIndexOf(":");at > 0; at = entry.lastIndexOf(":", at - 1)) {
     const keys = known.get(normalizedKey(entry.slice(0, at)));
@@ -17889,6 +17960,14 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
       return { keys, support };
     bare ??= keys;
   }
+  if (bare === undefined && fallback !== undefined)
+    for (let at = entry.indexOf(":");at > 0; at = entry.indexOf(":", at + 1)) {
+      const keys = fallback(entry.slice(0, at));
+      if (keys === undefined)
+        continue;
+      const support = entry.slice(at + 1).trim();
+      return { keys, support: HAS_TEXT.test(support) ? support : "" };
+    }
   return bare === undefined ? undefined : { keys: bare, support: "" };
 }, labelOf = (text) => {
   const colon = text.indexOf(":");
@@ -17921,6 +18000,29 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     for (const form of forms(text))
       if (!known.has(normalizedKey(form)))
         name(normalizedKey(form), goalKey(id));
+  assignment.criteria.forEach(({ text }, index) => {
+    const number = index + 1;
+    for (const alias of [
+      `${number}`,
+      `#${number}`,
+      `criterion ${number}`,
+      `criterion #${number}`,
+      `criteria ${number}`,
+      `criteria #${number}`
+    ])
+      name(normalizedKey(alias), text);
+  });
+  const entries = evidenceEntries(report);
+  const exactlyNamed = new Set;
+  for (const entry of entries)
+    for (const key of ownerOf(entry.text, known)?.keys ?? [])
+      exactlyNamed.add(key);
+  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }));
+  const byStartOrMeaning = (head) => {
+    const text = matchCriterion(head, candidates);
+    return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text]);
+  };
+  const unmatched = [];
   const supports = new Map;
   const addSupport = (keys, text) => {
     if (HAS_TEXT.test(text)) {
@@ -17935,13 +18037,18 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
       addSupport(open.keys, open.lines.join("; "));
     open = undefined;
   };
-  for (const entry of evidenceEntries(report)) {
-    const owner = ownerOf(entry.text, known);
+  for (const entry of entries) {
+    const continuation = open !== undefined && entry.list && !entry.gap;
+    const owner = ownerOf(entry.text, known, continuation ? undefined : byStartOrMeaning);
     if (owner === undefined) {
-      if (open !== undefined && entry.list && !entry.gap)
+      if (open !== undefined && continuation)
         open.lines.push(entry.text);
-      else
+      else {
         close();
+        const key = entry.text.split(":", 1)[0]?.trim() ?? "";
+        if (entry.text.includes(":") && key !== "" && !unmatched.includes(key))
+          unmatched.push(key);
+      }
       continue;
     }
     close();
@@ -17961,11 +18068,20 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     ...criteria.filter(({ criterion, support }) => criterion.blocking && support === undefined).map(({ criterion }) => `criterion "${criterion.text}"`),
     ...evidence.filter(({ support }) => support === undefined).map(({ label }) => `evidence label "${label}"`)
   ];
-  if (missing.length > 0)
+  if (missing.length > 0) {
+    const uncovered = criteria.flatMap(({ criterion, support }, index) => criterion.blocking && support === undefined ? [index + 1] : []);
     return fail5(new InsufficientAcceptance({
       id: assignment.id,
-      detail: `the report's evidence: block has no support for ${missing.join(", ")}`
+      detail: [
+        `the report's evidence: block has no support for ${missing.join(", ")}`,
+        ...uncovered.length === 0 ? [] : [`criteria left uncovered, by number: ${uncovered.join(", ")}`],
+        ...unmatched.length === 0 ? [] : [
+          `report lines that matched nothing: ${unmatched.map((key) => `"${key.slice(0, 80)}"`).join(", ")}`
+        ],
+        "name a criterion by its number (1, #1, criterion 1), its text, the start of its text or, when one criterion clearly fits, its meaning"
+      ].join("; ")
     }));
+  }
   return succeed6({
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) => support === undefined ? [] : [{ criterion: criterion.text, support }]),
@@ -17986,13 +18102,16 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join20(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
-  ...section2("Acceptance criteria", assignment.criteria.map(({ text, blocking, dimension }) => `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)),
+  ...assignment.criteria.length === 0 ? [] : [
+    "Acceptance criteria:",
+    ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
+  ],
   ...section2("Required evidence", assignment.evidence),
   ...section2("Goal criteria this Assignment serves (the goal's definition of better)", goal.map(({ id, text, kind, threshold }) => `${id} [${kind}${threshold === undefined ? "" : `, ${threshold}`}] ${text}`)),
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
-  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon."
+  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon."
 ].join(`
 `), dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
@@ -18068,6 +18187,7 @@ ${body}` : body;
 }).pipe(mapError2(refused("Pass the root session file of the Pi session, unedited.")));
 var init_report = __esm(() => {
   init_dist();
+  init_criterion_match();
   init_directive();
   init_errors3();
   init_host();
@@ -18101,11 +18221,11 @@ var init_report = __esm(() => {
 import { readFile as readFile7, realpath as realpath6, stat as stat6 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
 import { basename as basename6, resolve as resolve8 } from "path";
-var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
+var Draft, Reference2, WorkTreeField, schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
   const intent = yield* findIntent(project, assignment.intentId);
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
 }), complete = (snapshot, input) => gen2(function* () {
-  const { intentId, intentRevision, ...rest } = input;
+  const { intentId, intentRevision, workTree: _workTree, ...rest } = input;
   if (intentId !== undefined && intentRevision !== undefined)
     return { ...rest, intentId, intentRevision };
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
@@ -18113,7 +18233,20 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
 }), validateResources = (context, root, assignment) => assignment.operationalResources?.length ? all2([
   operationalWorktrees(root, context.env),
   operationalGitDirectory(root, context.env)
-]).pipe(flatMap2(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_3, create3 = (context, input) => gen2(function* () {
+]).pipe(flatMap2(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_3, requestedWorkTree = (context, root, given) => gen2(function* () {
+  if (given === undefined)
+    return root;
+  const refuse = (reason) => new InvalidDraft({ message: `Work tree ${given} ${reason}` });
+  const real = (path) => io(path, () => realpath6(path));
+  const wanted = yield* real(resolve8(context.cwd, given)).pipe(mapError2(() => refuse("does not exist")));
+  if (wanted === (yield* real(root).pipe(orElseSucceed2(() => root))))
+    return root;
+  const listed = yield* operationalWorktrees(root, context.env);
+  for (const path of listed)
+    if ((yield* real(path).pipe(orElseSucceed2(() => path))) === wanted)
+      return path;
+  return yield* refuse(`is not a work tree of this repository; its work trees are ${listed.join(", ")}`);
+}), create3 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.create, input);
   const id = yield* newId("assignment");
   const at = yield* now;
@@ -18152,7 +18285,8 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
       return;
     })) : request.roleTask;
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
-    const branch = yield* workTreeBranch(root, context.env);
+    const workTree = yield* requestedWorkTree(context, root, "workTree" in request ? request.workTree : undefined);
+    const branch = yield* workTreeBranch(workTree, context.env);
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
@@ -18193,7 +18327,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(root), { workTreeRoot: root, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -18202,7 +18336,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
       const firstPass = context.firstPass?.[assignment.roleTask];
       if (context.host === "pi" && ["Reviewer.code", "Reviewer.security"].includes(assignment.roleTask) && firstPass === undefined)
         return yield* new MissingAsset({ role: assignment.roleTask });
-      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root, branch });
+      const brief = briefText(started.assignment, agent, context.host, firstPass, yield* servedGoal(project, started.assignment), { root: workTree, branch });
       const path = yield* artifactFile(context, root, directory, "briefs", id);
       yield* requireCapability(context, "assignment.dispatch");
       yield* commitFile(path, `${brief}
@@ -18210,7 +18344,7 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
       return {
         ...started,
         briefPath: path,
-        workTree: { root, ...branch === undefined ? {} : { branch } },
+        workTree: { root: workTree, ...branch === undefined ? {} : { branch } },
         prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
         agent,
         launch: context.host === "codex" || context.host === "pi" && source?.config.pi.enable === false ? {} : launch
@@ -18228,10 +18362,13 @@ var Draft, Reference2, schemas, MissingAsset, now, servedGoal = (project, assign
 }), start = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.start, input);
   const at = yield* now;
-  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => update((snapshot) => gen2(function* () {
-    yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
-    return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root);
-  })).pipe(map5(({ assignment }) => assignment)));
+  return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) => gen2(function* () {
+    const workTree = yield* requestedWorkTree(context, root, request.workTree);
+    return yield* update((snapshot) => gen2(function* () {
+      yield* validateResources(context, root, yield* findAssignment(snapshot.project, request.id));
+      return yield* startDirect(snapshot.project, request.id, at, workTreeKey(workTree), workTree);
+    }));
+  }).pipe(map5(({ assignment }) => assignment)));
 }), record3 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas.record, input);
   return yield* withState(context, "assignment.record", "ifPresent", ({ update }) => update((snapshot) => gen2(function* () {
@@ -18392,11 +18529,15 @@ var init_assignment2 = __esm(() => {
     intentRevision: optionalKey2(Revision)
   });
   Reference2 = Struct({ id: AssignmentId });
+  WorkTreeField = { workTree: optionalKey2(String6) };
   schemas = {
     create: Draft,
     edit: Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
-    dispatch: Union2([Reference2, Draft]),
-    start: Reference2,
+    dispatch: Union2([
+      Struct({ ...Reference2.fields, ...WorkTreeField }),
+      Struct({ ...Draft.fields, ...WorkTreeField })
+    ]),
+    start: Struct({ ...Reference2.fields, ...WorkTreeField }),
     record: Union2([
       Struct({
         id: AssignmentId,
@@ -44991,9 +45132,6 @@ init_src();
 init_dist();
 init_directive2();
 init_host2();
-
-init_ids();
-
 init_route2();
 
 init_src();
@@ -45267,6 +45405,13 @@ var settingNotes = (changed, scope, setting, value) => ({
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
 var readBack = (scope) => (error) => scope === "clone" ? succeed6({ unresolved: error.message }) : fail5(error);
+var workTreeOf = (call, fromInput) => {
+  const fromFlag = stringFlag(call.args, "work-tree");
+  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail5(new Usage({
+    message: `--work-tree ${fromFlag} and the input's workTree ${fromInput} name different work trees`,
+    hint: "Give the work tree once."
+  })) : succeed6(fromFlag ?? fromInput);
+};
 var coreCommand = (name) => (call) => gen2(function* () {
   const needsHost = [
     "assignment dispatch",
@@ -45354,9 +45499,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return assignmentView(yield* edit(context, { ...edit2, id }));
     }
     case "assignment dispatch": {
-      const input = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? Struct({ id: AssignmentId }) : schemas.create).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
+      const given = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? schemas.dispatch.members[0] : schemas.dispatch.members[1]).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
         message: call.surface === "agent" ? `${error.message}. To dispatch an existing Assignment use --id <id>.` : `${error.message}. To dispatch an existing Assignment send {"id": "<id>"}`
       }) : error));
+      const asked = yield* workTreeOf(call, given.workTree);
+      const input = { ...given, ...asked === undefined ? {} : { workTree: asked } };
       const started = yield* dispatch2(context, input);
       const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
       const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason, workTree } : present4({
@@ -45370,7 +45517,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return new WithTrailer({ id: started.assignment.id, state: started.assignment.state, ...directive }, "prompt", started.prompt);
     }
     case "assignment start": {
-      const found = yield* start(context, { id });
+      const workTree = yield* workTreeOf(call, undefined);
+      const found = yield* start(context, {
+        id,
+        ...workTree === undefined ? {} : { workTree }
+      });
       return { id, state: found.state, agent: runnerOf(found) };
     }
     case "assignment record": {
@@ -45555,8 +45706,9 @@ var EDIT_NOTES = [
   "the record keeps every rule a new one does (a writer needs an ownership path or operational resource, unique criteria and evidence labels, known served criteria and related Assignments), and an Assignment cannot depend on itself or on one that depends on it; the criteria cannot be emptied",
   "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
 ];
+var WORK_TREE_NOTE = "--work-tree <path> (workTree in the JSON input) names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in. Absent, the command's own work tree is used";
 var DISPATCH_NOTES = [
-  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in",
+  "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "a writer is dispatched only within the machine's budget, which the command derives when it runs from the logical cores, free memory, the cores busy in a short CPU sample (the load average where the system gives no CPU times) and the heavy checks under the lease; over it the Assignment stays Ready (a new draft is saved as Ready under the id the message names), the command exits 3 with OverBudget and says why and what to wait for, and a session on any machine can dispatch it later by id. Reviews are never held back. Nothing about the machine is stored"
 ];
 var launchRoute = (words) => words.workflowTool === undefined ? `to the ${words.agentTool} tool` : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`;
@@ -45574,7 +45726,7 @@ var recordHelp = (words) => ({
 });
 var closeNotes = (words) => [
   "pass the report through a quoted heredoc so it stays intact",
-  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. Evidence for a different criterion matches nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text. Accept only support you judge true",
+  "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
   `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
 ];
@@ -45617,30 +45769,32 @@ var ASSIGNMENT_COMMANDS = [
   },
   {
     path: ["assignment", "dispatch"],
-    usage: "assignment dispatch [--input <json>]",
+    usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment and say how to run it: spawn an agent or continue a warm one. A new draft is created and started in one step",
-    input: `{id} for a Ready Assignment, or a new draft ${DRAFT_SHAPE}`,
+    input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
       ...DRAFT_NOTES,
       'dispatching a Ready Assignment takes {"id": "<id>"}',
-      ...DISPATCH_NOTES
+      ...DISPATCH_NOTES,
+      WORK_TREE_NOTE
     ],
-    flags: { input: "string" },
+    flags: { input: "string", "work-tree": "string" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment dispatch")
   },
   {
     path: ["assignment", "start"],
-    usage: "assignment start <id>",
+    usage: "assignment start <id> [--work-tree <path>]",
     summary: "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
     notes: [
       "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+      WORK_TREE_NOTE,
       "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom"
     ],
-    flags: {},
+    flags: { "work-tree": "string" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment start")
@@ -54299,6 +54453,8 @@ init_result_file();
 init_src();
 init_dist();
 
+init_ids();
+
 init_intent();
 
 init_primitives();
@@ -54350,9 +54506,10 @@ var usages = {
   },
   "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES2 },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS})`,
+    usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
-      "--id starts an existing Ready Assignment and cannot be combined with a draft.",
+      "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree.",
+      "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It must be a work tree of this repository (`git worktree list`); the state and the Intent in use still come from the folder the command runs in.",
       ...DRAFT_NOTES2
     ]
   },
@@ -54551,17 +54708,21 @@ var draftFlags = {
   "intent-revision": one
 };
 var decodeCriterion = (raw, usage) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail5(invalid4(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode5(Criterion, { blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] }, usage);
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
+  return parts === null ? fail5(invalid4(usage, "--criterion expects blocking:dimension:text or advisory:dimension:text")) : decode5(CriterionInput2, { blocking: parts[1]?.toLowerCase() === "blocking", dimension: parts[2], text: parts[3] }, usage);
 };
 var assignmentInput = (command, argv, usage) => gen2(function* () {
-  const args = yield* readAgentFlags(argv, { ...draftFlags, ...command === "assignment dispatch" ? { id: one } : {} }, usage);
+  const dispatching = command === "assignment dispatch";
+  const args = yield* readAgentFlags(argv, { ...draftFlags, ...dispatching ? { id: one, "work-tree": one } : {} }, usage);
   yield* withoutPositionals(args, usage);
   const id = value2(args, "id");
+  const workTree = value2(args, "work-tree");
+  const withTree = (input) => workTree === undefined ? input : { ...input, workTree };
   if (id !== undefined) {
-    if (Object.keys(args.values).length !== 1 || args.switches.size !== 0)
-      return yield* invalid4(usage, "Use --id on its own to dispatch an existing Assignment");
-    return { argv: [], input: { id: yield* decode5(AssignmentId, id, usage) } };
+    const others = Object.keys(args.values).filter((name) => name !== "work-tree");
+    if (others.length !== 1 || args.switches.size !== 0)
+      return yield* invalid4(usage, "Use --id on its own (with --work-tree if needed) to dispatch an existing Assignment");
+    return { argv: [], input: withTree({ id: yield* decode5(AssignmentId, id, usage) }) };
   }
   const roleTask = value2(args, "role-task");
   const objective = value2(args, "objective");
@@ -54607,7 +54768,10 @@ var assignmentInput = (command, argv, usage) => gen2(function* () {
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
     ...args.switches.has("screen") ? { screen: true } : {}
   };
-  return { argv: [], input: yield* decode5(schemas.create, draft, usage) };
+  return {
+    argv: [],
+    input: withTree(yield* decode5(schemas.create, draft, usage))
+  };
 });
 var EDIT_LISTS = [
   { flag: "scope", field: "scope" },
@@ -54625,8 +54789,12 @@ var EDIT_LISTS = [
   { flag: "serves", field: "serves", options: { commas: true } }
 ];
 var decodeCriterionFlag = (raw) => {
-  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/.exec(raw);
-  return parts === null ? fail5(invalid4("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({ blocking: parts[1] === "blocking", dimension: parts[2], text: parts[3] });
+  const parts = /^(blocking|advisory):([^:]+):([\s\S]+)$/i.exec(raw);
+  return parts === null ? fail5(invalid4("assignment edit", "a criterion item expects blocking:dimension:text or advisory:dimension:text")) : succeed6({
+    blocking: parts[1]?.toLowerCase() === "blocking",
+    dimension: parts[2],
+    text: parts[3]
+  });
 };
 var assignmentEditInput = (argv, usage) => gen2(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -54893,6 +55061,43 @@ var readInputBy = (host, pick, inline) => gen2(function* () {
 });
 
 init_errors7();
+
+var distance = (a, b) => {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1;i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1;j <= b.length; j += 1)
+      next[j] = Math.min((row[j] ?? 0) + 1, (next[j - 1] ?? 0) + 1, (row[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length] ?? 0;
+};
+var LIMIT = 3;
+var suggestCommands = (typed, paths) => {
+  const flag = typed.findIndex((word) => word.startsWith("-"));
+  const words = (flag === -1 ? typed : typed.slice(0, flag)).slice(0, 2);
+  if (words.length === 0)
+    return [];
+  const found = new Set;
+  words.forEach((_, from) => {
+    if (from > 0) {
+      for (const path of paths)
+        if (path.every((word, at) => words[from + at] === word))
+          found.add(path.join(" "));
+    }
+  });
+  const known = new Set(paths.map((path) => path.join(" ")));
+  const typedText = words.join(" ");
+  const near = (candidate) => {
+    const allowed = Math.min(3, Math.max(1, Math.floor(candidate.length / 5)));
+    return candidate !== typedText && distance(typedText, candidate) <= allowed;
+  };
+  const candidates = words.length === 1 ? [...new Set(paths.map((path) => path[0] ?? ""))] : paths.filter((path) => path.length === words.length).map((path) => path.join(" "));
+  const close = candidates.filter((candidate) => known.has(candidate) || words.length === 1).filter(near).toSorted((a, b) => distance(typedText, a) - distance(typedText, b));
+  for (const candidate of close)
+    found.add(candidate);
+  return [...found].slice(0, LIMIT);
+};
 init_toon();
 var renderRecord = (output) => output instanceof WithTrailer ? `${encodeRecord(output.fields)}
 ${plainText(output.label)}:
@@ -55115,7 +55320,7 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
       }
     } : result;
   }
-  if (first === "--version" || first === "-v") {
+  if (first === "--version" || first === "-v" || first === "version" && !commands.some(({ path }) => path[0] === "version")) {
     if (surface === "agent" && argv.length > 1)
       return yield* new Usage({
         message: "The version flag takes no arguments",
@@ -55141,9 +55346,15 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
       return showHelp(listed(group, agent), agent, surface, profile, [first]);
     }
     const program = surface === "agent" ? "holyagent-cli" : "holyagent";
+    const agent = yield* hostForText(host.env);
+    const suggested = suggestCommands(argv, listed(commands, agent).map(({ path }) => path));
+    const closest = suggested.map((path) => `\`${program} ${path}\``);
     return yield* new Usage({
       message: `Unknown command ${argv.slice(0, 2).join(" ")}`,
-      hint: group.length > 0 ? `Run \`${program} ${first} --help\` for its commands.` : `Run \`${program} --help\` for the commands.`
+      hint: [
+        ...closest.length === 0 ? [] : [`Did you mean ${closest.join(" or ")}?`],
+        group.length > 0 ? `Run \`${program} ${first} --help\` for its commands.` : `Run \`${program} --help\` for the commands.`
+      ].join(" ")
     });
   }
   if (surface === "public" && first === "setup" && command.path.length === 1 && second !== undefined && !second.startsWith("-"))

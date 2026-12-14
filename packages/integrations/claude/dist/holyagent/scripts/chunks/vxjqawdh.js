@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./0vd70cvs.js";
+} from "./6eygn7r7.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -41,7 +41,7 @@ import {
   SetupFailure,
   errorMessage,
   errorDetail
-} from "./jamwndcz.js";
+} from "./n1j1vsc0.js";
 import {
   is,
   decodeUnknownEffect,
@@ -66,10 +66,10 @@ import {
   isPattern,
   Int,
   fromJsonString
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -97,8 +97,8 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./7apadd6w.js";
-import"./v6sqpcnp.js";
+} from "./w609jrvv.js";
+import"./y1p4fnfh.js";
 import {
   inCloudSession,
   enabledPiProviders,
@@ -132,14 +132,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./pdtzasa2.js";
+} from "./s93n3x6r.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./pcy2thsp.js";
+} from "./s0ghyems.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -149,7 +149,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./03jhja20.js";
+} from "./ck9m94qv.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -161,15 +161,15 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./wmnjtq68.js";
+} from "./hp9p92fb.js";
 import {
   HARNESSES,
   harnessOf,
   telemetryFolder
-} from "./49xr6050.js";
+} from "./vzw8fmtd.js";
 import {
   telemetryDecided2
-} from "./fpb08pdh.js";
+} from "./7p8m2gpg.js";
 import"./bd27m906.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -5131,7 +5131,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./kxscx1ae.js"));
+var repository = () => promise(() => import("./ytfsyxsd.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";

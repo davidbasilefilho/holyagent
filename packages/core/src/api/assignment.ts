@@ -73,12 +73,20 @@ const Draft = Schema.Struct({
   intentRevision: Schema.optionalKey(Revision),
 })
 const Reference = Schema.Struct({ id: AssignmentId })
+/**
+ * The work tree a dispatch or start runs for, when it is not the one the command runs in: a folder
+ * (absolute, or relative to the command's folder) that is a work tree of the same repository.
+ */
+const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
   edit: Schema.Struct({ ...AssignmentEdit.fields, id: AssignmentId }),
-  dispatch: Schema.Union([Reference, Draft]),
-  start: Reference,
+  dispatch: Schema.Union([
+    Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
+    Schema.Struct({ ...Draft.fields, ...WorkTreeField }),
+  ]),
+  start: Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
   record: Schema.Union([
     Schema.Struct({
       id: AssignmentId,
@@ -125,9 +133,10 @@ const servedGoal = (project: Project, assignment: Assignment) =>
     const intent = yield* findIntent(project, assignment.intentId)
     return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? []
   })
-const complete = (snapshot: Snapshot, input: typeof Draft.Type) =>
+const complete = (snapshot: Snapshot, input: typeof Draft.Type & { readonly workTree?: string }) =>
   Effect.gen(function* () {
-    const { intentId, intentRevision, ...rest } = input
+    // The work tree is no field of the record: it only says where the dispatch works.
+    const { intentId, intentRevision, workTree: _workTree, ...rest } = input
     if (intentId !== undefined && intentRevision !== undefined)
       return { ...rest, intentId, intentRevision }
     const intent =
@@ -151,6 +160,30 @@ const validateResources = (
         ),
       )
     : Effect.void
+
+/**
+ * The work tree a dispatch or start is for: the one the command runs in unless `given` names
+ * another, which must be a work tree of the same repository (a folder `git worktree list` shows,
+ * its top folder, not a folder inside it) and still be there. The state and the Intent in use
+ * always come from the folder the command runs in; only the work the brief and the start point to
+ * moves.
+ */
+const requestedWorkTree = (context: Context, root: string, given: string | undefined) =>
+  Effect.gen(function* () {
+    if (given === undefined) return root
+    const refuse = (reason: string) => new InvalidDraft({ message: `Work tree ${given} ${reason}` })
+    const real = (path: string) => io(path, () => realpath(path))
+    const wanted = yield* real(resolve(context.cwd, given)).pipe(
+      Effect.mapError(() => refuse("does not exist")),
+    )
+    if (wanted === (yield* real(root).pipe(Effect.orElseSucceed(() => root)))) return root
+    const listed = yield* operationalWorktrees(root, context.env)
+    for (const path of listed)
+      if ((yield* real(path).pipe(Effect.orElseSucceed(() => path))) === wanted) return path
+    return yield* refuse(
+      `is not a work tree of this repository; its work trees are ${listed.join(", ")}`,
+    )
+  })
 
 /** Creates a Ready Assignment. */
 export const create = (context: Context, input: typeof schemas.create.Encoded) =>
@@ -188,7 +221,12 @@ export const edit = (context: Context, input: typeof schemas.edit.Encoded) =>
     )
   })
 
-/** Starts an Assignment and writes the brief before committing its Running state. */
+/**
+ * Starts an Assignment and writes the brief before committing its Running state. The brief and the
+ * start name the work tree the command runs in, or `workTree` when the input gives one (see
+ * {@link requestedWorkTree}); the state, the Intent and the brief file stay where the command
+ * runs.
+ */
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.dispatch, input)
@@ -251,7 +289,12 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             (roleTask !== undefined && !isWriter(roleTask)
               ? undefined
               : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir()))))
-          const branch = yield* workTreeBranch(root, context.env)
+          const workTree = yield* requestedWorkTree(
+            context,
+            root,
+            "workTree" in request ? request.workTree : undefined,
+          )
+          const branch = yield* workTreeBranch(workTree, context.env)
           const result = yield* update((snapshot) =>
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
@@ -325,8 +368,8 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 id,
                 at,
                 execution,
-                workTreeKey(root),
-                { workTreeRoot: root, ...(budget === undefined ? {} : { budget }) },
+                workTreeKey(workTree),
+                { workTreeRoot: workTree, ...(budget === undefined ? {} : { budget }) },
               ).pipe(
                 Effect.map((started) => ({ started })),
                 // A new draft that does not fit is kept Ready, so the id in the refusal exists and
@@ -356,7 +399,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 context.host,
                 firstPass,
                 yield* servedGoal(project, started.assignment),
-                { root, branch },
+                { root: workTree, branch },
               )
               const path = yield* artifactFile(context, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -364,7 +407,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               return {
                 ...started,
                 briefPath: path,
-                workTree: { root, ...(branch === undefined ? {} : { branch }) },
+                workTree: { root: workTree, ...(branch === undefined ? {} : { branch }) },
                 prompt: dispatchPrompt(started.assignment, agent, path, wordsFor(context.host)),
                 agent,
                 launch:
@@ -402,23 +445,33 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
 /**
  * Starts a Ready Assignment as direct work of the root: no brief, agent or launch to record. It
  * checks the ownership, dependencies and resources as a dispatch does, and closes with evidence and
- * acceptance as delegated work does.
+ * acceptance as delegated work does. Like a dispatch it works in the work tree the command runs in,
+ * or in `workTree` when the input gives one.
  */
 export const start = (context: Context, input: typeof schemas.start.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.start, input)
     const at = yield* now
     return yield* withState(context, "assignment.start", "ifPresent", ({ root, update }) =>
-      update((snapshot) =>
-        Effect.gen(function* () {
-          yield* validateResources(
-            context,
-            root,
-            yield* findAssignment(snapshot.project, request.id),
-          )
-          return yield* startDirect(snapshot.project, request.id, at, workTreeKey(root), root)
-        }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
+      Effect.gen(function* () {
+        const workTree = yield* requestedWorkTree(context, root, request.workTree)
+        return yield* update((snapshot) =>
+          Effect.gen(function* () {
+            yield* validateResources(
+              context,
+              root,
+              yield* findAssignment(snapshot.project, request.id),
+            )
+            return yield* startDirect(
+              snapshot.project,
+              request.id,
+              at,
+              workTreeKey(workTree),
+              workTree,
+            )
+          }),
+        )
+      }).pipe(Effect.map(({ assignment }) => assignment)),
     )
   })
 

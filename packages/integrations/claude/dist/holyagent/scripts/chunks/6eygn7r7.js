@@ -8,7 +8,7 @@ import {
   homeDirectory,
   userFiles,
   SetupFailure
-} from "./jamwndcz.js";
+} from "./n1j1vsc0.js";
 import {
   transform,
   decodeUnknownEffect,
@@ -36,11 +36,11 @@ import {
   fromJsonString,
   RoleTask,
   isReviewer
-} from "./613zeda3.js";
+} from "./v94qeq39.js";
 import {
   CONFIG_FILE,
   userConfigFile
-} from "./btwwa9nt.js";
+} from "./yz2t387z.js";
 import {
   THINKING_RANK,
   stepDown,

@@ -4,6 +4,7 @@ import { Effect, Schema } from "effect"
 
 import type { AcceptanceInput } from "../domain/acceptance.ts"
 import type { Assignment } from "../domain/assignment.ts"
+import { matchCriterion } from "../domain/criterion-match.ts"
 import { PI_WORKFLOW_AGENT_PREFIX } from "../domain/directive.ts"
 import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
@@ -82,11 +83,14 @@ const HAS_TEXT = /[\p{L}\p{N}]/u
  * colon is tried and the longest head with a support wins ("Handles errors: network: ok" is the
  * support of "Handles errors: network", not of "Handles errors"). A key line whose support is empty
  * or only emphasis marks and punctuation (`**Key:**`) is returned with an empty support: it is a
- * key line all the same, and the lines that follow it may supply the support.
+ * key line all the same, and the lines that follow it may supply the support. An entry that names
+ * nothing exactly may still belong to what `fallback` makes of the text before one of its colons,
+ * the first colon first.
  */
 const ownerOf = (
   entry: string,
   known: Known,
+  fallback?: (head: string) => ReadonlySet<string> | undefined,
 ): { readonly keys: ReadonlySet<string>; readonly support: string } | undefined => {
   let bare: ReadonlySet<string> | undefined
   for (let at = entry.lastIndexOf(":"); at > 0; at = entry.lastIndexOf(":", at - 1)) {
@@ -96,6 +100,14 @@ const ownerOf = (
     if (HAS_TEXT.test(support)) return { keys, support }
     bare ??= keys
   }
+  if (bare === undefined && fallback !== undefined)
+    // The shortest head first: the key is what comes before the first colon.
+    for (let at = entry.indexOf(":"); at > 0; at = entry.indexOf(":", at + 1)) {
+      const keys = fallback(entry.slice(0, at))
+      if (keys === undefined) continue
+      const support = entry.slice(at + 1).trim()
+      return { keys, support: HAS_TEXT.test(support) ? support : "" }
+    }
   return bare === undefined ? undefined : { keys: bare, support: "" }
 }
 
@@ -109,19 +121,23 @@ const labelOf = (text: string): string => {
  * Builds the acceptance of an Assignment from a report that ends with an `evidence:` block of
  * `<criterion or evidence label>: <support>` lines. A line belongs to a declared criterion or label
  * when its text before a colon matches it after normalizing (see {@link normalizedKey}); a
- * criterion is matched by its full text or by its label (the text before its first colon), where a
- * label that two criteria share names none of them. A line supports every key its text names, so a
- * criterion label equal to an evidence label (or to another criterion's full text) is supported by
- * one line. A line for any other text belongs to nothing. A key line with nothing after its colon
- * takes the list items (bullets or numbers) and indented lines directly below it as its support, up
- * to a blank line, the next key line or any other unindented line. Every blocking criterion and
- * every evidence label needs support; the failure lists the ones that have none. Each goal
- * criterion the Assignment serves (`goal`, with the Intent's live text) is named the same way by
- * its id or its full text, and needs support too; where its text is also an Assignment criterion or
- * label, only its id names it, so a line never supports both. Each declared text (criterion, label
- * or goal text) is named both as declared and as `fold` rewrites it, the way the report was
- * rewritten, so a key names what it named whether or not the rewrite changed it; the acceptance
- * keeps the declared texts.
+ * criterion is matched by its full text, by its label (the text before its first colon), where a
+ * label that two criteria share names none of them, or by its number in the brief (`1`, `#1`,
+ * `criterion 1`). A line that names no key exactly belongs to the one criterion whose text it
+ * starts or continues, or that holds clearly more of its content words than any other (see
+ * {@link matchCriterion}); an ambiguous line belongs to none, and a criterion some line names
+ * exactly keeps that line. A line supports every key its text names, so a criterion label equal to
+ * an evidence label (or to another criterion's full text) is supported by one line. A line for any
+ * other text belongs to nothing. A key line with nothing after its colon takes the list items
+ * (bullets or numbers) and indented lines directly below it as its support, up to a blank line, the
+ * next key line or any other unindented line. Every blocking criterion and every evidence label
+ * needs support; the failure lists the ones that have none, the numbers of the blocking criteria
+ * among them and the lines of the report that matched nothing. Each goal criterion the Assignment
+ * serves (`goal`, with the Intent's live text) is named the same way by its id or its full text,
+ * and needs support too; where its text is also an Assignment criterion or label, only its id names
+ * it, so a line never supports both. Each declared text (criterion, label or goal text) is named
+ * both as declared and as `fold` rewrites it, the way the report was rewritten, so a key names what
+ * it named whether or not the rewrite changed it; the acceptance keeps the declared texts.
  */
 export const acceptanceFrom = (
   assignment: Assignment,
@@ -155,6 +171,32 @@ export const acceptanceFrom = (
   for (const { id, text } of goal)
     for (const form of forms(text))
       if (!known.has(normalizedKey(form))) name(normalizedKey(form), goalKey(id))
+  // An Assignment criterion is also named by its number in the brief: `1`, `#1`, `criterion 1`.
+  assignment.criteria.forEach(({ text }, index) => {
+    const number = index + 1
+    for (const alias of [
+      `${number}`,
+      `#${number}`,
+      `criterion ${number}`,
+      `criterion #${number}`,
+      `criteria ${number}`,
+      `criteria #${number}`,
+    ])
+      name(normalizedKey(alias), text)
+  })
+  const entries = evidenceEntries(report)
+  // A line that names no criterion exactly may still start like one criterion or share most of its
+  // content words with one and clearly fewer with the others; a criterion some line names exactly
+  // keeps that line, so a loose match never takes its place.
+  const exactlyNamed = new Set<string>()
+  for (const entry of entries)
+    for (const key of ownerOf(entry.text, known)?.keys ?? []) exactlyNamed.add(key)
+  const candidates = assignment.criteria.map(({ text }) => ({ item: text, forms: forms(text) }))
+  const byStartOrMeaning = (head: string): ReadonlySet<string> | undefined => {
+    const text = matchCriterion(head, candidates)
+    return text === undefined || exactlyNamed.has(text) ? undefined : new Set([text])
+  }
+  const unmatched: Array<string> = []
   const supports = new Map<string, string>()
   const addSupport = (keys: ReadonlySet<string>, text: string) => {
     if (HAS_TEXT.test(text)) for (const key of keys) if (!supports.has(key)) supports.set(key, text)
@@ -165,11 +207,16 @@ export const acceptanceFrom = (
     if (open !== undefined) addSupport(open.keys, open.lines.join("; "))
     open = undefined
   }
-  for (const entry of evidenceEntries(report)) {
-    const owner = ownerOf(entry.text, known)
+  for (const entry of entries) {
+    const continuation = open !== undefined && entry.list && !entry.gap
+    const owner = ownerOf(entry.text, known, continuation ? undefined : byStartOrMeaning)
     if (owner === undefined) {
-      if (open !== undefined && entry.list && !entry.gap) open.lines.push(entry.text)
-      else close()
+      if (open !== undefined && continuation) open.lines.push(entry.text)
+      else {
+        close()
+        const key = entry.text.split(":", 1)[0]?.trim() ?? ""
+        if (entry.text.includes(":") && key !== "" && !unmatched.includes(key)) unmatched.push(key)
+      }
       continue
     }
     close()
@@ -195,13 +242,28 @@ export const acceptanceFrom = (
       .filter(({ support }) => support === undefined)
       .map(({ label }) => `evidence label "${label}"`),
   ]
-  if (missing.length > 0)
+  if (missing.length > 0) {
+    const uncovered = criteria.flatMap(({ criterion, support }, index) =>
+      criterion.blocking && support === undefined ? [index + 1] : [],
+    )
     return Effect.fail(
       new InsufficientAcceptance({
         id: assignment.id,
-        detail: `the report's evidence: block has no support for ${missing.join(", ")}`,
+        detail: [
+          `the report's evidence: block has no support for ${missing.join(", ")}`,
+          ...(uncovered.length === 0
+            ? []
+            : [`criteria left uncovered, by number: ${uncovered.join(", ")}`]),
+          ...(unmatched.length === 0
+            ? []
+            : [
+                `report lines that matched nothing: ${unmatched.map((key) => `"${key.slice(0, 80)}"`).join(", ")}`,
+              ]),
+          "name a criterion by its number (1, #1, criterion 1), its text, the start of its text or, when one criterion clearly fits, its meaning",
+        ].join("; "),
       }),
     )
+  }
   return Effect.succeed({
     rationale,
     criteria: criteria.flatMap(({ criterion, support }) =>
@@ -290,13 +352,15 @@ export const renderPrompt = (
     ...(assignment.screen === true
       ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE]
       : []),
-    ...section(
-      "Acceptance criteria",
-      assignment.criteria.map(
-        ({ text, blocking, dimension }) =>
-          `[${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`,
-      ),
-    ),
+    ...(assignment.criteria.length === 0
+      ? []
+      : [
+          "Acceptance criteria:",
+          ...assignment.criteria.map(
+            ({ text, blocking, dimension }, index) =>
+              `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`,
+          ),
+        ]),
     ...section("Required evidence", assignment.evidence),
     ...section(
       "Goal criteria this Assignment serves (the goal's definition of better)",
@@ -310,7 +374,7 @@ export const renderPrompt = (
       : [
           "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
         ]),
-    "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its text before the first colon.",
+    "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon.",
   ].join("\n")
 
 /**
