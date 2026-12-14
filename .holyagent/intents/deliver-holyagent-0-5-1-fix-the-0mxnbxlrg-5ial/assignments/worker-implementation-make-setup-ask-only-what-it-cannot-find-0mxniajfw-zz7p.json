@@ -45,6 +45,11 @@
       "text": "The telemetry question counts as answered when the user config holds any telemetry choice (a remote set with telemetry remote, telemetry.autosync, or telemetry.enable), not only an explicit telemetry.enable, so a person who set a remote is not asked again (reproduced: telemetryDecided in packages/runtime/src/telemetry/setting.ts:86 checks only telemetry.enable); a test reproduces the hostspire case",
       "blocking": true,
       "dimension": "behavior"
+    },
+    {
+      "text": "One shared in-process detector (setupGaps) feeds the SessionStart hook, which prints one short line naming only the missing setup items and spawns no process, and a new read-only holyagent-cli setup status, which prints for each gap what is known, the options with their flags and the facts the user must hear; the agent words and asks the questions through the question tool; the setup skill shrinks to review and undo, --keep-effort, the cloud route and applying answers with flags; Codex keeps its first-run questions in its root text; tests in the hook and setup suites; docs/hooks.md shortened",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
