@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
+import * as fsPromises from "node:fs/promises"
 import { mkdtemp, open, readdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -58,12 +59,24 @@ const gate = () => {
     release: () => release(),
   }
 }
-const awaitTemporaryCleanup = async (root: string) => {
-  for (let i = 0; i < 100; i++) {
-    if (!(await readdir(root)).some((name) => name.startsWith(".holyagent-migration-"))) return
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  throw new Error("temporary cleanup did not finish")
+/**
+ * Resolves `done` once the removal of a temporary file has settled. That removal is the last step
+ * of the cleanup that runs after an interrupted or failed preparation settles, behind the real
+ * `sync` and `close` of the file. A fixed deadline on the folder listing raced those disk
+ * operations, which take close to a second on a loaded Windows runner. Removals of other paths,
+ * such as the state lock, do not count.
+ */
+const watchRemoval = () => {
+  const removed = gate()
+  const original = fsPromises.rm
+  const spy = spyOn(fsPromises, "rm").mockImplementation(async (path, options) => {
+    try {
+      await original(path, options)
+    } finally {
+      if (String(path).includes(".holyagent-migration-")) removed.signal()
+    }
+  })
+  return { done: removed.entered, restore: () => spy.mockRestore() }
 }
 const prototype = async (root: string) => {
   const handle = await open(join(root, "probe"), "w")
@@ -86,6 +99,7 @@ test("revocation while temporary data is syncing prevents exclusive publication"
     const authorize = Effect.suspend(() =>
       allowed ? Effect.void : Effect.fail(new Error("revoked")),
     )
+    const removal = watchRemoval()
     try {
       const result = Effect.runPromise(
         publishMigrationFiles({
@@ -99,11 +113,12 @@ test("revocation while temporary data is syncing prevents exclusive publication"
       allowed = false
       blocked.release()
       await expect(result).rejects.toThrow("revoked")
-      await awaitTemporaryCleanup(root)
+      await removal.done
       expect(await readdir(root)).toEqual(["probe"])
     } finally {
       blocked.release()
       spy.mockRestore()
+      removal.restore()
     }
   }))
 
@@ -161,6 +176,7 @@ test("interruption while temporary data is syncing cannot publish on completion"
       await blocked.wait
       return original.call(this)
     })
+    const removal = watchRemoval()
     try {
       const fiber = Effect.runFork(
         publishMigrationFiles({ root, files: [postimage], authorize: Effect.void }),
@@ -169,11 +185,12 @@ test("interruption while temporary data is syncing cannot publish on completion"
       const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
       blocked.release()
       await interrupted
-      await awaitTemporaryCleanup(root)
+      await removal.done
       expect(await readdir(root)).toEqual(["probe"])
     } finally {
       blocked.release()
       spy.mockRestore()
+      removal.restore()
     }
   }))
 
@@ -261,6 +278,17 @@ test("cancelled preparation releases the caller before blocked sync settles", as
       await blocked.wait
       return original.call(this)
     })
+    const removal = watchRemoval()
+    // The interruption and the second lock are awaited with no clock of their own, since a slow
+    // lock release must not fail the test: both finish while sync is still blocked. A caller that
+    // waited for sync would never finish them and hang the file, so the failsafe releases sync
+    // after a while and the `released` checks fail the test instead.
+    let released = false
+    const release = () => {
+      released = true
+      blocked.release()
+    }
+    const failsafe = setTimeout(release, 10_000)
     try {
       const fiber = Effect.runFork(
         withStateLock(
@@ -269,27 +297,21 @@ test("cancelled preparation releases the caller before blocked sync settles", as
         ),
       )
       await blocked.entered
-      const interrupted = Effect.runPromise(Fiber.interrupt(fiber))
-      const prompt = await Promise.race([
-        interrupted.then(() => true),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 300)),
-      ])
-      expect(prompt).toBe(true)
+      await Effect.runPromise(Fiber.interrupt(fiber))
+      expect(released).toBe(false)
       expect((await readdir(root)).includes("record")).toBe(false)
-      const reacquired = Effect.runPromise(withStateLock(join(root, "locks"), Effect.succeed(true)))
       expect(
-        await Promise.race([
-          reacquired,
-          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 300)),
-        ]),
+        await Effect.runPromise(withStateLock(join(root, "locks"), Effect.succeed(true))),
       ).toBe(true)
-      blocked.release()
-      await interrupted
-      await awaitTemporaryCleanup(root)
+      expect(released).toBe(false)
+      release()
+      await removal.done
       expect((await readdir(root)).sort()).toEqual(["locks", "probe"])
     } finally {
+      clearTimeout(failsafe)
       blocked.release()
       spy.mockRestore()
+      removal.restore()
     }
   }))
 

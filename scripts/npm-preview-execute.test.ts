@@ -1,13 +1,15 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
 
 import { Effect } from "effect"
 
 import { executePreview, type PreviewExecution } from "./npm-preview-execute.ts"
-import { previewTagArgs, reconcilePreviews } from "./npm-preview-publisher.ts"
+import { previewTagArgs, reconcilePreviews, settlePreviews } from "./npm-preview-publisher.ts"
 import {
+  PreviewBlocked,
   type PreviewEvidence,
   type PreviewPackage,
   previewPackages,
+  PreviewSourceMoved,
   previewVersion,
 } from "./npm-preview.ts"
 
@@ -307,6 +309,70 @@ test("the reconciler stages every package first, tags only pr-<number> on both, 
   const steady = [...x.calls]
   await Effect.runPromise(reconcilePreviews(x.io))
   expect(x.calls).toEqual(steady)
+})
+
+test("an operation planned for another protected source is a moved source and writes nothing", async () => {
+  const x = fixture()
+  const stale = { ...stage("holyagent"), source: "3".repeat(40) }
+  await expect(Effect.runPromise(executePreview(stale, x.io))).rejects.toBeInstanceOf(
+    PreviewSourceMoved,
+  )
+  expect(x.calls).toEqual([])
+})
+
+test("a run whose protected dev moves ends cleanly with a notice and writes nothing more, while any other block still fails it", async () => {
+  const log = spyOn(console, "log").mockImplementation(() => {})
+  const notices = () =>
+    log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith("::notice"))
+  try {
+    // The first package's archive is staged (reads 1 to 4); dev moves before the next read.
+    const moves = fixture()
+    let reads = 0
+    const moving: PreviewExecution = {
+      ...moves.io,
+      evidence: () =>
+        ++reads > 4
+          ? Effect.fail(new PreviewSourceMoved({ detail: "Protected dev moved during the read" }))
+          : moves.io.evidence(),
+    }
+    expect(await Effect.runPromise(settlePreviews(reconcilePreviews(moving)))).toBeUndefined()
+    expect(moves.calls).toEqual([
+      `pack holyagent 172 ${head} ${time}`,
+      `publish holyagent ${version}`,
+    ])
+    expect(notices()).toEqual([
+      expect.stringMatching(
+        /^::notice title=Protected dev moved::Protected dev moved during the read; /,
+      ),
+    ])
+
+    // The same read failing for any other reason, a block of the same class, still fails the run.
+    log.mockClear()
+    const blocks = fixture()
+    reads = 0
+    const blocking: PreviewExecution = {
+      ...blocks.io,
+      evidence: () =>
+        ++reads > 4
+          ? Effect.fail(new PreviewBlocked({ detail: "The open PR set moved during the read" }))
+          : blocks.io.evidence(),
+    }
+    expect(await Effect.runPromiseExit(settlePreviews(reconcilePreviews(blocking)))).toMatchObject({
+      _tag: "Failure",
+      cause: {
+        reasons: [
+          { error: { _tag: "PreviewBlocked", detail: "The open PR set moved during the read" } },
+        ],
+      },
+    })
+    expect(notices()).toEqual([])
+
+    // A finished run still returns its plan.
+    const done = await Effect.runPromise(settlePreviews(reconcilePreviews(fixture().io)))
+    expect(done?.changes).toEqual([])
+  } finally {
+    log.mockRestore()
+  }
 })
 
 test("the reconciler clears a stray floating pr tag from either package without touching other tags", async () => {
