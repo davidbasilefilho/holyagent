@@ -41,6 +41,11 @@
       "text": "When the user states a project-level limit (for example nothing is built or tested on their machine), the root suggests recording it in the project's AGENTS.md (or the harness's project instruction file), asks through the question tool whether it may, and writes it only on a yes",
       "blocking": true,
       "dimension": "behavior"
+    },
+    {
+      "text": "General rule in the root and in every specialist brief: when the repository has CI, compiling, the test suite and validation are left to CI instead of the local machine (any local machine, whether or not the user forbade it); with no CI they run locally; an eval catches a local full build or test run in a repository with CI",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
