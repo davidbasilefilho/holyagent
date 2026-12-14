@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxniajfw-zz7p",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "setup question reducer",
+    "kind": "writer"
+  },
+  "slug": "make-setup-ask-only-what-it-cannot-find",
+  "objective": "Make setup ask only what it cannot find: reuse telemetry answers that already exist (the user's telemetry repository via gh, answers another machine recorded there) and ask the release-channel question only in a cloud session, where the SessionStart hook tells the agent to ask it with the first batch.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "Before asking the telemetry questions, setup (Claude skill, Pi setup, Codex installer flows) checks, when gh is installed and signed in, whether the account has a holyagent-telemetry repository and whether another machine recorded answers there, then reuses them and asks only what is missing or confirms in one line; without gh or with nothing found it asks as today",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The SessionStart hook adds the release-channel question to the setup batch only in a cloud session (claude.ai CLAUDE_CODE_REMOTE=true, or a Codex cloud environment); a local session is never asked the channel, and the setup skill text says so",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Nothing private leaves the machine for this check beyond the gh calls already used by setup, and the privacy promise in docs/telemetry.md stays intact",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover a found repository with recorded answers, a found repository without answers, no gh or not signed in, and the channel question present in a cloud session and absent locally; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md (Choosing at setup) and the setup skill are updated; mise run build regenerates the plugins; mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-setup-questions"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:47:54.093Z"
+}
