@@ -10,7 +10,7 @@
   },
   "slug": "make-the-reconcile-script-accept-github",
   "objective": "Make the reconcile script accept GitHub's current installation tokens and let the dev run merge main into dev when the main run could not.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "scripts/reconcile-branches.ts, its test, docs/development.md and, only if needed, .github/workflows/reconcile.yml"
   ],
@@ -53,9 +53,14 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a2aa424f82a25b036",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-14T13:35:02.326Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-14T13:35:02.326Z",
+    "finishedAt": "2026-12-14T13:39:12.284Z"
   },
+  "result": "stopped: result: stopped by the root before completion; the maintainer moved the fix to the 0.5.1 work. A partial, unreviewed and unverified draft remains in the worktree on branch fix/reconcile-token-length (not committed, not pushed).\n\nchanged:\n- scripts/reconcile-branches.ts: token bound raised to 4096 printable characters; empty and malformed tokens get separate messages; a new reconcileDev runs reconcileMainIntoDev before the pull request refresh on a dev run.\n- scripts/reconcile-branches.test.ts, docs/development.md, .github/workflows/reconcile.yml: tests and text for the above (comment wrapping in the workflow left unformatted).\n\nchecks: none run to completion; mise run verify not run.\nblockers: stopped by the root.\n",
   "createdAt": "2026-12-14T13:34:54.345Z"
 }
