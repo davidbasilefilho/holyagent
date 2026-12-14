@@ -23,12 +23,12 @@
       "dimension": "behavior"
     },
     {
-      "text": "Dispatch carries the user's standing limits and constraints (from the request, later messages, the Intent and the project instructions) into every specialist brief: the brief template or dispatch adds them, so a reviewer told nothing about a no-local-build limit still receives it",
+      "text": "Dispatch carries the user's standing limits and constraints (from the request, later messages and the Intent) into every specialist brief unless the project instructions the specialist loads already state them, so a reviewer told nothing about a no-local-build limit still receives it and a limit already in AGENTS.md is not repeated",
       "blocking": true,
       "dimension": "behavior"
     },
     {
-      "text": "Behavior evals (claude plugin eval, in the suite the root shrink set up) catch a prose question ending a final message and a brief that omits a stated user limit; each fails on the instructions before the fix and passes after, and unit tests cover the brief carrying the limits",
+      "text": "Behavior evals (claude plugin eval, in the suite the root shrink set up) catch a prose question ending a final message, a brief that omits a stated user limit absent from AGENTS.md, and a stated project-level limit with no offer to record it in AGENTS.md through the question tool; each fails on the instructions before the fix and passes after, and unit tests cover the brief carrying the limits",
       "blocking": true,
       "dimension": "tests"
     },
@@ -36,6 +36,11 @@
       "text": "Requirements, family translations and coverage are updated through the requirements procedure; mise run build regenerates the integrations; mise run verify passes",
       "blocking": true,
       "dimension": "repo-standards"
+    },
+    {
+      "text": "When the user states a project-level limit (for example nothing is built or tested on their machine), the root suggests recording it in the project's AGENTS.md (or the harness's project instruction file), asks through the question tool whether it may, and writes it only on a yes",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
