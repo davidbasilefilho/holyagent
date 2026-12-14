@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0mxnid4p7-tnw7",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Node fallback implementer",
+    "kind": "writer"
+  },
+  "slug": "keep-bun-as-the-main-runtime-and-give",
+  "objective": "Keep Bun as the main runtime and give every Bun-specific API used by code that must also run on Node (the Pi extension and the public CLI paths Pi and Codex use) a Node fallback through one runtime layer, with a CI check against Bun-only APIs outside that layer and the tests also run on Node.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "Code that must run on Node reaches Bun-specific APIs (Bun.file, Bun.write, Bun.sleep, Bun.spawn, Bun.CryptoHasher, Bun.which, Bun.TOML, Bun.Glob, Bun.semver and the rest found) only through one runtime layer that uses Bun when present and Node's own APIs or an established library otherwise; Bun stays the default and fastest path",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A check in mise run verify (so in CI) fails when Bun.* or a bun: import appears in code that must run on Node outside the runtime layer, naming the file and line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The tests that exercise code shared with Node also run under Node in CI (a job or task that runs them with Node's test runner or the same suite under Node), and tests cover only what differs between runtimes in the layer itself",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run verify passes; docs/development.md says which code must run on Node, where the runtime layer is and how the check works",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-node-fallback"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:49:54.956Z"
+}
