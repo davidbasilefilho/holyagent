@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mxnhsd31-e7o5",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark runner builder",
+    "kind": "writer",
+    "focus": "phase 1 of the frontend benchmark"
+  },
+  "slug": "build-phase-1-of-the-approved-frontend",
+  "objective": "Build phase 1 of the approved frontend benchmark: the run and manifest schema, the runner for the web type with the Claude Code harness, capture with automatic gates, and a local results viewer, so a web round can be run on the maintainer's machine and compared.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Write everything from scratch: whichai.dev and T3 Code are references for ideas only, no copied code",
+    "No Cloudflare writes and no real claude runs from this container; the real round runs later on the maintainer's machine",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "A manifest decoded with Effect Schema (onExcessProperty error) records the cell (HolyAgent version and commit or none, harness and version, model and effort, type, prompt version, starter version, repeat), prompt and starter hashes, start and end times, exit status, turns, tokens and reported cost; a finished run is never rewritten",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "One command runs a web round serially, one run per condition: HolyAgent at a named commit, and the baseline with Anthropic's frontend-design skill and no HolyAgent; each run starts from a fresh copy of the web starter with the versioned Tide prompt asking for five distinct design visions, in one unattended claude -p session on the maintainer's own login (never --bare, never reading or copying the login token), backing off on rate limits and stopping at a plan limit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each condition sees only its own instructions: the baseline run loads no HolyAgent plugin, skill or hook, and the HolyAgent run does not load frontend-design, without changing the maintainer's own Claude settings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Capture stores, per run, the automatic gates (build, type check, lint, no console errors, no serious axe violation, five visions present and each renders) and Playwright screenshots at three widths plus a short interaction video",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A local results viewer lists runs by cell and shows two runs of the same type side by side with their gates and captures",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover manifest decoding, condition isolation, the runner's orchestration with a fake harness (including rate-limit backoff and stop) and capture against a small fixture app; the report states how to run the first real round on the maintainer's machine",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run verify passes; Effect, Effect Schema, Bun Shell and JSDoc conventions hold; new dependencies use zeroed caret ranges; the starter's own dependencies stay out of the root workspace lockfile; README.md keeps its sections",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "docs/benchmark.md explains a round, the conditions, the manifest and how to run and view it",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-bench"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T16:33:46.046Z"
+}
