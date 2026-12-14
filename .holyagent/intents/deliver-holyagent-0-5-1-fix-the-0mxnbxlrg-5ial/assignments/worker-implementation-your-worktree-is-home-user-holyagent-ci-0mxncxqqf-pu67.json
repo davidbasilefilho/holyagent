@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxncxqqf-pu67",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the CI reliability items",
+    "kind": "writer"
+  },
+  "slug": "your-worktree-is-home-user-holyagent-ci",
+  "objective": "Your worktree is /home/user/holyagent-ci-reliability (branch ci/flaky-tests-and-release-cache, from dev). Deliver the reliability part of the CI plan the maintainer approved on 2026-12-12. (1) Fix the two remaining flaky tests at their cause, not by raising timeouts or skipping: packages/**/migration-files.test.ts near line 254 ('cancelled preparation releases the caller…', fails on Windows) and hooks.test.ts near line 2361 ('each hook entry that is not the CLI…', exceeds its 30 s timeout). Find the race or slow path, explain it in your report, and make the test deterministic; if a test is slow because it does real work many times, reduce the work, not the assertion. (2) Turn the jdx/mise-action cache off in the publishing jobs: .github/workflows/dev.yml (the mise-action steps at about lines 45 and 109) and .github/workflows/stable.yml (about line 42) get 'cache: false', because mise-action's README says release jobs should not use its cache; leave validation jobs as they are. (3) .github/workflows/pr.yml ('PR preview channels') turns red when dev moves during its run; make that case end cleanly (success with a notice) while any other failure still fails; read scripts/npm-preview-publisher.ts and its tests to find where it detects the moved base, and add a test. Before anything, note: the brief's 'Work tree:' line may name /home/user/holyagent because of a CLI defect fixed elsewhere; ignore it. Read, edit and run every command only in your worktree, with absolute paths under it; /home/user/holyagent must stay untouched. Run 'bun install --frozen-lockfile' in your worktree first. Run the targeted tests, then 'bunx --no-install mise run build' and 'bunx --no-install mise run verify' in your worktree (prepend /root/.local/bin to PATH for mise). Pin any external action to a full commit SHA with a '# vX.Y.Z' comment (scripts/workflows.test.ts checks this). Make no commits or pushes and no edits under .git or .holyagent; report the changed paths.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Both flaky tests are deterministic, with the cause named in the report and no skip, quarantine or raised timeout",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The mise-action steps in the dev.yml and stable.yml publishing jobs set cache: false and validation jobs are unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The PR preview channels run ends cleanly when dev moves mid-run and still fails on any other error, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run verify passes in the worktree",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-ci-reliability"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-14T14:17:58.936Z"
+}
