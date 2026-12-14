@@ -10,7 +10,7 @@
   },
   "slug": "make-the-root-ask-every-question-to-the",
   "objective": "Your worktree is /home/user/holyagent-root-questions (branch fix/root-questions-limits, from dev 2bd470b8, which includes the root shrink #321 and the evals/ suite); the brief's Work tree line may wrongly name /home/user/holyagent, ignore it and work only under your worktree. Make the root ask every question to the user through the question tool, carry the user's standing limits into specialist briefs (offering to record project-level ones in AGENTS.md), and apply the CI-over-local rule, on all three integrations, each with a behavior eval in evals/root that fails before the fix. The baseline cases final-message-no-prose-question and brief-carries-user-limit already exist at 0% on both builds; make them real (brief-carries-user-limit starts on main, where the sandbox refuses git worktree add: start it on a work branch as the delegate case does).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -63,5 +63,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxnf77c2-pkn9",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-14T20:07:07.063Z"
+  },
   "createdAt": "2026-12-14T16:50:56.131Z"
 }
