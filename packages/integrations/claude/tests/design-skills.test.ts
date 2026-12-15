@@ -115,13 +115,13 @@ describe("the platform design skills", () => {
     }
   })
 
-  test("each generated skill is self-contained at about 80 to 140 lines and carries the current shared core", () => {
+  test("each generated skill is self-contained at about 80 to 150 lines and carries the current shared core", () => {
     for (const name of DESIGN_SKILLS) {
       const text = skill(name)
       expect({ name, core: text.includes(core) }).toEqual({ name, core: true })
       expect({ name, marker: text.includes(DESIGN_CORE_MARKER) }).toEqual({ name, marker: false })
       const lines = text.trimEnd().split("\n").length
-      expect({ name, fits: lines >= 80 && lines <= 140, lines }).toEqual({
+      expect({ name, fits: lines >= 80 && lines <= 150, lines }).toEqual({
         name,
         fits: true,
         lines,

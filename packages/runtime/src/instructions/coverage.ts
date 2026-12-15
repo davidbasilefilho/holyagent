@@ -1282,6 +1282,55 @@ const QUALITY_AXES_COVERAGE = {
   },
 } as const satisfies Record<string, Coverage>
 
+/**
+ * The web-design skill's rules for defects that a render shows, worded the same way in every family
+ * except for the capture items, which the Claude text sets in a sentence and the other families in
+ * a list.
+ */
+const webDesign = (family: Family): Record<string, Coverage> => {
+  const section = "skills/web-design/SKILL.md"
+  return {
+    "R-WEB-BRIEF-FEATURES": {
+      section,
+      phrase:
+        "Every feature the brief names, motion included, is present in every variant or vision",
+    },
+    "R-WEB-PHONE-CHROME": {
+      section,
+      phrase:
+        "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+    },
+    "R-WEB-SUMMARY-AGREES": {
+      section,
+      phrase: "A summary count or total agrees with what the view shows",
+    },
+    "R-WEB-DIALOG-FIT": {
+      section,
+      phrase: "Controls inside a dialog or popover fit inside it at every width",
+    },
+    "R-WEB-MARKER-CLEAR": {
+      section,
+      phrase: "A marker or badge never covers the label beneath it",
+    },
+    "R-WEB-KEYBOARD-DRAG": {
+      section,
+      phrase:
+        "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
+    },
+    "R-WEB-TARGET-SIZE": {
+      section,
+      phrase: "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+    },
+    "R-WEB-CAPTURE-FRAMES": {
+      section,
+      phrase:
+        family === "claude-5.5"
+          ? "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame"
+          : "- a phone capture mid-scroll with the fixed chrome in place;",
+    },
+  }
+}
+
 /** The librarians' web tools, which each harness names in its own words. */
 const LIBRARIAN_WEB = {
   "claude-5.5": {
@@ -2385,6 +2434,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS_CARRIED,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...methodsAndTiers("claude-5.5"),
+    ...webDesign("claude-5.5"),
     ...reminder("claude-5.5"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
@@ -2405,6 +2455,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
     ...methodsAndTiers("gpt-6"),
+    ...webDesign("gpt-6"),
     ...reminder("gpt-6"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
@@ -2425,6 +2476,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6.2"],
     ...methodsAndTiers("gpt-6.2"),
+    ...webDesign("gpt-6.2"),
     ...reminder("gpt-6.2"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
@@ -2450,6 +2502,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...methodsAndTiers("kimi-k3.1"),
+    ...webDesign("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
@@ -2461,6 +2514,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("minimax-m4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("minimax-m4"),
+    ...webDesign("minimax-m4"),
     ...reminder("minimax-m4"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
@@ -2472,6 +2526,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("glm-5.4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("glm-5.4"),
+    ...webDesign("glm-5.4"),
     ...reminder("glm-5.4"),
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
