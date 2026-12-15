@@ -126,12 +126,15 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["assignment", "edit"],
-    usage: "assignment edit <id> [--input <json>]",
+    usage: "assignment edit <id> [--input <json>] [--full]",
     summary:
       "Edit a Ready Assignment field by field, single list items included, without resending the record",
     input: EDIT_SHAPE,
-    notes: EDIT_NOTES,
-    flags: { input: "string" },
+    notes: [
+      ...EDIT_NOTES,
+      "prints the id, state, revision and the fields edited; --full prints the whole record, as assignment show --full does",
+    ],
+    flags: { input: "string", full: "boolean" },
     positionals: 1,
     core: true,
     run: coreCommand("assignment edit"),

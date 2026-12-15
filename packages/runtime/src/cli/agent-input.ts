@@ -45,7 +45,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
+      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
@@ -56,7 +56,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "assignment edit": {
     usage:
-      "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+      "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
     notes: [
       "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
       "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",
@@ -298,6 +298,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
           ? {}
           : {
               material: toggle,
+              full: toggle,
               "clear-requirements": toggle,
               "edit-criterion": many,
               "remove-criterion": many,
@@ -349,7 +350,11 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (create) return { argv: [], input: yield* decode(intent.schemas.create, fields, usage) }
     yield* decode(intent.schemas.update, { ...fields, material }, usage)
     return {
-      argv: [...(id === undefined ? [] : [id]), ...(material ? ["--material"] : [])],
+      argv: [
+        ...(id === undefined ? [] : [id]),
+        ...(material ? ["--material"] : []),
+        ...(args.switches.has("full") ? ["--full"] : []),
+      ],
       input: fields,
     }
   })
@@ -511,6 +516,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
         "clear-follow-up-of": toggle,
         screen: toggle,
         "no-screen": toggle,
+        full: toggle,
         ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
         ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS),
       },
@@ -548,7 +554,7 @@ const assignmentEditInput = (argv: ReadonlyArray<string>, usage: string) =>
         "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen",
       )
     yield* decode(assignment.schemas.edit, { ...fields, id }, usage)
-    return { argv: [id], input: fields }
+    return { argv: [id, ...(args.switches.has("full") ? ["--full"] : [])], input: fields }
   })
 
 const reportInput = (command: string, argv: ReadonlyArray<string>, usage: string) =>

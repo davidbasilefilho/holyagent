@@ -31402,6 +31402,15 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen2(function* ()
 }).pipe(provide4(call.vcs)) : succeed6(undefined);
 var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine4 = (text) => text.replace(/\s+/g, " ").trim();
+var intentChange = (intent, changed) => present4({
+  id: intent.id,
+  revision: intent.revision,
+  state: intent.state,
+  changed,
+  requirements: intent.requirements.length,
+  assumptions: intent.goal?.assumptions.length,
+  criteria: intent.goal?.criteria.length
+});
 var intentView = (intent, links) => present4({
   id: intent.id,
   revision: intent.revision,
@@ -31549,11 +31558,12 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
       const edit2 = yield* call.input(Struct(fields));
-      return intentView(yield* update2(context, {
+      const updated = yield* update2(context, {
         ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
-      }));
+      });
+      return full ? intentView(updated) : intentChange(updated, Object.keys(edit2));
     }
     case "intent baseline": {
       const { id: _id, ...fields } = schemas2.baseline.fields;
@@ -31584,7 +31594,13 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "assignment edit": {
       const { id: _id, ...fields } = schemas.edit.fields;
       const edit2 = yield* call.input(Struct(fields));
-      return assignmentView(yield* edit(context, { ...edit2, id }));
+      const edited = yield* edit(context, { ...edit2, id });
+      return full ? assignmentView(edited) : {
+        id: edited.id,
+        state: edited.state,
+        revision: edited.intentRevision,
+        changed: Object.keys(edit2)
+      };
     }
     case "assignment dispatch": {
       const given = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? schemas.dispatch.members[0] : schemas.dispatch.members[1]).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -31852,7 +31868,7 @@ var INTENT_COMMANDS = [
   },
   {
     path: ["intent", "update"],
-    usage: "intent update [id] [--input <json>] [--material]",
+    usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
     input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
@@ -31860,9 +31876,10 @@ var INTENT_COMMANDS = [
       "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
+      "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
       ...GOAL_NOTES
     ],
-    flags: { input: "string", material: "boolean" },
+    flags: { input: "string", material: "boolean", full: "boolean" },
     positionals: 1,
     optional: true,
     core: true,

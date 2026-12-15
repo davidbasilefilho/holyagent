@@ -27665,7 +27665,15 @@ var init_status_views2 = __esm(() => {
   init_status_views();
 });
 
-var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine4 = (text) => text.replace(/\s+/g, " ").trim(), intentView = (intent, links) => present4({
+var present4 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0))), oneLine4 = (text) => text.replace(/\s+/g, " ").trim(), intentChange = (intent, changed) => present4({
+  id: intent.id,
+  revision: intent.revision,
+  state: intent.state,
+  changed,
+  requirements: intent.requirements.length,
+  assumptions: intent.goal?.assumptions.length,
+  criteria: intent.goal?.criteria.length
+}), intentView = (intent, links) => present4({
   id: intent.id,
   revision: intent.revision,
   state: intent.state,
@@ -28410,11 +28418,12 @@ var settingNotes = (changed, scope, setting, value) => ({
     case "intent update": {
       const { id: _id, material: _material, ...fields } = schemas2.update.fields;
       const edit2 = yield* call.input(Struct(fields));
-      return intentView(yield* update2(context, {
+      const updated = yield* update2(context, {
         ...edit2,
         ...id === "" ? {} : { id },
         material: booleanFlag(call.args, "material")
-      }));
+      });
+      return full ? intentView(updated) : intentChange(updated, Object.keys(edit2));
     }
     case "intent baseline": {
       const { id: _id, ...fields } = schemas2.baseline.fields;
@@ -28445,7 +28454,13 @@ var settingNotes = (changed, scope, setting, value) => ({
     case "assignment edit": {
       const { id: _id, ...fields } = schemas.edit.fields;
       const edit2 = yield* call.input(Struct(fields));
-      return assignmentView(yield* edit(context, { ...edit2, id }));
+      const edited = yield* edit(context, { ...edit2, id });
+      return full ? assignmentView(edited) : {
+        id: edited.id,
+        state: edited.state,
+        revision: edited.intentRevision,
+        changed: Object.keys(edit2)
+      };
     }
     case "assignment dispatch": {
       const given = yield* call.inputBy((raw) => typeof raw === "object" && raw !== null && ("id" in raw) ? schemas.dispatch.members[0] : schemas.dispatch.members[1]).pipe(mapError2((error) => error instanceof InvalidDraft ? new InvalidDraft({
@@ -28724,11 +28739,14 @@ var init_assignment4 = __esm(() => {
     },
     {
       path: ["assignment", "edit"],
-      usage: "assignment edit <id> [--input <json>]",
+      usage: "assignment edit <id> [--input <json>] [--full]",
       summary: "Edit a Ready Assignment field by field, single list items included, without resending the record",
       input: EDIT_SHAPE,
-      notes: EDIT_NOTES,
-      flags: { input: "string" },
+      notes: [
+        ...EDIT_NOTES,
+        "prints the id, state, revision and the fields edited; --full prints the whole record, as assignment show --full does"
+      ],
+      flags: { input: "string", full: "boolean" },
       positionals: 1,
       core: true,
       run: coreCommand("assignment edit")
@@ -31094,7 +31112,7 @@ var init_intent3 = __esm(() => {
     },
     {
       path: ["intent", "update"],
-      usage: "intent update [id] [--input <json>] [--material]",
+      usage: "intent update [id] [--input <json>] [--material] [--full]",
       summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
       input: `{objective?, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
       notes: [
@@ -31102,9 +31120,10 @@ var init_intent3 = __esm(() => {
         "any change to the goal criteria (add, edit, remove) is material: it needs --material, moves the revision and clears the baseline; editing or removing a user criterion is refused without it. assumptions are not material",
         "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
         "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
+        "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
         ...GOAL_NOTES
       ],
-      flags: { input: "string", material: "boolean" },
+      flags: { input: "string", material: "boolean", full: "boolean" },
       positionals: 1,
       optional: true,
       core: true,
@@ -56447,6 +56466,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
     ...goalFlags,
     ...create ? {} : {
       material: toggle,
+      full: toggle,
       "clear-requirements": toggle,
       "edit-criterion": many,
       "remove-criterion": many,
@@ -56487,7 +56507,11 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
     return { argv: [], input: yield* decode5(schemas2.create, fields, usage) };
   yield* decode5(schemas2.update, { ...fields, material }, usage);
   return {
-    argv: [...id === undefined ? [] : [id], ...material ? ["--material"] : []],
+    argv: [
+      ...id === undefined ? [] : [id],
+      ...material ? ["--material"] : [],
+      ...args.switches.has("full") ? ["--full"] : []
+    ],
     input: fields
   };
 }), draftFlags, decodeCriterion = (raw, usage) => {
@@ -56569,6 +56593,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
     "clear-follow-up-of": toggle,
     screen: toggle,
     "no-screen": toggle,
+    full: toggle,
     ...Object.assign({}, ...EDIT_LISTS.map(({ flag }) => itemFlags(flag))),
     ...fixedFlags(IMMUTABLE_ASSIGNMENT_FIELDS)
   }, usage);
@@ -56602,7 +56627,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
   if (Object.keys(fields).length === 0)
     return yield* invalid4(usage, "Supply at least one field to change: --objective, --role, --add-<list>, --remove-<list>, --remove-<list>-at, --replace-<list>, --follow-up-of, --clear-follow-up-of, --screen or --no-screen");
   yield* decode5(schemas.edit, { ...fields, id }, usage);
-  return { argv: [id], input: fields };
+  return { argv: [id, ...args.switches.has("full") ? ["--full"] : []], input: fields };
 }), reportInput = (command, argv, usage) => gen2(function* () {
   const close = command === "assignment close";
   const args = yield* readAgentFlags(argv, close ? { outcome: one, accept: one, "report-file": one, "report-json": toggle } : { rationale: one, "report-file": one, "carry-forward": toggle }, usage);
@@ -56689,7 +56714,7 @@ var init_agent_input = __esm(() => {
       notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES2]
     },
     "intent update": {
-      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material]",
+      usage: "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
       notes: [
         "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
         "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
@@ -56699,7 +56724,7 @@ var init_agent_input = __esm(() => {
       ]
     },
     "assignment edit": {
-      usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen]",
+      usage: "assignment edit <id> [--objective <text>] [--role <name[ for focus]>] [--add-<list> <item>...] [--remove-<list> <exact text>...] [--remove-<list>-at <position>...] [--replace-<list> <position=item>...] [--follow-up-of <id> | --clear-follow-up-of] [--screen | --no-screen] [--full]",
       notes: [
         "<list> is scope, constraint, criterion, evidence, ownership-path, operational-path, dependency, independent-from or serves. Each flag is repeatable and edits one item of the list without resending it: add appends, remove names an item by its exact text (--remove-<list>) or its position counted from 1 (--remove-<list>-at), replace puts an item at a position (--replace-criterion '2=blocking:tests:Cover the refusal'). Positions refer to the list as it was before the call. A criterion item is <blocking|advisory>:<dimension>:<text>, an operational path is absolute, and --add-serves and --remove-serves accept comma-separated ids.",
         "Several fields and items go in one call and apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. The record keeps the rules of a new one (a writer needs an ownership path or operational path, unique criteria and evidence labels, known served criteria and related Assignments); it cannot depend on itself or on one that depends on it, and it keeps at least one criterion.",

@@ -63,7 +63,9 @@ const COMMANDS = [
     argv: ["intent", "update"],
     payload: { objective: "Ship it faster" },
     needsIntent: true,
-    printed: (out: Record<string, unknown>) => out["objective"] === "Ship it faster",
+    // The edit prints what it changed, not the whole record.
+    printed: (out: Record<string, unknown>) =>
+      Array.isArray(out["changed"]) && out["changed"].includes("objective"),
   },
   {
     name: "assignment create",

@@ -85,11 +85,29 @@ const create = async (...extra: Array<string>) =>
 
 const shown = async (id: string) => data(await agent("intent", "show", id))
 
+describe("intent update output", () => {
+  test("prints what the edit changed and the list sizes, and the whole record only with --full", async () => {
+    const id = await create()
+
+    const compact = data(await agent("intent", "update", id, "--add-requirement=fourth"))
+    expect(compact).toMatchObject({
+      id,
+      revision: 1,
+      changed: ["editRequirements"],
+      requirements: 4,
+    })
+    expect(compact["objective"]).toBeUndefined()
+
+    const full = data(await agent("intent", "update", "--full", id, "--add-requirement=fifth"))
+    expect(full["requirements"]).toEqual(["first", "second", "third", "fourth", "fifth"])
+  })
+})
+
 describe("intent update item flags", () => {
   test("adds one requirement without resending the list", async () => {
     const id = await create()
 
-    const updated = data(await agent("intent", "update", id, "--add-requirement=fourth"))
+    const updated = data(await agent("intent", "update", "--full", id, "--add-requirement=fourth"))
 
     expect(updated["requirements"]).toEqual(["first", "second", "third", "fourth"])
     expect(updated["revision"]).toBe(1)
@@ -98,7 +116,7 @@ describe("intent update item flags", () => {
   test("removes a requirement by its 1-based position", async () => {
     const id = await create()
 
-    const updated = data(await agent("intent", "update", id, "--remove-requirement-at=2"))
+    const updated = data(await agent("intent", "update", "--full", id, "--remove-requirement-at=2"))
 
     expect(updated["requirements"]).toEqual(["first", "third"])
   })
@@ -106,7 +124,9 @@ describe("intent update item flags", () => {
   test("removes a requirement by its exact text", async () => {
     const id = await create()
 
-    const updated = data(await agent("intent", "update", id, "--remove-requirement=second"))
+    const updated = data(
+      await agent("intent", "update", "--full", id, "--remove-requirement=second"),
+    )
 
     expect(updated["requirements"]).toEqual(["first", "third"])
   })
@@ -114,7 +134,9 @@ describe("intent update item flags", () => {
   test("replaces one requirement and leaves the others", async () => {
     const id = await create()
 
-    const updated = data(await agent("intent", "update", id, "--replace-requirement=3=THIRD"))
+    const updated = data(
+      await agent("intent", "update", "--full", id, "--replace-requirement=3=THIRD"),
+    )
 
     expect(updated["requirements"]).toEqual(["first", "second", "THIRD"])
   })
@@ -126,6 +148,7 @@ describe("intent update item flags", () => {
       await agent(
         "intent",
         "update",
+        "--full",
         id,
         "--objective=Ship the lexer",
         "--remove-requirement-at=1",
@@ -147,6 +170,7 @@ describe("intent update item flags", () => {
     const result = await agent(
       "intent",
       "update",
+      "--full",
       id,
       "--objective=Changed",
       "--add-requirement=fourth",
@@ -166,8 +190,8 @@ describe("intent update item flags", () => {
   test("refuses a text that matches no requirement, and an edit that changes nothing", async () => {
     const id = await create()
 
-    const missing = await agent("intent", "update", id, "--remove-requirement=zeroth")
-    const same = await agent("intent", "update", id, "--replace-requirement=1=first")
+    const missing = await agent("intent", "update", "--full", id, "--remove-requirement=zeroth")
+    const same = await agent("intent", "update", "--full", id, "--replace-requirement=1=first")
 
     expect(missing.code).toBe(2)
     expect(said(missing)).toContain("no item reads")
@@ -182,13 +206,14 @@ describe("intent update item flags", () => {
     const twice = await agent(
       "intent",
       "update",
+      "--full",
       id,
       "--remove-requirement-at=1",
       "--remove-requirement=first",
     )
-    const position = await agent("intent", "update", id, "--remove-requirement-at=first")
-    const zero = await agent("intent", "update", id, "--remove-requirement-at=0")
-    const replacement = await agent("intent", "update", id, "--replace-requirement=text")
+    const position = await agent("intent", "update", "--full", id, "--remove-requirement-at=first")
+    const zero = await agent("intent", "update", "--full", id, "--remove-requirement-at=0")
+    const replacement = await agent("intent", "update", "--full", id, "--replace-requirement=text")
 
     expect(twice.code).toBe(2)
     expect(said(twice)).toContain("removed more than once")
@@ -202,9 +227,9 @@ describe("intent update item flags", () => {
     const id = await create()
 
     const replaced = data(
-      await agent("intent", "update", id, "--requirement=only", "--requirement=two"),
+      await agent("intent", "update", "--full", id, "--requirement=only", "--requirement=two"),
     )
-    const cleared = data(await agent("intent", "update", id, "--clear-requirements"))
+    const cleared = data(await agent("intent", "update", "--full", id, "--clear-requirements"))
 
     expect(replaced["requirements"]).toEqual(["only", "two"])
     expect(cleared["requirements"]).toBeUndefined()
@@ -214,7 +239,7 @@ describe("intent update item flags", () => {
     const id = await create()
 
     for (const replacing of ["--requirement=x", "--clear-requirements"]) {
-      const result = await agent("intent", "update", id, replacing, "--add-requirement=y")
+      const result = await agent("intent", "update", "--full", id, replacing, "--add-requirement=y")
       expect(result.code).toBe(2)
       expect(said(result)).toContain("replace the whole list")
     }
@@ -224,7 +249,7 @@ describe("intent update item flags", () => {
   test("refuses an update that sets nothing", async () => {
     const id = await create()
 
-    const result = await agent("intent", "update", id)
+    const result = await agent("intent", "update", "--full", id)
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain("--add-requirement")
@@ -233,9 +258,18 @@ describe("intent update item flags", () => {
   test("edits the assumptions of the goal one at a time", async () => {
     const id = await create("--assumption=quiet box", "--assumption=warm cache", "--assumption=ssd")
 
-    data(await agent("intent", "update", id, "--remove-assumption-at=2"))
-    data(await agent("intent", "update", id, "--replace-assumption=2=hdd"))
-    data(await agent("intent", "update", id, "--remove-assumption=quiet box", "--assumption=new"))
+    data(await agent("intent", "update", "--full", id, "--remove-assumption-at=2"))
+    data(await agent("intent", "update", "--full", id, "--replace-assumption=2=hdd"))
+    data(
+      await agent(
+        "intent",
+        "update",
+        "--full",
+        id,
+        "--remove-assumption=quiet box",
+        "--assumption=new",
+      ),
+    )
 
     const goal = (await shown(id))["goal"] as { assumptions: Array<string> }
     expect(goal.assumptions).toEqual(["hdd", "new"])
@@ -244,7 +278,7 @@ describe("intent update item flags", () => {
   test("refuses to edit assumptions an Intent does not have", async () => {
     const id = await create()
 
-    const result = await agent("intent", "update", id, "--remove-assumption-at=1")
+    const result = await agent("intent", "update", "--full", id, "--remove-assumption-at=1")
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain("assumptions: position 1 is outside the list, which is empty")
@@ -253,7 +287,7 @@ describe("intent update item flags", () => {
   test("the host protocol takes the same edits as JSON", async () => {
     const id = await create()
 
-    const result = await viaHost(["intent", "update", id], {
+    const result = await viaHost(["intent", "update", "--full", id], {
       editRequirements: { remove: [1], add: ["fourth"] },
     })
 
@@ -279,7 +313,7 @@ describe("intent update refuses what never changes", () => {
     test(`${flag} is refused with its reason`, async () => {
       const id = await create()
 
-      const result = await agent("intent", "update", id, "--objective=Changed", flag)
+      const result = await agent("intent", "update", "--full", id, "--objective=Changed", flag)
 
       expect(result.code).toBe(2)
       expect(said(result)).toContain(
@@ -291,7 +325,14 @@ describe("intent update refuses what never changes", () => {
   test("--id is refused: the id names the Intent, it is not a field", async () => {
     const id = await create()
 
-    const result = await agent("intent", "update", id, "--id=intent-other", "--objective=Changed")
+    const result = await agent(
+      "intent",
+      "update",
+      "--full",
+      id,
+      "--id=intent-other",
+      "--objective=Changed",
+    )
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain("--id cannot be edited")
@@ -300,7 +341,7 @@ describe("intent update refuses what never changes", () => {
   test("the host protocol refuses the same fields with the same reasons", async () => {
     const id = await create()
 
-    const result = await viaHost(["intent", "update", id], { slug: "x" })
+    const result = await viaHost(["intent", "update", "--full", id], { slug: "x" })
 
     expect(result.code).toBe(2)
     expect(said(result)).toContain(`slug cannot be edited: ${IMMUTABLE_INTENT_FIELDS.slug}`)
