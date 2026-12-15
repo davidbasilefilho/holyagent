@@ -10,7 +10,7 @@
   },
   "slug": "make-holyagent-work-better-on-a-small",
   "objective": "Make HolyAgent run smoothly in this cloud container (4 cores, about 15 GiB free memory, agents mostly waiting on the model), where it currently gets in the way of the benchmark hillclimb, and in any similar small machine: (1) with a measured reading, the writer budget follows the cores actually busy and free memory instead of one writer per core, so five parallel visual writers fit here, and the per-dispatch busy-core check keeps refusing on a loaded machine; (2) the root does an over-budget independent item itself instead of idling while writers run; (3) throwaway files (check scripts, captures, logs, extra worktrees) go outside the project tree, in the scratchpad or temp area. Evidence from a benchmark run here: 4 writers with 0.1 cores busy held a fifth vision as OverBudget (limited by cores), the root waited, and the session timed out with 4 of 5 visions; specialists left .tide-check/ scripts in the project, which failed its lint; an earlier run put git worktrees under .worktrees/ in the project because the parent folder was not writable.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -77,5 +77,13 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "aea4679a19808221d",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T12:05:24.066Z"
+  },
   "createdAt": "2026-12-15T11:29:45.654Z"
 }
