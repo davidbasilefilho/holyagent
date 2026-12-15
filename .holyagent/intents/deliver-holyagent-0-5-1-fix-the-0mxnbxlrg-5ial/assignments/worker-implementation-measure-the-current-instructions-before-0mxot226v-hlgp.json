@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxot226v-hlgp",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 21,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "eval baseline builder",
+    "kind": "writer",
+    "focus": "the instruction rewrite"
+  },
+  "slug": "measure-the-current-instructions-before",
+  "objective": "Measure the current instructions before the rewrite (step 0 of the design) and add the eval cases the rewrite is judged by, including the implicit-hillclimb cases the audit found missing",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-eval-baseline (branch test/instruction-eval-baseline from dev). Design: /home/user/holyagent/.git/holyagent/reports/assignment-0mxorsjs6-ewjz.md section 4 step 0 and section 5. Audit: /home/user/holyagent-work/reports/assignment-0mxos1dee-svc4.md (causes 2-4: no opening-rule trigger for improve/polish/design/observed results, per-item triggers hidden in a delivery Intent, agent-seen friction)."
+  ],
+  "constraints": [
+    "No instruction text changes in this Assignment; only evals/ cases, the baseline record and docs/instruction-audit.md's baseline section",
+    "Runs use the Claude Code CLI in this environment with a pinned model; only the Claude integration is tested live; never bypassPermissions",
+    "Use the hillclimb skill's baseline discipline: record the spread from two runs before any comparison",
+    "No version-control writes and nothing under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "evals/run.sh runs on the unchanged dev build twice with --runs 5 and a pinned model; per-case pass rates and the run-to-run spread are recorded in docs/instruction-audit.md with sizes per family and id counts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "New eval cases exist for the values and for implicit hillclimb: an improve/polish design request with no number, a delivery Intent holding an optimization item, and loop friction the agent meets itself; each case states what passing looks like",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint and fmt:check exit 0",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "baseline-record",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "evals",
+    "docs/instruction-audit.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:37:00.439Z"
+}
