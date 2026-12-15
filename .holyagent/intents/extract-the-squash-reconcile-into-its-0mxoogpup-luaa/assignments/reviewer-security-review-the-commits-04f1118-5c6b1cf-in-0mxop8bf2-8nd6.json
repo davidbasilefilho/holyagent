@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxop8bf2-8nd6",
+  "intentId": "intent-0mxoogpup-luaa",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and code reviewer",
+    "kind": "reader",
+    "focus": "the squash-reconcile performance changes"
+  },
+  "slug": "review-the-commits-04f1118-5c6b1cf-in",
+  "objective": "Review the commits 04f1118..5c6b1cf in the git worktree /home/user/squash-reconcile-perf (branch perf/fewer-round-trips; the full diff is also at /tmp/claude-0/s/425202047501/scratchpad/perf.diff). They cut round trips and Git commands: one batched fetch with per-branch fallback (fetchBranches), a per-run cache of branch heads (headOf, withHeads, heads map updated on push and forgotten on a race), merges computed with git merge-tree --write-tree --name-only -z and git commit-tree instead of checkout and git merge, pushes with --force-with-lease=refs/heads/<branch>:<expected> after checking the commit descends from expected (replacing the pre-push refetch and merge-tree against the refetched head), lazy merged-pulls reading, a GITHUB_REF_PROTECTED check, gitAccess extraction, new tests and docs. An earlier review of 04f1118 found every guard intact; judge whether these changes keep or strengthen each guard and whether they introduce a bug, especially: a cached head used where a fresh one is needed; the lease or the descendant check being bypassable; merge-tree conflict parsing (exit codes, -z output with --name-only and --no-messages, a merge that fails for another reason) and equivalence with git merge for the merges the tests cover; GitHub treating a leased fast-forward push differently from a plain one under a ruleset that blocks force pushes (state what you can verify and what you cannot).",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only: edit no file; run bun run check, bun test or bun bench/run.ts only inside /home/user/squash-reconcile-perf."
+  ],
+  "criteria": [
+    {
+      "text": "Every guard of 04f1118 holds or is replaced by a stronger one: no push overwrites a branch that moved in either direction, the integration push stays content-free, no cached head is trusted after a push lost a race, and branch names and the token stay as checked before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "merge and mergeOurs produce the same commits (parents order, tree) as git merge and git merge -s ours did, and every merge-tree failure other than a conflict is an error",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new behavior (lease races forward and back, batched fetch with a missing branch, other branch names on the pull request path, the protected-branch check, the action.yml wiring) has tests that fail without it, and bun run check passes in the worktree",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The docs (README.md, docs/setup.md, docs/how-it-works.md) describe the new behavior accurately, including the organization section's claims",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c4",
+    "c5",
+    "c6",
+    "c7",
+    "c9"
+  ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:49:53.871Z"
+  },
+  "createdAt": "2026-12-15T12:49:53.871Z"
+}
