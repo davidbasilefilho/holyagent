@@ -2410,6 +2410,22 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
   "glm-5.4": { ...SKILL_MOVES_SHARED, ...SKILL_MOVES_KIMI },
 }
 
+/** The rules for small machines, each carried by a phrase every family's file holds. */
+const SMALL_MACHINE_COVERAGE = {
+  "R-OVERFLOW-DIRECT": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "do that item yourself",
+  },
+  "R-SCRATCH-OUTSIDE": {
+    section: "shared/writing.md",
+    phrase: "outside the project tree, in the scratchpad or the system temp area",
+  },
+  "R-HILLCLIMB-FRICTION": {
+    section: "skills/hillclimb/SKILL.md",
+    phrase: "fix on the spot as part of the loop",
+  },
+} as const
+
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
  * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
@@ -2436,6 +2452,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("claude-5.5"),
     ...webDesign("claude-5.5"),
     ...reminder("claude-5.5"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
@@ -2457,6 +2474,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("gpt-6"),
     ...webDesign("gpt-6"),
     ...reminder("gpt-6"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
@@ -2478,6 +2496,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("gpt-6.2"),
     ...webDesign("gpt-6.2"),
     ...reminder("gpt-6.2"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
@@ -2504,6 +2523,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("kimi-k3.1"),
     ...webDesign("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2516,6 +2536,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("minimax-m4"),
     ...webDesign("minimax-m4"),
     ...reminder("minimax-m4"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2528,6 +2549,7 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...methodsAndTiers("glm-5.4"),
     ...webDesign("glm-5.4"),
     ...reminder("glm-5.4"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],

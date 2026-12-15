@@ -1230,6 +1230,7 @@ var settle = (assignment, outcome, result, now) => ({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var WRITERS_PER_CORE = 2;
 var WRITER_CORES = 1;
 var RAMP_MS = 60000;
 var RAMP_CORES = 0.5;
@@ -1241,7 +1242,7 @@ var writerBudget = (reading) => {
     ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
   ] : [
-    ["cores", cores],
+    ["cores", cores * WRITERS_PER_CORE],
     ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
@@ -1257,7 +1258,7 @@ var pinnedBudget = (value) => {
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
 };
-var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping);
+var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : budget.limit === "cores" && budget.reading.busyCores !== undefined ? `at most ${WRITERS_PER_CORE} writers per core; ${describeReading(budget.reading, ramping)}` : describeReading(budget.reading, ramping);
 var describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
   `${cores} cores`,
   `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
@@ -10111,7 +10112,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./j05hpk3x.js"));
+var setupCommands = () => promise(() => import("./rmbgm7kf.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
