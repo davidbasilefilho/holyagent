@@ -43,8 +43,11 @@
   ],
   "followUpOf": "assignment-0mxoon0z9-j0r4",
   "specialist": {
+    "agentId": "a35703fa56808ef7e",
     "model": "sonnet",
     "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
     "startedAt": "2026-12-15T13:59:29.403Z"
   },
   "createdAt": "2026-12-15T13:59:22.683Z"
