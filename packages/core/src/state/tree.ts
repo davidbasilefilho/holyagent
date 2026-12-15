@@ -16,7 +16,7 @@ import { basename, dirname, join, relative, sep } from "node:path"
 import { Effect, type Exit } from "effect"
 
 import { fromGitPath, toPosix } from "../domain/paths.ts"
-import { StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
+import { StateConfigReadOnly, StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
 import { commitFile, hasCode, io, readText } from "./files.ts"
 import { CONFIG_FILE, STATE_DIRECTORY, stateDirectory, TRACKED_STATE_PATHSPEC } from "./layout.ts"
 import {
@@ -146,11 +146,12 @@ export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, 
     })),
   )
 
+/** What a failed git command said: its exit code and the last lines it wrote. */
+const detailOf = (args: ReadonlyArray<string>, ran: Ran) =>
+  `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}\n${ran.stdout}`.trim().split("\n").slice(-10).join("\n")}`
+
 const failed = (cwd: string, args: ReadonlyArray<string>, ran: Ran) =>
-  new StateIo({
-    path: cwd,
-    cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}\n${ran.stdout}`.trim().split("\n").slice(-10).join("\n")}`,
-  })
+  new StateIo({ path: cwd, cause: detailOf(args, ran) })
 
 /** Runs git and returns its trimmed output, failing with StateIo on a non-zero exit. */
 const gitText = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
@@ -1857,6 +1858,10 @@ export interface StateBranchView {
   readonly mode: StateMode
 }
 
+/** How the clone's and the user's git config are named in messages. */
+const CLONE_CONFIG = "this clone's git config"
+const USER_CONFIG = "your global git config"
+
 /** Where a setting is written: the user's global git config entry for the project, or this clone. */
 export type SettingScope = "user" | "clone"
 
@@ -1918,6 +1923,7 @@ const target = (
       return {
         flag: "--local",
         key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+        where: CLONE_CONFIG,
       } as const
     const entry = yield* originEntry((args) => git(top, env, args))
     if (entry === undefined)
@@ -1925,7 +1931,7 @@ const target = (
         reason:
           "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only",
       })
-    return { flag: "--global", key: userKey(entry, setting) } as const
+    return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG } as const
   })
 
 /**
@@ -2009,13 +2015,28 @@ export const setStateMode = (
           effective === "local"
             ? undefined
             : yield* valueRestore(top, env, written.flag, written.key)
-        yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(
-          Effect.tapError(() =>
-            effective === "local" && (previous !== "local" || !chosen)
-              ? unexcludeState(top, common, env).pipe(Effect.ignore)
-              : Effect.void,
-          ),
-        )
+        const wrote = yield* git(top, env, ["config", written.flag, written.key, mode])
+        if (wrote.code !== 0) {
+          // Local is what a project that chose nothing already gets, so where the config cannot be
+          // written the state stays local (with its exclude entry) and the choice is not recorded.
+          // Any other mode needs the record to take effect, so it fails.
+          const reason = detailOf(["config", written.flag, written.key, mode], wrote)
+          if (mode === "local" && previous === "local")
+            return {
+              previous,
+              mode: effective,
+              scope,
+              overridden: false,
+              notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`,
+            }
+          if (effective === "local" && (previous !== "local" || !chosen))
+            yield* unexcludeState(top, common, env).pipe(Effect.ignore)
+          return yield* new StateConfigReadOnly({
+            where: written.where,
+            key: written.key,
+            reason,
+          })
+        }
         if (restoreMode !== undefined)
           yield* unexcludeState(top, common, env).pipe(
             Effect.catch((error) =>
@@ -2033,7 +2054,13 @@ export const setStateMode = (
               ),
             ),
           )
-        return { previous, mode: effective, scope, overridden: effective !== mode }
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: effective !== mode,
+          notPersisted: undefined,
+        }
       }),
       WORKTREE_PATIENCE,
     )
@@ -2082,7 +2109,13 @@ export const setStateBranch = (
           return yield* new StateModeRefused({
             reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`,
           })
-        yield* gitText(top, env, ["config", written.flag, written.key, branch])
+        const wrote = yield* git(top, env, ["config", written.flag, written.key, branch])
+        if (wrote.code !== 0)
+          return yield* new StateConfigReadOnly({
+            where: written.where,
+            key: written.key,
+            reason: detailOf(["config", written.flag, written.key, branch], wrote),
+          })
         const overridden = scope === "user" && settings.branchSource === "clone"
         return { previous, branch: overridden ? previous : branch, scope, overridden }
       }),

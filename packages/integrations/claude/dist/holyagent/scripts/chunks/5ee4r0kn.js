@@ -31,7 +31,7 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./b9khdghs.js";
+} from "./08fcabq2.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -41,7 +41,7 @@ import {
   SetupFailure,
   errorMessage,
   errorDetail
-} from "./n1j1vsc0.js";
+} from "./15x525pd.js";
 import {
   is,
   decodeUnknownEffect,
@@ -97,7 +97,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./twts57fp.js";
+} from "./bpax0v3e.js";
 import"./y1p4fnfh.js";
 import {
   inCloudSession,
@@ -132,14 +132,14 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./9htf9cvy.js";
+} from "./892ysn7d.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./v64395bq.js";
+} from "./4k7kz94h.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -161,7 +161,7 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./1tc5knbm.js";
+} from "./2ec95st5.js";
 import {
   HARNESSES,
   harnessOf,

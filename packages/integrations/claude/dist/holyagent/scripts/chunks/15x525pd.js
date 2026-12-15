@@ -45,6 +45,12 @@ class StateModeRefused extends TaggedError("StateModeRefused") {
   }
 }
 
+class StateConfigReadOnly extends TaggedError("StateConfigReadOnly") {
+  get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+  }
+}
+
 var io = (path, run) => tryPromise({ try: run, catch: (cause) => new StateIo({ path, cause }) });
 var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === code;
 var readText = (path) => io(path, () => readFile(path, "utf8")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(undefined)));
@@ -81,4 +87,4 @@ class SetupFailure extends TaggedError("SetupFailure") {
 var errorMessage = (error) => error instanceof Error ? error.message : String(error);
 var errorDetail = (error) => typeof error === "object" && error !== null && ("detail" in error) ? String(error.detail) : errorMessage(error);
 
-export { StateIo, CorruptRecord, StateLocked, StateModeRefused, io, hasCode, readText, readJson, encodeJson, commitFile, firstNonEmpty, nativeEnvValue, definedEnv, homeDirectory, nativeUserHome, claudeConfigDirectory, userFiles, SetupFailure, errorMessage, errorDetail };
+export { StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly, io, hasCode, readText, readJson, encodeJson, commitFile, firstNonEmpty, nativeEnvValue, definedEnv, homeDirectory, nativeUserHome, claudeConfigDirectory, userFiles, SetupFailure, errorMessage, errorDetail };
