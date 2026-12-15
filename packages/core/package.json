@@ -13,7 +13,8 @@
     "./config/*": "./src/config/*",
     "./pi/*": "./src/pi/*",
     "./api/*": "./src/api/*",
-    "./routing/*": "./src/routing/*"
+    "./routing/*": "./src/routing/*",
+    "./pricing/*": "./src/pricing/*"
   },
   "dependencies": {
     "@toon-format/toon": "^4.0.0",
