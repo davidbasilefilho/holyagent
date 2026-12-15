@@ -10,7 +10,7 @@
   },
   "slug": "propose-holyagent-s-new-commit",
   "objective": "Propose HolyAgent's new commit convention and code style from elysiajs/elysia and elysiajs/eden (their commits, examples and AGENTS.md), with every repository change it needs, so the maintainer's 'gostei dos commits do repositório, reformule a convenção pra usar isso. mesma coisa com o código no repo' can be built in one pass",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read the two repositories' recent commit history (gh api repos/elysiajs/elysia/commits and repos/elysiajs/eden/commits, a few hundred commits), their AGENTS.md or equivalent, examples and representative source; derive the emoji-to-type table actually used, casing, length, scope use, body use and PR or release practice",
     "Map every HolyAgent place that parses or enforces commit and PR titles today (scripts/, .github/workflows/ branch-model and release, hk.pkl commit-msg hook, holyagent-cli vcs commit/pr checks in packages/runtime, release notes or changelog generation, docs/development.md, AGENTS.md) and what each must change; the emoji convention applies to this repository only, never to distributed instructions or to other projects' commits",
@@ -42,5 +42,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:01:44.174Z"
+  },
   "createdAt": "2026-12-15T14:01:16.124Z"
 }
