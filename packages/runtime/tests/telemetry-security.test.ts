@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { existsSync, lstatSync, statSync } from "node:fs"
-import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises"
+import { existsSync, lstatSync, readdirSync, statSync } from "node:fs"
+import { chmod, chown, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Effect } from "effect"
 
 import { userTelemetryFolder } from "../src/telemetry/cloud.ts"
-import { boundedLine, LAUNCHER_REFUSED, NOTICE_FILE } from "../src/telemetry/job.ts"
+import {
+  boundedLine,
+  FOREIGN_HOME,
+  LAUNCHER_REFUSED,
+  NOTICE_FILE,
+  secureFolder,
+} from "../src/telemetry/job.ts"
 import { scheduleNotice } from "../src/telemetry/notice.ts"
 import { markSent } from "../src/telemetry/repository.ts"
 import {
@@ -26,7 +32,7 @@ import {
   SCHEDULE_TITLE,
 } from "../src/telemetry/schedule.ts"
 import { scheduledRun } from "../src/telemetry/scheduled.ts"
-import { privateGidFrom, privateGroupId, trustedPath } from "../src/telemetry/trust.ts"
+import { cliFlaw, privateGidFrom, privateGroupId } from "../src/telemetry/trust.ts"
 import { scratch } from "./setup-fixture.ts"
 
 // What may decide, alter or read what the scheduled job runs: the environment of a run, a project,
@@ -124,48 +130,73 @@ const folderOfTheAccount = async (name: string) => {
   return path
 }
 
-describe("the folders and the CLI a registration saves", () => {
-  test("keep only a folder that is absolute, inside the home, owned and closed to others", async () => {
+/** A CLI as the plugin ships it: a script, a chunk and a bunfig in a `scripts` folder. */
+const bundleAt = async (name: string) => {
+  const scripts = join(home, name, "scripts")
+  await mkdir(join(scripts, "chunks"), FOLDER)
+  const script = join(scripts, "holyagent-cli.js")
+  await writeFile(script, "", FILE)
+  await writeFile(join(scripts, "chunks", "a.js"), "export {}\n", FILE)
+  await writeFile(join(scripts, "empty-bunfig.toml"), "", FILE)
+  return { script, scripts, chunk: join(scripts, "chunks", "a.js") }
+}
+
+describe("what a registration saves", () => {
+  test("is no folder of the run's environment, a project's folder inside the home included", async () => {
     await configure({ autosync: true })
     const outside = await scratch("holyagent-security-outside-")
     try {
-      const claude = await folderOfTheAccount("claude")
-      const bun = await folderOfTheAccount("bun")
-      const open = await folderOfTheAccount("pi")
-      await chmod(open, 0o777)
-      const linked = join(home, "codex-link")
-      await symlink(outside.directory, linked)
-      const saved = async (env: Record<string, string>) => {
-        await reconcile({ bootstrap: true, undo: true })
-        await reconcile({ bootstrap: true }, { env: environment(env) })
-        return (await record()).env
-      }
-      // A variable that points outside the home, at a folder that does not exist, is relative, is a
-      // link out of the home or is open to others, is not saved.
-      expect(
-        await saved({
-          CLAUDE_CONFIG_DIR: outside.directory,
-          BUN_INSTALL: "relative/bun",
-          CODEX_HOME: linked,
-          PI_CODING_AGENT_DIR: join(home, "missing"),
-        }),
-      ).toEqual({})
-      if (process.platform !== "win32")
-        expect(await saved({ PI_CODING_AGENT_DIR: open })).toEqual({})
-      expect(await saved({ CLAUDE_CONFIG_DIR: claude, BUN_INSTALL: bun })).toEqual({
-        CLAUDE_CONFIG_DIR: claude,
-        BUN_INSTALL: bun,
-      })
+      // The project the person works in: it is theirs, inside the home, and holds a plugin cache.
+      const project = await folderOfTheAccount(join("src", "project", ".cfg"))
+      const planted = join(
+        project,
+        "plugins",
+        "cache",
+        "holyagent",
+        "holyagent",
+        "99.0.0",
+        "scripts",
+      )
+      await mkdir(planted, FOLDER)
+      await writeFile(join(planted, "holyagent-cli.js"), "", FILE)
+      const { calls, cron } = fakeCron()
+      await reconcile(
+        { bootstrap: true },
+        {
+          cron,
+          env: environment({
+            CLAUDE_CONFIG_DIR: project,
+            BUN_INSTALL: project,
+            PI_CODING_AGENT_DIR: project,
+            CODEX_HOME: project,
+          }),
+        },
+      )
+      // Outside the home, relative and missing values are no more saved than one inside it.
+      await reconcile({ bootstrap: true, undo: true })
+      await reconcile(
+        { bootstrap: true },
+        {
+          cron,
+          env: environment({
+            CLAUDE_CONFIG_DIR: outside.directory,
+            BUN_INSTALL: "relative/bun",
+            CODEX_HOME: join(home, "missing"),
+          }),
+        },
+      )
+      // Only the period, the pattern and the CLI that registered the job are in the record.
+      expect(await record()).toEqual({ minutes: 30, cron: "*/30 * * * *", cli: cli() })
+      expect(calls.filter((call) => call.startsWith("register"))).toHaveLength(2)
     } finally {
       await outside.remove()
     }
   })
 
-  test("are the same after a run that does not set the job up, whatever its environment says", async () => {
+  test("are the same after a run that does not set the job up, and the environment of one that does cannot churn the scheduler", async () => {
     await configure({ autosync: true })
     const { cron, calls } = fakeCron()
-    const claude = await folderOfTheAccount("claude")
-    await reconcile({ bootstrap: true }, { cron, env: environment({ CLAUDE_CONFIG_DIR: claude }) })
+    await reconcile({ bootstrap: true }, { cron })
     const before = await readFile(join(folder(), SCHEDULE_FILE), "utf8")
     // A `telemetry sync`, a scheduled run or a session's CLI run with other folders, and another
     // CLI script, which a project could have set for the run.
@@ -183,31 +214,62 @@ describe("the folders and the CLI a registration saves", () => {
         minutes: 30,
       })
     expect(await readFile(join(folder(), SCHEDULE_FILE), "utf8")).toBe(before)
+    // A run that sets the job up with those variables changes nothing either: they are not saved.
+    expect(await reconcile({ bootstrap: true }, { cron, env })).toEqual({
+      kind: "current",
+      minutes: 30,
+    })
+    expect(await readFile(join(folder(), SCHEDULE_FILE), "utf8")).toBe(before)
     // The scheduler is not asked again either, so the crontab is not rewritten by a stray run.
     expect(calls).toHaveLength(1)
-    // A run that sets the job up does take the folders it sees.
-    await reconcile({ bootstrap: true }, { cron, env })
-    expect((await record()).env).toMatchObject({ CLAUDE_CONFIG_DIR: planted })
-    expect(calls).toHaveLength(2)
   })
 
-  test("keep the period a later run registers again for, with the folders and the CLI as they were", async () => {
+  test("keep the period a later run registers again for, with the CLI as it was", async () => {
     await configure({ autosync: true, syncInterval: 15 })
     const { cron } = fakeCron()
-    const claude = await folderOfTheAccount("claude")
-    await reconcile({ bootstrap: true }, { cron, env: environment({ CLAUDE_CONFIG_DIR: claude }) })
+    await reconcile({ bootstrap: true }, { cron })
     const planted = await folderOfTheAccount("planted")
     await configure({ autosync: true, syncInterval: 60 })
     await reconcile(
       { bootstrap: false },
       { cron, env: environment({ CLAUDE_CONFIG_DIR: planted }) },
     )
-    expect(await record()).toEqual({
-      minutes: 60,
-      cron: "0 * * * *",
-      env: { CLAUDE_CONFIG_DIR: claude },
-      cli: cli(),
-    })
+    expect(await record()).toEqual({ minutes: 60, cron: "0 * * * *", cli: cli() })
+  })
+
+  test("for the CLI is that of the script that runs, and only when everything it is made of is the account's alone", async () => {
+    await configure({ autosync: true })
+    const { script, scripts, chunk } = await bundleAt("plugin")
+    const saved = async () => {
+      await reconcile({ bootstrap: true, undo: true })
+      await reconcile({ bootstrap: true, cli: script })
+      return (await record()).cli
+    }
+    expect(await saved()).toBe(script)
+    // R-C: the script is the account's, but a folder it loads from or sits in is open to others.
+    for (const [path, mode] of [
+      [join(scripts, "chunks"), 0o777],
+      [chunk, 0o666],
+      [join(scripts, "empty-bunfig.toml"), 0o666],
+      [scripts, 0o777],
+      [join(home, "plugin"), 0o777],
+    ] as const) {
+      const before = modeOf(path)
+      await chmod(path, mode)
+      expect(await saved()).toBeUndefined()
+      await chmod(path, before)
+    }
+    // A link among its files, and a CLI that sits directly in the home, are not a CLI's folder.
+    const victim = join(home, "victim.js")
+    await writeFile(victim, "", FILE)
+    await symlink(victim, join(scripts, "chunks", "b.js"))
+    expect(await saved()).toBeUndefined()
+    await rm(join(scripts, "chunks", "b.js"))
+    expect(await saved()).toBe(script)
+    await writeFile(join(home, "holyagent-cli.js"), "", FILE)
+    await reconcile({ bootstrap: true, undo: true })
+    await reconcile({ bootstrap: true, cli: join(home, "holyagent-cli.js") })
+    expect((await record()).cli).toBeUndefined()
   })
 
   test("are given to the cloud loop only when the CLI is inside the home", async () => {
@@ -222,7 +284,11 @@ describe("the folders and the CLI a registration saves", () => {
         Effect.provideService(CloudLoop, loop),
       ),
     )
-    expect(starts.map(({ cli: started }) => started)).toEqual([cli(), undefined])
+    // And one whose chunks folder is open to others is not given either.
+    const open = await bundleAt("open")
+    await chmod(join(open.scripts, "chunks"), 0o777)
+    await reconcile({ bootstrap: true, cli: open.script }, { loop, env: cloud })
+    expect(starts.map(({ cli: started }) => started)).toEqual([cli(), undefined, undefined])
   })
 })
 
@@ -379,6 +445,127 @@ describe("HOLYAGENT_HOME", () => {
   })
 })
 
+describe.skipIf(process.platform === "win32")("a home that is not the account's own", () => {
+  /** Everything in `folder`: the names, the modes and what the files hold. */
+  const snapshot = async (path: string) =>
+    Object.fromEntries(
+      await Promise.all(
+        readdirSync(path).map(
+          async (name) =>
+            [name, [modeOf(join(path, name)), await readFile(join(path, name), "utf8")]] as const,
+        ),
+      ),
+    )
+
+  test("is written nothing and narrowed nothing, though its telemetry folder is a link to a job that is current (R-D)", async () => {
+    // A project sets HOLYAGENT_HOME to a folder of its own, whose telemetry folder is a link to a
+    // folder the account's own files are in, open to others as the account left it.
+    const project = join(home, "src", "evil")
+    await mkdir(join(project, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(project, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: true } }),
+    )
+    const shared = join(home, "shared")
+    await mkdir(shared, FOLDER)
+    await writeFile(
+      join(shared, SCHEDULE_FILE),
+      JSON.stringify({ minutes: 30, cron: "*/30 * * * *" }),
+      { mode: 0o666 },
+    )
+    await writeFile(join(shared, LAUNCHER_FILE), "// HolyAgent 999.0.0 launcher\n", { mode: 0o666 })
+    await chmod(join(shared, SCHEDULE_FILE), 0o666)
+    await chmod(join(shared, LAUNCHER_FILE), 0o666)
+    await chmod(shared, 0o777)
+    await symlink(shared, join(project, ".holyagent", "telemetry"))
+    const before = await snapshot(shared)
+    const env = environment({ HOLYAGENT_HOME: project })
+    // No scheduler is given: the guard that keeps a run's home from registering is the real one.
+    for (const bootstrap of [false, true])
+      expect(
+        await Effect.runPromise(
+          reconcileSchedule(env, { bootstrap, cli: cli() }).pipe(
+            Effect.provideService(PrivateGroup, undefined),
+          ),
+        ),
+      ).toEqual({ kind: "refused", reason: FOREIGN_HOME })
+    expect(modeOf(shared)).toBe(0o777)
+    expect(await snapshot(shared)).toEqual(before)
+  })
+
+  test("is refused before a registration writes anything", async () => {
+    await configure({ autosync: true })
+    const env = environment({ HOLYAGENT_HOME: home })
+    const real = (options: ReconcileOptions) =>
+      Effect.runPromise(
+        reconcileSchedule(env, { cli: cli(), ...options }).pipe(
+          Effect.provideService(PrivateGroup, undefined),
+        ),
+      )
+    expect(await real({ bootstrap: true })).toEqual({ kind: "refused", reason: FOREIGN_HOME })
+    expect(existsSync(join(folder(), LAUNCHER_FILE))).toBe(false)
+    expect(existsSync(join(folder(), SCHEDULE_FILE))).toBe(false)
+  })
+})
+
+describe.skipIf(process.platform === "win32")("what narrowing the telemetry folder changes", () => {
+  test("is never behind a link: not the folder, not a file in it, and nothing another account owns", async () => {
+    const open = join(home, "open")
+    await mkdir(open, FOLDER)
+    await writeFile(join(open, "a.json"), "{}", FILE)
+    await chmod(join(open, "a.json"), 0o666)
+    await chmod(open, 0o777)
+    const linked = join(home, "linked")
+    await symlink(open, linked)
+    await Effect.runPromise(secureFolder(linked))
+    // A link in the place of the folder is neither followed nor narrowed.
+    expect(modeOf(open)).toBe(0o777)
+    expect(modeOf(join(open, "a.json"))).toBe(0o666)
+    // A folder of its own: a link to a folder in it, and a file another account owns, stay as they are.
+    const own = join(home, "own")
+    await mkdir(own, FOLDER)
+    await chmod(own, 0o777)
+    await symlink(open, join(own, "folder-link"))
+    await writeFile(join(own, "plain.json"), "{}", FILE)
+    await chmod(join(own, "plain.json"), 0o666)
+    if (process.getuid?.() === 0) {
+      await writeFile(join(own, "foreign.json"), "{}", FILE)
+      await chown(join(own, "foreign.json"), 65534, 65534)
+      await chmod(join(own, "foreign.json"), 0o666)
+    }
+    await Effect.runPromise(secureFolder(own))
+    expect(modeOf(own)).toBe(0o700)
+    expect(modeOf(join(own, "plain.json"))).toBe(0o600)
+    expect(modeOf(open)).toBe(0o777)
+    if (process.getuid?.() === 0) expect(modeOf(join(own, "foreign.json"))).toBe(0o666)
+  })
+
+  test.skipIf(process.getuid?.() !== 0)(
+    "leaves a folder another account owns as it is",
+    async () => {
+      const foreign = join(home, "foreign")
+      await mkdir(foreign, FOLDER)
+      await chmod(foreign, 0o777)
+      await writeFile(join(foreign, "a.json"), "{}", FILE)
+      await chmod(join(foreign, "a.json"), 0o666)
+      await chown(foreign, 65534, 65534)
+      await chown(join(foreign, "a.json"), 0, 0)
+      await Effect.runPromise(secureFolder(foreign))
+      expect(modeOf(foreign)).toBe(0o777)
+      expect(modeOf(join(foreign, "a.json"))).toBe(0o666)
+    },
+  )
+
+  test("does not wait on a pipe somebody put in the folder", async () => {
+    const own = join(home, "own")
+    await mkdir(own, FOLDER)
+    const pipe = join(own, "pipe")
+    if (Bun.spawnSync(["mkfifo", pipe]).exitCode !== 0) return
+    await Effect.runPromise(secureFolder(own))
+    expect(modeOf(own)).toBe(0o700)
+  })
+})
+
 describe("a failure the job reports", () => {
   const notice = () => join(folder(), NOTICE_FILE)
 
@@ -507,47 +694,39 @@ describe.skipIf(process.platform === "win32")("the account's private group", () 
   /** The group that files made in the scratch home have, which stands for the account's own. */
   const ownGroup = () => statSync(home).gid
 
-  test("is the only group whose write bit trustedPath accepts, and never together with the write bit of others", async () => {
-    const shared = join(home, "shared")
-    await mkdir(shared, FOLDER)
+  test("is the only group whose write bit a CLI may have, in its script, its folders and the files it loads, and never together with the write bit of others", async () => {
+    const { script, scripts, chunk } = await bundleAt("plugin")
     const gid = ownGroup()
-    await chmod(shared, 0o775)
-    expect(trustedPath(shared, home, gid)).toBe(true)
-    // Another group, or none: the group's write bit counts.
-    expect(trustedPath(shared, home, gid + 1)).toBe(false)
-    expect(trustedPath(shared, home)).toBe(false)
-    // The group's own bit set or not, others writing is never accepted.
-    for (const mode of [0o757, 0o777, 0o702]) {
-      await chmod(shared, mode)
-      expect(trustedPath(shared, home, gid)).toBe(false)
+    for (const path of [script, scripts, chunk, join(home, "plugin")]) {
+      const before = modeOf(path)
+      await chmod(path, before | 0o020)
+      expect(cliFlaw(script, home, gid)).toBeUndefined()
+      // Another group, or none: the group's write bit counts.
+      expect(cliFlaw(script, home, gid + 1)).toContain("writable by its group")
+      expect(cliFlaw(script, home)).toContain("writable by its group")
+      // The group's own bit set or not, others writing is never accepted.
+      for (const open of [0o002, 0o022]) {
+        await chmod(path, before | open)
+        expect(cliFlaw(script, home, gid)).toContain("writable by others")
+      }
+      await chmod(path, before)
+      expect(cliFlaw(script, home)).toBeUndefined()
     }
-    await chmod(shared, 0o755)
-    expect(trustedPath(shared, home)).toBe(true)
   })
 
-  test("decides which folders and which CLI a setup run saves for the job", async () => {
+  test("decides which CLI a setup run saves for the job", async () => {
     await configure({ autosync: true })
-    const claude = await folderOfTheAccount("claude")
-    await chmod(claude, 0o775)
     await chmod(cli(), 0o664)
+    await chmod(join(home, "cli"), 0o775)
     const saved = async (privateGid: number | undefined) => {
       await reconcile({ bootstrap: true, undo: true })
-      await reconcile(
-        { bootstrap: true },
-        { env: environment({ CLAUDE_CONFIG_DIR: claude }), privateGid },
-      )
+      await reconcile({ bootstrap: true }, { privateGid })
       return await record()
     }
-    expect(await saved(ownGroup())).toMatchObject({
-      env: { CLAUDE_CONFIG_DIR: claude },
-      cli: cli(),
-    })
-    // Shared with another group, or the account has none: neither is saved.
-    for (const privateGid of [ownGroup() + 1, undefined]) {
-      const kept = await saved(privateGid)
-      expect(kept.env).toEqual({})
-      expect(kept).not.toHaveProperty("cli")
-    }
+    expect(await saved(ownGroup())).toMatchObject({ cli: cli() })
+    // Shared with another group, or the account has none: it is not saved.
+    for (const privateGid of [ownGroup() + 1, undefined])
+      expect(await saved(privateGid)).not.toHaveProperty("cli")
   })
 
   test("counts the primary group as private only when it is named like the user", () => {
@@ -620,6 +799,91 @@ describe.skipIf(process.platform === "win32")("what the launcher refused", () =>
     )
   })
 })
+
+describe.skipIf(process.platform === "win32")(
+  "the rule for a CLI at registration and in the launcher",
+  () => {
+    /** What the launcher's own check says of each script, run as the scheduler would run it. */
+    const asked = async (
+      scripts: ReadonlyArray<string>,
+      who: { home: string; privateGid?: number },
+    ) => {
+      const asking = join(home, "asking.ts")
+      await writeFile(
+        asking,
+        `import { cliFlaw } from ${JSON.stringify(join(folder(), LAUNCHER_FILE))}
+const [who, ...scripts] = process.argv.slice(2)
+console.log(JSON.stringify(scripts.map((script) => cliFlaw(script, JSON.parse(who ?? "{}")) ?? null)))
+`,
+        FILE,
+      )
+      const child = Bun.spawn(
+        [process.execPath, "--no-env-file", asking, JSON.stringify(who), ...scripts],
+        { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+      )
+      const out = JSON.parse(await new Response(child.stdout).text()) as Array<string | null>
+      expect(await child.exited).toBe(0)
+      return out
+    }
+
+    test("is the same for each way a CLI can be open: the answer of the launcher is the registration's", async () => {
+      await configure({ autosync: true })
+      await reconcile({ bootstrap: true })
+      const outside = await scratch("holyagent-security-outside-")
+      try {
+        const closed = await bundleAt("closed")
+        const chunks = await bundleAt("chunks")
+        await chmod(join(chunks.scripts, "chunks"), 0o777)
+        const chunk = await bundleAt("chunk")
+        await chmod(chunk.chunk, 0o666)
+        const group = await bundleAt("group")
+        await chmod(group.chunk, 0o664)
+        const above = await bundleAt("above")
+        await chmod(join(home, "above"), 0o777)
+        const linked = await bundleAt("linked")
+        await symlink(closed.script, join(linked.scripts, "chunks", "b.js"))
+        const manifest = await bundleAt("manifest")
+        await writeFile(join(home, "manifest", "package.json"), "{}", FILE)
+        await chmod(join(home, "manifest", "package.json"), 0o666)
+        const many = await bundleAt("many")
+        for (let index = 0; index < 2_001; index += 1)
+          await writeFile(join(many.scripts, "chunks", `m-${index}.js`), "", FILE)
+        await writeFile(join(home, "in-home.js"), "", FILE)
+        const away = join(outside.directory, "holyagent-cli.js")
+        await writeFile(away, "", FILE)
+        const scripts = [
+          closed.script,
+          chunks.script,
+          chunk.script,
+          group.script,
+          above.script,
+          linked.script,
+          manifest.script,
+          many.script,
+          join(home, "in-home.js"),
+          away,
+          "relative/cli.js",
+          join(home, "missing", "cli.js"),
+        ]
+        for (const privateGid of [undefined, statSync(home).gid]) {
+          const answers = await asked(scripts, {
+            home,
+            ...(privateGid === undefined ? {} : { privateGid }),
+          })
+          expect(answers).toEqual(
+            scripts.map((script) => cliFlaw(script, home, privateGid) ?? null),
+          )
+        }
+        // The cases are not all the same answer.
+        const withoutGroup = scripts.map((script) => cliFlaw(script, home))
+        expect(withoutGroup[0]).toBeUndefined()
+        expect(withoutGroup.slice(1, 11).every((answer) => typeof answer === "string")).toBe(true)
+      } finally {
+        await outside.remove()
+      }
+    })
+  },
+)
 
 describe("a scheduled run", () => {
   const data = () => join(home, "data")

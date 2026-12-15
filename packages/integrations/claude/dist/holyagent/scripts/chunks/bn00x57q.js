@@ -28,7 +28,6 @@ import {
   version
 } from "./k3ax2fb9.js";
 import {
-  definedEnv,
   homeDirectory
 } from "./yz5bjbzf.js";
 import {
@@ -53,6 +52,7 @@ import {
   ignore,
   orElseSucceed,
   serviceOption,
+  acquireUseRelease,
   ensuring
 } from "./ev4bk6tc.js";
 
@@ -189,7 +189,7 @@ import {
   readdirSync as readdirSync2,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync as statSync2,
+  statSync,
   writeFileSync as writeFileSync2
 } from "fs";
 import { basename, dirname as dirname4, join as join4 } from "path";
@@ -312,13 +312,16 @@ var NAMES = new Set(ERROR_NAMES);
 var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 
 import {
-  chmodSync,
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
   lstatSync,
   mkdirSync as mkdirSync2,
+  openSync,
   readdirSync,
   readFileSync as readFileSync2,
-  realpathSync,
-  statSync
+  realpathSync
 } from "fs";
 import { userInfo } from "os";
 import { join as join3, resolve } from "path";
@@ -362,25 +365,25 @@ var ownsHome = (env) => {
   const canonical = (folder) => try_(() => realpathSync(folder)).pipe(orElseSucceed(() => resolve(folder)), map3((real) => process.platform === "win32" ? real.toLowerCase() : real));
   return accountHome().pipe(flatMap((account) => account === undefined || account === "" ? succeed3(false) : all([canonical(homeDirectory(env)), canonical(account)]).pipe(map3(([own, theirs]) => own === theirs))));
 };
-var HARNESS_FOLDERS = [
-  "CLAUDE_CONFIG_DIR",
-  "CODEX_HOME",
-  "PI_CODING_AGENT_DIR",
-  "BUN_INSTALL"
-];
 var OWNER_ONLY = { mode: 384, folderMode: 448 };
-var narrowed = (path, kind) => try_(() => {
-  const stat = kind === "file" ? lstatSync(path) : statSync(path);
+var narrowed = (path, kind) => acquireUseRelease(try_(() => openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)), (descriptor) => try_(() => {
+  const stat = fstatSync(descriptor);
   if (kind === "file" ? !stat.isFile() : !stat.isDirectory())
     return;
+  if (stat.uid !== process.getuid?.())
+    return;
   if ((stat.mode & 63) !== 0)
-    chmodSync(path, stat.mode & 448 | (kind === "file" ? 384 : 448));
-}).pipe(ignore);
+    fchmodSync(descriptor, stat.mode & 448 | (kind === "file" ? 384 : 448));
+}), (descriptor) => try_(() => closeSync(descriptor)).pipe(ignore)).pipe(ignore);
+var ownFolder = (folder) => try_(() => {
+  const stat = lstatSync(folder);
+  return stat.isDirectory() && stat.uid === process.getuid?.();
+}).pipe(orElseSucceed(() => false));
 var secureFolder = (folder) => gen(function* () {
   yield* try_(() => {
     mkdirSync2(folder, { recursive: true, mode: 448 });
   }).pipe(ignore);
-  if (process.platform === "win32")
+  if (process.platform === "win32" || !(yield* ownFolder(folder)))
     return;
   yield* narrowed(folder, "folder");
   const names = yield* try_(() => readdirSync(folder)).pipe(orElseSucceed(() => []));
@@ -442,11 +445,11 @@ var commandName = (argv, commands) => {
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_(() => {
   if (existsSync2(marker)) {
-    if (Date.now() - statSync2(marker).mtimeMs < intervalMs)
+    if (Date.now() - statSync(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    const fresh = Date.now() - statSync2(stale).mtimeMs < intervalMs;
+    const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
     if (fresh && !existsSync2(marker))
       renameSync2(stale, marker);
     else
@@ -505,10 +508,9 @@ var registerSoon = (context, script) => gen(function* () {
   yield* secureFolder(user);
   if (!(yield* claimStart(marker, minutes * 60 * 1000)))
     return;
-  const env = definedEnv({ ...context.env, HOLYAGENT_HOST: context.harness }, new Set(HARNESS_FOLDERS));
   yield* try_(() => Bun.spawn({
     cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
-    env,
+    env: { ...context.env, HOLYAGENT_HOST: context.harness },
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
@@ -541,11 +543,11 @@ var Sent = Struct({ at: String2, command: String2 });
 var decodeLine = decodeUnknownOption(fromJsonString(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen(function* () {
-  const sent = yield* try_(() => statSync2(join4(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed(() => 0));
+  const sent = yield* try_(() => statSync(join4(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed(() => 0));
   const files = yield* try_(() => readdirSync2(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join4(directory, name))).pipe(orElseSucceed(() => []));
   for (const file of files) {
     const size = yield* try_(() => {
-      const { mtimeMs, size } = statSync2(file);
+      const { mtimeMs, size } = statSync(file);
       return mtimeMs > sent ? size : 0;
     }).pipe(orElseSucceed(() => 0));
     if (size === 0)
@@ -564,4 +566,4 @@ var hasUnsent = (folder, directory, own) => gen(function* () {
 var endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND;
 var cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed3(false)), flatMap((unsent) => unsent ? syncSoon(folder, context, script) : void_)) : void_;
 
-export { writeFileAtomic, remoteProblem, savedRemoteProblem, githubRepository, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, LAUNCHER_REFUSED, Cron2, FOREIGN_HOME, ownsHome, HARNESS_FOLDERS, OWNER_ONLY, secureFolder, boundedLine, cronFor, registrationFailure, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };
+export { writeFileAtomic, remoteProblem, savedRemoteProblem, githubRepository, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, LAUNCHER_REFUSED, Cron2, FOREIGN_HOME, ownsHome, OWNER_ONLY, secureFolder, boundedLine, cronFor, registrationFailure, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };

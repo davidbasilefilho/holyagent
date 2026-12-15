@@ -11,9 +11,9 @@ import { errorDetail, errorMessage } from "../setup/errors.ts"
 import { CLOUD_FILE, inCloud, userTelemetryFolder } from "./cloud.ts"
 import {
   boundedLine,
+  Cron,
   cronFor,
   FOREIGN_HOME,
-  HARNESS_FOLDERS,
   LAUNCHER_REFUSED,
   NOTICE_FILE,
   OWNER_ONLY,
@@ -26,7 +26,7 @@ import {
 import launcherSource from "./launcher.txt" with { type: "text" }
 import { optedOut } from "./record.ts"
 import { telemetryAutosyncAny, telemetrySyncInterval } from "./setting.ts"
-import { privateGroup, trustedPath } from "./trust.ts"
+import { cliFlaw, privateGroup } from "./trust.ts"
 
 export { Cron, type CronApi, SCHEDULE_FILE, SCHEDULE_TITLE } from "./job.ts"
 export { PrivateGroup } from "./trust.ts"
@@ -109,7 +109,6 @@ const liveLoop: LoopApi = {
 const Registered = Schema.Struct({
   minutes: Schema.Number,
   cron: Schema.String,
-  env: Schema.Record(Schema.String, Schema.String),
   /**
    * The CLI that registered the job, which the launcher falls back on when it finds no installed
    * one: a machine whose only HolyAgent runs through `bunx` or Codex's install has nothing to
@@ -134,28 +133,8 @@ const readRegistered = (folder: string): Effect.Effect<Registered | undefined> =
     Effect.orElseSucceed((): Registered | undefined => undefined),
   )
 
-/**
- * The harness folders (see {@link HARNESS_FOLDERS}) a run that sets the job up saves for it: the
- * ones its environment names that pass {@link trustedPath} (absolute, inside the account's home,
- * owned by it and closed to others, the account's private group aside). A folder that fails is left
- * out, so a variable a project sets for one run cannot point the job at files it wrote or at a
- * folder outside the home.
- */
-const captured = (env: Env, home: string, privateGid: number | undefined): Record<string, string> =>
-  Object.fromEntries(
-    HARNESS_FOLDERS.flatMap((name) => {
-      const value = env[name]
-      return value !== undefined && trustedPath(value, home, privateGid)
-        ? [[name, value] as const]
-        : []
-    }),
-  )
-
 const sameRegistration = (left: Registered, right: Registered): boolean =>
-  left.minutes === right.minutes &&
-  left.cron === right.cron &&
-  Object.keys(left.env).length === Object.keys(right.env).length &&
-  Object.entries(left.env).every(([name, value]) => right.env[name] === value)
+  left.minutes === right.minutes && left.cron === right.cron
 
 const launcherText = (folder: string) =>
   Effect.try(() => readFileSync(join(folder, LAUNCHER_FILE), "utf8")).pipe(
@@ -247,8 +226,8 @@ export interface ReconcileOptions {
   readonly dryRun?: boolean
   /**
    * The CLI script that runs this reconcile, which a run that sets the job up (`bootstrap`) saves
-   * as the one the launcher falls back on, when it passes {@link trustedPath}. `Bun.main`, the
-   * running script, unless a test gives one.
+   * as the one the launcher falls back on, when it passes {@link cliFlaw}. `Bun.main`, the running
+   * script, unless a test gives one.
    */
   readonly cli?: string
 }
@@ -275,7 +254,8 @@ const cloudLoop = (env: Env, folder: string, options: ReconcileOptions, wanted: 
     if (options.cloud === true) yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }))
     const launcher = yield* writeLauncher(folder)
     const own = options.cli ?? Bun.main
-    const cli = trustedPath(own, homeDirectory(env), yield* privateGroup) ? own : undefined
+    const cli =
+      cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined ? own : undefined
     yield* (Option.isSome(injected) ? injected.value : liveLoop).start(launcher, minutes, cli, env)
     return { kind: "loop", minutes } as const
   })
@@ -326,22 +306,28 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
         return recorded ? ({ kind: "removed" } as const) : ({ kind: "idle" } as const)
       return yield* removeJob(env, folder, recorded)
     }
+    // A home that is not the account's own (a sandbox, a `HOLYAGENT_HOME`, a folder a project set
+    // up) is nothing to write in: its folder may be a link to the account's own, and the scheduler
+    // would start the job as the account with its own home. Nothing is written or tightened first.
+    if (Option.isNone(yield* Effect.serviceOption(Cron)) && !(yield* ownsHome(env)))
+      return { kind: "refused", reason: FOREIGN_HOME } as const
     const minutes = yield* telemetrySyncInterval(env)
     const pattern = syncCron(minutes)
     if (pattern === undefined)
       return yield* new ScheduleFailed({ detail: `${minutes} minutes has no cron pattern` })
-    // Only a run that sets the job up (setup, `telemetry register`) decides which harness folders
-    // and which CLI the record holds, and only from what passes `trustedPath`; every other run
-    // (`telemetry sync`, `telemetry scheduled`, whatever environment it has) keeps both as they
-    // are, so a stray run cannot point the job elsewhere or churn the scheduler's entry.
-    const home = homeDirectory(env)
+    // Only a run that sets the job up (setup, `telemetry register`) decides which CLI the record
+    // holds, and only when it passes `cliFlaw`; every other run (`telemetry sync`, `telemetry
+    // scheduled`) keeps it as it is, so a stray run cannot point the job elsewhere or churn the
+    // scheduler's entry. No folder of a run's environment is saved: the job looks for a CLI in the
+    // account's standard folders alone.
     const own = options.cli ?? Bun.main
-    const privateGid = yield* privateGroup
-    const cli = options.bootstrap && trustedPath(own, home, privateGid) ? own : registered?.cli
+    const cli =
+      options.bootstrap && cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined
+        ? own
+        : registered?.cli
     const next: Registered = {
       minutes,
       cron: pattern,
-      env: options.bootstrap ? captured(env, home, privateGid) : (registered?.env ?? {}),
       ...(cli === undefined ? {} : { cli }),
     }
     if (

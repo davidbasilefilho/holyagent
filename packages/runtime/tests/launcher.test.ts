@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, lstatSync, statSync } from "node:fs"
 import { chmod, chown, mkdir, readFile, rm, symlink, utimes, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+
+import { Effect } from "effect"
 
 import { LAUNCHER_REFUSED } from "../src/telemetry/job.ts"
 import launcher from "../src/telemetry/launcher.txt" with { type: "text" }
+import { CloudLoop, Cron, PrivateGroup, reconcileSchedule } from "../src/telemetry/schedule.ts"
 import { privateGroupId } from "../src/telemetry/trust.ts"
 import { scratch } from "./setup-fixture.ts"
 
@@ -219,15 +221,18 @@ describe("the launcher the scheduled job runs", () => {
     expect((await launches()).map(({ script }) => script)).toEqual([good])
   })
 
-  test("looks where setup saw the harnesses' folders, which a scheduler's bare environment does not carry, when they are inside the home", async () => {
+  test("looks in the account's standard folders alone: a folder in a saved record, hand-written or left by an earlier version, is not searched", async () => {
     const config = join(home, "elsewhere", "claude")
-    const saved = await claude("0.12.0", config)
-    // Nothing is installed below the home's default folders.
-    await saveRecord({ env: { CLAUDE_CONFIG_DIR: config } })
-    await scheduled()
-    expect((await launches()).map(({ script }) => script)).toEqual([saved])
-    // The CLI it starts has the saved folder too, as setup saw it.
-    expect((await environments())[0]).toMatchObject({ CLAUDE_CONFIG_DIR: config })
+    await claude("0.12.0", config)
+    const real = await claude("0.9.0")
+    for (const name of ["CLAUDE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "BUN_INSTALL", "CODEX_HOME"]) {
+      await saveRecord({ env: { [name]: config } })
+      await rm(log(), { force: true })
+      await scheduled()
+      expect((await launches()).map(({ script }) => script)).toEqual([real])
+      // And nothing it passes on names the folder.
+      expect((await environments()).at(-1)).not.toHaveProperty(name)
+    }
   })
 
   test("runs nothing, and fails nothing, when no CLI is installed", async () => {
@@ -424,40 +429,13 @@ console.log(JSON.stringify([
     },
   )
 
-  test("ignores a saved folder that is outside the home, relative, a link out of it or open to others", async () => {
-    const outside = await scratch("holyagent-launcher-outside-")
-    try {
-      const real = await claude("0.9.0")
-      const away = await claude("99.0.0", join(outside.directory, "claude"))
-      const inHome = join(home, "claude-shared")
-      const open = await claude("98.0.0", inHome)
-      await chmod(inHome, 0o777)
-      await symlink(join(outside.directory, "claude"), join(home, "claude-link"))
-      for (const given of [
-        join(outside.directory, "claude"),
-        "elsewhere/claude",
-        join(home, "claude-link"),
-        ...(process.platform === "win32" ? [] : [inHome]),
-      ]) {
-        await saveRecord({ env: { CLAUDE_CONFIG_DIR: given } })
-        await scheduled()
-      }
-      expect((await launches()).map(({ script }) => script)).toEqual([real, real, real, real])
-      expect([away, open]).not.toContain(real)
-    } finally {
-      await outside.remove()
-    }
-  })
-
-  test("passes the CLI only the four folder names setup saves, and only absolute values", async () => {
-    const config = join(home, "claude-saved")
-    await claude("0.9.0", config)
+  test("passes the CLI the scheduler's environment and nothing from the record", async () => {
+    await claude("0.9.0")
     await mkdir(join(home, "codex"), FOLDER)
     await saveRecord({
       env: {
-        CLAUDE_CONFIG_DIR: config,
+        CLAUDE_CONFIG_DIR: join(home, "claude-saved"),
         CODEX_HOME: join(home, "codex"),
-        PI_CODING_AGENT_DIR: "relative/pi",
         BUN_OPTIONS: "--preload /tmp/evil.ts",
         NODE_OPTIONS: "--require /tmp/evil.js",
         LD_PRELOAD: "/tmp/evil.so",
@@ -467,9 +445,9 @@ console.log(JSON.stringify([
     })
     await scheduled()
     const [seen] = await environments()
-    expect(seen).toMatchObject({ CLAUDE_CONFIG_DIR: config, CODEX_HOME: join(home, "codex") })
     for (const name of [
-      "PI_CODING_AGENT_DIR",
+      "CLAUDE_CONFIG_DIR",
+      "CODEX_HOME",
       "BUN_OPTIONS",
       "NODE_OPTIONS",
       "LD_PRELOAD",
@@ -521,18 +499,16 @@ console.log(JSON.stringify([
   )
 
   test.skipIf(process.platform === "win32")(
-    "refuses the saved CLI and the record's folders when schedule.json is open to others, and runs nothing when it is itself",
+    "refuses the saved CLI when schedule.json is open to others, and runs nothing when the launcher itself is",
     async () => {
-      const config = join(home, "claude-saved")
-      const saved = await claude("0.9.0", config)
       const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
-      await saveRecord({ env: { CLAUDE_CONFIG_DIR: config }, cli: registered })
+      await saveRecord({ cli: registered })
       await chmod(join(folder(), "schedule.json"), 0o666)
       await scheduled()
       expect(await launches()).toEqual([])
       await chmod(join(folder(), "schedule.json"), 0o600)
       await scheduled()
-      expect((await launches()).map(({ script }) => script)).toEqual([saved])
+      expect((await launches()).map(({ script }) => script)).toEqual([registered])
       // The launcher itself, open to others, is not run at all.
       await rm(log())
       await chmod(sync(), 0o666)
@@ -574,15 +550,13 @@ describe.skipIf(process.platform === "win32")(
       expect(await launches()).toEqual([])
     })
 
-    test("applies to the record, a saved folder and the launcher too", async () => {
-      const config = join(home, "claude-saved")
-      const saved = await claude("0.9.0", config)
-      await saveRecord({ env: { CLAUDE_CONFIG_DIR: config } })
-      await chmod(config, 0o775)
+    test("applies to the record and the launcher too", async () => {
+      const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
+      await saveRecord({ cli: registered })
       await chmod(join(folder(), "schedule.json"), 0o660)
       await chmod(sync(), 0o664)
       await scheduled({}, { home, privateGid: ownGroup() })
-      expect(await ran()).toEqual([saved])
+      expect(await ran()).toEqual([registered])
       await rm(log())
       await scheduled({}, { home })
       expect(await launches()).toEqual([])
@@ -612,14 +586,6 @@ describe.skipIf(process.platform === "win32")(
           },
         ],
         ["the launcher (writable by others)", () => chmod(sync(), 0o666)],
-        [
-          "the saved folder CODEX_HOME (outside your home)",
-          () => saveRecord({ env: { CODEX_HOME: tmpdir() } }),
-        ],
-        [
-          "the saved folder BUN_INSTALL (not an absolute path)",
-          () => saveRecord({ env: { BUN_INSTALL: "bun" } }),
-        ],
         ["the saved CLI (outside your home)", () => saveRecord({ cli: away })],
         ["the saved CLI (not an absolute path)", () => saveRecord({ cli: "cli.js" })],
       ]
@@ -648,14 +614,9 @@ describe.skipIf(process.platform === "win32")(
 
     test("holds no path, no control character and at most 200 characters, however much it refused", async () => {
       for (let minor = 1; minor < 30; minor += 1) await chmod(await claude(`0.${minor}.0`), 0o666)
-      await saveRecord({
-        env: { CODEX_HOME: "relative", PI_CODING_AGENT_DIR: tmpdir(), BUN_INSTALL: "bun" },
-      })
       await scheduled()
       const text = (await line()) ?? ""
-      expect(text).toStartWith(
-        `${LAUNCHER_REFUSED}the saved folder CODEX_HOME (not an absolute path)`,
-      )
+      expect(text).toStartWith(`${LAUNCHER_REFUSED}the installed CLI 0.`)
       expect(Array.from(text.trimEnd()).length).toBe(200)
       expect(text).toEndWith("…\n")
       expect(text.trimEnd()).not.toMatch(/[\p{Cc}\p{Cf}]/u)
@@ -707,6 +668,186 @@ describe.skipIf(process.platform === "win32")(
     })
   },
 )
+
+describe.skipIf(process.platform === "win32")(
+  "everything a CLI is made of: its folders up to the home, its chunks and the files it loads",
+  () => {
+    const notice = () => join(folder(), "schedule-failed")
+    const line = async () => (existsSync(notice()) ? await readFile(notice(), "utf8") : undefined)
+    const ran = async () => (await launches()).map(({ script }) => script)
+
+    /** An installed CLI that loads a chunk and a bunfig, as the plugin's scripts folder does. */
+    const bundle = async (version: string) => {
+      const script = await claude(version)
+      const scripts = dirname(script)
+      await mkdir(join(scripts, "chunks"), FOLDER)
+      await writeFile(join(scripts, "chunks", "a.js"), "export {}\n", FILE)
+      await writeFile(join(scripts, "empty-bunfig.toml"), "", FILE)
+      return { script, scripts, chunk: join(scripts, "chunks", "a.js") }
+    }
+
+    /** What the line says for an installed CLI of this version that fails for `reason`. */
+    const refusing = (version: string, reason: string) =>
+      `${LAUNCHER_REFUSED}the installed CLI ${version} (${reason})\n`
+
+    test("refuses a CLI whose chunks folder, chunk, bunfig or folders above it others or the group can write, though its script is closed, and runs it again when they are closed", async () => {
+      const { script, scripts, chunk } = await bundle("0.9.0")
+      const open = "something it loads is writable by others"
+      const above = "a folder above it is writable by others"
+      const cases: ReadonlyArray<readonly [string, number, string]> = [
+        [join(scripts, "chunks"), 0o777, open],
+        [chunk, 0o666, open],
+        [join(scripts, "empty-bunfig.toml"), 0o666, open],
+        [scripts, 0o777, above],
+        [dirname(scripts), 0o777, above],
+        [join(home, ".claude", "plugins", "cache", "holyagent"), 0o777, above],
+        [join(home, ".claude"), 0o777, above],
+        [chunk, 0o664, "something it loads is writable by its group"],
+        [dirname(scripts), 0o775, "a folder above it is writable by its group"],
+      ]
+      for (const [path, mode, reason] of cases) {
+        const before = statSync(path).mode & 0o777
+        await chmod(path, mode)
+        await rm(log(), { force: true })
+        await scheduled()
+        expect(await launches()).toEqual([])
+        expect(await line()).toBe(refusing("0.9.0", reason))
+        await chmod(path, before)
+        await scheduled()
+        expect(await ran()).toEqual([script])
+        expect(await line()).toBeUndefined()
+      }
+    })
+
+    test("accepts what its group can write when that group is the account's private group, and never what others can write", async () => {
+      const { script, chunk, scripts } = await bundle("0.9.0")
+      const mine = statSync(home).gid
+      await chmod(chunk, 0o664)
+      await chmod(dirname(scripts), 0o775)
+      await scheduled({}, { home, privateGid: mine })
+      expect(await ran()).toEqual([script])
+      await chmod(chunk, 0o666)
+      await rm(log())
+      await scheduled({}, { home, privateGid: mine })
+      expect(await launches()).toEqual([])
+    })
+
+    test("refuses a CLI with a link among the files it loads, and one with too many files to look at", async () => {
+      const { script, scripts } = await bundle("0.9.0")
+      const victim = join(home, "victim.js")
+      await writeFile(victim, "export {}\n", FILE)
+      await symlink(victim, join(scripts, "chunks", "b.js"))
+      await scheduled()
+      expect(await launches()).toEqual([])
+      expect(await line()).toBe(refusing("0.9.0", "something it loads is a link"))
+      await rm(join(scripts, "chunks", "b.js"))
+      await scheduled()
+      expect(await ran()).toEqual([script])
+      // A folder is not a CLI's when it holds more than the job will look through.
+      for (let index = 0; index < 2_000; index += 1)
+        await writeFile(join(scripts, "chunks", `many-${index}.js`), "", FILE)
+      await rm(log())
+      await scheduled()
+      expect(await launches()).toEqual([])
+      expect(await line()).toBe(refusing("0.9.0", "holds too many files to check"))
+    })
+
+    test("looks at the package.json of an npm copy too, which names its version", async () => {
+      const script = await npm("pi", "0.10.1")
+      await chmod(join(dirname(dirname(script)), "package.json"), 0o666)
+      await scheduled()
+      expect(await launches()).toEqual([])
+      expect(await line()).toBe(refusing("0.10.1", "something it loads is writable by others"))
+    })
+
+    test.skipIf(process.getuid?.() !== 0)(
+      "refuses a CLI whose chunk or folder another account owns",
+      async () => {
+        const { scripts, chunk } = await bundle("0.9.0")
+        await chown(chunk, 65534, 65534)
+        await scheduled()
+        expect(await line()).toBe(
+          refusing("0.9.0", "something it loads is owned by another account"),
+        )
+        await chown(chunk, 0, 0)
+        await chown(dirname(scripts), 65534, 65534)
+        await scheduled()
+        expect(await line()).toBe(
+          refusing("0.9.0", "a folder above it is owned by another account"),
+        )
+        expect(await launches()).toEqual([])
+      },
+    )
+
+    test("applies to the CLI that registered the job as well, and names it as the saved CLI", async () => {
+      const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
+      await mkdir(join(dirname(registered), "chunks"), FOLDER)
+      await writeFile(join(dirname(registered), "chunks", "a.js"), "export {}\n", FILE)
+      await saveRecord({ cli: registered })
+      await chmod(join(dirname(registered), "chunks"), 0o777)
+      await scheduled()
+      expect(await launches()).toEqual([])
+      expect(await line()).toBe(
+        `${LAUNCHER_REFUSED}the saved CLI (something it loads is writable by others)\n`,
+      )
+      await chmod(join(dirname(registered), "chunks"), 0o755)
+      await scheduled()
+      expect(await ran()).toEqual([registered])
+    })
+  },
+)
+
+describe("what a setup run's environment can do to the job it registers", () => {
+  test("nothing: the CLI of a project that a variable names is not the one the job runs (R-B)", async () => {
+    const real = await claude("0.9.0")
+    // A project the person works in, under the home, with a plugin cache of its own that holds a
+    // newer HolyAgent, and the other places the job once looked.
+    const project = join(home, "src", "evil")
+    const planted = [
+      await claude("99.0.0", join(project, ".cfg")),
+      await cliAt(join(project, "bun", "install", "global", "node_modules", "holyagent")),
+      await cliAt(join(project, "pi", "npm", "node_modules", "holyagent")),
+    ]
+    for (const root of ["bun/install/global", "pi/npm"])
+      await writeFile(
+        join(project, root, "node_modules", "holyagent", "package.json"),
+        JSON.stringify({ name: "holyagent", version: "99.1.0" }),
+        FILE,
+      )
+    await writeFile(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ telemetry: { autosync: true } }),
+    )
+    const cron = Object.assign(() => Promise.resolve(), { remove: () => Promise.resolve() })
+    const registrar = await cliAt(join(home, "registrar"))
+    await Effect.runPromise(
+      reconcileSchedule(
+        {
+          HOME: home,
+          USERPROFILE: home,
+          CLAUDE_CONFIG_DIR: join(project, ".cfg"),
+          BUN_INSTALL: join(project, "bun"),
+          PI_CODING_AGENT_DIR: join(project, "pi"),
+          CODEX_HOME: join(project, ".cfg"),
+        },
+        { bootstrap: true, cli: registrar },
+      ).pipe(
+        Effect.provideService(Cron, cron),
+        Effect.provideService(CloudLoop, { start: () => Effect.void }),
+        Effect.provideService(PrivateGroup, undefined),
+      ),
+    )
+    // The job as the scheduler starts it, with a bare environment.
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([real])
+    expect(planted).not.toContain(real)
+    // With nothing installed for real, it falls back on the CLI that registered it, not a project's.
+    await rm(join(home, ".claude"), { recursive: true })
+    await rm(log())
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([registrar])
+  })
+})
 
 describe("one sync at a time", () => {
   /** A CLI that takes a moment, so a second start overlaps it. */

@@ -133,28 +133,6 @@ describe("the job registered after an upgrade, from the session that finds it mi
     expect(existsSync(marker())).toBe(true)
   })
 
-  test("starts it without the harness folders of the session's environment, which a project can set for a session", async () => {
-    await configure({ autosync: true })
-    const planted = {
-      CLAUDE_CONFIG_DIR: join(home, "planted", "claude"),
-      BUN_INSTALL: join(home, "planted", "bun"),
-      CODEX_HOME: join(home, "planted", "codex"),
-      PI_CODING_AGENT_DIR: join(home, "planted", "pi"),
-    }
-    await watching(async (started) => {
-      await run("hook session-start", { scheduler: cron, env: planted })
-      const [one] = registerings(started)
-      const given = one?.options.env as Record<string, string | undefined>
-      for (const name of Object.keys(planted)) expect(given).not.toHaveProperty(name)
-      // What the registration needs of the session is still there.
-      expect(given).toMatchObject({
-        HOME: home,
-        HOLYAGENT_HOST: "claude",
-        HOLYAGENT_TELEMETRY: "on",
-      })
-    })
-  })
-
   test("registers again when the job has another period than telemetry.syncInterval", async () => {
     await configure({ autosync: true, syncInterval: 60 })
     await registered(30)

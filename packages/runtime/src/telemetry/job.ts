@@ -1,11 +1,14 @@
 import {
-  chmodSync,
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
-  statSync,
 } from "node:fs"
 import { userInfo } from "node:os"
 import { join, resolve } from "node:path"
@@ -40,9 +43,9 @@ export const NOTICE_FILE = "schedule-failed"
 /**
  * What a line the launcher wrote into {@link NOTICE_FILE} starts with, which tells it from the line
  * of a failed registration; `launcher.txt`, which is standalone, holds the same words. The rest of
- * the line names what it refused (the saved CLI, schedule.json, a saved folder, an installed CLI,
- * the launcher) and why (not absolute, outside your home, owned by another account, writable by
- * others or by its group), with no path.
+ * the line names what it refused (the saved CLI, schedule.json, an installed CLI, the launcher) and
+ * why (not absolute, outside your home, owned by another account, writable by others or by its
+ * group, a link, too many files), with no path.
  */
 export const LAUNCHER_REFUSED = "launcher refused: "
 
@@ -144,43 +147,56 @@ export const ownsHome = (env: Env): Effect.Effect<boolean> => {
   )
 }
 
-/**
- * The folders of the harnesses that a scheduler's bare environment does not carry: where the job
- * looks for an installed CLI and what the CLI it runs reads. Only a run that sets the job up
- * (setup, `telemetry register`) may save them, and only when they pass `trustedPath`; no other run,
- * and never the environment of a session, decides them.
- */
-export const HARNESS_FOLDERS = [
-  "CLAUDE_CONFIG_DIR",
-  "CODEX_HOME",
-  "PI_CODING_AGENT_DIR",
-  "BUN_INSTALL",
-] as const
-
 /** What the files the job reads and runs are written with: the owner alone reads and writes. */
 export const OWNER_ONLY: AtomicWriteOptions = { mode: 0o600, folderMode: 0o700 }
 
+/**
+ * Takes the group and other bits off `path` when it is a folder or a regular file the account owns.
+ * A link is skipped, and so is anything another account owns: the path is opened without following
+ * a link (and without waiting on a pipe) and the mode is changed on that open file, so a link put
+ * in its place after the check cannot send the change to another file.
+ */
 const narrowed = (path: string, kind: "folder" | "file") =>
+  Effect.acquireUseRelease(
+    Effect.try(() =>
+      openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK),
+    ),
+    (descriptor) =>
+      Effect.try(() => {
+        const stat = fstatSync(descriptor)
+        if (kind === "file" ? !stat.isFile() : !stat.isDirectory()) return
+        if (stat.uid !== process.getuid?.()) return
+        if ((stat.mode & 0o077) !== 0)
+          fchmodSync(descriptor, (stat.mode & 0o700) | (kind === "file" ? 0o600 : 0o700))
+      }),
+    (descriptor) => Effect.try(() => closeSync(descriptor)).pipe(Effect.ignore),
+  ).pipe(Effect.ignore)
+
+/**
+ * Whether `folder` is a folder (not a link to one) that the account owns, as its own files are
+ * judged: the only kind whose modes a run may change.
+ */
+const ownFolder = (folder: string) =>
   Effect.try(() => {
-    const stat = kind === "file" ? lstatSync(path) : statSync(path)
-    if (kind === "file" ? !stat.isFile() : !stat.isDirectory()) return
-    if ((stat.mode & 0o077) !== 0)
-      chmodSync(path, (stat.mode & 0o700) | (kind === "file" ? 0o600 : 0o700))
-  }).pipe(Effect.ignore)
+    const stat = lstatSync(folder)
+    return stat.isDirectory() && stat.uid === process.getuid?.()
+  }).pipe(Effect.orElseSucceed(() => false))
 
 /**
  * Makes the user-level telemetry folder, owner only (`0o700`), and takes the group and other bits
  * off the folder and off the files in it when an earlier run or another writer left them (a `mkdir
  * -p` under a permissive umask). The job runs what this folder holds as the account, so a folder
- * another account can write to is a way to run code as it. A file that is a link is left alone: it
- * is never followed. Nothing here fails the caller, and there are no modes to change on Windows.
+ * another account can write to is a way to run code as it. A folder that is a link or that another
+ * account owns is left as it is, and so is each file in it that is a link or another account's
+ * (nothing here follows a link or changes what the account does not own). Nothing here fails the
+ * caller, and there are no modes to change on Windows.
  */
 export const secureFolder = (folder: string): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* Effect.try(() => {
       mkdirSync(folder, { recursive: true, mode: 0o700 })
     }).pipe(Effect.ignore)
-    if (process.platform === "win32") return
+    if (process.platform === "win32" || !(yield* ownFolder(folder))) return
     yield* narrowed(folder, "folder")
     const names = yield* Effect.try(() => readdirSync(folder)).pipe(
       Effect.orElseSucceed((): string[] => []),

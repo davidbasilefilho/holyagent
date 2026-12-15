@@ -1,5 +1,5 @@
-import { readFileSync, realpathSync, statSync } from "node:fs"
-import { isAbsolute, relative, sep } from "node:path"
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
 import { Context, Effect, Option } from "effect"
 
@@ -82,27 +82,78 @@ export const privateGroup: Effect.Effect<number | undefined> = Effect.serviceOpt
   PrivateGroup,
 ).pipe(Effect.map((injected) => (Option.isSome(injected) ? injected.value : privateGroupId())))
 
+/** The most files and folders looked at in a CLI's folder: a folder with more is not a CLI's. */
+const LOADED = 2_000
+
+/** What `launcher.txt` calls `MISSING`: nothing is there, which is no one's refusal. */
+const MISSING = "missing"
+
 /**
- * Whether the account can rely on `path` (a folder to search or a CLI to run) as a place only it
- * writes: the path is absolute, what it names (links followed) lies inside the account's `home`,
- * the account owns it, other users cannot write it, and the group cannot write it unless that is
- * the account's private group (`privateGid`, see {@link privateGroupId}). Windows has no owner or
- * group bits to read (its access lists decide), so the home and the absolute path are all it
- * checks. A path that does not exist is not trusted. The launcher the job runs holds the same rule
- * for what it finds at run time, so a value saved here is checked again before anything runs.
- *
- * `home` is the account's home: for a registration it is the run's home, which the home guard
- * (`ownsHome`) has already shown to be the account's own.
+ * Why the account cannot rely on `path` as a file or folder only it writes, or undefined when it
+ * can: another account owns it, others can write it, or its group can and that group is not the
+ * account's private group (`privateGid`, see {@link privateGroupId}). `path` is a real path. Windows
+ * has no owner or group bits to read (its access lists decide), so nothing is flawed there.
  */
-export const trustedPath = (path: string, home: string, privateGid?: number): boolean =>
-  isAbsolute(path) &&
-  Effect.runSync(
+const ownerFlaw = (path: string, privateGid: number | undefined): string | undefined => {
+  const uid = process.getuid?.()
+  if (uid === undefined || process.platform === "win32") return undefined
+  const { uid: owner, gid, mode } = statSync(path)
+  if (owner !== uid) return "owned by another account"
+  if ((mode & 0o002) !== 0) return "writable by others"
+  if ((mode & 0o020) !== 0 && gid !== privateGid) return "writable by its group"
+  return undefined
+}
+
+/** The reason with where it was found, unless there was nothing to find. */
+const found = (where: string, why: string | undefined) =>
+  why === undefined || why === MISSING ? why : `${where} is ${why}`
+
+/**
+ * Why the account cannot rely on the CLI at `script` (a path that is absolute), or undefined when
+ * it can. Everything the CLI is made of must be the account's alone, as {@link ownerFlaw} judges,
+ * and where the account put it: the script, every folder from the one it sits in up to `home` (the
+ * account's own, which the home guard `ownsHome` has shown to be the account's; the home itself is
+ * not looked at), the whole folder it sits in with the chunks and the bunfig it loads (a link in it
+ * is refused, as a way to send the CLI elsewhere) and the `package.json` beside that folder. The
+ * script lies inside `home`, in a folder of its own below it. The words are those of the launcher,
+ * which holds the same rule for what it finds at run time, so a value saved here is checked again
+ * before anything runs. A path that does not exist is `"missing"`.
+ */
+export const cliFlaw = (script: string, home: string, privateGid?: number): string | undefined => {
+  if (!isAbsolute(script)) return "not an absolute path"
+  return Effect.runSync(
     Effect.try(() => {
-      const real = realpathSync(path)
-      if (!below(real, realpathSync(home))) return false
-      const uid = process.getuid?.()
-      if (uid === undefined || process.platform === "win32") return true
-      const { uid: owner, gid, mode } = statSync(real)
-      return owner === uid && (mode & 0o002) === 0 && ((mode & 0o020) === 0 || gid === privateGid)
-    }).pipe(Effect.orElseSucceed(() => false)),
+      const real = realpathSync(script)
+      const root = realpathSync(home)
+      const folder = dirname(real)
+      if (!below(folder, root)) return "outside your home"
+      const own = ownerFlaw(real, privateGid)
+      if (own !== undefined) return own
+      for (let up = folder; up !== root && up !== dirname(up); up = dirname(up)) {
+        const above = found("a folder above it", ownerFlaw(up, privateGid))
+        if (above !== undefined) return above
+      }
+      let seen = 0
+      const look = (dir: string): string | undefined => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          seen += 1
+          if (seen > LOADED) return "holds too many files to check"
+          const path = join(dir, entry.name)
+          if (entry.isSymbolicLink()) return "something it loads is a link"
+          const bad = found("something it loads", ownerFlaw(path, privateGid))
+          if (bad !== undefined) return bad
+          const deeper = entry.isDirectory() ? look(path) : undefined
+          if (deeper !== undefined) return deeper
+        }
+        return undefined
+      }
+      const manifest = join(dirname(folder), "package.json")
+      return (
+        look(folder) ??
+        (below(dirname(folder), root) && existsSync(manifest)
+          ? found("something it loads", ownerFlaw(manifest, privateGid))
+          : undefined)
+      )
+    }).pipe(Effect.orElseSucceed((): string | undefined => MISSING)),
   )
+}

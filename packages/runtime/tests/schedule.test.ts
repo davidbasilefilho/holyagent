@@ -134,7 +134,6 @@ describe("the machine's background sync job", () => {
     expect(JSON.parse(await readFile(join(folder(), SCHEDULE_FILE), "utf8"))).toEqual({
       minutes: 30,
       cron: "*/30 * * * *",
-      env: { CLAUDE_CONFIG_DIR: join(home, "claude") },
       cli: cli(),
     })
     expect(userTelemetryFolder(environment())).toBe(folder())

@@ -7,16 +7,17 @@
 // stay.
 //
 // What it runs is chosen by the account, never by an environment variable or a project: it looks
-// only in the account's standard folders (below the home the account database names, never HOME)
-// and in the folders a setup run saved in schedule.json, each of which must lie inside that home;
-// it runs a CLI only from the holyagent plugin of the holyagent marketplace, Pi's npm package or
-// the global Bun install; and it refuses any file it would read or run that another account owns
-// or that others can write, or the group can write unless it is the account's own private group
-// (the group named like the user, which is the account's primary group). It passes the CLI only the
-// four folder names setup saved. A file it refuses it names in schedule-failed, a line the session
-// start notice and `holyagent telemetry` show, and the line goes when a sync refuses nothing.
+// only in the account's standard folders (below the home the account database names, never HOME),
+// and runs a CLI only from the holyagent plugin of the holyagent marketplace, Pi's npm package or
+// the global Bun install there, or the CLI that registered the job. No folder a run's environment
+// names, in setup too, is saved or searched. It refuses a CLI whose files, whose folders up to the
+// home or whose record that another account owns or that others can write, or the group can write
+// unless it is the account's own private group (the group named like the user, which is the
+// account's primary group). A file it refuses it names in schedule-failed, a line the session start
+// notice and `holyagent telemetry` show, and the line goes when a sync refuses nothing.
 import {
   existsSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -31,9 +32,6 @@ const here = import.meta.dir
 
 // A version that Bun.semver can order: a release or a prerelease of one.
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-
-// The only environment names setup saves for the job, and the only ones it takes back.
-const FOLDERS = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "BUN_INSTALL"]
 
 // The longest a sync may run: the CLI is stopped after it.
 const LIMIT = 900_000
@@ -118,17 +116,61 @@ const inside = (path: string, home: string) => {
   return from !== "" && from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute(from)
 }
 
-// Why a saved or given path is not one the job may use, or undefined when it is: absolute, inside
-// the home, and not flawed (see above).
-const verdict = (path: unknown, { home, privateGid }: Account) => {
-  if (typeof path !== "string" || !isAbsolute(path)) return "not an absolute path"
+// The most files and folders the job looks at in a CLI's folder: a folder with more is not a CLI's.
+const LOADED = 2_000
+
+// Why the account cannot rely on the CLI at `script`, or undefined when it can. Everything the CLI
+// is made of must be the account's (see `flaw`) and must be where the account put it: the script,
+// every folder from the one it sits in up to the home (the home itself is the account's), the
+// whole folder it sits in with the chunks and the bunfig it loads (a link in it is refused, as a
+// way to send the CLI elsewhere), and the package.json beside that folder. The script lies inside
+// the home, in a folder of its own below it.
+export const cliFlaw = (script: string, { home, privateGid }: Account) => {
+  if (!isAbsolute(script)) return "not an absolute path"
   try {
-    if (!inside(realpathSync(path), realpathSync(home))) return "outside your home"
+    const real = realpathSync(script)
+    const root = realpathSync(home)
+    const folder = dirname(real)
+    if (!inside(folder, root)) return "outside your home"
+    const own = flaw(real, privateGid)
+    if (own !== undefined) return own
+    // The reason with where it was found, unless there was nothing to find.
+    const found = (where: string, why: string | undefined) =>
+      why === undefined || why === MISSING ? why : `${where} is ${why}`
+    for (let up = folder; up !== root && up !== dirname(up); up = dirname(up)) {
+      const above = found("a folder above it", flaw(up, privateGid))
+      if (above !== undefined) return above
+    }
+    let seen = 0
+    const look = (dir: string): string | undefined => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        seen += 1
+        if (seen > LOADED) return "holds too many files to check"
+        const path = join(dir, entry.name)
+        if (entry.isSymbolicLink()) return "something it loads is a link"
+        const bad = found("something it loads", flaw(path, privateGid))
+        if (bad !== undefined) return bad
+        const deeper = entry.isDirectory() ? look(path) : undefined
+        if (deeper !== undefined) return deeper
+      }
+      return undefined
+    }
+    const manifest = join(dirname(folder), "package.json")
+    return (
+      look(folder) ??
+      (inside(dirname(folder), root) && existsSync(manifest)
+        ? found("something it loads", flaw(manifest, privateGid))
+        : undefined)
+    )
   } catch {
     return MISSING
   }
-  return flaw(path, privateGid)
 }
+
+// Why a given or saved CLI is not one the job may use, or undefined when it is: an absolute path
+// and not flawed (see `cliFlaw`).
+const verdict = (script: unknown, who: Account) =>
+  typeof script !== "string" ? "not an absolute path" : cliFlaw(script, who)
 
 // Notes what the job refused, for the line it leaves (see `report`): true when `why` says the
 // subject may be used, false when there is nothing there or it is refused, and then only a refusal
@@ -139,63 +181,39 @@ const allow = (refused: string[], subject: string, why: string | undefined) => {
   return false
 }
 
-// What setup saved for this job: the folders of the harnesses it ran with, which a scheduler's bare
-// environment does not have, and the CLI that registered it. Only the four known names with a
-// trusted folder are kept, and a record that is not closed is not read. The CLI is checked when it
-// is used.
-const saved = (
-  who: Account,
-  refused: string[],
-): { env: Record<string, string>; cli?: unknown } => {
+// The CLI that registered this job, from its record, which is read only when it is closed. The CLI
+// is checked when it is used. Nothing else in the record steers the job: no environment variable,
+// no folder a run saved.
+const saved = (who: Account, refused: string[]): unknown => {
   try {
     const file = join(here, "schedule.json")
-    if (!allow(refused, "schedule.json", flaw(file, who.privateGid))) return { env: {} }
-    const { env, cli } = JSON.parse(readFileSync(file, "utf8"))
-    const given = env !== null && typeof env === "object" ? env : {}
-    return {
-      env: Object.fromEntries(
-        FOLDERS.flatMap((name) =>
-          given[name] !== undefined &&
-          allow(refused, `the saved folder ${name}`, verdict(given[name], who))
-            ? [[name, given[name]]]
-            : [],
-        ),
-      ),
-      cli,
-    }
+    if (!allow(refused, "schedule.json", flaw(file, who.privateGid))) return undefined
+    return JSON.parse(readFileSync(file, "utf8")).cli
   } catch {
-    return { env: {} }
+    return undefined
   }
 }
 
 // Every installed copy of the HolyAgent CLI with its version: one for each version of the holyagent
 // plugin of the holyagent marketplace in Claude Code's plugin cache, and the npm package as Pi and
-// `bun add -g` install it. They are searched in the account's standard folders and in the folders
-// setup saved; a copy that another account owns or that others can write is passed over.
-const installed = (who: Account, kept: Record<string, string>, refused: string[]) => {
-  const { home, privateGid } = who
+// `bun add -g` install it, each in the account's standard folder and nowhere else (no environment
+// variable and no saved path names a place to look). A copy that is not the account's alone (see
+// `cliFlaw`) is passed over.
+const installed = (who: Account, refused: string[]) => {
+  const { home } = who
   const found: Array<{ version: string; script: string }> = []
-  for (const claude of new Set([join(home, ".claude"), kept.CLAUDE_CONFIG_DIR])) {
-    if (claude === undefined) continue
-    try {
-      const cache = join(claude, "plugins", "cache")
-      for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
-        cwd: cache,
-        absolute: true,
-      }))
-        found.push({ version: basename(dirname(dirname(script))), script })
-    } catch {}
-  }
-  for (const folder of new Set([
+  try {
+    const cache = join(home, ".claude", "plugins", "cache")
+    for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
+      cwd: cache,
+      absolute: true,
+    }))
+      found.push({ version: basename(dirname(dirname(script))), script })
+  } catch {}
+  for (const folder of [
     join(home, ".pi", "agent", "npm", "node_modules", "holyagent"),
     join(home, ".bun", "install", "global", "node_modules", "holyagent"),
-    ...(kept.PI_CODING_AGENT_DIR === undefined
-      ? []
-      : [join(kept.PI_CODING_AGENT_DIR, "npm", "node_modules", "holyagent")]),
-    ...(kept.BUN_INSTALL === undefined
-      ? []
-      : [join(kept.BUN_INSTALL, "install", "global", "node_modules", "holyagent")]),
-  ])) {
+  ]) {
     try {
       const { name, version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
       if (name === "holyagent")
@@ -206,7 +224,7 @@ const installed = (who: Account, kept: Record<string, string>, refused: string[]
     ({ version, script }) =>
       VERSION.test(version) &&
       existsSync(script) &&
-      allow(refused, `the installed CLI ${version}`, flaw(script, privateGid)),
+      allow(refused, `the installed CLI ${version}`, cliFlaw(script, who)),
   )
 }
 
@@ -287,9 +305,8 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
   const refused: string[] = []
   if (!allow(refused, "the launcher", flaw(import.meta.path, who.privateGid)))
     return report(refused)
-  const { env: kept, cli } = saved(who, refused)
-  const env = { ...process.env, ...kept }
-  const newest = installed(who, kept, refused).toSorted((a, b) =>
+  const cli = saved(who, refused)
+  const newest = installed(who, refused).toSorted((a, b) =>
     Bun.semver.order(b.version, a.version),
   )[0]
   let script = newest?.script
@@ -317,7 +334,14 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
         "telemetry",
         "scheduled",
       ],
-      { env, cwd: who.home, stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: LIMIT },
+      {
+        env: process.env,
+        cwd: who.home,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        timeout: LIMIT,
+      },
     ).exited
   } finally {
     rmSync(lock, { force: true })

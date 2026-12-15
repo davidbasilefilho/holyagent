@@ -12,16 +12,16 @@ import {
   SCHEDULE_FILE2,
   NOTICE_FILE,
   LAUNCHER_REFUSED,
+  Cron2,
   FOREIGN_HOME,
   ownsHome,
-  HARNESS_FOLDERS,
   OWNER_ONLY,
   secureFolder,
   boundedLine,
   cronFor,
   registrationFailure,
   optedOut
-} from "./ajsk9v5p.js";
+} from "./bn00x57q.js";
 import {
   errorMessage,
   errorDetail
@@ -32,7 +32,6 @@ import {
   String2,
   Number2,
   Struct,
-  Record,
   fromJsonString
 } from "./npgnavxq.js";
 import {
@@ -68,8 +67,8 @@ import {
   runSync
 } from "./ev4bk6tc.js";
 
-import { existsSync, readFileSync as readFileSync2, rmSync } from "fs";
-import { dirname, join } from "path";
+import { existsSync as existsSync2, readFileSync as readFileSync2, rmSync } from "fs";
+import { dirname as dirname2, join as join2 } from "path";
 
 // packages/runtime/src/telemetry/launcher.txt
 var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\` writes this file and registers it with
@@ -81,16 +80,17 @@ var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\`
 // stay.
 //
 // What it runs is chosen by the account, never by an environment variable or a project: it looks
-// only in the account's standard folders (below the home the account database names, never HOME)
-// and in the folders a setup run saved in schedule.json, each of which must lie inside that home;
-// it runs a CLI only from the holyagent plugin of the holyagent marketplace, Pi's npm package or
-// the global Bun install; and it refuses any file it would read or run that another account owns
-// or that others can write, or the group can write unless it is the account's own private group
-// (the group named like the user, which is the account's primary group). It passes the CLI only the
-// four folder names setup saved. A file it refuses it names in schedule-failed, a line the session
-// start notice and \`holyagent telemetry\` show, and the line goes when a sync refuses nothing.
+// only in the account's standard folders (below the home the account database names, never HOME),
+// and runs a CLI only from the holyagent plugin of the holyagent marketplace, Pi's npm package or
+// the global Bun install there, or the CLI that registered the job. No folder a run's environment
+// names, in setup too, is saved or searched. It refuses a CLI whose files, whose folders up to the
+// home or whose record that another account owns or that others can write, or the group can write
+// unless it is the account's own private group (the group named like the user, which is the
+// account's primary group). A file it refuses it names in schedule-failed, a line the session start
+// notice and \`holyagent telemetry\` show, and the line goes when a sync refuses nothing.
 import {
   existsSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -105,9 +105,6 @@ const here = import.meta.dir
 
 // A version that Bun.semver can order: a release or a prerelease of one.
 const VERSION = /^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$/
-
-// The only environment names setup saves for the job, and the only ones it takes back.
-const FOLDERS = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "BUN_INSTALL"]
 
 // The longest a sync may run: the CLI is stopped after it.
 const LIMIT = 900_000
@@ -192,17 +189,61 @@ const inside = (path: string, home: string) => {
   return from !== "" && from !== ".." && !from.startsWith(\`..\${sep}\`) && !isAbsolute(from)
 }
 
-// Why a saved or given path is not one the job may use, or undefined when it is: absolute, inside
-// the home, and not flawed (see above).
-const verdict = (path: unknown, { home, privateGid }: Account) => {
-  if (typeof path !== "string" || !isAbsolute(path)) return "not an absolute path"
+// The most files and folders the job looks at in a CLI's folder: a folder with more is not a CLI's.
+const LOADED = 2_000
+
+// Why the account cannot rely on the CLI at \`script\`, or undefined when it can. Everything the CLI
+// is made of must be the account's (see \`flaw\`) and must be where the account put it: the script,
+// every folder from the one it sits in up to the home (the home itself is the account's), the
+// whole folder it sits in with the chunks and the bunfig it loads (a link in it is refused, as a
+// way to send the CLI elsewhere), and the package.json beside that folder. The script lies inside
+// the home, in a folder of its own below it.
+export const cliFlaw = (script: string, { home, privateGid }: Account) => {
+  if (!isAbsolute(script)) return "not an absolute path"
   try {
-    if (!inside(realpathSync(path), realpathSync(home))) return "outside your home"
+    const real = realpathSync(script)
+    const root = realpathSync(home)
+    const folder = dirname(real)
+    if (!inside(folder, root)) return "outside your home"
+    const own = flaw(real, privateGid)
+    if (own !== undefined) return own
+    // The reason with where it was found, unless there was nothing to find.
+    const found = (where: string, why: string | undefined) =>
+      why === undefined || why === MISSING ? why : \`\${where} is \${why}\`
+    for (let up = folder; up !== root && up !== dirname(up); up = dirname(up)) {
+      const above = found("a folder above it", flaw(up, privateGid))
+      if (above !== undefined) return above
+    }
+    let seen = 0
+    const look = (dir: string): string | undefined => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        seen += 1
+        if (seen > LOADED) return "holds too many files to check"
+        const path = join(dir, entry.name)
+        if (entry.isSymbolicLink()) return "something it loads is a link"
+        const bad = found("something it loads", flaw(path, privateGid))
+        if (bad !== undefined) return bad
+        const deeper = entry.isDirectory() ? look(path) : undefined
+        if (deeper !== undefined) return deeper
+      }
+      return undefined
+    }
+    const manifest = join(dirname(folder), "package.json")
+    return (
+      look(folder) ??
+      (inside(dirname(folder), root) && existsSync(manifest)
+        ? found("something it loads", flaw(manifest, privateGid))
+        : undefined)
+    )
   } catch {
     return MISSING
   }
-  return flaw(path, privateGid)
 }
+
+// Why a given or saved CLI is not one the job may use, or undefined when it is: an absolute path
+// and not flawed (see \`cliFlaw\`).
+const verdict = (script: unknown, who: Account) =>
+  typeof script !== "string" ? "not an absolute path" : cliFlaw(script, who)
 
 // Notes what the job refused, for the line it leaves (see \`report\`): true when \`why\` says the
 // subject may be used, false when there is nothing there or it is refused, and then only a refusal
@@ -213,63 +254,39 @@ const allow = (refused: string[], subject: string, why: string | undefined) => {
   return false
 }
 
-// What setup saved for this job: the folders of the harnesses it ran with, which a scheduler's bare
-// environment does not have, and the CLI that registered it. Only the four known names with a
-// trusted folder are kept, and a record that is not closed is not read. The CLI is checked when it
-// is used.
-const saved = (
-  who: Account,
-  refused: string[],
-): { env: Record<string, string>; cli?: unknown } => {
+// The CLI that registered this job, from its record, which is read only when it is closed. The CLI
+// is checked when it is used. Nothing else in the record steers the job: no environment variable,
+// no folder a run saved.
+const saved = (who: Account, refused: string[]): unknown => {
   try {
     const file = join(here, "schedule.json")
-    if (!allow(refused, "schedule.json", flaw(file, who.privateGid))) return { env: {} }
-    const { env, cli } = JSON.parse(readFileSync(file, "utf8"))
-    const given = env !== null && typeof env === "object" ? env : {}
-    return {
-      env: Object.fromEntries(
-        FOLDERS.flatMap((name) =>
-          given[name] !== undefined &&
-          allow(refused, \`the saved folder \${name}\`, verdict(given[name], who))
-            ? [[name, given[name]]]
-            : [],
-        ),
-      ),
-      cli,
-    }
+    if (!allow(refused, "schedule.json", flaw(file, who.privateGid))) return undefined
+    return JSON.parse(readFileSync(file, "utf8")).cli
   } catch {
-    return { env: {} }
+    return undefined
   }
 }
 
 // Every installed copy of the HolyAgent CLI with its version: one for each version of the holyagent
 // plugin of the holyagent marketplace in Claude Code's plugin cache, and the npm package as Pi and
-// \`bun add -g\` install it. They are searched in the account's standard folders and in the folders
-// setup saved; a copy that another account owns or that others can write is passed over.
-const installed = (who: Account, kept: Record<string, string>, refused: string[]) => {
-  const { home, privateGid } = who
+// \`bun add -g\` install it, each in the account's standard folder and nowhere else (no environment
+// variable and no saved path names a place to look). A copy that is not the account's alone (see
+// \`cliFlaw\`) is passed over.
+const installed = (who: Account, refused: string[]) => {
+  const { home } = who
   const found: Array<{ version: string; script: string }> = []
-  for (const claude of new Set([join(home, ".claude"), kept.CLAUDE_CONFIG_DIR])) {
-    if (claude === undefined) continue
-    try {
-      const cache = join(claude, "plugins", "cache")
-      for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
-        cwd: cache,
-        absolute: true,
-      }))
-        found.push({ version: basename(dirname(dirname(script))), script })
-    } catch {}
-  }
-  for (const folder of new Set([
+  try {
+    const cache = join(home, ".claude", "plugins", "cache")
+    for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
+      cwd: cache,
+      absolute: true,
+    }))
+      found.push({ version: basename(dirname(dirname(script))), script })
+  } catch {}
+  for (const folder of [
     join(home, ".pi", "agent", "npm", "node_modules", "holyagent"),
     join(home, ".bun", "install", "global", "node_modules", "holyagent"),
-    ...(kept.PI_CODING_AGENT_DIR === undefined
-      ? []
-      : [join(kept.PI_CODING_AGENT_DIR, "npm", "node_modules", "holyagent")]),
-    ...(kept.BUN_INSTALL === undefined
-      ? []
-      : [join(kept.BUN_INSTALL, "install", "global", "node_modules", "holyagent")]),
-  ])) {
+  ]) {
     try {
       const { name, version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
       if (name === "holyagent")
@@ -280,7 +297,7 @@ const installed = (who: Account, kept: Record<string, string>, refused: string[]
     ({ version, script }) =>
       VERSION.test(version) &&
       existsSync(script) &&
-      allow(refused, \`the installed CLI \${version}\`, flaw(script, privateGid)),
+      allow(refused, \`the installed CLI \${version}\`, cliFlaw(script, who)),
   )
 }
 
@@ -361,9 +378,8 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
   const refused: string[] = []
   if (!allow(refused, "the launcher", flaw(import.meta.path, who.privateGid)))
     return report(refused)
-  const { env: kept, cli } = saved(who, refused)
-  const env = { ...process.env, ...kept }
-  const newest = installed(who, kept, refused).toSorted((a, b) =>
+  const cli = saved(who, refused)
+  const newest = installed(who, refused).toSorted((a, b) =>
     Bun.semver.order(b.version, a.version),
   )[0]
   let script = newest?.script
@@ -391,7 +407,14 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
         "telemetry",
         "scheduled",
       ],
-      { env, cwd: who.home, stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: LIMIT },
+      {
+        env: process.env,
+        cwd: who.home,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        timeout: LIMIT,
+      },
     ).exited
   } finally {
     rmSync(lock, { force: true })
@@ -443,8 +466,8 @@ export const main = async (args: string[], who: Account | undefined) => {
 if (import.meta.main) await main(process.argv.slice(2), account())
 `;
 
-import { readFileSync, realpathSync, statSync } from "fs";
-import { isAbsolute, relative, sep } from "path";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "fs";
+import { dirname, isAbsolute, join, relative, sep } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
   const from = windows ? relative(home.toLowerCase(), path.toLowerCase()) : relative(home, path);
@@ -481,16 +504,61 @@ var privateGroupId = () => runSync(try_(() => {
 class PrivateGroup2 extends Service()("holyagent/PrivateGroup") {
 }
 var privateGroup = serviceOption(PrivateGroup2).pipe(map3((injected) => isSome(injected) ? injected.value : privateGroupId()));
-var trustedPath = (path, home, privateGid) => isAbsolute(path) && runSync(try_(() => {
-  const real = realpathSync(path);
-  if (!below(real, realpathSync(home)))
-    return false;
+var LOADED = 2000;
+var MISSING = "missing";
+var ownerFlaw = (path, privateGid) => {
   const uid = process.getuid?.();
   if (uid === undefined || process.platform === "win32")
-    return true;
-  const { uid: owner, gid, mode } = statSync(real);
-  return owner === uid && (mode & 2) === 0 && ((mode & 16) === 0 || gid === privateGid);
-}).pipe(orElseSucceed(() => false)));
+    return;
+  const { uid: owner, gid, mode } = statSync(path);
+  if (owner !== uid)
+    return "owned by another account";
+  if ((mode & 2) !== 0)
+    return "writable by others";
+  if ((mode & 16) !== 0 && gid !== privateGid)
+    return "writable by its group";
+  return;
+};
+var found = (where, why) => why === undefined || why === MISSING ? why : `${where} is ${why}`;
+var cliFlaw = (script, home, privateGid) => {
+  if (!isAbsolute(script))
+    return "not an absolute path";
+  return runSync(try_(() => {
+    const real = realpathSync(script);
+    const root = realpathSync(home);
+    const folder = dirname(real);
+    if (!below(folder, root))
+      return "outside your home";
+    const own = ownerFlaw(real, privateGid);
+    if (own !== undefined)
+      return own;
+    for (let up = folder;up !== root && up !== dirname(up); up = dirname(up)) {
+      const above = found("a folder above it", ownerFlaw(up, privateGid));
+      if (above !== undefined)
+        return above;
+    }
+    let seen = 0;
+    const look = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        seen += 1;
+        if (seen > LOADED)
+          return "holds too many files to check";
+        const path = join(dir, entry.name);
+        if (entry.isSymbolicLink())
+          return "something it loads is a link";
+        const bad = found("something it loads", ownerFlaw(path, privateGid));
+        if (bad !== undefined)
+          return bad;
+        const deeper = entry.isDirectory() ? look(path) : undefined;
+        if (deeper !== undefined)
+          return deeper;
+      }
+      return;
+    };
+    const manifest = join(dirname(folder), "package.json");
+    return look(folder) ?? (below(dirname(folder), root) && existsSync(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
+  }).pipe(orElseSucceed(() => MISSING)));
+};
 
 var LAUNCHER_FILE2 = "sync.ts";
 
@@ -503,12 +571,12 @@ class ScheduleFailed2 extends TaggedError("ScheduleFailed") {
 class CloudLoop2 extends Service()("holyagent/CloudLoop") {
 }
 var loopCommand2 = (launcher, minutes, cli, env) => {
-  const config = cli === undefined ? undefined : join(dirname(cli), "empty-bunfig.toml");
+  const config = cli === undefined ? undefined : join2(dirname2(cli), "empty-bunfig.toml");
   return {
     cmd: [
       process.execPath,
       "--no-env-file",
-      ...config !== undefined && existsSync(config) ? [`--config=${config}`] : [],
+      ...config !== undefined && existsSync2(config) ? [`--config=${config}`] : [],
       launcher,
       "--every",
       String(minutes),
@@ -537,24 +605,19 @@ var liveLoop = {
 var Registered = Struct({
   minutes: Number2,
   cron: String2,
-  env: Record(String2, String2),
   cli: optionalKey(String2)
 });
 var decodeRegistered = decodeUnknownOption(fromJsonString(Registered), {
   onExcessProperty: "error"
 });
-var readRegistered = (folder) => try_(() => readFileSync2(join(folder, SCHEDULE_FILE2), "utf8")).pipe(map3((text) => {
+var readRegistered = (folder) => try_(() => readFileSync2(join2(folder, SCHEDULE_FILE2), "utf8")).pipe(map3((text) => {
   const decoded = decodeRegistered(text);
   return isSome(decoded) ? decoded.value : undefined;
 }), orElseSucceed(() => {
   return;
 }));
-var captured = (env, home, privateGid) => Object.fromEntries(HARNESS_FOLDERS.flatMap((name) => {
-  const value = env[name];
-  return value !== undefined && trustedPath(value, home, privateGid) ? [[name, value]] : [];
-}));
-var sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron && Object.keys(left.env).length === Object.keys(right.env).length && Object.entries(left.env).every(([name, value]) => right.env[name] === value);
-var launcherText = (folder) => try_(() => readFileSync2(join(folder, LAUNCHER_FILE2), "utf8")).pipe(orElseSucceed(() => {
+var sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron;
+var launcherText = (folder) => try_(() => readFileSync2(join2(folder, LAUNCHER_FILE2), "utf8")).pipe(orElseSucceed(() => {
   return;
 }));
 var launcherHeader = (by) => `// HolyAgent ${by} launcher
@@ -567,8 +630,8 @@ var launcherState = (folder) => map3(launcherText(folder), (text) => {
   const by = text === undefined ? undefined : HEADER.exec(text)?.[1];
   return by !== undefined && Bun.semver.order(by, version) > 0 ? "newer" : "stale";
 });
-var put = (folder, name, text) => secureFolder(folder).pipe(andThen(writeFileAtomic(join(folder, name), text, OWNER_ONLY)), mapError((error) => new ScheduleFailed2({ detail: error.message })));
-var writeLauncher = (folder) => launcherState(folder).pipe(flatMap((state) => state === "stale" ? put(folder, LAUNCHER_FILE2, LAUNCHER_TEXT2) : void_), as(join(folder, LAUNCHER_FILE2)));
+var put = (folder, name, text) => secureFolder(folder).pipe(andThen(writeFileAtomic(join2(folder, name), text, OWNER_ONLY)), mapError((error) => new ScheduleFailed2({ detail: error.message })));
+var writeLauncher = (folder) => launcherState(folder).pipe(flatMap((state) => state === "stale" ? put(folder, LAUNCHER_FILE2, LAUNCHER_TEXT2) : void_), as(join2(folder, LAUNCHER_FILE2)));
 var failed = (env, detail) => ({ kind: "failed", detail: boundedLine(detail, homeDirectory(env)) });
 var cloudLoop = (env, folder, options, wanted) => gen(function* () {
   if (!wanted || !options.bootstrap)
@@ -584,7 +647,7 @@ var cloudLoop = (env, folder, options, wanted) => gen(function* () {
     yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }));
   const launcher = yield* writeLauncher(folder);
   const own = options.cli ?? Bun.main;
-  const cli = trustedPath(own, homeDirectory(env), yield* privateGroup) ? own : undefined;
+  const cli = cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined ? own : undefined;
   yield* (isSome(injected) ? injected.value : liveLoop).start(launcher, minutes, cli, env);
   return { kind: "loop", minutes };
 });
@@ -601,9 +664,9 @@ var removeJob = (env, folder, recorded) => gen(function* () {
   else
     yield* removal.pipe(ignore);
   yield* try_(() => {
-    rmSync(join(folder, SCHEDULE_FILE2), { force: true });
-    rmSync(join(folder, LAUNCHER_FILE2), { force: true });
-    rmSync(join(folder, NOTICE_FILE), { force: true });
+    rmSync(join2(folder, SCHEDULE_FILE2), { force: true });
+    rmSync(join2(folder, LAUNCHER_FILE2), { force: true });
+    rmSync(join2(folder, NOTICE_FILE), { force: true });
   }).pipe(ignore);
   return recorded ? { kind: "removed" } : { kind: "idle" };
 });
@@ -624,18 +687,17 @@ var reconcile = (env, options) => gen(function* () {
       return recorded ? { kind: "removed" } : { kind: "idle" };
     return yield* removeJob(env, folder, recorded);
   }
+  if (isNone(yield* serviceOption(Cron2)) && !(yield* ownsHome(env)))
+    return { kind: "refused", reason: FOREIGN_HOME };
   const minutes = yield* telemetrySyncInterval2(env);
   const pattern = syncCron(minutes);
   if (pattern === undefined)
     return yield* new ScheduleFailed2({ detail: `${minutes} minutes has no cron pattern` });
-  const home = homeDirectory(env);
   const own = options.cli ?? Bun.main;
-  const privateGid = yield* privateGroup;
-  const cli = options.bootstrap && trustedPath(own, home, privateGid) ? own : registered?.cli;
+  const cli = options.bootstrap && cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined ? own : registered?.cli;
   const next = {
     minutes,
     cron: pattern,
-    env: options.bootstrap ? captured(env, home, privateGid) : registered?.env ?? {},
     ...cli === undefined ? {} : { cli }
   };
   if (registered !== undefined && sameRegistration(registered, next) && (yield* launcherState(folder)) !== "stale") {
@@ -669,7 +731,7 @@ var keepNotice = (env, outcome) => {
     return void_;
   return outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory(env))}
 `).pipe(ignore) : try_(() => {
-    const file = join(folder, NOTICE_FILE);
+    const file = join2(folder, NOTICE_FILE);
     if (!readFileSync2(file, "utf8").startsWith(LAUNCHER_REFUSED))
       rmSync(file, { force: true });
   }).pipe(ignore);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { lstatSync, readdirSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -88,4 +88,25 @@ describe("writeFileAtomic", () => {
     expect(failure.path).toBe(file)
     expect(readdirSync(root)).toEqual(["dir"])
   })
+
+  test.skipIf(process.platform === "win32")(
+    "never opens a temporary file that exists, so a link planted at its name is not written through",
+    async () => {
+      const victim = join(root, "victim.txt")
+      await writeFile(victim, "mine")
+      // The name of the temporary file is known to whoever can guess the random part; here it is fixed.
+      const random = spyOn(crypto, "randomUUID").mockReturnValue(
+        "abcdef12-0000-4000-8000-000000000000",
+      )
+      try {
+        const file = join(root, "file.json")
+        await symlink(victim, `${file}.${process.pid}.abcdef12`)
+        const failure = await Effect.runPromise(Effect.flip(writeFileAtomic(file, "new")))
+        expect(failure._tag).toBe("AtomicWriteFailed")
+        expect(await readFile(victim, "utf8")).toBe("mine")
+      } finally {
+        random.mockRestore()
+      }
+    },
+  )
 })
