@@ -1,0 +1,681 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "rule",
+    "id": "unrendered-zero"
+  },
+  "runs": [
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "bun run build failed, so no vision rendered (capture.json build gate)"
+            }
+          },
+          "elementNotes": []
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            }
+          },
+          "elementNotes": []
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "composition": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "layout": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "placement": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "density": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "motion": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "every vision is still the starter placeholder at 375, 768 and 1280 px (capture.json visions gate)"
+            }
+          },
+          "elementNotes": []
+        }
+      ]
+    }
+  ]
+}

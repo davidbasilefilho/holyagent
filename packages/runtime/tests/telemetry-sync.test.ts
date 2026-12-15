@@ -779,11 +779,13 @@ describe("when main refuses the push", () => {
 })
 
 describe("the background sync is opt-in", () => {
-  const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
-  const hook = async (on: Machine) => {
+  // The end of a turn in a cloud container is the one run that starts a sync on its own; on a
+  // machine the scheduled job does it (see schedule.test.ts).
+  const payload = JSON.stringify({ hook_event_name: "Stop", stop_hook_active: false })
+  const hook = async (on: Machine, cloud = true) => {
     const ssh = await fakeSsh()
     const result =
-      await $`${process.execPath} --no-env-file ${MAIN} hook session-start < ${new Response(payload)}`
+      await $`${process.execPath} --no-env-file ${MAIN} hook stop-reminder < ${new Response(payload)}`
         .cwd(root)
         .env({
           PATH: process.env.PATH ?? "",
@@ -794,6 +796,7 @@ describe("the background sync is opt-in", () => {
           HOLYAGENT_HOST: "claude",
           GIT_CONFIG_NOSYSTEM: "1",
           GIT_SSH_COMMAND: ssh,
+          ...(cloud ? { CLAUDE_CODE_REMOTE: "true" } : {}),
         })
         .quiet()
         .nothrow()
@@ -810,7 +813,7 @@ describe("the background sync is opt-in", () => {
   }
   const started = (on: Machine) => existsSync(join(on.folder, "synced"))
 
-  test("off by default: a session start starts no sync, and a manual sync still works", async () => {
+  test("off by default: the end of a turn starts no sync, and a manual sync still works", async () => {
     const desk = await machine("desk")
     await connect(desk)
     expect((await cli(desk, ["telemetry"])).stdout).toContain("autosync: false")
@@ -822,7 +825,7 @@ describe("the background sync is opt-in", () => {
     expect(await git(remote, "log", "--format=%s", "main")).toStartWith("telemetry: runs up to")
   })
 
-  test("telemetry.autosync true starts the sync at a session start, which pushes", async () => {
+  test("telemetry.autosync true starts the sync at the end of a turn in a cloud container, which pushes", async () => {
     const desk = await machine("desk")
     await connect(desk)
     await configure(desk, { telemetry: { autosync: true } })
@@ -830,6 +833,16 @@ describe("the background sync is opt-in", () => {
     await hook(desk)
     expect(await pushed()).toStartWith("telemetry: runs up to")
     expect(started(desk)).toBe(true)
+  })
+
+  test("outside a cloud container the end of a turn starts nothing, whatever the setting", async () => {
+    const desk = await machine("desk")
+    await connect(desk)
+    await configure(desk, { telemetry: { autosync: true } })
+    await hook(desk, false)
+    await Bun.sleep(800)
+    expect(started(desk)).toBe(false)
+    expect(await git(remote, "branch", "--list")).toBe("")
   })
 
   test("an integration's own value wins: claude.telemetry.autosync false stops it, true starts it", async () => {

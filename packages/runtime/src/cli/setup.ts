@@ -57,6 +57,7 @@ import {
   applyTelemetryChoices,
   askTelemetryChoices,
   hasTelemetryChoices,
+  scheduleStep,
   type TelemetryChoices,
 } from "../telemetry/choices.ts"
 import { telemetryDecided } from "../telemetry/decided.ts"
@@ -152,7 +153,7 @@ const TELEMETRY_FLAGS = {
 
 /** The help lines that describe the telemetry flags on every setup command. */
 const TELEMETRY_NOTES = [
-  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
   "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)",
 ] as const
@@ -360,9 +361,16 @@ const codexCommand: Command = {
       // The telemetry answers are asked once. The release channel is saved when --channel gives it
       // and is never asked: the line it picks is Claude Code's, and Codex Cloud has its own.
       const withTelemetryStep = (report: Report, ask = false) =>
-        withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(
-          Effect.flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })),
-        )
+        withTelemetry(report, {
+          env,
+          harness: "codex",
+          choices: telemetry,
+          dryRun,
+          ask,
+          // Codex Cloud gives a process no signal, so the setup line that says it is a cloud run is
+          // what marks the home as one (see `inCloud`).
+          cloud: booleanFlag(args, "cloud"),
+        }).pipe(Effect.flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })))
       const direct = () =>
         codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(
           Effect.flatMap((report) => withTelemetryStep(report)),
@@ -592,8 +600,52 @@ const beforeSummary = (lines: ReadonlyArray<string>, extra: ReadonlyArray<string
     : [...lines, ...extra]
 }
 
+/** What the telemetry step of a setup run is given. */
+interface TelemetryStepOptions {
+  readonly env: Env
+  readonly harness: Harness
+  readonly choices: TelemetryChoices
+  readonly dryRun: boolean
+  readonly ask?: boolean
+  readonly remind?: boolean
+  /** The run takes the machine's background sync job away (`--undo` at user scope). */
+  readonly undo?: boolean
+  /** The run is a cloud setup run (`--cloud`, or a claude.ai cloud session). */
+  readonly cloud?: boolean
+}
+
 /**
- * Adds the telemetry step to the report of a setup run: the choices the flags gave, or, when the
+ * Adds the telemetry step to the report of a setup run: the choices the flags gave or the questions
+ * answered (see {@link withTelemetryChoices}), then the machine's background sync job brought in
+ * line with the settings (see `scheduleStep`): registered with Bun.cron while `telemetry.autosync`
+ * is on, registered again for a changed `telemetry.syncInterval`, removed when the sync is off or
+ * the run is `--undo`, and in a cloud container started as a loop. That second part runs whether or
+ * not a telemetry flag was given, and says nothing when there is no job wanted and none there. With
+ * `--dry-run` and a pending `--telemetry-autosync` it is left to the line that says the sync would
+ * turn on or off, since the setting is not written yet.
+ */
+const withTelemetry = Effect.fn("withTelemetry")(function* (
+  report: Report,
+  options: TelemetryStepOptions,
+) {
+  const chosen = yield* withTelemetryChoices(report, options)
+  if (options.dryRun && options.choices.autosync !== undefined) return chosen
+  const step = yield* scheduleStep(options.env, {
+    ...(options.undo === true ? { undo: true } : {}),
+    ...(options.cloud === true ? { cloud: true } : {}),
+    ...(options.dryRun ? { dryRun: true } : {}),
+  })
+  return step.lines.length === 0
+    ? chosen
+    : {
+        ...chosen,
+        lines: beforeSummary(chosen.lines, step.lines),
+        ok: chosen.ok && step.ok,
+      }
+})
+
+/**
+ * Adds the telemetry choices to the report of a setup run: the choices the flags gave, or, when the
  * run is interactive (`ask`), the answers to the three questions, put once while the user config
  * holds no choice about recording yet and no telemetry flag was given. A run with neither changes
  * nothing, so setup stays silent about telemetry; only the run the Claude Code skill makes
@@ -601,16 +653,9 @@ const beforeSummary = (lines: ReadonlyArray<string>, extra: ReadonlyArray<string
  * A failed step turns the report not ok, as for any step; a cloud run still exits 0 (see
  * `printed`).
  */
-const withTelemetry = Effect.fn("withTelemetry")(function* (
+const withTelemetryChoices = Effect.fn("withTelemetryChoices")(function* (
   report: Report,
-  options: {
-    readonly env: Env
-    readonly harness: Harness
-    readonly choices: TelemetryChoices
-    readonly dryRun: boolean
-    readonly ask?: boolean
-    readonly remind?: boolean
-  },
+  options: TelemetryStepOptions,
 ) {
   const { env, harness, choices, dryRun } = options
   const open =
@@ -677,7 +722,7 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
@@ -774,6 +819,9 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
             choices: telemetry,
             dryRun: booleanFlag(args, "dry-run"),
             ask,
+            // The machine's job belongs to the user, so only an undo of the user scope takes it away.
+            undo: booleanFlag(args, "undo") && resolved.scope === "user",
+            cloud: cloudRun,
             // The Claude Code skill asks through the ask tool and takes its cue from this line.
             remind:
               telemetryHarness === "claude" &&

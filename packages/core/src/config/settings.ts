@@ -185,6 +185,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "Sync the recorded runs with the telemetry remote in the background; false until you opt in",
   ],
   [
+    "telemetry.syncInterval",
+    "Minutes between background syncs, for the scheduled job and the cloud loop (30 by default): 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440, the periods every scheduler repeats evenly",
+  ],
+  [
     "telemetry.machineName",
     "A readable name for this machine in the shared telemetry repository; unset, its short id (letters, digits, space and ._-)",
   ],

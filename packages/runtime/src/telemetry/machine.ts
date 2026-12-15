@@ -14,7 +14,7 @@ import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 
 import { firstNonEmpty } from "@holyagent/core/config/environment.ts"
-import { userConfigFile } from "@holyagent/core/config/user-file.ts"
+import { holyagentHome, userConfigFile } from "@holyagent/core/config/user-file.ts"
 import { Data, Effect, Schema } from "effect"
 
 import { claudeDefaultFolder, EVENTS_FOLDER, harnessOf } from "./folder.ts"
@@ -68,7 +68,7 @@ const decodeFile = Schema.decodeUnknownOption(Schema.fromJsonString(MachineFile)
  * bare process) keeps the id of the telemetry folder alone, as before.
  */
 export const sharedMachineFile = (env: Env): string | undefined =>
-  firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined
+  (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined
     ? undefined
     : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE)
 

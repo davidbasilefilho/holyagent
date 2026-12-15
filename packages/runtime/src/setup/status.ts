@@ -54,7 +54,7 @@ const discoveryFacts = (found: Discovery): ReadonlyArray<string> => {
 }
 
 const SYNC: Question = {
-  ask: "Sync the records with the remote in the background, at most once an hour?",
+  ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
   answers: [
     "Yes, sync in the background (recommended): --telemetry-autosync true",
     "No, only when the user runs `holyagent telemetry sync`: --telemetry-autosync false",

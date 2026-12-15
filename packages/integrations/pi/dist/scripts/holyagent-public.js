@@ -12140,6 +12140,26 @@ var init_release_channel = __esm(() => {
   ReleaseChannel = String6.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 });
 
+var DEFAULT_SYNC_INTERVAL = 30, MINUTES_PER_DAY, syncCron = (minutes) => {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_PER_DAY)
+    return;
+  if (minutes < 60)
+    return 60 % minutes === 0 ? `*/${minutes} * * * *` : undefined;
+  if (minutes % 60 !== 0)
+    return;
+  const hours = minutes / 60;
+  if (hours === 1)
+    return "0 * * * *";
+  if (hours === 24)
+    return "0 0 * * *";
+  return 24 % hours === 0 ? `0 */${hours} * * *` : undefined;
+}, SYNC_INTERVALS, isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined, SYNC_INTERVAL_RULE;
+var init_sync_interval = __esm(() => {
+  MINUTES_PER_DAY = 24 * 60;
+  SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
+  SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+});
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
@@ -12175,6 +12195,7 @@ var init_schema = __esm(() => {
   init_capabilities();
   init_machine_name();
   init_release_channel();
+  init_sync_interval();
   VcsSettings = Struct({
     api: optionalKey2(Boolean3),
     allowWords: optionalKey2(ArraySchema(String6)),
@@ -12231,6 +12252,7 @@ var init_schema = __esm(() => {
   TelemetrySettings = Struct({
     enable: defaulted(Enabled, true),
     autosync: defaulted(Enabled, false),
+    syncInterval: defaulted(Int.check(isBetween2({ minimum: 1, maximum: 1440 }), makeFilter2((minutes) => isSyncInterval(minutes) ? undefined : `must be ${SYNC_INTERVAL_RULE}`)), DEFAULT_SYNC_INTERVAL),
     machineName: optionalKey2(String6.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
   });
   TelemetryOverride = Struct({
@@ -12325,7 +12347,7 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var init_environment = () => {};
 
 import { join as join2 } from "path";
-var HOME_VARIABLE = "HOLYAGENT_HOME", userConfigFile = (env) => join2(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var HOME_VARIABLE = "HOLYAGENT_HOME", holyagentHome = (env) => firstNonEmpty(env[HOME_VARIABLE]?.trim()), userConfigFile = (env) => join2(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 var init_user_file = __esm(() => {
   init_layout();
   init_environment();
@@ -27875,7 +27897,7 @@ var init_check2 = __esm(() => {
 
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname as dirname15 } from "path";
-var AtomicWriteFailed, writeFileAtomic = (file, text) => {
+var AtomicWriteFailed, writeFileAtomic = (file, text, options = {}) => {
   const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
   const step = (run) => try_2({
     try: run,
@@ -27885,8 +27907,14 @@ var AtomicWriteFailed, writeFileAtomic = (file, text) => {
     })
   });
   return step(() => {
-    mkdirSync(dirname15(file), { recursive: true });
-    writeFileSync(temporary, text);
+    mkdirSync(dirname15(file), {
+      recursive: true,
+      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
+    });
+    writeFileSync(temporary, text, {
+      flag: "wx",
+      ...options.mode === undefined ? {} : { mode: options.mode }
+    });
   }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
 var init_atomic_file = __esm(() => {
@@ -27988,12 +28016,14 @@ var init_folder = __esm(() => {
 var exports_setting = {};
 __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
+  telemetryAutosyncAny: () => telemetryAutosyncAny,
   telemetryConfigProblem: () => telemetryConfigProblem,
   telemetryConfigured: () => telemetryConfigured,
   telemetryEnabled: () => telemetryEnabled,
   telemetryFlags: () => telemetryFlags,
   telemetryMachineName: () => telemetryMachineName,
-  telemetrySetting: () => telemetrySetting
+  telemetrySetting: () => telemetrySetting,
+  telemetrySyncInterval: () => telemetrySyncInterval
 });
 import { readFileSync as readFileSync4 } from "fs";
 var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), objectAt2 = (value, key) => isRecord2(value) ? value[key] : undefined, flagAt = (config, path) => {
@@ -28002,7 +28032,10 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 }, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
   enable: resolved(config, integration, "enable") ?? true,
   autosync: resolved(config, integration, "autosync") ?? false
-})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
+})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+  const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
+  return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
+}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
   name
@@ -28027,8 +28060,10 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 };
 var init_setting = __esm(() => {
   init_machine_name();
+  init_sync_interval();
   init_user_file();
   init_dist();
+  init_folder();
   decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 });
 
@@ -28090,7 +28125,7 @@ import {
 } from "fs";
 import { homedir as homedir4 } from "os";
 import { dirname as dirname17, join as join46 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join46(dirname17(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => {
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join46(dirname17(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
@@ -28271,7 +28306,7 @@ var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decode
     try: () => rmSync3(file, { force: true }),
     catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
   });
-}, hasOrigin = (folder) => try_2(() => readFileSync6(join47(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
+}, hasOrigin = (folder) => try_2(() => readFileSync6(join47(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
 var init_shared_remote = __esm(() => {
   init_dist();
   init_atomic_file();
@@ -28303,6 +28338,25 @@ var init_decided = __esm(() => {
   init_folder();
   init_setting();
   init_shared_remote();
+});
+
+import { existsSync as existsSync5 } from "fs";
+import { dirname as dirname19, isAbsolute as isAbsolute16, join as join48 } from "path";
+var userTelemetryFolder = (env) => {
+  const given = holyagentHome(env);
+  if (given !== undefined && !isAbsolute16(given))
+    return;
+  const machine = sharedMachineFile(env);
+  return machine === undefined ? undefined : dirname19(machine);
+}, CLOUD_FILE = "cloud.json", inCloud = (env) => {
+  if (env["CLAUDE_CODE_REMOTE"] === "true")
+    return true;
+  const folder = userTelemetryFolder(env);
+  return folder !== undefined && existsSync5(join48(folder, CLOUD_FILE));
+};
+var init_cloud = __esm(() => {
+  init_user_file();
+  init_machine();
 });
 
 var ERROR_NAMES, UNLISTED_ERROR = "Other", NAMES, errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
@@ -28378,6 +28432,7 @@ var init_errors8 = __esm(() => {
     "ProviderNotReady",
     "RemoteMismatch",
     "ReviewerUnavailable",
+    "ScheduleFailed",
     "SettingRefused",
     "SetupFailure",
     "SharedRemoteFailed",
@@ -28409,16 +28464,112 @@ var init_errors8 = __esm(() => {
 });
 
 import {
-  appendFileSync as appendFileSync2,
-  existsSync as existsSync5,
+  closeSync,
+  constants as constants9,
+  fchmodSync,
+  fstatSync,
+  lstatSync as lstatSync2,
   mkdirSync as mkdirSync3,
+  openSync,
+  readdirSync as readdirSync5,
+  readFileSync as readFileSync7,
+  realpathSync as realpathSync3
+} from "fs";
+import { userInfo as userInfo2 } from "os";
+import { join as join49, resolve as resolve15 } from "path";
+var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json", NOTICE_FILE = "schedule-failed", LAUNCHER_REFUSED = "launcher refused: ", Cron, liveCron, NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again", FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled", passwdEntry = (uid) => {
+  const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
+  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} });
+  return done.exitCode === 0 ? done.stdout.toString().trim().split(`
+`)[0]?.split(":") : undefined;
+}, accountHome = () => {
+  if (process.platform === "win32")
+    return try_2(() => userInfo2().homedir).pipe(orElseSucceed2(() => {
+      return;
+    }));
+  const uid = process.getuid?.();
+  if (uid === undefined)
+    return succeed6(undefined);
+  const inFile = try_2(() => readFileSync7("/etc/passwd", "utf8").split(`
+`).map((line) => line.split(":")).find((fields) => fields[2] === String(uid))?.[5]).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  const home = process.platform === "darwin" ? 8 : 5;
+  const inDatabase = try_2(() => passwdEntry(uid)?.[home]).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  return flatMap2(process.platform === "darwin" ? succeed6(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed6(found));
+}, ownsHome = (env) => {
+  if (holyagentHome(env) !== undefined)
+    return succeed6(false);
+  const canonical = (folder) => try_2(() => realpathSync3(folder)).pipe(orElseSucceed2(() => resolve15(folder)), map5((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map5(([own, theirs]) => own === theirs))));
+}, OWNER_ONLY, narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants9.O_RDONLY | constants9.O_NOFOLLOW | constants9.O_NONBLOCK)), (descriptor) => try_2(() => {
+  const stat = fstatSync(descriptor);
+  if (kind === "file" ? !stat.isFile() : !stat.isDirectory())
+    return;
+  if (stat.uid !== process.getuid?.())
+    return;
+  if ((stat.mode & 63) !== 0)
+    fchmodSync(descriptor, stat.mode & 448 | (kind === "file" ? 384 : 448));
+}), (descriptor) => try_2(() => closeSync(descriptor)).pipe(ignore2)).pipe(ignore2), ownFolder = (folder) => try_2(() => {
+  const stat = lstatSync2(folder);
+  return stat.isDirectory() && stat.uid === process.getuid?.();
+}).pipe(orElseSucceed2(() => false)), secureFolder = (folder) => gen2(function* () {
+  yield* try_2(() => {
+    mkdirSync3(folder, { recursive: true, mode: 448 });
+  }).pipe(ignore2);
+  if (process.platform === "win32" || !(yield* ownFolder(folder)))
+    return;
+  yield* narrowed(folder, "folder");
+  const names = yield* try_2(() => readdirSync5(folder)).pipe(orElseSucceed2(() => []));
+  yield* forEach2(names, (name) => narrowed(join49(folder, name), "file"), {
+    discard: true
+  });
+}), MAX_LINE2 = 200, boundedLine = (text, home) => {
+  const shown = home === undefined || home.length < 2 ? text : text.replaceAll(home, "~");
+  const line = shown.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replaceAll(/\s+/g, " ").trim();
+  const letters = Array.from(line);
+  return letters.length <= MAX_LINE2 ? line : `${letters.slice(0, MAX_LINE2 - 1).join("")}\u2026`;
+}, cronFor = (env) => gen2(function* () {
+  const injected = yield* serviceOption2(Cron);
+  if (isSome2(injected))
+    return injected.value === undefined ? { refused: NEEDS_BUN } : { cron: injected.value };
+  if (typeof Bun === "undefined" || typeof Bun.cron !== "function")
+    return { refused: NEEDS_BUN };
+  if (!(yield* ownsHome(env)))
+    return { refused: FOREIGN_HOME };
+  return { cron: liveCron };
+}), registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync7(join49(folder, SCHEDULE_FILE), "utf8"))).pipe(map5((saved) => {
+  const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
+  return typeof minutes === "number" ? minutes : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), registrationFailure = (folder) => try_2(() => boundedLine(readFileSync7(join49(folder, NOTICE_FILE), "utf8"))).pipe(map5((line) => line === "" ? undefined : line), orElseSucceed2(() => {
+  return;
+}));
+var init_job = __esm(() => {
+  init_user_file();
+  init_dist();
+  init_environment3();
+  Cron = class Cron extends Service()("holyagent/Cron") {
+  };
+  liveCron = Object.assign((script, pattern, title) => Bun.cron(script, pattern, title), { remove: (title) => Bun.cron.remove(title) });
+  OWNER_ONLY = { mode: 384, folderMode: 448 };
+});
+
+import {
+  appendFileSync as appendFileSync2,
+  existsSync as existsSync6,
+  mkdirSync as mkdirSync4,
+  readdirSync as readdirSync6,
   renameSync as renameSync3,
   rmSync as rmSync4,
   statSync as statSync2,
   writeFileSync as writeFileSync3
 } from "fs";
-import { basename as basename11, dirname as dirname19, join as join48 } from "path";
-var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SYNC_INTERVAL_MS, SYNC_TRIGGER = "hook session-start", HOOK_PREFIX = "hook ", SYNC_COMMAND = "telemetry sync", startsSync = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename11(dirname19(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
+import { basename as basename11, dirname as dirname20, join as join50 } from "path";
+var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off", OFF_FILE = "off", SYNCED_FILE = "synced", SENT_FILE = "sent", CLOUD_COOLDOWN_MS, SYNC_TRIGGER = "hook session-start", STOP_HOOK = "hook stop-reminder", HOOK_PREFIX = "hook ", SYNC_COMMAND = "telemetry sync", SCHEDULED_COMMAND = "telemetry scheduled", REGISTER_COMMAND = "telemetry register", REGISTERING_FILE = "registering", startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename11(dirname20(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND, commandName2 = (argv, commands) => {
   const words = argv[0] === "--project" ? argv.slice(2) : argv;
   const [first] = words;
   if (first === undefined || first === "--help" || first === "-h" || first === "help")
@@ -28428,37 +28579,37 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   const found = commands.filter(({ path }) => path.every((word, index) => words[index] === word)).toSorted((a, b) => b.path.length - a.path.length)[0];
   return found === undefined ? "unknown" : found.path.join(" ");
 }, day = (at) => at.slice(0, 10), claimStart = (marker, intervalMs) => try_2(() => {
-  if (existsSync5(marker)) {
+  if (existsSync6(marker)) {
     if (Date.now() - statSync2(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync3(marker, stale);
     const fresh = Date.now() - statSync2(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync5(marker))
+    if (fresh && !existsSync6(marker))
       renameSync3(stale, marker);
     else
       rmSync4(stale, { force: true });
     if (fresh)
       return false;
   }
-  writeFileSync3(marker, "", { flag: "wx" });
+  writeFileSync3(marker, "", { flag: "wx", mode: 384 });
   return true;
-}).pipe(orElseSucceed2(() => false)), syncSoon = (folder, context, script) => claimStart(join48(folder, SYNCED_FILE), SYNC_INTERVAL_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+}).pipe(orElseSucceed2(() => false)), syncSoon = (folder, context, script) => claimStart(join50(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
   cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
   env: { ...context.env, HOLYAGENT_HOST: context.harness },
   stdin: "ignore",
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join48(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
-  if (optedOut(context.env))
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join50(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2), recordRun = (context) => {
+  if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_3;
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync5(join48(folder, OFF_FILE)))
+  if (existsSync6(join50(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append2(context, folder, script, autosync) : void_3));
-}, ADOPT_COMMAND = "telemetry remote", ADOPTING_FILE = "adopting", ADOPT_RETRY_MS, adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join48(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+}, ADOPT_COMMAND = "telemetry remote", ADOPTING_FILE = "adopting", ADOPT_RETRY_MS, adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join50(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
   cmd: [
     process.execPath,
     ...process.execArgv,
@@ -28472,7 +28623,28 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join48(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2), append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
+}).unref()).pipe(tapError2(() => try_2(() => rmSync4(join50(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2), registerSoon = (context, script) => gen2(function* () {
+  const user = userTelemetryFolder(context.env);
+  if (user === undefined || inCloud(context.env) || !(yield* telemetryAutosyncAny(context.env)))
+    return;
+  const minutes = yield* telemetrySyncInterval(context.env);
+  if ((yield* registeredMinutes(user)) === minutes)
+    return;
+  if ("refused" in (yield* cronFor(context.env)))
+    return;
+  const marker = join50(user, REGISTERING_FILE);
+  yield* secureFolder(user);
+  if (!(yield* claimStart(marker, minutes * 60 * 1000)))
+    return;
+  yield* try_2(() => Bun.spawn({
+    cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
+    env: { ...context.env, HOLYAGENT_HOST: context.harness },
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    detached: true
+  }).unref()).pipe(tapError2(() => try_2(() => rmSync4(marker, { force: true })).pipe(ignore2)));
+}).pipe(ignore2), append2 = (context, folder, script, autosync) => ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(flatMap2((machine) => {
   const at = new Date().toISOString();
   const record = {
     at,
@@ -28485,26 +28657,51 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     machine,
     ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
-  const directory = join48(folder, EVENTS_FOLDER, machine);
-  const file = join48(directory, `${day(at)}.jsonl`);
+  const directory = join50(folder, EVENTS_FOLDER, machine);
+  const file = join50(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync3(directory, { recursive: true });
+    mkdirSync4(directory, { recursive: true });
     appendFileSync2(file, line);
-  })));
-}), flatMap2(() => startsSync(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script) : void_3), flatMap2(() => autosync && startsSync(context, folder) ? syncSoon(folder, context, script) : void_3), ignore2);
+  })), as2({ directory, at }));
+}), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_3), ignore2), Sent, decodeLine, TAIL_BYTES, hasUnsent = (folder, directory, own) => gen2(function* () {
+  const sent = yield* try_2(() => statSync2(join50(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
+  const files = yield* try_2(() => readdirSync6(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join50(directory, name))).pipe(orElseSucceed2(() => []));
+  for (const file of files) {
+    const size = yield* try_2(() => {
+      const { mtimeMs, size } = statSync2(file);
+      return mtimeMs > sent ? size : 0;
+    }).pipe(orElseSucceed2(() => 0));
+    if (size === 0)
+      continue;
+    const tail = yield* tryPromise2(() => Bun.file(file).slice(Math.max(0, size - TAIL_BYTES), size).text()).pipe(orElseSucceed2(() => ""));
+    const found = tail.split(`
+`).some((text) => {
+      const decoded = decodeLine(text);
+      return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && decoded.value.at !== own && Date.parse(decoded.value.at) > sent;
+    });
+    if (found)
+      return true;
+  }
+  return false;
+}), endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND, cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap2((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed6(false)), flatMap2((unsent) => unsent ? syncSoon(folder, context, script) : void_3)) : void_3;
 var init_record3 = __esm(() => {
   init_dist();
   init_package();
+  init_cloud();
   init_errors8();
   init_folder();
+  init_job();
   init_machine();
   init_setting();
   init_shared_remote();
   init_folder();
-  SYNC_INTERVAL_MS = 60 * 60 * 1000;
+  CLOUD_COOLDOWN_MS = 60 * 1000;
   ADOPT_RETRY_MS = 5 * 60 * 1000;
+  Sent = Struct({ at: String6, command: String6 });
+  decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
+  TAIL_BYTES = 64 * 1024;
 });
 
 var init_channel2 = __esm(() => {
@@ -28742,7 +28939,7 @@ __export(exports_settings, {
   settingsView: () => settingsView,
   unsetSetting: () => unsetSetting
 });
-import { join as join51 } from "path";
+import { join as join53 } from "path";
 var integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
   switch (ast._tag) {
     case "Boolean":
@@ -28938,7 +29135,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
       return Object.fromEntries(Object.entries(node).map(([name, value]) => [name, name === head ? next : value]));
   }
   return Object.fromEntries(Object.entries(node).filter(([name]) => name !== head));
-}, WRITE_ATTEMPTS = 3, fileOf2 = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join51(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
+}, WRITE_ATTEMPTS = 3, fileOf2 = (layers, root, scope) => scope === "user" ? layers.userPath : layers.projectPath ?? join53(stateDirectory(root), CONFIG_FILE), apply = (sources, scope, key, change, value) => gen2(function* () {
   const { root } = sources;
   if (scope === "project" && root === undefined)
     return yield* new Usage({
@@ -29009,6 +29206,10 @@ var init_settings6 = __esm(() => {
     [
       "telemetry.autosync",
       "Sync the recorded runs with the telemetry remote in the background; false until you opt in"
+    ],
+    [
+      "telemetry.syncInterval",
+      "Minutes between background syncs, for the scheduled job and the cloud loop (30 by default): 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440, the periods every scheduler repeats evenly"
     ],
     [
       "telemetry.machineName",
@@ -29090,16 +29291,16 @@ __export(exports_marker, {
   markerSet: () => markerSet,
   writeMarker: () => writeMarker
 });
-import { existsSync as existsSync6, mkdirSync as mkdirSync4, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "fs";
-import { join as join52 } from "path";
-var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync6(join52(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
+import { existsSync as existsSync7, mkdirSync as mkdirSync5, rmSync as rmSync5, writeFileSync as writeFileSync4 } from "fs";
+import { join as join54 } from "path";
+var OFF_FILE2 = "off", MarkerFailed, markerSet = (folder) => existsSync7(join54(folder, OFF_FILE2)), writeMarker = (folder) => try_2({
   try: () => {
-    mkdirSync4(folder, { recursive: true });
-    writeFileSync4(join52(folder, OFF_FILE2), "");
+    mkdirSync5(folder, { recursive: true });
+    writeFileSync4(join54(folder, OFF_FILE2), "");
   },
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 }), clearMarker = (folder) => try_2({
-  try: () => rmSync5(join52(folder, OFF_FILE2), { force: true }),
+  try: () => rmSync5(join54(folder, OFF_FILE2), { force: true }),
   catch: (cause) => new MarkerFailed({ detail: String(cause) })
 });
 var init_marker = __esm(() => {
@@ -29183,7 +29384,7 @@ public static class HolyAgentProtocolAssociation {
   });
 });
 
-import { constants as constants9 } from "fs";
+import { constants as constants10 } from "fs";
 import { posix as posix9, win32 as win3213 } from "path";
 var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath2 = (value, windows) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
@@ -29197,7 +29398,7 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (!metadata.isFile() || executable && metadata.size === 0)
     return false;
   if (executable && !windows)
-    yield* try_2(() => fs.accessSync(path, constants9.X_OK));
+    yield* try_2(() => fs.accessSync(path, constants10.X_OK));
   return true;
 }).pipe(orElseSucceed2(() => false)), oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows)), profileRoot = (browser, env, platform) => {
   const windows = platform === "win32";
@@ -30800,8 +31001,8 @@ var init_text = __esm(() => {
 });
 
 import { lstat as lstat13, mkdir as mkdir13, mkdtemp as mkdtemp5, readdir as readdir12, rename as rename9, rm as rm20, stat as stat8, writeFile as writeFile8 } from "fs/promises";
-import { userInfo as userInfo2 } from "os";
-import { basename as basename13, dirname as dirname22, join as join53, posix as posix11, win32 as win3215 } from "path";
+import { userInfo as userInfo3 } from "os";
+import { basename as basename13, dirname as dirname23, join as join55, posix as posix11, win32 as win3215 } from "path";
 import { pathToFileURL } from "url";
 var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : posix11, cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory2(env);
@@ -30833,8 +31034,8 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
     ["bun.lock", lock]
   ])
     yield* tryPromise2({
-      try: () => Bun.write(join53(directory, file), text, { createPath: true }),
-      catch: (cause) => unavailable3(`cannot write ${join53(directory, file)}`, cause)
+      try: () => Bun.write(join55(directory, file), text, { createPath: true }),
+      catch: (cause) => unavailable3(`cannot write ${join55(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -30851,18 +31052,18 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
 }), importFile = (path) => tryPromise2({
   try: () => import(pathToFileURL(path).href),
   catch: (cause) => unavailable3(`cannot import ${path}`, cause)
-}), installedVersion = (directory, name) => tryPromise2(() => Bun.file(join53(directory, "node_modules", name, "package.json")).json()).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
+}), installedVersion = (directory, name) => tryPromise2(() => Bun.file(join55(directory, "node_modules", name, "package.json")).json()).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && ("version" in manifest) ? manifest.version : undefined), orElseSucceed2(() => {
   return;
-})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join53(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
+})), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => Bun.file(join55(directory, INSTALLED_MARKER)).text()).pipe(orElseSucceed2(() => {
   return;
 }), flatMap2((marker) => marker === markerText(packages, lock) ? hasPackages(directory, packages) : succeed6(false))), isSetupTuiModule = (value) => typeof value === "object" && value !== null && ("runSetupTui" in value) && typeof value.runSetupTui === "function", importPackagedTui = (bundle) => gen2(function* () {
   const preload = yield* try_2({
-    try: () => Bun.resolveSync("@opentui/solid/preload", dirname22(bundle)),
+    try: () => Bun.resolveSync("@opentui/solid/preload", dirname23(bundle)),
     catch: (cause) => unavailable3("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
   return yield* importFile(bundle);
-}), loadPackagedSetupTui = (bundle = join53(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
+}), loadPackagedSetupTui = (bundle = join55(import.meta.dir, TUI_BUNDLE)) => gen2(function* () {
   const loaded = yield* importPackagedTui(bundle);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${bundle} does not export runSetupTui` });
@@ -30875,7 +31076,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   if (typeof render !== "function")
     return yield* new TuiUnavailable({ reason: `${bundle} does not export ${name}` });
   return render;
-}), loadPackagedTerminalOutput = (bundle = join53(import.meta.dir, TUI_BUNDLE)) => loadRendererExport("renderTerminalOutput", bundle), loadPackagedPublicHelp = (bundle = join53(import.meta.dir, TUI_BUNDLE)) => loadRendererExport("renderPublicHelp", bundle), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable3(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
+}), loadPackagedTerminalOutput = (bundle = join55(import.meta.dir, TUI_BUNDLE)) => loadRendererExport("renderTerminalOutput", bundle), loadPackagedPublicHelp = (bundle = join55(import.meta.dir, TUI_BUNDLE)) => loadRendererExport("renderPublicHelp", bundle), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable3(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && ("code" in error) ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
   if (create)
     yield* fileSystem2(`cannot create ${folder}`, () => mkdir13(folder, { recursive: true, mode: 448 }));
   const found = yield* tryPromise2({
@@ -30902,7 +31103,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
 `).map((line) => line.split(":")).filter((fields) => fields[2] === String(gid));
   return entries.length > 0 && entries.every(([name, , , members = ""]) => name === userName && members.split(",").filter((member) => member !== "").every((member) => member === userName));
 }, privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed6(false) : gen2(function* () {
-  const name = userName ?? (yield* try_2(() => userInfo2().username));
+  const name = userName ?? (yield* try_2(() => userInfo3().username));
   const text = yield* tryPromise2(() => Bun.file(groupFile).text());
   return namesPrivateGroup(text, gid, name);
 }).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile8(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename9(temporary, target)))), (temporary) => promise2(() => rm20(temporary, { force: true }))), remove2 = (path) => promise2(() => rm20(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
@@ -30917,34 +31118,34 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   return yield* new TuiUnavailable({ reason: `cannot move the install into ${directory}` });
 }), STALE_AFTER_MS, newestChange = (path) => gen2(function* () {
   const modified = (entry) => tryPromise2(() => lstat13(entry)).pipe(map5((found) => found.mtimeMs), orElseSucceed2(() => 0));
-  const children = (folder) => tryPromise2(() => readdir12(folder)).pipe(map5((names) => names.map((name) => join53(folder, name))), orElseSucceed2(() => []));
-  const inside = [...yield* children(path), ...yield* children(join53(path, "node_modules"))];
+  const children = (folder) => tryPromise2(() => readdir12(folder)).pipe(map5((names) => names.map((name) => join55(folder, name))), orElseSucceed2(() => []));
+  const inside = [...yield* children(path), ...yield* children(join55(path, "node_modules"))];
   const times = yield* forEach2([path, ...inside], modified, { concurrency: 16 });
   return Math.max(...times);
 }), sweepStale = (directory, uid) => gen2(function* () {
-  const parent = dirname22(directory);
+  const parent = dirname23(directory);
   const prefix = `.${basename13(directory)}-`;
   const cutoff = Date.now() - STALE_AFTER_MS;
   const names = yield* tryPromise2(() => readdir12(parent));
   yield* forEach2(names.filter((name) => name.startsWith(prefix)), (name) => gen2(function* () {
-    const path = join53(parent, name);
+    const path = join55(parent, name);
     const found = yield* tryPromise2(() => lstat13(path));
     if (found.isDirectory() && (uid === undefined || found.uid === uid) && (yield* newestChange(path)) < cutoff)
       yield* remove2(path);
   }).pipe(ignore2));
-}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join53(dirname22(directory), `.${basename13(directory)}-`))))), (temporary) => gen2(function* () {
+}).pipe(ignore2), installAtomically = (directory, packages, lock, install, uid) => acquireUseRelease2(sweepStale(directory, uid).pipe(andThen2(fileSystem2(`cannot create a folder beside ${directory}`, () => mkdtemp5(join55(dirname23(directory), `.${basename13(directory)}-`))))), (temporary) => gen2(function* () {
   yield* install(temporary, packages, lock);
   if (!(yield* hasPackages(temporary, packages)))
     return yield* new TuiUnavailable({
       reason: `the install finished but ${directory} does not hold the expected package versions`
     });
-  yield* writeFresh(join53(temporary, INSTALLED_MARKER), markerText(packages, lock));
+  yield* writeFresh(join55(temporary, INSTALLED_MARKER), markerText(packages, lock));
   yield* promote(temporary, directory, packages, lock);
 }), remove2), loadSetupTui = (env, options = {}) => gen2(function* () {
   const packages = options.packages ?? TUI_PACKAGES;
   const lock = options.lock ?? TUI_LOCK;
   const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock);
-  const source = options.bundle ?? join53(import.meta.dir, TUI_BUNDLE);
+  const source = options.bundle ?? join55(import.meta.dir, TUI_BUNDLE);
   const install = options.install ?? bunInstall;
   const importModule = options.importModule ?? importFile;
   const uid = options.uid ?? process.getuid?.();
@@ -30954,7 +31155,7 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
-  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname22(directory)])
+  for (const folder of options.directory === undefined ? guardedFolders(env, process.platform) : [dirname23(directory)])
     yield* privateFolder(folder, uid, true);
   yield* privateFolder(directory, uid, false);
   if (!(yield* installed(directory, packages, lock))) {
@@ -30963,9 +31164,9 @@ var TuiUnavailable, pathModule = (platform) => platform === "win32" ? win3215 : 
 `);
     yield* installAtomically(directory, packages, lock, install, uid);
   }
-  const target = join53(directory, TUI_BUNDLE);
+  const target = join55(directory, TUI_BUNDLE);
   yield* writeFresh(target, text);
-  yield* importModule(join53(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
+  yield* importModule(join55(directory, "node_modules", "@opentui", "solid", "scripts", "preload.js"));
   const loaded = yield* importModule(target);
   if (!isSetupTuiModule(loaded))
     return yield* new TuiUnavailable({ reason: `${target} does not export runSetupTui` });
@@ -30986,8 +31187,8 @@ var init_load3 = __esm(() => {
   STALE_AFTER_MS = 60 * 60 * 1000;
 });
 
-import { dirname as dirname23, join as join54 } from "path";
-var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join54(dirname23(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
+import { dirname as dirname24, join as join56 } from "path";
+var NAME2 = "OpenCode Browse", PACKAGE, Receipt, receiptFile = (env) => join56(dirname24(userConfigFile(env)), "browse-setup.json"), browseEnv, planBrowse, browseProfileLabel = ({ browser, profile }) => `${browser}, ${profile}`, targetNeeds = ({ target, guidance }) => `${NAME2}: ${target}: ${guidance ?? "verify the browser and its extension manually"}`, browseReview = (plan, selected, dryRun = false) => [
   present(`${NAME2}: ${plan.state}`),
   ...(plan.profiles?.length ?? 0) === 0 ? [] : [
     present(`${NAME2}: detected profiles ${plan.profiles?.map(browseProfileLabel).join("; ") ?? ""}`)
@@ -31203,7 +31404,7 @@ var init_browse_setup = __esm(() => {
   })));
 });
 
-import { dirname as dirname24, join as join55 } from "path";
+import { dirname as dirname25, join as join57 } from "path";
 var Selection, readBrowserPreference, writeBrowserPreference = (preference, browsers) => writeJsonObjectIfUnchanged(preference.file, { browsers }, preference.text, { mode: 384 }).pipe(flatMap2((written) => written ? void_3 : fail5(new SetupFailure({ message: "Browser selection changed since it was read" }))));
 var init_browser_preferences = __esm(() => {
   init_dist();
@@ -31214,7 +31415,7 @@ var init_browser_preferences = __esm(() => {
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
   readBrowserPreference = fn2("readBrowserPreference")(function* (env) {
-    const file = join55(dirname24(userConfigFile(env)), "browse-selection.json");
+    const file = join57(dirname25(userConfigFile(env)), "browse-selection.json");
     const { value, text } = yield* readJsonObjectSnapshot(file);
     if (text === undefined)
       return { file, text, browsers: undefined };
@@ -31226,7 +31427,7 @@ var init_browser_preferences = __esm(() => {
 
 import { realpath as realpath9, stat as stat9 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute16, win32 as win3216 } from "path";
+import { isAbsolute as isAbsolute17, win32 as win3216 } from "path";
 var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure = (message) => new SetupFailure({ message }), failed4 = (detail) => ({ ok: false, lines: [`! ${NAME3}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME3}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
@@ -31246,7 +31447,7 @@ var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   const signal = yield* liveHost.signals;
   const path = pathWithBunBin(env, { home: homeDirectory2(env), bunInstall: env.BUN_INSTALL });
   const resolved = getOrUndefined(findCommand(env, command, { includeBunBin: true }));
-  if (resolved === undefined || !isAbsolute16(resolved))
+  if (resolved === undefined || !isAbsolute17(resolved))
     return 127;
   const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)];
   const batch = process.platform === "win32" && isBatchFile(resolved) ? cmdExeArguments(resolved, pairArgs) : undefined;
@@ -37479,7 +37680,7 @@ var init_assets = __esm(() => {
 });
 
 import { mkdtemp as mkdtemp6 } from "fs/promises";
-import { isAbsolute as isAbsolute17, join as join56 } from "path";
+import { isAbsolute as isAbsolute18, join as join58 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace", catalogName = "root-only-models.json", verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068", Catalog, legacyDirectCodexStartupConfig, auditableCodexQuestionConfig = `[features]
 default_mode_request_user_input = true
 `, codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
@@ -37526,7 +37727,7 @@ var init_startup = __esm(() => {
   StartupStageError = class StartupStageError extends TaggedError2("StartupStageError") {
   };
   readRootOnlyCatalog = fn2("readRootOnlyCatalog")(function* (file) {
-    if (!isAbsolute17(file))
+    if (!isAbsolute18(file))
       return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" });
     const text = yield* tryPromise2({
       try: () => Bun.file(file).text(),
@@ -37547,29 +37748,29 @@ var init_startup = __esm(() => {
     return [
       {
         path: "config.toml",
-        content: codexStartupConfig(catalog === undefined ? undefined : join56(target, catalogName))
+        content: codexStartupConfig(catalog === undefined ? undefined : join58(target, catalogName))
       },
       ...catalog === undefined ? [] : [{ path: catalogName, content: catalog }],
       { path: "AGENTS.md", content: CODEX_ROOT_TEXT },
       ...codexRoleFiles(),
       ...codexMarketplaceFiles(version).map(({ path, content }) => ({
-        path: join56(CODEX_STARTUP_MARKETPLACE, path),
+        path: join58(CODEX_STARTUP_MARKETPLACE, path),
         content
       }))
     ];
   });
   stageCodexStartup = fn2("stageCodexStartup")(function* (parent, catalogFile) {
-    if (!isAbsolute17(parent))
+    if (!isAbsolute18(parent))
       return yield* new StartupStageError({ detail: "Use an absolute staging directory" });
     if (catalogFile !== undefined)
       yield* readRootOnlyCatalog(catalogFile);
     const target = yield* tryPromise2({
-      try: () => mkdtemp6(join56(parent, "holyagent-codex-")),
+      try: () => mkdtemp6(join58(parent, "holyagent-codex-")),
       catch: (cause) => new StartupStageError({ detail: String(cause) })
     });
     const files = yield* codexStartupFiles(target, catalogFile);
     yield* forEach2(files, ({ path, content }) => tryPromise2({
-      try: () => Bun.write(join56(target, path), content),
+      try: () => Bun.write(join58(target, path), content),
       catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` })
     }));
     return target;
@@ -37596,12 +37797,12 @@ import {
 import { tmpdir as tmpdir8 } from "os";
 import {
   basename as basename14,
-  dirname as dirname25,
-  isAbsolute as isAbsolute18,
-  join as join57,
+  dirname as dirname26,
+  isAbsolute as isAbsolute19,
+  join as join59,
   posix as posix12,
   relative as relative9,
-  resolve as resolve16,
+  resolve as resolve17,
   sep as sep8,
   win32 as win3217
 } from "path";
@@ -37615,7 +37816,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join57(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve17(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join59(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
   catch: () => fail12("Invalid Codex config.toml; left it unchanged")
 }), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
@@ -37712,7 +37913,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   };
 }, WHILE_OFF = "while turning Codex off", withinFolder = (folder, path) => {
   const from = relative9(folder, path);
-  return from === "" || from !== ".." && !from.startsWith(`..${sep8}`) && !isAbsolute18(from);
+  return from === "" || from !== ".." && !from.startsWith(`..${sep8}`) && !isAbsolute19(from);
 }, dropOwnedFile, undoCodex;
 var init_setup2 = __esm(() => {
   init_dist();
@@ -37738,13 +37939,13 @@ var init_setup2 = __esm(() => {
       enabled: Boolean3
     }))
   });
-  receiptFile2 = join57("holyagent", "setup-v1.json");
-  delegationLock = join57("holyagent", ".delegation-migration.lock");
+  receiptFile2 = join59("holyagent", "setup-v1.json");
+  delegationLock = join59("holyagent", ".delegation-migration.lock");
   legacySkillDigests = new Map(Object.entries({
     "skills/holyagent-workflow/SKILL.md": "4b28cbd8e983e775912863308c7bad5312b1e8a7020515256ace6e3f21dd84a7",
     "skills/hillclimb-iteration/SKILL.md": "a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d",
     "skills/instruction-writing/SKILL.md": "b57da710c2750a24b3ee3d458722b2aea4b6e3878b46d31d48355050d9688304"
-  }).map(([path, hash]) => [join57(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
+  }).map(([path, hash]) => [join59(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent", path), hash]));
   retiredSkillDigests = {
     "ci-watch": ["3962c6e010a50dbe8f9744512a0de13178f8f685ff5ab4d1163e240723870473"],
     "hillclimb-iteration": ["a73179371cd89d1e91f5c71606dea457d1cc2da9d9979551fbfc98e929b6c36d"],
@@ -37760,7 +37961,7 @@ var init_setup2 = __esm(() => {
     { path: ["plugin", "list"], flags: ["json", "marketplace"] }
   ];
   canonicalProfile = fn2("canonicalCodexSetupProfile")(function* (candidate) {
-    const target = resolve16(candidate);
+    const target = resolve17(candidate);
     const root = yield* statOptional(target);
     if (root !== undefined && !root.isDirectory())
       return yield* fail12(`Not a real profile directory: ${target}`);
@@ -37768,9 +37969,9 @@ var init_setup2 = __esm(() => {
     const suffix = [];
     while ((yield* statOptional(ancestor)) === undefined) {
       suffix.unshift(basename14(ancestor));
-      ancestor = dirname25(ancestor);
+      ancestor = dirname26(ancestor);
     }
-    return join57(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
+    return join59(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
   });
   inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
@@ -37781,7 +37982,7 @@ var init_setup2 = __esm(() => {
     if (pieces.some((piece) => piece === "" || piece === "." || piece === ".."))
       return yield* fail12(`Invalid relative profile path: ${relativePath}`);
     for (const [i, piece] of pieces.entries()) {
-      path = join57(path, piece);
+      path = join59(path, piece);
       const entry = yield* statOptional(path);
       if (entry !== undefined && (entry.isSymbolicLink() || i < pieces.length - 1 && !entry.isDirectory()))
         return yield* fail12(`Not a real profile path: ${path}`);
@@ -37801,7 +38002,7 @@ var init_setup2 = __esm(() => {
     const allowed = new Set(expected.map(({ path }) => path));
     const directories = new Set([root]);
     for (const { path } of expected)
-      for (let parent = dirname25(path);parent !== root; parent = dirname25(parent))
+      for (let parent = dirname26(path);parent !== root; parent = dirname26(parent))
         directories.add(parent);
     for (const directory of directories) {
       const absolute = yield* inside3(home, directory);
@@ -37812,15 +38013,15 @@ var init_setup2 = __esm(() => {
         return yield* fail12(`Missing or invalid Codex plugin directory: ${absolute}`);
       const names = yield* io3(absolute, () => readdir13(absolute));
       for (const name of names) {
-        const file = join57(directory, name);
+        const file = join59(directory, name);
         if (!allowed.has(file) && !directories.has(file))
-          return yield* fail12(`Kept unowned entry in Codex plugin: ${join57(home, file)}`);
+          return yield* fail12(`Kept unowned entry in Codex plugin: ${join59(home, file)}`);
       }
     }
     if (complete) {
       for (const { path, content } of expected)
         if ((yield* read2(home, path)) !== content)
-          return yield* fail12(`Kept modified Codex plugin cache: ${join57(home, path)}`);
+          return yield* fail12(`Kept modified Codex plugin cache: ${join59(home, path)}`);
     }
   });
   sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
@@ -37833,8 +38034,8 @@ var init_setup2 = __esm(() => {
     return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
   });
   priorMarketplaceProof = fn2("priorCodexMarketplaceProof")(function* (market) {
-    const oldHome = dirname25(dirname25(market));
-    const expected = join57(oldHome, CODEX_STARTUP_MARKETPLACE);
+    const oldHome = dirname26(dirname26(market));
+    const expected = join59(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
     const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
@@ -37844,16 +38045,16 @@ var init_setup2 = __esm(() => {
     if (snapshot === undefined)
       return;
     const receipt = yield* receiptFor(snapshot);
-    const pluginRoot = join57(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
-    const priorHillclimb = join57(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
+    const pluginRoot = join59(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const priorHillclimb = join59(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md");
     const legacySkill = { path: priorHillclimb, content: "" };
     const retiredWorkflow = {
-      path: join57(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
+      path: join59(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
       content: ""
     };
     const layoutsOf = (files) => {
       const current = files.map(({ path, content }) => ({
-        path: join57(CODEX_STARTUP_MARKETPLACE, path),
+        path: join59(CODEX_STARTUP_MARKETPLACE, path),
         content
       }));
       const core = current.slice(0, 2);
@@ -37863,7 +38064,7 @@ var init_setup2 = __esm(() => {
         retiredWorkflow,
         legacySkill
       ];
-      const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join57(pluginRoot, "skills", name, "SKILL.md")));
+      const previousWayPaths = new Set(["babysit", "hillclimb", "instruction-writing"].map((name) => join59(pluginRoot, "skills", name, "SKILL.md")));
       const previousWay = [
         ...core,
         ...current.slice(2).filter(({ path }) => previousWayPaths.has(path)),
@@ -38179,7 +38380,7 @@ var init_setup2 = __esm(() => {
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
     const lockPath = yield* inside3(home, delegationLock);
     const path = yield* inside3(home, name);
-    yield* io3(lockPath, () => mkdir14(dirname25(lockPath), { recursive: true, mode: 448 }));
+    yield* io3(lockPath, () => mkdir14(dirname26(lockPath), { recursive: true, mode: 448 }));
     yield* acquireUseRelease2(io3(lockPath, () => open8(lockPath, "wx", 384)).pipe(mapError2(() => fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
       const original = yield* statOptional(path);
       const windows = process.platform === "win32";
@@ -38244,7 +38445,7 @@ var init_setup2 = __esm(() => {
     if (expected === content)
       return;
     const path = yield* inside3(home, relativePath);
-    yield* io3(path, () => mkdir14(dirname25(path), { recursive: true }));
+    yield* io3(path, () => mkdir14(dirname26(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
     if (expected === undefined) {
@@ -38260,7 +38461,7 @@ var init_setup2 = __esm(() => {
     }).pipe(ensuring2(io3(next, () => rm21(next, { force: true })).pipe(ignore2)));
   });
   checkNativeCodex = fn2("validateNativeCodexCapabilities")(function* (run, managedCloud = false) {
-    return yield* acquireUseRelease2(io3(tmpdir8(), () => mkdtemp7(join57(tmpdir8(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
+    return yield* acquireUseRelease2(io3(tmpdir8(), () => mkdtemp7(join59(tmpdir8(), "holyagent-codex-probe-"))), (probe) => gen2(function* () {
       const release = codexVersion.exec(yield* run(["--version"], probe))?.[1];
       if (release === undefined)
         return yield* fail12("`codex --version` did not identify the native CLI.");
@@ -38278,10 +38479,10 @@ var init_setup2 = __esm(() => {
     }), (probe) => io3(probe, () => rm21(probe, { recursive: true, force: true })).pipe(ignore2)).pipe(mapError2((error) => fail12(`Incompatible native Codex CLI. ${error.detail} ${managedCloud ? managedCodexUnavailable : updateCodex}`)));
   });
   setupCodex = fn2("setupCodex")(function* (env, options) {
-    if (!isAbsolute18(options.home))
+    if (!isAbsolute19(options.home))
       return yield* fail12("--codex-home must be an absolute path");
     const home = yield* canonicalProfile(options.home);
-    if (home === dirname25(home))
+    if (home === dirname26(home))
       return yield* fail12("Choose a dedicated Codex profile, not a filesystem root");
     const freshProfile = (yield* statOptional(home)) === undefined;
     const version = options.version ?? CODEX_ASSET_VERSION;
@@ -38298,7 +38499,7 @@ var init_setup2 = __esm(() => {
     }).pipe(flatMap2((result) => result.exitCode === 0 ? succeed6(result.stdout) : fail5(fail12(`codex ${args.join(" ")} failed (exit ${result.exitCode}): ${result.stderr.trim().slice(0, 600)}`))));
     const desired = yield* codexStartupFiles(home, options.catalog, version);
     const legacy = codexMarketplaceFiles().map(({ path, content }) => ({
-      path: join57(CODEX_STARTUP_MARKETPLACE, path),
+      path: join59(CODEX_STARTUP_MARKETPLACE, path),
       content
     }));
     const config = desired.find(({ path }) => path === "config.toml")?.content;
@@ -38326,7 +38527,7 @@ var init_setup2 = __esm(() => {
           ],
           managedConflicts: [
             {
-              file: join57(home, "config.toml"),
+              file: join59(home, "config.toml"),
               detail: `The requested root-only policy differs at: ${rootOnlyDifferences(settings, rootOnlyPolicy).join(", ")}. No settings can be replaced here.`,
               delegation: "preserve-required"
             }
@@ -38334,7 +38535,7 @@ var init_setup2 = __esm(() => {
         };
       }
     }
-    const market = join57(home, CODEX_STARTUP_MARKETPLACE);
+    const market = join59(home, CODEX_STARTUP_MARKETPLACE);
     const registration = record4(settings.marketplaces)[CODEX_MARKETPLACE];
     const registered = record4(registration);
     if (registration !== undefined && Object.keys(registered).length === 0)
@@ -38401,7 +38602,7 @@ var init_setup2 = __esm(() => {
       }
       const conflict = edited && previousDigest !== undefined && /^[a-f0-9]{64}$/.test(previousDigest) && ownedInstruction(asset, before);
       if (edited && !(conflict && (options.dryRun ? options.managedInstructions === "review" : options.managedInstructions === "replace" && options.expectedPlan !== undefined)))
-        return yield* fail12(`Kept modified or unowned Codex setup file: ${join57(home, asset.path)}`);
+        return yield* fail12(`Kept modified or unowned Codex setup file: ${join59(home, asset.path)}`);
       return {
         ...asset,
         before,
@@ -38411,11 +38612,11 @@ var init_setup2 = __esm(() => {
         rootAction: undefined
       };
     }));
-    const sourceRoot = join57(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
+    const sourceRoot = join59(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent");
     const pluginAssets = assets.filter(({ path }) => path.startsWith(sourceRoot));
     const retired = [];
     for (const [name, shippedDigests] of Object.entries(retiredSkillDigests)) {
-      const path = join57(sourceRoot, "skills", name, "SKILL.md");
+      const path = join59(sourceRoot, "skills", name, "SKILL.md");
       const content = yield* read2(home, path);
       if (content === undefined)
         continue;
@@ -38436,9 +38637,9 @@ var init_setup2 = __esm(() => {
     }, null, 2)}
 `;
     const nextReceipt = receiptText(repairable === undefined);
-    const cache = join57("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
+    const cache = join59("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
     const expectedCache = pluginAssets.map(({ path, content }) => ({
-      path: join57(cache, path.slice(sourceRoot.length + 1)),
+      path: join59(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
     const cached = yield* statOptional(yield* inside3(home, cache));
@@ -38498,19 +38699,19 @@ var init_setup2 = __esm(() => {
     ];
     const managedConflicts = [
       ...assets.filter(({ conflict, rootConflict }) => conflict && rootConflict !== true).map(({ path }) => ({
-        file: join57(home, path),
+        file: join59(home, path),
         detail: "Edited since setup. Replace with the bundled instructions and save a copy of the current file."
       })),
       ...options.managedInstructions === "review" && options.force !== true && assets.some(({ rootConflict }) => rootConflict === true) ? [
         {
-          file: join57(home, "AGENTS.md"),
+          file: join59(home, "AGENTS.md"),
           detail: "Existing root instructions. Keep the user text by default, or review an explicit replacement with a recovery backup.",
           rootInstructions: true
         }
       ] : [],
       ...options.managedInstructions === "review" && options.force !== true && rootOnlyPolicy === undefined && restrictions.length > 0 ? [
         {
-          file: join57(home, "config.toml"),
+          file: join59(home, "config.toml"),
           detail: repairable === undefined ? `Current policy: ${restrictions.join(", ")}. Setup keeps these settings. No verified managed repair is available.` : `Legacy HolyAgent policy: ${restrictions.join(", ")}. Keep it or explicitly review removing only the two managed keys.`,
           delegation: repairable === undefined ? "preserved" : "repairable"
         }
@@ -38529,7 +38730,7 @@ var init_setup2 = __esm(() => {
     let rootWrite;
     let relinked = false;
     let nativeRelease;
-    const backupRoot = join57("holyagent", "setup-backups", randomUUID5());
+    const backupRoot = join59("holyagent", "setup-backups", randomUUID5());
     const verifyActiveMarketplace = fn2("verifyActiveCodexMarketplace")(function* () {
       const liveConfig = yield* read2(home, "config.toml");
       if (liveConfig === undefined)
@@ -38560,19 +38761,19 @@ var init_setup2 = __esm(() => {
         label: "Codex profile files",
         run: gen2(function* () {
           if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read2(home, "config.toml")) !== beforeConfig || (yield* read2(home, "AGENTS.override.md")) !== beforeOverride || (yield* read2(home, receiptFile2)) !== beforeReceipt || !same3(yield* marketplaceLink(registered, market), link))
-            return yield* fail12(`Profile changed during setup: ${join57(home, "config.toml")}`);
+            return yield* fail12(`Profile changed during setup: ${join59(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const asset of assets)
               if ((yield* read2(home, asset.path)) !== asset.before)
-                return yield* fail12(`Profile changed during setup: ${join57(home, asset.path)}. Review it again.`);
+                return yield* fail12(`Profile changed during setup: ${join59(home, asset.path)}. Review it again.`);
           }
           if (retired.length > 0)
             yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
           for (const asset of retired) {
             const legacyPath = yield* inside3(home, asset.path);
-            const backupRelative = join57(backupRoot, asset.path);
+            const backupRelative = join59(backupRoot, asset.path);
             const backup = yield* inside3(home, backupRelative);
-            yield* io3(backup, () => mkdir14(dirname25(backup), { recursive: true, mode: 448 }));
+            yield* io3(backup, () => mkdir14(dirname26(backup), { recursive: true, mode: 448 }));
             if ((yield* read2(home, asset.path)) !== asset.content)
               return yield* fail12("The legacy skill changed. Review it before migrating.");
             yield* gen2(function* () {
@@ -38580,7 +38781,7 @@ var init_setup2 = __esm(() => {
               const removed = yield* gen2(function* () {
                 if ((yield* read2(home, backupRelative)) !== asset.content)
                   return yield* fail12("The legacy skill was edited during migration.");
-                yield* io3(legacyPath, () => rmdir4(dirname25(legacyPath)));
+                yield* io3(legacyPath, () => rmdir4(dirname26(legacyPath)));
               }).pipe(result2);
               if (removed._tag === "Failure") {
                 const restored = yield* io3(legacyPath, () => linkFile(backup, legacyPath)).pipe(result2);
@@ -38601,9 +38802,9 @@ var init_setup2 = __esm(() => {
           }
           for (const asset of assets) {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
-              const backup = asset.conflict ? yield* inside3(home, join57(backupRoot, asset.path)) : undefined;
+              const backup = asset.conflict ? yield* inside3(home, join59(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
-                yield* io3(backup, () => mkdir14(dirname25(backup), { recursive: true, mode: 448 }));
+                yield* io3(backup, () => mkdir14(dirname26(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
               rootWrite = { before: asset.before, after: asset.content };
               if (backup !== undefined) {
@@ -38617,9 +38818,9 @@ var init_setup2 = __esm(() => {
               yield* replace;
               continue;
             }
-            const backup = join57(backupRoot, asset.path);
+            const backup = join59(backupRoot, asset.path);
             yield* store2(home, backup, undefined, asset.before);
-            const backupFile = join57(home, backup);
+            const backupFile = join59(home, backup);
             backups.push(backupFile);
             yield* replace.pipe(uninterruptible2, onError2(() => gen2(function* () {
               if ((yield* read2(home, asset.path)) !== asset.before)
@@ -38729,15 +38930,15 @@ var init_setup2 = __esm(() => {
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${WHILE_OFF}: ${path}`);
     yield* io3(path, () => rm21(path));
-    const own = join57(home, "holyagent");
-    for (let parent = dirname25(path);withinFolder(own, parent); parent = dirname25(parent)) {
+    const own = join59(home, "holyagent");
+    for (let parent = dirname26(path);withinFolder(own, parent); parent = dirname26(parent)) {
       const emptied = yield* tryPromise2(() => rmdir4(parent)).pipe(as2(true), orElseSucceed2(() => false));
       if (!emptied)
         break;
     }
   });
   undoCodex = fn2("undoCodex")(function* (options) {
-    if (!isAbsolute18(options.home))
+    if (!isAbsolute19(options.home))
       return yield* fail12("--codex-home must be an absolute path");
     const home = yield* canonicalProfile(options.home);
     const lines = [];
@@ -38755,7 +38956,7 @@ var init_setup2 = __esm(() => {
     };
     const text = yield* read2(home, receiptFile2);
     if (text === undefined) {
-      lines.push(`~ Codex: no setup receipt in ${join57(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
+      lines.push(`~ Codex: no setup receipt in ${join59(home, receiptFile2)}, so nothing is recorded as written by setup and nothing was removed`);
       notes();
       return { ok: true, lines };
     }
@@ -38913,7 +39114,7 @@ var browserSubject = (detail, mark) => {
 };
 
 import { lstat as lstat15, mkdir as mkdir15, mkdtemp as mkdtemp8, writeFile as writeFile10 } from "fs/promises";
-import { dirname as dirname26, join as join58, resolve as resolve17 } from "path";
+import { dirname as dirname27, join as join60, resolve as resolve18 } from "path";
 
 class SetupResult {
   title;
@@ -38963,7 +39164,7 @@ var init_result_file = __esm(() => {
   init_load2();
   init_text();
   saveSetupResult = fn2("saveSetupResult")(function* (report, dryRun, env) {
-    const directory = resolve17(dirname26(userConfigFile(env)), "setup-reports");
+    const directory = resolve18(dirname27(userConfigFile(env)), "setup-reports");
     const title = resultHeadline(report.ok, dryRun);
     const sections = summarizeResult(report, dryRun);
     const code = report.ok ? 0 : 1;
@@ -38973,9 +39174,9 @@ var init_result_file = __esm(() => {
       try: () => mkdir15(directory, { mode: 448, recursive: true }).then(() => lstat15(directory)).then((metadata) => {
         if (!metadata.isDirectory())
           throw new Error("report folder is not a directory");
-        return mkdtemp8(join58(directory, "run-"));
+        return mkdtemp8(join60(directory, "run-"));
       }).then((run) => {
-        const file = join58(run, "report.txt");
+        const file = join60(run, "report.txt");
         const contents = [title, "", ...report.lines.map(plain2), ""].join(`
 `);
         return writeFile10(file, contents, { flag: "wx", mode: 384 }).then(() => file);
@@ -38992,7 +39193,7 @@ var init_schema2 = __esm(() => {
   init_schema();
 });
 
-import { constants as constants10 } from "fs";
+import { constants as constants11 } from "fs";
 import { posix as posix13, win32 as win3218 } from "path";
 var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
   const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
@@ -39116,7 +39317,7 @@ var init_codex_browser_handoff = __esm(() => {
     const entry = yield* tryPromise2(() => fs.lstat(path));
     if (!entry.isFile() || entry.size > maxBytes)
       return;
-    return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants10.O_RDONLY | (constants10.O_NOFOLLOW ?? 0) | (constants10.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
+    return yield* acquireUseRelease2(tryPromise2(() => fs.open(path, constants11.O_RDONLY | (constants11.O_NOFOLLOW ?? 0) | (constants11.O_NONBLOCK ?? 0))), (handle) => gen2(function* () {
       const opened = yield* tryPromise2(() => handle.stat());
       if (!opened.isFile() || opened.dev !== entry.dev || opened.ino !== entry.ino || opened.size > maxBytes)
         return;
@@ -39998,6 +40199,713 @@ var init_discover = __esm(() => {
   NOT_FOUND = /could not resolve to a repository|not found|404/i;
 });
 
+// packages/runtime/src/telemetry/launcher.txt
+var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\` writes this file and registers it with
+// Bun.cron, which runs \`scheduled()\` every telemetry.syncInterval minutes; a cloud container, which
+// has no scheduler, runs it as \`bun sync.ts --every <minutes>\` and it loops for as long as the
+// container lives. It finds the newest installed HolyAgent CLI and has it sync the telemetry
+// repository of every harness on this machine. It reads no record and sends nothing itself.
+// Setup replaces this file whenever a newer HolyAgent than the one that wrote it runs; edits do not
+// stay.
+//
+// What it runs is chosen by the account, never by an environment variable or a project: it looks
+// only in the account's standard folders (below the home the account database names, never HOME),
+// and runs a CLI only from the holyagent plugin of the holyagent marketplace, Pi's npm package or
+// the global Bun install there, or the CLI that registered the job. No folder a run's environment
+// names, in setup too, is saved or searched. It refuses a CLI whose files, whose folders up to the
+// home or whose record that another account owns or that others can write, or the group can write
+// unless it is the account's own private group (the group named like the user, which is the
+// account's primary group). A file it refuses it names in schedule-failed, a line the session start
+// notice and \`holyagent telemetry\` show, and the line goes when a sync refuses nothing.
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
+import { userInfo } from "node:os"
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
+
+const here = import.meta.dir
+
+// A version that Bun.semver can order: a release or a prerelease of one.
+const VERSION = /^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$/
+
+// The longest a sync may run: the CLI is stopped after it.
+const LIMIT = 900_000
+
+const uid = process.platform === "win32" ? undefined : process.getuid?.()
+
+// The account that runs this: its home, read from the account database and never from HOME or
+// USERPROFILE, which whoever starts the job sets, and the group id of its private group when it has
+// one (its primary group, named like the user), which a file it owns may be group-writable for.
+// Undefined when no home is found: nothing runs then.
+export interface Account {
+  readonly home: string
+  readonly privateGid?: number
+}
+
+// The id of the account's private group: its primary group (\`gid\`) when that group (\`group\`, by its
+// name) is named like the user, so no other account belongs to it. Undefined for a shared group.
+export const privateGidFrom = (
+  name: string | undefined,
+  gid: string | undefined,
+  group: string | undefined,
+) => (name && group === name && /^\\d+$/.test(String(gid)) ? Number(gid) : undefined)
+
+// Reads the account database for the user id of this process.
+export const account = (): Account | undefined => {
+  try {
+    if (process.platform === "win32") return { home: userInfo().homedir }
+    const user = process.getuid?.()
+    if (user === undefined) return undefined
+    const run = (command: string[]) => {
+      const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} })
+      const first = done.stdout.toString().trim().split("\\n")[0]
+      return done.exitCode === 0 ? first?.split(":") : undefined
+    }
+    // The line of /etc/<database> whose id column is \`key\`, else what \`getent\` prints for it.
+    const entry = (database: "passwd" | "group", key: string, needed: number) => {
+      let inFile: string[] | undefined
+      try {
+        inFile = readFileSync(\`/etc/\${database}\`, "utf8")
+          .split("\\n")
+          .map((line) => line.split(":"))
+          .find((fields) => fields[2] === key)
+      } catch {}
+      return inFile?.[needed] ? inFile : run(["/usr/bin/getent", database, key])
+    }
+    const darwin = process.platform === "darwin"
+    const passwd = darwin ? run(["/usr/bin/id", "-P"]) : entry("passwd", String(user), 5)
+    const home = passwd?.[darwin ? 8 : 5]
+    if (!home) return undefined
+    const [name, gid] = [passwd?.[0], passwd?.[3]]
+    const group = darwin
+      ? run(["/usr/bin/id", "-gn", String(name)])?.[0]
+      : entry("group", String(gid), 0)?.[0]
+    const privateGid = privateGidFrom(name, gid, group)
+    return { home, ...(privateGid === undefined ? {} : { privateGid }) }
+  } catch {
+    return undefined
+  }
+}
+
+// Why the account cannot rely on \`path\`, or undefined when it can: it is owned by another account,
+// others can write it, or its group can and the group is not the account's private group. Windows
+// has no owner or group bits to read. MISSING says there is nothing at the path, which no one is
+// told about.
+const MISSING = "missing"
+const flaw = (path: string, privateGid: number | undefined) => {
+  try {
+    if (uid === undefined) return undefined
+    const { uid: owner, gid, mode } = statSync(realpathSync(path))
+    if (owner !== uid) return "owned by another account"
+    if ((mode & 0o002) !== 0) return "writable by others"
+    if ((mode & 0o020) !== 0 && gid !== privateGid) return "writable by its group"
+    return undefined
+  } catch {
+    return MISSING
+  }
+}
+
+// Whether \`path\` lies below \`home\` (never at it), as real paths.
+const inside = (path: string, home: string) => {
+  const from = relative(home, path)
+  return from !== "" && from !== ".." && !from.startsWith(\`..\${sep}\`) && !isAbsolute(from)
+}
+
+// The most files and folders the job looks at in a CLI's folder: a folder with more is not a CLI's.
+const LOADED = 2_000
+
+// Why the account cannot rely on the CLI at \`script\`, or undefined when it can. Everything the CLI
+// is made of must be the account's (see \`flaw\`) and must be where the account put it: the script,
+// every folder from the one it sits in up to the home (the home itself is the account's), the
+// whole folder it sits in with the chunks and the bunfig it loads (a link in it is refused, as a
+// way to send the CLI elsewhere), and the package.json beside that folder. The script lies inside
+// the home, in a folder of its own below it.
+export const cliFlaw = (script: string, { home, privateGid }: Account) => {
+  if (!isAbsolute(script)) return "not an absolute path"
+  try {
+    const real = realpathSync(script)
+    const root = realpathSync(home)
+    const folder = dirname(real)
+    if (!inside(folder, root)) return "outside your home"
+    const own = flaw(real, privateGid)
+    if (own !== undefined) return own
+    // The reason with where it was found, unless there was nothing to find.
+    const found = (where: string, why: string | undefined) =>
+      why === undefined || why === MISSING ? why : \`\${where} is \${why}\`
+    for (let up = folder; up !== root && up !== dirname(up); up = dirname(up)) {
+      const above = found("a folder above it", flaw(up, privateGid))
+      if (above !== undefined) return above
+    }
+    let seen = 0
+    const look = (dir: string): string | undefined => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        seen += 1
+        if (seen > LOADED) return "holds too many files to check"
+        const path = join(dir, entry.name)
+        if (entry.isSymbolicLink()) return "something it loads is a link"
+        const bad = found("something it loads", flaw(path, privateGid))
+        if (bad !== undefined) return bad
+        const deeper = entry.isDirectory() ? look(path) : undefined
+        if (deeper !== undefined) return deeper
+      }
+      return undefined
+    }
+    const manifest = join(dirname(folder), "package.json")
+    return (
+      look(folder) ??
+      (inside(dirname(folder), root) && existsSync(manifest)
+        ? found("something it loads", flaw(manifest, privateGid))
+        : undefined)
+    )
+  } catch {
+    return MISSING
+  }
+}
+
+// Why a given or saved CLI is not one the job may use, or undefined when it is: an absolute path
+// and not flawed (see \`cliFlaw\`).
+const verdict = (script: unknown, who: Account) =>
+  typeof script !== "string" ? "not an absolute path" : cliFlaw(script, who)
+
+// Notes what the job refused, for the line it leaves (see \`report\`): true when \`why\` says the
+// subject may be used, false when there is nothing there or it is refused, and then only a refusal
+// is noted. Subjects and reasons are fixed words, so no path reaches the line.
+const allow = (refused: string[], subject: string, why: string | undefined) => {
+  if (why === undefined) return true
+  if (why !== MISSING) refused.push(\`\${subject} (\${why})\`)
+  return false
+}
+
+// The CLI that registered this job, from its record, which is read only when it is closed. The CLI
+// is checked when it is used. Nothing else in the record steers the job: no environment variable,
+// no folder a run saved.
+const saved = (who: Account, refused: string[]): unknown => {
+  try {
+    const file = join(here, "schedule.json")
+    if (!allow(refused, "schedule.json", flaw(file, who.privateGid))) return undefined
+    return JSON.parse(readFileSync(file, "utf8")).cli
+  } catch {
+    return undefined
+  }
+}
+
+// Every installed copy of the HolyAgent CLI with its version: one for each version of the holyagent
+// plugin of the holyagent marketplace in Claude Code's plugin cache, and the npm package as Pi and
+// \`bun add -g\` install it, each in the account's standard folder and nowhere else (no environment
+// variable and no saved path names a place to look). A copy that is not the account's alone (see
+// \`cliFlaw\`) is passed over.
+const installed = (who: Account, refused: string[]) => {
+  const { home } = who
+  const found: Array<{ version: string; script: string }> = []
+  try {
+    const cache = join(home, ".claude", "plugins", "cache")
+    for (const script of new Bun.Glob("holyagent/holyagent/*/scripts/holyagent-cli.js").scanSync({
+      cwd: cache,
+      absolute: true,
+    }))
+      found.push({ version: basename(dirname(dirname(script))), script })
+  } catch {}
+  for (const folder of [
+    join(home, ".pi", "agent", "npm", "node_modules", "holyagent"),
+    join(home, ".bun", "install", "global", "node_modules", "holyagent"),
+  ]) {
+    try {
+      const { name, version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
+      if (name === "holyagent")
+        found.push({ version, script: join(folder, "scripts", "holyagent-cli.js") })
+    } catch {}
+  }
+  return found.filter(
+    ({ version, script }) =>
+      VERSION.test(version) &&
+      existsSync(script) &&
+      allow(refused, \`the installed CLI \${version}\`, cliFlaw(script, who)),
+  )
+}
+
+// Writes a file whole under a new temporary name and puts it in place in one step, so a link at the
+// name is replaced and never followed, and a reader sees the old file or the new one.
+const replace = (file: string, text: string) => {
+  const temporary = \`\${file}.\${process.pid}.\${crypto.randomUUID().slice(0, 8)}\`
+  try {
+    writeFileSync(temporary, text, { flag: "wx", mode: 0o600 })
+    renameSync(temporary, file)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
+}
+
+// Whether a sync that wrote \`lock\` is still running: its process is alive and the lock is not older
+// than a sync may take. A lock that cannot be parsed yet (its writer is between creating and
+// writing it) counts while it is new.
+const held = (lock: string) => {
+  try {
+    const { pid, at } = JSON.parse(readFileSync(lock, "utf8"))
+    if (typeof pid !== "number" || typeof at !== "number" || Date.now() - at > LIMIT + 60_000)
+      return false
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EPERM") return true
+    try {
+      return error instanceof SyntaxError && Date.now() - statSync(lock).mtimeMs < 10_000
+    } catch {
+      return false
+    }
+  }
+}
+
+// Takes the lock of the running sync, or says another one holds it. A lock a lost process left is
+// taken over. It is made new, so a link at its name is never followed.
+const claim = (lock: string) => {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      writeFileSync(lock, JSON.stringify({ pid: process.pid, at: Date.now() }), {
+        flag: "wx",
+        mode: 0o600,
+      })
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || held(lock)) return false
+      rmSync(lock, { force: true })
+    }
+  }
+  return false
+}
+
+// The line a refusal leaves beside this launcher, for the session start notice and \`holyagent
+// telemetry\` to show. It starts with REFUSED (job.ts holds the same words), holds only fixed words
+// and is at most 200 characters. A sync that refuses nothing takes its own line away and leaves a
+// line of a failed registration, which does not start with REFUSED.
+const REFUSED = "launcher refused: "
+const report = (refused: string[]) => {
+  const file = join(here, "schedule-failed")
+  try {
+    if (refused.length === 0) {
+      if (readFileSync(file, "utf8").startsWith(REFUSED)) rmSync(file, { force: true })
+      return
+    }
+    const line = Array.from(\`\${REFUSED}\${refused.join(", ")}\`)
+    replace(file, \`\${line.length <= 200 ? line.join("") : \`\${line.slice(0, 199).join("")}\u2026\`}\\n\`)
+  } catch {}
+}
+
+// Runs the newest CLI's scheduled sync once and waits for it, unless another one still runs. When
+// none is found installed, it runs \`fallback\` (the CLI a cloud setup ran from), else the CLI that
+// registered the job: a machine whose only HolyAgent runs through bunx or Codex's install has no
+// installed copy to find. Nothing runs without an account from the database, or when this launcher
+// or its record is not closed to other accounts. What it refuses it reports (see \`report\`).
+export const sync = async (who: Account | undefined, fallback?: string) => {
+  if (who === undefined) return
+  const refused: string[] = []
+  if (!allow(refused, "the launcher", flaw(import.meta.path, who.privateGid)))
+    return report(refused)
+  const cli = saved(who, refused)
+  const newest = installed(who, refused).toSorted((a, b) =>
+    Bun.semver.order(b.version, a.version),
+  )[0]
+  let script = newest?.script
+  if (script === undefined)
+    for (const [subject, path] of [
+      ["the CLI of the loop", fallback],
+      ["the saved CLI", cli],
+    ] as const)
+      if (path !== undefined && allow(refused, subject, verdict(path, who))) {
+        script = path as string
+        break
+      }
+  if (script === undefined || !existsSync(script)) return report(refused)
+  // The rule judged the file a link points at, so that file runs, with the bunfig beside it, and
+  // never the link or the folders above it, which the rule did not look at. It is judged again as
+  // it now resolves, since a link can be pointed elsewhere between the two looks.
+  let real: string
+  try {
+    real = realpathSync(script)
+  } catch {
+    return report(refused)
+  }
+  if (!allow(refused, "the CLI it runs", cliFlaw(real, who))) return report(refused)
+  report(refused)
+  const lock = join(here, "sync.lock")
+  if (!claim(lock)) return
+  try {
+    const config = join(dirname(real), "empty-bunfig.toml")
+    await Bun.spawn(
+      [
+        process.execPath,
+        "--no-env-file",
+        ...(existsSync(config) ? [\`--config=\${config}\`] : []),
+        real,
+        "telemetry",
+        "scheduled",
+      ],
+      {
+        env: process.env,
+        cwd: who.home,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        timeout: LIMIT,
+      },
+    ).exited
+  } finally {
+    rmSync(lock, { force: true })
+  }
+}
+
+// The scheduler calls this; \`sync\` and \`main\` take the account so a test can give a scratch one.
+export default {
+  async scheduled() {
+    await sync(account())
+  },
+}
+
+const option = (args: string[], name: string) => {
+  const at = args.indexOf(name)
+  return at < 0 ? undefined : args[at + 1]
+}
+
+// Whether a loop that wrote \`lock\` is still running: its pid is alive and it wrote the lock within
+// an interval and the longest a sync may take, so a lock a lost container left does not count.
+const running = (lock: string, minutes: number) => {
+  try {
+    const { pid } = JSON.parse(readFileSync(lock, "utf8"))
+    if (pid === process.pid || Date.now() - statSync(lock).mtimeMs > minutes * 60_000 + 1_200_000)
+      return false
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM"
+  }
+}
+
+// \`bun sync.ts [--every <minutes>] [--cli <script>]\`: one sync, or a loop of them.
+export const main = async (args: string[], who: Account | undefined) => {
+  const minutes = Number(option(args, "--every"))
+  if (!(minutes >= 1)) await sync(who, option(args, "--cli"))
+  else {
+    // One loop for each container: a second start finds the first one running and ends.
+    const lock = join(here, "loop.json")
+    if (!running(lock, minutes))
+      for (;;) {
+        replace(lock, JSON.stringify({ pid: process.pid, minutes }))
+        await Bun.sleep(minutes * 60_000)
+        await sync(who, option(args, "--cli"))
+      }
+  }
+}
+
+if (import.meta.main) await main(process.argv.slice(2), account())
+`;
+var init_launcher = () => {};
+
+import { existsSync as existsSync8, readdirSync as readdirSync7, readFileSync as readFileSync8, realpathSync as realpathSync4, statSync as statSync3 } from "fs";
+import { dirname as dirname28, isAbsolute as isAbsolute20, join as join61, relative as relative10, sep as sep9 } from "path";
+var below = (path, home) => {
+  const windows = process.platform === "win32";
+  const from = windows ? relative10(home.toLowerCase(), path.toLowerCase()) : relative10(home, path);
+  return from !== "" && from !== ".." && !from.startsWith(`..${sep9}`) && !isAbsolute20(from);
+}, printed = (command) => {
+  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} });
+  return done.exitCode === 0 ? done.stdout.toString().trim().split(`
+`)[0]?.split(":") : undefined;
+}, databaseEntry = (database, id) => {
+  const inFile = try_2(() => readFileSync8(`/etc/${database}`, "utf8").split(`
+`).map((line) => line.split(":")).find((entry) => entry[2] === id)).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  return runSync2(inFile) ?? printed(["/usr/bin/getent", database, id]);
+}, privateGidFrom = (name, gid, group) => name !== undefined && name !== "" && group === name && /^\d+$/.test(gid ?? "") ? Number(gid) : undefined, privateGroupId = () => runSync2(try_2(() => {
+  const uid = process.getuid?.();
+  if (uid === undefined || process.platform === "win32")
+    return;
+  const darwin = process.platform === "darwin";
+  const passwd = darwin ? printed(["/usr/bin/id", "-P"]) : databaseEntry("passwd", String(uid));
+  const [name, gid] = [passwd?.[0], passwd?.[3]];
+  if (!name || gid === undefined || !/^\d+$/.test(gid))
+    return;
+  const group = darwin ? printed(["/usr/bin/id", "-gn", name])?.[0] : databaseEntry("group", gid)?.[0];
+  return privateGidFrom(name, gid, group);
+}).pipe(orElseSucceed2(() => {
+  return;
+}))), PrivateGroup, privateGroup2, LOADED = 2000, MISSING = "missing", ownerFlaw = (path, privateGid) => {
+  const uid = process.getuid?.();
+  if (uid === undefined || process.platform === "win32")
+    return;
+  const { uid: owner, gid, mode } = statSync3(path);
+  if (owner !== uid)
+    return "owned by another account";
+  if ((mode & 2) !== 0)
+    return "writable by others";
+  if ((mode & 16) !== 0 && gid !== privateGid)
+    return "writable by its group";
+  return;
+}, found = (where, why) => why === undefined || why === MISSING ? why : `${where} is ${why}`, cliFlaw = (script, home, privateGid) => {
+  if (!isAbsolute20(script))
+    return "not an absolute path";
+  return runSync2(try_2(() => {
+    const real = realpathSync4(script);
+    const root = realpathSync4(home);
+    const folder = dirname28(real);
+    if (!below(folder, root))
+      return "outside your home";
+    const own = ownerFlaw(real, privateGid);
+    if (own !== undefined)
+      return own;
+    for (let up = folder;up !== root && up !== dirname28(up); up = dirname28(up)) {
+      const above = found("a folder above it", ownerFlaw(up, privateGid));
+      if (above !== undefined)
+        return above;
+    }
+    let seen = 0;
+    const look = (dir) => {
+      for (const entry of readdirSync7(dir, { withFileTypes: true })) {
+        seen += 1;
+        if (seen > LOADED)
+          return "holds too many files to check";
+        const path = join61(dir, entry.name);
+        if (entry.isSymbolicLink())
+          return "something it loads is a link";
+        const bad = found("something it loads", ownerFlaw(path, privateGid));
+        if (bad !== undefined)
+          return bad;
+        const deeper = entry.isDirectory() ? look(path) : undefined;
+        if (deeper !== undefined)
+          return deeper;
+      }
+      return;
+    };
+    const manifest = join61(dirname28(folder), "package.json");
+    return look(folder) ?? (below(dirname28(folder), root) && existsSync8(manifest) ? found("something it loads", ownerFlaw(manifest, privateGid)) : undefined);
+  }).pipe(orElseSucceed2(() => MISSING)));
+};
+var init_trust = __esm(() => {
+  init_dist();
+  PrivateGroup = class PrivateGroup extends Service()("holyagent/PrivateGroup") {
+  };
+  privateGroup2 = serviceOption2(PrivateGroup).pipe(map5((injected) => isSome2(injected) ? injected.value : privateGroupId()));
+});
+
+var exports_schedule2 = {};
+__export(exports_schedule2, {
+  CloudLoop: () => CloudLoop,
+  Cron: () => Cron,
+  LAUNCHER_FILE: () => LAUNCHER_FILE,
+  LAUNCHER_TEXT: () => LAUNCHER_TEXT,
+  PrivateGroup: () => PrivateGroup,
+  SCHEDULE_FILE: () => SCHEDULE_FILE,
+  SCHEDULE_TITLE: () => SCHEDULE_TITLE,
+  ScheduleFailed: () => ScheduleFailed,
+  describeSchedule: () => describeSchedule,
+  loopCommand: () => loopCommand,
+  reconcileSchedule: () => reconcileSchedule
+});
+import { existsSync as existsSync9, readFileSync as readFileSync9, rmSync as rmSync6 } from "fs";
+import { dirname as dirname29, join as join62 } from "path";
+var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launcher, minutes, cli, env) => {
+  const config = cli === undefined ? undefined : join62(dirname29(cli), "empty-bunfig.toml");
+  return {
+    cmd: [
+      process.execPath,
+      "--no-env-file",
+      ...config !== undefined && existsSync9(config) ? [`--config=${config}`] : [],
+      launcher,
+      "--every",
+      String(minutes),
+      ...cli === undefined ? [] : ["--cli", cli]
+    ],
+    cwd: homeDirectory2(env)
+  };
+}, liveLoop, Registered, decodeRegistered, readRegistered = (folder) => try_2(() => readFileSync9(join62(folder, SCHEDULE_FILE), "utf8")).pipe(map5((text) => {
+  const decoded = decodeRegistered(text);
+  return isSome2(decoded) ? decoded.value : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), sameRegistration = (left, right) => left.minutes === right.minutes && left.cron === right.cron, launcherText = (folder) => try_2(() => readFileSync9(join62(folder, LAUNCHER_FILE), "utf8")).pipe(orElseSucceed2(() => {
+  return;
+})), launcherHeader = (by) => `// HolyAgent ${by} launcher
+`, LAUNCHER_TEXT, HEADER, launcherState = (folder) => map5(launcherText(folder), (text) => {
+  if (text === LAUNCHER_TEXT)
+    return "current";
+  const by = text === undefined ? undefined : HEADER.exec(text)?.[1];
+  return by !== undefined && Bun.semver.order(by, version) > 0 ? "newer" : "stale";
+}), put = (folder, name, text) => secureFolder(folder).pipe(andThen2(writeFileAtomic(join62(folder, name), text, OWNER_ONLY)), mapError2((error) => new ScheduleFailed({ detail: error.message }))), writeLauncher = (folder) => launcherState(folder).pipe(flatMap2((state) => state === "stale" ? put(folder, LAUNCHER_FILE, LAUNCHER_TEXT) : void_3), as2(join62(folder, LAUNCHER_FILE))), failed5 = (env, detail) => ({ kind: "failed", detail: boundedLine(detail, homeDirectory2(env)) }), cloudLoop = (env, folder, options, wanted) => gen2(function* () {
+  if (!wanted || !options.bootstrap)
+    return { kind: "idle" };
+  const dryRun = options.dryRun === true;
+  const minutes = yield* telemetrySyncInterval(env);
+  if (dryRun)
+    return { kind: "loop", minutes };
+  const injected = yield* serviceOption2(CloudLoop);
+  if (isNone2(injected) && !(yield* ownsHome(env)))
+    return { kind: "refused", reason: FOREIGN_HOME };
+  if (options.cloud === true)
+    yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }));
+  const launcher = yield* writeLauncher(folder);
+  const own = options.cli ?? Bun.main;
+  const cli = cliFlaw(own, homeDirectory2(env), yield* privateGroup2) === undefined ? own : undefined;
+  yield* (isSome2(injected) ? injected.value : liveLoop).start(launcher, minutes, cli, env);
+  return { kind: "loop", minutes };
+}), removeJob = (env, folder, recorded) => gen2(function* () {
+  const scheduler = yield* cronFor(env);
+  if ("refused" in scheduler)
+    return recorded ? { kind: "refused", reason: scheduler.refused } : { kind: "idle" };
+  const removal = tryPromise2({
+    try: () => scheduler.cron.remove(SCHEDULE_TITLE),
+    catch: (cause) => new ScheduleFailed({ detail: errorMessage(cause) })
+  });
+  if (recorded)
+    yield* removal;
+  else
+    yield* removal.pipe(ignore2);
+  yield* try_2(() => {
+    rmSync6(join62(folder, SCHEDULE_FILE), { force: true });
+    rmSync6(join62(folder, LAUNCHER_FILE), { force: true });
+    rmSync6(join62(folder, NOTICE_FILE), { force: true });
+  }).pipe(ignore2);
+  return recorded ? { kind: "removed" } : { kind: "idle" };
+}), saveRegistered = (folder, registered) => put(folder, SCHEDULE_FILE, JSON.stringify(registered)), reconcile2 = (env, options) => gen2(function* () {
+  const folder = userTelemetryFolder(env);
+  if (folder === undefined)
+    return { kind: "idle" };
+  const wanted = options.undo !== true && !optedOut(env) && (yield* telemetryAutosyncAny(env));
+  if (options.cloud === true || inCloud(env))
+    return yield* cloudLoop(env, folder, options, wanted);
+  const registered = yield* readRegistered(folder);
+  if (!wanted) {
+    const recorded = registered !== undefined || (yield* launcherText(folder)) !== undefined;
+    if (!recorded && options.undo !== true)
+      return { kind: "idle" };
+    if (options.dryRun === true)
+      return recorded ? { kind: "removed" } : { kind: "idle" };
+    return yield* removeJob(env, folder, recorded);
+  }
+  if (isNone2(yield* serviceOption2(Cron)) && !(yield* ownsHome(env)))
+    return { kind: "refused", reason: FOREIGN_HOME };
+  const minutes = yield* telemetrySyncInterval(env);
+  const pattern = syncCron(minutes);
+  if (pattern === undefined)
+    return yield* new ScheduleFailed({ detail: `${minutes} minutes has no cron pattern` });
+  const own = options.cli ?? Bun.main;
+  const cli = options.bootstrap && cliFlaw(own, homeDirectory2(env), yield* privateGroup2) === undefined ? own : registered?.cli;
+  const next = {
+    minutes,
+    cron: pattern,
+    ...cli === undefined ? {} : { cli }
+  };
+  if (registered !== undefined && sameRegistration(registered, next) && (yield* launcherState(folder)) !== "stale") {
+    if (options.dryRun !== true) {
+      if (registered.cli !== next.cli)
+        yield* saveRegistered(folder, next);
+      else
+        yield* secureFolder(folder);
+    }
+    return { kind: "current", minutes };
+  }
+  if (registered === undefined && !options.bootstrap)
+    return { kind: "unscheduled" };
+  const changed = registered === undefined ? {} : { previous: registered.minutes };
+  if (options.dryRun === true)
+    return { kind: "registered", minutes, pattern, ...changed };
+  const scheduler = yield* cronFor(env);
+  if ("refused" in scheduler)
+    return { kind: "refused", reason: scheduler.refused };
+  const launcher = yield* writeLauncher(folder);
+  yield* tryPromise2({
+    try: () => scheduler.cron(launcher, pattern, SCHEDULE_TITLE),
+    catch: (cause) => new ScheduleFailed({ detail: errorMessage(cause) })
+  });
+  yield* saveRegistered(folder, next);
+  return { kind: "registered", minutes, pattern, ...changed };
+}).pipe(catch_2((cause) => succeed6(failed5(env, errorDetail(cause))))), keepNotice = (env, outcome) => gen2(function* () {
+  const folder = userTelemetryFolder(env);
+  if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled")
+    return;
+  if (isNone2(yield* serviceOption2(Cron)) && !(yield* ownsHome(env)))
+    return;
+  yield* noticeFor(folder, env, outcome);
+}), noticeFor = (folder, env, outcome) => outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory2(env))}
+`).pipe(ignore2) : try_2(() => {
+  const file = join62(folder, NOTICE_FILE);
+  if (!readFileSync9(file, "utf8").startsWith(LAUNCHER_REFUSED))
+    rmSync6(file, { force: true });
+}).pipe(ignore2), reconcileSchedule = (env, options) => reconcile2(env, options).pipe(tap2((outcome) => options.dryRun === true ? void_3 : keepNotice(env, outcome))), describeSchedule = (env) => gen2(function* () {
+  if (!(yield* telemetryAutosyncAny(env)))
+    return "off";
+  const minutes = yield* telemetrySyncInterval(env);
+  if (inCloud(env))
+    return `cloud: at the end of a turn and every ${minutes} minutes while the container lives`;
+  const folder = userTelemetryFolder(env);
+  const registered = folder === undefined ? undefined : yield* readRegistered(folder);
+  const failure = folder === undefined ? undefined : yield* registrationFailure(folder);
+  if (registered === undefined) {
+    if (failure !== undefined)
+      return `on, but registering the job failed: ${failure}`;
+    const scheduler = yield* cronFor(env);
+    return "refused" in scheduler ? `on, but no job is registered: ${scheduler.refused}` : "on, but no job is registered yet: the next session start registers it, or run `holyagent setup`";
+  }
+  const stale = registered.minutes === minutes ? "" : `; the setting says every ${minutes}, applied at the next setup or scheduled sync`;
+  const refused = failure === undefined ? "" : failure.startsWith(LAUNCHER_REFUSED) ? `; ${failure}` : `; the last registration failed: ${failure}`;
+  return `job ${SCHEDULE_TITLE} every ${registered.minutes} minutes (${registered.cron})${stale}${refused}`;
+});
+var init_schedule2 = __esm(() => {
+  init_sync_interval();
+  init_dist();
+  init_package();
+  init_atomic_file();
+  init_environment3();
+  init_errors9();
+  init_cloud();
+  init_job();
+  init_launcher();
+  init_record3();
+  init_setting();
+  init_trust();
+  init_job();
+  init_trust();
+  ScheduleFailed = class ScheduleFailed extends TaggedError2("ScheduleFailed") {
+    get message() {
+      return `Telemetry schedule failed: ${this.detail}`;
+    }
+  };
+  CloudLoop = class CloudLoop extends Service()("holyagent/CloudLoop") {
+  };
+  liveLoop = {
+    start: (launcher, minutes, cli, env) => try_2({
+      try: () => {
+        const { cmd, cwd } = loopCommand(launcher, minutes, cli, env);
+        Bun.spawn({
+          cmd,
+          cwd,
+          env: { ...env },
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
+          detached: true
+        }).unref();
+      },
+      catch: (cause) => new ScheduleFailed({ detail: errorMessage(cause) })
+    })
+  };
+  Registered = Struct({
+    minutes: Number6,
+    cron: String6,
+    cli: optionalKey2(String6)
+  });
+  decodeRegistered = decodeUnknownOption2(fromJsonString2(Registered), {
+    onExcessProperty: "error"
+  });
+  LAUNCHER_TEXT = `${launcherHeader(version)}${launcher_default}`;
+  HEADER = /^\/\/ HolyAgent (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) launcher\n/;
+});
+
 var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), exports_marker))), writeTelemetrySetting = (env, integration, name, value) => gen2(function* () {
   const core = yield* loadSettings();
   const sources = { env, root: undefined };
@@ -40023,6 +40931,7 @@ __export(exports_repository, {
   branchOf: () => branchOf,
   clearRemote: () => clearRemote,
   configuredRemotes: () => configuredRemotes,
+  markSent: () => markSent,
   neutralFolder: () => neutralFolder,
   nullDevice: () => nullDevice,
   recordingAllowed: () => recordingAllowed,
@@ -40033,17 +40942,18 @@ __export(exports_repository, {
 });
 import {
   appendFileSync as appendFileSync3,
-  existsSync as existsSync7,
-  mkdirSync as mkdirSync5,
-  readdirSync as readdirSync5,
-  readFileSync as readFileSync7,
+  existsSync as existsSync10,
+  mkdirSync as mkdirSync6,
+  readdirSync as readdirSync8,
+  readFileSync as readFileSync10,
   renameSync as renameSync4,
-  rmSync as rmSync6,
-  statSync as statSync3,
+  rmSync as rmSync7,
+  statSync as statSync4,
+  utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname27, isAbsolute as isAbsolute19, join as join59, resolve as resolve18 } from "path";
-var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute19(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
+import { delimiter as delimiter3, dirname as dirname30, isAbsolute as isAbsolute21, join as join63, resolve as resolve19 } from "path";
+var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute21(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
     if (value === undefined || !(PASSED_VARIABLES.has(key) || forGh && GH_VARIABLES.has(key)))
@@ -40069,21 +40979,21 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     stdout: new TextDecoder().decode(stdout).trim(),
     stderr: stderr.trim()
   })), catchDefect2(() => succeed6({ code: -2, stdout: "", stderr: `${name} could not be started` })));
-}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve18(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
-  try: () => void mkdirSync5(folder, { recursive: true }),
+}, IDENTITY, git5 = (folder, env, args) => runProgram("git", env, ["--literal-pathspecs", "-C", resolve19(folder), ...IDENTITY, ...args]), CONCURRENT_WRITE, gitConfigWrite = (folder, env, args, attempt = 1) => git5(folder, env, args).pipe(flatMap2((result) => result.code !== 0 && attempt < 20 && CONCURRENT_WRITE.test(result.stderr) ? sleep2("25 millis").pipe(andThen2(gitConfigWrite(folder, env, args, attempt + 1))) : succeed6(result))), gitOk = (step, folder, env, args) => git5(folder, env, args).pipe(flatMap2((result) => result.code === 0 ? succeed6(result.stdout) : fail5(new TelemetryFailed({ step, detail: result.stderr || `exit ${result.code}` })))), ensureFolder = (folder) => try_2({
+  try: () => void mkdirSync6(folder, { recursive: true }),
   catch: (cause) => new TelemetryFailed({ step: "folder", detail: String(cause) })
 }), INFO_FILES, writeInfoFiles = (folder) => try_2({
   try: () => {
-    const info = join59(folder, ".git", "info");
-    mkdirSync5(info, { recursive: true });
+    const info = join63(folder, ".git", "info");
+    mkdirSync6(info, { recursive: true });
     for (const [name, body] of Object.entries(INFO_FILES)) {
-      const file = join59(info, name);
-      if (!existsSync7(file) || readFileSync7(file, "utf8") !== body)
+      const file = join63(info, name);
+      if (!existsSync10(file) || readFileSync10(file, "utf8") !== body)
         writeFileSync5(file, body);
     }
   },
   catch: (cause) => new TelemetryFailed({ step: "config", detail: String(cause) })
-}), ensureRepository = (folder, env) => (existsSync7(join59(folder, ".git", "HEAD")) && existsSync7(join59(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
+}), ensureRepository = (folder, env) => (existsSync10(join63(folder, ".git", "HEAD")) && existsSync10(join63(folder, ".git", "config")) ? void_3 : ensureFolder(folder).pipe(andThen2(gitConfigWrite(folder, env, ["init", "-q"])), flatMap2((result) => result.code === 0 ? void_3 : fail5(new TelemetryFailed({
   step: "init",
   detail: result.stderr || `exit ${result.code}`
 }))))).pipe(andThen2(writeInfoFiles(folder))), recordingAllowed = (folder, env) => optedOut(env) || markerSet(folder) ? succeed6(false) : telemetryEnabled(env, harnessOf2(env)), setRemote = (folder, env, url) => gen2(function* () {
@@ -40098,7 +41008,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         detail: set.stderr || `exit ${set.code}`
       });
   }
-  rmSync6(join59(folder, SYNCED_FILE), { force: true });
+  rmSync7(join63(folder, SYNCED_FILE), { force: true });
 }), adoptRemote = (folder, env, url) => gen2(function* () {
   yield* ensureRepository(folder, env);
   if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code === 0)
@@ -40112,13 +41022,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: added.stderr || `exit ${added.code}`
     });
   }
-  rmSync6(join59(folder, SYNCED_FILE), { force: true });
+  rmSync7(join63(folder, SYNCED_FILE), { force: true });
   return true;
 }), adoptRemoteInBackground = (folder, env, url) => adoptRemote(folder, env, url).pipe(catch_2((error) => saveOutcome(folder, {
   at: new Date().toISOString(),
   error: `the remote chosen at setup could not be set: ${error.message}`
 }).pipe(as2(false)))), clearRemote = (folder, env) => gen2(function* () {
-  if (!existsSync7(join59(folder, ".git")))
+  if (!existsSync10(join63(folder, ".git")))
     return false;
   if ((yield* git5(folder, env, ["remote", "get-url", "origin"])).code !== 0)
     return false;
@@ -40129,7 +41039,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       detail: removed.stderr || `exit ${removed.code}`
     });
   return true;
-}), configuredRemotes = (folder, env) => existsSync7(join59(folder, ".git")) ? git5(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
+}), configuredRemotes = (folder, env) => existsSync10(join63(folder, ".git")) ? git5(folder, env, ["config", "--get-all", "remote.origin.url"]).pipe(map5((result) => result.code === 0 ? result.stdout.split(`
 `) : []), map5((urls) => urls.filter((url) => url !== ""))) : succeed6([]), scrub = (url) => url.replace(/\/\/[^/]*@/, "//"), urlsOf = (folder, env) => gen2(function* () {
   const lines = (text) => text.split(`
 `).filter((line) => line !== "");
@@ -40147,21 +41057,21 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     ],
     shown: [...new Set([...lines(fetching.stdout), ...lines(pushing.stdout)])]
   };
-}), remoteOf = (folder, env) => existsSync7(join59(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
-  const events = join59(folder, EVENTS_FOLDER);
-  if (!existsSync7(events))
+}), remoteOf = (folder, env) => existsSync10(join63(folder, ".git")) ? urlsOf(folder, env).pipe(map5(({ shown: urls }) => urls.length === 0 ? undefined : urls.map((url) => clean(scrub(url), 200)).join(", "))) : succeed6(undefined), scanRunFiles = (folder) => {
+  const events = join63(folder, EVENTS_FOLDER);
+  if (!existsSync10(events))
     return { files: [], warnings: [] };
-  const entries = readdirSync5(events, { withFileTypes: true });
+  const entries = readdirSync8(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
-    path: join59(events, entry.name)
+    path: join63(events, entry.name)
   }));
   const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
-  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync5(join59(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync8(join63(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
-    path: join59(events, entry.name, file.name)
+    path: join63(events, entry.name, file.name)
   })));
   const sorted = [...flat, ...owned].toSorted((a, b) => a.machine.localeCompare(b.machine) || a.name.localeCompare(b.name));
   const kept = sorted.slice(0, MAX_RUN_FILES);
@@ -40176,15 +41086,23 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       ...small.warnings
     ]
   };
-}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome = (folder) => try_2(() => readFileSync7(join59(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
+}, runFiles = (folder) => scanRunFiles(folder).files, SyncOutcome, decodeOutcome2, readOutcome = (folder) => try_2(() => readFileSync10(join63(folder, PUSH_FILE), "utf8")).pipe(map5((text) => {
   const decoded = decodeOutcome2(text);
   return decoded._tag === "Some" ? decoded.value : undefined;
 }), orElseSucceed2(() => {
   return;
-})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync5(join59(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), countLines = (path) => {
+})), saveOutcome = (folder, outcome) => try_2(() => writeFileSync5(join63(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore2), markSent = (folder, startedAt) => {
+  const file = join63(folder, SENT_FILE);
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
+  return try_2(() => {
+    writeFileSync5(temporary, "", { flag: "wx", mode: 384 });
+    utimesSync(temporary, startedAt / 1000, startedAt / 1000);
+    renameSync4(temporary, file);
+  }).pipe(ensuring2(try_2(() => rmSync7(temporary, { force: true })).pipe(ignore2)), ignore2);
+}, countLines = (path) => {
   let count = 0;
   let last = "";
-  for (const line of readFileSync7(path, "utf8").split(`
+  for (const line of readFileSync10(path, "utf8").split(`
 `)) {
     if (line === "" || line.length > MAX_LINE_CHARS)
       continue;
@@ -40201,7 +41119,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const last = yield* try_2(() => JSON.parse(newest)).pipe(orElseSucceed2(() => {
     return;
   }));
-  const repository = existsSync7(join59(folder, ".git"));
+  const repository = existsSync10(join63(folder, ".git"));
   const dirty = repository ? (yield* git5(folder, env, ["status", "--porcelain", "--", EVENTS_FOLDER])).stdout : "";
   const problem = yield* telemetryConfigProblem(env);
   return {
@@ -40220,26 +41138,26 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     warnings: [...problem === undefined ? [] : [problem], ...warnings]
   };
 }), DAY_FILE, ADOPTED_FILE = "holyagent-adopted", adoptFlatFiles = (folder, env, machine) => gen2(function* () {
-  const done = join59(folder, ".git", ADOPTED_FILE);
-  if (existsSync7(done))
+  const done = join63(folder, ".git", ADOPTED_FILE);
+  if (existsSync10(done))
     return;
-  const fetched = existsSync7(join59(folder, ".git", "FETCH_HEAD"));
+  const fetched = existsSync10(join63(folder, ".git", "FETCH_HEAD"));
   yield* try_2({
     try: () => {
-      const events = join59(folder, EVENTS_FOLDER);
-      const own = join59(events, machine);
-      if (!fetched && !existsSync7(join59(own, MACHINE_META_FILE)))
-        for (const entry of readdirSync5(events, { withFileTypes: true })) {
+      const events = join63(folder, EVENTS_FOLDER);
+      const own = join63(events, machine);
+      if (!fetched && !existsSync10(join63(own, MACHINE_META_FILE)))
+        for (const entry of readdirSync8(events, { withFileTypes: true })) {
           if (!entry.isFile() || !DAY_FILE.test(entry.name))
             continue;
-          const source = join59(events, entry.name);
-          const target = join59(own, entry.name);
+          const source = join63(events, entry.name);
+          const target = join63(own, entry.name);
           if (sizeOf(source) + sizeOf(target) > MAX_FILE_BYTES)
             continue;
-          mkdirSync5(own, { recursive: true });
-          if (existsSync7(target)) {
-            appendFileSync3(target, readFileSync7(source));
-            rmSync6(source);
+          mkdirSync6(own, { recursive: true });
+          if (existsSync10(target)) {
+            appendFileSync3(target, readFileSync10(source));
+            rmSync7(source);
           } else
             renameSync4(source, target);
         }
@@ -40249,12 +41167,12 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   });
 }), writeMeta = (folder, machine, name) => try_2({
   try: () => {
-    const file = join59(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
+    const file = join63(folder, EVENTS_FOLDER, machine, MACHINE_META_FILE);
     const body = `${JSON.stringify({ id: machine, name })}
 `;
-    if (existsSync7(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync7(file, "utf8") === body)
+    if (existsSync10(file) && sizeOf(file) === Buffer.byteLength(body) && readFileSync10(file, "utf8") === body)
       return;
-    mkdirSync5(dirname27(file), { recursive: true });
+    mkdirSync6(dirname30(file), { recursive: true });
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
@@ -40306,8 +41224,8 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     const theirs = yield* blobAt(folder, env, path, `:3:${path}`);
     yield* try_2({
       try: () => {
-        const file = join59(folder, path);
-        const appended = existsSync7(file) ? withoutMarkers(readFileSync7(file, "utf8")) : "";
+        const file = join63(folder, path);
+        const appended = existsSync10(file) ? withoutMarkers(readFileSync10(file, "utf8")) : "";
         writeFileSync5(file, unionOfLines(ours, theirs, appended));
       },
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
@@ -40363,8 +41281,8 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   }
   const rescued = [];
   for (const path of new Set([...candidates, ...conflicted])) {
-    const file = join59(folder, path);
-    if (!existsSync7(file) || sizeOf(file) > MAX_FILE_BYTES)
+    const file = join63(folder, path);
+    if (!existsSync10(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     const known = new Set;
     const refs = [
@@ -40379,7 +41297,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
         known.add(line);
     }
     const working = yield* try_2({
-      try: () => withoutMarkers(readFileSync7(file, "utf8")),
+      try: () => withoutMarkers(readFileSync10(file, "utf8")),
       catch: (cause) => new TelemetryFailed({ step: "merge", detail: String(cause) })
     });
     const lines = working.split(`
@@ -40390,9 +41308,9 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   return rescued;
 }), PART_LIMIT = 140, restoreRuns = (folder, rescued) => forEach2(rescued, ({ path, lines }) => try_2({
   try: () => {
-    const file = join59(folder, path);
-    mkdirSync5(dirname27(file), { recursive: true });
-    const text = existsSync7(file) ? readFileSync7(file, "utf8") : "";
+    const file = join63(folder, path);
+    mkdirSync6(dirname30(file), { recursive: true });
+    const text = existsSync10(file) ? readFileSync10(file, "utf8") : "";
     const present = new Set(text.split(`
 `));
     const missing = [...new Set(lines)].filter((line) => !present.has(line));
@@ -40468,23 +41386,23 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), STALE_LOCK_MS, lockFilesIn = (gitDir) => {
   const found = [];
   const visit = (dir, deep) => {
-    for (const entry of readdirSync5(dir, { withFileTypes: true })) {
+    for (const entry of readdirSync8(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (deep)
-          visit(join59(dir, entry.name), true);
+          visit(join63(dir, entry.name), true);
       } else if (entry.name.endsWith(".lock"))
-        found.push(join59(dir, entry.name));
+        found.push(join63(dir, entry.name));
     }
   };
   visit(gitDir, false);
-  visit(join59(gitDir, "refs"), true);
+  visit(join63(gitDir, "refs"), true);
   return found;
 }, clearStaleLocks = (folder) => gen2(function* () {
-  const locks = yield* try_2(() => lockFilesIn(join59(folder, ".git"))).pipe(orElseSucceed2(() => []));
+  const locks = yield* try_2(() => lockFilesIn(join63(folder, ".git"))).pipe(orElseSucceed2(() => []));
   for (const lock of locks)
     yield* try_2(() => {
-      if (Date.now() - statSync3(lock).mtimeMs > STALE_LOCK_MS)
-        rmSync6(lock, { force: true });
+      if (Date.now() - statSync4(lock).mtimeMs > STALE_LOCK_MS)
+        rmSync7(lock, { force: true });
     }).pipe(ignore2);
 }), dropMarkerLines = (folder, env) => gen2(function* () {
   const listed = yield* gitOk("status", folder, env, [
@@ -40499,12 +41417,12 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   let dropped = 0;
   for (const entry of listed.split("\x00")) {
     const path = entry.replace(/^.{1,2} /, "");
-    const file = join59(folder, path);
-    if (!RUN_PATH.test(path) || !existsSync7(file) || sizeOf(file) > MAX_FILE_BYTES)
+    const file = join63(folder, path);
+    if (!RUN_PATH.test(path) || !existsSync10(file) || sizeOf(file) > MAX_FILE_BYTES)
       continue;
     dropped += yield* try_2({
       try: () => {
-        const text = readFileSync7(file, "utf8");
+        const text = readFileSync10(file, "utf8");
         const kept = withoutMarkers(text);
         if (kept === text)
           return 0;
@@ -40679,6 +41597,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), sync4 = (folder, env) => gen2(function* () {
   if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
     return { committed: false, pushed: false };
+  const startedAt = Date.now();
   yield* clearStaleLocks(folder);
   yield* ensureRepository(folder, env);
   const adoptable = yield* adoptableRemote(folder, env);
@@ -40708,6 +41627,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const note = [skipped, published.note].filter((part) => part !== undefined).join("; ");
   const reported = note === "" ? published : { ...published, note };
   yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported });
+  yield* markSent(folder, startedAt);
   return { committed: changed, pushed: true, ...reported };
 });
 var init_repository = __esm(() => {
@@ -40929,7 +41849,32 @@ ${made.stdout}`))
     const others = yield* forEach2(HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder), (harness) => forgetIn(env, harness, urls, dryRun));
     return [...own, ...others.flat(), ...forgotten];
   }).pipe(catch_2((error) => succeed6([`! telemetry: could not remove the remote: ${errorMessage(error)}`])));
-}, applyTelemetryChoices, TelemetryPrompt, withTerminal = (use) => acquireUseRelease2(sync2(() => {
+}, applyTelemetryChoices, every = (minutes) => minutes === 1 ? "every minute" : `every ${minutes} minutes`, scheduleLines = (outcome, dryRun) => {
+  const did = (past, base) => dryRun ? `would ${base}` : past;
+  switch (outcome.kind) {
+    case "idle":
+    case "unscheduled":
+      return [];
+    case "current":
+      return [present(`telemetry: background sync job already runs ${every(outcome.minutes)}`)];
+    case "registered":
+      return [
+        added(outcome.previous === undefined ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})` : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)} instead of ${every(outcome.previous)} (cron ${outcome.pattern})`)
+      ];
+    case "removed":
+      return [
+        skipped(`telemetry: ${did("removed", "remove")} the background sync job (Bun.cron.remove)`)
+      ];
+    case "loop":
+      return [
+        added(`telemetry: ${did("started", "start")} the background sync loop of this cloud container, ${every(outcome.minutes)}; records also leave at the end of each turn`)
+      ];
+    case "refused":
+      return [hint(`telemetry: background sync is not scheduled: ${outcome.reason}`)];
+    case "failed":
+      return [`! telemetry: background sync job: ${outcome.detail}`];
+  }
+}, scheduleStep, TelemetryPrompt, withTerminal = (use) => acquireUseRelease2(sync2(() => {
   const lines = createInterface({ input: process.stdin });
   return { lines, next: lines[Symbol.asyncIterator]() };
 }), ({ next }) => use((question) => promise2(() => {
@@ -40978,6 +41923,7 @@ var init_choices = __esm(() => {
   init_folder();
   init_gh();
   init_remote();
+  init_schedule2();
   init_shared_remote();
   init_switch();
   TAKEN = /already exists|already taken|name already/i;
@@ -40991,6 +41937,11 @@ var init_choices = __esm(() => {
     if (choices.autosync !== undefined)
       lines.push(...yield* autosyncLines(env, harness, choices.autosync, dryRun));
     return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
+  });
+  scheduleStep = fn2("scheduleStep")(function* (env, options) {
+    const outcome = yield* reconcileSchedule(env, { ...options, bootstrap: true });
+    const lines = scheduleLines(outcome, options.dryRun === true);
+    return { lines, ok: outcome.kind !== "failed" };
   });
   TelemetryPrompt = class TelemetryPrompt extends Service()("holyagent/TelemetryPrompt") {
   };
@@ -41066,7 +42017,7 @@ Record how HolyAgent runs on this machine?`, ["Yes, record it (recommended)", "N
     }
     let autosync;
     if (remote !== undefined || current !== undefined) {
-      const sync = yield* choose(ask, "Share the records with the remote in the background (at most once an hour)?", [
+      const sync = yield* choose(ask, "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?", [
         "Yes, sync in the background (recommended)",
         "No, only when I run `holyagent telemetry sync`"
       ]);
@@ -41086,7 +42037,7 @@ Record how HolyAgent runs on this machine?`, ["Yes, record it (recommended)", "N
   });
 });
 
-import { realpathSync as realpathSync3 } from "fs";
+import { realpathSync as realpathSync5 } from "fs";
 var implication = (channel) => channel === "latest" || channel === "dev" ? `each start of a cloud environment runs what holyagent@${channel} is then` : `each start of a cloud environment runs ${channel}, which never changes`, notChosen = (started) => hint(`channel: not chosen yet${started === undefined ? "" : ` (this run was started as holyagent@${started}, which is not saved)`}; the cloud setup line runs latest. Choose with --channel latest|dev|<version>`), channelStep;
 var init_setup_channel = __esm(() => {
   init_settings_lazy();
@@ -41104,7 +42055,7 @@ var init_setup_channel = __esm(() => {
         return { lines: [], ok: true };
       const roots = step.installedPackageRoot === undefined ? [] : [
         step.installedPackageRoot,
-        yield* try_2(() => realpathSync3(step.installedPackageRoot)).pipe(orElseSucceed2(() => step.installedPackageRoot))
+        yield* try_2(() => realpathSync5(step.installedPackageRoot)).pipe(orElseSucceed2(() => step.installedPackageRoot))
       ];
       return { lines: [notChosen(bunxReleaseChannel(env, roots))], ok: true };
     }
@@ -41138,19 +42089,19 @@ __export(exports_setup2, {
   turnOffReport: () => turnOffReport,
   turnOnReport: () => turnOnReport
 });
-import { join as join60 } from "path";
+import { join as join64 } from "path";
 var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
   cwd,
   env,
   host: "claude",
   execution: DEFAULT_CONFIG,
   authorize: () => true
-}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed = (report, cloud) => {
+}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed2 = (report, cloud) => {
   const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
   return new Verbatim(`${lines.join(`
 `)}
 `, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join60(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join64(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -41217,7 +42168,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
 }, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, telemetryChoices, channelChoice, withChannel, SUMMARY, beforeSummary = (lines, extra) => {
   const last = lines.at(-1);
   return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
-}, withTelemetry, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
+}, withTelemetry, withTelemetryChoices, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
   return {
     path: target === undefined ? ["setup"] : ["setup", target],
     usage,
@@ -41233,7 +42184,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
@@ -41275,7 +42226,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
     }) => gen2(function* () {
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
       const scriptRun = cloudRun && env.CLAUDECODE !== "1";
-      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as2(printed(report, "claude"))) : succeed6(printed(report));
+      const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as2(printed2(report, "claude"))) : succeed6(printed2(report));
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });
@@ -41301,6 +42252,8 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         choices: telemetry,
         dryRun: booleanFlag(args, "dry-run"),
         ask,
+        undo: booleanFlag(args, "undo") && resolved.scope === "user",
+        cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
       }).pipe(flatMap2((applied) => booleanFlag(args, "undo") ? succeed6(applied) : withChannel(applied, {
         env,
@@ -41497,7 +42450,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         return surface === "public" ? yield* saveSetupResult(applied, booleanFlag(args, "dry-run"), env) : yield* finish(applied);
       }
       if (surface === "public" && target === undefined && (stringFlag(args, "codex-home") !== undefined || stringFlag(args, "root-only-catalog") !== undefined || booleanFlag(args, "force")))
-        return printed({
+        return printed2({
           ok: false,
           lines: [
             "! Choose Codex in a terminal, or use holyagent setup codex for unattended provisioning."
@@ -41511,14 +42464,14 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         if (config?.config.pi.enable === true && pi?.provider === undefined && pi?.providers === undefined && !Object.values(pi?.routes ?? {}).some((route) => route.provider !== undefined)) {
           const selectedProfile = yield* configuredPiProfile().pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
           if (selectedProfile instanceof SetupFailure)
-            return printed({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
+            return printed2({ ok: false, lines: [`! Pi profile: ${selectedProfile.message}`] });
           const piEnv = withT3PiProfile(env, selectedProfile);
           const checked = yield* result2(verifyPiAgentDirectory(piEnv, cwd));
           if (checked._tag === "Failure")
-            return printed({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
+            return printed2({ ok: false, lines: [`! Pi profile: ${checked.failure.message}`] });
           const previous = yield* forEach2(piPresenceFiles(piEnv, cwd, resolved.scope), piSettingsSources).pipe(map5((sources) => sources.flat().some(isHolyagentSource)), catchTag2("SetupFailure", (error) => succeed6(error)));
           if (previous instanceof SetupFailure || !previous)
-            return printed({
+            return printed2({
               ok: false,
               lines: [
                 ...interactive.notes,
@@ -41543,7 +42496,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         return yield* runTerminalBrowse(env, cwd, installedPackageRoot, browseBrowser, plan, (line) => emit(`${line.trimEnd()}
 `), undefined, { reopenPaired: booleanFlag(args, "open-browse") });
       }).pipe(catchTag2("SetupFailure", ({ message }) => succeed6({ ok: true, lines: [hint(`OpenCode Browse pending: ${message}`)] })), provide4(Shell.live(env)));
-      return printed({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
+      return printed2({ ok: handoff.ok, lines: [...report.lines, ...handoff.lines] });
     }).pipe(provide4(shellLive(env)))
   };
 }, SETUP_COMMANDS, publicPiSetup = (target) => {
@@ -41683,7 +42636,7 @@ var init_setup3 = __esm(() => {
     channel: "string"
   };
   TELEMETRY_NOTES = [
-    "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+    "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
     "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
@@ -41732,11 +42685,18 @@ var init_setup3 = __esm(() => {
       const form = yield* formOf(args, env, CODEX_USAGE);
       const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
       const channel = yield* channelChoice(args, CODEX_USAGE);
-      const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(flatMap2((applied) => withChannel(applied, { env, choice: channel, dryRun })));
-      const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap2((report) => withTelemetryStep(report)), map5(printed));
+      const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
+        env,
+        harness: "codex",
+        choices: telemetry,
+        dryRun,
+        ask,
+        cloud: booleanFlag(args, "cloud")
+      }).pipe(flatMap2((applied) => withChannel(applied, { env, choice: channel, dryRun })));
+      const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap2((report) => withTelemetryStep(report)), map5(printed2));
       if (booleanFlag(args, "cloud")) {
         const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
-        return printed(yield* withTelemetryStep({
+        return printed2(yield* withTelemetryStep({
           ...report,
           lines: [
             `~ cloud: Codex profile ${stringFlag(args, "codex-home") ?? defaultCodexHome(env, cwd)}; Codex Cloud's use of it is unverified`,
@@ -41768,7 +42728,7 @@ var init_setup3 = __esm(() => {
         }
       });
       if (interactive.kind === "done")
-        return printed(interactive.report);
+        return printed2(interactive.report);
       if (interactive.kind === "applied")
         return yield* saveSetupResult(yield* withTelemetryStep(interactive.report, true), false, env);
       return yield* direct();
@@ -41840,6 +42800,21 @@ var init_setup3 = __esm(() => {
   });
   SUMMARY = /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/;
   withTelemetry = fn2("withTelemetry")(function* (report, options) {
+    const chosen = yield* withTelemetryChoices(report, options);
+    if (options.dryRun && options.choices.autosync !== undefined)
+      return chosen;
+    const step = yield* scheduleStep(options.env, {
+      ...options.undo === true ? { undo: true } : {},
+      ...options.cloud === true ? { cloud: true } : {},
+      ...options.dryRun ? { dryRun: true } : {}
+    });
+    return step.lines.length === 0 ? chosen : {
+      ...chosen,
+      lines: beforeSummary(chosen.lines, step.lines),
+      ok: chosen.ok && step.ok
+    };
+  });
+  withTelemetryChoices = fn2("withTelemetryChoices")(function* (report, options) {
     const { env, harness, choices, dryRun } = options;
     const open = !dryRun && !hasTelemetryChoices(choices) && (options.ask === true || options.remind === true) ? !(yield* telemetryDecided(env)) : false;
     const questions = open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined;
@@ -41880,7 +42855,7 @@ var init_setup3 = __esm(() => {
       run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
         const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
         if (resolved instanceof SetupFailure) {
-          return printed({ lines: [fail8("scope", resolved.message)], ok: false });
+          return printed2({ lines: [fail8("scope", resolved.message)], ok: false });
         }
         const form = yield* formOf(args, env, DOCTOR_USAGE);
         const report = yield* doctor2(coreContext2(cwd, env), {
@@ -41889,7 +42864,7 @@ var init_setup3 = __esm(() => {
           scope: resolved.scope,
           form
         });
-        return printed({
+        return printed2({
           ...report,
           lines: [
             pass("scope", describeScope(resolved)),
@@ -41937,7 +42912,7 @@ var init_setup3 = __esm(() => {
   ];
 });
 
-import { join as join61 } from "path";
+import { join as join65 } from "path";
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.", program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent", INTEGRATION_HINT = "Choose claude, pi or codex.", integrationOf2 = (call) => gen2(function* () {
   const { integrationOf: byName, INTEGRATIONS } = yield* loadSettings();
   const given = stringFlag(call.args, "integration");
@@ -41956,7 +42931,7 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     return result;
   return {
     ...result,
-    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join61(folder, OFF_FILE2) } } : row)
+    rows: result.rows.map((row) => row.key.path === "telemetry.enable" ? { ...row, value: false, source: { layer: "user", via: join65(folder, OFF_FILE2) } } : row)
   };
 }, clearMarkers = (call, key) => {
   const [first] = key.segments;
@@ -42511,7 +43486,7 @@ var init_status = __esm(() => {
   init_gaps();
   init_settings7();
   SYNC = {
-    ask: "Sync the records with the remote in the background, at most once an hour?",
+    ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
     answers: [
       "Yes, sync in the background (recommended): --telemetry-autosync true",
       "No, only when the user runs `holyagent telemetry sync`: --telemetry-autosync false"
@@ -42534,7 +43509,7 @@ __export(exports_report, {
   renderReportText: () => renderReportText,
   telemetryReport: () => telemetryReport
 });
-var RecordFields, decodeLine, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
+var RecordFields, decodeLine2, matchMachines = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id), UNKNOWN2 = "unknown", SAFE_LABEL, labelOf2 = (value) => SAFE_LABEL.test(value) && !looksLikeCredential(value) ? value : UNKNOWN2, decodeRecords = (lines) => {
   const records = [];
   let skipped = 0;
   for (const line of lines) {
@@ -42544,7 +43519,7 @@ var RecordFields, decodeLine, matchMachines = (machines, wanted) => machines.fil
       skipped += 1;
       continue;
     }
-    const decoded = decodeLine(line);
+    const decoded = decodeLine2(line);
     if (decoded._tag === "None") {
       skipped += 1;
       continue;
@@ -42740,7 +43715,7 @@ var init_report3 = __esm(() => {
     machine: optionalKey2(String6),
     error: optionalKey2(String6)
   });
-  decodeLine = decodeUnknownOption2(fromJsonString2(RecordFields));
+  decodeLine2 = decodeUnknownOption2(fromJsonString2(RecordFields));
   SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
   WRAPPING_COMMANDS = new Set(["lease run"]);
 });
@@ -42749,23 +43724,23 @@ var exports_load = {};
 __export(exports_load, {
   loadRecords: () => loadRecords
 });
-import { existsSync as existsSync8 } from "fs";
+import { existsSync as existsSync11 } from "fs";
 import { readdir as readdir14 } from "fs/promises";
-import { basename as basename15, join as join62 } from "path";
+import { basename as basename15, join as join66 } from "path";
 var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", detail: String(cause) }), entries3 = (folder) => tryPromise2({
   try: () => readdir14(folder, { withFileTypes: true }),
   catch: unreadable
 }), text = (file) => tryPromise2({ try: () => Bun.file(file).text(), catch: unreadable }), loadRecords = (folder, self) => gen2(function* () {
-  const events = join62(folder, EVENTS_FOLDER);
-  if (!existsSync8(events))
+  const events = join66(folder, EVENTS_FOLDER);
+  if (!existsSync11(events))
     return { records: [], skipped: 0, warnings: [], machines: [] };
   const top = yield* entries3(events);
   const days = top.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"));
   const machineFolders = top.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
   const folders = machineFolders.slice(0, MAX_MACHINES);
-  const owned = yield* forEach2(folders, ({ name }) => entries3(join62(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join62(events, name, entry.name) })))));
+  const owned = yield* forEach2(folders, ({ name }) => entries3(join66(events, name)).pipe(map5((files) => files.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({ machine: name, file: join66(events, name, entry.name) })))));
   const listed = [
-    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join62(events, name) })),
+    ...days.map(({ name }) => ({ machine: LEGACY_MACHINE, file: join66(events, name) })),
     ...owned.flat()
   ].toSorted((a, b) => a.file.localeCompare(b.file));
   const kept = listed.slice(0, MAX_RUN_FILES);
@@ -42784,7 +43759,7 @@ var decodeMeta, unreadable = (cause) => new TelemetryFailed({ step: "read", deta
     return { records: records.map((record) => ({ ...record, machine })), skipped };
   })));
   const present = [...new Set(decoded.flatMap(({ records }) => records.map((r) => r.machine)))];
-  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join62(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text(join62(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
+  const machines = yield* forEach2(present.toSorted(), (id) => id === LEGACY_MACHINE ? succeed6({ id, name: LEGACY_MACHINE }) : self !== undefined && id === self.id ? succeed6(self) : sizeOf(join66(events, id, MACHINE_META_FILE)) > MAX_META_BYTES ? succeed6({ id, name: id }) : text(join66(events, id, MACHINE_META_FILE)).pipe(map5((body) => {
     const meta = decodeMeta(body);
     const name = meta._tag === "Some" ? meta.value.name : id;
     return { id, name: isMachineName(name) ? name : id };
@@ -42807,11 +43782,44 @@ var init_load4 = __esm(() => {
   decodeMeta = decodeUnknownOption2(fromJsonString2(Struct({ name: String6 })));
 });
 
-import { sep as sep9 } from "path";
+var exports_scheduled = {};
+__export(exports_scheduled, {
+  scheduledRun: () => scheduledRun
+});
+import { existsSync as existsSync12 } from "fs";
+var scheduledRun = (env, script) => gen2(function* () {
+  const synced = [];
+  for (const harness of HARNESSES) {
+    const scoped = { ...env, HOLYAGENT_HOST: harness };
+    const folder = telemetryFolder(harness, scoped, script);
+    if (optedOut(scoped) || !existsSync12(folder) || !(yield* telemetryEnabled(scoped, harness)) || !(yield* telemetryAutosync(scoped, harness)))
+      continue;
+    const done = yield* result2(sync4(folder, scoped));
+    synced.push(done._tag === "Success" ? { harness, result: "synced" } : { harness, result: "failed", detail: done.failure.message });
+  }
+  const schedule = yield* reconcileSchedule(env, { bootstrap: false });
+  const failures = synced.filter(({ result }) => result === "failed");
+  if (failures.length > 0)
+    return yield* new TelemetryFailed({
+      step: "sync",
+      detail: failures.map(({ harness, detail }) => `${harness}: ${detail}`).join("; ")
+    });
+  return { synced, schedule };
+});
+var init_scheduled = __esm(() => {
+  init_dist();
+  init_folder();
+  init_record3();
+  init_repository();
+  init_schedule2();
+  init_setting();
+});
+
+import { sep as sep10 } from "path";
 var PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}", bunFlags = (bunfig) => [
   "--no-env-file",
   `--config=${bunfig}`
-], fillPackageRoot = (prompt, packageRoot, platformPath = { sep: sep9 }, form = {}) => {
+], fillPackageRoot = (prompt, packageRoot, platformPath = { sep: sep10 }, form = {}) => {
   const root = toPosix(packageRoot, platformPath.sep);
   const quote = (value) => "'" + value.replaceAll("'", `'"'"'`) + "'";
   const command = form.rootOnce === true ? `PKG=${quote(root)}; ${[
@@ -42864,7 +43872,7 @@ var init_event = __esm(() => {
   MEDIA = new Set(["image", "video"]);
 });
 
-var Tokens, Line2, decodeLine2, SYNTHETIC = "<synthetic>", CLAUDE_PROVIDER = "anthropic", parseClaudeTranscript = (text) => {
+var Tokens, Line2, decodeLine3, SYNTHETIC = "<synthetic>", CLAUDE_PROVIDER = "anthropic", parseClaudeTranscript = (text) => {
   const usage = new Map;
   const media = [];
   let skipped = 0;
@@ -42872,7 +43880,7 @@ var Tokens, Line2, decodeLine2, SYNTHETIC = "<synthetic>", CLAUDE_PROVIDER = "an
 `)) {
     if (line.trim() === "")
       continue;
-    const decoded = decodeLine2(line);
+    const decoded = decodeLine3(line);
     if (decoded._tag === "None") {
       skipped += 1;
       continue;
@@ -42928,7 +43936,7 @@ var init_claude = __esm(() => {
       }))
     }))
   });
-  decodeLine2 = decodeUnknownOption2(fromJsonString2(Line2));
+  decodeLine3 = decodeUnknownOption2(fromJsonString2(Line2));
 });
 
 var Tokens2, Usage2, Entry2, decodeEntry, tokensOf = (usage) => ({
@@ -43022,14 +44030,14 @@ __export(exports_load2, {
   loadSessions: () => loadSessions,
   sessionFolders: () => sessionFolders
 });
-import { existsSync as existsSync9, statSync as statSync4 } from "fs";
-import { join as join63 } from "path";
+import { existsSync as existsSync13, statSync as statSync5 } from "fs";
+import { join as join67 } from "path";
 var sessionFolders = (env) => ({
-  claude: join63(claudeConfigDirectory(env), "projects"),
-  pi: join63(piAgentDirectory(env), "sessions")
-}), MAX_SESSION_BYTES, files2 = (folder) => existsSync9(folder) ? try_2(() => [
+  claude: join67(claudeConfigDirectory(env), "projects"),
+  pi: join67(piAgentDirectory(env), "sessions")
+}), MAX_SESSION_BYTES, files2 = (folder) => existsSync13(folder) ? try_2(() => [
   ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false })
-]).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync4(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText3 = (file, maxBytes) => gen2(function* () {
+]).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync5(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText3 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => Bun.file(file).stat());
   if (!stat.isFile() || stat.size > maxBytes)
     return;
@@ -44608,8 +45616,8 @@ __export(exports_cloud, {
   exportCodexCloud: () => exportCodexCloud
 });
 import { lstat as lstat16, realpath as realpath11, stat as stat11, writeFile as writeFile11 } from "fs/promises";
-import { basename as basename16, dirname as dirname30, extname, isAbsolute as isAbsolute20, join as join65, relative as relative10, resolve as resolve19, sep as sep10 } from "path";
-var failed5 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
+import { basename as basename16, dirname as dirname33, extname, isAbsolute as isAbsolute22, join as join69, relative as relative11, resolve as resolve20, sep as sep11 } from "path";
+var failed6 = (message) => new SetupFailure({ message }), portableFiles = (version) => [
   {
     path: "plugin.json",
     content: `${JSON.stringify({
@@ -44658,10 +45666,10 @@ var failed5 = (message) => new SetupFailure({ message }), portableFiles = (versi
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...body, central, end]);
 }, inside4 = (root, path) => {
-  const rest = relative10(root, path);
-  return rest !== ".." && !rest.startsWith(`..${sep10}`) && !isAbsolute20(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename16(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed5(failure)))), canonicalHome, destination, exportCodexCloud;
-var init_cloud = __esm(() => {
+  const rest = relative11(root, path);
+  return rest !== ".." && !rest.startsWith(`..${sep11}`) && !isAbsolute22(rest);
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename16(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed6(failure)))), canonicalHome, destination, exportCodexCloud;
+var init_cloud2 = __esm(() => {
   init_dist();
   init_files();
   init_environment3();
@@ -44676,54 +45684,54 @@ var init_cloud = __esm(() => {
       const canonical = yield* tryPromise2({
         try: () => realpath11(ancestor),
         catch: (cause) => cause
-      }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed5(failure))));
+      }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(failed6(failure))));
       if (canonical !== undefined)
-        return join65(canonical, ...missing);
+        return join69(canonical, ...missing);
       if (yield* existsAt(ancestor, failure))
-        return yield* failed5(failure);
-      const parent = dirname30(ancestor);
+        return yield* failed6(failure);
+      const parent = dirname33(ancestor);
       if (parent === ancestor)
-        return yield* failed5(failure);
+        return yield* failed6(failure);
       missing.unshift(basename16(ancestor));
       ancestor = parent;
     }
   });
   destination = fn2("codexCloudArchiveDestination")(function* (env, cwd, output) {
     if (!isOrdinaryZip(output))
-      return yield* failed5("Choose a local .zip file after --output.");
-    const requested = resolve19(cwd, output);
+      return yield* failed6("Choose a local .zip file after --output.");
+    const requested = resolve20(cwd, output);
     if (!isOrdinaryZip(requested))
-      return yield* failed5("Choose a local directory for the plugin ZIP.");
+      return yield* failed6("Choose a local directory for the plugin ZIP.");
     const directory = yield* tryPromise2({
-      try: () => realpath11(dirname30(requested)),
-      catch: () => failed5("The output directory must already exist.")
+      try: () => realpath11(dirname33(requested)),
+      catch: () => failed6("The output directory must already exist.")
     });
     const metadata = yield* tryPromise2({
       try: () => stat11(directory),
-      catch: () => failed5("The output directory could not be inspected.")
+      catch: () => failed6("The output directory could not be inspected.")
     });
     if (!metadata.isDirectory())
-      return yield* failed5("The output parent must be a directory.");
+      return yield* failed6("The output parent must be a directory.");
     if (process.platform === "win32" && directory.startsWith("\\\\"))
-      return yield* failed5("Choose a local directory for the plugin ZIP.");
-    const target = join65(directory, basename16(requested));
+      return yield* failed6("Choose a local directory for the plugin ZIP.");
+    const target = join69(directory, basename16(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
-      join65(homeDirectory2(env), ".codex"),
-      join65(nativeUserHome(env), ".codex"),
-      resolve19(env["HOLYAGENT_HOME"] || join65(homeDirectory2(env), ".holyagent"), "codex"),
-      ...configuredHome === undefined ? [] : [resolve19(cwd, configuredHome)]
+      join69(homeDirectory2(env), ".codex"),
+      join69(nativeUserHome(env), ".codex"),
+      resolve20(env["HOLYAGENT_HOME"] || join69(homeDirectory2(env), ".holyagent"), "codex"),
+      ...configuredHome === undefined ? [] : [resolve20(cwd, configuredHome)]
     ]);
     for (const home of homes) {
       if (inside4(home, requested))
-        return yield* failed5("Choose an output path outside Codex profile directories.");
+        return yield* failed6("Choose an output path outside Codex profile directories.");
       const canonical = yield* canonicalHome(home);
       if (inside4(canonical, target))
-        return yield* failed5("Choose an output path outside Codex profile directories.");
+        return yield* failed6("Choose an output path outside Codex profile directories.");
     }
     const exists = yield* existsAt(target, "The output path could not be inspected.");
     if (exists)
-      return yield* failed5("The output path already exists. Choose a new .zip file.");
+      return yield* failed6("The output path already exists. Choose a new .zip file.");
     return target;
   });
   exportCodexCloud = fn2("exportCodexCloud")(function* (env, cwd, output, dryRun, version = CODEX_ASSET_VERSION) {
@@ -44731,11 +45739,11 @@ var init_cloud = __esm(() => {
     const files = portableFiles(version);
     const size = files.reduce((total, { content }) => total + Buffer.byteLength(content), 0);
     if (size > MAX_ARCHIVE_CONTENT)
-      return yield* failed5("The bundled plugin exceeds the export limit.");
+      return yield* failed6("The bundled plugin exceeds the export limit.");
     if (!dryRun)
       yield* tryPromise2({
         try: () => writeFile11(path, zip3(files), { flag: "wx", mode: 384 }),
-        catch: (cause) => hasCode(cause, "EEXIST") ? failed5("The output path already exists. Choose a new .zip file.") : failed5(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
+        catch: (cause) => hasCode(cause, "EEXIST") ? failed6("The output path already exists. Choose a new .zip file.") : failed6(`Could not write the plugin ZIP at ${path}. If a partial file was created, choose a new output path.`)
       });
     return {
       status: dryRun ? "preview" : "exported",
@@ -44751,7 +45759,7 @@ var init_cloud = __esm(() => {
   });
 });
 
-import { basename as basename17, dirname as dirname31 } from "path";
+import { basename as basename17, dirname as dirname34 } from "path";
 import { fileURLToPath as fileURLToPath4 } from "url";
 
 init_src();
@@ -46938,6 +47946,23 @@ init_legacy();
 init_lock();
 
 init_tree2();
+
+init_dist();
+init_integration2();
+init_cloud();
+init_job();
+init_record3();
+init_setting();
+var scheduleNotice = (env) => gen2(function* () {
+  const folder = userTelemetryFolder(env);
+  if (folder === undefined || optedOut(env) || inCloud(env) || !(yield* integrationEnabled(env, "claude")) || !(yield* telemetryAutosyncAny(env)))
+    return;
+  const failure = yield* registrationFailure(folder);
+  if (failure === undefined)
+    return;
+  return failure.startsWith(LAUNCHER_REFUSED) ? `holyagent: the background telemetry sync job refused something it would run or read (${failure.slice(LAUNCHER_REFUSED.length)}); fix the owner or mode of what it names (for example \`chmod go-w\`); \`holyagent telemetry\` shows this.` : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`;
+});
+
 init_errors6();
 init_identity2();
 
@@ -47246,11 +48271,11 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 
 init_delivery();
 init_dist();
-import { join as join50 } from "path";
+import { join as join52 } from "path";
 
 init_dist();
 import { readdir as readdir11, readFile as readFile8 } from "fs/promises";
-import { basename as basename12, dirname as dirname20, join as join49 } from "path";
+import { basename as basename12, dirname as dirname21, join as join51 } from "path";
 var VERSION3 = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
 var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION3.test(text);
@@ -47288,7 +48313,7 @@ var compareVersions = (left, right) => {
   return Math.sign(first.length - second.length);
 };
 var newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined);
-var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename12(root)) ? succeed6(undefined) : tryPromise2(() => readdir11(dirname20(root), { withFileTypes: true })).pipe(map5((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
+var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename12(root)) ? succeed6(undefined) : tryPromise2(() => readdir11(dirname21(root), { withFileTypes: true })).pipe(map5((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
   return;
 }));
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String6 });
@@ -47314,7 +48339,7 @@ var rootFileReadable = (env) => {
   const root = env.CLAUDE_PLUGIN_ROOT;
   if (root === undefined || root === "")
     return succeed6(false);
-  const file = join50(root, "agents", "holyagent.md");
+  const file = join52(root, "agents", "holyagent.md");
   return tryPromise2(() => Bun.file(file).exists()).pipe(orElseSucceed2(() => false));
 };
 var rootCore = (payload, env, withCore = true) => ROOT_AGENTS.has(payload.agent_type) ? undefined : [ROOT_TAKEOVER, ...withCore ? [ROOT_CORE] : []].join(`
@@ -54610,6 +55635,7 @@ var HOOK_COMMANDS = [
       const notices = [
         incomplete,
         yield* cloudRunNotice(call.env, incomplete),
+        yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call)
       ];
       const modeUnset = stateModeUnset(call.cwd, call.env);
@@ -54752,7 +55778,7 @@ init_dist();
 init_environment3();
 init_errors7();
 import { tmpdir as tmpdir7 } from "os";
-import { dirname as dirname21, resolve as resolve15 } from "path";
+import { dirname as dirname22, resolve as resolve16 } from "path";
 var SIGNALS2 = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -54829,7 +55855,7 @@ var leaseRun = {
     };
     const directory = leaseDirectory(call.env, tmpdir7());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    if (held !== "" && dirname21(resolve15(held)) === resolve15(directory) && (yield* isLiveLease(held)))
+    if (held !== "" && dirname22(resolve16(held)) === resolve16(directory) && (yield* isLiveLease(held)))
       return yield* run(undefined);
     return yield* withLease(directory, run, { onWait });
   })
@@ -54932,7 +55958,7 @@ init_files();
 init_lock();
 init_tree();
 import { stat as stat10 } from "fs/promises";
-import { dirname as dirname28 } from "path";
+import { dirname as dirname31 } from "path";
 
 class StateSyncRefused extends TaggedError2("StateSyncRefused") {
   get message() {
@@ -54956,7 +55982,7 @@ var overNetwork = (worktree, env, args, timeout) => git2(worktree, env, ["config
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
-  const worktree = dirname28(tree.directory);
+  const worktree = dirname31(tree.directory);
   const present = yield* io(worktree, () => stat10(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
@@ -55156,6 +56182,7 @@ init_switch();
 init_args();
 init_errors7();
 var repository2 = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository)));
+var scheduler = () => promise2(() => Promise.resolve().then(() => (init_schedule2(), exports_schedule2)));
 var folderOf2 = (call) => telemetryFolder(harnessOf2(call.env), call.env, Bun.main);
 var reporting = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load4(), exports_load))),
@@ -55182,12 +56209,13 @@ var outcome = (last) => {
   const where = last.pullRequest === undefined ? "no pull request" : `pull request ${last.pullRequest}`;
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
-var show5 = (status) => ({
+var show5 = (status, schedule) => ({
   recording: status.recording,
   folder: status.folder,
   machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
   autosync: status.autosync,
+  schedule,
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
@@ -55196,7 +56224,12 @@ var show5 = (status) => ({
   ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) },
   ...status.warnings.length === 0 ? {} : { warnings: status.warnings }
 });
-var status2 = (call) => repository2().pipe(flatMap2(({ statusOf }) => statusOf(folderOf2(call), call.env)), map5(show5));
+var status2 = (call) => gen2(function* () {
+  const { statusOf } = yield* repository2();
+  const { describeSchedule } = yield* scheduler();
+  const shown = yield* statusOf(folderOf2(call), call.env);
+  return show5(shown, yield* describeSchedule(call.env));
+});
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -55246,7 +56279,7 @@ var TELEMETRY_SUBCOMMANDS = [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
       "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true`: `holyagent setup`, or the next session start, then registers one job for the machine with Bun.cron (a sync every `telemetry.syncInterval` minutes, 30 by default; in a cloud container, at the end of each turn and by a loop at that interval); `telemetry sync` shares now"
     ],
     flags: { adopt: "boolean" },
     stateless: true,
@@ -55269,7 +56302,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
       };
     })
   },
@@ -55297,21 +56330,70 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
+      "with telemetry.autosync true, the job `holyagent setup` registered runs `telemetry scheduled` every telemetry.syncInterval minutes; in a cloud container the end of a turn with unsent records and a loop at that interval do it",
+      "also brings the job in line with the settings: a changed telemetry.syncInterval re-registers it, and it is removed when no integration has telemetry.autosync true"
     ],
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository2().pipe(flatMap2(({ sync }) => sync(folderOf2(call), call.env)), flatMap2((result) => status2(call).pipe(map5((shown) => ({ ...result, ...shown })))))
+    run: (call) => gen2(function* () {
+      const { sync } = yield* repository2();
+      const { reconcileSchedule } = yield* scheduler();
+      yield* reconcileSchedule(call.env, { bootstrap: false });
+      const result = yield* sync(folderOf2(call), call.env);
+      return { ...result, ...yield* status2(call) };
+    })
+  },
+  {
+    path: ["telemetry", "register"],
+    usage: "telemetry register",
+    summary: "Register the machine's background sync job with Bun.cron when telemetry.autosync is on and none is registered, or register it again for a changed telemetry.syncInterval, as `holyagent setup` does, and remove it when no integration has telemetry.autosync on. Needs no flags",
+    notes: [
+      "the first session start or command after an upgrade starts it in the background when the job is missing or has another period, at most once per period, so no setup run is needed; it registers nothing in a cloud container, where setup starts a loop, or when this runtime has no Bun.cron or the home is not the account's own",
+      "never fails the caller: a failure is kept as one line, which `telemetry` and the next session start show, and the command exits 0",
+      "it is a run that sets the job up, so it saves its own CLI for the job to fall back on, when that CLI and everything it loads are yours alone and inside your home; no folder of the environment (CLAUDE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, BUN_INSTALL) is saved, the job looks only in the standard folders of your account",
+      "its own run is never recorded"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen2(function* () {
+      const { describeSchedule, reconcileSchedule } = yield* scheduler();
+      yield* reconcileSchedule(call.env, { bootstrap: true });
+      return { schedule: yield* describeSchedule(call.env) };
+    })
+  },
+  {
+    path: ["telemetry", "scheduled"],
+    usage: "telemetry scheduled",
+    summary: "Sync the telemetry repository of every harness that has telemetry.autosync on, as the job `holyagent setup` registered does every telemetry.syncInterval minutes, then keep that job as the settings say. Needs no flags; the job runs it through the newest installed HolyAgent CLI",
+    notes: [
+      "each repository is synced as `telemetry sync` does, so a harness with no remote keeps its runs local; a failing repository does not stop the others, and the command exits 4 when any failed",
+      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true; it keeps the CLI the job saved as it is, whatever its own environment says",
+      "leaves out a harness whose telemetry.enable is false in the user config, whatever its telemetry.autosync says: the job's environment is the scheduler's bare one, so the config, not HOLYAGENT_TELEMETRY, is how recording is turned off for it",
+      "its own run is never recorded, so a machine with no other HolyAgent run gains no telemetry folder from it"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen2(function* () {
+      const { scheduledRun } = yield* promise2(() => Promise.resolve().then(() => (init_scheduled(), exports_scheduled)));
+      const { describeSchedule } = yield* scheduler();
+      const done = yield* scheduledRun(call.env, Bun.main);
+      return {
+        synced: done.synced.length === 0 ? "no harness has telemetry.autosync on with a telemetry folder" : done.synced.map(({ harness }) => harness).join(", "),
+        schedule: yield* describeSchedule(call.env)
+      };
+    })
   }
 ];
 var TELEMETRY_STATUS = {
   path: ["telemetry"],
   usage: "telemetry",
-  summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
+  summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on and how it is scheduled, how many runs it holds and the outcome of the last sync",
   notes: [
     "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
-    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, by the machine's background job (a cloud container's turn end and loop); `telemetry off` stops recording"
   ],
   flags: {},
   stateless: true,
@@ -55326,7 +56408,7 @@ var TELEMETRY_COMMANDS = [
 init_dist();
 init_bun_flags();
 init_args();
-import { dirname as dirname29, join as join64 } from "path";
+import { dirname as dirname32, join as join68 } from "path";
 import { fileURLToPath as fileURLToPath3 } from "url";
 var usageModules = () => all2([
   promise2(() => Promise.resolve().then(() => (init_load5(), exports_load2))),
@@ -55340,14 +56422,14 @@ var piRootOf = (call) => gen2(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise2(() => Bun.file(manifest).exists());
-  return present ? dirname29(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname32(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var claudeRootOf = (call) => gen2(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname29(dirname29(Bun.main));
-  const present = yield* promise2(() => Bun.file(join64(root, "agents", "holyagent.md")).exists());
+  const root = dirname32(dirname32(Bun.main));
+  const present = yield* promise2(() => Bun.file(join68(root, "agents", "holyagent.md")).exists());
   return present ? root : undefined;
 });
 var USAGE_COMMANDS = [
@@ -55928,7 +57010,7 @@ init_dist();
 init_environment2();
 init_args();
 init_errors7();
-import { isAbsolute as isAbsolute21 } from "path";
+import { isAbsolute as isAbsolute23 } from "path";
 var USAGE = "setup codex cloud [--instructions | --apply | --output <path.zip>] [--dry-run]";
 var guide = "https://github.com/davidbasilefilho/holyagent/blob/dev/docs/install/codex-cloud.md";
 
@@ -55963,7 +57045,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise2(() => Promise.resolve().then(() => (init_cloud(), exports_cloud)));
+      const { exportCodexCloud } = yield* promise2(() => Promise.resolve().then(() => (init_cloud2(), exports_cloud)));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError2(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -55981,7 +57063,7 @@ var CODEX_CLOUD_SETUP = {
         ]
       };
     const home = nativeEnvValue(env, "CODEX_HOME");
-    if (!home || !isAbsolute21(home))
+    if (!home || !isAbsolute23(home))
       return yield* new Usage({
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
@@ -56031,9 +57113,9 @@ var AGENT_PROFILE = {
 
 init_dist();
 init_host2();
-import { constants as constants11, fstatSync } from "fs";
+import { constants as constants12, fstatSync as fstatSync2 } from "fs";
 import { open as open9, stat as stat12 } from "fs/promises";
-import { resolve as resolve20 } from "path";
+import { resolve as resolve21 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -56222,7 +57304,7 @@ var agentReportError = (path) => new Usage({
   message: `Could not read a nonempty regular report file at ${path}`,
   hint: "Pass a readable file with --report-file."
 });
-var aliasesStdin = (file) => try_2({ try: () => fstatSync(0), catch: () => {
+var aliasesStdin = (file) => try_2({ try: () => fstatSync2(0), catch: () => {
   return;
 } }).pipe(map5((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed2(() => false));
 var readAgentReport = (path) => gen2(function* () {
@@ -56231,7 +57313,7 @@ var readAgentReport = (path) => gen2(function* () {
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease2(tryPromise2({
-    try: () => open9(path, constants11.O_RDONLY | constants11.O_NONBLOCK),
+    try: () => open9(path, constants12.O_RDONLY | constants12.O_NONBLOCK),
     catch: fail
   }), (handle) => gen2(function* () {
     const opened = yield* tryPromise2({ try: () => handle.stat(), catch: fail });
@@ -56305,7 +57387,7 @@ var projectContext = (given, host, surface) => gen2(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve20(host.cwd, directory);
+  const cwd = resolve21(host.cwd, directory);
   const location = yield* tryPromise2({
     try: () => stat12(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
@@ -56401,9 +57483,9 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   const capture = (text) => sync2(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve20(host.cwd, adapted.reportFile));
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve21(host.cwd, adapted.reportFile));
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve20(host.cwd, args.positionals[0] ?? "");
+    const path = resolve21(host.cwd, args.positionals[0] ?? "");
     const source = yield* tryPromise2(() => stat12(path)).pipe(orElseSucceed2(() => {
       return;
     }));
@@ -56459,7 +57541,7 @@ var agentHint = (tag, hint) => {
     return "Save the corrected specialist report to a regular file and pass it with --report-file to assignment close or assignment accept.";
   return agentCommandNames(hint);
 };
-var failed6 = (error, env, surface) => hostForText(env).pipe(map5((agent) => {
+var failed7 = (error, env, surface) => hostForText(env).pipe(map5((agent) => {
   const { tag, message, hint, code } = describeFailure2(error, wordsFor(agent));
   if (surface === "agent")
     return {
@@ -56479,7 +57561,7 @@ hint: ${hint}
     errorTag: tag
   };
 }));
-var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed6(error, host.env, surface)), catchCause2((cause) => failed6({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
+var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed7(error, host.env, surface)), catchCause2((cause) => failed7({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
 init_settings7();
 var switches = {
@@ -56560,7 +57642,7 @@ init_dist();
 init_package();
 init_pi_install();
 init_environment3();
-import { isAbsolute as isAbsolute22, join as join66, relative as relative11 } from "path";
+import { isAbsolute as isAbsolute24, join as join70, relative as relative12 } from "path";
 
 init_json_file();
 
@@ -56598,7 +57680,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
       continue;
     }
     const local = piLocalSourcePath(env, settings, source);
-    if (local !== undefined && installedPackageRoot !== undefined && isAbsolute22(installedPackageRoot) && relative11(installedPackageRoot, local) === "") {
+    if (local !== undefined && installedPackageRoot !== undefined && isAbsolute24(installedPackageRoot) && relative12(installedPackageRoot, local) === "") {
       managed++;
       continue;
     }
@@ -56613,7 +57695,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     if (root.exitCode !== 0)
       return failure2("Could not verify npm's global installation path.", root);
     const location = root.stdout.trim();
-    if (!isAbsolute22(location) || relative11(registeredRoot, join66(location, "holyagent")) !== "")
+    if (!isAbsolute24(location) || relative12(registeredRoot, join70(location, "holyagent")) !== "")
       return failure2("Pi is loading the installed HolyAgent from a different location than npm's global path. Update it with the package manager that installed it.");
   }
   const selected = yield* shell.run("npm", ["view", `holyagent@${target ?? "latest"}`, "version", "--json", "--registry", REGISTRY], { cwd });
@@ -56651,7 +57733,7 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
     source
   ], { cwd });
   if (registeredRoot !== undefined) {
-    const manifest = yield* readJsonObject(join66(registeredRoot, "package.json")).pipe(option2);
+    const manifest = yield* readJsonObject(join70(registeredRoot, "package.json")).pipe(option2);
     if (npm.exitCode !== 0 || isNone2(manifest) || manifest.value.name !== "holyagent" || manifest.value.version !== version2)
       return failure2(`Could not verify HolyAgent ${version2} at the registered npm path. Reinstall that release in the same npm global prefix and check holyagent --version.`, npm);
   } else if (npm.exitCode !== 0)
@@ -56776,7 +57858,7 @@ var publicOutput = (argv, env, terminal, columns) => {
 };
 
 var packageRoot = fileURLToPath4(new URL("../", import.meta.url));
-var installedPackageRoot = basename17(packageRoot) === "holyagent" && basename17(dirname31(packageRoot)) === "node_modules" ? packageRoot : undefined;
+var installedPackageRoot = basename17(packageRoot) === "holyagent" && basename17(dirname34(packageRoot)) === "node_modules" ? packageRoot : undefined;
 var output3 = publicOutput(Bun.argv.slice(2), process.env, {
   stdin: Boolean(process.stdin.isTTY),
   stdout: Boolean(process.stdout.isTTY)

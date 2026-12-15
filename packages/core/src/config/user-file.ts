@@ -10,9 +10,18 @@ import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 export const HOME_VARIABLE = "HOLYAGENT_HOME"
 
 /**
- * The user-level config file: `.holyagent/config.json` in `HOLYAGENT_HOME`, else in the home
- * directory. It lives apart from the loader so a small entry can find the file without loading the
- * config schema.
+ * The value of {@link HOME_VARIABLE}, read once the same way everywhere: surrounding whitespace is
+ * dropped and a blank value counts as unset, so a variable of spaces is neither a folder named with
+ * spaces nor a home that one reader sees and another does not. Undefined when it is unset or
+ * blank.
+ */
+export const holyagentHome = (env: Env): string | undefined =>
+  firstNonEmpty(env[HOME_VARIABLE]?.trim())
+
+/**
+ * The user-level config file: `.holyagent/config.json` in `HOLYAGENT_HOME` (see
+ * {@link holyagentHome}), else in the home directory. It lives apart from the loader so a small
+ * entry can find the file without loading the config schema.
  */
 export const userConfigFile = (env: Env): string =>
-  join(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE)
+  join(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE)
