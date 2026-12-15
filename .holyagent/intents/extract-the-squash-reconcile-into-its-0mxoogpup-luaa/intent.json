@@ -77,7 +77,13 @@
     "issued": 9,
     "assumptions": [
       "Others cannot share the maintainer's App private key, so each adopter creates their own GitHub App with the documented permissions; a hosted App service is out of scope."
-    ]
+    ],
+    "baseline": {
+      "summary": "bench/run.ts in squash-reconcile, 5 trials, local bare remote: release reconcile median 180 ms, 25 Git commands, 5 fetch/push round trips, 1 API call; integration run with 5 open PRs median 523 ms, 64 Git commands, 18 round trips, 7 API calls. The action has 3 steps (setup-bun, bun install, run).",
+      "evidence": "bench/run.ts",
+      "revision": 2,
+      "at": "2026-12-15T12:41:59.606Z"
+    }
   },
   "createdAt": "2026-12-15T12:28:26.209Z"
 }
