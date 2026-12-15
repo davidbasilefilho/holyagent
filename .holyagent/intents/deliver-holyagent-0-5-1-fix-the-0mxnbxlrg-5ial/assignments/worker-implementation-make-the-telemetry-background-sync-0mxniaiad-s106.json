@@ -9,7 +9,7 @@
   },
   "slug": "make-the-telemetry-background-sync",
   "objective": "Make the telemetry background sync independent of sessions: a native OS scheduler entry per machine on Windows, macOS and Linux, and in the cloud a sync at the end of each turn plus a loop while the container lives, every telemetry.syncInterval minutes (default 30).",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Do not register a real scheduler entry on this machine outside a test sandbox; no version-control writes and no edits under .git or .holyagent; report changed paths",
@@ -55,5 +55,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Re-planned at Intent revision 7 (CI rule softened).\n",
   "createdAt": "2026-12-14T16:47:52.599Z"
 }
