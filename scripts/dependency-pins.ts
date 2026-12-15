@@ -122,6 +122,60 @@ export const parseTags = (output: string): ReadonlyArray<Tag> => {
 }
 
 /**
+ * The release-age gate of `bunfig.toml` (`[install] minimumReleaseAge` and
+ * `minimumReleaseAgeExcludes`), which `bun install` applies to every resolution.
+ */
+export interface ReleaseGate {
+  /** The youngest release `bun install` accepts, in milliseconds; zero or less disables the gate. */
+  readonly minimumAgeMs: number
+  /** `minimumReleaseAgeExcludes`: a package name, or `name@1.0.0 || 1.0.1` for exact versions. */
+  readonly excludes: ReadonlyArray<string>
+  /** The time the age is measured against, in milliseconds since the epoch. */
+  readonly now: number
+}
+
+/** The gate that accepts every release. */
+export const NO_RELEASE_GATE: ReleaseGate = { minimumAgeMs: 0, excludes: [], now: 0 }
+
+/**
+ * Whether a `minimumReleaseAgeExcludes` entry exempts `version` of `name`, as Bun reads the list: a
+ * bare name exempts every version, and `name@1.0.0 || 1.0.1` only those exact versions. An entry
+ * whose versions are not exact exempts nothing.
+ */
+const isExcluded = (excludes: ReadonlyArray<string>, name: string, version: string): boolean =>
+  excludes.some((entry) => {
+    const at = entry.indexOf("@", 1)
+    if (at === -1) return entry === name
+    return (
+      entry.slice(0, at) === name &&
+      entry
+        .slice(at + 1)
+        .split("||")
+        .some((exact) => exact.trim() === version)
+    )
+  })
+
+/**
+ * Whether `bun install` would accept `version` of `name` under `gate`, by the packument's `time`
+ * map (version to publish date). It is accepted when the gate is off, when the package or that
+ * version is excluded, when `time` has no entry for it (Bun passes a version without a `time`), or
+ * when it is at least the minimum age old. A `time` value that is not a date string `Date.parse`
+ * reads is refused, because its age is unknown, as Bun refuses it.
+ */
+export const passesReleaseGate = (
+  name: string,
+  version: string,
+  time: Readonly<Record<string, unknown>> | undefined,
+  gate: ReleaseGate,
+): boolean => {
+  if (gate.minimumAgeMs <= 0 || isExcluded(gate.excludes, name, version)) return true
+  const published = time?.[version]
+  if (published === undefined) return true
+  const at = typeof published === "string" ? Date.parse(published) : Number.NaN
+  return !Number.isNaN(at) && gate.now - at >= gate.minimumAgeMs
+}
+
+/**
  * The release a package should move to: the newest stable version that is not deprecated and is no
  * higher than the registry's `latest` dist-tag. The tag is the publisher's own statement of the
  * current release, so a version published above it (a canary, say) is not chosen as the range. It
