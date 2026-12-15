@@ -10,7 +10,7 @@
   },
   "slug": "review-the-new-repository-at-home-user",
   "objective": "Review the new repository at /home/user/squash-reconcile (all files, uncommitted, no history yet): a generic GitHub Action extracted from HolyAgent's reconcile (originals: git -C /home/user/holyagent show origin/dev:scripts/reconcile-branches.ts, reconcile-git.ts, reconcile-github.ts, their tests and .github/workflows/reconcile.yml). The port makes the release and integration branch names inputs, replaces the HolyAgent-specific branch exclusions with a skip-branches glob input, runs as a composite action (action.yml) under Bun, reads inputs from the environment, picks the mode from GITHUB_REF, and merges in a fresh git-init clone under RUNNER_TEMP instead of a worktree of the checkout. Report findings with file:line, severity and a concrete failure scenario.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "/home/user/squash-reconcile"
   ],
@@ -58,7 +58,9 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-15T12:38:02.966Z"
+    "startedAt": "2026-12-15T12:38:02.966Z",
+    "finishedAt": "2026-12-15T12:49:36.822Z"
   },
+  "result": "result: The port keeps every safety guard and action.yml cannot be steered. Two blocking test gaps: F1 custom branch names never tested on the integration path (reconcileIntegrationIntoPulls, ineligible, merge message, conflictComment with a non-default integration name); F2 nothing pins action.yml's safety wiring (env names, no ${{ }} in run, --no-env-file, working-directory, install flags, token only on the reconcile step). Optional: F3 main's credential wiring untested; F4 input and glob rules undocumented (plain branch names, leading ! negation in Bun.Glob); F5 docs quote a failure message inexactly and do not state Git 2.38; F6 no GITHUB_REF_PROTECTED check; F7 HolyAgent migration must pass holyagent/state and release/*/integration in skip-branches, and the conflict marker changed so open conflicting PRs get one extra comment.\nchecks: bun run check exit 0 (77 pass); production install and entry run reproduced in a scratch copy; setup-bun SHA confirmed as the v2.2.0 release commit.\nchanged: none\nevidence:\nEvery safety guard of the original survives the port: met, by side-by-side reading and diff.\naction.yml cannot be steered by the reconciled repository's files or by input values: met in code; no test pins it (F2).\nGeneralized branch names are used consistently: met in code; integration path untested (F1).\nChanged behavior has tests that fail without it, and bun run check passes: partly met (F1, F2).\nREADME and docs are accurate against the code: met with minor gaps (F4, F5).\n",
   "createdAt": "2026-12-15T12:38:02.966Z"
 }
