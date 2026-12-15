@@ -1,0 +1,82 @@
+{
+  "id": "assignment-0mxoqh93w-j9u0",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 14,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "repairer of the reusable hillclimbs trust and path findings",
+    "kind": "writer"
+  },
+  "slug": "fix-review-findings-s1-s2-s3-and-t1-on",
+  "objective": "Fix review findings S1, S2, S3 and T1 on feat/reusable-hillclimbs, plus the C2 wording and R3 docs, so a record from another clone can never be approved or written outside its folders without approval on this clone.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-hillclimbs (branch feat/reusable-hillclimbs, HEAD cc29adb99, already merged with dev). Review report with reproductions: /home/user/holyagent-work/reports/assignment-0mxoq3jqi-879l.md."
+  ],
+  "constraints": [
+    "Maintainer decision: only this clone's records are used; a record from another clone stays pending until approved on this clone.",
+    "Repository rules (AGENTS.md): Effect and tagged errors, no try/catch or Promise statics in core and runtime source, Effect Schema at boundaries, JSDoc on exports. No version-control writes, no edits under .git or .holyagent; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Approvals live where no checkout, fetched state branch or work commit can supply them (the clone's git common directory, as migrationMarker in state/tree.ts does), so a tracked or fetched approvals file approves nothing and start refuses the record.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Skill writes and removes resolve the real path of every target and refuse one outside the real repository root, while a link that stays inside the repository (.agents/skills -> ../.claude/skills) still works.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A hillclimbs/ state folder that is not a real directory is refused before any write, as local.ts does for local/.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests reproduce S1 in branch and work mode with a forged tracked approvals file, S2 with a symlinked .claude/skills and skill folder, S3 with a symlinked hillclimbs/, and the in-repo link case, each failing on cc29adb99 and passing after the fix.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The comment at packages/runtime/src/cli/hillclimb.ts:34-37 and docs/hillclimbs.md state the real guarantee of --user-answer and of re-saving identical content, and docs/state.md lists hillclimbs/ and where approvals live.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build, check, lint and fmt:check pass and the hillclimb tests pass.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/state/hillclimbs.ts",
+    "packages/core/src/state/hillclimb-skills.ts",
+    "packages/core/src/api/hillclimb.ts",
+    "packages/core/src/state/tree.ts",
+    "packages/core/src/state/local.ts",
+    "packages/core/tests/hillclimb.test.ts",
+    "packages/runtime/src/cli/hillclimb.ts",
+    "packages/runtime/tests/hillclimb-cli.test.ts",
+    "docs/hillclimbs.md",
+    "docs/state.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-hillclimbs"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/reports"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxop2q1k-ci4i",
+  "createdAt": "2026-12-15T13:24:50.396Z"
+}
