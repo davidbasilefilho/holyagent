@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxop1hsg-5qga",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "repair-the-security-findings-of-the",
+  "objective": "Repair the security findings of the review of PR #331 (scheduled telemetry sync) so no environment variable, project file, other marketplace or other account can choose or alter what the scheduled job runs",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "The review report is /home/user/holyagent-work/reports/assignment-0mxoon0z9-j0r4.md; fix F1 to F7 and the optional notes on overlap lock, undo of an orphan entry, the env opt-out and launcher downgrade",
+    "No version-control writes; targeted tests plus mise run build, check, lint and fmt:check; the full suite runs in CI",
+    "Do not print environment variables (the environment holds credentials)"
+  ],
+  "criteria": [
+    {
+      "text": "The job never takes harness folders from the environment of an ordinary run: the launcher searches only the account's standard locations (from the passwd home) and folders written in the user config; any captured or saved path is absolute, its realpath inside the account home, and not group or world writable; only bootstrap runs (setup, telemetry register) may change the saved env or cli",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The launcher globs only the holyagent marketplace (holyagent/holyagent/*) and, before spawning, refuses a script, schedule.json or sync.ts not owned by the current uid or group/other writable, and passes only an allowlist of env names with absolute values",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Telemetry folder and files are written owner-only (0o700 folder, 0o600 files, existing too-open files tightened), no write follows a symlink (loop.json, sent included), the cloud loop runs with the CLI's empty bunfig and cwd at the home, a blank HOLYAGENT_HOME is normalised once and refused unless absolute, the failure detail is one bounded line without control characters, a second scheduled sync cannot start while one runs, undo always removes the cron entry, scheduled refuses when the user config turns telemetry off, and an older CLI does not overwrite a newer launcher",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests reproduce each fixed finding and fail without the fix: env path outside the home refused, non-bootstrap run leaves schedule.json unchanged, foreign marketplace ignored, unsafe script refused, modes under umask 000, symlink not followed, blank HOLYAGENT_HOME, bounded detail, overlap lock, orphan undo",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md states the trust rules and the env opt-out behaviour; mise run build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/core/src/setup/atomic-file.ts",
+    "packages/core/src/config",
+    "packages/runtime/tests",
+    "packages/core/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-schedule"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxo0wjbf-f79d",
+  "createdAt": "2026-12-15T12:44:35.537Z"
+}
