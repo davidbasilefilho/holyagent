@@ -298,23 +298,21 @@ const builtinsOf = (kind: AgentKind): ReadonlyArray<string> =>
       ]
 
 /**
- * The line of a base agent's frontmatter that fixes its tools. A reader and an inspector list their
- * `tools` (an allowlist), so they carry no MCP tool they do not name: an agent with no `tools` line
- * inherits every MCP tool of the session, and the schemas of a reader that needs none must stay out
- * of its context (about 130k tokens each, measured). The allowlist excludes every MCP tool it does
- * not name; Claude Code still gives a background subagent `SubagentHandback` whatever `tools` says
- * (sub-agents and tools-reference documentation). An inspector names the {@link VISUAL_MCP_TOOLS}
- * it inspects renders through and the tool loader that reaches deferred MCP tools, and nothing that
- * writes or runs commands. A writer and a visual agent deny the built-ins they are not granted and
- * keep the session's MCP tools, which a visual agent inspects through (T3 preview, a project's
- * Playwright or DevTools server, computer use, the browsers Claude drives).
+ * The line of a base agent's frontmatter that fixes its tools. Every specialist lists its `tools`
+ * (an allowlist), so it carries no MCP tool it does not name: an agent with no `tools` line
+ * inherits every MCP tool and connector of the session with their schemas and instructions, which
+ * made a writer start at about 65k tokens of context where a reader started at about 30k (measured
+ * over one day's sessions, with the same body length). Claude Code still gives a background
+ * subagent `SubagentHandback` whatever `tools` says (sub-agents and tools-reference documentation).
+ * A reader and a writer name only built-ins. An inspector and a visual agent also name the
+ * {@link VISUAL_MCP_TOOLS} they inspect renders through and the tool loader that reaches deferred
+ * MCP tools; an inspector names nothing that writes or runs commands. A project's own MCP server is
+ * therefore out of a writer's reach; the root, which keeps the session's servers, uses it.
  */
 const toolsLine = (kind: AgentKind): string =>
-  kind === "inspector"
+  kind === "inspector" || kind === "visual"
     ? `tools: ${[...builtinsOf(kind), MCP_LOADER, ...VISUAL_MCP_TOOLS].join(", ")}`
-    : kind === "reader"
-      ? `tools: ${builtinsOf(kind).join(", ")}`
-      : `disallowedTools: ${denylist(builtinsOf(kind))}`
+    : `tools: ${builtinsOf(kind).join(", ")}`
 
 /**
  * The work each tier of each kind fits, for the description the root reads to pick a base agent. It

@@ -5,7 +5,7 @@ description: "Alias of holyagent:light-writer, kept for one version."
 model: haiku
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 experimental:
   cacheTtl: 1h
 ---

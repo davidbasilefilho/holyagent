@@ -336,7 +336,7 @@ T3 Code drives Claude Code through the Claude Agent SDK. From its source (read 2
 
 - It loads the user, project and local settings like the CLI, so the plugin and the user settings from `holyagent setup` apply, unless a provider instance sets a custom `CLAUDE_CONFIG_DIR`.
 - It appends to Claude Code's system prompt rather than replacing it.
-- It exposes tools under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the integrated browser and `device_*` for simulators. Every agent inherits them; the root uses `html_render` and `html_preview`, and the visual specialists use the browser and device tools named in their interface inspection rules. Tool names differ across T3 versions.
+- It exposes tools under `mcp__t3-code__`: `html_render` and `html_preview` for visual replies, `preview_*` and `t3_preview_*` for the integrated browser and `device_*` for simulators. The root inherits them, and the visual specialists and inspectors name them in their tool lists; the root uses `html_render` and `html_preview`, and the visual specialists use the browser and device tools named in their interface inspection rules. Tool names differ across T3 versions.
 - Its "Auto-compact after" setting maps to Claude Code's top-level `autoCompactWindow`, which HolyAgent sets to 400000 only when it is unset; a `modelSettings` entry for the root's model, if you set one, takes precedence over it for the root in the same file.
 
 For the supported T3 Code integration, T3 runs Pi through `pi --mode rpc`; what that does, including which T3 tools are kept and which are deactivated, is in [pi/t3-code.md](pi/t3-code.md), and the setup screen is in [Pi](#the-t3-code-setup-screen).

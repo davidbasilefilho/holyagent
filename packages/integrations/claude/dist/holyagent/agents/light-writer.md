@@ -5,7 +5,7 @@ description: "Use for bounded work whose result is easy to check: a specified me
 model: haiku
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 experimental:
   cacheTtl: 1h
 ---
