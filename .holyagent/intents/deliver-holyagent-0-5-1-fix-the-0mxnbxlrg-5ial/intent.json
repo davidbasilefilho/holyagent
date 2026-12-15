@@ -129,7 +129,8 @@
       "2026-12-15: #340 (human-evaluator schema) squashed into dev as 958757ef. Results-site stack approved (all recommended) and the site agent resumed; benchmark acceptance-test design dispatched (assignment-0mxouub6o-s5vg).",
       "2026-12-15 19:15: usage diagnosis done (report usage-diagnosis-2026-12-15.md in the work reports folder): $199 API-equivalent since 11:25; root 30%, Sonnet specialists 63%; cache reads 48%, cache writes ~30%, output 22%. Four agents paused (site, CLI, acceptance design, eval baseline); session rules applied (lean root, fresh agents per deliverable with handoff, effort high/medium, xhigh only for unknown causes/retries/security, at most two writers). HolyAgent proposal awaiting approval; #341 merged as 9559f77c.",
       "2026-12-15: #338 (commit convention) squashed into dev as 5a2328e0; all four open PRs of the batch are merged. Other work stays paused until the efficiency direction is approved.",
-      "2026-12-15 20:20: change 1 in PR #342 (specialist tool allowlists; 5-minute cache measured at ~2% and dropped). Today's cause: 22 agents, up to 12 in one hour (14h UTC: $60), long contexts; benchmark round-2 baseline $24 (11:25-12:03); 09:20-11:25 was not this session."
+      "2026-12-15 20:20: change 1 in PR #342 (specialist tool allowlists; 5-minute cache measured at ~2% and dropped). Today's cause: 22 agents, up to 12 in one hour (14h UTC: $60), long contexts; benchmark round-2 baseline $24 (11:25-12:03); 09:20-11:25 was not this session.",
+      "2026-12-15 20:45: change 2 in PR #343 (intent update and assignment edit print only the change: 15,386 -> 118 bytes on a 50-assumption Intent). Dispatch effort part dropped: the defaults follow the routing evidence (FrontierCode Sonnet xhigh 36.5 vs high 22.95), which changes only via routing:refresh. Next: change 3 (root and brief habits), then change 4 (measurement only)."
     ]
   },
   "createdAt": "2026-12-14T13:49:52.876Z"
