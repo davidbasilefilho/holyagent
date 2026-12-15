@@ -14,6 +14,9 @@ import {
   runMean,
   visionMean,
   type Evaluation,
+  patternCounts,
+  scoreToStars,
+  starsToScore,
 } from "./scores.ts"
 
 const failure = (
@@ -96,6 +99,87 @@ describe("decoding a score file", () => {
       optional: true,
       region: { width: 120 },
     })
+  })
+
+  test("counts the design patterns that element notes name, across visions and runs", async () => {
+    const noted = (pattern: string) => ({
+      element: "Task list",
+      criterion: "design-system",
+      note: "Every row sits in its own card, though the list reads as one surface.",
+      pattern,
+    })
+    const runs = [aRun("A"), aRun("B")]
+    runs[0]!.visions[0] = {
+      ...runs[0]!.visions[0]!,
+      elementNotes: [noted("cards-everywhere")],
+    } as never
+    runs[0]!.visions[1] = {
+      ...runs[0]!.visions[1]!,
+      elementNotes: [noted("decorative-type")],
+    } as never
+    runs[1]!.visions[2] = {
+      ...runs[1]!.visions[2]!,
+      elementNotes: [noted("cards-everywhere")],
+    } as never
+    const evaluation = await decoded(anEvaluation({ runs }))
+    expect(patternCounts(evaluation)).toEqual([
+      ["cards-everywhere", 2],
+      ["decorative-type", 1],
+    ])
+    const bad = aRun("A")
+    bad.visions[0] = { ...bad.visions[0]!, elementNotes: [noted("not a name!")] } as never
+    expect((await failure(decode(anEvaluation({ runs: [bad] }))))._tag).toBe("RecordInvalid")
+  })
+
+  test("lets a note answer a point of another evaluator by id or criterion, with the passage selected", async () => {
+    const run = aRun("A")
+    const reply = {
+      element: "Timeline",
+      criterion: "layout",
+      note: "The overlap only shows while dragging, so this is smaller than the judge says.",
+      about: { evaluator: "judge", noteId: "A1-2", quote: "blocks overlap at 375 px" },
+    }
+    run.visions[0] = {
+      ...run.visions[0]!,
+      elementNotes: [
+        { ...reply, id: "h-1" },
+        { ...reply, id: "h-2", about: { evaluator: "judge", criterion: "spacing" } },
+      ],
+    } as never
+    const evaluation = await decoded(
+      anEvaluation({ runs: [run], evaluator: { kind: "human", id: "david" } }),
+    )
+    expect(evaluation.runs[0]?.visions[0]?.elementNotes[0]?.about?.quote).toBe(
+      "blocks overlap at 375 px",
+    )
+    const pointless = aRun("A")
+    pointless.visions[0] = {
+      ...pointless.visions[0]!,
+      elementNotes: [{ ...reply, about: { evaluator: "judge" } }],
+    } as never
+    expect((await failure(decode(anEvaluation({ runs: [pointless] })))).message).toContain(
+      "names the point",
+    )
+    const twice = aRun("A")
+    twice.visions[0] = {
+      ...twice.visions[0]!,
+      elementNotes: [
+        { ...reply, id: "x" },
+        { ...reply, id: "x" },
+      ],
+    } as never
+    expect((await failure(decode(anEvaluation({ runs: [twice] })))).message).toContain("used once")
+  })
+
+  test("turns half stars from 0 to 5 into scores and back", () => {
+    expect([0, 0.5, 3.5, 5].map(starsToScore)).toEqual([0, 100, 700, 1000])
+    expect([5.5, -0.5, 1.25, Number.NaN].map(starsToScore)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect([0, 640, 660, 804, 1000].map(scoreToStars)).toEqual([0, 3, 3.5, 4, 5])
   })
 
   test("refuses a run without exactly five visions, or with a vision twice", async () => {
