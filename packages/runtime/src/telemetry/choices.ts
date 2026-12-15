@@ -9,6 +9,7 @@ import { added, failed, hint, present, type Report, skipped } from "../setup/rep
 import { Shell, type ShellResult } from "../setup/shell.ts"
 import { claudeDefaultFolder, type Harness, HARNESSES, telemetryFolder } from "./folder.ts"
 import { savedRemoteProblem } from "./remote.ts"
+import { type ReconcileOptions, reconcileSchedule, type ScheduleOutcome } from "./schedule.ts"
 import { clearSharedRemote, readSharedRemote, writeSharedRemote } from "./shared-remote.ts"
 import { setRecording, writeTelemetrySetting } from "./switch.ts"
 
@@ -296,6 +297,64 @@ export const applyTelemetryChoices = Effect.fn("applyTelemetryChoices")(function
   return { lines, ok: !lines.some((line) => line.startsWith("! ")) } satisfies Report
 })
 
+/** How long a period is said: `every 30 minutes`, `every minute`. */
+const every = (minutes: number) => (minutes === 1 ? "every minute" : `every ${minutes} minutes`)
+
+/**
+ * The report lines for what reconciling the machine's background sync did (see
+ * `reconcileSchedule`), as a setup run says it: a line for each change, `~` where nothing could be
+ * scheduled and why, `!` where it failed, and nothing when there is nothing wanted and nothing
+ * there. With `dryRun` they say what would happen.
+ */
+export const scheduleLines = (outcome: ScheduleOutcome, dryRun: boolean): ReadonlyArray<string> => {
+  const did = (past: string, base: string) => (dryRun ? `would ${base}` : past)
+  switch (outcome.kind) {
+    case "idle":
+    case "unscheduled":
+      return []
+    case "current":
+      return [present(`telemetry: background sync job already runs ${every(outcome.minutes)}`)]
+    case "registered":
+      return [
+        added(
+          outcome.previous === undefined
+            ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})`
+            : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)} instead of ${every(outcome.previous)} (cron ${outcome.pattern})`,
+        ),
+      ]
+    case "removed":
+      return [
+        skipped(`telemetry: ${did("removed", "remove")} the background sync job (Bun.cron.remove)`),
+      ]
+    case "loop":
+      return [
+        added(
+          `telemetry: ${did("started", "start")} the background sync loop of this cloud container, ${every(outcome.minutes)}; records also leave at the end of each turn`,
+        ),
+      ]
+    case "refused":
+      return [hint(`telemetry: background sync is not scheduled: ${outcome.reason}`)]
+    case "failed":
+      return [`! telemetry: background sync job: ${outcome.detail}`]
+  }
+}
+
+/**
+ * Brings the machine's background sync job in line with the settings at the end of a setup run, as
+ * the report lines of that step (see {@link scheduleLines}): registers it when `telemetry.autosync`
+ * is on, registers it again for a changed `telemetry.syncInterval`, takes it away when the sync is
+ * off or with `undo`, and in a cloud container starts the loop. It runs whether or not the run
+ * carried telemetry flags, so a changed interval is applied by any later setup.
+ */
+export const scheduleStep = Effect.fn("scheduleStep")(function* (
+  env: Env,
+  options: Omit<ReconcileOptions, "bootstrap">,
+) {
+  const outcome = yield* reconcileSchedule(env, { ...options, bootstrap: true })
+  const lines = scheduleLines(outcome, options.dryRun === true)
+  return { lines, ok: outcome.kind !== "failed" } satisfies Report
+})
+
 /** Puts a question to the person and reads one line back; `undefined` at the end of the input. */
 export class TelemetryPrompt extends Context.Service<
   TelemetryPrompt,
@@ -436,7 +495,7 @@ const questions = Effect.fn("telemetryQuestions")(function* (env: Env, harness: 
   if (remote !== undefined || current !== undefined) {
     const sync = yield* choose(
       ask,
-      "Share the records with the remote in the background (at most once an hour)?",
+      "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
       [
         "Yes, sync in the background (recommended)",
         "No, only when I run `holyagent telemetry sync`",

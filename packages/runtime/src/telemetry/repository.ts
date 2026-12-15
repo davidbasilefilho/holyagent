@@ -7,6 +7,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs"
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
@@ -36,7 +37,7 @@ import {
   sharedMachineFile,
 } from "./machine.ts"
 import { markerSet } from "./marker.ts"
-import { EVENTS_FOLDER, optedOut, SYNCED_FILE } from "./record.ts"
+import { EVENTS_FOLDER, optedOut, SENT_FILE, SYNCED_FILE } from "./record.ts"
 import { githubRepository, type GithubRepository, remoteProblem } from "./remote.ts"
 import type { MachineInfo } from "./report.ts"
 import {
@@ -628,6 +629,19 @@ const saveOutcome = (folder: string, outcome: SyncOutcome) =>
   Effect.try(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(
     Effect.ignore,
   )
+
+/**
+ * Notes in {@link SENT_FILE} that a sync which began at `startedAt` (epoch milliseconds) reached
+ * the remote: the file's modification time is the start, not the end, so a record written while the
+ * sync ran still counts as unsent. The end of a cloud turn reads it (see `hasUnsent`). A failure is
+ * ignored, because the next sync marks again.
+ */
+const markSent = (folder: string, startedAt: number) =>
+  Effect.try(() => {
+    const file = join(folder, SENT_FILE)
+    writeFileSync(file, "")
+    utimesSync(file, startedAt / 1000, startedAt / 1000)
+  }).pipe(Effect.ignore)
 
 /** What `telemetry` shows: the state of recording and of the repository. */
 export interface TelemetryStatus {
@@ -1594,6 +1608,7 @@ export const sync = (folder: string, env: Env) =>
   Effect.gen(function* () {
     if (!(yield* recordingAllowed(folder, env)) || runFiles(folder).length === 0)
       return { committed: false, pushed: false } satisfies SyncResult
+    const startedAt = Date.now()
     yield* clearStaleLocks(folder)
     yield* ensureRepository(folder, env)
     // A repository with no remote takes the one chosen at setup, so this sync shares its runs.
@@ -1640,5 +1655,6 @@ export const sync = (folder: string, env: Env) =>
     const note = [skipped, published.note].filter((part) => part !== undefined).join("; ")
     const reported: Published = note === "" ? published : { ...published, note }
     yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported })
+    yield* markSent(folder, startedAt)
     return { committed: changed, pushed: true, ...reported } satisfies SyncResult
   })

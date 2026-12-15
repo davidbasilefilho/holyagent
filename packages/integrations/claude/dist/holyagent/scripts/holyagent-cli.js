@@ -4,15 +4,12 @@
 import {
   StateMode,
   findCommand
-} from "./chunks/b9khdghs.js";
+} from "./chunks/gn8dwef7.js";
 import {
   StateIo,
   io,
-  hasCode,
-  nativeEnvValue,
-  definedEnv,
-  homeDirectory
-} from "./chunks/n1j1vsc0.js";
+  hasCode
+} from "./chunks/63y6x337.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -29,8 +26,9 @@ import {
 } from "./chunks/v94qeq39.js";
 import {
   stateDirectory
-} from "./chunks/yz2t387z.js";
+} from "./chunks/ytnhzgm8.js";
 import"./chunks/rmnb21s6.js";
+import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
   InvalidDraft,
@@ -124,42 +122,46 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/3k34de1n.js";
+} from "./chunks/gt7n2kr2.js";
 import"./chunks/y1p4fnfh.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/9htf9cvy.js";
+} from "./chunks/srgwaqfh.js";
 import {
   Usage
-} from "./chunks/v64395bq.js";
+} from "./chunks/j1sd1err.js";
+import"./chunks/60kxxgak.js";
 import"./chunks/bd27m906.js";
 import {
   savedRemoteProblem,
-  writeSharedRemote
-} from "./chunks/ezv3bvp6.js";
-import {
-  harnessOf,
-  telemetryFolder
-} from "./chunks/wkjcehpa.js";
-import {
+  writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/3q145acj.js";
-import"./chunks/7p8m2gpg.js";
+} from "./chunks/sbmxgrty.js";
+import"./chunks/2qb0q9df.js";
+import"./chunks/5ekv13nr.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/1spgpdkn.js";
 import"./chunks/0sncb949.js";
-import"./chunks/6wm1b8am.js";
+import {
+  spawn
+} from "./chunks/40xk4zkv.js";
+import {
+  harnessOf,
+  telemetryFolder
+} from "./chunks/00khqkjr.js";
 import {
   version
 } from "./chunks/k3ax2fb9.js";
 import {
-  spawn
-} from "./chunks/40xk4zkv.js";
+  nativeEnvValue,
+  definedEnv,
+  homeDirectory
+} from "./chunks/yz5bjbzf.js";
 import {
   isNone,
   isSome,
@@ -1675,7 +1677,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/1va6bv5h.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/eq7gj3dd.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1698,7 +1700,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/pz1qy58f.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/4p99cqdq.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2299,11 +2301,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/8fkyw0he.js"));
+var repository = () => promise(() => import("./chunks/yvrx476e.js"));
+var scheduler = () => promise(() => import("./chunks/hqarx3ax.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/z2nwyqdc.js")),
-  promise(() => import("./chunks/wwhms2qd.js"))
+  promise(() => import("./chunks/x8fk7mgc.js")),
+  promise(() => import("./chunks/91bvc235.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2326,12 +2329,13 @@ var outcome = (last) => {
   const where = last.pullRequest === undefined ? "no pull request" : `pull request ${last.pullRequest}`;
   return `on ${last.branch} at ${last.at}, ${where}${last.note === undefined ? "" : `: ${last.note}`}`;
 };
-var show3 = (status) => ({
+var show3 = (status, schedule) => ({
   recording: status.recording,
   folder: status.folder,
   machine: status.machine === undefined ? "made at the first recorded run" : status.machine.name === status.machine.id ? status.machine.id : `${status.machine.name} (${status.machine.id})`,
   machines: status.machines,
   autosync: status.autosync,
+  schedule,
   runs: status.runs,
   ...status.lastRun === undefined ? {} : { lastRun: status.lastRun },
   repository: status.repository ? "yes" : "made at the first sync",
@@ -2340,7 +2344,12 @@ var show3 = (status) => ({
   ...status.lastSync === undefined ? {} : { lastSync: outcome(status.lastSync) },
   ...status.warnings.length === 0 ? {} : { warnings: status.warnings }
 });
-var status2 = (call) => repository().pipe(flatMap(({ statusOf }) => statusOf(folderOf(call), call.env)), map3(show3));
+var status2 = (call) => gen(function* () {
+  const { statusOf } = yield* repository();
+  const { describeSchedule } = yield* scheduler();
+  const shown = yield* statusOf(folderOf(call), call.env);
+  return show3(shown, yield* describeSchedule(call.env));
+});
 var TELEMETRY_SUBCOMMANDS = [
   {
     path: ["telemetry", "report"],
@@ -2359,8 +2368,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/mbrhaqy6.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/m6brjvrv.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/2ks2n83w.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/ay4rx6g6.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2390,7 +2399,7 @@ var TELEMETRY_SUBCOMMANDS = [
       "the URL is https://host/path (no username, password, query or fragment), ssh://[user@]host[:port]/path or user@host:path; file://, http://, git:// and local paths are refused; the push uses your own ssh key or git credential helper",
       "the URL is also saved for the other harnesses of this machine: a harness whose repository has no origin adopts it at its next run",
       "the records of every machine that shares the remote are merged on `main` without conflicts, because each machine writes only its own folder (the harnesses of one machine share it, and the sync joins the days they both wrote); if `main` refuses a direct push, the records go to `machines/<id>` (`machines/<id>-pi` or `machines/<id>-codex` for those harnesses) and, on github.com with an authenticated gh, a pull request is opened",
-      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true` (then at most once an hour: from the start of a session in Claude Code, from the first command run in Pi or Codex); `telemetry sync` shares now"
+      "nothing is sent in the background until you opt in with `holyagent settings set telemetry.autosync true`: `holyagent setup`, or the next session start, then registers one job for the machine with Bun.cron (a sync every `telemetry.syncInterval` minutes, 30 by default; in a cloud container, at the end of each turn and by a loop at that interval); `telemetry sync` shares now"
     ],
     flags: { adopt: "boolean" },
     stateless: true,
@@ -2413,7 +2422,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const shown = yield* status2(call);
       return shown.autosync ? shown : {
         ...shown,
-        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (at the start of a session in Claude Code, or on the first command after an hour in Pi and Codex), run \`${AUTOSYNC_COMMAND}\`.`
+        hint: `Records are shared only when you run \`holyagent telemetry sync\`. To share them in the background (a job on this machine, every 30 minutes unless telemetry.syncInterval says otherwise), run \`${AUTOSYNC_COMMAND}\`: the next session start registers the job, or \`holyagent setup\` does now.`
       };
     })
   },
@@ -2441,21 +2450,68 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Commit the recorded runs to the telemetry repository now and, when a remote is set, merge the remote's main and push; if main refuses the push, push machines/<id> and open a pull request. Works whether or not telemetry.autosync is true",
     notes: [
       "exits 4 when the sync fails (the remote is unreachable, not an allowed remote, or its main conflicts: the merge is then aborted and nothing changes); the outcome is kept and shown by `telemetry`",
-      "with telemetry.autosync true, the hook of a session start (Claude Code) or the first command run in Pi or Codex does this in the background, at most once an hour"
+      "with telemetry.autosync true, the job `holyagent setup` registered runs `telemetry scheduled` every telemetry.syncInterval minutes; in a cloud container the end of a turn with unsent records and a loop at that interval do it",
+      "also brings the job in line with the settings: a changed telemetry.syncInterval re-registers it, and it is removed when no integration has telemetry.autosync true"
     ],
     flags: {},
     stateless: true,
     positionals: 0,
-    run: (call) => repository().pipe(flatMap(({ sync }) => sync(folderOf(call), call.env)), flatMap((result) => status2(call).pipe(map3((shown) => ({ ...result, ...shown })))))
+    run: (call) => gen(function* () {
+      const { sync } = yield* repository();
+      const { reconcileSchedule } = yield* scheduler();
+      yield* reconcileSchedule(call.env, { bootstrap: false });
+      const result = yield* sync(folderOf(call), call.env);
+      return { ...result, ...yield* status2(call) };
+    })
+  },
+  {
+    path: ["telemetry", "register"],
+    usage: "telemetry register",
+    summary: "Register the machine's background sync job with Bun.cron when telemetry.autosync is on and none is registered, or register it again for a changed telemetry.syncInterval, as `holyagent setup` does, and remove it when no integration has telemetry.autosync on. Needs no flags",
+    notes: [
+      "the first session start or command after an upgrade starts it in the background when the job is missing or has another period, at most once per period, so no setup run is needed; it registers nothing in a cloud container, where setup starts a loop, or when this runtime has no Bun.cron or the home is not the account's own",
+      "never fails the caller: a failure is kept as one line, which `telemetry` and the next session start show, and the command exits 0",
+      "its own run is never recorded"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen(function* () {
+      const { describeSchedule, reconcileSchedule } = yield* scheduler();
+      yield* reconcileSchedule(call.env, { bootstrap: true });
+      return { schedule: yield* describeSchedule(call.env) };
+    })
+  },
+  {
+    path: ["telemetry", "scheduled"],
+    usage: "telemetry scheduled",
+    summary: "Sync the telemetry repository of every harness that has telemetry.autosync on, as the job `holyagent setup` registered does every telemetry.syncInterval minutes, then keep that job as the settings say. Needs no flags; the job runs it through the newest installed HolyAgent CLI",
+    notes: [
+      "each repository is synced as `telemetry sync` does, so a harness with no remote keeps its runs local; a failing repository does not stop the others, and the command exits 4 when any failed",
+      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true",
+      "its own run is never recorded, so a machine with no other HolyAgent run gains no telemetry folder from it"
+    ],
+    flags: {},
+    stateless: true,
+    positionals: 0,
+    run: (call) => gen(function* () {
+      const { scheduledRun } = yield* promise(() => import("./chunks/eek6kac4.js"));
+      const { describeSchedule } = yield* scheduler();
+      const done = yield* scheduledRun(call.env, Bun.main);
+      return {
+        synced: done.synced.length === 0 ? "no harness has telemetry.autosync on with a telemetry folder" : done.synced.map(({ harness }) => harness).join(", "),
+        schedule: yield* describeSchedule(call.env)
+      };
+    })
   }
 ];
 var TELEMETRY_STATUS = {
   path: ["telemetry"],
   usage: "telemetry",
-  summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
+  summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on and how it is scheduled, how many runs it holds and the outcome of the last sync",
   notes: [
     "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
-    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
+    "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, by the machine's background job (a cloud container's turn end and loop); `telemetry off` stops recording"
   ],
   flags: {},
   stateless: true,
@@ -2470,7 +2526,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/0pk9jqns.js")),
+  promise(() => import("./chunks/81p18vtk.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/76ydtnhf.js"));

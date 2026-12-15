@@ -4,7 +4,7 @@ import {
   Usage,
   INTEGRATIONS2,
   refuseLinks
-} from "./v64395bq.js";
+} from "./j1sd1err.js";
 import {
   SettingRefused,
   CAPABILITIES,
@@ -21,17 +21,19 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./b9khdghs.js";
-import"./n1j1vsc0.js";
+} from "./gn8dwef7.js";
+import"./60kxxgak.js";
 import"./v94qeq39.js";
 import {
   CONFIG_FILE,
   stateDirectory
-} from "./yz2t387z.js";
+} from "./ytnhzgm8.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
+import"./63y6x337.js";
 import"./rmnb21s6.js";
+import"./qyx90ddz.js";
 import {
   equals,
   succeed3,
@@ -129,6 +131,10 @@ var DESCRIPTIONS = [
   [
     "telemetry.autosync",
     "Sync the recorded runs with the telemetry remote in the background; false until you opt in"
+  ],
+  [
+    "telemetry.syncInterval",
+    "Minutes between background syncs, for the scheduled job and the cloud loop (30 by default): 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440, the periods every scheduler repeats evenly"
   ],
   [
     "telemetry.machineName",

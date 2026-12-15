@@ -73,7 +73,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./b9khdghs.js";
+} from "./gn8dwef7.js";
 import {
   StateIo,
   CorruptRecord,
@@ -84,15 +84,8 @@ import {
   readText,
   readJson,
   encodeJson,
-  commitFile,
-  firstNonEmpty,
-  nativeEnvValue,
-  homeDirectory,
-  claudeConfigDirectory,
-  userFiles,
-  SetupFailure,
-  errorMessage
-} from "./n1j1vsc0.js";
+  commitFile
+} from "./63y6x337.js";
 import {
   is,
   decodeUnknownEffect,
@@ -160,7 +153,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./yz2t387z.js";
+} from "./ytnhzgm8.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -221,7 +214,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./9htf9cvy.js";
+} from "./srgwaqfh.js";
 import {
   Usage,
   INTEGRATIONS2,
@@ -229,7 +222,11 @@ import {
   refuseLinks,
   settingsFile,
   projectRoots
-} from "./v64395bq.js";
+} from "./j1sd1err.js";
+import {
+  SetupFailure,
+  errorMessage
+} from "./60kxxgak.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -239,16 +236,23 @@ import {
   decode
 } from "./1cd0ab2j.js";
 import {
-  package_default
-} from "./k3ax2fb9.js";
-import {
   taskkillCommand,
   spawn
 } from "./40xk4zkv.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./wkjcehpa.js";
+} from "./00khqkjr.js";
+import {
+  package_default
+} from "./k3ax2fb9.js";
+import {
+  firstNonEmpty2,
+  nativeEnvValue,
+  homeDirectory,
+  claudeConfigDirectory,
+  userFiles
+} from "./yz5bjbzf.js";
 import {
   equals,
   none,
@@ -7046,7 +7050,7 @@ var discoveryOptions = {
 };
 var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
 var controls = /\p{Cc}/u;
-var managedCtx7Prefix = (env, api = process.platform === "win32" ? win32 : posix) => api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Prefix = (env, api = process.platform === "win32" ? win32 : posix) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7");
 var managedCtx7Bin = (env, api = process.platform === "win32" ? win32 : posix) => api.join(managedCtx7Prefix(env, api), "bin");
 var findManagedCtx7 = (env, platform = process.platform) => gen(function* () {
   const api = platform === "win32" ? win32 : posix;
@@ -7182,17 +7186,17 @@ var KNOWN_FILES = [
 var AGENT_PREFIX = "~/.pi/agent/";
 var PI_PREFIX = "~/.pi/";
 var KIMI_SETTINGS = PROVIDERS["kimi-coding-global"].toolsFile;
-var kimiRegionDefault = (env, scope, config) => scope === "user" && config.pi.enable && config.pi.providers?.includes("kimi-coding-global") === true && firstNonEmpty(env["KIMI_CODE_REGION"], env["KIMI_CODE_BASE_URL"], env["KIMI_BASE_URL"], env["KIMI_CODE_OAUTH_HOST"], env["KIMI_OAUTH_HOST"]) === undefined;
+var kimiRegionDefault = (env, scope, config) => scope === "user" && config.pi.enable && config.pi.providers?.includes("kimi-coding-global") === true && firstNonEmpty2(env["KIMI_CODE_REGION"], env["KIMI_CODE_BASE_URL"], env["KIMI_BASE_URL"], env["KIMI_CODE_OAUTH_HOST"], env["KIMI_OAUTH_HOST"]) === undefined;
 var locate2 = (env, cwd, scope, logical) => {
   const project = scope !== "user";
   const home = homeDirectory(env);
   if (logical === BILLION_CONTEXT_FILE) {
     if (project)
       return;
-    const explicit = firstNonEmpty(env["BILI_CONFIG_FILE"]);
+    const explicit = firstNonEmpty2(env["BILI_CONFIG_FILE"]);
     if (explicit !== undefined)
       return resolve7(cwd, explicit);
-    const base = firstNonEmpty(env["XDG_CONFIG_HOME"]) ?? join19(home, ".config");
+    const base = firstNonEmpty2(env["XDG_CONFIG_HOME"]) ?? join19(home, ".config");
     return join19(base, "billion-context", "billion-context.json");
   }
   if (logical === PI_FFF_FILE)
@@ -7687,7 +7691,7 @@ var liveRun = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
   })).pipe(catch_(() => succeed3(unavailable)));
 };
 var transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"].flatMap((key) => {
-  const value = firstNonEmpty(env[key]);
+  const value = firstNonEmpty2(env[key]);
   if (value === undefined)
     return [];
   if (/^no_proxy$/i.test(key))
@@ -7699,7 +7703,7 @@ var transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PRO
   ] : [];
 }));
 var absolute = (path) => isAbsolute7(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path));
-var system = (env) => firstNonEmpty(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
+var system = (env) => firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
 var systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
 var smokeEnvironment = (env, directory, search) => {
   const windowsRoot = system(env);
@@ -8404,7 +8408,7 @@ var setup2 = fn("setup")(function* (sourceEnv, options) {
   const path = piOnly ? yield* result(verifyPiAgentDirectory(selectedEnv, cwd)) : undefined;
   if (path?._tag === "Failure")
     return { ok: false, lines: [`! pi profile: ${path.failure.message}`] };
-  const env = path !== undefined && firstNonEmpty(nativeEnvValue(selectedEnv, "PI_CODING_AGENT_DIR")) !== undefined ? { ...selectedEnv, PI_CODING_AGENT_DIR: path.success } : selectedEnv;
+  const env = path !== undefined && firstNonEmpty2(nativeEnvValue(selectedEnv, "PI_CODING_AGENT_DIR")) !== undefined ? { ...selectedEnv, PI_CODING_AGENT_DIR: path.success } : selectedEnv;
   const profileLines = profile === undefined ? [] : [hint(`pi profile: ${profile.directory} (${profile.source})`)];
   const onSettings = (run) => asStep(label, gen(function* () {
     const target = yield* settingsFile(env, scope, cwd);
@@ -9961,7 +9965,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./1jw0qr70.js"));
+var loadSettings = () => promise(() => import("./hw6xbh4z.js"));
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
 var INTEGRATION_HINT = "Choose claude, pi or codex.";
@@ -10199,7 +10203,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./pz1qy58f.js"));
+var setupCommands = () => promise(() => import("./4p99cqdq.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

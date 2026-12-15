@@ -177,14 +177,20 @@ describe("setup telemetry flags", () => {
     expect(bad.stderr + bad.stdout).not.toMatch(/--telemetry(-autosync)? on\|off/)
   })
 
-  test("an omitted flag changes nothing that is set and prints nothing about telemetry", async () => {
+  test("an omitted flag changes nothing that is set and prints nothing about telemetry but the job", async () => {
     await mkdir(join(home, ".holyagent"), { recursive: true })
     const before = JSON.stringify({ telemetry: { enable: false, autosync: true } })
     await writeFile(config(), before)
     await publicCli([...CLAUDE, "--telemetry-remote", "https://example.com/me/records.git"])
     const result = await publicCli([...CLAUDE])
     expect(result.code, result.stdout + result.stderr).toBe(0)
-    expect(result.stdout).not.toMatch(/telemetry/i)
+    // The sync is on, so setup looks at its job; this run's home is not the account's own, so it
+    // says that it schedules nothing (schedule.test.ts and setup-schedule.test.ts cover the job).
+    expect(result.stdout.split("\n").filter((line) => /telemetry/i.test(line))).toEqual([
+      expect.stringMatching(
+        /^~ telemetry: background sync is not scheduled: this run's home is not/,
+      ),
+    ])
     expect(await Bun.file(config()).text()).toBe(before)
     expect(await originOf(folderOf("claude"))).toBe("https://example.com/me/records.git")
   })

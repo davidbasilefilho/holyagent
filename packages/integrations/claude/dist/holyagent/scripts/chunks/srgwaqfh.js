@@ -75,25 +75,29 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./b9khdghs.js";
+} from "./gn8dwef7.js";
 import {
-  hasCode,
-  firstNonEmpty,
-  nativeEnvValue,
-  definedEnv,
-  homeDirectory,
-  nativeUserHome,
-  SetupFailure
-} from "./n1j1vsc0.js";
+  hasCode
+} from "./63y6x337.js";
 import {
   stateDirectory
-} from "./yz2t387z.js";
+} from "./ytnhzgm8.js";
+import {
+  SetupFailure
+} from "./60kxxgak.js";
+import {
+  spawn
+} from "./40xk4zkv.js";
 import {
   package_default
 } from "./k3ax2fb9.js";
 import {
-  spawn
-} from "./40xk4zkv.js";
+  firstNonEmpty2,
+  nativeEnvValue,
+  definedEnv,
+  homeDirectory,
+  nativeUserHome
+} from "./yz5bjbzf.js";
 import {
   equals,
   none,
@@ -266,9 +270,9 @@ var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = 
     "WSL_INTEROP",
     "CODEX_CAAS_SESSION_ID"
   ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
     return "remote";
-  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
+  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
     return "no-display";
   return;
 };
@@ -329,10 +333,10 @@ var BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-
 var BROWSE_PAIR_FIX = browsePairFix("npm");
 var BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
 var browseDataDirectory = (env) => {
-  const home = firstNonEmpty(env["OPENCODE_BROWSER_HOME"]);
+  const home = firstNonEmpty2(env["OPENCODE_BROWSER_HOME"]);
   if (home !== undefined)
     return home;
-  const data = firstNonEmpty(env["XDG_DATA_HOME"]);
+  const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
   return join(data !== undefined && isAbsolute(data) ? data : join(homeDirectory(env), ".local", "share"), "browse");
 };
 var browsePairingFile = (env) => join(browseDataDirectory(env), "browser-tokens.json");
@@ -399,8 +403,8 @@ var browserDirectories = (env, platform = process.platform) => {
     ].map(([name = "", folder = ""]) => ({ name, directory: join(support, folder) }));
   }
   if (platform === "win32") {
-    const local = firstNonEmpty(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
-    const roaming = firstNonEmpty(env["APPDATA"]) ?? join(home, "AppData", "Roaming");
+    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
+    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join(home, "AppData", "Roaming");
     return [
       { name: "Google Chrome", directory: join(local, "Google", "Chrome", "User Data") },
       { name: "Microsoft Edge", directory: join(local, "Microsoft", "Edge", "User Data") },
@@ -410,7 +414,7 @@ var browserDirectories = (env, platform = process.platform) => {
       { name: "Opera", directory: join(roaming, "Opera Software", "Opera Stable") }
     ];
   }
-  const configured = firstNonEmpty(env["XDG_CONFIG_HOME"]);
+  const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
   const config = configured !== undefined && isAbsolute(configured) ? configured : join(home, ".config");
   return [
     ["Google Chrome", "google-chrome"],
@@ -524,7 +528,7 @@ var inFolder = (folder, platform, exists, list) => {
 var safeList = (folder) => runSync(try_(() => readdirSync(folder)).pipe(orElseSucceed(() => [])));
 var configuredChromium = (env) => {
   for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
-    const path = firstNonEmpty(env[variable]);
+    const path = firstNonEmpty2(env[variable]);
     if (path !== undefined)
       return { variable, path };
   }
@@ -536,7 +540,7 @@ var findChromium = (env, platform = process.platform, exists = existsSync, list 
   const given = configuredChromium(env);
   if (given !== undefined)
     return resolveConfigured(given.path, env, exists, which);
-  const configured = firstNonEmpty(env["PLAYWRIGHT_BROWSERS_PATH"]);
+  const configured = firstNonEmpty2(env["PLAYWRIGHT_BROWSERS_PATH"]);
   return inFolder(configured === undefined || configured === "0" ? PREINSTALLED_BROWSERS : configured, platform, exists, list);
 };
 var findChromiumWith = (fs, env, platform) => {
@@ -616,7 +620,7 @@ class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
 var commandFor = (executable, args, env) => {
   if (process.platform !== "win32" || !isBatchFile(executable))
     return { program: executable, args };
-  const windows = firstNonEmpty(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
+  const windows = firstNonEmpty2(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
   const wrapped = cmdExeArguments(executable, args);
   return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win323.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
 };
@@ -771,7 +775,7 @@ var resolveT3PiProfile = fn("resolveT3PiProfile")(function* (env, file) {
   if (entry === undefined) {
     if (homeEntry === undefined)
       return;
-    const ambient = firstNonEmpty(nativeEnvValue(env, profileVariable)) ?? "";
+    const ambient = firstNonEmpty2(nativeEnvValue(env, profileVariable)) ?? "";
     const profile = yield* selected(ambient, "T3 Pi provider environment");
     return ambient !== "" && !usesHome(ambient) ? undefined : profile;
   }
@@ -806,7 +810,7 @@ var discoverLaunchers = fn("discoverPiLaunchers")(function* (env, options) {
   const api = windows ? win323 : posix3;
   const f = yield* fileSystem;
   const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
-  const home = (windows ? firstNonEmpty(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
+  const home = (windows ? firstNonEmpty2(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
   const localAbsolute = (path) => api.isAbsolute(path) && !/[\p{Cc}]/u.test(path) && (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)));
   const scopePath = (path) => comparableToolPath(api, path);
   const identity = (path) => windows ? scopePath(path).toLowerCase() : api.normalize(path);
@@ -1479,7 +1483,7 @@ var probeAndroidVideo = fn("probeAndroidVideo")(function* (env, options) {
     return unavailable2("FFmpeg verification is unavailable on this platform");
   const windows = platform === "win32";
   const api = windows ? win326 : posix4;
-  const envValue = (name) => firstNonEmpty(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
+  const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
   const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
   const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
   const requested = override || "ffmpeg";
@@ -1583,7 +1587,7 @@ var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch 
 var androidSdkLocation = (env, platform) => {
   const path = platform === "win32" ? win327 : posix5;
   const home = homeDirectory(env);
-  return firstNonEmpty(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
+  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
 };
 var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
   const { mode } = options;
@@ -1657,7 +1661,7 @@ var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
   let iosReady;
   const resultWith = (more = [], androidReady) => report([...lines, ...more], androidReady ?? iosReady);
   if (appleSupported) {
-    const selected = firstNonEmpty(env["DEVELOPER_DIR"]);
+    const selected = firstNonEmpty2(env["DEVELOPER_DIR"]);
     const active = selected === undefined && mode !== "preview" ? yield* run("/usr/bin/xcode-select", ["-p"]) : none();
     const choice = selected ?? (isSome(active) && active.value.exitCode === 0 ? active.value.stdout.trim() : undefined);
     const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer";
@@ -1766,8 +1770,8 @@ var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
     }
     const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
     const writable = yield* try_(() => fs.accessSync(root, constants3.W_OK)).pipe(as(true), orElseSucceed(() => false));
-    const userPrefs = firstNonEmpty(env["ANDROID_USER_HOME"]);
-    const legacyPrefs = firstNonEmpty(env["ANDROID_SDK_HOME"]);
+    const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
+    const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
       path.join(home, ".android"),
       ...userPrefs === undefined ? [] : [userPrefs],
@@ -1802,7 +1806,7 @@ var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
         if (officialCli !== undefined && isSome(verified) && verified.value.exitCode === 0 && /\bandroid cli\b/i.test(verified.value.stdout + verified.value.stderr)) {
           result = yield* install(officialCli, ["--no-metrics", `--sdk=${root}`, "sdk", "install", ...missing], androidEnv);
         } else if (sdkmanager !== undefined) {
-          const javaHome = firstNonEmpty(env["JAVA_HOME"]);
+          const javaHome = firstNonEmpty2(env["JAVA_HOME"]);
           const java = javaHome === undefined ? yield* shell.which("java", {
             strict: {
               cwd,
@@ -1879,7 +1883,7 @@ var deviceToolchains = fn("deviceToolchains")(function* (env, options) {
       failure(`Android: Emulator could not list Android Virtual Devices for ${root}; check the selected SDK and Android Studio's Device Manager (${DEVICES})`)
     ]);
   const avdRoots = [
-    firstNonEmpty(env["ANDROID_AVD_HOME"]),
+    firstNonEmpty2(env["ANDROID_AVD_HOME"]),
     ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [path.join(env[key], "avd")]),
     path.join(home, ".android", "avd")
   ].filter((entry) => entry !== undefined);
@@ -1984,7 +1988,7 @@ var checkT3Prerequisites = (env, piUsed) => gen(function* () {
     ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
   ];
 });
-var t3Home = (env) => firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join3(nativeUserHome(env), ".t3");
+var t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join3(nativeUserHome(env), ".t3");
 var t3SettingsFile = (env) => join3(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
@@ -2018,7 +2022,7 @@ var initializedT3Home = fn("initializedT3Home")(function* (path) {
 });
 var deviceHost = fn("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
-    const developer = firstNonEmpty(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
+    const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
     const simulator = join3(developer, "Platforms", "iPhoneSimulator.platform");
     if (yield* isDirectory(simulator))
       return `Xcode (${developer})`;
@@ -2440,7 +2444,7 @@ var isHolyagentSource = (source) => {
 };
 var piAgentDirectory = (env, cwd = process.cwd()) => {
   const home = nativeUserHome(env);
-  const set = firstNonEmpty(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
+  const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
     return join4(home, ".pi", "agent");
   return resolve(cwd, normalizePiProfilePath(set, home));
@@ -2489,7 +2493,7 @@ var listsAtPin = (listed, wanted) => {
   });
 };
 var piInUse = (env, options = {}) => gen(function* () {
-  if (firstNonEmpty(env["HOLYAGENT_HOST"]) === "pi")
+  if (firstNonEmpty2(env["HOLYAGENT_HOST"]) === "pi")
     return true;
   return yield* hasPiLauncher(env, options);
 });

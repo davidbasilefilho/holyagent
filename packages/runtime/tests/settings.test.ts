@@ -144,7 +144,7 @@ describe("the settings catalogue", () => {
 
   test("the new config sections decode with their defaults and refuse unknown keys", async () => {
     const config = await Effect.runPromise(Schema.decodeUnknownEffect(Config)({}))
-    expect(config.telemetry).toEqual({ enable: true, autosync: false })
+    expect(config.telemetry).toEqual({ enable: true, autosync: false, syncInterval: 30 })
     expect(config.codex).toEqual({ enable: true })
     expect(config.claude).toEqual({ enable: true })
     expect(config.pi.telemetry).toBeUndefined()
@@ -217,7 +217,7 @@ describe("settings list", () => {
   test("the agent CLI returns TOON records, grouped and typed", async () => {
     const { data, code, stdout } = await agent(["settings", "ls", "telemetry"])
     expect(code).toBe(0)
-    expect(stdout).toContain("settings[3]{group,key,value,source,description}:")
+    expect(stdout).toContain("settings[4]{group,key,value,source,description}:")
     expect(data["settings"]).toEqual([
       expect.objectContaining({
         group: "telemetry",
@@ -226,6 +226,7 @@ describe("settings list", () => {
         source: "default",
       }),
       expect.objectContaining({ key: "telemetry.autosync", value: false, source: "default" }),
+      expect.objectContaining({ key: "telemetry.syncInterval", value: 30, source: "default" }),
       expect.objectContaining({ key: "telemetry.machineName", value: null, source: "default" }),
     ])
     expect(data["files"].user).toBe(userFile())
@@ -450,6 +451,39 @@ describe("settings set and unset", () => {
     )
     expect(help.stdout).toMatch(/pi\.features\.web\s+provider \| pi-web-kit \| false/)
     expect(help.stdout).not.toContain("integration is on;")
+  })
+
+  test("telemetry.syncInterval is listed at 30, set to a period the schedulers repeat and refused as any other", async () => {
+    expect(settingNamed("telemetry.syncInterval")).toMatchObject({ userOnly: true })
+    expect(settingNamed("telemetry.syncInterval")?.overrides).toBeUndefined()
+    for (const integration of INTEGRATIONS)
+      expect(settingNamed(`${integration}.telemetry.syncInterval`)).toBeUndefined()
+    const listed = await agent(["settings", "ls", "telemetry"])
+    expect(listed.data["settings"]).toContainEqual(
+      expect.objectContaining({ key: "telemetry.syncInterval", value: 30, source: "default" }),
+    )
+    const set = await agent(["settings", "set", "telemetry.syncInterval", "15"])
+    expect(set.code).toBe(0)
+    expect(await read(userFile())).toEqual({ telemetry: { syncInterval: 15 } })
+    expect((await agent(["settings", "get", "telemetry.syncInterval"])).data).toMatchObject({
+      value: 15,
+      source: "user",
+    })
+    // A period whose cron pattern fires unevenly or expands past a Windows task's 48 triggers is
+    // refused, so what is stored is always something the scheduler accepts.
+    for (const bad of ["0", "7", "45", "90", "1441", "1.5", "often", ""]) {
+      const refused = await cli("public", ["settings", "set", "telemetry.syncInterval", bad])
+      expect({ bad, code: refused.code }).toEqual({ bad, code: 2 })
+    }
+    expect(await read(userFile())).toEqual({ telemetry: { syncInterval: 15 } })
+    const project = await cli("public", [
+      "settings",
+      "set",
+      "--project",
+      "telemetry.syncInterval",
+      "60",
+    ])
+    expect(project.code).toBe(3)
   })
 
   test("telemetry.machineName is listed unset, set as a plain name and refused as anything else", async () => {

@@ -3,12 +3,8 @@
 import {
   StateIo,
   io,
-  hasCode,
-  definedEnv,
-  homeDirectory,
-  userFiles,
-  SetupFailure
-} from "./n1j1vsc0.js";
+  hasCode
+} from "./63y6x337.js";
 import {
   transform,
   decodeUnknownEffect,
@@ -40,7 +36,7 @@ import {
 import {
   CONFIG_FILE,
   userConfigFile
-} from "./yz2t387z.js";
+} from "./ytnhzgm8.js";
 import {
   THINKING_RANK,
   stepDown,
@@ -48,12 +44,23 @@ import {
   CODEX_ROUTES
 } from "./rmnb21s6.js";
 import {
+  MACHINE_NAME,
+  isMachineName,
+  DEFAULT_SYNC_INTERVAL,
+  isSyncInterval,
+  SYNC_INTERVAL_RULE
+} from "./qyx90ddz.js";
+import {
+  SetupFailure
+} from "./60kxxgak.js";
+import {
   spawn
 } from "./40xk4zkv.js";
 import {
-  MACHINE_NAME,
-  isMachineName
-} from "./3naf2wy7.js";
+  definedEnv,
+  homeDirectory,
+  userFiles
+} from "./yz5bjbzf.js";
 import {
   equals,
   getOrElse,
@@ -1142,6 +1149,7 @@ var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [cap
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
   autosync: defaulted(Enabled, false),
+  syncInterval: defaulted(Int.check(isBetween({ minimum: 1, maximum: 1440 }), makeFilter((minutes) => isSyncInterval(minutes) ? undefined : `must be ${SYNC_INTERVAL_RULE}`)), DEFAULT_SYNC_INTERVAL),
   machineName: optionalKey(String2.check(isPattern(MACHINE_NAME), makeFilter((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
 });
 var TelemetryOverride = Struct({

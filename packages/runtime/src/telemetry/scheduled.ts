@@ -1,0 +1,61 @@
+import { existsSync } from "node:fs"
+
+import { Effect } from "effect"
+
+import { HARNESSES, type Harness, telemetryFolder } from "./folder.ts"
+import { sync, TelemetryFailed } from "./repository.ts"
+import { reconcileSchedule, type ScheduleOutcome } from "./schedule.ts"
+import { telemetryAutosync } from "./setting.ts"
+
+type Env = Readonly<Record<string, string | undefined>>
+
+/** What one harness's repository did in a scheduled run. */
+export interface ScheduledHarness {
+  readonly harness: Harness
+  /** The sync's own result, or why it failed. */
+  readonly result: "synced" | "failed"
+  readonly detail?: string
+}
+
+/** What a scheduled run did: each repository it synced and what happened to the job. */
+export interface ScheduledRun {
+  readonly synced: ReadonlyArray<ScheduledHarness>
+  readonly schedule: ScheduleOutcome
+}
+
+/**
+ * The run the machine's job starts (`telemetry scheduled`): syncs the telemetry repository of every
+ * harness that has `telemetry.autosync` on and a telemetry folder on this machine, so one job
+ * serves Claude Code, Pi and Codex, then keeps the job as the settings say (see
+ * `reconcileSchedule`, which re-registers it for a changed `telemetry.syncInterval` and takes it
+ * away when no harness wants it any more). A repository whose sync fails does not stop the others;
+ * the run fails with {@link TelemetryFailed} after the last one, naming each, and the outcome of
+ * each stays in its folder for `telemetry` to show. `script` is the CLI bundle that runs, which
+ * places the Claude Code folder (see `telemetryFolder`).
+ */
+export const scheduledRun = (
+  env: Env,
+  script: string,
+): Effect.Effect<ScheduledRun, TelemetryFailed> =>
+  Effect.gen(function* () {
+    const synced: ScheduledHarness[] = []
+    for (const harness of HARNESSES) {
+      const scoped = { ...env, HOLYAGENT_HOST: harness }
+      const folder = telemetryFolder(harness, scoped, script)
+      if (!existsSync(folder) || !(yield* telemetryAutosync(scoped, harness))) continue
+      const done = yield* Effect.result(sync(folder, scoped))
+      synced.push(
+        done._tag === "Success"
+          ? { harness, result: "synced" }
+          : { harness, result: "failed", detail: done.failure.message },
+      )
+    }
+    const schedule = yield* reconcileSchedule(env, { bootstrap: false })
+    const failures = synced.filter(({ result }) => result === "failed")
+    if (failures.length > 0)
+      return yield* new TelemetryFailed({
+        step: "sync",
+        detail: failures.map(({ harness, detail }) => `${harness}: ${detail}`).join("; "),
+      })
+    return { synced, schedule } satisfies ScheduledRun
+  })

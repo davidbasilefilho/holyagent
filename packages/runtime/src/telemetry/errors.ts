@@ -74,6 +74,7 @@ export const ERROR_NAMES = [
   "ProviderNotReady",
   "RemoteMismatch",
   "ReviewerUnavailable",
+  "ScheduleFailed",
   "SettingRefused",
   "SetupFailure",
   "SharedRemoteFailed",

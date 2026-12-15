@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir, readdir, writeFile } from "node:fs/promises"
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises"
 import { delimiter, dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -418,6 +418,26 @@ describe("hook session-start with the setup check", () => {
       const text = context((await sessionStart({})).stdout)
       expect(text).toContain("claude.enable true")
       expect(text).not.toContain("telemetry is not chosen yet")
+    })
+
+    test("a registration of the background sync job that failed adds one line, until it works or the sync is off", async () => {
+      await unanswered()
+      const config = join(home, ".holyagent", "config.json")
+      await mkdir(join(home, ".holyagent", "telemetry"), { recursive: true })
+      await writeFile(config, JSON.stringify({ telemetry: { enable: true, autosync: true } }))
+      await writeFile(
+        join(home, ".holyagent", "telemetry", "schedule-failed"),
+        "crontab: permission denied\n",
+      )
+      const text = context((await sessionStart({})).stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("the background telemetry sync job could not be registered")
+      expect(text).toContain("crontab: permission denied")
+      await writeFile(config, JSON.stringify({ telemetry: { enable: true, autosync: false } }))
+      expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+      await writeFile(config, JSON.stringify({ telemetry: { enable: true, autosync: true } }))
+      await rm(join(home, ".holyagent", "telemetry", "schedule-failed"))
+      expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
     })
 
     test("comes after the setup line, one line each, when both are due", async () => {

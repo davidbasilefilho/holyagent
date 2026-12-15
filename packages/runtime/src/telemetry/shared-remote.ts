@@ -98,6 +98,19 @@ const hasOrigin = (folder: string): Effect.Effect<boolean> =>
   )
 
 /**
+ * Whether a sync of the repository in `folder` has somewhere to send to: it has an `origin`, or a
+ * remote is saved for it to adopt. Two small file reads and no process.
+ */
+export const hasRemote = (folder: string, env: Env): Effect.Effect<boolean> =>
+  hasOrigin(folder).pipe(
+    Effect.flatMap((has) =>
+      has
+        ? Effect.succeed(true)
+        : readSharedRemote(env).pipe(Effect.map((url) => url !== undefined)),
+    ),
+  )
+
+/**
  * The saved remote when the repository in `folder` has no `origin` of its own and so should adopt
  * it, else undefined: no remote saved, or the repository keeps the one it has. Two small file reads
  * and no process.

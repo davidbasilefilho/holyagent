@@ -46,10 +46,10 @@ var localFile = (directory, name) => join(directory, "local", name);
 import { join as join2 } from "path";
 
 import { homedir } from "os";
-var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
-var homeDirectory = (env, fallback = homedir) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
+var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
+var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join2(firstNonEmpty2(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var userConfigFile = (env) => join2(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
-export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, firstNonEmpty2, userConfigFile };
+export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, firstNonEmpty, userConfigFile };

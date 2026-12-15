@@ -31,17 +31,8 @@ import {
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
   CACHE_TTLS
-} from "./b9khdghs.js";
-import {
-  firstNonEmpty,
-  nativeEnvValue,
-  definedEnv,
-  homeDirectory,
-  nativeUserHome,
-  SetupFailure,
-  errorMessage,
-  errorDetail
-} from "./n1j1vsc0.js";
+} from "./gn8dwef7.js";
+import"./63y6x337.js";
 import {
   is,
   decodeUnknownEffect,
@@ -69,8 +60,9 @@ import {
 } from "./v94qeq39.js";
 import {
   userConfigFile
-} from "./yz2t387z.js";
+} from "./ytnhzgm8.js";
 import"./rmnb21s6.js";
+import"./qyx90ddz.js";
 import {
   DEFAULT_CONFIG,
   killGroup,
@@ -97,7 +89,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./3k34de1n.js";
+} from "./gt7n2kr2.js";
 import"./y1p4fnfh.js";
 import {
   inCloudSession,
@@ -132,14 +124,19 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./9htf9cvy.js";
+} from "./srgwaqfh.js";
 import {
   Usage,
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./v64395bq.js";
+} from "./j1sd1err.js";
+import {
+  SetupFailure,
+  errorMessage,
+  errorDetail
+} from "./60kxxgak.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -149,7 +146,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./ezv3bvp6.js";
+} from "./sbmxgrty.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -162,22 +159,32 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
 } from "./1tc5knbm.js";
+import"./2qb0q9df.js";
+import {
+  telemetryDecided2
+} from "./5ekv13nr.js";
+import {
+  reconcileSchedule2
+} from "./9x7gm984.js";
+import"./bd27m906.js";
+import"./n3heep2r.js";
+import"./0sncb949.js";
 import {
   HARNESSES,
   harnessOf,
   telemetryFolder,
   claudeDefaultFolder
-} from "./wkjcehpa.js";
-import {
-  telemetryDecided2
-} from "./7p8m2gpg.js";
-import"./bd27m906.js";
-import"./n3heep2r.js";
-import"./0sncb949.js";
-import"./6wm1b8am.js";
+} from "./00khqkjr.js";
 import {
   version
 } from "./k3ax2fb9.js";
+import {
+  firstNonEmpty2,
+  nativeEnvValue,
+  definedEnv,
+  homeDirectory,
+  nativeUserHome
+} from "./yz5bjbzf.js";
 import {
   isNone,
   isSome,
@@ -289,7 +296,7 @@ var noControls = (value) => Array.from(value).every((character) => {
 });
 var variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
 var windowsDefaultExecutables = fn("windowsDefaultExecutables")(function* (env, _cwd) {
-  const system = firstNonEmpty(variable(env, "SystemRoot"), variable(env, "WINDIR"));
+  const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
   if (system === undefined || !systemPath.test(system) || !noControls(system) || win32.normalize(system) !== system.replaceAll("/", "\\"))
     return;
   const root = win32.normalize(system);
@@ -1061,7 +1068,7 @@ var checkLocalBrowseRelay = fn("checkBrowseDesktopRelay")(function* (env, probe,
       return /^(?:[a-z]:\\|unc\\[^\\]+\\[^\\]+(?:\\|$))/i.test(candidate.slice(4));
     return /^[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+(?:[\\/]|$)/.test(candidate);
   };
-  const custom = firstNonEmpty(env.OPENCODE_BROWSER_HOME);
+  const custom = firstNonEmpty2(env.OPENCODE_BROWSER_HOME);
   if (custom !== undefined && !absolute(custom))
     return yield* refuse("OPENCODE_BROWSER_HOME must be fully qualified for automatic pairing");
   const home = env.HOME ?? env.USERPROFILE;
@@ -2048,8 +2055,8 @@ var cacheHome = (env, platform = process.platform) => {
   const home = homeDirectory(env);
   const { join } = pathModule(platform);
   if (platform === "win32")
-    return firstNonEmpty(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
-  const xdg = firstNonEmpty(env["XDG_CACHE_HOME"]);
+    return firstNonEmpty2(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
+  const xdg = firstNonEmpty2(env["XDG_CACHE_HOME"]);
   return xdg !== undefined && (xdg.startsWith("/") || xdg.startsWith("\\")) ? xdg : join(home, ".cache");
 };
 var guardedFolders = (env, platform) => {
@@ -2911,7 +2918,7 @@ var nativeQueries = [
   { path: ["plugin", "add"], flags: ["json"] },
   { path: ["plugin", "list"], flags: ["json", "marketplace"] }
 ];
-var defaultCodexHome = (env, cwd) => resolve(cwd, firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join7(nativeUserHome(env), ".codex"));
+var defaultCodexHome = (env, cwd) => resolve(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join7(nativeUserHome(env), ".codex"));
 var io = (path, perform) => tryPromise({ try: perform, catch: (cause) => fail2(`${path}: ${String(cause)}`) });
 var statOptional = (path) => tryPromise({ try: () => lstat2(path), catch: (cause) => cause }).pipe(catch_((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed3(undefined) : fail3(fail2(`${path}: ${String(cause)}`))));
 var canonicalProfile = fn("canonicalCodexSetupProfile")(function* (candidate) {
@@ -4216,7 +4223,7 @@ var decodePlatform = decodeUnknownOption(Literals(desktopPlatforms));
 var windowsDesktop = "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " + "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " + "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }";
 var windowsDrivePath = /^[a-z]:[\\/]/i;
 var powershell = (env) => {
-  const root = firstNonEmpty(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
+  const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
   return root !== undefined && windowsDrivePath.test(root) ? win327.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
 };
 var powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command];
@@ -4267,9 +4274,9 @@ var detectDesktop = fn("detectCodexDesktop")(function* (env, platform, cwd) {
   }
 });
 var nonlocal = (env, platform) => {
-  if (inCi(env) || inCloudSession(env) || firstNonEmpty(env["CODEX_CAAS_SESSION_ID"], env["SSH_CONNECTION"], env["SSH_TTY"]) !== undefined)
+  if (inCi(env) || inCloudSession(env) || firstNonEmpty2(env["CODEX_CAAS_SESSION_ID"], env["SSH_CONNECTION"], env["SSH_TTY"]) !== undefined)
     return "The extension needs a local ChatGPT desktop session.";
-  if (platform === "linux" && firstNonEmpty(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
+  if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
 };
@@ -4406,7 +4413,7 @@ var detectCodexBrowserHandoff = fn("detectCodexBrowserHandoff")(function* (env, 
       executable: browser.executable,
       store: storeFor(browser.id)
     };
-    const root = platform === "linux" && firstNonEmpty(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
+    const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
     const profiles = yield* readProfiles(root, platform);
     if (root === undefined || profiles.length === 0) {
       choices.push({ ...target, id: browser.id, name: browser.name });
@@ -5132,7 +5139,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./8fkyw0he.js"));
+var repository = () => promise(() => import("./yvrx476e.js"));
 var REPOSITORY_NAME = "holyagent-telemetry";
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var GH_TIMEOUT = "60 seconds";
@@ -5266,6 +5273,38 @@ var applyTelemetryChoices = fn("applyTelemetryChoices")(function* (env, harness,
     lines.push(...yield* autosyncLines(env, harness, choices.autosync, dryRun));
   return { lines, ok: !lines.some((line) => line.startsWith("! ")) };
 });
+var every = (minutes) => minutes === 1 ? "every minute" : `every ${minutes} minutes`;
+var scheduleLines = (outcome, dryRun) => {
+  const did = (past, base) => dryRun ? `would ${base}` : past;
+  switch (outcome.kind) {
+    case "idle":
+    case "unscheduled":
+      return [];
+    case "current":
+      return [present(`telemetry: background sync job already runs ${every(outcome.minutes)}`)];
+    case "registered":
+      return [
+        added(outcome.previous === undefined ? `telemetry: ${did("registered", "register")} the background sync job with Bun.cron, ${every(outcome.minutes)} (cron ${outcome.pattern})` : `telemetry: ${did("registered", "register")} the background sync job again with Bun.cron, ${every(outcome.minutes)} instead of ${every(outcome.previous)} (cron ${outcome.pattern})`)
+      ];
+    case "removed":
+      return [
+        skipped(`telemetry: ${did("removed", "remove")} the background sync job (Bun.cron.remove)`)
+      ];
+    case "loop":
+      return [
+        added(`telemetry: ${did("started", "start")} the background sync loop of this cloud container, ${every(outcome.minutes)}; records also leave at the end of each turn`)
+      ];
+    case "refused":
+      return [hint(`telemetry: background sync is not scheduled: ${outcome.reason}`)];
+    case "failed":
+      return [`! telemetry: background sync job: ${outcome.detail}`];
+  }
+};
+var scheduleStep = fn("scheduleStep")(function* (env, options) {
+  const outcome = yield* reconcileSchedule2(env, { ...options, bootstrap: true });
+  const lines = scheduleLines(outcome, options.dryRun === true);
+  return { lines, ok: outcome.kind !== "failed" };
+});
 
 class TelemetryPrompt extends Service()("holyagent/TelemetryPrompt") {
 }
@@ -5359,7 +5398,7 @@ Record how HolyAgent runs on this machine?`, [
   }
   let autosync;
   if (remote !== undefined || current !== undefined) {
-    const sync = yield* choose(ask, "Share the records with the remote in the background (at most once an hour)?", [
+    const sync = yield* choose(ask, "Share the records with the remote in the background (a job on this machine, every 30 minutes by default)?", [
       "Yes, sync in the background (recommended)",
       "No, only when I run `holyagent telemetry sync`"
     ]);
@@ -5484,7 +5523,7 @@ var TELEMETRY_FLAGS = {
   channel: "string"
 };
 var TELEMETRY_NOTES = [
-  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
   "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once"
 ];
@@ -5601,7 +5640,14 @@ var codexCommand = {
     const form = yield* formOf(args, env, CODEX_USAGE);
     const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
     const channel = yield* channelChoice(args, CODEX_USAGE);
-    const withTelemetryStep = (report, ask = false) => withTelemetry(report, { env, harness: "codex", choices: telemetry, dryRun, ask }).pipe(flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })));
+    const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
+      env,
+      harness: "codex",
+      choices: telemetry,
+      dryRun,
+      ask,
+      cloud: booleanFlag(args, "cloud")
+    }).pipe(flatMap((applied) => withChannel(applied, { env, choice: channel, dryRun })));
     const direct = () => codexPlan(args, env, cwd, installedPackageRoot, dryRun).pipe(flatMap((report) => withTelemetryStep(report)), map3(printed));
     if (booleanFlag(args, "cloud")) {
       const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, false, true);
@@ -5713,6 +5759,21 @@ var beforeSummary = (lines, extra) => {
   return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
 };
 var withTelemetry = fn("withTelemetry")(function* (report, options) {
+  const chosen = yield* withTelemetryChoices(report, options);
+  if (options.dryRun && options.choices.autosync !== undefined)
+    return chosen;
+  const step = yield* scheduleStep(options.env, {
+    ...options.undo === true ? { undo: true } : {},
+    ...options.cloud === true ? { cloud: true } : {},
+    ...options.dryRun ? { dryRun: true } : {}
+  });
+  return step.lines.length === 0 ? chosen : {
+    ...chosen,
+    lines: beforeSummary(chosen.lines, step.lines),
+    ok: chosen.ok && step.ok
+  };
+});
+var withTelemetryChoices = fn("withTelemetryChoices")(function* (report, options) {
   const { env, harness, choices, dryRun } = options;
   const open = !dryRun && !hasTelemetryChoices(choices) && (options.ask === true || options.remind === true) ? !(yield* telemetryDecided2(env)) : false;
   const questions = open && options.ask === true && report.ok ? yield* askTelemetryChoices(env, harness) : undefined;
@@ -5750,7 +5811,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "internal Claude entry only: --scope picks the file like Claude Code's scopes: user is CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json; project is .claude/settings.json and local is .claude/settings.local.json, both in the git top-level of the current directory when that is the current directory or above it and holds a .git entry, else in the current directory (a `~` line says so, outside a repository too); project and local refuse a symlinked settings file or .claude folder with a `!` line; ctx7 is installed for the user whatever the scope",
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
-      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; ctx7 and the Pi packages stay installed; honors --dry-run",
+      "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
       "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
@@ -5819,6 +5880,8 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         choices: telemetry,
         dryRun: booleanFlag(args, "dry-run"),
         ask,
+        undo: booleanFlag(args, "undo") && resolved.scope === "user",
+        cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
       }).pipe(flatMap((applied) => booleanFlag(args, "undo") ? succeed3(applied) : withChannel(applied, {
         env,

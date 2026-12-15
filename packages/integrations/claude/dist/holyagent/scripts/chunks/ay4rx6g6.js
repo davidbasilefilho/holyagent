@@ -3,20 +3,25 @@
 import {
   telemetrySetting2,
   telemetryFlags2,
+  telemetryAutosyncAny2,
+  telemetrySyncInterval2,
   telemetryEnabled2,
   telemetryAutosync2,
   telemetryDecided2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./7p8m2gpg.js";
-import"./yz2t387z.js";
+} from "./5ekv13nr.js";
+import"./qyx90ddz.js";
+import"./ytnhzgm8.js";
 import"./v94qeq39.js";
 export {
   telemetryAutosync2 as telemetryAutosync,
+  telemetryAutosyncAny2 as telemetryAutosyncAny,
   telemetryConfigProblem2 as telemetryConfigProblem,
   telemetryDecided2 as telemetryDecided,
   telemetryEnabled2 as telemetryEnabled,
   telemetryFlags2 as telemetryFlags,
   telemetryMachineName2 as telemetryMachineName,
-  telemetrySetting2 as telemetrySetting
+  telemetrySetting2 as telemetrySetting,
+  telemetrySyncInterval2 as telemetrySyncInterval
 };

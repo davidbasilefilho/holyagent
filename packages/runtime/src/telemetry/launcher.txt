@@ -1,0 +1,116 @@
+// The HolyAgent telemetry launcher. `holyagent setup` writes this file and registers it with
+// Bun.cron, which runs `scheduled()` every telemetry.syncInterval minutes; a cloud container, which
+// has no scheduler, runs it as `bun sync.ts --every <minutes>` and it loops for as long as the
+// container lives. It finds the newest installed HolyAgent CLI and has it sync the telemetry
+// repository of every harness on this machine. It reads no record and sends nothing itself.
+// Setup replaces this file whenever the HolyAgent that wrote it changes; edits do not stay.
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { basename, dirname, join } from "node:path"
+
+const here = import.meta.dir
+
+// A version that Bun.semver can order: a release or a prerelease of one.
+const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+
+// What setup saved for this job: the folders of the harnesses it ran with, which a scheduler's
+// bare environment does not have, and the CLI that registered it.
+const saved = (): { env: Record<string, string>; cli?: string } => {
+  try {
+    const { env, cli } = JSON.parse(readFileSync(join(here, "schedule.json"), "utf8"))
+    return {
+      env: env !== null && typeof env === "object" ? env : {},
+      ...(typeof cli === "string" ? { cli } : {}),
+    }
+  } catch {
+    return { env: {} }
+  }
+}
+
+// Every installed copy of the HolyAgent CLI with its version: one for each version in Claude Code's
+// plugin cache, and the npm package as Pi and `bun add -g` install it.
+const installed = (env: Record<string, string | undefined>) => {
+  const home = homedir()
+  const found: Array<{ version: string; script: string }> = []
+  try {
+    const cache = join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "plugins", "cache")
+    for (const script of new Bun.Glob("*/holyagent/*/scripts/holyagent-cli.js").scanSync({
+      cwd: cache,
+      absolute: true,
+    }))
+      found.push({ version: basename(dirname(dirname(script))), script })
+  } catch {}
+  for (const folder of [
+    join(env.PI_CODING_AGENT_DIR || join(home, ".pi", "agent"), "npm", "node_modules", "holyagent"),
+    join(env.BUN_INSTALL || join(home, ".bun"), "install", "global", "node_modules", "holyagent"),
+  ]) {
+    try {
+      const { version } = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
+      found.push({ version, script: join(folder, "scripts", "holyagent-cli.js") })
+    } catch {}
+  }
+  return found.filter(({ version, script }) => VERSION.test(version) && existsSync(script))
+}
+
+// Runs the newest CLI's scheduled sync once and waits for it. When none is found installed, it runs
+// `fallback` (the CLI a cloud setup ran from), else the CLI that registered the job: a machine whose
+// only HolyAgent runs through bunx or Codex's install has no installed copy to find.
+const sync = async (fallback?: string) => {
+  const { env: kept, cli } = saved()
+  const env = { ...process.env, ...kept }
+  const newest = installed(env).toSorted((a, b) => Bun.semver.order(b.version, a.version))[0]
+  const script = newest?.script ?? fallback ?? cli
+  if (script === undefined || !existsSync(script)) return
+  const config = join(dirname(script), "empty-bunfig.toml")
+  await Bun.spawn(
+    [
+      process.execPath,
+      "--no-env-file",
+      ...(existsSync(config) ? [`--config=${config}`] : []),
+      script,
+      "telemetry",
+      "scheduled",
+    ],
+    { env, cwd: homedir(), stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 900_000 },
+  ).exited
+}
+
+export default {
+  async scheduled() {
+    await sync()
+  },
+}
+
+const option = (name: string) => {
+  const at = process.argv.indexOf(name)
+  return at < 0 ? undefined : process.argv[at + 1]
+}
+
+// Whether a loop that wrote `lock` is still running: its pid is alive and it wrote the lock within
+// an interval and the longest a sync may take, so a lock a lost container left does not count.
+const running = (lock: string, minutes: number) => {
+  try {
+    const { pid } = JSON.parse(readFileSync(lock, "utf8"))
+    if (pid === process.pid || Date.now() - statSync(lock).mtimeMs > minutes * 60_000 + 1_200_000)
+      return false
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM"
+  }
+}
+
+if (import.meta.main) {
+  const minutes = Number(option("--every"))
+  if (!(minutes >= 1)) await sync(option("--cli"))
+  else {
+    // One loop for each container: a second start finds the first one running and ends.
+    const lock = join(here, "loop.json")
+    if (!running(lock, minutes))
+      for (;;) {
+        writeFileSync(lock, JSON.stringify({ pid: process.pid, minutes }))
+        await Bun.sleep(minutes * 60_000)
+        await sync(option("--cli"))
+      }
+  }
+}

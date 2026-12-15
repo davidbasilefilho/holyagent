@@ -2,8 +2,10 @@ import { Effect } from "effect"
 
 import { integrationEnabled } from "../setup/integration.ts"
 import { inCloudSession } from "../vcs/identity.ts"
+import { inCloud, userTelemetryFolder } from "./cloud.ts"
+import { registrationFailure } from "./job.ts"
 import { optedOut } from "./record.ts"
-import { telemetryDecided } from "./setting.ts"
+import { telemetryAutosyncAny, telemetryDecided } from "./setting.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -28,4 +30,28 @@ export const telemetryNotice = (env: Env): Effect.Effect<string | undefined> =>
     return inCloudSession(env)
       ? `holyagent: telemetry is not chosen yet (recording is on by default, into this container only, which is lost when the session ends). ${skill}: it asks once, applies the answers here and saves them as flags on the line of the claude.ai environment's setup script, so a new session does not ask again.`
       : `holyagent: telemetry is not chosen yet (recording is on by default and nothing leaves this machine until a remote is set). ${skill}: it asks once and saves the answers, so a later session does not ask again.`
+  })
+
+/**
+ * The one line the SessionStart hook adds while the background sync job that a session registers
+ * after an upgrade (see `record.ts`) or a setup run could not be registered, or undefined when it
+ * could, or nothing needs it (the sync is off, a cloud container, the integration is off). It says
+ * why and where to look; the next session start tries again once the period has passed. Reads two
+ * small files; writes nothing.
+ */
+export const scheduleNotice = (env: Env): Effect.Effect<string | undefined> =>
+  Effect.gen(function* () {
+    const folder = userTelemetryFolder(env)
+    if (
+      folder === undefined ||
+      optedOut(env) ||
+      inCloud(env) ||
+      !(yield* integrationEnabled(env, "claude")) ||
+      !(yield* telemetryAutosyncAny(env))
+    )
+      return undefined
+    const failure = yield* registrationFailure(folder)
+    return failure === undefined
+      ? undefined
+      : `holyagent: the background telemetry sync job could not be registered (${failure}); \`holyagent telemetry\` shows it and \`holyagent setup\` tries again.`
   })
