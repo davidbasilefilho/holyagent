@@ -103,9 +103,14 @@ describe("assignment edit: one field", () => {
 
     const edited = data(await agent("assignment", "edit", id, "--objective=Build the lexer"))
 
-    expect(edited).toMatchObject({ id, state: "Ready", objective: "Build the lexer" })
+    // The edit prints what it changed; --full prints the whole record.
+    expect(edited).toMatchObject({ id, state: "Ready", changed: ["objective"] })
+    expect(edited["objective"]).toBeUndefined()
+    expect(
+      data(await agent("assignment", "edit", id, "--full", "--objective=Build the parser")),
+    ).toMatchObject({ id, objective: "Build the parser" })
     expect(await shown(id)).toMatchObject({
-      objective: "Build the lexer",
+      objective: "Build the parser",
       scope: ["alpha", "beta", "gamma"],
       evidence: ["tests", "lint"],
     })
@@ -206,8 +211,9 @@ describe("assignment edit: several edits at once", () => {
       ),
     )
 
-    expect(edited).toMatchObject({ objective: "Build the lexer" })
+    expect(edited["changed"]).toEqual(["objective", "scope", "constraints", "screen"])
     expect(await shown(id)).toMatchObject({
+      objective: "Build the lexer",
       scope: ["BETA", "gamma", "delta"],
       constraints: ["no new deps", "keep the API"],
     })

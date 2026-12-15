@@ -20,6 +20,24 @@ export const present = (record: Readonly<Record<string, unknown>>): Record<strin
 export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
 
 /**
+ * What an edit of an Intent changed, as the model reads it after `intent update`: the record's id,
+ * revision and state, the fields the edit named and the size of each list, never the whole record.
+ * The whole record grows with every assumption the work logs, and printing it after each edit put
+ * tens of kilobytes into the context for a change of one line; `--full` and `intent show` print
+ * it.
+ */
+export const intentChange = (intent: Intent, changed: ReadonlyArray<string>) =>
+  present({
+    id: intent.id,
+    revision: intent.revision,
+    state: intent.state,
+    changed,
+    requirements: intent.requirements.length,
+    assumptions: intent.goal?.assumptions.length,
+    criteria: intent.goal?.criteria.length,
+  })
+
+/**
  * An Intent as the model reads it. With its links, the branches it committed on and the pull
  * requests it created or updated.
  */

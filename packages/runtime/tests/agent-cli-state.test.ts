@@ -302,7 +302,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const updated = { ...previous, objective: "Update the record at its new path", revision: 2 }
     expect(
       toon(await agentCli("intent", "update", "--objective", updated.objective, "--material")),
-    ).toMatchObject({ id: previous.id, objective: updated.objective, revision: 2 })
+    ).toMatchObject({ id: previous.id, revision: 2, changed: ["objective"] })
     expect(await Bun.file(file).json()).toEqual(updated)
 
     const corrupt = `${JSON.stringify({ ...updated, unrecognized: true }, null, 2)}\n`

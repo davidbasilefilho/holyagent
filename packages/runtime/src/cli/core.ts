@@ -28,7 +28,15 @@ import { Usage } from "./errors.ts"
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { type Call, WithTrailer } from "./types.ts"
-import { assignmentRow, assignmentView, byId, intentRow, intentView, present } from "./views.ts"
+import {
+  assignmentRow,
+  assignmentView,
+  byId,
+  intentChange,
+  intentRow,
+  intentView,
+  present,
+} from "./views.ts"
 
 /**
  * What a state setting write printed besides the new value: where it went, whether a clone setting
@@ -130,13 +138,12 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "intent update": {
         const { id: _id, material: _material, ...fields } = intent.schemas.update.fields
         const edit = yield* call.input(Schema.Struct(fields))
-        return intentView(
-          yield* intent.update(context, {
-            ...edit,
-            ...(id === "" ? {} : { id }),
-            material: booleanFlag(call.args, "material"),
-          }),
-        )
+        const updated = yield* intent.update(context, {
+          ...edit,
+          ...(id === "" ? {} : { id }),
+          material: booleanFlag(call.args, "material"),
+        })
+        return full ? intentView(updated) : intentChange(updated, Object.keys(edit))
       }
       case "intent baseline": {
         const { id: _id, ...fields } = intent.schemas.baseline.fields
@@ -169,7 +176,15 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "assignment edit": {
         const { id: _id, ...fields } = assignment.schemas.edit.fields
         const edit = yield* call.input(Schema.Struct(fields))
-        return assignmentView(yield* assignment.edit(context, { ...edit, id }))
+        const edited = yield* assignment.edit(context, { ...edit, id })
+        return full
+          ? assignmentView(edited)
+          : {
+              id: edited.id,
+              state: edited.state,
+              revision: edited.intentRevision,
+              changed: Object.keys(edit),
+            }
       }
       case "assignment dispatch": {
         const given = yield* call

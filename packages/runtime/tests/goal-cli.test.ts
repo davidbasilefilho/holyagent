@@ -115,12 +115,12 @@ describe("intent flags on the agent surface", () => {
 
   test("update refuses criteria edits without --material, then applies them with it", async () => {
     await createGoal()
-    const locked = await agent("intent", "update", "--edit-criterion=c1=p95 drops 20%")
+    const locked = await agent("intent", "update", "--full", "--edit-criterion=c1=p95 drops 20%")
     expect(locked.code).toBe(3)
     expect(locked.stdout).toContain("CriterionLocked")
-    const removal = await agent("intent", "update", "--remove-criterion=c2")
+    const removal = await agent("intent", "update", "--full", "--remove-criterion=c2")
     expect(removal.stdout).toContain("CriterionLocked")
-    const unmarked = await agent("intent", "update", "--addition=docs updated:checkable")
+    const unmarked = await agent("intent", "update", "--full", "--addition=docs updated:checkable")
     expect(unmarked.code).toBe(3)
     expect(unmarked.stdout).toContain("CriteriaChangeNotMaterial")
 
@@ -128,6 +128,7 @@ describe("intent flags on the agent surface", () => {
       await agent(
         "intent",
         "update",
+        "--full",
         "--edit-criterion=c1=[metric|p95 -20%] p95 drops 20%",
         "--remove-criterion=c2",
         "--criterion=docs updated",
@@ -151,6 +152,7 @@ describe("intent flags on the agent surface", () => {
     const same = await agent(
       "intent",
       "update",
+      "--full",
       "--edit-criterion=c1=[metric|p95 -10%]",
       "--edit-criterion=c2=no new test failures",
       "--material",
@@ -160,7 +162,13 @@ describe("intent flags on the agent surface", () => {
     expect(data(await agent("intent", "show"))).toMatchObject({ revision: 1 })
     await agent("intent", "baseline", "--summary=p95 is 480ms", "--evidence=bench/before.txt")
     const edited = data(
-      await agent("intent", "update", "--edit-criterion=c1=[metric|p95 -20%]", "--material"),
+      await agent(
+        "intent",
+        "update",
+        "--full",
+        "--edit-criterion=c1=[metric|p95 -20%]",
+        "--material",
+      ),
     )
     expect(edited).toMatchObject({
       revision: 2,
@@ -178,7 +186,7 @@ describe("intent flags on the agent surface", () => {
   test("a criterion that looks like a kind prefix or an edit is stored verbatim and added", async () => {
     await agent("intent", "create", "--objective=x", "--criterion=check: all tests pass")
     const added = data(
-      await agent("intent", "update", "--criterion=c1=keep this text", "--material"),
+      await agent("intent", "update", "--full", "--criterion=c1=keep this text", "--material"),
     )
     expect(added).toMatchObject({
       goal: {
@@ -193,7 +201,13 @@ describe("intent flags on the agent surface", () => {
   test("assumptions append without --material and an Intent id may be named", async () => {
     const created = data(await createGoal())
     const updated = data(
-      await agent("intent", "update", String(created["id"]), "--assumption=no cold starts"),
+      await agent(
+        "intent",
+        "update",
+        "--full",
+        String(created["id"]),
+        "--assumption=no cold starts",
+      ),
     )
     expect(updated).toMatchObject({
       revision: 1,
@@ -225,14 +239,16 @@ describe("intent flags on the agent surface", () => {
     const again = await agent("intent", "baseline", "--summary=again", "--evidence=x")
     expect(again.code).toBe(3)
     expect(again.stdout).toContain("BaselineAlreadyRecorded")
-    expect(data(await agent("intent", "update", "--assumption=still quiet"))).toMatchObject({
+    expect(
+      data(await agent("intent", "update", "--full", "--assumption=still quiet")),
+    ).toMatchObject({
       goal: { baseline: { summary: "p95 is 480ms" } },
     })
     expect(data(await agent("status"))).toMatchObject({
       goal: { baseline: { summary: "p95 is 480ms" } },
     })
 
-    await agent("intent", "update", "--remove-criterion=c3", "--material")
+    await agent("intent", "update", "--full", "--remove-criterion=c3", "--material")
     expect(data(await agent("intent", "show"))).toMatchObject({
       goal: { baseline: "no baseline yet" },
     })
@@ -429,7 +445,13 @@ describe("--serves and acceptance", () => {
     const id = String(
       data(await hostCli(["assignment", "create"], draft({ serves: ["c1"] })))["id"],
     )
-    await agent("intent", "update", "--edit-criterion=c2=no test failures at all", "--material")
+    await agent(
+      "intent",
+      "update",
+      "--full",
+      "--edit-criterion=c2=no test failures at all",
+      "--material",
+    )
     const dispatched = await hostCli(["assignment", "dispatch"], { id })
     expect(dispatched.code).toBe(3)
     expect(dispatched.stderr).toContain("StaleRevision")
