@@ -24172,7 +24172,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ...goal.length === 0 ? [] : [
     "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above."
   ],
-  "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon."
+  "End your report with an `evidence:` line followed by one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`). The criterion's text before its first colon works too."
 ].join(`
 `);
 var dispatchPrompt = (assignment, agent, briefPath, words = CLAUDE_WORDS) => [
@@ -30163,6 +30163,13 @@ class WithTrailer {
   }
 }
 
+class Bare {
+  text;
+  constructor(text) {
+    this.text = text;
+  }
+}
+
 class Verbatim {
   stdout;
   stderr;
@@ -30506,6 +30513,9 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Bare)
+    return { stdout: `${plainText(output.text)}
+`, stderr: "", code: 0 };
   if (surface === "agent") {
     const stdout = emitted.join("");
     if (output instanceof Verbatim)
@@ -31436,7 +31446,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
       return intentView(yield* use(context, { id }));
     case "assignment create": {
       const made = yield* create3(context, yield* call.input(schemas.create));
-      return { id: made.id, state: made.state };
+      return booleanFlag(call.args, "id-only") ? new Bare(made.id) : { id: made.id, state: made.state };
     }
     case "assignment edit": {
       const { id: _id, ...fields } = schemas.edit.fields;
@@ -31962,7 +31972,7 @@ var session_cloud_identity_default = "This claude.ai session's committer is the 
 
 var session_reminder_default = `Rules the core leaves out:
 
-- Keep Intent and Assignment records current while you work, and push changed state before the final message.
+- Keep Intent and Assignment records current at each transition, in its step's call, and push before the final message.
 - Acknowledge a user message that arrives mid-turn too, briefly.
 - Do requested actions within their authorization without asking again; mention is not authorization.
 `;

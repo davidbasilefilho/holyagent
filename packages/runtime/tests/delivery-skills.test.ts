@@ -21,7 +21,9 @@ test("the generated catalog has one babysit and identical descriptions for each 
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
     expect(root).toContain("After every relevant push or merge")
     expect(root).toContain("without waiting for another request")
-    expect(root).toContain("Keep Intent and Assignment records current while you work")
+    expect(root).toContain(
+      "Keep Intent and Assignment records current at the transitions another session needs",
+    )
     // The root has no skill router: its version-control text names the skill itself.
     expect(root).toContain("babysit")
     const files = (

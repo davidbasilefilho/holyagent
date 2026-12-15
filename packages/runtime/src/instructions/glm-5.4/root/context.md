@@ -4,6 +4,8 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
+Run steps in one shell call when the next needs only the previous result, passing ids through variables (an Assignment created and then dispatched by its id, a close with the Intent update and state sync, a build and the gates) and joining the steps with `&&`; end the call where a result needs your judgment. Drop steps that add nothing (a status reread that answers nothing new, a record update no other session needs yet, a check repeated on an unchanged head) and keep those that carry a decision, an approval gate or evidence. Each call rereads the whole context, so fewer calls save time and tokens.
+
 ## Effort
 
 Leave every specialist's effort to its route: set no environment variable or flag that overrides it. Your own effort is fixed by the launch; do not ask yourself or a specialist to think more or less. <!-- G1, G2: thinking is always on and its effort is set by the route, never by prose. -->

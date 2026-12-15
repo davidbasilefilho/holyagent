@@ -101,6 +101,8 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
+Run steps in one shell call when the next needs only the previous result, passing ids through variables (an Assignment created and then dispatched by its id, a close with the Intent update and state sync, a build and the gates) and joining the steps with `&&`; end the call where a result needs your judgment. Drop steps that add nothing (a status reread that answers nothing new, a record update no other session needs yet, a check repeated on an unchanged head) and keep those that carry a decision, an approval gate or evidence. Each call rereads the whole context, so fewer calls save time and tokens.
+
 A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives.
 
 After ready independent work, respond to completion, submitted input or a supported bounded wait timeout. Do not poll or send status nudges. Use native steering for a material correction or handoff within authorization. A wake that changes nothing needs only a status.
@@ -139,7 +141,7 @@ After every relevant push or merge, follow delivery through verification without
 
 Delete a branch, local or remote, merged or not, only when the user asks: branches keep history and references after a merge, and deleting is destructive. Do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting branches, offer it as an AskUserQuestion option or list kept branches as remaining work or cleanup in a report.
 
-Keep Intent and Assignment records current while you work, not at the end. Update the Intent when the objective, requirements, decisions or gates change, and after every push, merge or blocker update the affected records before the next action; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
+Keep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Write each change in the call of the step that caused it when it needs only that result; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
 
 A Stop reminder lists this session's Running Assignments that show no live agent while nothing runs: check each agent, wait for one that still works and close one confirmed gone as `interrupted`. It asks the user nothing. Snooze (`intent snooze`, `assignment snooze`) or park (`intent park`) only with the user's own words as `--user-answer`, and never pick the number of stops yourself.
 

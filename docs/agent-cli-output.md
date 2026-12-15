@@ -14,7 +14,14 @@ holyagent-cli assignment close <id> --outcome success --report-file <path>
 
 Each `--criterion` uses `<blocking|advisory>:<dimension>:<text>`. The dimensions are `behavior`, `regressions`, `tests`, `scope`, `style` and `repo-standards`. Supply only `--id` (with `--work-tree` if needed) to dispatch an existing Ready Assignment. The role task and the dimension are read without regard to case (`worker.implementation` is `Worker.implementation`); an unknown one is refused with every valid spelling. `--role '<name>[ for <focus>]'` states, in the root's own words, the role the agent will have; `--role-task` still routes. Without it the role is derived from the role task, so every Assignment has one. The CLI checks flags and validates JSON state on read and write. Keep existing state files in place when switching to the new command.
 
-Closing an Assignment with `--accept` reads the `evidence:` block of the report. The brief numbers the Assignment's criteria (`1. [blocking] ...`), and a line names a criterion by its number (`1`, `#1`, `criterion 1`), by its text (or the text before its first colon), by a start of its text that no other criterion shares, or by its meaning when its content words fit exactly one criterion clearly more than any other (the key's words are mostly in it, and it leads the runner-up by a margin; an ambiguous line names none). Goal criteria keep their ids (`c1`), which a bare number never names. Every blocking criterion and required label still needs a line with a support; a refusal (`InsufficientAcceptance`, exit 3, nothing recorded) lists what has none, the blocking criteria left uncovered by number and the report lines that matched nothing.
+`assignment create --id-only` prints the new id alone on one line instead of the TOON record, so a shell step that needs only the id takes it from the same call, with a failure of either step stopping the chain:
+
+```sh
+id=$(holyagent-cli assignment create --role-task Worker.implementation --objective 'Add the index' --criterion 'blocking:behavior:Queries use it' --ownership-path src/search.ts --id-only) \
+  && holyagent-cli assignment dispatch --id "$id"
+```
+
+Closing an Assignment with `--accept` reads the `evidence:` block of the report. The brief numbers the Assignment's criteria (`1. [blocking] ...`) and asks the specialist to key each criterion line by its number (`1: <support>`), and a line names a criterion by its number (`1`, `#1`, `criterion 1`), by its text (or the text before its first colon), by a start of its text that no other criterion shares, or by its meaning when its content words fit exactly one criterion clearly more than any other (the key's words are mostly in it, and it leads the runner-up by a margin; an ambiguous line names none). Goal criteria keep their ids (`c1`), which a bare number never names. Every blocking criterion and required label still needs a line with a support; a refusal (`InsufficientAcceptance`, exit 3, nothing recorded) lists what has none, the blocking criteria left uncovered by number and the report lines that matched nothing.
 
 ## Goal
 

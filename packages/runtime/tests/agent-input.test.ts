@@ -138,6 +138,17 @@ describe("agent typed flags", () => {
       ).toContain("positive safe integer")
   })
 
+  test("create passes --id-only on as a switch and dispatch refuses it", () => {
+    const draft = [
+      "--role-task=Worker.implementation",
+      "--objective=Implement the release gate",
+      "--criterion=blocking:behavior:Works",
+    ]
+    expect(input("assignment create", ...draft, "--id-only").argv).toEqual(["--id-only"])
+    expect(input("assignment create", ...draft).argv).toEqual([])
+    expect(invalid("assignment dispatch", ...draft, "--id-only").message).toContain("Unknown flag")
+  })
+
   test("uses only explicit report files for close and accept", () => {
     expect(
       input(

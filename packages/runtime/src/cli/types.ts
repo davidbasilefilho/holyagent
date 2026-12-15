@@ -29,6 +29,15 @@ export class WithTrailer {
 }
 
 /**
+ * A result printed as one bare line of text on every surface, with no TOON record around it, so a
+ * shell captures it in a variable (`id=$(holyagent-cli assignment create ... --id-only)`).
+ */
+export class Bare {
+  /** Builds a result from the line to print. */
+  constructor(readonly text: string) {}
+}
+
+/**
  * A result with its own stdout, stderr and exit code. The agent surface encodes them in TOON; the
  * public and retained host surfaces use the streams directly.
  */

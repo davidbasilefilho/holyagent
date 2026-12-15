@@ -27,7 +27,7 @@ import { agentHostOf } from "./config.ts"
 import { Usage } from "./errors.ts"
 import { reconcileRows, statusFrom } from "./status-views.ts"
 import { cloudCheckoutNotice } from "./status.ts"
-import { type Call, WithTrailer } from "./types.ts"
+import { Bare, type Call, WithTrailer } from "./types.ts"
 import {
   assignmentRow,
   assignmentView,
@@ -171,7 +171,9 @@ export const coreCommand = (name: string) => (call: Call) =>
         return intentView(yield* intent.use(context, { id }))
       case "assignment create": {
         const made = yield* assignment.create(context, yield* call.input(assignment.schemas.create))
-        return { id: made.id, state: made.state }
+        return booleanFlag(call.args, "id-only")
+          ? new Bare(made.id)
+          : { id: made.id, state: made.state }
       }
       case "assignment edit": {
         const { id: _id, ...fields } = assignment.schemas.edit.fields

@@ -22,6 +22,7 @@ import { decodeInputValueBy, decodeJsonInputBy, readInputBy, readReport } from "
 import { describeFailure, plainText, StdinMissing, Usage } from "./errors.ts"
 import { suggestCommands } from "./suggest.ts"
 import {
+  Bare,
   type Call,
   type CliSurface,
   type Command,
@@ -539,6 +540,8 @@ const execute = (
       }
     if (output instanceof Presented)
       return { stdout: output.text, stderr: "", code: 0, presented: output.lines }
+    if (output instanceof Bare)
+      return { stdout: `${plainText(output.text)}\n`, stderr: "", code: 0 }
     if (surface === "agent") {
       const stdout = emitted.join("")
       if (output instanceof Verbatim)
