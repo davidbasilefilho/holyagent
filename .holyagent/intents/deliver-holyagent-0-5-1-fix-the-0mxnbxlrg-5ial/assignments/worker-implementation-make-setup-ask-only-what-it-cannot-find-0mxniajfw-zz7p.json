@@ -9,7 +9,7 @@
   },
   "slug": "make-setup-ask-only-what-it-cannot-find",
   "objective": "Make setup ask only what it cannot find: reuse telemetry answers that already exist (the user's telemetry repository via gh, answers another machine recorded there) and ask the release-channel question only in a cloud session, where the SessionStart hook tells the agent to ask it with the first batch.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "No version-control writes and no edits under .git or .holyagent; report changed paths",
@@ -65,5 +65,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T00:29:06.657Z"
+  },
   "createdAt": "2026-12-14T16:47:54.093Z"
 }
