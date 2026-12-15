@@ -10,7 +10,7 @@
   },
   "slug": "make-benchmark-rounds-run-smoothly-in",
   "objective": "Make benchmark rounds run smoothly in this session's cloud container (4 cores, about 15 GiB free memory, one shared Claude plan whose 5-hour limit stops sessions), where rounds stalled: a plan-limit stop ended the runner with exit 2 and needed a manual rerun hours later, a HolyAgent session timed out at 50 minutes with 4 of 5 visions, and every run reinstalled the starter's dependencies into its own cache. Tune the runner in scripts/benchmark for this container while keeping both conditions treated alike.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -61,5 +61,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T11:40:03.982Z"
+  },
   "createdAt": "2026-12-15T11:39:56.727Z"
 }
