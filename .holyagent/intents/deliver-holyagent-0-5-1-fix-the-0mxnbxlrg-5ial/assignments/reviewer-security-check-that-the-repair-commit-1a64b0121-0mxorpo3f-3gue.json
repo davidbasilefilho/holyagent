@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mxorpo3f-3gue",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 17,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security re-reviewer of the scheduled telemetry sync repair",
+    "kind": "reader"
+  },
+  "slug": "check-that-the-repair-commit-1a64b0121",
+  "objective": "Check that the repair commit 1a64b0121 on feat/telemetry-scheduled-sync (PR #331, worktree /home/user/holyagent-telemetry-schedule) fixes findings F1-F7 of the first security review and adds no new way for an environment variable, a project file, another marketplace, another account or a link to choose or alter what the scheduled telemetry job runs, reads or writes",
+  "state": "Ready",
+  "scope": [
+    "Range 9efa8f42b..1a64b0121 (diff without generated dist: /tmp/claude-0/s/171956625184/telemetry-repair.diff), read against the first review's findings ledger in /home/user/holyagent-work/reports/assignment-0mxoon0z9-j0r4.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes; scratch repositories and accounts only under the scratchpad"
+  ],
+  "criteria": [
+    {
+      "text": "Each of F1-F7 is shown fixed by a reproduction or source trace against 1a64b0121, or reported still open with the reproduction.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Any new way the repair lets an environment variable, a project file, another marketplace, another account, a group-writable file outside the account's private group or a link choose or alter what the job runs, reads or writes is reported with a reproduction or source trace and a severity.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The tests named for each fix fail without it (spot-check at least the private-group rule and the refusal line).",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "findings ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxop1hsg-5qga"
+  ],
+  "followUpOf": "assignment-0mxoon0z9-j0r4",
+  "createdAt": "2026-12-15T13:59:22.683Z"
+}
