@@ -9,7 +9,7 @@
     "focus": "the writer budget, idle root and scratch files"
   },
   "slug": "make-holyagent-work-better-on-a-small",
-  "objective": "Make HolyAgent work better on a small machine where agents mostly wait on the model (for example a 4-core cloud container), adaptively and with no environment-specific setting: (1) with a measured reading, the writer budget follows the cores actually busy and free memory instead of one writer per core, and the per-dispatch busy-core check keeps refusing on a loaded machine; (2) the root does an over-budget independent item itself instead of idling while writers run; (3) throwaway files (check scripts, captures, logs, extra worktrees) go outside the project tree, in the scratchpad or temp area. Evidence from a benchmark run: 4 writers on a 4-core machine with 0.1 cores busy held a fifth vision as OverBudget (limited by cores), the root waited, and the session timed out with 4 of 5 visions; specialists left .tide-check/ scripts in the project, which failed its lint; an earlier run put git worktrees under .worktrees/ in the project for the same reason.",
+  "objective": "Make HolyAgent run smoothly in this cloud container (4 cores, about 15 GiB free memory, agents mostly waiting on the model), where it currently gets in the way of the benchmark hillclimb, and in any similar small machine: (1) with a measured reading, the writer budget follows the cores actually busy and free memory instead of one writer per core, so five parallel visual writers fit here, and the per-dispatch busy-core check keeps refusing on a loaded machine; (2) the root does an over-budget independent item itself instead of idling while writers run; (3) throwaway files (check scripts, captures, logs, extra worktrees) go outside the project tree, in the scratchpad or temp area. Evidence from a benchmark run here: 4 writers with 0.1 cores busy held a fifth vision as OverBudget (limited by cores), the root waited, and the session timed out with 4 of 5 visions; specialists left .tide-check/ scripts in the project, which failed its lint; an earlier run put git worktrees under .worktrees/ in the project because the parent folder was not writable.",
   "state": "Ready",
   "scope": [],
   "constraints": [
@@ -43,6 +43,11 @@
       "text": "Docs that describe the writer budget are updated; mise run build regenerates the integrations; mise run build, check, lint and fmt:check pass",
       "blocking": true,
       "dimension": "repo-standards"
+    },
+    {
+      "text": "On this container's reading (4 cores, about 15 GiB free, under 1 core busy) the budget admits at least 5 writers, shown by a test with that reading",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
