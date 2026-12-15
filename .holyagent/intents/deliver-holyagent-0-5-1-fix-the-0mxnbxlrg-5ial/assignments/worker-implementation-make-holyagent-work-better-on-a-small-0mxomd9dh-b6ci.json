@@ -48,6 +48,11 @@
       "text": "On this container's reading (4 cores, about 15 GiB free, under 1 core busy) the budget admits at least 5 writers, shown by a test with that reading",
       "blocking": true,
       "dimension": "behavior"
+    },
+    {
+      "text": "The hillclimb skill (canonical and every family copy) and the root's fix-what-you-meet rule say that friction slowing the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is fixed on the spot as part of the loop, measured like any other change, without proposing it to the user first",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
@@ -61,7 +66,8 @@
     "packages/runtime/src/setup/codex",
     "packages/integrations/codex",
     "packages/runtime/tests",
-    "docs"
+    "docs",
+    "packages/runtime/src/skills"
   ],
   "operationalResources": [
     {
