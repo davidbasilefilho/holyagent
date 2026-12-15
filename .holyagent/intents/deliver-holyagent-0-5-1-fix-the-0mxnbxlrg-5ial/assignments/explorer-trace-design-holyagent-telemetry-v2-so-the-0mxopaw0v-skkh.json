@@ -10,7 +10,7 @@
   },
   "slug": "design-holyagent-telemetry-v2-so-the",
   "objective": "Design HolyAgent telemetry v2 so the maintainer's telemetry repository holds what he asked for, consistently in Claude Code, Pi and Codex, and split the build into Assignments with disjoint ownership paths.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read dev (origin/dev) in the worktree /home/user/holyagent-budget-scratch (detached at origin/dev; read only). Also read PR #331 head in /home/user/holyagent-telemetry-schedule (scheduled sync; a security repair is being written there now) and the earlier audit at /home/user/holyagent-work/reports/assignment-0mxooty6c-7do0.md."
   ],
@@ -68,5 +68,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:52:00.080Z"
+  },
   "createdAt": "2026-12-15T12:51:53.888Z"
 }
