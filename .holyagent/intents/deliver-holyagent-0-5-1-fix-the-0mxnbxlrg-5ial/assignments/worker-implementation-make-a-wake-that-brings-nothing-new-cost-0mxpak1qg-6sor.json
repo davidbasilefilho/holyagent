@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxpak1qg-6sor",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer who makes event wakes cheap",
+    "kind": "writer"
+  },
+  "slug": "make-a-wake-that-brings-nothing-new-cost",
+  "objective": "Make a wake that brings nothing new cost the root almost nothing, and follow delivery after a merge only where it produces something. Measured on a long session: 21 wakes from GitHub events alone averaged 6.5 root calls each at about 225k tokens of context (about 20% of all rereads), including CI still running, a superseded head's suite, a duplicated subscription event and a merged notice for a PR the root had just merged. The user's direction: \"eliminação de etapas desnecessárias\", habits that are \"adaptativo e contextual\", written so they lead the right way without causing worry in the agent.",
+  "state": "Ready",
+  "scope": [
+    "The babysit skill and the root text that drive delivery follow-up and event handling, in packages/runtime/src/instructions/requirements (via the repository requirements skill) and every family translation: 1) a wake whose event changes nothing the root would do (checks still running, an event for a superseded head, a repeat of an event already handled, a merge notice for a merge the root made) ends the turn with at most a one-line status and no rereads of state, PR or records; 2) after a merge, follow CI and outputs on the target only when that merge is expected to produce something (a release, a published package, a deploy) or a later step of the delivery waits on it, and otherwise the merge ends that PR's follow-up; 3) when the root is waiting on CI, it reads the checks once when the event says the suite finished, not per check run. Keep the habit wording contextual with its reason, no counts or warnings. Docs and tests as needed."
+  ],
+  "constraints": [
+    "Keep every approval gate, the merge-readiness rules and the duty to fix a red check on a PR the root owns",
+    "Mind the size budgets: the Claude root has about 2 characters spare and gpt-6.2 on Codex about 18 bytes, so make room by tightening nearby text in the same section rather than growing the file",
+    "No commits, branches or edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "every family's root or babysit text tells the root that a wake bringing nothing new ends with at most a short status and no rereads, with its reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "post-merge follow-up happens only when the merge is expected to produce an output or a later step waits on it, in every family",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "approval gates, merge readiness and the duty to fix a red check on an owned PR are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite passes once before the report; size budgets and the requirements coverage table hold",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-run",
+    "gate-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T22:46:53.128Z"
+}
