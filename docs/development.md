@@ -162,7 +162,7 @@ Lint rules live in `.oxlintrc.json`, formatting in `.oxfmtrc.json`, and compiler
 
 The `hk` major in `mise.toml` comes from mise's registry. Run `mise install` before `bun install --frozen-lockfile`; the development prepare task runs `hk install --mise` for this clone only. No system hk or global Git hooks are needed.
 
-`hk.pkl` runs lint and format in order on staged paths. It saves unstaged work during pre-commit and restores it afterward, and stages the fixes. A failing step blocks its dependents and the commit. A build then stages exactly the generated Claude and Pi files, including deletions. If the root `package.json` is staged, the hook also stages the workspace version copies and `bun.lock`; otherwise it leaves those files alone. The separate `commit-msg` hook applies the same message rules as `holyagent-cli vcs commit`.
+`hk.pkl` runs lint and format in order on staged paths. It saves unstaged work during pre-commit and restores it afterward, and stages the fixes. A failing step blocks its dependents and the commit. A build then stages exactly the generated Claude and Pi files, including deletions. If the root `package.json` is staged, the hook also stages the workspace version copies and `bun.lock`; otherwise it leaves those files alone. The separate `commit-msg` hook applies the same message rules as `holyagent-cli vcs commit`, then a second step checks the first line against the [title grammar](#branches-ci-and-releases) with `scripts/commit-title.ts`.
 
 **Existing clones.** If prepare reports old Lefthook launchers, use `git rev-parse --path-format=absolute --git-path hooks` to find them. Back up the old `pre-commit` and `commit-msg` launchers rather than deleting them, then run `mise run prepare`. The installer never forces replacement of custom hooks or changes `core.hooksPath`. Keep a separate clone if you regularly switch between this setup and older worktrees that still depend on the shared Lefthook launchers.
 
@@ -219,7 +219,20 @@ Versions follow ZeroVer, `0.X.Y`: the major stays 0, a minor bump advances X and
 
 ## Branches, CI and releases
 
-Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `type(scope): summary`, with a lowercase type from `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`, an optional lowercase scope and `!` for a breaking change. Every pull request merges by squash, and the squash commit's message is the PR title, so the title is what lands in `dev` and `main`; `branch-model` refuses a PR whose title does not match. A release PR into `main` is titled `chore(release): HolyAgent <version>`.
+Commit messages and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) led by an emoji shortcode, the way [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden) write them: `<emoji> <type>(<scope>): <summary>`, for example `:wrench: fix(setup): keep the recorded answers`. The emoji is ASCII text, never the Unicode character, and it follows the type:
+
+| Emoji         | Types                                                         |
+| ------------- | ------------------------------------------------------------- |
+| `:tada:`      | `feat`, `perf`, `release`                                     |
+| `:wrench:`    | `fix`                                                         |
+| `:blue_book:` | `docs`                                                        |
+| `:broom:`     | `chore`, `refactor`, `test`, `ci`, `build`, `style`, `revert` |
+
+Elysia pairs emoji and types loosely and gives `refactor`, `test`, `ci`, `build`, `style` and `revert` no emoji of their own; here each pair is fixed, so the emoji carries information and a typo such as `:tata:` is refused. The type is lowercase and `docs` is spelled out, as Conventional Commits has it. The scope is optional, lowercase and names a module or package, and `!` after it marks a breaking change. The summary is short, imperative and lowercase, with no final period; the detail goes in the PR description.
+
+Every pull request merges by squash, and the squash commit's message is the PR title, so the title is what lands in `dev` and `main`; `branch-model` refuses a PR whose title does not match. The `commit-msg` hook in `hk.pkl` checks every commit's first line against the same table with `scripts/commit-title.ts`; merge, revert, fixup, squash and amend subjects, which git writes, pass. The pattern is held in both places because the workflow runs before any checkout and cannot import the script: `scripts/commit-title.test.ts` runs one list of accepted and refused titles through both and fails when they differ. A release PR into `main` is titled `:tada: release: HolyAgent <version>`, the version bump commit `:broom: chore(release): bump the version to <version>`, and the commit the reconcile App pushes to `dev` `:broom: chore: reconcile main into dev after the release squash (#N)`.
+
+The convention is this repository's own. `holyagent-cli vcs`, the instructions HolyAgent distributes and the messages it writes into other repositories (such as `chore(state): ...`) never read or set the type, so they follow the target repository's convention.
 
 Work PRs target `dev` directly and merge by squash. Do not create stacked PRs in this repository; keep dependent changes in one work PR. The first PR of a release carries the version bump as its own commit (`mise run bump:patch` or `bump:minor`). The only source for a release PR into `main` is the same repository's protected `dev` branch, with a strictly newer version. The historical 0.3.4 integration, same-version publication repair and exact 0.4.0 promotion branches are no longer release routes. [AGENTS.md](../AGENTS.md) states the rules.
 
@@ -231,15 +244,15 @@ Before an authorized release, check the source repository and ref on the exact P
 
 **Validation** (`.github/workflows/validation.yml`) runs on pull requests (opened, pushed to, reopened and edited). An edit that changes the base validates in full again, so a changed base is checked again. An edit that does not (a new title or description) looks for a run that already validated the same tree and skips the jobs that run would repeat, and otherwise validates in full ([Reusing a validated tree](#reusing-a-validated-tree)). `stable.yml` (on `main`) and `dev.yml` (on `dev`) call it again on pushes to validate the exact commit being published, with the same lookup. Its jobs and status check names are the job ids below.
 
-| Check          | Runs on                       | Does                                                                                                                          |
-| -------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `reuse`        | Pushes, release PRs and edits | Looks for a pull request run that already validated the tree under test; read-only, and a failed lookup never fails the run   |
-| `check`        | PRs and calls                 | The gates, generated artifact freshness, plugin validation and shellcheck, then records the tested tree                       |
-| `windows`      | PRs and calls                 | The OS-sensitive tests (`mise run test:os`) on `windows-latest`                                                               |
-| `macos`        | PRs and calls                 | The OS-sensitive tests (`mise run test:os`) on macOS                                                                          |
-| `installers`   | PRs and calls                 | Parses both installers                                                                                                        |
-| `branch-model` | PRs only                      | Rejects forks, requires a Conventional Commits title and requires the PR into `main` to come from the current protected `dev` |
-| `version`      | PRs into `main` only          | Compares the exact PR base and head and requires a strictly newer version                                                     |
+| Check          | Runs on                       | Does                                                                                                                                 |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `reuse`        | Pushes, release PRs and edits | Looks for a pull request run that already validated the tree under test; read-only, and a failed lookup never fails the run          |
+| `check`        | PRs and calls                 | The gates, generated artifact freshness, plugin validation and shellcheck, then records the tested tree                              |
+| `windows`      | PRs and calls                 | The OS-sensitive tests (`mise run test:os`) on `windows-latest`                                                                      |
+| `macos`        | PRs and calls                 | The OS-sensitive tests (`mise run test:os`) on macOS                                                                                 |
+| `installers`   | PRs and calls                 | Parses both installers                                                                                                               |
+| `branch-model` | PRs only                      | Rejects forks, requires an emoji Conventional Commits title and requires the PR into `main` to come from the current protected `dev` |
+| `version`      | PRs into `main` only          | Compares the exact PR base and head and requires a strictly newer version                                                            |
 
 `check`, `windows`, `macos` and `installers` are skipped only when `reuse` found the tree already validated, and run in every other case. `branch-model` and `version` (for a PR into `main`) run for every pull request event, edits included. `preview-evidence` is skipped on an edit that did not change the base.
 

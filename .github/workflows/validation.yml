@@ -94,15 +94,18 @@ jobs:
           fi
 
       # Every pull request squashes into one commit whose message is its title, so the title is a
-      # Conventional Commit. It arrives through the environment, never inside the script.
+      # Conventional Commit led by the emoji shortcode of its type. The pairs are the table in
+      # scripts/commit-title.ts, which cannot be imported here (nothing is checked out yet), and
+      # scripts/commit-title.test.ts keeps this pattern and error text equal to it. The title
+      # arrives through the environment, never inside the script.
       - name: Require a Conventional Commits title
         shell: bash
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
+          pattern='^(:tada: (feat|perf|release)|:wrench: fix|:blue_book: docs|:broom: (chore|refactor|test|ci|build|style|revert))(\([a-z0-9._/-]+\))?!?: [^ ]'
           if [[ ! "$PR_TITLE" =~ $pattern ]]; then
-            echo '::error::Give the pull request a Conventional Commits title, type(scope): summary, for example "fix(setup): keep the recorded answers"; it becomes the squash commit message.'
+            echo '::error::Give the pull request a title "<emoji> <type>(<scope>): <summary>", for example ":wrench: fix(setup): keep the recorded answers". The emoji follows the type (:tada: feat, perf or release; :wrench: fix; :blue_book: docs; :broom: chore, refactor, test, ci, build, style or revert); it becomes the squash commit message.'
             exit 1
           fi
 
