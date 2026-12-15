@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxo0wjbf-f79d",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 7,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "telemetry scheduled sync implementer",
+    "kind": "writer"
+  },
+  "slug": "make-the-telemetry-background-sync",
+  "objective": "Make the telemetry background sync independent of sessions: a Bun.cron job per machine (no hand-written per-OS files), and in the cloud a sync at the end of each turn plus a loop while the container lives, every telemetry.syncInterval minutes (default 30).",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Do not register a real scheduler entry on this machine outside a test sandbox",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "The repository has CI: run the targeted tests of what you change and mise run build, check, lint and fmt:check locally; leave the full test suite and mise run verify to the PR's CI"
+  ],
+  "criteria": [
+    {
+      "text": "With telemetry.autosync on, setup registers the machine's sync job with Bun.cron (user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) running a TypeScript launcher in the user-level HolyAgent telemetry folder; the launcher finds the newest installed HolyAgent CLI and syncs every harness's telemetry repository on the machine; no plist, task XML, systemd unit or registration command is written by hand, and without Bun setup says the background sync needs it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "telemetry.syncInterval (minutes, default 30) accepts only values whose cron pattern Bun.cron accepts on Linux, macOS and Windows (the 48-trigger limit included) and sets the period of both the local job and the cloud loop; a changed value re-registers the job at the next setup or telemetry sync; setup's undo and turning autosync off remove it with Bun.cron.remove",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "In a cloud session (CLAUDE_CODE_REMOTE=true, or a Codex cloud environment) records leave before the container ends: the Claude Stop hook starts a detached sync when unsent records exist (in Codex, the next HolyAgent command does), and the environment's setup line starts a loop at the interval; no run waits for git",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the cron pattern for each accepted interval and the refusal of others, registration and removal through an injected Bun.cron, the launcher choosing the newest CLI, and the cloud end-of-turn trigger only when unsent records exist; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md (Background sync) and setup's text describe the scheduler, the cloud path and the interval with the privacy promise unchanged; mise run build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-schedule"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T01:28:53.451Z"
+}
