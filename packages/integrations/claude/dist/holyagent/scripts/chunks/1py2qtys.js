@@ -32,6 +32,10 @@ import {
   markerSet2
 } from "./bd27m906.js";
 import {
+  optedOut,
+  SYNCED_FILE
+} from "./3q145acj.js";
+import {
   telemetryEnabled2,
   telemetryAutosync2,
   telemetryMachineName2,
@@ -42,10 +46,6 @@ import {
   githubRepository,
   adoptableRemote
 } from "./ezv3bvp6.js";
-import {
-  optedOut,
-  SYNCED_FILE
-} from "./64ha77yq.js";
 import {
   spawn
 } from "./40xk4zkv.js";

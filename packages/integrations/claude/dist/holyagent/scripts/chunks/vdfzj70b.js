@@ -6,6 +6,7 @@ import {
 } from "./wkjcehpa.js";
 import {
   decodeUnknownOption,
+  optionalKey,
   String2,
   Struct,
   Finite,
@@ -16,14 +17,18 @@ import {
   looksLikeCredential
 } from "./42jvhvf6.js";
 
-var RecordFields = Struct({
+var RecordFields2 = Struct({
   at: String2,
   command: String2,
   ms: Finite,
   exit: Int,
-  version: String2
+  version: String2,
+  harness: optionalKey(String2),
+  os: optionalKey(String2),
+  machine: optionalKey(String2),
+  error: optionalKey(String2)
 });
-var decodeLine = decodeUnknownOption(fromJsonString(RecordFields));
+var decodeLine = decodeUnknownOption(fromJsonString(RecordFields2));
 var matchMachines2 = (machines, wanted) => machines.filter(({ id, name }) => id === wanted || name.toLowerCase() === wanted.toLowerCase()).map(({ id }) => id);
 var UNKNOWN = "unknown";
 var SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
@@ -237,4 +242,4 @@ var renderReportText2 = (report) => {
 `);
 };
 
-export { matchMachines2, decodeRecords2, DEFAULT_TOP2, percentile2, telemetryReport2, renderReportJson2, renderReportText2 };
+export { RecordFields2, matchMachines2, decodeRecords2, DEFAULT_TOP2, percentile2, telemetryReport2, renderReportJson2, renderReportText2 };
