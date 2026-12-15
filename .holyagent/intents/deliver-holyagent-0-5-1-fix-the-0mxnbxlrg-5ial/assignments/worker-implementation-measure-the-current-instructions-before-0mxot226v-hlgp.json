@@ -10,7 +10,7 @@
   },
   "slug": "measure-the-current-instructions-before",
   "objective": "Measure the current instructions before the rewrite (step 0 of the design) and add the eval cases the rewrite is judged by, including the implicit-hillclimb cases the audit found missing",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-eval-baseline (branch test/instruction-eval-baseline from dev). Design: /home/user/holyagent/.git/holyagent/reports/assignment-0mxorsjs6-ewjz.md section 4 step 0 and section 5. Audit: /home/user/holyagent-work/reports/assignment-0mxos1dee-svc4.md (causes 2-4: no opening-rule trigger for improve/polish/design/observed results, per-item triggers hidden in a delivery Intent, agent-seen friction)."
   ],
@@ -47,5 +47,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:37:27.101Z"
+  },
   "createdAt": "2026-12-15T14:37:00.439Z"
 }
