@@ -20,6 +20,7 @@ import { legacyFoldersWithState } from "../state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
 import { readOpenState, readState, type Snapshot } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
+import { scheduleNotice } from "../telemetry/notice.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
 import { inCloudSession } from "../vcs/identity.ts"
@@ -187,6 +188,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           const notices = [
             incomplete,
             yield* cloudRunNotice(call.env, incomplete),
+            yield* scheduleNotice(call.env),
             yield* cloudCheckoutNotice(call),
           ]
           // The state-mode line shows while no layer chose a mode and the project holds no Intent.

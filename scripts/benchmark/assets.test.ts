@@ -11,6 +11,7 @@ import {
   ensureHolyAgent,
   hashDirectory,
   hashText,
+  JUDGE_PROMPT_VERSION,
   loadPrompt,
   PINNED_HASHES,
   PROMPT_VERSION,
@@ -18,6 +19,7 @@ import {
   starterDirectory,
   STARTER_VERSION,
 } from "./assets.ts"
+import { REFERENCE_ANCHOR, renderRubric } from "./rubrics/web-v1.ts"
 import { prepareWorkspace } from "./workspace.ts"
 
 const scratch = async (use: (dir: string) => Promise<void>) => {
@@ -35,6 +37,22 @@ describe("the versioned inputs", () => {
     expect(prompt.hash).toBe(PINNED_HASHES[PROMPT_VERSION] ?? "")
     const starter = await Effect.runPromise(hashDirectory(starterDirectory(STARTER_VERSION)))
     expect(starter).toBe(PINNED_HASHES[STARTER_VERSION] ?? "")
+  })
+
+  test("the judge prompt still hashes to what its version pinned and embeds the rubric it names", async () => {
+    const prompt = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
+    expect(prompt.hash).toBe(PINNED_HASHES[JUDGE_PROMPT_VERSION] ?? "")
+    expect(prompt.text).toContain(renderRubric())
+  })
+
+  test("the judge prompt asks for 0 to 1000 per vision and criterion, with one evidence line, in judge/scores.json", async () => {
+    const { text } = await Effect.runPromise(loadPrompt(JUDGE_PROMPT_VERSION))
+    expect(text).toMatch(/each from 0 to 1000/)
+    expect(text).toMatch(/one line of evidence/i)
+    expect(text).toContain("judge/scores.json")
+    expect(text).toMatch(/not told|blind/i)
+    expect(text).toMatch(/placeholder.*scores 0 on every criterion/s)
+    expect(text).toContain(`about ${REFERENCE_ANCHOR}`)
   })
 
   test("the prompt asks for five distinct visions and tells the session to work alone", async () => {

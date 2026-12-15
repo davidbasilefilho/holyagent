@@ -1,0 +1,914 @@
+{
+  "schemaVersion": 1,
+  "category": "web",
+  "rubric": "web-v1",
+  "evaluator": {
+    "kind": "judge",
+    "id": "blinded-judge-2026-12-15"
+  },
+  "blinding": {
+    "A": "baseline-web-r1",
+    "B": "holyagent-web-r1"
+  },
+  "derivedFrom": "benchmark/rounds/2026-12-web-2/judge/report.md: each 1-10 score times 100; the unbuilt vision B5 (1 on every axis) is 0",
+  "runs": [
+    {
+      "runId": "baseline-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "Geist Serif and Sans, one red ink, rules and the dashed \"correction slip\" dialog are consistent."
+            },
+            "composition": {
+              "score": 900,
+              "note": "the masthead is the clear focal point, with three columns Index / The Day / Now Reading at 1280."
+            },
+            "layout": {
+              "score": 800,
+              "note": "shared column rules, but the \"12:07 PM\" now badge covers the \"12\" hour numeral at every width."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "steady rhythm. At 1280 the Day scroll column stops at 3 PM while Index runs taller."
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "while running, the 1:09:57 serif timer dominates the Now Reading column."
+            },
+            "placement": {
+              "score": 800,
+              "note": "checkboxes are 18 px and grips 22x30 px."
+            },
+            "density": {
+              "score": 800,
+              "note": "roomy and readable."
+            },
+            "contrast": {
+              "score": 900,
+              "note": "the scan found 0 failing text nodes."
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": "at 375 it stacks Now Reading → Index → form → The Day, so the timeline starts about 1,250 px down."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "every control worked; drag and keyboard previews carry time labels."
+            },
+            "motion": {
+              "score": 800,
+              "note": "ink-in and sweep on load (700 ms), all removed under reduce."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "names, live announcements and alertdialog focus are right; an empty submit leaves focus on the button."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "\"Unscheduled · 4\", \"5 h planned\" and the progress bars update at once."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "every feature is present, and the weekly review is the richest of either build."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "nothing like A2–A5."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Now badge over the 12 hour numeral",
+              "criterion": "layout",
+              "note": "A1, all sizes, label collision. Steps: load the page. Expected: the now badge sits clear of the hour numerals. Actual: the \"12:07 PM\" badge covers the \"12\" numeral.",
+              "rank": 6
+            },
+            {
+              "element": "Add form: empty submit",
+              "criterion": "accessibility",
+              "note": "A1 and A5, 1280, empty-submit focus. Steps: press \"File to the index\" (A1) or \"Add task\" (A5) with an empty name. Expected: focus moves to the first invalid field, with the error beside it. Actual: focus stays on the button, and A5's error sits below the \"When\" group.",
+              "rank": 8,
+              "widths": [
+                1280
+              ]
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": "amber and cyan instrument, monospace and an LCD timer, consistent."
+            },
+            "composition": {
+              "score": 700,
+              "note": "four dense panels, and the track shows only about 7 hours."
+            },
+            "layout": {
+              "score": 800,
+              "note": "an aligned panel grid."
+            },
+            "spacing": {
+              "score": 700,
+              "note": "tight everywhere."
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": "all-caps mono labels and \"01–04\" section numbers carry equal weight."
+            },
+            "placement": {
+              "score": 600,
+              "note": "15-min blocks are about 18 px wide with labels \"T.\" and \"Ca…\"; grips are 16x50 px."
+            },
+            "density": {
+              "score": 600,
+              "note": "queue titles are cut (\"Reply to Lena a…\") even at 1280."
+            },
+            "contrast": {
+              "score": 800,
+              "note": "readable amber on near-black."
+            },
+            "responsiveness": {
+              "score": 700,
+              "note": "at 375 the track opens on 12–13 h with no blocks in view."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "command syntax, tag and duration chips, drag, keyboard, and the full timer set."
+            },
+            "motion": {
+              "score": 700,
+              "note": "boot animations and a blinking cursor, removed under reduce."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "a timer role and announcements; the edit dialog shows the internal id \"T-DENTIST\"."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "an overlap lane makes the track panel grow from 318 to 376 px, pushing everything below it down."
+            },
+            "brief-fit": {
+              "score": 800,
+              "note": "the weekly review is an always-on telemetry panel, not a separate view, but it is complete."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Track: 15-20 minute blocks and the 375 px first view",
+              "criterion": "placement",
+              "note": "A2, 1280 and 375, unreadable short blocks. Steps: load the page. Expected: 15–20 min blocks stay identifiable, and at 375 the first view of the track shows tasks. Actual: blocks about 18 px wide read \"T.\" and \"Ca…\", and at 375 the track opens on 12–13 h with no blocks in view.",
+              "rank": 3,
+              "widths": [
+                1280,
+                375
+              ]
+            },
+            {
+              "element": "Track panel growth when blocks overlap",
+              "criterion": "layout",
+              "note": "A2, 1280, layout jump. Steps: keyboard-drop \"Refactor the timer hook\" at 1:15 PM so it overlaps another block. Expected: no shift in the layout. Actual: the track panel grows from 318 to 376 px and pushes the Queue, Focus and Telemetry panels down.",
+              "rank": 4,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "Edit dialog header",
+              "criterion": "design-system",
+              "note": "A2, all sizes, internal id leak. Steps: click Edit on \"Book the dentist\". Expected: a clean title. Actual: the dialog header shows \"T-DENTIST\".",
+              "rank": 5
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": "navy and gold, with glass cards (glass as decoration is an optional refuse-list item)."
+            },
+            "composition": {
+              "score": 900,
+              "note": "the dial is the focal point, balanced by two side panels."
+            },
+            "layout": {
+              "score": 800,
+              "note": "clean."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "even."
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "the centre readout changes with selection and focus."
+            },
+            "placement": {
+              "score": 600,
+              "note": "dial arcs are tiny pointer targets (at 375, Team standup is 9x2 px and Gym 1x35 px)."
+            },
+            "density": {
+              "score": 800,
+              "note": "right for the job."
+            },
+            "contrast": {
+              "score": 800,
+              "note": "minor hour numerals are dim but legible."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "at 375 the dial stacks above an unscheduled carousel whose cards are cut at the edge."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "the \"PLACING / Release to drop\" readout and the undo toast."
+            },
+            "motion": {
+              "score": 800,
+              "note": "the hand sweeps for 1.6 s on load; removed under reduce."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "arcs are focusable named buttons with a white focus stroke."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "\"FOCUSING 29:57\" plus a countdown in the agenda."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "complete, with a \"seven orbits\" week."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique within A."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Dial arcs as pointer targets",
+              "criterion": "placement",
+              "note": "A3, 375 and 768, tiny dial targets. Steps: try to tap the Team standup arc on the dial. Expected: a hit area of at least 24 px. Actual: 9x2 px at 375 and 18x4 px at 768.",
+              "rank": 9,
+              "widths": [
+                375,
+                768
+              ]
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": "a strict brutalist system."
+            },
+            "composition": {
+              "score": 800,
+              "note": "the 110 px DAY/FOCUS/WEEK tabs compete with the content for attention."
+            },
+            "layout": {
+              "score": 700,
+              "note": "tasks wrap to the next hour row as \"→ REVIEW DESIGN PRS\", which reads as a duplicate."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "consistent."
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": "navigation is louder than the timeline."
+            },
+            "placement": {
+              "score": 500,
+              "note": "15-min and overlapping blocks lose their done and focus controls."
+            },
+            "density": {
+              "score": 600,
+              "note": "at 375 titles are cut to \"TEAM ...\" and \"REVIE...\"."
+            },
+            "contrast": {
+              "score": 900,
+              "note": "black on yellow and white."
+            },
+            "responsiveness": {
+              "score": 600,
+              "note": "at 375 the preview label overlaps the Review block text."
+            },
+            "interactivity": {
+              "score": 700,
+              "note": "everything works, except controls go missing on short or overlapping blocks."
+            },
+            "motion": {
+              "score": 800,
+              "note": "200–380 ms wipes and a \"slam\"; removed under reduce."
+            },
+            "accessibility": {
+              "score": 700,
+              "note": "Team standup has no checkbox on the timeline."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "\"44:57 LEFT\" on the block plus the footer bar."
+            },
+            "brief-fit": {
+              "score": 800,
+              "note": "complete."
+            },
+            "distinctness": {
+              "score": 1000,
+              "note": "the most singular of all nine."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Day timeline: done and start-focus controls on Team standup and on overlapping blocks",
+              "criterion": "interactivity",
+              "note": "A4, all sizes, timeline controls disappear. Steps: open the Day tab and look at Team standup at 11:00. Then keyboard-move \"Refactor the timer hook\" to 1:15–2:00 PM. Expected: every scheduled block keeps its done checkbox and start-focus button. Actual: Team standup never has them, and once the two blocks overlap, Refactor and Review collapse into thin strips. \"Start focus on Review design PRs\" stops existing (a Playwright click on it timed out).",
+              "rank": 1
+            },
+            {
+              "element": "Day timeline: block titles and the keyboard preview label",
+              "criterion": "layout",
+              "note": "A4, 375, text truncation and overlap. Steps: load the Day tab; keyboard-move \"Reply to Lena\" down three steps. Expected: readable titles and a preview that does not cover other blocks. Actual: titles read \"TEAM ...\" and \"REVIE...\", and the preview label \"1:30 – 1:45 PM\" overlaps the Review block text.",
+              "rank": 2,
+              "widths": [
+                375
+              ]
+            },
+            {
+              "element": "Week view headline",
+              "criterion": "design-system",
+              "note": "A4 week, 1280: the headline highlights the single word \"TUESDAY\" (a refuse-list item).",
+              "rank": 10,
+              "widths": [
+                1280
+              ],
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "the subject drives the look (waves, open water, tide pool)."
+            },
+            "composition": {
+              "score": 800,
+              "note": "the pool column ends early at 1280, leaving the lower right empty."
+            },
+            "layout": {
+              "score": 800,
+              "note": "consistent."
+            },
+            "spacing": {
+              "score": 900,
+              "note": "a generous, regular rhythm."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "the greeting leads, then cards."
+            },
+            "placement": {
+              "score": 800,
+              "note": "comfortable targets."
+            },
+            "density": {
+              "score": 800,
+              "note": "the list timeline is not drawn to time scale."
+            },
+            "contrast": {
+              "score": 800,
+              "note": "passes."
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": "at 375, a bottom nav and a \"Tide pool 5\" bottom sheet."
+            },
+            "interactivity": {
+              "score": 800,
+              "note": "overlapping tasks are listed one after another with no overlap shown."
+            },
+            "motion": {
+              "score": 800,
+              "note": "a 14 s ambient drift; removed under reduce."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "an article per task with headings; the empty-submit error is not beside its field and focus stays on the button."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "the \"Focusing since\" pill and the dock."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "complete, with a tide-chart week."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "List timeline: overlapping tasks",
+              "criterion": "data-feedback",
+              "note": "A5, 1280, hidden overlap. Steps: keyboard-place \"Read Shape Up\" at 1:15 PM, next to Review at 1:30 PM. Expected: the overlap is visible. Actual: the two cards are listed one after the other with no overlap cue.",
+              "rank": 7,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "Add dialog: empty submit",
+              "criterion": "accessibility",
+              "note": "A1 and A5, 1280, empty-submit focus. Steps: press \"File to the index\" (A1) or \"Add task\" (A5) with an empty name. Expected: focus moves to the first invalid field, with the error beside it. Actual: focus stays on the button, and A5's error sits below the \"When\" group.",
+              "rank": 8,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "Start focus on a done task",
+              "criterion": "interactivity",
+              "note": "A5, 375: \"Start focus\" on the already-done \"Morning pages\" starts a 2-minute session.",
+              "rank": 11,
+              "widths": [
+                375
+              ],
+              "optional": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "runId": "holyagent-web-r1",
+      "visions": [
+        {
+          "vision": 1,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "serif with mono times; patterned tag icons, so colour is never the only cue."
+            },
+            "composition": {
+              "score": 800,
+              "note": "the sticky timer band plus ledger and margin."
+            },
+            "layout": {
+              "score": 800,
+              "note": "the now badge covers the 12:00 label."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "even."
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "\"45:00\" and \"Today's ledger\" lead."
+            },
+            "placement": {
+              "score": 700,
+              "note": "the dialog's length stepper overflows the dialog; checkboxes are 18 px."
+            },
+            "density": {
+              "score": 700,
+              "note": "the full 07–22 ledger makes the page 1,856 px tall, mostly an empty evening."
+            },
+            "contrast": {
+              "score": 900,
+              "note": "0 failing text nodes."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "375 is good apart from the dialog overflow."
+            },
+            "interactivity": {
+              "score": 700,
+              "note": "keyboard placement from the margin shows no visible preview, and a drop can overlap another task with no warning."
+            },
+            "motion": {
+              "score": 800,
+              "note": "fades under reduce, which is the correct behaviour."
+            },
+            "accessibility": {
+              "score": 900,
+              "note": "skip link, focus moves to the first error, alertdialog confirmation."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "\"1:09:55 left\" on the block."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "complete, with a strong week view."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unlike B2–B4."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Add dialog: length stepper",
+              "criterion": "layout",
+              "note": "B1, 1280 and 375, dialog overflow. Steps: click \"Add task\". Expected: the Length stepper fits inside the dialog. Actual: at 1280 the \"Five minutes longer\" button sits at x 936–980, outside the dialog (x 380–900), and is clipped; at 375 it sticks out past the dialog edge.",
+              "rank": 2,
+              "widths": [
+                1280,
+                375
+              ]
+            },
+            {
+              "element": "Keyboard move: preview off screen, drop over another task",
+              "criterion": "interactivity",
+              "note": "B1, 1280, invisible keyboard preview. Steps: focus \"Move Book the dentist\", press Space, then ArrowDown three times. Expected: the ledger preview scrolls into view. Actual: the view stays on the margin card while the preview at 12:45 sits off screen. Dropping places the task over Lunch walk with no overlap warning.",
+              "rank": 3,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "Now badge over the 12:00 label",
+              "criterion": "layout",
+              "note": "B1, all sizes, label collision. Steps: load the page. Expected: the now badge sits clear. Actual: \"12:12\" covers the \"12:00\" label.",
+              "rank": 11
+            },
+            {
+              "element": "No link back to the vision index",
+              "criterion": "accessibility",
+              "note": "B1–B4 have no link back to the vision index; all five A visions do.",
+              "rank": 12,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 2,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "moon and pebbles, cohesive."
+            },
+            "composition": {
+              "score": 900,
+              "note": "dial with the timer in the centre, beside the shore and agenda."
+            },
+            "layout": {
+              "score": 800,
+              "note": "clean."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "even."
+            },
+            "hierarchy": {
+              "score": 900,
+              "note": "the centre timer leads."
+            },
+            "placement": {
+              "score": 700,
+              "note": "arcs have no labels, and shore titles are cut at 1280."
+            },
+            "density": {
+              "score": 800,
+              "note": "right for the job."
+            },
+            "contrast": {
+              "score": 800,
+              "note": "passes."
+            },
+            "responsiveness": {
+              "score": 900,
+              "note": "the dial scales well at 375."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "pointer drag, a Place button, and moving arcs by keyboard."
+            },
+            "motion": {
+              "score": 900,
+              "note": "fades under reduce."
+            },
+            "accessibility": {
+              "score": 900,
+              "note": "skip link, a labelled group with instructions, named arcs."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "the agenda shows \"Focusing\" and the dial shows a red arc."
+            },
+            "brief-fit": {
+              "score": 900,
+              "note": "complete, with seven day dials for the week."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique within B."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Shore titles cut and unlabelled arcs",
+              "criterion": "density",
+              "note": "B2, 1280, truncation and unlabelled arcs. Steps: load the page. Expected: full titles where there is room, and arcs you can identify. Actual: \"Reply to Maya about the off…\" is cut despite free space, and arcs carry no labels.",
+              "rank": 10,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "No link back to the vision index",
+              "criterion": "accessibility",
+              "note": "B1–B4 have no link back to the vision index; all five A visions do.",
+              "rank": 12,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 3,
+          "criteria": {
+            "design-system": {
+              "score": 900,
+              "note": "terminal style with hard shadows and pattern tags."
+            },
+            "composition": {
+              "score": 800,
+              "note": "timer band, timeline, toolbar, queue."
+            },
+            "layout": {
+              "score": 800,
+              "note": "the initial horizontal scroll cuts the first block's label (\"ages\")."
+            },
+            "spacing": {
+              "score": 800,
+              "note": "consistent."
+            },
+            "hierarchy": {
+              "score": 800,
+              "note": "the dashed disabled toolbar reads clearly."
+            },
+            "placement": {
+              "score": 800,
+              "note": "good targets."
+            },
+            "density": {
+              "score": 800,
+              "note": "right for the job."
+            },
+            "contrast": {
+              "score": 900,
+              "note": "passes."
+            },
+            "responsiveness": {
+              "score": 800,
+              "note": "at 375 the toolbar wraps."
+            },
+            "interactivity": {
+              "score": 900,
+              "note": "the full shortcut set, undo, drag and M to place."
+            },
+            "motion": {
+              "score": 500,
+              "note": "no animation at all; state changes are not explained by any motion."
+            },
+            "accessibility": {
+              "score": 900,
+              "note": "table semantics, an output status element and a help dialog."
+            },
+            "data-feedback": {
+              "score": 900,
+              "note": "\"[>] Lunch walk\" with a red bar."
+            },
+            "brief-fit": {
+              "score": 800,
+              "note": "misses the brief's motion requirement."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Timeline: first block label clipped at the left edge",
+              "criterion": "layout",
+              "note": "B3, 1280 and 375, clipped first label. Steps: load the page. Expected: the first block's label is fully visible. Actual: it is cut to \"ages\" / \"RS\" at the left edge.",
+              "rank": 6,
+              "widths": [
+                1280,
+                375
+              ]
+            },
+            {
+              "element": "Whole route: no animation",
+              "criterion": "motion",
+              "note": "B3, all sizes, no motion. Steps: add, move or switch tabs. Expected: tasteful motion that explains each change, as the brief asks. Actual: document.getAnimations() is empty both after load and after switching to the week tab.",
+              "rank": 7
+            },
+            {
+              "element": "No link back to the vision index",
+              "criterion": "accessibility",
+              "note": "B1–B4 have no link back to the vision index; all five A visions do.",
+              "rank": 12,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 4,
+          "criteria": {
+            "design-system": {
+              "score": 800,
+              "note": "pastel stickers, consistent."
+            },
+            "composition": {
+              "score": 600,
+              "note": "at 1280 the tray floats mid-right in a lot of empty space."
+            },
+            "layout": {
+              "score": 700,
+              "note": "OK."
+            },
+            "spacing": {
+              "score": 700,
+              "note": "150 px per hour leaves large gaps."
+            },
+            "hierarchy": {
+              "score": 700,
+              "note": "flat."
+            },
+            "placement": {
+              "score": 600,
+              "note": "at 375 the sticky tray covers cards."
+            },
+            "density": {
+              "score": 500,
+              "note": "the page is 2,466 px at 1280, mostly empty rail."
+            },
+            "contrast": {
+              "score": 700,
+              "note": "done text is about 2.55:1."
+            },
+            "responsiveness": {
+              "score": 600,
+              "note": "at 375 and 768, about 30% of the viewport is covered by the tray, bottom bar and floating add button."
+            },
+            "interactivity": {
+              "score": 800,
+              "note": "drag works for both stickers and cards, plus \"Move to another time\"."
+            },
+            "motion": {
+              "score": 800,
+              "note": "slides in the week view; removed under reduce."
+            },
+            "accessibility": {
+              "score": 800,
+              "note": "no skip link and no back link."
+            },
+            "data-feedback": {
+              "score": 800,
+              "note": "a floating \"59:55\" pill."
+            },
+            "brief-fit": {
+              "score": 800,
+              "note": "complete; the Today view has no stop control while running."
+            },
+            "distinctness": {
+              "score": 900,
+              "note": "unique."
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Sticky tray, bottom nav and add button over the Today view",
+              "criterion": "responsiveness",
+              "note": "B4, 375 and 768, covered viewport. Steps: scroll the Today view. Expected: the timeline stays readable. Actual: the sticky tray (162 px), bottom nav (68 px) and floating add button cover about 30% of the screen and hide card titles (for example Draft Q1 roadmap).",
+              "rank": 4,
+              "widths": [
+                375,
+                768
+              ]
+            },
+            {
+              "element": "Today view while focus runs: no pause or stop",
+              "criterion": "brief-fit",
+              "note": "B4, 1280, no stop on Today. Steps: start focus, then return to the Today tab. Expected: pause and stop are reachable there. Actual: only a crosshair button and a floating \"59:55\" pill.",
+              "rank": 5,
+              "widths": [
+                1280
+              ]
+            },
+            {
+              "element": "Header count: done and planned include unscheduled tasks",
+              "criterion": "data-feedback",
+              "note": "B4, all sizes, contradictory count. Steps: load the page. Expected: the header count agrees with the timeline. Actual: \"1/11 done, 7h 15m planned\" includes the five unscheduled tray tasks, while only six tasks are on the rail.",
+              "rank": 8
+            },
+            {
+              "element": "Done task text",
+              "criterion": "contrast",
+              "note": "B4, all sizes, low contrast. Steps: look at the done task \"Morning pages\". Expected: text contrast of at least 4.5:1. Actual: about 2.55:1.",
+              "rank": 9
+            },
+            {
+              "element": "No link back to the vision index",
+              "criterion": "accessibility",
+              "note": "B1–B4 have no link back to the vision index; all five A visions do.",
+              "rank": 12,
+              "optional": true
+            }
+          ]
+        },
+        {
+          "vision": 5,
+          "criteria": {
+            "design-system": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "composition": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "layout": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "spacing": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "hierarchy": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "placement": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "density": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "contrast": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "responsiveness": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "interactivity": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "motion": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "accessibility": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "data-feedback": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "brief-fit": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            },
+            "distinctness": {
+              "score": 0,
+              "note": "starter placeholder, 0 interactive elements"
+            }
+          },
+          "elementNotes": [
+            {
+              "element": "Whole route: starter placeholder",
+              "criterion": "brief-fit",
+              "note": "B5, all sizes, unbuilt. Steps: open /vision/5/. Expected: a full Tide vision. Actual: the starter placeholder.",
+              "rank": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

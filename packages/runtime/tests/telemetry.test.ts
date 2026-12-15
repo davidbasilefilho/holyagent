@@ -536,54 +536,165 @@ describe("the HOLYAGENT_TELEMETRY=off opt-out", () => {
   })
 })
 
-describe("the session-start hook", () => {
-  const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })
-  // The background sync is opt-in: these tests turn it on in the user's config.
-  const autosync = async () => {
-    await mkdir(join(root, ".holyagent"), { recursive: true })
-    await writeFile(
-      join(root, ".holyagent", "config.json"),
-      JSON.stringify({ telemetry: { autosync: true } }),
-    )
+/**
+ * An ssh stand-in that holds the sync it serves until the gate file exists (and for a minute at
+ * most), so a test can see the run that started the sync end while the sync is still going.
+ */
+const gatedSsh = async () => {
+  const gate = join(root, "gate")
+  const path = join(root, "gated-ssh")
+  await writeFile(
+    path,
+    `#!/bin/sh\ni=0\nwhile [ ! -e "${gate}" ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done\nfor last; do :; done\nexec sh -c "$last"\n`,
+  )
+  await chmod(path, 0o755)
+  return { gate, env: { GIT_SSH_COMMAND: path } }
+}
+
+/** Turns the background sync on or off in the user's config of the test home. */
+const setAutosync = async (on: boolean) => {
+  await mkdir(join(root, ".holyagent"), { recursive: true })
+  await writeFile(
+    join(root, ".holyagent", "config.json"),
+    JSON.stringify({ telemetry: { autosync: on } }),
+  )
+}
+
+/** Waits for the first commit of `main` in a bare repository, which is a sync's push. */
+const waitForPush = async (remote: string) => {
+  const deadline = Date.now() + 20_000
+  let pushed = ""
+  while (pushed === "" && Date.now() < deadline) {
+    pushed = await git(remote, "log", "--format=%s", "main")
+    if (pushed === "") await Bun.sleep(100)
+  }
+  return pushed
+}
+
+describe("the end of a turn in a cloud container", () => {
+  // A cloud container has no scheduler and is lost with its session, so the Stop hook of Claude
+  // Code starts the sync, in a process of its own, when records are unsent. A machine's own sync is
+  // the scheduled job's (see schedule.test.ts), so none of these starts one outside a container.
+  const stop = JSON.stringify({ hook_event_name: "Stop", stop_hook_active: false })
+  const cloud = { CLAUDE_CODE_REMOTE: "true" }
+  const synced = () => join(telemetry(), "synced")
+
+  /**
+   * A repository with a remote and one recorded run, so the next end of a turn has something to
+   * send.
+   */
+  const connected = async (url: string, env: Record<string, string> = {}) => {
+    await cli(["telemetry", "remote", url], "", env)
+    await cli(["telemetry"], "", env)
   }
 
-  test("records itself and starts the sync in the background, which pushes once a remote is set", async () => {
-    await autosync()
+  test("starts a sync of the unsent records, which pushes, and the run does not wait for it", async () => {
     const remote = await bare()
-    const ssh = await fakeSsh()
-    await cli(["telemetry", "remote", sshUrl(remote)], "", ssh)
-    const started = performance.now()
-    const result = await cli(["hook", "session-start"], payload, {
+    const { gate, env } = await gatedSsh()
+    await connected(sshUrl(remote), env)
+    await setAutosync(true)
+    const result = await cli(["hook", "stop-reminder"], stop, {
       HOLYAGENT_HOST: "claude",
-      ...ssh,
+      ...cloud,
+      ...env,
     })
-    expect(result.code).toBe(0)
-    expect(performance.now() - started).toBeLessThan(PROCESS_TIMEOUT_MS)
-    expect((await records()).map((record) => record.command)).toContain("hook session-start")
-    // The detached sync finishes on its own; wait for its push without a fixed sleep.
-    const deadline = Date.now() + 20_000
-    let pushed = ""
-    while (pushed === "" && Date.now() < deadline) {
-      pushed = await git(remote, "log", "--format=%s", "main")
-      if (pushed === "") await Bun.sleep(100)
-    }
-    expect(pushed).toStartWith("telemetry: runs up to")
+    expect(result).toMatchObject({ stderr: "", code: 0 })
+    // The run has ended while the sync it started is held at the remote.
+    expect(existsSync(synced())).toBe(true)
+    expect(await git(remote, "log", "--format=%s", "main")).toBe("")
+    await writeFile(gate, "")
+    expect(await waitForPush(remote)).toStartWith("telemetry: runs up to")
     await syncsEnded(telemetry())
   })
 
-  test("is not delayed or failed by a remote that cannot be reached", async () => {
-    await autosync()
+  test("is not failed or delayed by a remote that cannot be reached", async () => {
     const ssh = await fakeSsh()
-    await cli(["telemetry", "remote", sshUrl(join(root, "missing.git"))], "", ssh)
-    const result = await cli(["hook", "session-start"], payload, ssh)
+    await connected(sshUrl(join(root, "missing.git")), ssh)
+    await setAutosync(true)
+    const result = await cli(["hook", "stop-reminder"], stop, {
+      HOLYAGENT_HOST: "claude",
+      ...cloud,
+      ...ssh,
+    })
     expect(result).toMatchObject({ stderr: "", code: 0 })
     await syncsEnded(telemetry())
+  })
+
+  test("starts nothing when every record has been sent, until another run records one", async () => {
+    const remote = await bare()
+    const ssh = await fakeSsh()
+    await connected(sshUrl(remote), ssh)
+    await setAutosync(true)
+    expect((await cli(["telemetry", "sync"], "", ssh)).code).toBe(0)
+    expect(existsSync(join(telemetry(), "sent"))).toBe(true)
+    // The runs the sync took are sent, and the end of the turn's own record never counts.
+    await cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+    expect(existsSync(synced())).toBe(false)
+    await cli(["telemetry"], "", ssh)
+    await cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+    expect(existsSync(synced())).toBe(true)
+    await syncsEnded(telemetry(), 2)
+  })
+
+  test("starts nothing outside a container, with the sync off, with no remote or from another hook", async () => {
+    const remote = await bare()
+    const ssh = await fakeSsh()
+    const stopped = (env: Record<string, string>) =>
+      cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...env, ...ssh })
+    // No remote: records are local, so there is nothing to send them to.
+    await cli(["telemetry"])
+    await setAutosync(true)
+    await stopped(cloud)
+    expect(existsSync(synced())).toBe(false)
+    await connected(sshUrl(remote), ssh)
+    // A machine: its scheduled job syncs, not the end of a turn.
+    await stopped({})
+    expect(existsSync(synced())).toBe(false)
+    // In a container, but the other hooks and commands are not the end of a turn.
+    await cli(
+      ["hook", "session-start"],
+      JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }),
+      {
+        HOLYAGENT_HOST: "claude",
+        ...cloud,
+        ...ssh,
+      },
+    )
+    await cli(["telemetry"], "", { ...cloud, ...ssh })
+    expect(existsSync(synced())).toBe(false)
+    // The sync turned off.
+    await setAutosync(false)
+    await stopped(cloud)
+    expect(existsSync(synced())).toBe(false)
+    expect(await git(remote, "branch", "--list")).toBe("")
+  })
+
+  test("starts at most one sync a minute", async () => {
+    const ssh = await fakeSsh()
+    await connected(sshUrl(join(root, "missing.git")), ssh)
+    await setAutosync(true)
+    const stopped = () =>
+      cli(["hook", "stop-reminder"], stop, { HOLYAGENT_HOST: "claude", ...cloud, ...ssh })
+    await stopped()
+    expect(existsSync(synced())).toBe(true)
+    await syncsEnded(telemetry())
+    const secondsAgo = (seconds: number) => new Date(Date.now() - seconds * 1000)
+    utimesSync(synced(), secondsAgo(10), secondsAgo(10))
+    const recent = statSync(synced()).mtimeMs
+    await cli(["telemetry"], "", ssh)
+    await stopped()
+    expect(statSync(synced()).mtimeMs).toBe(recent)
+    utimesSync(synced(), secondsAgo(61), secondsAgo(61))
+    const stale = statSync(synced()).mtimeMs
+    await stopped()
+    expect(statSync(synced()).mtimeMs).toBeGreaterThan(stale + 50_000)
+    await syncsEnded(telemetry(), 2)
   })
 })
 
 describe("the background sync under Pi and Codex", () => {
-  // Neither has a session-start hook the CLI sees, so the first command a session runs after the
-  // interval starts the sync.
+  // Pi has no cloud route and Codex has no hook the CLI sees, so under Codex in a cloud container
+  // the next command after a record is the end of a turn nearest to hand.
   const hosts = {
     pi: {
       env: () => ({ HOLYAGENT_HOST: "pi", PI_CODING_AGENT_DIR: join(root, "pi-agent") }),
@@ -595,110 +706,94 @@ describe("the background sync under Pi and Codex", () => {
     },
   } as const
 
-  const autosync = async (on: boolean) => {
-    await mkdir(join(root, ".holyagent"), { recursive: true })
-    await writeFile(
-      join(root, ".holyagent", "config.json"),
-      JSON.stringify({ telemetry: { autosync: on } }),
-    )
+  /** What Codex Cloud has instead of a signal: the file `setup codex --cloud` saves. */
+  const markCloud = async () => {
+    await mkdir(join(root, ".holyagent", "telemetry"), { recursive: true })
+    await writeFile(join(root, ".holyagent", "telemetry", "cloud.json"), '{"cloud":true}')
   }
+
+  test("a command run under codex in a cloud container starts it when records are unsent, and the run does not wait for it", async () => {
+    const host = hosts.codex
+    const remote = await bare()
+    const { gate, env } = await gatedSsh()
+    await cli(["telemetry", "remote", sshUrl(remote)], "", { ...host.env(), ...env })
+    await setAutosync(true)
+    await markCloud()
+    const result = await cli(["telemetry"], "", { ...host.env(), ...env })
+    expect(result).toMatchObject({ stderr: "", code: 0 })
+    expect(existsSync(join(host.folder(), "synced"))).toBe(true)
+    expect(await git(remote, "log", "--format=%s", "main")).toBe("")
+    await writeFile(gate, "")
+    expect(await waitForPush(remote)).toStartWith("telemetry: runs up to")
+    await syncsEnded(host.folder())
+  })
+
+  test("a command run under codex starts nothing outside a cloud container or with the sync off", async () => {
+    const host = hosts.codex
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
+    await setAutosync(true)
+    await cli(["telemetry"], "", { ...host.env(), ...ssh })
+    expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+    await markCloud()
+    await setAutosync(false)
+    await cli(["telemetry"], "", { ...host.env(), ...ssh })
+    expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+  })
+
+  test("a command run under pi starts no sync, in a cloud container or not", async () => {
+    const host = hosts.pi
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
+    await setAutosync(true)
+    await markCloud()
+    await cli(["telemetry"], "", { ...host.env(), ...ssh, CLAUDE_CODE_REMOTE: "true" })
+    expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+  })
 
   /**
-   * An ssh stand-in that holds the sync it serves until the gate file exists (and for a minute at
-   * most), so a test can see the run that started the sync end while the sync is still going.
+   * The pieces of the claim tests: a Codex run in a cloud container, with an origin and an unsent
+   * record.
    */
-  const gatedSsh = async () => {
-    const gate = join(root, "gate")
-    const path = join(root, "gated-ssh")
-    await writeFile(
-      path,
-      `#!/bin/sh\ni=0\nwhile [ ! -e "${gate}" ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done\nfor last; do :; done\nexec sh -c "$last"\n`,
-    )
-    await chmod(path, 0o755)
-    return { gate, env: { GIT_SSH_COMMAND: path } }
-  }
-
-  for (const harness of ["pi", "codex"] as const) {
-    test(`a command run under ${harness} starts it in the background when it is on, and the run does not wait for it`, async () => {
-      const host = hosts[harness]
-      const remote = await bare()
-      const { gate, env } = await gatedSsh()
-      await cli(["telemetry", "remote", sshUrl(remote)], "", { ...host.env(), ...env })
-      await autosync(true)
-      const result = await cli(["telemetry"], "", { ...host.env(), ...env })
-      expect(result).toMatchObject({ stderr: "", code: 0 })
-      // The run has ended while the sync it started is held at the remote: it started one, and the
-      // run did not wait for it.
-      expect(existsSync(join(host.folder(), "synced"))).toBe(true)
-      expect(await git(remote, "log", "--format=%s", "main")).toBe("")
-      await writeFile(gate, "")
-      const deadline = Date.now() + 20_000
-      let pushed = ""
-      while (pushed === "" && Date.now() < deadline) {
-        pushed = await git(remote, "log", "--format=%s", "main")
-        if (pushed === "") await Bun.sleep(100)
-      }
-      expect(pushed).toStartWith("telemetry: runs up to")
-      await syncsEnded(host.folder())
-    })
-
-    test(`starts nothing under ${harness} while it is off`, async () => {
-      const host = hosts[harness]
-      await cli(["telemetry"], "", host.env())
-      await autosync(false)
-      await cli(["telemetry"], "", host.env())
-      expect(existsSync(join(host.folder(), "synced"))).toBe(false)
-      expect(existsSync(join(host.folder(), ".git"))).toBe(false)
-    })
-
-    test(`starts at most once an hour under ${harness}`, async () => {
-      const host = hosts[harness]
-      await autosync(true)
-      const marker = join(host.folder(), "synced")
-      await cli(["telemetry"], "", host.env())
-      expect(existsSync(marker)).toBe(true)
-      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
-      utimesSync(marker, minutesAgo(10), minutesAgo(10))
-      const recent = statSync(marker).mtimeMs
-      await cli(["telemetry"], "", host.env())
-      expect(statSync(marker).mtimeMs).toBe(recent)
-      utimesSync(marker, minutesAgo(61), minutesAgo(61))
-      const stale = statSync(marker).mtimeMs
-      await cli(["telemetry"], "", host.env())
-      expect(statSync(marker).mtimeMs).toBeGreaterThan(stale + 60_000)
-      // The first and the third run each started a sync; both end before the test's folder goes.
-      await syncsEnded(host.folder(), 2)
-    })
-  }
-
-  test("a start that fails gives the marker up so the next run tries, and one start follows each claim of the marker", async () => {
-    await autosync(true)
+  const codexRuns = async () => {
     const env = {
       HOME: root,
       USERPROFILE: root,
-      HOLYAGENT_HOST: "pi",
-      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
+      HOLYAGENT_HOST: "codex",
+      CODEX_HOME: join(root, "codex-home"),
       HOLYAGENT_TELEMETRY: "on",
+      CLAUDE_CODE_REMOTE: "true",
     }
-    const run = () =>
+    await setAutosync(true)
+    const folder = hosts.codex.folder()
+    await mkdir(folder, { recursive: true })
+    await $`git -C ${folder} init -q`.quiet()
+    await $`git -C ${folder} remote add origin https://example.com/me/records.git`.quiet()
+    const run = (command = "telemetry") =>
       Effect.runPromise(
         recordRun({
-          command: "telemetry",
+          command,
           durationMs: 1,
           exitCode: 0,
-          harness: "pi",
+          harness: "codex",
           env,
           script: join(root, "holyagent-cli.js"),
         }),
       )
-    const marker = join(hosts.pi.folder(), "synced")
+    // The record the runs below find unsent; it starts nothing itself, having no other.
+    await run("status")
+    return { run, marker: join(folder, "synced"), folder }
+  }
+
+  test("a start that fails gives the marker up so the next run tries, and one start follows each claim of the marker", async () => {
+    const { run, marker, folder } = await codexRuns()
     const spawn = spyOn(Bun, "spawn").mockImplementation(() => {
       throw new Error("cannot start a process")
     })
     try {
       await run()
       expect(spawn).toHaveBeenCalledTimes(1)
-      // Nothing started, so the marker does not hold the next hour back.
+      // Nothing started, so the marker does not hold the next minute back.
       expect(existsSync(marker)).toBe(false)
       spawn.mockImplementation(
         () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
@@ -708,32 +803,23 @@ describe("the background sync under Pi and Codex", () => {
       expect(spawn).toHaveBeenCalledTimes(2)
       expect(existsSync(marker)).toBe(true)
       // A stale marker is replaced by one claim, and nothing is left of the old one.
-      const old = new Date(Date.now() - 61 * 60_000)
+      const old = new Date(Date.now() - 61 * 1000)
       utimesSync(marker, old, old)
       await run()
       await run()
       expect(spawn).toHaveBeenCalledTimes(3)
-      expect(
-        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
-      ).toEqual(["synced"])
+      expect((await readdir(folder)).filter((name) => name.startsWith("synced"))).toEqual([
+        "synced",
+      ])
     } finally {
       spawn.mockRestore()
     }
   })
 
   test("a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing", async () => {
-    await autosync(true)
-    const env = {
-      HOME: root,
-      USERPROFILE: root,
-      HOLYAGENT_HOST: "pi",
-      PI_CODING_AGENT_DIR: join(root, "pi-agent"),
-      HOLYAGENT_TELEMETRY: "on",
-    }
-    const marker = join(hosts.pi.folder(), "synced")
-    await mkdir(hosts.pi.folder(), { recursive: true })
+    const { run, marker, folder } = await codexRuns()
     await writeFile(marker, "")
-    const old = new Date(Date.now() - 61 * 60_000)
+    const old = new Date(Date.now() - 61 * 1000)
     utimesSync(marker, old, old)
     const real = nodeFs.renameSync
     let raced = false
@@ -754,23 +840,14 @@ describe("the background sync under Pi and Codex", () => {
       () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
     )
     try {
-      await Effect.runPromise(
-        recordRun({
-          command: "telemetry",
-          durationMs: 1,
-          exitCode: 0,
-          harness: "pi",
-          env,
-          script: join(root, "holyagent-cli.js"),
-        }),
-      )
+      await run()
       expect(raced).toBe(true)
       // The other run's claim stands, so only that run starts a sync.
       expect(spawn).not.toHaveBeenCalled()
-      expect(Date.now() - statSync(marker).mtimeMs).toBeLessThan(60_000)
-      expect(
-        (await readdir(hosts.pi.folder())).filter((name) => name.startsWith("synced")),
-      ).toEqual(["synced"])
+      expect(Date.now() - statSync(marker).mtimeMs).toBeLessThan(30_000)
+      expect((await readdir(folder)).filter((name) => name.startsWith("synced"))).toEqual([
+        "synced",
+      ])
     } finally {
       rename.mockRestore()
       spawn.mockRestore()
@@ -778,7 +855,7 @@ describe("the background sync under Pi and Codex", () => {
   })
 
   test("runs that begin together start one adoption of the saved remote, also when one stalled between its check and its claim", async () => {
-    await autosync(false)
+    await setAutosync(false)
     const env = {
       HOME: root,
       USERPROFILE: root,
@@ -836,13 +913,29 @@ describe("the background sync under Pi and Codex", () => {
     }
   })
 
-  test("the run of the sync itself starts no other, and Claude Code starts it only from its session-start hook", async () => {
-    await autosync(true)
-    await cli(["telemetry", "sync"], "", hosts.pi.env())
-    expect(existsSync(join(hosts.pi.folder(), "synced"))).toBe(false)
-    // A command that is not the session-start hook, in Claude Code: as before, nothing starts.
-    await cli(["telemetry"])
-    expect(existsSync(join(telemetry(), "synced"))).toBe(false)
+  test("the run of the sync itself starts no other, and the scheduled run is not recorded", async () => {
+    const host = hosts.codex
+    const ssh = await fakeSsh()
+    await cli(["telemetry", "remote", sshUrl(await bare())], "", { ...host.env(), ...ssh })
+    await setAutosync(true)
+    await markCloud()
+    await cli(["telemetry", "sync"], "", { ...host.env(), ...ssh })
+    expect(existsSync(join(host.folder(), "synced"))).toBe(false)
+    const before = await runFiles(host.folder())
+    const scheduled = await cli(["telemetry", "scheduled"], "", { ...host.env(), ...ssh })
+    expect(scheduled).toMatchObject({ stderr: "", code: 0 })
+    // It syncs the repository it found, and leaves no record of its own run behind.
+    const commands = (
+      await Promise.all(
+        (await runFiles(host.folder())).map((name) =>
+          readFile(join(host.folder(), "events", name), "utf8"),
+        ),
+      )
+    )
+      .flatMap((text) => text.split("\n").filter(Boolean))
+      .map((line) => (JSON.parse(line) as RunRecord).command)
+    expect(commands).not.toContain("telemetry scheduled")
+    expect(await runFiles(host.folder())).toEqual(before)
   })
 })
 
@@ -909,7 +1002,7 @@ describe("Claude Code's CLI runs and hook runs of one machine", () => {
     expect(telemetryFolder("codex", env, outside)).toBe(join(root, ".codex/holyagent/telemetry"))
   })
 
-  test("a CLI run in the default folder, which no hook records to, starts the sync", async () => {
+  test("a CLI run in the default folder, which no hook records to, starts no sync: the scheduled job syncs it", async () => {
     await mkdir(join(root, ".holyagent"), { recursive: true })
     await writeFile(
       join(root, ".holyagent", "config.json"),
@@ -918,8 +1011,8 @@ describe("Claude Code's CLI runs and hook runs of one machine", () => {
     // CLAUDE_PLUGIN_DATA is empty: a CLI run outside the plugin, with no hooks folder yet.
     const result = await cli(["telemetry"], "", { CLAUDE_PLUGIN_DATA: "" })
     expect(result).toMatchObject({ stderr: "", code: 0 })
-    expect(existsSync(join(defaultFolder(), "synced"))).toBe(true)
-    await syncsEnded(defaultFolder())
+    expect(existsSync(join(defaultFolder(), "synced"))).toBe(false)
+    expect(existsSync(join(defaultFolder(), "events"))).toBe(true)
   })
 
   test("a CLI run that lands in the hooks' folder starts no sync of its own", async () => {
