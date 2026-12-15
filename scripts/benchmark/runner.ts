@@ -7,6 +7,7 @@ import { isolationViolations, sandboxSettings, sessionExtras } from "./condition
 import type {
   BenchmarkFile,
   CaptureFailed,
+  ExportFailed,
   HarnessFailed,
   RecordExists,
   RecordInvalid,
@@ -102,6 +103,14 @@ export interface RunnerDeps {
     readonly runDirectory: string
     readonly workspace: string
   }) => Effect.Effect<CaptureReport, CaptureFailed | BenchmarkFile>
+  /**
+   * Copies the committable part of a finished and captured run into the repository. A failure is
+   * logged and does not stop the round: the export command repeats it for any run later.
+   */
+  readonly exportRun?: (input: {
+    readonly round: string
+    readonly runId: string
+  }) => Effect.Effect<void, BenchmarkFile | RecordInvalid | ExportFailed>
   readonly sleep: (ms: number) => Effect.Effect<void>
   readonly now: () => Date
   readonly log: (line: string) => Effect.Effect<void>
@@ -326,6 +335,16 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
           ),
         ),
       )
+      if (deps.exportRun !== undefined)
+        yield* deps
+          .exportRun({ round: config.round, runId })
+          .pipe(
+            Effect.catch((error) =>
+              deps.log(
+                `${runId}: export did not run (${error.message}); run the export command later`,
+              ),
+            ),
+          )
       return { recorded: true, stop: undefined } satisfies CellResult
     }
   })

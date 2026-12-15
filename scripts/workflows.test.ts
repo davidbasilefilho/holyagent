@@ -611,10 +611,11 @@ describe("the publishing workflows", () => {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("there are exactly three top-level publishing workflows and the reconcile workflow, and only validation is reusable", () => {
+  test("there are exactly three top-level publishing workflows, the reconcile and designbench workflows, and only validation is reusable", () => {
     expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
     expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
     expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
+      "designbench.yml",
       "dev.yml",
       "pr.yml",
       "reconcile.yml",
@@ -724,6 +725,73 @@ describe("the publishing workflows", () => {
     const text = JSON.stringify(jobs)
     expect(text).not.toMatch(/npm-publishing|npm publish/)
     expect(text).not.toMatch(channel("latest"))
+  })
+})
+
+describe("designbench.yml", () => {
+  const workflow = parse(".github/workflows/designbench.yml") as {
+    on: Record<string, unknown>
+    concurrency: { group: string; "cancel-in-progress": boolean }
+    jobs: Record<
+      string,
+      {
+        if?: string
+        environment?: string
+        permissions?: Record<string, string>
+        steps: Array<{
+          name?: string
+          uses?: string
+          run?: string
+          with?: Record<string, unknown>
+          env?: Record<string, string>
+        }>
+      }
+    >
+  }
+  const job = workflow.jobs["publish"]
+  const steps = job?.steps ?? []
+  const publishStep = steps.find((step) => step.name === "Publish")
+
+  test("runs when the results or the benchmark code change on dev, or by hand, and queues runs without cancelling one", () => {
+    expect(Object.keys(workflow.on).sort()).toEqual(["push", "workflow_dispatch"])
+    expect(workflow.on["push"]).toEqual({
+      branches: ["dev"],
+      paths: ["benchmark/rounds/**", "scripts/benchmark/**"],
+    })
+    expect(Object.keys(workflow.jobs)).toEqual(["publish"])
+    expect(workflow.concurrency).toEqual({ group: "designbench", "cancel-in-progress": false })
+  })
+
+  test("publishes from protected dev only, in its own environment, with read access to the repository", () => {
+    expect(job?.environment).toBe("holyagent-designbench")
+    expect(job?.permissions).toEqual({ contents: "read" })
+    expect(job?.if).toBe(
+      "github.repository == 'davidbasilefilho/holyagent' && github.ref == 'refs/heads/dev' && github.ref_protected",
+    )
+  })
+
+  test("the token and the account come from the environment, only into the publish step, which runs the publish command and echoes nothing", () => {
+    expect(publishStep?.env).toEqual({
+      CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+      CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}",
+    })
+    for (const step of steps.filter((candidate) => candidate !== publishStep))
+      expect(JSON.stringify(step), step.name).not.toMatch(/secrets\.|CLOUDFLARE_/)
+    expect(publishStep?.run).toContain("bun scripts/benchmark/main.ts publish --all")
+    expect(publishStep?.run).not.toMatch(/\bset -[a-z]*x|\bprintenv\b|\benv\b|\becho\b/)
+  })
+
+  test("checks out without keeping credentials and sets up mise without its cache", () => {
+    const checkout = steps.find((step) => step.uses?.startsWith("actions/checkout@"))
+    expect(checkout?.with?.["persist-credentials"]).toBe(false)
+    const setup = steps.find((step) => step.uses?.startsWith("jdx/mise-action@"))
+    expect(setup?.with?.["cache"]).toBe(false)
+  })
+
+  test("the step summary lists the URLs the publish printed", () => {
+    const summary = steps.find((step) => step.name === "Show the URLs")
+    expect(summary?.run).toContain("$GITHUB_STEP_SUMMARY")
+    expect(summary?.run).toContain("publish.txt")
   })
 })
 

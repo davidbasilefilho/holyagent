@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { BenchmarkUsage } from "./errors.ts"
+import { esc, page } from "./pages.ts"
 import {
   type CaptureReport,
   type Cell,
@@ -13,34 +14,6 @@ import {
   WIDTHS,
 } from "./schema.ts"
 import { listRuns, type StoredRun } from "./store.ts"
-
-const ESCAPES: Readonly<Record<string, string>> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-}
-
-/** Escapes text for HTML. Every value a manifest or capture holds goes through it. */
-export const esc = (value: string | number) =>
-  String(value).replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c)
-
-const STYLE = `
-body{font:14px/1.45 system-ui,sans-serif;margin:0;padding:1.5rem;color:#1b1f23;background:#fafafa}
-h1{font-size:1.3rem;margin:0 0 1rem}h2{font-size:1.05rem;margin:1.5rem 0 .5rem}h3{font-size:.95rem;margin:1rem 0 .4rem}
-table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #d0d7de;padding:.35rem .6rem;text-align:left;vertical-align:top}
-th{background:#f0f2f4;font-weight:600}a{color:#0550ae}code{background:#eef0f2;padding:0 .25rem}
-.pass{color:#116329;font-weight:600}.fail{color:#a40e26;font-weight:600}.skipped{color:#6e7781}
-.cell{margin:.25rem 0 .75rem;color:#57606a}.cols{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
-.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}.shots figure{margin:0}
-.shots img{width:100%;border:1px solid #d0d7de;background:#fff}figcaption{font-size:.8rem;color:#57606a}
-video{width:100%;background:#000}pre{white-space:pre-wrap;margin:.2rem 0;font-size:.8rem}
-form{margin:1rem 0;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
-`
-
-const page = (title: string, body: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${STYLE}</style></head><body>${body}</body></html>`
 
 /** The id a run goes by in links: `<round>/<runId>`. */
 export const runKey = (run: StoredRun) => `${run.round}/${run.runId}`
@@ -202,6 +175,39 @@ export const renderCompare = (
 <h2>Gates</h2><table><tr><th>Gate</th><th>${esc(left.runId)}</th><th>${esc(right.runId)}</th></tr>${gateRows}</table>
 <h2>Screenshots</h2>${visionRows}
 <h2>Interaction</h2><div class="cols">${videos}</div>`,
+  )
+}
+
+/**
+ * The page of one run that publish stores in R2: the run's cell and numbers, every gate with its
+ * findings, the screenshots of each vision at three widths, the interaction video and, when the
+ * run's static export was published, a link that opens it. Links use the Worker's routes
+ * (`/rounds/<round>`, `/files/<round>/<run>/...`, `/sites/<round>/<run>/`).
+ */
+export const renderRun = (run: StoredRun & { manifest: Manifest }, options: { site: boolean }) => {
+  const gateRows = GATES.map(
+    (gate) =>
+      `<tr><th>${esc(GATE_LABELS[gate])}</th><td>${gateCell(run.capture, gate)}${findings(run.capture, gate)}</td></tr>`,
+  ).join("")
+  const visionRows = Array.from({ length: VISION_COUNT }, (_, index) => index + 1)
+    .map((vision) => `<h3>Vision ${vision}</h3>${shots(run, run.capture, vision)}`)
+    .join("")
+  const video =
+    run.capture?.video === undefined
+      ? `<p class="skipped">no video</p>`
+      : `<video controls preload="metadata" src="${fileUrl(run, run.capture.video)}"></video>`
+  const site = options.site
+    ? `<p><a href="/sites/${encodeURIComponent(run.round)}/${encodeURIComponent(run.runId)}/">Open the built site</a> and click through each vision.</p>`
+    : ""
+  return page(
+    runKey(run),
+    `<p><a href="/">All rounds</a> / <a href="/rounds/${encodeURIComponent(run.round)}">${esc(run.round)}</a></p>
+<h1>${esc(runKey(run))}</h1>
+<p class="cell">${esc(cellLabel(run.manifest.cell))}</p>
+${facts(run.manifest)}${site}
+<h2>Gates</h2><table>${gateRows}</table>
+<h2>Screenshots</h2>${visionRows}
+<h2>Interaction</h2>${video}`,
   )
 }
 

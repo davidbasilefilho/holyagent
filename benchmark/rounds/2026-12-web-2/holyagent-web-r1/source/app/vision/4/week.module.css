@@ -1,0 +1,616 @@
+/* Week: a sticker chart of last week. Day rows on phones, seven rounded day columns from tablets up. */
+
+.week {
+  display: grid;
+  gap: var(--sp-5);
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.head {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.heading {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+/* ------------------------------------------------------------- best day */
+
+.best {
+  position: relative;
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: start;
+  padding: var(--sp-5);
+  border-radius: 36px;
+  background: var(--grape);
+  box-shadow: 0 6px 0 var(--grape-edge);
+  color: #fff;
+}
+
+.bestStar {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--lemon);
+  box-shadow: 0 4px 0 var(--lemon-edge);
+  color: var(--ink);
+  rotate: 12deg;
+}
+
+.bestLabel {
+  margin: 0;
+  padding: 2px var(--sp-3);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+}
+
+.bestDay {
+  margin: var(--sp-2) 0 0;
+  font-size: 2.5rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.bestFocus {
+  margin: var(--sp-3) 0 0;
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.bestLine {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bestExtras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  align-items: center;
+  margin-top: var(--sp-3);
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+}
+
+.bestEnergy {
+  display: inline-flex;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.bestNote {
+  margin: var(--sp-3) 0 0;
+  font-size: 1rem;
+}
+
+/* ----------------------------------------------------- compared with before */
+
+.figures {
+  display: grid;
+  gap: var(--sp-3);
+  align-content: start;
+}
+
+.figureList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.figure {
+  padding: var(--sp-4);
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--lilac-deep);
+}
+
+.figureBody {
+  display: grid;
+  gap: var(--sp-1);
+  justify-items: start;
+}
+
+.figureLabel {
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+}
+
+.figureValue {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.change {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding: 2px var(--sp-3) 2px var(--sp-2);
+  border-radius: 14px;
+  background: var(--lilac);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.3;
+}
+
+.figureBefore {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+/* ---------------------------------------------------------------- chart */
+
+.chart {
+  padding: var(--sp-4);
+  border-radius: 36px;
+  background: var(--lilac);
+  box-shadow: 0 5px 0 var(--lilac-deep);
+}
+
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--sp-4);
+}
+
+.key {
+  display: flex;
+  gap: var(--sp-4);
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--weight-heavy);
+}
+
+.keyItem {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.keyPlanned,
+.keyFocused {
+  width: 28px;
+  height: 14px;
+  border-radius: 7px;
+}
+
+.keyPlanned {
+  border: 2px dashed var(--ink-soft);
+  background: var(--paper);
+}
+
+.keyFocused {
+  background: var(--grape-soft);
+}
+
+.days {
+  display: grid;
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: 26px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--lilac-deep);
+}
+
+.day[data-best] {
+  box-shadow:
+    0 0 0 3px var(--grape),
+    0 5px 0 3px var(--grape-edge);
+}
+
+/* Phone: one row for each day, the bars lying down. */
+.dayBody {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 76px;
+  grid-template-areas:
+    "name bars energy"
+    "name figs energy"
+    "name done energy";
+  column-gap: var(--sp-3);
+  row-gap: 6px;
+  align-items: center;
+}
+
+.dayName {
+  grid-area: name;
+  align-self: start;
+  font-size: 1rem;
+  font-weight: var(--weight-heavy);
+}
+
+.bars {
+  position: relative;
+  grid-area: bars;
+  height: 22px;
+}
+
+.planned,
+.focused {
+  position: absolute;
+  border-radius: 999px;
+  transform-origin: left center;
+  animation: grow-x 440ms var(--spring-soft) backwards;
+  animation-delay: calc(var(--i) * 45ms);
+}
+
+.planned {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--planned) * 100%);
+  border: 2px dashed var(--ink-soft);
+  background: var(--cream);
+}
+
+.focused {
+  top: 5px;
+  bottom: 5px;
+  left: 4px;
+  width: calc(var(--focused) * 100% - 4px);
+  background: var(--grape-soft);
+}
+
+.star {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--lemon);
+  box-shadow: 0 3px 0 var(--lemon-edge);
+  color: var(--ink);
+  rotate: 12deg;
+}
+
+.dayFigures {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: figs;
+  gap: 0 var(--sp-2);
+  align-items: baseline;
+}
+
+.dayFocus {
+  font-size: 1rem;
+}
+
+.dayPlanned {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.energy {
+  display: grid;
+  grid-area: energy;
+  gap: 2px;
+  justify-items: center;
+  text-align: center;
+}
+
+.face {
+  color: var(--ink);
+}
+
+.faceDisc {
+  fill: var(--paper);
+}
+
+.energyLabel {
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+}
+
+.done {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: done;
+  gap: 2px var(--sp-2);
+  align-items: center;
+}
+
+.dots {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink-soft);
+  border-radius: 50%;
+}
+
+.dot[data-done] {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.doneText {
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  white-space: nowrap;
+}
+
+@keyframes grow-x {
+  from {
+    opacity: 0.4;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    opacity: 0.4;
+    transform: scaleY(0);
+  }
+}
+
+/* ------------------------------------------------------------ focus by kind */
+
+.tags {
+  padding: var(--sp-4);
+  border-radius: 36px;
+  background: var(--paper);
+  box-shadow: 0 5px 0 var(--lilac-deep);
+}
+
+.tagsSub {
+  margin: var(--sp-1) 0 var(--sp-4);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.stack {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stackRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-4);
+  align-items: center;
+  min-height: 44px;
+}
+
+.stone {
+  display: grid;
+  place-items: center;
+  width: calc(60% + var(--wide) * 40%);
+  height: var(--h);
+  margin-inline: auto;
+  translate: calc(var(--lean) * 3%) 0;
+  border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
+  background: var(--tag);
+  box-shadow:
+    inset 0 -4px 0 var(--tag-edge),
+    0 3px 0 var(--tag-edge);
+  color: var(--ink);
+}
+
+.stackLabel {
+  display: grid;
+  gap: 2px;
+}
+
+.stackName {
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+}
+
+.stackTime {
+  font-size: 0.9375rem;
+}
+
+.stackShare {
+  margin-left: var(--sp-1);
+  padding: 0 var(--sp-2);
+  border-radius: 10px;
+  background: var(--lilac);
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+/* ------------------------------------------------------------ tablets and up */
+
+@media (min-width: 640px) {
+  .figureList {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .stack {
+    max-width: 560px;
+  }
+
+  .chart {
+    padding: var(--sp-5);
+  }
+
+  .days {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+
+  .day {
+    padding: var(--sp-3) var(--sp-2) var(--sp-4);
+    border-radius: 30px;
+  }
+
+  .dayBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "bars"
+      "name"
+      "figs"
+      "energy"
+      "done";
+    justify-items: center;
+    row-gap: var(--sp-2);
+    text-align: center;
+  }
+
+  .dayName {
+    align-self: auto;
+  }
+
+  .bars {
+    display: block;
+    width: 100%;
+    height: 200px;
+  }
+
+  .planned,
+  .focused {
+    right: auto;
+    bottom: 0;
+    top: auto;
+    transform-origin: center bottom;
+    animation-name: grow-y;
+  }
+
+  .planned {
+    left: 8%;
+    width: 84%;
+    height: calc(var(--planned) * 100%);
+    border-width: 2px;
+  }
+
+  .focused {
+    left: 22%;
+    width: 56%;
+    height: calc(var(--focused) * 100%);
+  }
+
+  .star {
+    top: -8px;
+    right: -4px;
+  }
+
+  .dayFigures {
+    display: grid;
+    justify-items: center;
+    gap: 0;
+  }
+
+  .done {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+  }
+
+  .dots {
+    justify-content: center;
+    max-width: 56px;
+  }
+
+  .stackRow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+/* The best day and the comparison sit side by side, with the chart and the stack below. */
+@media (min-width: 800px) {
+  .week {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .head,
+  .chart,
+  .tags {
+    grid-column: 1 / -1;
+  }
+
+  .best {
+    grid-column: span 5;
+  }
+
+  .bestDay {
+    font-size: 2rem;
+  }
+
+  .figures {
+    grid-column: span 7;
+    grid-template-rows: auto 1fr;
+  }
+
+  .figureList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+}
+
+@media (min-width: 900px) {
+  .heading {
+    font-size: 3rem;
+  }
+}
+
+@media (min-width: 1100px) {
+  .bestDay {
+    font-size: 2.5rem;
+  }
+
+  .chart {
+    grid-column: span 8;
+  }
+
+  .tags {
+    grid-column: span 4;
+  }
+
+  .stack {
+    max-width: none;
+  }
+}

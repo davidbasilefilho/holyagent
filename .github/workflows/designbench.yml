@@ -1,0 +1,66 @@
+name: Designbench
+
+# Publishes the design benchmark's results (benchmark/rounds) to the Cloudflare Worker at
+# https://designbench.holyagent.workers.dev: the static pages and captures in R2, the round and run
+# index in D1, and the read-only Worker script. The route and the one-time setup are in
+# docs/benchmark.md ("Publishing"). It publishes the whole history each time, which is idempotent,
+# so a rerun or a manual run repairs a failed one.
+#
+# The credentials live in the `holyagent-designbench` environment, not in the repository: the
+# secret CLOUDFLARE_API_TOKEN and the variable CLOUDFLARE_ACCOUNT_ID. Restrict the environment to
+# the dev branch. The job runs only on protected dev, so a branch cannot change the script that
+# reads the token, and it holds no write permission to GitHub.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - benchmark/rounds/**
+      - scripts/benchmark/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two publishes never overlap: a newer run waits for the running one, which is not cancelled half
+# way through its uploads. Each publish sends the whole history, so the last run wins.
+concurrency:
+  group: designbench
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'davidbasilefilho/holyagent' && github.ref == 'refs/heads/dev' && github.ref_protected
+    environment: holyagent-designbench
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          # A job that holds a token should not restore a cache, as for the publishing workflows.
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      # The command reads the token and the account from the environment and never prints either.
+      # With a missing or rejected token it stops before creating or changing anything.
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          bun scripts/benchmark/main.ts publish --all | tee "$RUNNER_TEMP/publish.txt"
+      - name: Show the URLs
+        run: |
+          set -euo pipefail
+          {
+            echo "### Designbench"
+            echo
+            grep -E '^[^ ]+: https://' "$RUNNER_TEMP/publish.txt" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"

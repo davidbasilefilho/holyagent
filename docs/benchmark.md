@@ -1,6 +1,6 @@
 # The frontend benchmark
 
-The benchmark compares how well an agent designs a front end with HolyAgent loaded and with only Anthropic's `frontend-design` skill. Phase 1 covers one type of artifact (`web`), one harness (Claude Code) and a local viewer. The code is in `scripts/benchmark/`; `mise run verify` runs its tests, never a round.
+The benchmark compares how well an agent designs a front end with HolyAgent loaded and with only Anthropic's `frontend-design` skill. Phase 1 covers one type of artifact (`web`), one harness (Claude Code), a local viewer, a copy of every round's results in this repository (`benchmark/rounds/`) and a Cloudflare Worker that publishes them under a stable URL. The code is in `scripts/benchmark/`; `mise run verify` runs its tests, never a round or a publish.
 
 ## A round
 
@@ -80,9 +80,9 @@ bun scripts/benchmark/main.ts run \
   --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
 ```
 
-`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
+`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--claude` (the executable), `--repo`, `--rounds` (where each finished run is exported, default `benchmark/rounds`) and `--no-export`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
 
-The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
+The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say). After each run is captured, the runner exports it (see "The results in the repository"); an export that fails is logged and does not stop the round.
 
 Layout of the output folder:
 
@@ -106,3 +106,104 @@ bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
 ```
 
 The viewer lists every run grouped by cell, with its exit status, turns, cost, time and gate count. Choosing two runs shows them side by side: both cells and numbers, the gates in one table with their findings, each vision's three screenshots, and the two videos. Only runs of the same type compare. It listens on `127.0.0.1` and serves only the `captures/` and `logs/` folders of the runs.
+
+## The results in the repository
+
+The scratch folder (`--out`, default `~/holyagent-benchmark`) holds everything a session wrote, including hundreds of megabytes of dependencies. What belongs to the project is a small part of it, kept in `benchmark/rounds/` and committed:
+
+```text
+benchmark/rounds/<round>/round.json        optional, written by hand: why the round is invalid, the changes it produced
+benchmark/rounds/<round>/judge/report.md   optional, the judge's report for the round
+benchmark/rounds/<round>/<run>/
+  manifest.json  capture.json              the records
+  prompt.md  session-settings.json         the prompt given and the session's settings
+  captures/                                the screenshots (WebP) and the video (VP9 WebM)
+  source/                                  the generated source: what the agent wrote, without dependencies
+  site/                                    the static export the agent built, which a browser can open
+```
+
+The export leaves out `node_modules` (at any depth), install and build caches (`cache/`, `.next`, `*.tsbuildinfo`), `*.log` files, every top-level folder of the workspace that starts with a dot (`.git`, `.claude`, `.holyagent`, the agent's own scratch folders; `.gitignore` and the Oxfmt and Oxlint settings stay), the run's `logs/` and the raw session transcripts (`session.jsonl` and its stderr). The scratch folder's path and the home folder are replaced by `<benchmark-out>` and `~` in the records, so nothing names the machine.
+
+Each run is held to about 5 MiB (`--budget-mb`, default 5); an export over it fails and names the parts that fill it. Screenshots are re-encoded as WebP at quality 72 (the capture report is rewritten to name the `.webp` files; a screenshot that would not shrink stays PNG), and the video is re-encoded with `ffmpeg` (VP9, constant quality) when `ffmpeg` is on the path. Without `ffmpeg` the video stays as recorded, which alone is about the whole budget, so install it. The first two rounds came to 1.0 MiB (HolyAgent) and 1.1 MiB (baseline) per run for round 1, whose baseline run has no captures because its build failed, and 4.0 MiB (HolyAgent) and 4.6 MiB (baseline) for round 2.
+
+```sh
+bun scripts/benchmark/main.ts export --round 2026-12-web-2     # or --all
+```
+
+The runner does this after each run's capture, so a new round needs nothing more; the command exports rounds that already exist. It reads `--out` (the scratch folder) and writes `--to` (default `benchmark/rounds`), replacing a run's folder each time, so repeating it is safe. It copies `round.json` and `judge/report.md` when the scratch round has them and never deletes either from the repository.
+
+### Round-level files
+
+`round.json` is optional; a round without it publishes as valid with no changes. It is decoded strictly (an unknown field fails the publish naming the file):
+
+```json
+{
+  "invalid": "Why this round does not count.",
+  "changes": [
+    {
+      "title": "What the round produced",
+      "pr": 329,
+      "url": "https://github.com/<owner>/<repo>/pull/329"
+    }
+  ]
+}
+```
+
+- `invalid` marks the round invalid: the home page shows it with that reason, and the comparison leaves it out of the deltas unless asked (`/compare?invalid=1`). Round `2026-12-web-1` carries one: print mode stopped the sessions' background agents ten minutes after the main turn, which #329 fixed (see "Confinement").
+- `changes` lists what the round led to, each with a `title` and, optionally, a `pr` number and an `https` `url`. The round's page links them.
+
+`judge/report.md` is the blinded judge's report, whatever its length. The publisher reads these lines when they are there and leaves what it cannot read empty, so a report in another shape is still stored and linked, only without numbers: a first line `Blinding: A=<baseline|holyagent>, B=<baseline|holyagent>`, one `A<n> (total <points>)` or `B<n> (total <points>)` line per vision (a build's score is the sum of its visions' totals), `<points> of <maximum>` for the maximum, `Verdict A`, `Verdict B` or `Verdict tie`, and a `judge-report:` or `result:` line, shown as the verdict's one-line summary.
+
+## Publishing
+
+Results are published to a Cloudflare Worker named `designbench`: the static pages, captures and videos in an R2 bucket, the run and round index in a D1 database, and a small read-only Worker that serves both. With the account's `workers.dev` subdomain set to `holyagent`, the stable URL is `https://designbench.holyagent.workers.dev`; each round's page is `https://designbench.holyagent.workers.dev/rounds/<round>`. The command speaks to the Cloudflare REST API with `fetch`, so it needs no new dependency.
+
+### Publishing from CI
+
+CI is the route. `.github/workflows/designbench.yml` runs `publish --all` when `benchmark/rounds/**` or `scripts/benchmark/**` change on protected `dev`, and on demand (Actions, Designbench, Run workflow). It publishes the whole history each time, which is idempotent, so a failed run is repaired by running it again. Two runs never overlap, and the job prints the Worker URL and each round's URL in its step summary. Commit a round's results (`benchmark/rounds/<round>`), merge to `dev` and the round has its URL.
+
+The credentials are not in the repository. They live in one GitHub environment, `holyagent-designbench` (Settings, Environments), which should allow deployments from `dev` only:
+
+| Name                    | Kind     | Holds                                               |
+| ----------------------- | -------- | --------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | secret   | an API token for the `holyagent` Cloudflare account |
+| `CLOUDFLARE_ACCOUNT_ID` | variable | that account's id (`vars.CLOUDFLARE_ACCOUNT_ID`)    |
+
+The token is an account API token (not an R2 S3 token) with three permissions, on the `holyagent` account only and on no zone: Workers Scripts Edit, Workers R2 Storage Edit and D1 Edit. Create the Cloudflare account once, set its `workers.dev` subdomain to `holyagent` (Workers & Pages, Subdomain), and fill the environment; nothing else is set up by hand, since the first publish creates the bucket, the database and the script.
+
+### Publishing from a machine
+
+A local publish stays for a dry run or a repair. The token comes from the environment only and is never printed, logged or stored, and the account id is not kept in the repository either:
+
+```sh
+export CLOUDFLARE_API_TOKEN=<token>
+export CLOUDFLARE_ACCOUNT_ID=<account id>      # or pass --account <account id>
+bun scripts/benchmark/main.ts publish --round 2026-12-web-2     # or --all
+```
+
+`mise run benchmark -- publish ...` is the same command. The command:
+
+1. reads `benchmark/rounds` (`--out <folder>` reads another) and plans everything it will send, so a damaged round file or an unreadable run fails before any request
+2. checks the token and the account against the API; with no token, or a token the API rejects, it stops there with an error that names the variable or the rejection, and nothing has been created or changed
+3. creates the R2 bucket and the D1 database if they do not exist (`--bucket` and `--database`, default `designbench`) and applies the index schema
+4. uploads each run's viewer page, its captures and video, its static site and each round's judge report to R2, and upserts the round and run rows in D1 (keyed by round, and by round and run)
+5. uploads the Worker script (`--script`, default `designbench`) with the bucket and the database bound, and turns its `workers.dev` route on
+6. prints `Worker: https://<script>.<subdomain>.workers.dev`, with the subdomain read from the account, and one `<round>: <url>` line for each published round; those are the stable URLs to put in a round's report
+
+Publishing is idempotent: keys and rows are the same each time, so repeating a publish, or publishing the whole history with `--all`, overwrites and never duplicates. It never deletes: a run removed from the repository stays published until it is deleted in Cloudflare. The R2 REST API allows about 1,200 requests per five minutes for an account, so a first full publish may be answered with 429; the command waits as the response says and retries, and running it again picks up cleanly. Session transcripts and logs are never uploaded: only what the export keeps is.
+
+What the Worker serves, with `GET` and `HEAD` only (any other method answers 405; it has no write route and writes to neither store):
+
+| Path                                   | Content                                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                                    | every round in order: version and commit, date, each condition's gates and judge score, the verdict, an invalid mark with its reason |
+| `/compare`                             | the rounds side by side, version to version: gates, score, cost, turns and duration for each condition                               |
+| `/rounds/<round>`                      | the round's runs, its changes and the judge report                                                                                   |
+| `/rounds/<round>/<run>`                | one run: facts, gates, screenshots, video and a link to its site                                                                     |
+| `/files/<round>/<run>/captures/<file>` | a screenshot or the video                                                                                                            |
+| `/files/<round>/judge/report.md`       | the judge report                                                                                                                     |
+| `/sites/<round>/<run>/...`             | the run's static export, so each vision can be clicked through                                                                       |
+
+A static export links with absolute paths (`/_next/...`, `/vision/2/`). Opening a site under `/sites/<round>/<run>/` sets a short-lived cookie that names it, and a path no other route owns is then served from that site, so the links keep working. Open one site at a time per browser. The Worker does not answer `Range` requests, so a video downloads whole before it seeks.
+
+The endpoints are the documented ones where Cloudflare documents them (Worker upload, the `workers.dev` subdomain, R2 buckets, D1 query). The R2 object upload, the D1 database listing and the subdomain toggle follow Wrangler's behavior and have not yet run against a live account: the first real publish with a valid token is also their check, and a failure names the operation and the HTTP status.

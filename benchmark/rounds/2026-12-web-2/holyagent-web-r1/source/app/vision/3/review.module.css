@@ -1,0 +1,389 @@
+/* The weekly review: a ledger, a day-by-hour heat strip, focus by tag and a week-on-week comparison. */
+
+.grid {
+  display: grid;
+  grid-template-areas:
+    "ledger"
+    "heat"
+    "tags";
+  gap: 24px;
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .grid {
+    grid-template-areas:
+      "ledger heat"
+      "ledger tags";
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.panel {
+  composes: panel from "./ui.module.css";
+}
+
+.head {
+  composes: panelHead from "./ui.module.css";
+}
+
+.ledgerPanel {
+  grid-area: ledger;
+}
+
+.heatPanel {
+  grid-area: heat;
+}
+
+.tagsPanel {
+  grid-area: tags;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 8px 8px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table thead th {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--zebra);
+  border-bottom: 2px solid var(--ink);
+}
+
+.table tbody td,
+.table tbody th {
+  border-bottom: 1px solid var(--rule);
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 12px;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 12px;
+}
+
+.right {
+  text-align: right !important;
+}
+
+.day {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.day[data-best] {
+  background: var(--acid);
+}
+
+.bar {
+  composes: blocks from "./ui.module.css";
+  display: inline-block;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.over {
+  margin-left: 2px;
+  font-weight: 700;
+}
+
+.delta {
+  font-weight: 700;
+}
+
+.cell {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ledgerNote {
+  padding: 8px 12px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute);
+  border-top: 1px solid var(--rule);
+}
+
+.compare {
+  border-top: 2px solid var(--ink);
+}
+
+.compare th:first-child {
+  width: 1%;
+}
+
+.compare tbody th {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.compare tbody tr:last-child th,
+.compare tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.compare tr[data-change] th,
+.compare tr[data-change] td {
+  background: var(--acid);
+  border-bottom-color: var(--ink);
+}
+
+.compare tr[data-sub] td,
+.compare tr[data-sub] th {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.compare tr[data-sub][data-change] td,
+.compare tr[data-sub][data-change] th {
+  color: var(--ink);
+}
+
+.doneSub {
+  display: none;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--mute);
+  text-transform: none;
+}
+
+.day[data-best] .doneSub {
+  color: var(--ink);
+}
+
+@media (max-width: 639px) {
+  .wideOnly {
+    display: none;
+  }
+
+  .doneSub {
+    display: block;
+  }
+
+  .table th,
+  .table td {
+    padding-right: 4px;
+    padding-left: 4px;
+    font-size: 13px;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 12px;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 12px;
+  }
+
+  .bar {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .table th,
+  .table td {
+    padding-right: 3px;
+    padding-left: 3px;
+    font-size: 12px;
+  }
+
+  .table th:first-child,
+  .table td:first-child {
+    padding-left: 8px;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 8px;
+  }
+
+  .bar {
+    font-size: 11px;
+  }
+}
+
+/* The heat strip: one dithered character per hour, from "░" (a quarter hour) to "█" (a full hour). */
+.heatBody {
+  padding: 12px;
+}
+
+.heat {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.heat th {
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.heat thead th {
+  height: 24px;
+  vertical-align: top;
+  border-bottom: 2px solid var(--ink);
+}
+
+.heat thead th:first-child {
+  width: 44px;
+}
+
+.heat tbody th {
+  width: 44px;
+  padding-right: 8px;
+  font-size: 12px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.heat td {
+  height: 30px;
+  padding: 0;
+  text-align: center;
+  border-bottom: 1px solid var(--rule);
+}
+
+.heat tbody tr:last-child th,
+.heat tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.heat tbody td:nth-child(3n + 2) {
+  border-left: 2px solid var(--ink);
+}
+
+.heat thead th:nth-child(3n + 2) {
+  border-left: 2px solid var(--ink);
+}
+
+.glyph {
+  font: 400 22px/1 var(--pixel);
+  color: var(--ink);
+}
+
+.glyph[data-empty] {
+  color: var(--rule);
+}
+
+@media (max-width: 639px) {
+  .hourOdd {
+    visibility: hidden;
+  }
+
+  .heat thead th:first-child {
+    width: 36px;
+  }
+
+  .heat tbody th {
+    padding-right: 4px;
+  }
+}
+
+.heatKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+
+.heatKey .glyph {
+  font-size: 16px;
+}
+
+.heatKey span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Focus by tag */
+.tagList {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  margin: 0;
+  list-style: none;
+}
+
+.tagRow {
+  border-bottom: 1px solid var(--rule);
+}
+
+.tagRow:last-child {
+  border-bottom: 0;
+}
+
+.tagItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "label value share"
+    "bar bar bar";
+  gap: 2px 12px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.tagLabel {
+  display: inline-flex;
+  grid-area: label;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+}
+
+.tagValue {
+  grid-area: value;
+  font-variant-numeric: tabular-nums;
+}
+
+.tagShare {
+  grid-area: share;
+  min-width: 4ch;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tagBar {
+  grid-area: bar;
+  min-width: 0;
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  .tagItem {
+    grid-template-columns: 148px minmax(0, 1fr) 72px 52px;
+    grid-template-areas: "label bar value share";
+    padding: 8px 0;
+  }
+}

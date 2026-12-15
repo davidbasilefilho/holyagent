@@ -5,10 +5,11 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { esc } from "./pages.ts"
 import type { CaptureReport } from "./schema.ts"
 import { writeCapture, writeManifest } from "./store.ts"
 import { aCapture, aGate, aManifest } from "./testing.ts"
-import { esc, startViewer } from "./viewer.ts"
+import { startViewer } from "./viewer.ts"
 
 let out = ""
 let server: ReturnType<typeof Bun.serve> | undefined

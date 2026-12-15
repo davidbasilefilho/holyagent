@@ -4,7 +4,9 @@
  *
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
  * --effort <level> [options] bun scripts/benchmark/main.ts capture <run folder> bun
- * scripts/benchmark/main.ts view [--out <folder>] [--port <port>]
+ * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
+ * export (--round <id> | --all) [--out <scratch folder>] [--to <folder>] bun
+ * scripts/benchmark/main.ts publish (--round <id> | --all) [--out <folder>] [--account <id>]
  */
 import { appendFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -24,18 +26,31 @@ import {
   STARTER_VERSION,
 } from "./assets.ts"
 import { captureRun } from "./capture.ts"
+import { readCredentials } from "./cloudflare.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
+import {
+  DEFAULT_BUDGET_BYTES,
+  defaultExportDeps,
+  type ExportedRun,
+  exportRound,
+  exportRun,
+} from "./export.ts"
 import { claudeHarness } from "./harness.ts"
+import { DEFAULT_NAME, publish } from "./publish.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
 import { EFFORTS } from "./schema.ts"
-import { ensureDirectory, readManifest, WORKSPACE_DIR, writeCapture } from "./store.ts"
+import { ensureDirectory, listRuns, readManifest, WORKSPACE_DIR, writeCapture } from "./store.ts"
 import { startViewer } from "./viewer.ts"
 import { prepareWorkspace } from "./workspace.ts"
 
 const DEFAULT_OUT = join(homedir(), "holyagent-benchmark")
+
+/** The folder of the repository that holds every round's committed results. */
+const DEFAULT_ROUNDS = join(REPOSITORY_ROOT, "benchmark", "rounds")
 const ROUND_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+const CLOUDFLARE_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/
 
 const usage = (detail: string) => new BenchmarkUsage({ detail })
 
@@ -62,7 +77,14 @@ export const RUN_OPTIONS = {
   "max-wait-minutes": { type: "string", default: String(DEFAULT_MAX_WAIT_MINUTES) },
   claude: { type: "string", default: "claude" },
   repo: { type: "string", default: REPOSITORY_ROOT },
+  rounds: { type: "string", default: DEFAULT_ROUNDS },
+  "no-export": { type: "boolean", default: false },
 } as const
+
+const mebibytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(2)} MiB`
+
+const exportLine = (exported: ExportedRun) =>
+  `${exported.round}/${exported.runId}: exported ${mebibytes(exported.bytes)} (captures ${mebibytes(exported.parts.captures)}, site ${mebibytes(exported.parts.site)}, source ${mebibytes(exported.parts.source)}; ${exported.converted} screenshots as WebP${exported.keptPng.length === 0 ? "" : `, ${exported.keptPng.length} kept as PNG`}${exported.videoReencoded ? ", video re-encoded" : ""})`
 
 const run = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -132,10 +154,20 @@ const run = (argv: ReadonlyArray<string>) =>
         yield* Effect.promise(() => appendFile(logFile, `${text}\n`)).pipe(Effect.ignore)
       })
     yield* ensureDirectory(join(out, round))
+    const rounds = resolve(values.rounds)
     const outcome = yield* runRound(config, {
       harness,
       prepare: prepareWorkspace,
       capture: (input) => captureRun(input),
+      ...(values["no-export"]
+        ? {}
+        : {
+            exportRun: (input: { readonly round: string; readonly runId: string }) =>
+              exportRun(out, rounds, input.round, input.runId, {
+                budgetBytes: DEFAULT_BUDGET_BYTES,
+                deps: defaultExportDeps,
+              }).pipe(Effect.flatMap((exported) => log(exportLine(exported)))),
+          }),
       sleep: (ms) => Effect.sleep(ms),
       now: () => new Date(),
       log,
@@ -190,6 +222,100 @@ const view = (argv: ReadonlyArray<string>) =>
     return yield* Effect.never
   })
 
+/** The one round `--round` names, or undefined for `--all`; exactly one of the two is required. */
+const roundSelection = (round: string | undefined, all: boolean | undefined) =>
+  Effect.gen(function* () {
+    if (all === true) {
+      if (round !== undefined) return yield* usage("--round and --all exclude each other")
+      return undefined
+    }
+    if (round === undefined || round === "")
+      return yield* usage("--round <id> (or --all) is required")
+    if (!ROUND_NAME.test(round))
+      return yield* usage("--round is a short name of letters, digits, '.', '_' and '-'")
+    return round
+  })
+
+const exportCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: {
+            round: { type: "string" },
+            all: { type: "boolean", default: false },
+            out: { type: "string", default: DEFAULT_OUT },
+            to: { type: "string", default: DEFAULT_ROUNDS },
+            "budget-mb": { type: "string", default: String(DEFAULT_BUDGET_BYTES / 1024 / 1024) },
+          },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const selected = yield* roundSelection(values.round, values.all)
+    const budgetMb = yield* integer("budget-mb", values["budget-mb"], 1)
+    const out = resolve(values.out)
+    const to = resolve(values.to)
+    const rounds =
+      selected === undefined
+        ? [...new Set((yield* listRuns(out)).map((found) => found.round))].toSorted((left, right) =>
+            left.localeCompare(right),
+          )
+        : [selected]
+    if (rounds.length === 0) return yield* usage(`no round under ${out}`)
+    for (const round of rounds)
+      for (const exported of yield* exportRound(out, to, round, {
+        budgetBytes: budgetMb * 1024 * 1024,
+        deps: defaultExportDeps,
+      }))
+        yield* Console.log(exportLine(exported))
+    return 0
+  })
+
+const publishCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: {
+            round: { type: "string" },
+            all: { type: "boolean", default: false },
+            out: { type: "string", default: DEFAULT_ROUNDS },
+            account: { type: "string" },
+            script: { type: "string", default: DEFAULT_NAME },
+            bucket: { type: "string", default: DEFAULT_NAME },
+            database: { type: "string", default: DEFAULT_NAME },
+          },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const selected = yield* roundSelection(values.round, values.all)
+    for (const name of ["script", "bucket", "database"] as const)
+      if (!CLOUDFLARE_NAME.test(values[name]))
+        return yield* usage(`--${name} is lowercase letters, digits and '-'`)
+    const credentials = yield* readCredentials(Bun.env, values.account)
+    const result = yield* publish({
+      out: resolve(values.out),
+      round: selected,
+      credentials,
+      script: values.script,
+      bucket: values.bucket,
+      database: values.database,
+      fetch: (url, init) => fetch(url, init),
+    })
+    for (const skipped of result.skipped) yield* Console.error(`skipped ${skipped}`)
+    yield* Console.log(
+      `published ${result.rounds.length} round(s): ${result.objects} objects, ${result.statements} index statements`,
+    )
+    yield* Console.log(`Worker: ${result.url}`)
+    for (const published of result.rounds)
+      yield* Console.log(`${published.round}: ${published.url}`)
+    return 0
+  })
+
 const main = Effect.gen(function* () {
   const [command, ...rest] = Bun.argv.slice(2)
   switch (command) {
@@ -199,9 +325,13 @@ const main = Effect.gen(function* () {
       return yield* capture(rest)
     case "view":
       return yield* view(rest)
+    case "export":
+      return yield* exportCommand(rest)
+    case "publish":
+      return yield* publishCommand(rest)
     default:
       return yield* usage(
-        "usage: main.ts run | capture <run folder> | view (see docs/benchmark.md)",
+        "usage: main.ts run | capture <run folder> | view | export | publish (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

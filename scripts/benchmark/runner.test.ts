@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { baselineSetup, holyagentSetup } from "./conditions.ts"
-import { CaptureFailed, HarnessFailed } from "./errors.ts"
+import { CaptureFailed, ExportFailed, HarnessFailed } from "./errors.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
 import {
   backoffDelay,
@@ -280,6 +280,52 @@ describe("a round", () => {
         expect(rig.logs.some((line) => line.includes("capture did not run"))).toBe(true)
       },
       { captureFails: true },
+    )
+  })
+
+  test("each captured run is exported, and an export that fails is logged without stopping the round", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const exported: Array<string> = []
+        const outcome = await run({
+          ...rig,
+          deps: {
+            ...rig.deps,
+            exportRun: ({ round, runId }) =>
+              runId.startsWith("baseline")
+                ? Effect.fail(new ExportFailed({ detail: "over budget" }))
+                : Effect.sync(() => void exported.push(`${round}/${runId}`)),
+          },
+        })
+        expect(outcome.finished).toHaveLength(2)
+        expect(outcome.stopped).toBeUndefined()
+        expect(exported).toEqual(["r1/holyagent-web-r1"])
+        expect(
+          rig.logs.some((line) =>
+            line.includes("baseline-web-r1: export did not run (over budget)"),
+          ),
+        ).toBe(true)
+      },
+    )
+  })
+
+  test("a run whose capture failed is still exported, so the export can be repeated later", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const exported: Array<string> = []
+        await run({
+          ...rig,
+          deps: {
+            ...rig.deps,
+            capture: () => Effect.fail(new CaptureFailed({ detail: "no browser" })),
+            exportRun: ({ runId }) => Effect.sync(() => void exported.push(runId)),
+          },
+        })
+        // The manifest exists once the run finished, so it is exported without a capture report.
+        expect(exported).toEqual(["holyagent-web-r1", "baseline-web-r1"])
+      },
     )
   })
 })

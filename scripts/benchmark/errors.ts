@@ -73,3 +73,58 @@ export class CaptureFailed extends Data.TaggedError("CaptureFailed")<{ readonly 
     return this.detail
   }
 }
+
+/** A credential publish needs is not set; nothing was sent to Cloudflare. */
+export class CredentialMissing extends Data.TaggedError("CredentialMissing")<{
+  /** The environment variable (or flag) that is missing. */
+  readonly name: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.name} is not set, so nothing was published or changed`
+  }
+}
+
+/** Cloudflare refused a credential: the token is invalid, expired or lacks a permission. */
+export class CredentialRejected extends Data.TaggedError("CredentialRejected")<{
+  /** The environment variable that holds the refused credential. */
+  readonly name: string
+  /** What Cloudflare said, with the credential itself removed. */
+  readonly detail: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `${this.name} was rejected by Cloudflare: ${this.detail}`
+  }
+}
+
+/** A Cloudflare request failed for a reason other than a refused credential. */
+export class CloudflareFailed extends Data.TaggedError("CloudflareFailed")<{
+  /** What publish was doing, for example `upload object pages/r1/a.html`. */
+  readonly operation: string
+  /** The HTTP status, or 0 when no response came. */
+  readonly status: number
+  /** What Cloudflare said, with the credential removed. */
+  readonly detail: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `Cloudflare failed to ${this.operation} (HTTP ${this.status}): ${this.detail}`
+  }
+}
+
+/** Publish could not start: nothing to publish, a damaged round file or the Worker did not bundle. */
+export class PublishFailed extends Data.TaggedError("PublishFailed")<{ readonly detail: string }> {
+  /** The description shown to the user. */
+  override get message() {
+    return this.detail
+  }
+}
+
+/** The export of a run or round into the repository could not be completed. */
+export class ExportFailed extends Data.TaggedError("ExportFailed")<{ readonly detail: string }> {
+  /** The description shown to the user. */
+  override get message() {
+    return this.detail
+  }
+}

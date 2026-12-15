@@ -1,0 +1,339 @@
+/* Shared Pebble pieces: round buttons, pill buttons, chips, menus, tooltips and selects. */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ round buttons */
+
+.round {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 3px 0 var(--lilac-deep);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.round:active {
+  transform: translateY(2px) scale(0.96);
+}
+
+.round:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 3px;
+}
+
+.round:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .round:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .round:not(:disabled):active {
+    transform: translateY(2px) scale(0.96);
+  }
+}
+
+.small {
+  width: 36px;
+  height: 36px;
+}
+
+.tiny {
+  width: 28px;
+  height: 28px;
+  box-shadow: 0 2px 0 rgba(42, 34, 69, 0.18);
+}
+
+/* A round button that sits on a pastel pebble or sticker. */
+.onTag {
+  background: rgba(255, 253, 247, 0.72);
+  box-shadow: 0 2px 0 rgba(42, 34, 69, 0.16);
+}
+
+.primary {
+  background: var(--grape);
+  box-shadow: 0 4px 0 var(--grape-edge);
+  color: #fff;
+}
+
+/* ------------------------------------------------------------- pill buttons */
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 var(--sp-5);
+  border: 0;
+  border-radius: 999px;
+  background: var(--lilac);
+  box-shadow: 0 3px 0 var(--lilac-deep);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-heavy);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.pill:active {
+  transform: translateY(2px) scale(0.96);
+}
+
+.pill:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 3px;
+}
+
+.pill:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .pill:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .pill:not(:disabled):active {
+    transform: translateY(2px) scale(0.96);
+  }
+}
+
+.pillPrimary {
+  background: var(--grape);
+  box-shadow: 0 4px 0 var(--grape-edge);
+  color: #fff;
+}
+
+.pillDanger {
+  background: var(--rose);
+  box-shadow: 0 4px 0 var(--rose-edge);
+  color: #fff;
+}
+
+.pillQuiet {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* -------------------------------------------------------------------- chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  border-radius: 14px;
+  background: var(--tag, var(--lilac));
+  box-shadow: inset 0 -2px 0 var(--tag-edge, var(--lilac-deep));
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chipIcon {
+  flex: none;
+}
+
+/* ------------------------------------------------------------------ numerals */
+
+/* The pixel font draws with sparse dots, so a hairline stroke keeps small numerals legible. */
+.pixel {
+  font-family: var(--font-pixel);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  -webkit-text-stroke: 0.45px currentcolor;
+}
+
+/* -------------------------------------------------------------------- menus */
+
+.menuPositioner {
+  z-index: 70;
+}
+
+.menuPopup {
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 2px var(--lilac-deep),
+    0 18px 36px -12px rgba(42, 34, 69, 0.45);
+  color: var(--ink);
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 320ms var(--spring-soft),
+    opacity 140ms linear;
+}
+
+.menuPopup[data-starting-style],
+.menuPopup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.86);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  border-radius: 16px;
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+  cursor: pointer;
+  outline: 0;
+  user-select: none;
+}
+
+.menuItem[data-highlighted] {
+  background: var(--lilac);
+}
+
+.menuItemDanger {
+  color: var(--rose);
+}
+
+.menuSeparator {
+  height: 2px;
+  margin: 6px 8px;
+  border-radius: 1px;
+  background: var(--lilac);
+}
+
+/* ----------------------------------------------------------------- tooltips */
+
+.tooltipPositioner {
+  z-index: 90;
+}
+
+.tooltip {
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 260ms var(--spring-soft),
+    opacity 120ms linear;
+}
+
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+/* ------------------------------------------------------------------- select */
+
+.selectTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--sp-3) 0 var(--sp-4);
+  border: 2px solid var(--lilac-deep);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-heavy);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.selectTrigger:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 2px;
+}
+
+.selectTrigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.selectPositioner {
+  z-index: 80;
+}
+
+.selectPopup {
+  box-sizing: border-box;
+  max-height: min(340px, var(--available-height));
+  min-width: var(--anchor-width);
+  padding: 6px;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 2px var(--lilac-deep),
+    0 18px 36px -12px rgba(42, 34, 69, 0.45);
+  color: var(--ink);
+  outline: 0;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform 320ms var(--spring-soft),
+    opacity 140ms linear;
+}
+
+.selectPopup[data-starting-style],
+.selectPopup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.selectItem {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  border-radius: 16px;
+  font-weight: var(--weight-heavy);
+  cursor: pointer;
+  outline: 0;
+  user-select: none;
+}
+
+.selectItem[data-highlighted] {
+  background: var(--lilac);
+}
