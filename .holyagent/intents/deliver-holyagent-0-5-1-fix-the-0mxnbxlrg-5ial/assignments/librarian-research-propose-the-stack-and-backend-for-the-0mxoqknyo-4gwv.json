@@ -10,7 +10,7 @@
   },
   "slug": "propose-the-stack-and-backend-for-the",
   "objective": "Propose the stack and backend for the benchmark results site from the maintainer's list, with evidence, so the site can be rebuilt on it.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The site shows benchmark rounds (scores per gate and vision, captures, judge reports, verdict) and changes across HolyAgent versions; the data is committed under benchmark/rounds/<round>/ (PR #334: manifest.json, capture.json, captures, judge/report.md per condition) and grows by one round per release or so. Publishing runs from a GitHub Actions workflow with the GitHub environment holyagent-designbench, on a new Cloudflare account named holyagent (designbench.holyagent.workers.dev). The stopped first version is on branch feat/benchmark-results-worker (scripts/benchmark/worker/, results.ts, publish.ts) for reference only. The benchmark prompt guidelines the maintainer refers to are in the repository under scripts/benchmark (the round prompt and its rules; find them on origin/dev in /home/user/holyagent-budget-scratch, detached at origin/dev, read only)."
   ],
@@ -59,7 +59,37 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-15T13:27:35.836Z"
+    "startedAt": "2026-12-15T13:27:35.836Z",
+    "finishedAt": "2026-12-15T13:41:18.196Z"
+  },
+  "result": "result: Proposal written to /home/user/holyagent-work/reports/assignment-0mxoqknyo-4gwv.md (11 sections, sources inline, inference and unverified items marked). No checkout changed.\n\nchanged: report only; no repository file changed\n\nchecks: npm registry queries for versions (exit 0); Bun.semver.satisfies runs for Nitro, TanStack DB, Elysia, Drizzle and tsrs ranges (exit 0); Elysia 2.0.0-rc.9 tarball exports inspected.\n\nblockers: none\n\nevidence:\nThe proposal lists which TanStack libraries help this site and for what (and which do not), with the reason for each.: section 2 of the report file (18 libraries, versions and statuses from tanstack.com/libraries and npm, reason for each; Virtual, AI, Intent, CLI, Config and Ranger not used).\nThe proposal evaluates Convex free tier versus Elysia 2 RC on Cloudflare (and Cloudflare-native storage) for this read-mostly, CI-published data, against lock-in, cost, limits, CI publishing and the TanStack DB rule, and recommends one with the reason.: sections 3.2 to 3.7 (comparison table, Cloudflare-native option, Elysia and Drizzle facts, local-first design, recommendation Elysia 2 RC + Drizzle + D1 with static published data).\nThe proposal states how Vite 8 with Nitro deploys to Cloudflare and what stays portable, which portablejs/portable packages fit (if any) with their age and runtime support, and whether motion helps.: sections 4.1 to 4.4 and 5 (Nitro cloudflare_module, Nitro RC range conflict verified with Bun.semver, portable package table with first-publish date 2026-10-27, HolyAgent replacement table, motion optional).\nThe proposal gives the final stack with versions, the site structure and the publish workflow shape, and the open decisions for the maintainer with a recommended option each.: sections 6 to 9 (package ranges, folder layout, data flow, first-version scope, workflow shape, decisions D1 to D10).\nproposal with sources: /home/user/holyagent-work/reports/assignment-0mxoqknyo-4gwv.md (Sources section lists every URL).\n",
+  "acceptance": {
+    "revision": 15,
+    "rationale": "Proposal read; sources inline, unverified items marked, versions checked against npm the same day.",
+    "criteria": [
+      {
+        "criterion": "The proposal lists which TanStack libraries help this site and for what (and which do not), with the reason for each.",
+        "support": "section 2 of the report file (18 libraries, versions and statuses from tanstack.com/libraries and npm, reason for each; Virtual, AI, Intent, CLI, Config and Ranger not used)."
+      },
+      {
+        "criterion": "The proposal evaluates Convex free tier versus Elysia 2 RC on Cloudflare (and Cloudflare-native storage) for this read-mostly, CI-published data, against lock-in, cost, limits, CI publishing and the TanStack DB rule, and recommends one with the reason.",
+        "support": "sections 3.2 to 3.7 (comparison table, Cloudflare-native option, Elysia and Drizzle facts, local-first design, recommendation Elysia 2 RC + Drizzle + D1 with static published data)."
+      },
+      {
+        "criterion": "The proposal states how Vite 8 with Nitro deploys to Cloudflare and what stays portable, which portablejs/portable packages fit (if any) with their age and runtime support, and whether motion helps.",
+        "support": "sections 4.1 to 4.4 and 5 (Nitro cloudflare_module, Nitro RC range conflict verified with Bun.semver, portable package table with first-publish date 2026-10-27, HolyAgent replacement table, motion optional)."
+      },
+      {
+        "criterion": "The proposal gives the final stack with versions, the site structure and the publish workflow shape, and the open decisions for the maintainer with a recommended option each.",
+        "support": "sections 6 to 9 (package ranges, folder layout, data flow, first-version scope, workflow shape, decisions D1 to D10)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "proposal with sources",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxoqknyo-4gwv.md (Sources section lists every URL)."
+      }
+    ]
   },
   "createdAt": "2026-12-15T13:27:29.616Z"
 }
