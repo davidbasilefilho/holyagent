@@ -6,7 +6,9 @@
     "Maintainer (2026-12-15, verbatim): 'o app do reconcile já tem seu próprio repo e é genérico? README tem seguir a mesma estrutura do README do holyagent'",
     "Maintainer (2026-12-15, verbatim): 'vamos fazer já agora. se precisar usar o meu chrome / daí deixa a migração do holyagent pro app novo pra depois do 0.5.1'",
     "Maintainer (2026-12-15, verbatim): 'eu digo que é pra funcionar pra outras pessoas também, por isso genérico'",
-    "Relayed limits: do not migrate HolyAgent to the new repository or App now; never log in from the cloud browser; docs, commits and PRs in English with Conventional Commits; copy as little third-party code as possible; merging to main, publication and platform configuration changes (renaming the App, making it or the repository public) need the maintainer's yes."
+    "Relayed limits: do not migrate HolyAgent to the new repository or App now; never log in from the cloud browser; docs, commits and PRs in English with Conventional Commits; copy as little third-party code as possible; merging to main, publication and platform configuration changes (renaming the App, making it or the repository public) need the maintainer's yes.",
+    "Default (decided by the root): the repository is davidbasilefilho/squash-reconcile, created private with squash as the only merge method and main plus dev as its long-lived branches; the work goes in one PR from release/0.1.0/feat/action into dev. Making it public, which uses: by other owners requires, waits for the maintainer's yes.",
+    "Default (decided by the root): a composite action that installs Bun with oven-sh/setup-bun and runs its own locked code, so no third-party code is vendored; each adopter brings their own GitHub App, because an App's private key cannot be shared between owners."
   ],
   "revision": 1,
   "state": "Open",
