@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0mxordfvw-gldi",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 17,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "builder of the designbench results site on the new stack",
+    "kind": "visual"
+  },
+  "slug": "rebuild-the-benchmark-results-site",
+  "objective": "Rebuild the benchmark results site (designbench) on the stack the maintainer set, in packages/designbench, so the recorded rounds in benchmark/rounds can be browsed, compared across versions and annotated, local-first with optimistic mutations, and deployed to designbench.holyagent.workers.dev by CI",
+  "state": "Ready",
+  "scope": [
+    "New private workspace packages/designbench: TanStack Start on Vite 8 with Nitro (cloudflare_module preset), React 19 with React Compiler, Base UI, Tabler Icons, Tailwind 4 + cn, TanStack DB with browser SQLite (OPFS) persistence over Query collections, TanStack Table/Form/Pacer/Hotkeys where they help, Elysia 2 RC API with Drizzle 1.0 RC on Cloudflare D1, Better Auth with GitHub sign-in for the maintainer's writes",
+    "export-data script that turns benchmark/rounds into static JSON and capture files the site serves as static assets (built per-vision site/ folders excluded)",
+    "Publish workflow .github/workflows/designbench.yml on the holyagent-designbench environment (secret CLOUDFLARE_API_TOKEN, variable CLOUDFLARE_ACCOUNT_ID), deploys from protected dev only; pull requests touching the app build without deploying"
+  ],
+  "constraints": [
+    "Maintainer's words, binding: 'TanStack Start, TanStack Query, TanStack DB, TanStack Tables/Forms/Debouncer/etc. [...] react ^19.0.0 com react compiler. regras de oxlint/oxfmt do projeto. base-ui + tabler icons. usa as mesmas guidelines que passei pra sessão usar no prompt do benchmark em si. se ajudar pode usar o pacote motion. vite ^8.0.0 com nitro para portabilidade.' / 'o web app dos resultados vai ter que ter updates/queries/mutações otimistas e ser local-first usando cache persistente incremental com TanStack DB' / 'a stack vai usar o drizzle se não for usar o convex'",
+    "Decided design: the accepted proposal at /home/user/holyagent-work/reports/assignment-0mxoqknyo-4gwv.md (sections 2, 3.5-3.7, 6-8, 10), with these decisions: Elysia 2 RC + Drizzle + D1 (fall back to Start server routes with the same Drizzle schema if Elysia 2 cannot run on Workers, and say so); Nitro kept, its RC-only range allowed by an explicit exception like the existing tsrs one; Tailwind 4 + cn; one token for deploy and D1 migrations; app at packages/designbench; motion, votes and per-vision demos out of v1; no @portable packages",
+    "Maintainer login for writes, his answer: 'Better Auth + GitHub'. Use Better Auth with the GitHub provider (scope user:email), sessions in D1 through its Drizzle adapter, and allow writes only for the GitHub login named by a variable (davidbasilefilho by default). Every write goes through one server-side check in one module; while GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET or BETTER_AUTH_SECRET is missing every write is refused and the read site still deploys and works. The workflow passes those three from the holyagent-designbench environment (variable GITHUB_CLIENT_ID, secrets GITHUB_CLIENT_SECRET and BETTER_AUTH_SECRET) to the Worker as secrets, skipping any not set. Callback path /api/auth/callback/github. Verify the Drizzle adapter on D1 against current Better Auth docs; if it cannot work, say so and stop at the auth module.",
+    "Repository rules: AGENTS.md (Effect and Effect Schema at data boundaries in server and export code, Bun APIs, JSDoc on exports, oxlint/oxfmt config, dependency ranges per docs/development.md, 120-character path limit, pinned action SHAs and permissions checked by scripts/workflows.test.ts). No version-control writes; no edits under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "The site builds from the committed rounds and shows the rounds list (verdict, judge scores, gate summary), each round (judge report, per-run gates, captures at 375/768/1280, video) and a version-over-version comparison with a before/after capture compare.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Data is local-first: TanStack DB collections persist in the browser and later visits render from the restored rows with no loading state; the overlay (verdict override, round note, finding annotation) updates optimistically and rolls back on a refused write.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Writes go through one server-side check that allows only the configured GitHub login signed in through Better Auth and refuses every write while the login is not configured; reads need no login.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The publish workflow deploys only from protected dev with the holyagent-designbench environment, runs the D1 migrations and wrangler deploy, and pull requests that touch the app build without deploying.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The site meets the benchmark prompt's bar (interactive, fluid, reduced motion, keyboard and screen reader accessible, responsive 375-1280 px, no remote fonts or scripts at run time, clean console) checked with captures at 375, 768 and 1280 and an axe run.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Tests cover export-data, the API (auth refusal, allowed login, overlay writes) and the cached-first reload; mise run build, check, lint, fmt:check and the repository tests touched (dependency ranges, workflows, repo paths, bump-version) pass.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Only the paths needed for the site, its workflow and their test exceptions change; the stopped branch feat/benchmark-results-worker is a source of facts only.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "captures at 375/768/1280",
+    "gate runs"
+  ],
+  "ownershipPaths": [
+    "packages/designbench",
+    ".github/workflows/designbench.yml",
+    "scripts/workflows.test.ts",
+    "scripts/dependency-ranges.test.ts",
+    "package.json",
+    "bun.lock",
+    ".oxlintrc.json",
+    ".oxfmtrc.json",
+    ".gitignore",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:49:52.173Z"
+}
