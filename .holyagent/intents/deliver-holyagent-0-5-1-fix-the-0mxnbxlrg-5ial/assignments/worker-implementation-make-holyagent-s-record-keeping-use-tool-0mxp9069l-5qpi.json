@@ -1,0 +1,60 @@
+{
+  "id": "assignment-0mxp9069l-5qpi",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer who makes record keeping take fewer, better-used calls",
+    "kind": "writer"
+  },
+  "slug": "make-holyagent-s-record-keeping-use-tool",
+  "objective": "Make HolyAgent's record keeping use tool calls well. The user's words: \"dá pra encadear a chamada no shell, cara ... não tem por que fazer tanto de chamada. Tem que dar uma utilizada nisso também, né? Não é só cortar tudo. Tem que usar certo.\" / \"Otimizado, não utilizado ... isso deve ser uma regra generalizada ... não pode causar preocupação [no agente], mas deve levar ao caminho certo sem causar essa preocupação\" / \"se está tendo chamada desnecessária, é porque as instruções ou não estão levando [o agente] a fazer isso ... nem toda chamada de registro vai poder ser feita em uma tool call só. Então, depende da situação, é adaptativo e contextual.\" Measured on a long session: 239 of 812 root calls were holyagent-cli record calls, each rereading about 250k tokens of context.",
+  "state": "Ready",
+  "scope": [
+    "1) A general, contextual habit in the root text and the specialist method text of every model family: steps where the next only needs the previous step's result run in one shell call, passing ids or values through variables (record then dispatch; close, intent update and state sync; build then the gates); a step whose result needs judgment before the next ends the call. Written as a habit with its reason, no counts, limits or warnings. 2) Rewrite the instruction text that drives separate record calls (R-RECORDS and its neighbours in packages/runtime/src/instructions/requirements and every family translation, via the repository requirements skill): records change at the transitions another session needs (a merge, a blocker, a decision, the end of a turn), carried in the same call as the step that caused them where they only need its result. 3) CLI only where chaining cannot do the job: assignment create prints a bare id when asked (for example a --quiet or --id-only flag, pick the name that fits the CLI's existing flags), so id=$(... create ...) works; and assignment close/accept match a report evidence line keyed by the criterion's number as the brief lists it (for example C1:), alongside today's text and label matching, with the specialist brief showing those numbers and asking for that key. Update docs, the agent CLI output docs and tests."
+  ],
+  "constraints": [
+    "Keep every record HolyAgent keeps today and every approval gate; only how and when the calls happen changes",
+    "Write habits, not counts, limits or worries, as docs/decisions.md and the write-skills shared points ask",
+    "No commits, branches or edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "every family's root text and specialist method text carries the contextual chaining habit with its reason and no counts or warnings",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "no distributed text asks for a record update after every step; records change at the transitions another session needs, in the same call as their step where possible",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "assignment create can print a bare id, and close and accept accept evidence keyed by criterion number, with the brief listing the numbers",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tests cover the bare-id output, the numbered evidence keys (match, wrong number, mixed with text keys) and the brief's numbering",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite passes once before the report; the requirements coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-run",
+    "gate-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T22:03:26.265Z"
+}
