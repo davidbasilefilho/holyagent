@@ -70,7 +70,13 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
       "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another.",
     ],
   },
-  "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
+  "assignment create": {
+    usage: `assignment create ${DRAFT_FLAGS} [--id-only]`,
+    notes: [
+      ...DRAFT_NOTES,
+      '--id-only prints the new id alone on one line, so a shell step that only needs it takes it from the same call: `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"`.',
+    ],
+  },
   "assignment dispatch": {
     usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
@@ -396,7 +402,10 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
     const dispatching = command === "assignment dispatch"
     const args = yield* readAgentFlags(
       argv,
-      { ...draftFlags, ...(dispatching ? { id: one, "work-tree": one } : {}) },
+      {
+        ...draftFlags,
+        ...(dispatching ? { id: one, "work-tree": one } : { "id-only": toggle }),
+      },
       usage,
     )
     yield* withoutPositionals(args, usage)
@@ -463,7 +472,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(args.switches.has("screen") ? { screen: true } : {}),
     }
     return {
-      argv: [],
+      argv: args.switches.has("id-only") ? ["--id-only"] : [],
       input: withTree(yield* decode(assignment.schemas.create, draft, usage)),
     }
   })

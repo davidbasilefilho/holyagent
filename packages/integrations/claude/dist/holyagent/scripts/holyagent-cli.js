@@ -153,12 +153,13 @@ import {
   requiredFlag,
   choiceFlag,
   WithTrailer,
+  Bare,
   Verbatim,
   Presented,
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/wehhcfdm.js";
+} from "./chunks/f5np3ht4.js";
 import {
   pathProblem,
   toPosix
@@ -589,7 +590,13 @@ var usages = {
       "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; a criteria change clears it and a new revision allows another."
     ]
   },
-  "assignment create": { usage: `assignment create ${DRAFT_FLAGS}`, notes: DRAFT_NOTES },
+  "assignment create": {
+    usage: `assignment create ${DRAFT_FLAGS} [--id-only]`,
+    notes: [
+      ...DRAFT_NOTES,
+      '--id-only prints the new id alone on one line, so a shell step that only needs it takes it from the same call: `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"`.'
+    ]
+  },
   "assignment dispatch": {
     usage: `assignment dispatch (--id <id> | ${DRAFT_FLAGS}) [--work-tree <path>]`,
     notes: [
@@ -803,7 +810,10 @@ var decodeCriterion = (raw, usage) => {
 };
 var assignmentInput = (command, argv, usage) => gen(function* () {
   const dispatching = command === "assignment dispatch";
-  const args = yield* readAgentFlags(argv, { ...draftFlags, ...dispatching ? { id: one, "work-tree": one } : {} }, usage);
+  const args = yield* readAgentFlags(argv, {
+    ...draftFlags,
+    ...dispatching ? { id: one, "work-tree": one } : { "id-only": toggle }
+  }, usage);
   yield* withoutPositionals(args, usage);
   const id = value(args, "id");
   const workTree = value(args, "work-tree");
@@ -859,7 +869,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...args.switches.has("screen") ? { screen: true } : {}
   };
   return {
-    argv: [],
+    argv: args.switches.has("id-only") ? ["--id-only"] : [],
     input: withTree(yield* decode2(schemas.create, draft, usage))
   };
 });
@@ -1321,7 +1331,7 @@ var coreCommand = (name) => (call) => gen(function* () {
       return intentView(yield* use(context, { id }));
     case "assignment create": {
       const made = yield* create(context, yield* call.input(schemas.create));
-      return { id: made.id, state: made.state };
+      return booleanFlag(call.args, "id-only") ? new Bare(made.id) : { id: made.id, state: made.state };
     }
     case "assignment edit": {
       const { id: _id, ...fields } = schemas.edit.fields;
@@ -1579,12 +1589,15 @@ var REPORTS_USAGE = "assignment reports <journal.jsonl>";
 var ASSIGNMENT_COMMANDS = [
   {
     path: ["assignment", "create"],
-    usage: "assignment create [--input <json>]",
+    usage: "assignment create [--input <json>] [--id-only]",
     summary: createSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
-    notes: ["the draft rules are under assignment dispatch"],
-    flags: { input: "string" },
+    notes: [
+      "the draft rules are under assignment dispatch",
+      '--id-only prints the new id alone on one line, so a shell step that only needs it takes it from the same call: `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"`'
+    ],
+    flags: { input: "string", "id-only": "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment create")
@@ -1744,7 +1757,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/pa7jqrrk.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/wwvqn52h.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1767,7 +1780,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/ppf523zp.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/pztfrsx0.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3540,7 +3553,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/k9sbzxd9.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/s1qk0h15.js"));
+var meterModule = () => promise(() => import("./chunks/bwkydgwn.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -4006,6 +4019,9 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
     };
   if (output instanceof Presented)
     return { stdout: output.text, stderr: "", code: 0, presented: output.lines };
+  if (output instanceof Bare)
+    return { stdout: `${plainText(output.text)}
+`, stderr: "", code: 0 };
   if (surface === "agent") {
     const stdout = emitted.join("");
     if (output instanceof Verbatim)

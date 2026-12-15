@@ -384,7 +384,7 @@ export const renderPrompt = (
       : [
           "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
         ]),
-    "End your report with an `evidence:` line followed by one `<criterion or evidence label>: <support>` line for each blocking criterion and each required evidence label above. A criterion may be named by its number (`1` or `#1`) or by its text before the first colon.",
+    "End your report with an `evidence:` line followed by one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`). The criterion's text before its first colon works too.",
   ].join("\n")
 
 /**

@@ -4,6 +4,7 @@
 - Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
 - A read-only agent's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search.
 - Put independent reads, searches and checks in one message.
+- Run steps in one shell call when the next needs only the previous step's result (a build followed by the gates, a search followed by the read of its hit), passing values through variables and joining the steps with `&&` so a failure stops the chain; end the call at a step whose result needs your judgment before the next. Drop a step that adds nothing, such as a check repeated on an unchanged tree, and keep each step that carries evidence the report needs. Every call rereads the session context, so fewer calls save time and tokens.
 - Read the ranges you need, not whole large files.
 - Run a long command with Monitor if your tool list includes it, otherwise in the foreground with a timeout; never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.

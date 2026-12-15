@@ -1489,6 +1489,14 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/context.md",
     phrase: "to a file and read a summary of it",
   },
+  "R-CTX-CHAIN": {
+    section: "root/context.md",
+    phrase: "Run steps in one shell call",
+  },
+  "R-S-CHAIN": {
+    section: "specialist/working.md",
+    phrase: "Run steps in one shell call",
+  },
   "R-GATE-ORDER": {
     section: "root/assignments.md",
     phrase: "run the build or generator task and the formatter that the change affects",
@@ -1678,7 +1686,7 @@ const REVISED: Readonly<
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current while you work",
+      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
       section: "root/version-control.md",
@@ -1805,7 +1813,7 @@ const REVISED: Readonly<
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current while you work",
+      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
       section: "root/version-control.md",
@@ -1923,7 +1931,7 @@ const REVISED: Readonly<
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current while you work",
+      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
       section: "root/version-control.md",
@@ -2041,7 +2049,7 @@ const REVISED: Readonly<
     },
     "R-RECORDS": {
       section: "root/version-control.md",
-      phrase: "Keep Intent and Assignment records current while you work",
+      phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
       section: "root/version-control.md",

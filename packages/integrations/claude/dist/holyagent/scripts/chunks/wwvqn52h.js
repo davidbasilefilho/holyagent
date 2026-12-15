@@ -12,7 +12,7 @@ import"./0frgd8hk.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./4hcxw2eh.js";
+} from "./qjwzt9be.js";
 import"./0sncb949.js";
 import {
   firstNonEmpty2,

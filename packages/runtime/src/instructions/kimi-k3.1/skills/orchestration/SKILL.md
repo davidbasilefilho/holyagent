@@ -24,7 +24,7 @@ Duplication and performance findings carry the severity the specialists' code qu
 
 ## Assignment lifecycle
 
-Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record). Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs.
+Start an Assignment before its work begins and close it when its report or end is known, as accepted, stopped, interrupted or errored; record direct work as one only as Delegating says (`assignment start <id>`, with no agent, brief or launch to record). Before each final message, confirm that no Assignment you opened is Running without a live agent and that the Intent status shows the merged and open PRs. Carry a record change in the call of the step that caused it where it needs only that step's result: `assignment create --id-only` prints the new id alone, so `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"` creates and dispatches in one call, and a close with `--accept`, the Intent update it implies and `state sync` go in one call that ends where the close's result needs your judgment first (an evidence gap).
 
 ## Dispatch
 

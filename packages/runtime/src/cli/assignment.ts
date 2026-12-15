@@ -114,12 +114,15 @@ export const recordLaunch = (
 export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
   {
     path: ["assignment", "create"],
-    usage: "assignment create [--input <json>]",
+    usage: "assignment create [--input <json>] [--id-only]",
     summary: createSummary(CLAUDE_WORDS),
     forHost: (words) => ({ summary: createSummary(words) }),
     input: DRAFT_SHAPE,
-    notes: ["the draft rules are under assignment dispatch"],
-    flags: { input: "string" },
+    notes: [
+      "the draft rules are under assignment dispatch",
+      '--id-only prints the new id alone on one line, so a shell step that only needs it takes it from the same call: `id=$(holyagent-cli assignment create ... --id-only) && holyagent-cli assignment dispatch --id "$id"`',
+    ],
+    flags: { input: "string", "id-only": "boolean" },
     positionals: 0,
     core: true,
     run: coreCommand("assignment create"),

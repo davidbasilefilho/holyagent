@@ -233,6 +233,24 @@ describe("lifecycle", () => {
     expect(data(await cli(["reconcile"]))).toEqual({ running: [] })
   })
 
+  test("create --id-only prints the bare id, which a later call takes by name", async () => {
+    await createIntent()
+    const created = await cli(["assignment", "create", "--id-only"], reviewer("Reviewer.code"))
+
+    expect(created.code).toBe(0)
+    expect(created.stderr).toBe("")
+    expect(created.stdout).toMatch(/^assignment-[a-z0-9-]+\n$/)
+    const id = created.stdout.trim()
+    expect(data(await cli(["assignment", "show", id, "--full"]))).toMatchObject({
+      id,
+      state: "Ready",
+    })
+    // Without the flag the result stays the TOON record.
+    expect(data(await cli(["assignment", "create"], reviewer("Reviewer.code")))).toMatchObject({
+      state: "Ready",
+    })
+  })
+
   test("direct start is refused for a review, which a specialist must give, and the hint says to dispatch it", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "create"], reviewer("Reviewer.code"))).id)
@@ -919,7 +937,9 @@ describe("close without a report, and report matching", () => {
       expect(brief).toContain(
         "Acceptance criteria:\n1. [blocking] Each of the six items has a verdict with file evidence (behavior)\n2. [blocking] Read-only in the repository (scope)\n3. [non-blocking] The report ends with an evidence block (style)",
       )
-      expect(brief).toContain("A criterion may be named by its number (`1` or `#1`)")
+      expect(brief).toContain(
+        "one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`)",
+      )
     })
 
     test("a number names its criterion in each of its forms", async () => {
@@ -938,6 +958,28 @@ describe("close without a report, and report matching", () => {
       expect(data(await hashed.close("#1: ok", "#2: ok", "checks: ran"))).toMatchObject({
         accepted: true,
       })
+    })
+
+    test("numbers and texts mix in one evidence block, and a wrong number leaves its criterion uncovered", async () => {
+      const work = await start()
+      const mixed = await work.close(
+        "1: six verdicts, each with file:line",
+        "Read-only in the repository: no writes",
+        "3: ends with the block",
+        "checks: ran",
+      )
+      expect(data(mixed)).toMatchObject({ accepted: true })
+      expect(await work.accepted()).toEqual([
+        { criterion: criteria[0]?.text, support: "six verdicts, each with file:line" },
+        { criterion: criteria[1]?.text, support: "no writes" },
+        { criterion: criteria[2]?.text, support: "ends with the block" },
+      ])
+      // Number 7 names no criterion, so criterion 2 stays without support.
+      const wrong = await start()
+      const refused = await wrong.close("1: ok", "3: ok", "7: no writes", "checks: ran")
+      expect(refused.code).toBe(3)
+      expect(refused.stderr).toContain("criteria left uncovered, by number: 2")
+      expect(refused.stderr).toContain('report lines that matched nothing: "7"')
     })
 
     test("a number that names no criterion, or has no support, supports nothing and is listed", async () => {

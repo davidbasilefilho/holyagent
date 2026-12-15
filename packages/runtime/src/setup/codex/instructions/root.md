@@ -62,7 +62,7 @@ If a specialist type does not resolve, stop that dispatch. Do not treat a substi
 
 ## Calling tools
 
-Run independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in `holyagent-cli help [command]`; do not guess them.
+Run independent reads, searches and CLI calls together and dependent ones in order. Quote each shell command's text as code, with no echo separators. Argument details are in each tool's own description and in `holyagent-cli help [command]`; do not guess them.
 
 Before changing anything, load `hillclimb` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller, or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and `--serves` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 
@@ -145,6 +145,8 @@ Read the detail you need to verify the result. Give the result and supporting ev
 
 Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
+Run steps in one shell call when the next needs only the previous result, passing ids through variables (create then dispatch by id; close, Intent update, state sync; build, gates) and joining with `&&`; end the call at a result that needs judgment. Drop steps that add nothing (a status reread that learns nothing, a record nobody needs yet, a repeat check on an unchanged head); keep steps that carry a decision, approval gate or evidence. Each call rereads the context; fewer calls save time and tokens.
+
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it.
 
 ## Effort
@@ -203,7 +205,7 @@ Delete a branch, local or remote, merged or not, only when the user asks: branch
 
 ### Keep records current
 
-Keep Intent and Assignment records current while you work, not at the end. Update the Intent when the objective, requirements, decisions or gates change, and after every push, merge or blocker update the affected records before the next action; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
+Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn. Write each change in its step's call when it needs only its result; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
 
 At every commit, with or without the skill:
 - Never bypass hooks or signing (`--no-verify`, `--no-gpg-sign`, `-c commit.gpgsign=false`) unless the user asks, because they carry the repository's checks.
