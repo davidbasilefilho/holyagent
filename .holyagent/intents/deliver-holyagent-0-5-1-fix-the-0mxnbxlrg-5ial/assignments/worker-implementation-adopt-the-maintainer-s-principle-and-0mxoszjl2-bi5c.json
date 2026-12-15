@@ -32,7 +32,7 @@
       "dimension": "behavior"
     },
     {
-      "text": "One shared accept/refuse table drives both the workflow-pattern test and scripts/commit-title.test.ts; the new accept cases fail on the base pattern",
+      "text": "One accept/refuse table in scripts/commit-title.test.ts drives both the TypeScript check and the pattern read out of validation.yml's branch-model step (so scripts/workflows.test.ts, owned by another writer, is left alone except where its existing title list would fail; report that file if so); the new accept cases fail on the base pattern",
       "blocking": true,
       "dimension": "tests"
     },
@@ -61,7 +61,6 @@
     "hk.pkl",
     "scripts/commit-title.ts",
     "scripts/commit-title.test.ts",
-    "scripts/workflows.test.ts",
     "scripts/reconcile-branches.ts",
     "scripts/reconcile-branches.test.ts",
     "AGENTS.md",
