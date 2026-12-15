@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxoq5ld8-zge0",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 14,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the telemetry commit identity resolver",
+    "kind": "writer"
+  },
+  "slug": "build-telemetry-v2-row-v3-of-the-design",
+  "objective": "Build telemetry v2 row V3 of the design: the commit identity resolver of section 6, as a new module used later by the repository writer.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-telemetry-author (branch feat/telemetry-author from dev)."
+  ],
+  "constraints": [
+    "Follow the accepted telemetry v2 design at /home/user/holyagent-work/reports/assignment-0mxopaw0v-skkh.md (sections 1-5, 9); where this brief and the design differ, the design wins unless the brief names the change.",
+    "Repository rules (AGENTS.md): Effect for effects and tagged errors, no try/catch, new Promise, Promise statics or async functions in runtime and core source; Effect Schema at every data boundary decoded with onExcessProperty error; Bun APIs first; JSDoc on every export. Make no version-control writes and no edits under .git or .holyagent; report changed paths.",
+    "Maintainer, verbatim, about the sync commits authored \"HolyAgent telemetry\": \"e não tá usando o meu usuário\"."
+  ],
+  "criteria": [
+    {
+      "text": "GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL win over config; a HOME .gitconfig with [user] gives that identity; an agent identity falls through to the cloud project author when CLAUDE_CODE_REMOTE=true, else to the fallback; no config gives the fallback, never <user>@<host>.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior above has a test in packages/runtime/tests/telemetry-author.test.ts that fails without the code.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint and fmt:check pass.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry/author.ts",
+    "packages/runtime/tests/telemetry-author.test.ts"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-author"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/reports"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:15:46.412Z"
+}
