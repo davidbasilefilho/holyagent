@@ -10903,7 +10903,7 @@ var init_filesystem = __esm(() => {
   fileSystem = serviceOption2(FileSystem).pipe(map5(getOrElse(() => nodeFileSystem)));
 });
 
-var StateIo, CorruptRecord, StateLocked, StateModeRefused;
+var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
 var init_errors = __esm(() => {
   init_dist();
   StateIo = class StateIo extends TaggedError2("StateIo") {
@@ -10924,6 +10924,11 @@ var init_errors = __esm(() => {
   StateModeRefused = class StateModeRefused extends TaggedError2("StateModeRefused") {
     get message() {
       return `The state mode stays as it is: ${this.reason}`;
+    }
+  };
+  StateConfigReadOnly = class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+    get message() {
+      return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
     }
   };
 });
@@ -15621,13 +15626,10 @@ var DEFAULT_STATE_BRANCH = "holyagent/state", REPOSITORY_VARIABLES, gitEnvironme
   code: output.code,
   stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
   stderr: output.stderr
-}))), failed = (cwd, args, ran) => new StateIo({
-  path: cwd,
-  cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
+}))), detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
 ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
-`)}`
-}), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient), stateModeOf = (top, env, read) => gen2(function* () {
+`)}`, failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) }), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient), stateModeOf = (top, env, read) => gen2(function* () {
   return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
 }), EXCLUDE_LINE, EXCLUDE_MARK = "# added by holyagent (state mode local)", gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, ""), isMark = (line) => gitPattern(line) === EXCLUDE_MARK, isEntry = (line) => gitPattern(line) === EXCLUDE_LINE, hasEntry = (lines) => lines.some(isEntry), withEntry = (lines) => {
   if (hasEntry(lines))
@@ -16235,7 +16237,7 @@ ${ran.stdout}`.trim().split(`
     return yield* failed(repository.top, ["rev-parse"], ref);
   yield* requireComplete;
   return { common: repository.common, head: ref.code === 0 ? ref.stdout.trim() : null };
-}), requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
+}), CLONE_CONFIG = "this clone's git config", USER_CONFIG = "your global git config", requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
 })) : succeed6(repository))), readStateMode = (cwd, env) => gen2(function* () {
@@ -16261,14 +16263,15 @@ ${ran.stdout}`.trim().split(`
   if (scope === "clone")
     return {
       flag: "--local",
-      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
+      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+      where: CLONE_CONFIG
     };
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
       reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
     });
-  return { flag: "--global", key: userKey(entry, setting) };
+  return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 }), valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map5((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key]))), setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
@@ -16295,7 +16298,25 @@ ${ran.stdout}`.trim().split(`
     if (effective === "local")
       yield* excludeState(top, common, env);
     const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
-    yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(tapError2(() => effective === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, mode]);
+    if (wrote.code !== 0) {
+      const reason = detailOf(["config", written.flag, written.key, mode], wrote);
+      if (mode === "local" && previous === "local")
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: false,
+          notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`
+        };
+      if (effective === "local" && (previous !== "local" || !chosen))
+        yield* unexcludeState(top, common, env).pipe(ignore2);
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason
+      });
+    }
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
@@ -16304,7 +16325,13 @@ ${ran.stdout}`.trim().split(`
           cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`
         }))
       }))));
-    return { previous, mode: effective, scope, overridden: effective !== mode };
+    return {
+      previous,
+      mode: effective,
+      scope,
+      overridden: effective !== mode,
+      notPersisted: undefined
+    };
   }), WORKTREE_PATIENCE);
 }), setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
@@ -16324,7 +16351,13 @@ ${ran.stdout}`.trim().split(`
       return yield* new StateModeRefused({
         reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
       });
-    yield* gitText(top, env, ["config", written.flag, written.key, branch]);
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, branch]);
+    if (wrote.code !== 0)
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason: detailOf(["config", written.flag, written.key, branch], wrote)
+      });
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
@@ -27324,6 +27357,7 @@ var init_errors7 = __esm(() => {
     "MigrationRefused",
     "NothingToMigrate",
     "StateModeRefused",
+    "StateConfigReadOnly",
     "StateSyncRefused",
     "Unauthorized",
     "SettingRefused",
@@ -27358,6 +27392,7 @@ var init_errors7 = __esm(() => {
     MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
     BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
     StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
     CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
     CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
     StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -28288,6 +28323,7 @@ var init_errors8 = __esm(() => {
     "StagedOutsideScope",
     "StaleRevision",
     "StartupStageError",
+    "StateConfigReadOnly",
     "StateFolderMissing",
     "StateIo",
     "StateLocked",
@@ -32808,7 +32844,7 @@ After launch, record each entry as \`assignment record <id> --agent <run-id>/<id
     },
     {
       path: "skills/state-mode/SKILL.md",
-      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
+      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none. Where git config cannot be written (a sandbox can make `.git/config` read-only), `local` still succeeds and says in one line that the choice was not persisted, since an unset project is `local` anyway; `work` and `branch` fail with `StateConfigReadOnly`, so put them in the project file through a PR or ask the user to make the config writable.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
     },
     {
       path: "skills/tui-design/SKILL.md",
@@ -45400,7 +45436,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const changed = yield* stateMode2(context, { mode, scope });
       return present4({
         ...yield* stateMode2(context, {}).pipe(catchTag2("StateIo", readBack(scope))),
-        ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {}
+        ..."previous" in changed ? changed.notPersisted === undefined ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {
+          previous: changed.previous,
+          notPersisted: changed.notPersisted,
+          projectFile: settingNotes(changed, scope, "stateMode", mode).projectFile
+        } : {}
       });
     }
     case "state branch": {
@@ -53860,6 +53900,7 @@ var STATE_COMMANDS = [
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
       "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
