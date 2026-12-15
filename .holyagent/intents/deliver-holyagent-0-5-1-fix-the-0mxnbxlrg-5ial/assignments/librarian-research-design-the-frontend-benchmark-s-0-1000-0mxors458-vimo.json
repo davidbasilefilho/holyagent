@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mxors458-vimo",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 18,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "designer of the 0-1000 benchmark scoring",
+    "kind": "reader"
+  },
+  "slug": "design-the-frontend-benchmark-s-0-1000",
+  "objective": "Design the frontend benchmark's 0-1000 scoring per the maintainer: 'tem que ser de 0 a 1000, não até 750. extrapole os resultados atuais... cada iteração de uma categoria de round deve ter pontuação de critérios relevantes e a média deles'",
+  "state": "Ready",
+  "scope": [
+    "Read the current judge rubric and scoring (scripts/benchmark/, docs/benchmark.md, benchmark/rounds/2026-12-web-2/judge/report.md, benchmark/hillclimb.md) and propose the criteria per category (web now) scored 0-1000 each with their mean, how the judge applies them, how the two recorded rounds are extrapolated onto the new scale, the data shape the results site reads (per-criterion scores, mean, human evaluator scores and element notes), and the file changes"
+  ],
+  "constraints": [
+    "Read-only; report to /home/user/holyagent-work/reports/<assignment id>.md"
+  ],
+  "criteria": [
+    {
+      "text": "The design names each criterion of the web category with what 0, 500 and 1000 mean, the mean rule, and the judge prompt and output changes.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives the extrapolation of rounds 2026-12-web-1 and 2026-12-web-2 onto 0-1000 with the method and the resulting numbers, and the data shape for the site including human scores and element notes.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "design with file list"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:01:16.796Z"
+}
