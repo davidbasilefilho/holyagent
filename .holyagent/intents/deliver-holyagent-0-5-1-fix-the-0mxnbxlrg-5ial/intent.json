@@ -42,7 +42,8 @@
     "Benchmark pause and results Worker (maintainer, verbatim, 2026-12-15 12:32Z): \"então fala pra ela parar temporariamente depois dessa etapa e fazer o worker / eu quero visualizar os rounds e mudanças em versões futuras\" and 12:33Z: \"e antes de voltar com o benchmark, se ela puder melhorar a eficiência do uso do meu plano no fluxo\". No new round starts until the results Worker shows rounds and their changes across versions and the flow's plan usage is made more efficient.",
     "Benchmark home and reuse (maintainer, verbatim, 2026-12-15 12:35Z): \"ah outra coisa: esse processo de hillclimb de benchmark deve virar um hillclimb reutilizável / e outra coisa: os resultados do benchmark e tudo do benchmark tem que estar no monorepo do holyagent\"",
     "Benchmark resume (maintainer, verbatim, 2026-12-15 12:35Z, answering the plan-efficiency request): \"daí vai usar essa versão nova quando voltar com os benchmarks sem descartas os rounds anteriores\"",
-    "Telemetry review (maintainer, verbatim, 2026-12-15 12:38Z): \"outra coisa: se puder dar uma revisada na telemetria do holyagent pra melhorar a abrangência, precisão e profundidade dos dados / ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\""
+    "Telemetry review (maintainer, verbatim, 2026-12-15 12:38Z): \"outra coisa: se puder dar uma revisada na telemetria do holyagent pra melhorar a abrangência, precisão e profundidade dos dados / ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"",
+    "Telemetry into the repository (maintainer, verbatim, 2026-12-15 12:39Z, adding to the telemetry review): \"como o meu repo de telemetria é privado. os dados relevantes não sensíveis podem ser copiados para o repo do holyagent automaticamente\""
   ],
   "revision": 11,
   "state": "Open",
