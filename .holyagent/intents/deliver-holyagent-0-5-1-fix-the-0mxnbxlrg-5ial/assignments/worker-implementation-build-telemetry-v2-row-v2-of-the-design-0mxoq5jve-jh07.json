@@ -57,10 +57,6 @@
     {
       "kind": "local-path",
       "target": "/home/user/holyagent-api-pricing"
-    },
-    {
-      "kind": "local-path",
-      "target": "/home/user/holyagent-work/reports"
     }
   ],
   "dependencies": [],
