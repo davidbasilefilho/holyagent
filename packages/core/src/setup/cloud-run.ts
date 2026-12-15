@@ -96,9 +96,8 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
  *   window leaves it out;
  * - A record with failed steps: the line names them (their own `!` text carries each fix) and tells
  *   the root to load the setup skill;
- * - A clean record with no channel chosen: the line says the script runs `latest` and that the setup
- *   skill asks once;
- * - A clean record with a channel: nothing.
+ * - A clean record: nothing. An unchosen release channel is no failure of the run; the setup gaps
+ *   report it as a question (see `setupGaps`).
  *
  * Reads two small files and writes nothing; with the Claude Code integration off it says nothing.
  */
@@ -116,7 +115,5 @@ export const cloudRunNotice = (
         : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`
     if (run.failed.length > 0)
       return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`
-    return run.channel === null
-      ? `holyagent: the release channel of the environment's setup line is not chosen, so it runs latest. ${skill} It asks once and saves the answer on the line.`
-      : undefined
+    return undefined
   })

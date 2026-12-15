@@ -59,9 +59,9 @@ import {
   hasTelemetryChoices,
   type TelemetryChoices,
 } from "../telemetry/choices.ts"
+import { telemetryDecided } from "../telemetry/decided.ts"
 import { type Harness, harnessOf } from "../telemetry/folder.ts"
 import { savedRemoteProblem } from "../telemetry/remote.ts"
-import { telemetryDecided } from "../telemetry/setting.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
@@ -154,12 +154,12 @@ const TELEMETRY_FLAGS = {
 const TELEMETRY_NOTES = [
   "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default). Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once",
+  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)",
 ] as const
 
 /** Says when the terminal setup asks the telemetry questions; the Claude Code skill asks its own. */
 const TELEMETRY_ASK_NOTE =
-  "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask"
+  "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask"
 
 const SETUP_USAGE =
   "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" +
@@ -764,10 +764,9 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           })
         const telemetryHarness: Harness =
           target === "claude" || target === "pi" ? target : harnessOf(env)
-        // The answers asked once: telemetry, then the release channel, which only Claude Code's
-        // setup asks about: it picks the line of a claude.ai environment, and Pi has no cloud. The
-        // screen applies one harness at a time, so the question follows an apply of Claude Code.
-        let claudeApplied = false
+        // The telemetry answers are asked once. The release channel is never asked here: it picks
+        // the line of a claude.ai environment, so only a cloud session is asked, through the setup
+        // skill (see `setupGaps`).
         const withTelemetryStep = (report: Report, ask = false) =>
           withTelemetry(report, {
             env,
@@ -789,10 +788,9 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                     env,
                     choice: channel,
                     dryRun: booleanFlag(args, "dry-run"),
-                    ask: ask && claudeApplied,
-                    // A cloud run says what it runs when nothing is chosen; the skill takes its cue
-                    // from the same line, as for telemetry.
-                    remind: cloudRun || (telemetryHarness === "claude" && !t3Workflow),
+                    // Only a cloud run says what it runs when nothing is chosen: a local session has
+                    // no cloud setup line to pick a release for, so it is never asked.
+                    remind: cloudRun,
                     ...(installedPackageRoot === undefined ? {} : { installedPackageRoot }),
                   }),
             ),
@@ -890,7 +888,6 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
         ) =>
           Effect.gen(function* () {
             const selectedTarget = selected?.target ?? target
-            if (selectedTarget === "claude" && selected?.dryRun !== true) claudeApplied = true
             const capture = selected?.reviewPiProfile === "capture"
             const generation = capture ? ++piReviewGeneration : piReviewGeneration
             if (capture) reviewedPiProfile = undefined
