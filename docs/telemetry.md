@@ -16,8 +16,11 @@ One line of JSON per hook run or CLI run, appended to `events/<machine id>/<UTC 
 | `harness` | `claude`, `pi` or `codex`                                                                               |
 | `os`      | The platform, such as `linux`, `darwin` or `win32`                                                      |
 | `machine` | The random id of the machine that made the run (see [Machines](#machines))                              |
+| `error`   | Only on a failed run that ended with an error: its name from a fixed list, or `Other`                   |
 
-No argument, path, host name, user name, environment value, payload or output is recorded. The name is the command path only, so a mistyped word becomes `unknown`.
+No message, argument, path, host name, user name, environment value, payload or output is recorded. The name is the command path only, so a mistyped word becomes `unknown`.
+
+The `error` field is the `_tag` of the tagged error a failed run ended with, such as `StaleRevision` or `InvalidDraft`, and only when that tag is in the closed list of HolyAgent's own error names (`ERROR_NAMES` in `packages/runtime/src/telemetry/errors.ts`, which a test keeps equal to the errors the packages declare). Any other failure, such as an error from a library or the runtime, records the fixed word `Other`; the error's message, which can hold a path or an argument, is never recorded. A run that succeeds, or that exits non-zero without an error (a command that passes on the exit code of the program it ran), has no `error` field. Readers accept records with and without it, and the report does not read it.
 
 Recording covers `holyagent` hook and CLI runs, from every entry of the plugin: `scripts/holyagent.js`, `scripts/holyagent-cli.js`, `scripts/hook.js`, `scripts/root-rules.js` (which `scripts/cloud-gate.js` starts in a cloud session; outside one the gate exits before loading anything and records nothing) and `scripts/workflow-hook.js`. The small entries import only the record module, never the repository module that runs git, so `root-rules.js` and the gate neither load the sync nor start git; `hook.js` carries the `telemetry` commands, because the background sync the session-start hook starts runs `hook.js telemetry sync` (Pi and Codex start theirs from the first CLI command of an hour, see [Background sync](#background-sync)), and loads the repository module only when one of them runs. It does not cover the public `holyagent` installer or Pi's in-process extension hooks.
 

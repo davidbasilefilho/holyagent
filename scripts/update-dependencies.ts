@@ -8,6 +8,7 @@ import {
   newestAllowedRelease,
   newestPypiRelease,
   newestTag,
+  NO_RELEASE_GATE,
   nextMiseVersion,
   nextPackageRange,
   nextPypiRange,
@@ -18,6 +19,8 @@ import {
   parseMiseTools,
   parseRelease,
   parseTags,
+  passesReleaseGate,
+  type ReleaseGate,
   renderPiPackages,
   rewriteActionUses,
   rewriteMiseTools,
@@ -144,6 +147,8 @@ const open = <S extends Schema.Struct.Fields>(fields: S) =>
 const Packument = open({
   "dist-tags": open({ latest: Schema.String }),
   versions: Schema.Record(Schema.String, open({ deprecated: Schema.optionalKey(Schema.Unknown) })),
+  // The publish date of each version. Only the full packument has it, not the abbreviated one.
+  time: Schema.optionalKey(Schema.Unknown),
 })
 const PypiProject = open({
   releases: Schema.Record(
@@ -156,7 +161,6 @@ const PYPI = "https://pypi.org"
 
 /** How long a registry request may take, from the request to the last byte of the answer. */
 export const REGISTRY_TIMEOUT_MS = 60_000
-const ABBREVIATED = "application/vnd.npm.install-v1+json"
 
 const GITHUB = "https://github.com"
 
@@ -204,20 +208,22 @@ const tagsOf = (repository: string) =>
  * The release a package moves to: the newest stable, non-deprecated version no higher than the
  * registry's `latest` dist-tag. A package with a {@link MAJOR_CAP} moves to the newest stable
  * version within the capped line instead, so an incompatible newer line is never selected. A
- * registry that takes longer than `timeoutMs` to answer fails with a `SourceError`, so a stalled
- * connection cannot hang the update.
+ * release that `gate` (the `bunfig.toml` release-age gate, see {@link readReleaseGate}) would make
+ * `bun install` refuse is skipped, so the range written is one that installs. A registry that takes
+ * longer than `timeoutMs` to answer fails with a `SourceError`, so a stalled connection cannot hang
+ * the update.
  */
 export const releaseOf = (
   name: string,
   registry: string = REGISTRY,
   timeoutMs: number = REGISTRY_TIMEOUT_MS,
+  gate: ReleaseGate = NO_RELEASE_GATE,
 ) =>
   Effect.gen(function* () {
     const source = `${registry}/${name.replace("/", "%2F")}`
     const response = yield* Effect.tryPromise({
       try: () =>
         fetch(source, {
-          headers: { accept: ABBREVIATED },
           signal: AbortSignal.timeout(timeoutMs),
         }),
       catch: (cause) => new SourceError({ source, cause }),
@@ -234,21 +240,27 @@ export const releaseOf = (
     )(body).pipe(Effect.mapError((cause) => new SourceError({ source, cause })))
     const latest = packument["dist-tags"].latest
     const cap = MAJOR_CAP[name]
-    const eligible =
-      cap === undefined
-        ? packument.versions
-        : Object.fromEntries(
-            Object.entries(packument.versions).filter(([version]) => {
-              const parsed = parseRelease(version)
-              return parsed !== undefined && parsed.major <= cap
-            }),
-          )
+    const time =
+      typeof packument.time === "object" &&
+      packument.time !== null &&
+      !Array.isArray(packument.time)
+        ? (packument.time as Readonly<Record<string, unknown>>)
+        : undefined
+    const eligible = Object.fromEntries(
+      Object.entries(packument.versions).filter(([version]) => {
+        const parsed = parseRelease(version)
+        return (
+          (cap === undefined || (parsed !== undefined && parsed.major <= cap)) &&
+          passesReleaseGate(name, version, time, gate)
+        )
+      }),
+    )
     const release = newestAllowedRelease(eligible, latest)
     return release === undefined
       ? yield* Effect.fail(
           new SourceError({
             source,
-            cause: `no stable, non-deprecated release at or below ${latest}`,
+            cause: `no stable, non-deprecated release at or below ${latest} that passes the release-age gate`,
           }),
         )
       : release
@@ -468,8 +480,48 @@ export const withoutNpmMise = (
   return result
 }
 
+const BunfigGate = open({
+  install: Schema.optionalKey(
+    open({
+      minimumReleaseAge: Schema.optionalKey(Schema.Number),
+      minimumReleaseAgeExcludes: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
+})
+
+/** The file that holds the release-age gate `bun install` applies and the updater follows. */
+export const BUNFIG = "bunfig.toml"
+
+/**
+ * The release-age gate of `bunfig.toml` (`[install] minimumReleaseAge` in seconds, and
+ * `minimumReleaseAgeExcludes`), measured against `now`, so the updater picks only releases that
+ * `bun install` accepts and the file stays the one source of the age and the exclusions. A missing
+ * file or a missing `minimumReleaseAge` leaves the gate off, as in Bun.
+ */
+export const readReleaseGate = (root: string, now: number = Date.now()) =>
+  Effect.gen(function* () {
+    const fail = (cause: unknown) => new FileError({ file: BUNFIG, cause })
+    const present = yield* Effect.tryPromise({
+      try: () => Bun.file(join(root, BUNFIG)).exists(),
+      catch: fail,
+    })
+    if (!present) return { ...NO_RELEASE_GATE, now } satisfies ReleaseGate
+    const text = yield* readText(root, BUNFIG)
+    const parsed = yield* Effect.try({ try: () => Bun.TOML.parse(text), catch: fail })
+    const { install } = yield* Schema.decodeUnknownEffect(
+      BunfigGate,
+      strict,
+    )(parsed).pipe(Effect.mapError(fail))
+    return {
+      minimumAgeMs: (install?.minimumReleaseAge ?? 0) * 1000,
+      excludes: install?.minimumReleaseAgeExcludes ?? [],
+      now,
+    } satisfies ReleaseGate
+  })
+
 const surveyPackages = (root: string) =>
   Effect.gen(function* () {
+    const gate = yield* readReleaseGate(root)
     const files = yield* manifestFiles(root)
     const manifests = yield* Effect.forEach(files, (file) =>
       readText(root, file).pipe(
@@ -485,7 +537,7 @@ const surveyPackages = (root: string) =>
     )
     const releases = yield* resolveAll(
       manifests.flatMap(({ dependencies }) => dependencies.map(({ name }) => name)),
-      releaseOf,
+      (name) => releaseOf(name, REGISTRY, REGISTRY_TIMEOUT_MS, gate),
     )
     const pins: Array<Pin> = []
     const ranges = new Map<string, Array<PackageDependency>>(
@@ -522,14 +574,17 @@ const readPiPins = (root: string) =>
 
 /**
  * The minimum-version ranges of `pi-packages.json`, each looked up in the registry like a package
- * range: the zeroed caret of the newest stable, non-deprecated release no higher than `latest`,
- * never moving a range down a line. `registry` is the registry base URL, so a test can serve a
- * fixture.
+ * range: the zeroed caret of the newest stable, non-deprecated release no higher than `latest` that
+ * passes the `bunfig.toml` release-age gate, never moving a range down a line. `registry` is the
+ * registry base URL, so a test can serve a fixture.
  */
 export const surveyPiPackages = (root: string, registry: string = REGISTRY) =>
   Effect.gen(function* () {
     const table = yield* readPiPins(root)
-    const releases = yield* resolveAll(Object.keys(table), (name) => releaseOf(name, registry))
+    const gate = yield* readReleaseGate(root)
+    const releases = yield* resolveAll(Object.keys(table), (name) =>
+      releaseOf(name, registry, REGISTRY_TIMEOUT_MS, gate),
+    )
     const pins: Array<Pin> = []
     const latest = new Map<string, string>()
     for (const [name, current] of Object.entries(table)) {

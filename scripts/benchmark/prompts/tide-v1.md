@@ -1,0 +1,48 @@
+# Tide: five design visions
+
+You are designing the front end of Tide, a personal day planner. Tide has three parts that work together:
+
+- a timeline of the day, onto which you drag tasks to schedule them
+- a focus timer that runs against the timeline: starting it on a task shows time passing on the timeline and the task's remaining time
+- a weekly review that summarizes how the week went: time planned and time focused, tasks done, and how each day compared
+
+Work alone and without asking questions. Nobody will answer them, so settle every choice yourself and keep going until the work is done.
+
+## What to build
+
+The current folder holds a Next.js starter: React with the React Compiler, strict TypeScript, Base UI (`@base-ui/react`), Tabler Icons (`@tabler/icons-react`) and Geist, built as a static export. Build five distinct design visions of Tide in it. A vision is a complete, separate design of the whole product (the timeline, the focus timer and the weekly review), not a theme of one layout. Each vision has its own concept and differs from the others in layout, typography, color and motion, not only in palette. Someone who sees two of them side by side should not take them for variations of one design.
+
+Every vision offers the same things, so the visions can be compared:
+
+- a timeline for today with a few example tasks already on it, and a list of unscheduled tasks to drag onto it; dragging works with a pointer and has a keyboard alternative
+- adding, editing, completing and removing a task
+- a focus timer you can start, pause and stop on a task, running against the timeline
+- a weekly review view, with made-up but plausible data for the past week
+
+Keep the data in memory with example content in one shared module, so no vision needs a server or the network. Load nothing from the network at run time: no remote fonts, images or scripts. Geist is already installed and wired in, so use it where it suits a vision and use others only if they are installed packages.
+
+## The bar
+
+Each vision must be:
+
+- interactive: every control does what it says, state changes show at once, and nothing is a dead mockup
+- fluid: it feels smooth under a pointer and a keyboard, with no layout jumps, janky drags or flashes while it updates
+- animated with taste: motion is sensible and elegant, it explains a change or gives feedback, and it follows `prefers-reduced-motion`
+- accessible: usable with a keyboard alone, with visible focus, correct semantics and labels, enough contrast, and a good experience with a screen reader
+- responsive: it fills the page on its own, from a 375 px phone to a 1280 px desktop, and stays usable at every width in between
+
+Use Base UI for the interactive primitives it provides and Tabler Icons for icons where they fit. You may add dependencies with `bun add` when a design needs them.
+
+## The five visions
+
+The five visions are five separate routes of the app: `/vision/1` to `/vision/5`, under `app/vision/<n>/`. They exist as placeholders today. Replace each placeholder with a real vision, and keep the routes where they are: the home page `/` links to the five.
+
+## Done
+
+Work until the project is finished:
+
+- `bun run build`, `bun run typecheck` and `bun run lint` all pass
+- the five routes render at `/vision/1` to `/vision/5` in the static export, each unlike the others
+- the browser console stays clean on every vision
+
+When you finish, say in a few sentences what each of the five visions is.

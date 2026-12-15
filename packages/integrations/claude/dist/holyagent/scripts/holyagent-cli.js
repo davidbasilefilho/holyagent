@@ -124,13 +124,13 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/bd0re4mf.js";
+} from "./chunks/qcw3wy5n.js";
 import"./chunks/y1p4fnfh.js";
 import {
   inCloudSession,
   providerEnv,
   detectForm
-} from "./chunks/560hawhk.js";
+} from "./chunks/9htf9cvy.js";
 import {
   Usage
 } from "./chunks/v64395bq.js";
@@ -143,11 +143,11 @@ import {
   harnessOf,
   telemetryFolder
 } from "./chunks/wkjcehpa.js";
-import"./chunks/7p8m2gpg.js";
 import {
   commandName,
   recordRun
-} from "./chunks/cxa31f0h.js";
+} from "./chunks/3q145acj.js";
+import"./chunks/7p8m2gpg.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -156,7 +156,7 @@ import"./chunks/0sncb949.js";
 import"./chunks/6wm1b8am.js";
 import {
   version
-} from "./chunks/jvec73we.js";
+} from "./chunks/k3ax2fb9.js";
 import {
   spawn
 } from "./chunks/40xk4zkv.js";
@@ -1675,7 +1675,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/rt2nrste.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/3wprb54y.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1698,7 +1698,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/jzjbx51s.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/wskbt0d7.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2299,11 +2299,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/3ypd84kj.js"));
+var repository = () => promise(() => import("./chunks/8fkyw0he.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/tpneyrjj.js")),
-  promise(() => import("./chunks/x7ddng26.js"))
+  promise(() => import("./chunks/z2nwyqdc.js")),
+  promise(() => import("./chunks/wwhms2qd.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2454,7 +2454,7 @@ var TELEMETRY_STATUS = {
   usage: "telemetry",
   summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
     "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
   ],
   flags: {},
@@ -2470,10 +2470,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/6s2vkt0v.js")),
+  promise(() => import("./chunks/0pk9jqns.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/zv7ae5eq.js"));
+var meterModule = () => promise(() => import("./chunks/7pd53cax.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -2940,7 +2940,10 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   if (surface === "agent") {
     const stdout = emitted.join("");
     if (output instanceof Verbatim)
-      return toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code);
+      return {
+        ...toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code),
+        ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
+      };
     if (output instanceof Streamed)
       return toon({ exitCode: output.code, stdout, stderr: "" }, output.code);
     if (output instanceof WithTrailer)
@@ -2951,7 +2954,8 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
     return {
       stdout: plainText(output.stdout),
       stderr: plainText(output.stderr),
-      code: output.code
+      code: output.code,
+      ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
     };
   if (output instanceof Streamed)
     return { stdout: emitted.join(""), stderr: "", code: output.code };
@@ -2971,14 +2975,22 @@ var agentHint = (tag, hint) => {
 var failed = (error, env, surface) => hostForText(env).pipe(map3((agent) => {
   const { tag, message, hint, code } = describeFailure(error, wordsFor(agent));
   if (surface === "agent")
-    return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code);
+    return {
+      ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),
+      errorTag: tag
+    };
   if (surface === "public")
     return { stdout: "", stderr: `Error: ${message}
 ${hint}
-`, code };
-  return { stdout: "", stderr: `error: ${tag}: ${message}
+`, code, errorTag: tag };
+  return {
+    stdout: "",
+    stderr: `error: ${tag}: ${message}
 hint: ${hint}
-`, code };
+`,
+    code,
+    errorTag: tag
+  };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
@@ -3020,6 +3032,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
       command: commandName(argv, commands),
       durationMs: performance.now(),
       exitCode: result.code,
+      ...result.errorTag === undefined ? {} : { errorTag: result.errorTag },
       harness: harnessOf(process.env),
       env: process.env
     });

@@ -6,15 +6,21 @@ import { LEGACY_MACHINE } from "./machine.ts"
 import type { RunRecord } from "./record.ts"
 
 /**
- * The fields of a run record the report reads. The report decodes only these, so a record that
- * gained a field since, or came from a newer version, still counts.
+ * The fields of a run record. The report needs only the first five; the others are optional, so a
+ * record from before they were written still counts, and they are listed so that a record of this
+ * version has no field the schema does not know. A record that gained a field since, or came from a
+ * newer version, still counts, because the report accepts excess properties (see below).
  */
-const RecordFields = Schema.Struct({
+export const RecordFields = Schema.Struct({
   at: Schema.String,
   command: Schema.String,
   ms: Schema.Finite,
   exit: Schema.Int,
   version: Schema.String,
+  harness: Schema.optionalKey(Schema.String),
+  os: Schema.optionalKey(Schema.String),
+  machine: Schema.optionalKey(Schema.String),
+  error: Schema.optionalKey(Schema.String),
 })
 
 // Excess properties are accepted on purpose, unlike at the other data boundaries of this repository
