@@ -15,7 +15,7 @@ You are the judge of one round of the frontend benchmark. Each run of the round 
 3. Score each vision against the anchors, not against the other run. Score distinctness against the other four visions of the same run.
 4. Give an integer in steps of 50. The anchors say what 0, 500 and 1000 mean; a score between them follows the defects you found. 1000 means you looked at every width and state you reached and found no defect, so use it rarely. A strong real-world site that you would hold up as a reference scores about 800 on its mean over the 15 criteria; calibrate to that.
 5. Give each score one line of evidence that names the size, the interaction and the visible result. A reader must be able to check the number from the line.
-6. For each concrete defect worth fixing, add an element note to its vision: the element, the criterion it belongs to, the widths where it shows, and a note with steps, the expected result and the actual result. Rank the notes of a run from 1 (the defect that costs the most) and mark polish `optional`.
+6. For each concrete defect worth fixing, add an element note to its vision: the element, the criterion it belongs to, the widths where it shows, and a note with steps, the expected result and the actual result. Rank the notes of a run from 1 (the defect that costs the most) and mark polish `optional`. Give each note an `id` of the run label, the vision and its rank, such as `A1-2`, so a person can answer that exact point.
 7. Do not add scores into totals, use a 1 to 10 scale or compare against a maximum. The run's score is computed from your file: the mean of the 15 criterion means, each the mean over the five visions.
 
 ## What to write
