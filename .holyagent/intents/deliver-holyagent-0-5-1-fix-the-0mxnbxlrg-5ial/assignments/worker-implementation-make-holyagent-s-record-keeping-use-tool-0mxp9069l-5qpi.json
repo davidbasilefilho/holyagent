@@ -9,7 +9,7 @@
   },
   "slug": "make-holyagent-s-record-keeping-use-tool",
   "objective": "Make HolyAgent's record keeping use tool calls well. The user's words: \"dá pra encadear a chamada no shell, cara ... não tem por que fazer tanto de chamada. Tem que dar uma utilizada nisso também, né? Não é só cortar tudo. Tem que usar certo.\" / \"Otimizado, não utilizado ... isso deve ser uma regra generalizada ... não pode causar preocupação [no agente], mas deve levar ao caminho certo sem causar essa preocupação\" / \"se está tendo chamada desnecessária, é porque as instruções ou não estão levando [o agente] a fazer isso ... nem toda chamada de registro vai poder ser feita em uma tool call só. Então, depende da situação, é adaptativo e contextual.\" Measured on a long session: 239 of 812 root calls were holyagent-cli record calls, each rereading about 250k tokens of context.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "1) A general, contextual habit in the root text and the specialist method text of every model family: steps where the next only needs the previous step's result run in one shell call, passing ids or values through variables (record then dispatch; close, intent update and state sync; build then the gates); a step whose result needs judgment before the next ends the call. Written as a habit with its reason, no counts, limits or warnings. 2) Rewrite the instruction text that drives separate record calls (R-RECORDS and its neighbours in packages/runtime/src/instructions/requirements and every family translation, via the repository requirements skill): records change at the transitions another session needs (a merge, a blocker, a decision, the end of a turn), carried in the same call as the step that caused them where they only need its result. 3) CLI only where chaining cannot do the job: assignment create prints a bare id when asked (for example a --quiet or --id-only flag, pick the name that fits the CLI's existing flags), so id=$(... create ...) works; and assignment close/accept match a report evidence line keyed by the criterion's number as the brief lists it (for example C1:), alongside today's text and label matching, with the specialist brief showing those numbers and asking for that key. Update docs, the agent CLI output docs and tests."
   ],
@@ -56,5 +56,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T22:03:27.219Z"
+  },
   "createdAt": "2026-12-15T22:03:26.265Z"
 }
