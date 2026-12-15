@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxoon0z9-j0r4",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "Reviewer.security",
+    "kind": "reader"
+  },
+  "slug": "security-review-of-pr-331-scheduled",
+  "objective": "Security review of PR #331 (scheduled telemetry sync): the Bun.cron job registration, the launcher it runs, detached process spawns, the home guard, schedule.json and failure files, and the cloud end-of-turn sync",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: no edits and no version-control writes",
+    "Review the range origin/dev...feat/telemetry-scheduled-sync (head 9efa8f42b) in /home/user/holyagent-telemetry-schedule; the diff without generated files is the diff-file evidence"
+  ],
+  "criteria": [
+    {
+      "text": "No path lets another local user, a repository, a project file or an environment variable choose the command the scheduled job or launcher runs, and saved paths are validated before execution",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Files the job reads and writes (schedule.json, failure line, telemetry folder) are created with owner-only permissions where it matters and are not followed through symlinks into other locations",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No credential, token or personal data is written to the job entry, logs, failure files or telemetry records, and the privacy promise in docs/telemetry.md still holds",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The home guard and the undo path cannot register or remove a job for another account, and a test or sandbox HOME never leaves a real entry",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "diff-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxo0wjbf-f79d"
+  ],
+  "createdAt": "2026-12-15T12:33:20.565Z"
+}
