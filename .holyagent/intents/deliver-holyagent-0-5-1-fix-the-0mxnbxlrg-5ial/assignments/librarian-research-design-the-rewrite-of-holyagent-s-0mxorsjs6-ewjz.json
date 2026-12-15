@@ -1,0 +1,44 @@
+{
+  "id": "assignment-0mxorsjs6-ewjz",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 18,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "designer of the instruction rewrite from new requirements and model guides",
+    "kind": "reader"
+  },
+  "slug": "design-the-rewrite-of-holyagent-s",
+  "objective": "Design the rewrite of HolyAgent's requirements, the write-skills skill and every distributed instruction around the maintainer's principle and values, so the build that follows can redo requirements, write-skills (model guides for every family, a new GPT-6.3 guide) and then all instructions in one coherent pass",
+  "state": "Ready",
+  "scope": [
+    "Read first: docs/instruction-audit.md, docs/research/videos/ (README, notes, transcripts), docs/usage.md, docs/decisions.md; then the requirements tree (packages/runtime/src/instructions/requirements/), the requirements and write-skills skills (.claude/skills/requirements, .claude/skills/write-skills with references/model-guides.md and agent-skills-standard.md), the family instruction sets and the built root files",
+    "Propose: the consolidated values as requirement text; which requirements to merge, rewrite, drop or add; the write-skills rewrite with one model guide per supported family (Claude, GPT including GPT-6.3 from OpenAI's published guidance, Kimi, GLM, MiniMax and any other family the repository ships), each sourced; the past decisions in docs/decisions.md to change and why; the build order; and how the rewritten instructions are judged against the current ones (claude plugin eval suite or the existing evals) so nothing regresses"
+  ],
+  "constraints": [
+    "Maintainer's words: 'holyagent deve ser ergonomico para agentes e humanos, mas sendo humano.' Values as relayed: human first; ambition with evidence (@poteto's 'delusional' goals via hillclimb with guardrails per Theo); code answers before the model, plus minimal high-signal context; briefs state outcome and proof, not the how; fail loud and surface conflicts; no friction. Tests: 'ir adicionando teste sem criterio cria ineficiencia... tem que ter uma consolidação de testes' (strengthen, merge or property-test before adding). Removal is a goal of the reusable hillclimb ('só muda o goal'). 'json para agentes is not the way, toon is' (internal CLI TOON, public CLI TUI). The commit emoji convention stays repo-only. Read-only; report to /home/user/holyagent-work/reports/<assignment id>.md; sources for every model-guide claim; mark inference"
+  ],
+  "criteria": [
+    {
+      "text": "The design states the consolidated values as requirement text and maps each current requirement to keep, merge, rewrite or drop, with the reason, citing the audit, the video notes and usage data where they decide it.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives the write-skills rewrite with a sourced model guide per shipped family, GPT-6.3 included, and the decisions in docs/decisions.md to change with the reason for each.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives the build order, the files each step touches, and the evaluation that shows the rewritten instructions do not regress.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "design with sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:01:37.062Z"
+}
