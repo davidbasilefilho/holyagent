@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxop4fkv-moxw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "make-hook-telemetry-precise-telemetry",
+  "objective": "Make hook telemetry precise (telemetry audit row D): record the root-rules prompt hook and its PreToolUse gate under distinct command names, and take the harness from the environment instead of a literal",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer's words: \"se puder dar uma revisada na telemetria do holyagent pra melhorar a abrangência, precisão e profundidade dos dados\"",
+    "The audit at /home/user/holyagent-work/reports/assignment-0mxooty6c-7do0.md (sections 2 and 5, row D) is the design; add no record field, so the privacy promise is unchanged",
+    "No version-control writes; targeted tests plus mise run build, check, lint and fmt:check; the full suite runs in CI"
+  ],
+  "criteria": [
+    {
+      "text": "A PreToolUse payload records hook root-rules gate and a prompt payload records hook root-rules, the name chosen from a closed pair resolved from the payload; the harness of a hook record comes from the environment the hook runs in, not a hard-coded claude",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover both payloads and the harness resolution and fail without the change; a test asserts a record's key set equals the documented fields",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/telemetry.md lists the two hook names; build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/hook-entry.ts",
+    "packages/runtime/src/cli/root-rules-main.ts",
+    "packages/runtime/src/cli/cloud-gate.ts",
+    "packages/runtime/tests/hook-telemetry.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T12:46:52.639Z"
+}

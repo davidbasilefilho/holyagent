@@ -1,0 +1,80 @@
+{
+  "id": "assignment-0mxop4f41-6xst",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "make-a-benchmark-round-spend-less-of-the",
+  "objective": "Make a benchmark round spend less of the maintainer's Claude plan without weakening the comparison, and measure each run from its session stream (telemetry audit B1), using rounds 2026-12-web-1 and 2026-12-web-2",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer's words: \"e antes de voltar com o benchmark, se ela puder melhorar a eficiência do uso do meu plano no fluxo\" and \"ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"; no new round runs as part of this work",
+    "Never suggest spending more money; keep the approved design (5 types x HolyAgent vs the frontend-design skill, 5 visions per run, blind heavy judge) and the sandbox rules (dontAsk inside the Claude Code sandbox, no bypassPermissions, credential files denied)",
+    "The telemetry audit at /home/user/holyagent-work/reports/assignment-0mxooty6c-7do0.md, sections 3 and 5 (row B1), is the design for the stream metrics",
+    "Add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; make no version-control writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "A written breakdown of where round 2's plan usage went (per run and per model: tokens and cost including subagents, turns, retries, idle gaps, setup, and the judge) names the largest avoidable costs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A metrics.json per run, parsed from session.jsonl into numbers, ids and enums only (no stream text): cost and tokens per model, plan utilization delta, subagent spawned/completed/failed/refused counts, idle gaps, permission denials; the manifest's tokens count every model and a completed result is not overridden by a later timeout; the stop reason of a plan-limit wait is logged to round.log",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The runner reuses a stored baseline run when its cell is unchanged (same model, effort, harness version, prompt, starter and skill version), opt-out by flag, and the manifest records which runs were reused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A cheap preflight (one short session in the same sandbox and settings) runs before a round and stops it with a clear error when settings, sandbox, plugin or toolchain would make the round invalid, as round 1 was",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A run that makes no progress (no workspace change and no tool activity for a set time) is stopped early and recorded as stalled instead of burning its whole timeout",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the metrics parser on a synthetic stream fixture (never a copy of a real session), baseline reuse and its opt-out, the preflight's failure paths and the stall stop, against fakes",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes metrics, reuse, preflight and stall rules and the breakdown's findings; check, lint and fmt:check pass for the changed files",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-results-worker"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-benchmark"
+    }
+  ],
+  "dependencies": [
+    "assignment-0mxonsq00-3rqx"
+  ],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T12:46:52.034Z"
+}
