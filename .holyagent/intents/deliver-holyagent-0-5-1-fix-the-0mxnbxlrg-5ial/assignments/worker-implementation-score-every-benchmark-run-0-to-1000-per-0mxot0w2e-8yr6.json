@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxot0w2e-8yr6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 21,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the 0-1000 benchmark scoring",
+    "kind": "writer"
+  },
+  "slug": "score-every-benchmark-run-0-to-1000-per",
+  "objective": "Score every benchmark run 0 to 1000 per relevant criterion with their mean, per the maintainer: 'tem que ser de 0 a 1000, não até 750. extrapole os resultados atuais... cada iteração de uma categoria de round deve ter pontuação de critérios relevantes e a média deles'; a human evaluator can score each criterion and select elements in the artifact to describe what would be better; reference sites anchor about 800 on the scale ('deixar como 800 em vez do claude design').",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-bench-scores (branch feat/benchmark-scores from dev 8ef23aff). Design to follow: /home/user/holyagent/.git/holyagent/reports/assignment-0mxors458-vimo.md sections 1-5 (the results-worker branch it mentions is abandoned: map its publish/worker/site items onto nothing here; the new site in packages/designbench, built by another writer, reads the files this work produces). Converted data: /home/user/holyagent-work/reports/assignment-0mxors458-vimo.web-2-scores.json and .web-1-scores.json."
+  ],
+  "constraints": [
+    "Decisions: x100 extrapolation with an unbuilt vision at 0 (web-2 baseline 804, HolyAgent 644; web-1 invalid, excluded from deltas); the judge is the headline and the delta series, human scores shown beside it and never blended; steps of 50 are a prompt rule only; element notes keep optional selector and region (the human evaluator selects elements in captures).",
+    "Reference sites: add a schema for benchmark/references/<slug>.json holding only the link, the 15 per-criterion scores, the mean and a written description, plus the rule text that screenshots stay private and nothing (CSS, components, fonts, images) is copied; data for real sites is out of this Assignment (a later evaluator fills it); no crawling",
+    "Recorded rounds' report.md stay as recorded; derivedFrom in scores.json explains the conversion",
+    "No version-control writes and nothing under .git or .holyagent; report changed paths and the exported schema path the site should import"
+  ],
+  "criteria": [
+    {
+      "text": "scripts/benchmark/rubrics/web-v1.ts defines the 15 web criteria with 0/500/1000 anchors, and scripts/benchmark/scores.ts an Effect Schema Evaluation (judge, human, rule evaluators; exactly 5 visions x 15 criteria per run; element notes) and Reference, decoded with onExcessProperty error, with run and criterion mean helpers",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "benchmark/rounds/2026-12-web-2/judge/scores.json and 2026-12-web-1/judge/scores.json decode and recompute to 804/644 and 0/0",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A pinned judge prompt scripts/benchmark/prompts/judge-web-v1.md asks for per-vision 0-1000 scores per criterion with one evidence line each and writes judge/scores.json; its hash is pinned where assets.ts pins prompts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "benchmark/hillclimb.md's criteria and frozen rubric name the judge mean 0-1000 and rubric web-v1, and reference anchors near 800",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "scores.test.ts covers decode refusals (wrong count, out-of-range, excess keys), means, and the two recorded files; mise run build, check, lint, fmt:check and the touched benchmark tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark/rubrics",
+    "scripts/benchmark/scores.ts",
+    "scripts/benchmark/scores.test.ts",
+    "scripts/benchmark/prompts",
+    "scripts/benchmark/assets.ts",
+    "scripts/benchmark/assets.test.ts",
+    "benchmark/rounds",
+    "benchmark/references",
+    "benchmark/hillclimb.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:36:05.846Z"
+}
