@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxos4sno-lf60",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 19,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "repairer of the scheduled telemetry re-review findings",
+    "kind": "writer"
+  },
+  "slug": "fix-re-review-findings-n1-n2-and-n3-on",
+  "objective": "Fix re-review findings N1, N2 and N3 on feat/telemetry-scheduled-sync (worktree /home/user/holyagent-telemetry-schedule, head 1a64b0121) so no environment variable of any run, including setup, can choose the CLI the scheduled job runs, and no file the job loads or folder above it can be altered by another account or group",
+  "state": "Ready",
+  "scope": [
+    "N1: stop taking harness folders from the environment, setup and telemetry register included. The job searches only the account's standard locations plus folders written in the user config (or passed as explicit setup flags, saved in the user config), and the CLAUDE_CONFIG_DIR, BUN_INSTALL, PI_CODING_AGENT_DIR and CODEX_HOME of a run are never saved. Reword docs/telemetry.md to say exactly that, and replace the test that asserts the old behaviour (telemetry-security.test.ts:188-190) with one that reproduces R-B and fails on 1a64b0121",
+    "N2: apply the launcher's flaw check (and trustedPath at registration) to every folder from the search root down to the script and to the files it loads (the scripts/ tree including chunks/, empty-bunfig.toml, package.json); test with a 0777 chunks folder (R-C)",
+    "N3: refuse before any write or chmod when the home is not the account's own (ownsHome false), and make the narrowing use lstat, skip links and require the uid to own the folder; test with R-D. Optional, if small: N4 restore a launcher whose body differs from what this version writes even with a newer header line, N9 a test for the wx flag"
+  ],
+  "constraints": [
+    "Report and reproductions: /home/user/holyagent-work/reports/assignment-0mxorpo3f-3gue.md. Repository rules in AGENTS.md (Effect, Bun, JSDoc). No version-control writes; no edits under .git or .holyagent; rebuild generated dist with mise run build"
+  ],
+  "criteria": [
+    {
+      "text": "No environment variable of any run, setup and telemetry register included, changes the folders or CLI the scheduled job uses; folders come only from standard locations and the user config, and R-B no longer runs the project's script.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The launcher and registration refuse a CLI whose folders from the search root down, or whose loaded files (scripts tree, bunfig, package.json), fail the owner and write-bit rules, and the refusal is recorded in the one-line notice (R-C).",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A run whose home is not the account's own writes and chmods nothing in the telemetry folder, and narrowing never follows a link or changes a folder the uid does not own (R-D).",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fix has a test that fails on 1a64b0121 and passes after; mise run build, check, lint and fmt:check and the telemetry tests pass.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/src/cli/telemetry.ts",
+    "packages/runtime/src/setup",
+    "packages/core/src/config/user-file.ts",
+    "packages/core/src/setup/atomic-file.ts",
+    "packages/runtime/tests",
+    "packages/core/tests/atomic-file.test.ts",
+    "docs/telemetry.md",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist",
+    "packages/integrations/pi/dist-standalone"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxop1hsg-5qga",
+  "createdAt": "2026-12-15T14:11:08.436Z"
+}
