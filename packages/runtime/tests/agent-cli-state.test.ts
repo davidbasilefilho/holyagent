@@ -144,7 +144,10 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const cloudOutput = ["--output", "candidate.zip"]
     const agentSetup = await agentCli("setup")
     expect(toon(agentSetup)).toMatchObject({
-      commands: [{ usage: expect.stringContaining("setup codex cloud [") }],
+      commands: expect.arrayContaining([
+        expect.objectContaining({ usage: expect.stringContaining("setup codex cloud [") }),
+        expect.objectContaining({ usage: "setup status" }),
+      ]),
     })
     const publicCodexHelp = await publicCli("setup", "codex", "--help")
     expect(publicCodexHelp.code).toBe(0)

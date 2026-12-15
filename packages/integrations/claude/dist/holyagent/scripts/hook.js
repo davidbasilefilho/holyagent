@@ -13323,7 +13323,7 @@ var init_package = __esm(() => {
 import { existsSync as existsSync3, readdirSync as readdirSync3 } from "fs";
 import { homedir as homedir3 } from "os";
 import { isAbsolute as isAbsolute13, join as join39, resolve as resolve15 } from "path";
-var EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set = (value) => {
+var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
 }, harnessOf = (env) => {
@@ -13355,6 +13355,7 @@ var EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set = (value) =
 };
 var init_folder = __esm(() => {
   init_dist();
+  HARNESSES = ["claude", "pi", "codex"];
 });
 
 var ERROR_NAMES, UNLISTED_ERROR = "Other", NAMES, errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
@@ -13623,7 +13624,7 @@ var exports_setting = {};
 __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
   telemetryConfigProblem: () => telemetryConfigProblem,
-  telemetryDecided: () => telemetryDecided,
+  telemetryConfigured: () => telemetryConfigured,
   telemetryEnabled: () => telemetryEnabled,
   telemetryFlags: () => telemetryFlags,
   telemetryMachineName: () => telemetryMachineName,
@@ -13636,11 +13637,11 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 }, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
   enable: resolved(config, integration, "enable") ?? true,
   autosync: resolved(config, integration, "autosync") ?? false
-})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryDecided = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
+})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
-  "enable"
-]) !== undefined)), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+  name
+]) !== undefined))), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync3(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
   return typeof value === "string" && isMachineName(value) ? value : undefined;
 }), orElseSucceed2(() => {
@@ -29798,7 +29799,7 @@ init_environment2();
 init_scope();
 init_settings2();
 init_shell();
-var setupNotice = (env, cwd) => {
+var setupLacks = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
@@ -29815,6 +29816,13 @@ var setupNotice = (env, cwd) => {
     const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
     return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
   });
+  return missing.pipe(orElseSucceed2(() => []), map5((keys) => [
+    ...isNone2(ctx7) ? ["ctx7"] : [],
+    ...keys.length === 0 ? [] : ["user settings keys"]
+  ]));
+};
+var setupNotice = (env, cwd, found) => {
+  const cloud = inCloudSession(env);
   const kept = gen2(function* () {
     const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
     const files = [
@@ -29826,18 +29834,15 @@ var setupNotice = (env, cwd) => {
   const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
     return;
   })));
-  const gapsFound = missing.pipe(orElseSucceed2(() => []));
+  const gapsFound = found === undefined ? setupLacks(env, cwd).pipe(map5((lacks) => ({ lacks, questions: [] }))) : succeed6(found);
   const windowless = cloud ? gen2(function* () {
     const others = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
     return yield* compactionWindowDefaulted(env, userFiles(env).settings, others);
   }).pipe(orElseSucceed2(() => false)) : succeed6(false);
-  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([keys, overridden, defaulted, channel]) => {
-    const lacks = [
-      ...isNone2(ctx7) ? ["ctx7"] : [],
-      ...keys.length === 0 ? [] : ["user settings keys"]
-    ];
+  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([{ lacks, questions }, overridden, defaulted, channel]) => {
     const skill = "Load the holyagent:setup skill before the user's task.";
-    const incomplete = lacks.length === 0 ? undefined : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    const asks = questions.length === 0 ? "" : ` Questions open: ${questions.join(", ")}.`;
+    const incomplete = lacks.length === 0 && questions.length === 0 ? undefined : lacks.length === 0 ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}` : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`;
     const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter((line) => line !== undefined);
     return lines.length === 0 ? undefined : lines.join(" ");
@@ -29877,16 +29882,41 @@ var cloudRunNotice = (env, setup) => gen2(function* () {
     return setup !== undefined && namesCloudSetupLine(setup) ? undefined : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`;
   if (run.failed.length > 0)
     return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`;
-  return run.channel === null ? `holyagent: the release channel of the environment's setup line is not chosen, so it runs latest. ${skill} It asks once and saves the answer on the line.` : undefined;
+  return;
 });
 init_dist();
-init_record2();
+
+init_dist();
+init_folder();
 init_setting();
-var telemetryNotice = (env) => gen2(function* () {
-  if (optedOut(env) || !(yield* integrationEnabled(env, "claude")) || (yield* telemetryDecided(env)))
-    return;
-  const skill = "Load the holyagent:setup skill before the user's task";
-  return inCloudSession(env) ? `holyagent: telemetry is not chosen yet (recording is on by default, into this container only, which is lost when the session ends). ${skill}: it asks once, applies the answers here and saves them as flags on the line of the claude.ai environment's setup script, so a new session does not ask again.` : `holyagent: telemetry is not chosen yet (recording is on by default and nothing leaves this machine until a remote is set). ${skill}: it asks once and saves the answers, so a later session does not ask again.`;
+init_shared_remote();
+var telemetryDecided = (env) => gen2(function* () {
+  if (yield* telemetryConfigured(env))
+    return true;
+  if ((yield* readSharedRemote(env)) !== undefined)
+    return true;
+  for (const harness of HARNESSES)
+    if (yield* hasOrigin(telemetryFolder(harness, env, Bun.main)))
+      return true;
+  return false;
+});
+
+init_record2();
+var TELEMETRY_QUESTION = "telemetry";
+var CHANNEL_QUESTION = "release channel";
+var setupGaps = (env, cwd) => gen2(function* () {
+  if (!(yield* integrationEnabled(env, "claude")))
+    return { lacks: [], questions: [] };
+  const lacks = yield* setupLacks(env, cwd);
+  const telemetry = !optedOut(env) && !(yield* telemetryDecided(env));
+  const channel = inCloudSession(env) && (yield* savedChannel(env)) === undefined;
+  return {
+    lacks,
+    questions: [
+      ...telemetry ? [TELEMETRY_QUESTION] : [],
+      ...channel ? [CHANNEL_QUESTION] : []
+    ]
+  };
 });
 init_dist();
 init_route();
@@ -38442,11 +38472,10 @@ var HOOK_COMMANDS = [
   hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the plugin version the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core) => gen2(function* () {
-      const incomplete = yield* setupNotice(call.env, call.cwd);
+      const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
       const notices = [
         incomplete,
         yield* cloudRunNotice(call.env, incomplete),
-        yield* telemetryNotice(call.env),
         yield* cloudCheckoutNotice(call)
       ];
       const modeUnset = stateModeUnset(call.cwd, call.env);
