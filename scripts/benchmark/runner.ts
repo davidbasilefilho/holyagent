@@ -16,6 +16,7 @@ import type { Harness } from "./harness.ts"
 import type { Attempt, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
 import {
   CACHE_DIR,
+  roundCacheDirectory,
   SETTINGS_FILE,
   ensureDirectory,
   fileExists,
@@ -37,6 +38,18 @@ export interface ConditionPlan {
   /** The hash of the frontend-design skill the baseline loads; absent for the HolyAgent run. */
   readonly frontendDesignHash: string | undefined
 }
+
+/** How long one session may run by default: five visions with background agents take most of it. */
+export const DEFAULT_TIMEOUT_MINUTES = 90
+
+/**
+ * The longest a run waits for the plan allowance to reset by default: one 5-hour window, with room
+ * for the margin and for a reset time stated a little late.
+ */
+export const DEFAULT_MAX_WAIT_MINUTES = 330
+
+/** How long past the stated reset time a run waits before it resumes. */
+export const PLAN_LIMIT_MARGIN_MS = 2 * 60_000
 
 /** How a rate-limited session is retried: waits double from `baseMs` up to `maxMs`. */
 export interface Backoff {
@@ -64,13 +77,25 @@ export interface RoundConfig {
   /** The directories of the binaries a session runs, opened for reading inside the sandbox. */
   readonly toolchainDirs: ReadonlyArray<string>
   readonly backoff: Backoff
+  /**
+   * The longest a run waits for a plan limit to reset ({@link PLAN_LIMIT_MARGIN_MS} included). A
+   * limit that resets later, or states no reset time, stops the round.
+   */
+  readonly maxWaitMs: number
 }
 
 /** The effects a round needs from its surroundings; tests replace them. */
 export interface RunnerDeps {
   readonly harness: Harness
-  /** Makes the fresh folder a run works in from the starter. */
-  readonly prepare: (starter: string, workspace: string) => Effect.Effect<unknown, WorkspaceFailed>
+  /**
+   * Makes the fresh folder a run works in from the starter, installing its dependencies through the
+   * round's shared install cache (which only the runner writes).
+   */
+  readonly prepare: (
+    starter: string,
+    workspace: string,
+    cacheDirectory: string,
+  ) => Effect.Effect<unknown, WorkspaceFailed>
   /** Captures a finished run's gates and files. */
   readonly capture: (input: {
     readonly runId: string
@@ -120,6 +145,15 @@ interface CellResult {
   readonly stop: Stop | undefined
 }
 
+/**
+ * How long to wait for a plan limit that resets at `resetsAt`, margin included; undefined when no
+ * usable reset time was stated.
+ */
+export const planLimitWait = (resetsAt: string | undefined, now: Date) => {
+  const reset = resetsAt === undefined ? Number.NaN : Date.parse(resetsAt)
+  return Number.isNaN(reset) ? undefined : Math.max(0, reset - now.getTime()) + PLAN_LIMIT_MARGIN_MS
+}
+
 /** A stop that left no record: the run is repeated when the round is called again. */
 const stopped = (stop: Stop): CellResult => ({ recorded: false, stop })
 
@@ -143,14 +177,22 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
     const workspace = join(dir, WORKSPACE_DIR)
     const attempts: Array<Attempt> = []
     const runStarted = deps.now()
+    // The tries that hit the rate limit use up the backoff; a wait for the plan allowance does not.
+    let rateLimited = 0
+    let waitedFor: string | undefined
     for (let attempt = 1; ; attempt += 1) {
       // A try that was rate limited left its folder behind; each try starts from a fresh copy.
       yield* removePath(dir)
       yield* ensureDirectory(dir)
       const promptFile = join(dir, "prompt.md")
       yield* writeText(promptFile, config.prompt.text)
-      yield* deps.prepare(config.starter.dir, workspace)
-      // The run's own confinement: the sandbox settings, and an install cache inside the run.
+      // The round's shared cache, outside the run folder that each try clears, serves only the
+      // runner's own install before the session: the starter's dependencies download once for the
+      // round. The session never writes it, so no run can influence the next through it.
+      const sharedCache = roundCacheDirectory(config.out, config.round)
+      yield* ensureDirectory(sharedCache)
+      yield* deps.prepare(config.starter.dir, workspace, sharedCache)
+      // The session's own cache, inside the run, is the only install cache it may write.
       const cache = join(dir, CACHE_DIR)
       yield* ensureDirectory(cache)
       const settingsFile = join(dir, SETTINGS_FILE)
@@ -173,25 +215,43 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       })
       const attemptEnded = deps.now()
       if (outcome._tag === "PlanLimit") {
-        yield* removePath(dir)
-        return stopped({
-          reason: "plan-limit",
-          runId,
-          detail: outcome.detail,
-          resetsAt: outcome.resetsAt,
+        // Wait out a reset the session stated, unless it is too far away or already waited for
+        // (a limit that outlasts its own stated reset would loop).
+        const wait = planLimitWait(outcome.resetsAt, attemptEnded)
+        if (wait === undefined || wait > config.maxWaitMs || outcome.resetsAt === waitedFor) {
+          yield* removePath(dir)
+          return stopped({
+            reason: "plan-limit",
+            runId,
+            detail: outcome.detail,
+            resetsAt: outcome.resetsAt,
+          })
+        }
+        waitedFor = outcome.resetsAt
+        attempts.push({
+          startedAt: timestamp(attemptStarted),
+          endedAt: timestamp(attemptEnded),
+          outcome: "plan-limit",
+          backoffMs: wait,
         })
+        yield* deps.log(
+          `${runId}: plan limit, waiting ${Math.ceil(wait / 60_000)} min until ${outcome.resetsAt} and ${PLAN_LIMIT_MARGIN_MS / 60_000} min more, then resuming the run`,
+        )
+        yield* deps.sleep(wait)
+        continue
       }
       if (outcome._tag === "RateLimited") {
-        if (attempt >= config.backoff.maxAttempts) {
+        rateLimited += 1
+        if (rateLimited >= config.backoff.maxAttempts) {
           yield* removePath(dir)
           return stopped({
             reason: "rate-limit",
             runId,
-            detail: `still rate limited after ${attempt} tries: ${outcome.detail}`,
+            detail: `still rate limited after ${rateLimited} tries: ${outcome.detail}`,
             resetsAt: undefined,
           })
         }
-        const wait = backoffDelay(config.backoff, attempt, outcome.retryAfterMs)
+        const wait = backoffDelay(config.backoff, rateLimited, outcome.retryAfterMs)
         attempts.push({
           startedAt: timestamp(attemptStarted),
           endedAt: timestamp(attemptEnded),
@@ -234,6 +294,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         },
         startedAt: timestamp(runStarted),
         endedAt: timestamp(attemptEnded),
+        timeoutMs: config.timeoutMs,
         exit: {
           status,
           code: outcome.exitCode,

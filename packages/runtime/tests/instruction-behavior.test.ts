@@ -212,7 +212,6 @@ test("throwaway files and extra worktrees stay outside the project in every fami
   const rule = [
     "outside the project tree, in the scratchpad or the system temp area",
     "extra git worktrees",
-    "the usual sibling location for a worktree is not writable",
     "never inside the project",
   ]
   for (const family of FAMILIES) {

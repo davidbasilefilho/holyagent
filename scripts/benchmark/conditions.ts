@@ -114,11 +114,11 @@ export const toolchainDirectories = (
  *
  * - Claude Code's Bash sandbox is on and required (`failIfUnavailable`), with no unsandboxed retry
  *   (`allowUnsandboxedCommands: false`) and no excluded command. Sandboxed commands write only to
- *   the workspace, the temporary folder and `cacheDirectory` (the install cache of this run), and
- *   reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They cannot read
- *   {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the toolchain
- *   ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a condition
- *   runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
+ *   the workspace, the temporary folder and `cacheDirectory` (the install cache the round's runs
+ *   share), and reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They
+ *   cannot read {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the
+ *   toolchain ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a
+ *   condition runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
  * - The file tools (Edit and Write) sit outside the sandbox, so permission rules confine them: they
  *   are allowed in the working directory only, refused outside it, and refused on `.claude`. Reads
  *   outside the working directory are refused as well, and the web tools are denied.

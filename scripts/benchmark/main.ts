@@ -27,7 +27,7 @@ import { captureRun } from "./capture.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { claudeHarness } from "./harness.ts"
-import { runRound } from "./runner.ts"
+import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
 import { EFFORTS } from "./schema.ts"
 import { ensureDirectory, readManifest, WORKSPACE_DIR, writeCapture } from "./store.ts"
@@ -49,26 +49,25 @@ const integer = (name: string, value: string, minimum: number) =>
     ? Effect.succeed(Number(value))
     : Effect.fail(usage(`--${name} must be a whole number of at least ${minimum}`))
 
+/** The options of the `run` command, with their defaults. */
+export const RUN_OPTIONS = {
+  round: { type: "string" },
+  holyagent: { type: "string" },
+  model: { type: "string" },
+  effort: { type: "string" },
+  repeats: { type: "string", default: "1" },
+  out: { type: "string", default: DEFAULT_OUT },
+  "frontend-design": { type: "string" },
+  "timeout-minutes": { type: "string", default: String(DEFAULT_TIMEOUT_MINUTES) },
+  "max-wait-minutes": { type: "string", default: String(DEFAULT_MAX_WAIT_MINUTES) },
+  claude: { type: "string", default: "claude" },
+  repo: { type: "string", default: REPOSITORY_ROOT },
+} as const
+
 const run = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const { values } = yield* Effect.try({
-      try: () =>
-        parseArgs({
-          args: [...argv],
-          options: {
-            round: { type: "string" },
-            holyagent: { type: "string" },
-            model: { type: "string" },
-            effort: { type: "string" },
-            repeats: { type: "string", default: "1" },
-            out: { type: "string", default: DEFAULT_OUT },
-            "frontend-design": { type: "string" },
-            "timeout-minutes": { type: "string", default: "60" },
-            claude: { type: "string", default: "claude" },
-            repo: { type: "string", default: REPOSITORY_ROOT },
-          },
-          strict: true,
-        }),
+      try: () => parseArgs({ args: [...argv], options: RUN_OPTIONS, strict: true }),
       catch: (cause) => usage(String(cause)),
     })
     const round = yield* flag("round", values.round)
@@ -81,6 +80,7 @@ const run = (argv: ReadonlyArray<string>) =>
     ).pipe(Effect.mapError(() => usage(`--effort is one of ${EFFORTS.join(", ")}`)))
     const repeats = yield* integer("repeats", values.repeats, 1)
     const minutes = yield* integer("timeout-minutes", values["timeout-minutes"], 1)
+    const maxWaitMinutes = yield* integer("max-wait-minutes", values["max-wait-minutes"], 0)
     const out = resolve(values.out)
     const assets = join(out, "assets")
 
@@ -122,6 +122,7 @@ const run = (argv: ReadonlyArray<string>) =>
       timeoutMs: minutes * 60_000,
       toolchainDirs: toolchainDirectories(),
       backoff: { maxAttempts: 6, baseMs: 60_000, maxMs: 30 * 60_000 },
+      maxWaitMs: maxWaitMinutes * 60_000,
     }
     const logFile = join(out, round, "round.log")
     const log = (line: string) =>

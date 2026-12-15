@@ -24,7 +24,7 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
 
-Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: its lint, tests, build and commits pick up what lies inside. When the usual sibling location for a worktree is not writable, use the temp area, never inside the project.
+Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up.
 
 ## State records
 
@@ -48,7 +48,7 @@ Leave to the root every command that changes git, GitHub or holyagent-cli state 
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search with Grep and Glob, or with the machine's `rg`, `fd`, `grep` or `find` through Bash. Always pass `rg` a path, for example `.`, because it waits on stdin without one.
 - A read-only agent's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search.
 - Put independent reads, searches and checks in one message.

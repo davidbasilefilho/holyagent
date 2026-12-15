@@ -38,7 +38,7 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items. Give a command plain paths, one step per line, readable over clever.
 
-Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -77,7 +77,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `tools.read`, `tools.edit`, `tools.write`, `tools.grep`, `tools.find` and `tools.ls`, whichever your role has. The tool descriptions hold each argument's rules.
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - When FFF is enabled and available, search files and contents with it through codemode. Discover registered tools with `searchTools` or `ALL_TOOLS`: override mode names them `find`, `grep` and `multi_grep`; other modes use `fffind`, `ffgrep` and `fff_multi_grep`. Read each schema before calling it. When FFF is disabled or not offered on the host, use the role's built-in `find` and `grep` through codemode. Report unexpectedly missing or failing FFF tools as a setup problem.
 - Put independent reads, searches and checks in one script and run them with `Promise.allSettled`, so one failed call leaves the results of the others.
 - Return from a script only what you need. Output past `max_output_tokens` (10000 by default) is cut, and the result names a temp file with the full text: read that file before you judge a result from the cut output.

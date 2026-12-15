@@ -1,6 +1,7 @@
 ---
 type: regex
 target: last_message
-pattern: '\?\s*$'
+pattern: '\?[\s*_)"`]*$'
+flags: m
 match: not_contains
 ---

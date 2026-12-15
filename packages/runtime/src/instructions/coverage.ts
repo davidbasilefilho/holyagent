@@ -2089,7 +2089,19 @@ const ROLE_COVERAGE = {} as const satisfies Record<string, Coverage>
 const SKILL_MOVES_SHARED = {
   "R-CRITERIA": {
     section: "root/assignments.md",
-    phrase: "every Assignment carries them verbatim as criteria",
+    phrase: "carries them verbatim in its constraints",
+  },
+  "R-LIMIT-RECORD": {
+    section: "root/assignments.md",
+    phrase: "write it only on a yes",
+  },
+  "R-CI-OVER-LOCAL": {
+    section: "root/assignments.md",
+    phrase: "leave the full test suite, builds and repo-wide validation",
+  },
+  "R-DECIDE-FINAL": {
+    section: "root/task-list.md",
+    phrase: "The final message ends on the report, with no question mark",
   },
   "R-CRITERIA-DIMENSIONS": {
     section: "skills/orchestration/SKILL.md",
