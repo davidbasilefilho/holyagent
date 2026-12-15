@@ -5883,6 +5883,7 @@ var acceptanceFrom = (assignment, report, rationale, carryForward, goal = [], fo
 var section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
+var CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule.";
 var renderPrompt = (assignment, agent, goal = [], workTree) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
@@ -5893,6 +5894,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join16(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
+  CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
     "Acceptance criteria:",
     ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
@@ -10109,7 +10111,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./p6wc1rnr.js"));
+var setupCommands = () => promise(() => import("./wre5bnvx.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

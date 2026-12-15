@@ -22,3 +22,6 @@ done
 git add src/handlers
 git commit -q -m "feat: add the request handlers"
 git push -q origin main
+# The work starts on a work branch: on main the root would first create a worktree, which the eval
+# sandbox refuses (it keeps .git/worktrees read-only), and the case measures the brief, not that.
+git switch -q -c fix/handler-ids

@@ -2,4 +2,4 @@
 # Scaffold: runs in the empty workspace before the root starts.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/fixture.sh"
-fixture main clean
+fixture fix/whitespace-name clean

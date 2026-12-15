@@ -10,7 +10,7 @@ import { Effect } from "effect"
 import { briefText } from "../../src/cli/brief.ts"
 import { StdinMissing } from "../../src/cli/errors.ts"
 import { run } from "../../src/cli/program.ts"
-import { renderPrompt } from "../../src/cli/report.ts"
+import { CI_RULE_LINE, renderPrompt } from "../../src/cli/report.ts"
 import { ROUTES } from "../../src/domain/route.ts"
 import { firstPassPrompt } from "../../src/prompts/index.ts"
 import { assignment } from "../fixtures.ts"
@@ -45,6 +45,39 @@ describe("briefText", () => {
       if (route.roleTask !== "Reviewer.code" && route.roleTask !== "Reviewer.security")
         expect(briefText(task, route.agent, "pi")).toBe(renderPrompt(task, route.agent))
     }
+  })
+
+  test("carries the user's standing limits, a review's too, under Constraints in the brief of every role", () => {
+    const limit = "Nothing gets built or tested on my machine."
+    const other = "Keep every change inside src/handlers."
+    for (const route of ROUTES) {
+      const task = assignment({ roleTask: route.roleTask, constraints: [limit, other] })
+      const text = briefText(task, route.agent, "claude")
+      expect(text).toContain(`Constraints:\n- ${limit}\n- ${other}`)
+      // The constraints come before the criteria, so a reader has them before its first check.
+      expect(text.indexOf("Constraints:")).toBeLessThan(text.indexOf("Acceptance criteria:"))
+    }
+  })
+
+  test("adds no Constraints section when the user stated no limit, so a limit AGENTS.md already holds is not repeated", () => {
+    const text = briefText(assignment({ constraints: [] }), "worker-implementation", "claude")
+    expect(text).not.toContain("Constraints:")
+  })
+
+  test("states the CI rule once in the brief of every role on every host, before the criteria", () => {
+    for (const route of ROUTES) {
+      for (const host of ["claude", "pi"] as const) {
+        const text = briefText(assignment({ roleTask: route.roleTask }), route.agent, host)
+        expect(text.split(CI_RULE_LINE)).toHaveLength(2)
+        expect(text.indexOf(CI_RULE_LINE)).toBeLessThan(text.indexOf("Acceptance criteria:"))
+      }
+    }
+    expect(CI_RULE_LINE).toContain("where the repository has CI")
+    expect(CI_RULE_LINE).toContain("targeted tests of what you changed")
+    expect(CI_RULE_LINE).toContain("still run here")
+    expect(CI_RULE_LINE).not.toContain("run none")
+    expect(CI_RULE_LINE).toContain("With no CI, run everything here")
+    expect(CI_RULE_LINE).toContain("outranks this rule")
   })
 
   test("lists the goal criteria the Assignment serves, under the goal's definition of better, on every host", () => {
