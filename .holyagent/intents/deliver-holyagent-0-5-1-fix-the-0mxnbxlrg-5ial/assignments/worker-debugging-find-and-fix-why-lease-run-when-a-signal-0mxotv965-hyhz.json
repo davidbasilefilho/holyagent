@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxotv965-hyhz",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 23,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugger of the intermittent lease SIGTERM failure",
+    "kind": "writer"
+  },
+  "slug": "find-and-fix-why-lease-run-when-a-signal",
+  "objective": "Find and fix why 'lease run when a signal ends it > SIGTERM stops the command's whole process group, releases the lease and exits 143' (packages/runtime/tests/lease-cli.test.ts:266) sometimes ends with exit 143 but heavy-0.lease still present; seen in CI on PR #314 (2026-12-14) and PR #338 run 49567954598 job 152625280988 (2026-12-15), not reproduced locally in 45 runs with and without CPU load",
+  "state": "Ready",
+  "scope": [
+    "packages/runtime/src/cli/lease.ts (inherited(), the SIGTERM handler, releaseLeaseSync from packages/core/src/lease/lease.ts) and the test; the CI log is at /tmp/claude-0/s/171956625184/scratchpad/338-check.log"
+  ],
+  "constraints": [
+    "A diagnosis needs a reproduction that shows the cause (for example forcing the suspected window); a timing tweak in the test alone is not a fix",
+    "Never skip, weaken or retry the test to get green",
+    "No version-control writes and nothing under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "The cause is shown by a reproduction and the fix makes a signal that reaches lease run always release the lease before the exit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test fails without the fix (deterministically or by forcing the window) and passes with it; the existing test stays as strict",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint, fmt:check and the lease tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "reproduction",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/lease.ts",
+    "packages/runtime/tests/lease-cli.test.ts",
+    "packages/core/src/lease",
+    "packages/core/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:59:42.509Z"
+}
