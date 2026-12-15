@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0mxoq5ie2-6vf0",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 14,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the telemetry v2 schema and aggregation",
+    "kind": "writer"
+  },
+  "slug": "build-telemetry-v2-row-v1-of-the-design",
+  "objective": "Build telemetry v2 row V1 of the design: the v2 schema (session file, prompt kinds, normalized tokens, tool, hook and subagent stats, histograms, harness, machine and root summaries), layout path functions, aggregation and README rendering, as new files.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-telemetry-v2-schema (branch feat/telemetry-v2-schema from dev)."
+  ],
+  "constraints": [
+    "Follow the accepted telemetry v2 design at /home/user/holyagent-work/reports/assignment-0mxopaw0v-skkh.md (sections 1-5, 9); where this brief and the design differ, the design wins unless the brief names the change.",
+    "Records hold no prompt text, file paths, repository or branch names, server or custom agent names, account ids or personal data: counts, durations, token numbers, model ids and closed enums only. The public repository never names or links the maintainer's private telemetry repository (code, docs, tests, fixtures).",
+    "Repository rules (AGENTS.md): Effect for effects and tagged errors, no try/catch, new Promise, Promise statics or async functions in runtime and core source; Effect Schema at every data boundary decoded with onExcessProperty error; Bun APIs first; JSDoc on every export. Make no version-control writes and no edits under .git or .holyagent; report changed paths.",
+    "Maintainer, verbatim: \"tem que ter uso de tokens de cada tipo de tokens, uso de tokens médio por turn (uma fala do usuário até parar, sem contar steering no meio) também com a distribuição de tipos de tokens. custo equivalente na api, latência de várias etapas incluindo o turn inteiro, tool calls, hooks\" / \"turn não, prompt. chama de prompt isso mas separa isso de steering\" / \"e também tem que separar, um prompt enviado primeiramente, steering, e um prompt na mesma sessão depois de ter terminado\" / \"e também tem que contar subagentes e tudo mais / tudo de forma que funcione consistentemente nas integrações\".",
+    "Maintainer, verbatim: \"também tem que ter os dados agregados de todas a sessões de cada máquina e de todas as máquinas\" / \"e seria bom gerar um readme pro repo de telemetria de forma que dê pra visualizar os dados, com links para os READMEs de máquinas, e nos READMEs de máquinas tem os links pra READMEs de sessões\"."
+  ],
+  "criteria": [
+    {
+      "text": "Decoding refuses an extra key such as prompt text and a free-text tool name; mcp__x__y encodes as mcp and an unknown agent type as other.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "merge(A, B) equals the summary of all sessions, with exact sums and histogram counts, and the mean tokens per prompt leaves steering out.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root README links <id>/README.md and the machine README links sessions/<YYYY-MM>/<harness>-<key>.md, and the READMEs show the per-type token distribution, cost and latency summaries readably.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior above has a test in the new test files that fails without the code.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint and fmt:check pass.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry/v2",
+    "packages/runtime/tests/telemetry-v2-schema.test.ts",
+    "packages/runtime/tests/telemetry-v2-aggregate.test.ts",
+    "packages/runtime/tests/telemetry-v2-readme.test.ts"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-v2-schema"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/reports"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:15:42.554Z"
+}
