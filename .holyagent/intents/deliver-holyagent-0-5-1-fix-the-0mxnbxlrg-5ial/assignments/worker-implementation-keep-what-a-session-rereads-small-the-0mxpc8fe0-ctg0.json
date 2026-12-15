@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxpc8fe0-ctg0",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer who keeps the Intent's status short and replaceable",
+    "kind": "writer"
+  },
+  "slug": "keep-what-a-session-rereads-small-the",
+  "objective": "Keep what a session rereads small: the Intent carries one replaceable status instead of a growing log, the session-start status is short, and the root offers a fresh session at a natural break. Measured on a long session: the Intent held 50 dated 'assumptions' that were really status lines, the SessionStart status ran to 25 KB, and the root woke at 225k to 290k tokens of context; a fresh session that resumes from the durable state starts near 60k. The user's direction: \"eliminação de etapas desnecessárias\", without destroying HolyAgent's essence (the root owns the user relationship, specialists do bounded work, acceptance is by evidence, state is durable), with habits that are \"adaptativo e contextual\".",
+  "state": "Ready",
+  "scope": [
+    "1) Intent status: an optional single status field on the Intent (schema, decode with the existing excess-property rules, a CLI flag on intent update that replaces it, shown by intent show and status); the root text says to keep the next action, open PRs and blockers there, replacing it at each transition, and to keep assumptions for real assumptions. 2) Session-start and status output: print the Intent's objective, status, counts of requirements and assumptions, open Assignments and PRs, not the full requirement and assumption lists; the full record stays one intent show away. Find where the SessionStart context and the status view are built (packages/runtime/src/cli, the hooks, packages/core/src/api views). 3) A contextual root habit: when a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state, since the state makes resuming cheap; no question, no counts. Requirements via the repository requirements skill, every family, Codex generated text, docs and tests."
+  ],
+  "constraints": [
+    "The Claude root core has 2 characters spare and the gpt-6.2 Codex root 2 bytes: make room by tightening or replacing nearby text (for example the old record-keeping wording the status field supersedes), never by growing past the budgets or loosening the budget tests",
+    "Old Intent files without the status field must still decode; no migration rewrites records",
+    "Make no git writes at all and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "intent update can set and replace a single status, intent show and status display it, and old records without it still decode",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the session-start context and the status view show objective, status, counts and open work instead of the full requirement and assumption lists, and a test pins a size bound on a record with many assumptions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "every family's root text keeps the status replaceable and assumptions real, and offers a fresh session once at a natural break, as a contextual habit with its reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; size budgets and the requirements coverage table hold",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-run",
+    "gate-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T23:33:50.184Z"
+}
