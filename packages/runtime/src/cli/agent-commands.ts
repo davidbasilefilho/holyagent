@@ -8,6 +8,7 @@ import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
+import { SETUP_STATUS } from "./setup-status.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
@@ -16,8 +17,9 @@ import { USAGE_COMMANDS } from "./usage.ts"
 /**
  * The commands of the agent surface, in the order of {@link COMMANDS}: every command except the
  * setup, doctor, hook and browser-server groups, which the agent CLI never runs, and then the Codex
- * cloud setup. Listed from the groups themselves, so the agent CLI never loads the setup screen or
- * the hooks to find them; a test keeps the list equal to the filtered {@link COMMANDS}.
+ * cloud setup and `setup status`. Listed from the groups themselves, so the agent CLI never loads
+ * the setup screen or the hooks to find them; a test keeps the list equal to the filtered
+ * {@link COMMANDS}.
  */
 export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
@@ -33,6 +35,7 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...USAGE_COMMANDS,
   TELEMETRY_STATUS,
   CODEX_CLOUD_SETUP,
+  SETUP_STATUS,
 ]
 
 /** What the agent CLI runs: its commands and the adapters of its flag input. */

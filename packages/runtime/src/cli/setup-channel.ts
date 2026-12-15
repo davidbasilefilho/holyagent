@@ -7,7 +7,6 @@ import { bunxReleaseChannel } from "../../../core/src/setup/package-runner.ts"
 import { savedChannel } from "../setup/channel.ts"
 import { errorMessage } from "../setup/errors.ts"
 import { added, hint, present, type Report } from "../setup/report.ts"
-import { askChannel } from "../telemetry/choices.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -17,9 +16,7 @@ export interface ChannelStep {
   /** The `--channel` value, already checked, or undefined when the flag is not given. */
   readonly choice: string | undefined
   readonly dryRun: boolean
-  /** Interactive setup in a terminal: put the question while no answer is saved. */
-  readonly ask?: boolean
-  /** Say in one `~` line that no answer is saved, which is the skill's and a cloud run's cue. */
+  /** Say in one `~` line that no answer is saved: a cloud run's note, which is never asked here. */
   readonly remind?: boolean
   /**
    * The folder of the running package, which names the release a `bunx holyagent@<tag>` run was
@@ -43,13 +40,13 @@ const notChosen = (started: string | undefined) =>
 /**
  * Applies the release channel answer of a setup run and reports it:
  *
- * 1. `--channel`, else the answer the terminal setup asks for while none is saved, is saved as
- *    `releaseChannel` in the user config;
- * 2. With neither and none saved, a run that `remind`s says in one `~` line that the answer is open
- *    and that the cloud setup line runs `latest`, which is the cue to ask. The release a `bunx
- *    holyagent@latest` or `@dev` run was started as (see `bunxReleaseChannel`) is named in that
- *    line but never saved: it is where the run came from, not an answer, so the person is still
- *    asked and nothing is written unasked;
+ * 1. `--channel` is saved as `releaseChannel` in the user config. No terminal setup asks for it: the
+ *    channel picks the line of a cloud environment, so only a cloud session is asked (by the setup
+ *    skill, which `setup status` tells to);
+ * 2. With no flag and none saved, a run that `remind`s says in one `~` line that the answer is open
+ *    and that the cloud setup line runs `latest`. The release a `bunx holyagent@latest` or `@dev`
+ *    run was started as (see `bunxReleaseChannel`) is named in that line but never saved: it is
+ *    where the run came from, not an answer, so nothing is written unasked;
  * 3. A saved answer is never replaced except by `--channel`.
  *
  * A dry run reports what it would save and writes nothing. A failure to save an answer given on
@@ -58,11 +55,7 @@ const notChosen = (started: string | undefined) =>
 export const channelStep = Effect.fn("channelStep")(function* (step: ChannelStep) {
   const { env, choice, dryRun } = step
   const saved = yield* savedChannel(env)
-  const asked =
-    choice === undefined && saved === undefined && step.ask === true && !dryRun
-      ? yield* askChannel()
-      : undefined
-  const wanted = choice ?? asked
+  const wanted = choice
   if (wanted === undefined) {
     if (saved !== undefined || step.remind !== true) return { lines: [], ok: true } satisfies Report
     const roots =

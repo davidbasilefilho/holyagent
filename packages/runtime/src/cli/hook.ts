@@ -12,6 +12,7 @@ import { hasStateFolder } from "../hooks/state-folder.ts"
 import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
 import { setupNotice } from "../setup/check.ts"
 import { cloudRunNotice } from "../setup/cloud-run.ts"
+import { setupGaps } from "../setup/gaps.ts"
 import { isSessionId, markRulesDelivered, recordStartedVersion } from "../state/delivery.ts"
 import { io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -19,7 +20,6 @@ import { legacyFoldersWithState } from "../state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "../state/lock.ts"
 import { readOpenState, readState, type Snapshot } from "../state/store.ts"
 import { resolveState } from "../state/tree.ts"
-import { telemetryNotice } from "../telemetry/notice.ts"
 import { MessageRefused } from "../vcs/errors.ts"
 import { gitMaybe } from "../vcs/git.ts"
 import { inCloudSession } from "../vcs/identity.ts"
@@ -177,11 +177,16 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       const start = (core: string | undefined) =>
         Effect.gen(function* () {
           // Reads files and looks commands up; it installs and writes nothing (`holyagent setup` does).
-          const incomplete = yield* setupNotice(call.env, call.cwd)
+          // One in-process detector finds the missing items and the open questions; the one line
+          // names them, and the setup skill's `setup status` says what is known about each.
+          const incomplete = yield* setupNotice(
+            call.env,
+            call.cwd,
+            yield* setupGaps(call.env, call.cwd),
+          )
           const notices = [
             incomplete,
             yield* cloudRunNotice(call.env, incomplete),
-            yield* telemetryNotice(call.env),
             yield* cloudCheckoutNotice(call),
           ]
           // The state-mode line shows while no layer chose a mode and the project holds no Intent.

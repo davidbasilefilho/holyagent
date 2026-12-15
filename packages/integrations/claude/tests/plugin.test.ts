@@ -603,46 +603,54 @@ describe("the setup skill", () => {
     ).toEqual([])
   })
 
-  test("the model can load it, with a short description limited to an incomplete-setup, failed cloud run, telemetry or release channel report or a review, undo or turn-off request", () => {
+  test("the model can load it, with a short description limited to an incomplete-setup, open-question, failed cloud run or review, undo or turn-off request", () => {
     expect(field(text, "disable-model-invocation")).toBeUndefined()
     const description = field(text, "description") ?? ""
     // The description joins every session's context, so it stays one short sentence.
     expect(description.length).toBeLessThanOrEqual(160)
     expect(description).toContain("SessionStart reports HolyAgent setup incomplete")
-    expect(description).toContain("telemetry not chosen")
+    expect(description).toContain("open setup questions")
     expect(description).toContain("failed cloud run")
-    expect(description).toContain("no release channel")
     expect(description).toMatch(/review, undo or turn off/)
   })
 
-  test("it asks the telemetry questions when SessionStart says the choice is missing and saves the answers on the environment's script line, with a repository's URL and never create", () => {
-    expect(text).toContain("when SessionStart said telemetry is not chosen yet")
+  test("it asks only what `setup status` lists, through the question tool, and applies the answers as flags in one run", () => {
+    expect(text).toContain("with `status` in place of `$ARGUMENTS`")
+    expect(text).toContain("It is read-only")
+    expect(text).toContain("ask through the question tool")
+    expect(text).toContain("Ask only what `status` lists")
+    expect(text).toContain("one confirmation, not three questions")
+    expect(text).toContain(
+      "run step 1's command once with `--keep-effort` and every answer as a flag",
+    )
+    // The question texts live in `setup status`, not here.
+    expect(text).not.toContain("Record how HolyAgent's own commands")
+    expect(text).not.toContain("`Yes, record it (recommended)`")
+    expect(text).toContain("Run `--telemetry-remote create` once")
+  })
+
+  test("in a cloud session the answers are saved on the environment's script line, with a repository's URL and never create", () => {
     // The line carries the flags, so the next container writes the choice and nothing asks again.
     expect(text).toContain("put the flags inside the parentheses, before the closing one")
     expect(text).toContain("`--telemetry-remote <url>`")
-    expect(text).toContain("never `create`, which fails once the name is taken")
-    expect(text).toContain("Run `create` once")
+    expect(text).toContain("never `create`")
     // The host's environment tool shows the person a card; without it the line is given to paste.
     expect(text).toContain("`update_environment`")
     expect(text).toContain("the person approves the change on a card")
     expect(text).toContain("give the exact line to paste")
     expect(text).toContain("needs git push access to that repository from the container")
-    expect(text).not.toContain("A cloud session gets no such line")
   })
 
-  test("it asks which release the cloud line runs, says what each means, and builds the line from the answer", () => {
-    expect(text).toContain("the release channel, once, when SessionStart said it is not chosen")
-    expect(text).toContain("`latest, the newest stable release (recommended)`")
-    expect(text).toContain("`dev, the newest prerelease`")
-    expect(text).toContain("an exact version never changes")
-    expect(text).toContain("the plugin and the CLI the line runs can be different releases")
-    expect(text).toContain("`--channel latest|dev|<version>`")
+  test("the release channel is a cloud session's question only, and the line is built from the answer", () => {
+    expect(text).toContain("The release channel is a question only in a cloud session")
+    expect(text).toContain("a local session is never asked")
     expect(text).toContain("it is `holyagent@<channel>` and carries `--channel <channel>`")
     // The failed or missing run is reported next session, because the line ends in `|| true`.
     expect(text).toContain("Its `|| true` keeps a failed run from stopping the session")
-    expect(text).toContain("When it reported a failed cloud setup run")
-    expect(text).not.toContain("names the release this plugin shipped with")
+    expect(text).toContain("A failed cloud setup run")
     expect(field(text, "argument-hint")).toContain("[--channel latest|dev|<version>]")
+    // The wording of each channel lives in `setup status`.
+    expect(text).not.toContain("the newest stable release")
   })
 
   test("it names the switch that turns the Claude integration off and what it takes back", () => {
@@ -656,7 +664,7 @@ describe("the setup skill", () => {
     expect(text).not.toContain("Drop Claude Code's built-in git instructions?")
     expect(text).not.toContain("`Apply (recommended)` first")
     expect(text).toContain("--git-instructions apply")
-    expect(text).toContain("report in one or two lines what changed")
+    expect(text).toContain("say in one or two lines what changed")
     expect(text).toContain("go back to the user's task")
   })
 

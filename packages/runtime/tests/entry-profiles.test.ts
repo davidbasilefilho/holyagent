@@ -11,6 +11,7 @@ import { COMMANDS } from "../src/cli/commands.ts"
 import { type Profile, runWith } from "../src/cli/engine.ts"
 import { HOOK_PROFILE } from "../src/cli/hook-commands.ts"
 import { run } from "../src/cli/program.ts"
+import { SETUP_STATUS } from "../src/cli/setup-status.ts"
 import type { Host } from "../src/cli/types.ts"
 
 const host = (cwd: string): Host => ({
@@ -20,13 +21,14 @@ const host = (cwd: string): Host => ({
 })
 
 describe("the entries that load only the commands of their surface", () => {
-  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup", () => {
+  test("the agent profile is the full command set without setup, doctor, hook and browser-server, and then the Codex cloud setup and setup status", () => {
     const expected = [
       ...COMMANDS.filter(
         ({ path: [group] }) =>
           group !== "setup" && group !== "doctor" && group !== "hook" && group !== "browser-server",
       ),
       CODEX_CLOUD_SETUP,
+      SETUP_STATUS,
     ]
     expect(AGENT_PROFILE.commands.map(({ path }) => path.join(" "))).toEqual(
       expected.map(({ path }) => path.join(" ")),
