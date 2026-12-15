@@ -10,7 +10,7 @@
   },
   "slug": "propose-the-stack-and-backend-for-the",
   "objective": "Propose the stack and backend for the benchmark results site from the maintainer's list, with evidence, so the site can be rebuilt on it.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "The site shows benchmark rounds (scores per gate and vision, captures, judge reports, verdict) and changes across HolyAgent versions; the data is committed under benchmark/rounds/<round>/ (PR #334: manifest.json, capture.json, captures, judge/report.md per condition) and grows by one round per release or so. Publishing runs from a GitHub Actions workflow with the GitHub environment holyagent-designbench, on a new Cloudflare account named holyagent (designbench.holyagent.workers.dev). The stopped first version is on branch feat/benchmark-results-worker (scripts/benchmark/worker/, results.ts, publish.ts) for reference only. The benchmark prompt guidelines the maintainer refers to are in the repository under scripts/benchmark (the round prompt and its rules; find them on origin/dev in /home/user/holyagent-budget-scratch, detached at origin/dev, read only)."
   ],
@@ -53,5 +53,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T13:27:35.836Z"
+  },
   "createdAt": "2026-12-15T13:27:29.616Z"
 }
