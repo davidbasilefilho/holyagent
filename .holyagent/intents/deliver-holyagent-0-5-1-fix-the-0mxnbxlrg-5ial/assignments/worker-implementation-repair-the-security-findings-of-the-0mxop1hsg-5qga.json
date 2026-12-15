@@ -9,7 +9,7 @@
   },
   "slug": "repair-the-security-findings-of-the",
   "objective": "Repair the security findings of the review of PR #331 (scheduled telemetry sync) so no environment variable, project file, other marketplace or other account can choose or alter what the scheduled job runs",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "The review report is /home/user/holyagent-work/reports/assignment-0mxoon0z9-j0r4.md; fix F1 to F7 and the optional notes on overlap lock, undo of an orphan entry, the env opt-out and launcher downgrade",
@@ -75,5 +75,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxo0wjbf-f79d",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:45:56.863Z"
+  },
   "createdAt": "2026-12-15T12:44:35.537Z"
 }
