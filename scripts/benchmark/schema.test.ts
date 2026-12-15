@@ -36,6 +36,26 @@ describe("manifest decoding", () => {
     expect(baseline.hashes.frontendDesign).toHaveLength(64)
   })
 
+  test("the time limit and a plan-limit wait are recorded, and a manifest written before them still decodes", async () => {
+    const waited = aManifest("holyagent", {
+      timeoutMs: 5_400_000,
+      attempts: [
+        {
+          startedAt: "2026-12-14T10:00:00Z",
+          endedAt: "2026-12-14T10:05:00Z",
+          outcome: "plan-limit",
+          backoffMs: 3_600_000,
+        },
+        { startedAt: "2026-12-14T11:05:00Z", endedAt: "2026-12-14T11:20:00Z", outcome: "finished" },
+      ],
+    })
+    const decoded = await Effect.runPromise(decodeManifest("m", text(waited)))
+    expect(decoded.timeoutMs).toBe(5_400_000)
+    expect(decoded.attempts.map((a) => a.outcome)).toEqual(["plan-limit", "finished"])
+    const older = await Effect.runPromise(decodeManifest("m", text(aManifest("baseline"))))
+    expect(older.timeoutMs).toBeUndefined()
+  })
+
   test("an unknown field is refused at the top level and inside the cell", async () => {
     const top = await failure(decodeManifest("m", text({ ...aManifest("holyagent"), extra: 1 })))
     expect(top._tag).toBe("RecordInvalid")
