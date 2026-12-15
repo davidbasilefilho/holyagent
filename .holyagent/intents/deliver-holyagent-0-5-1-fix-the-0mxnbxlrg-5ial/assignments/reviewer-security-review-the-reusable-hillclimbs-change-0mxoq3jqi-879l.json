@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0mxoq3jqi-879l",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 13,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and code reviewer",
+    "kind": "reader",
+    "focus": "reusable hillclimbs"
+  },
+  "slug": "review-the-reusable-hillclimbs-change",
+  "objective": "Review the reusable hillclimbs change (branch feat/reusable-hillclimbs) for security and correctness before its PR into dev.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-hillclimbs (read only), range origin/dev...HEAD (HEAD cc29adb99). Diff without generated files: /tmp/claude-0/s/171956625184/scratchpad/hillclimbs-pr.diff. Writer report: /home/user/holyagent-work/reports/assignment-0mxop2q1k-ci4i.md."
+  ],
+  "constraints": [
+    "Maintainer decisions the feature implements: only this clone's records are used (a record from another clone stays pending until approved here); one neutral body for every harness; auto-invocable skills with a warning past 20; generated skills are git-excluded; an unset state mode saves as local; Pi gets a reload handoff. Judge against these, add no requirements."
+  ],
+  "criteria": [
+    {
+      "text": "Report every way a saved record, a state branch from another clone or a crafted name can write outside .claude/skills/, .agents/skills/ or .git/info/exclude, overwrite a file HolyAgent did not generate, or run as an approved skill without approval on this clone, each with a reproduction or source trace.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Report correctness bugs in save, list, show, approve, remove and start across the state modes, and missing tests for changed behavior, each with file and line.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Report readability or duplication findings worth fixing before merge.",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "findings with severity and file:line"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-hillclimbs"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxop2q1k-ci4i"
+  ],
+  "createdAt": "2026-12-15T13:14:10.989Z"
+}
