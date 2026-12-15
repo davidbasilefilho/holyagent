@@ -38,6 +38,8 @@ A repository's convention does not waive a rule that needs the user's approval.
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.

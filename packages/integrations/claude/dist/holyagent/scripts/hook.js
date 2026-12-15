@@ -16871,6 +16871,7 @@ init_route();
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var WRITERS_PER_CORE = 2;
 var WRITER_CORES = 1;
 var RAMP_MS = 60000;
 var RAMP_CORES = 0.5;
@@ -16882,7 +16883,7 @@ var writerBudget = (reading) => {
     ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
   ] : [
-    ["cores", cores],
+    ["cores", cores * WRITERS_PER_CORE],
     ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
@@ -16897,7 +16898,7 @@ var pinnedBudget = (value) => {
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
 };
-var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping);
+var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : budget.limit === "cores" && budget.reading.busyCores !== undefined ? `at most ${WRITERS_PER_CORE} writers per core; ${describeReading(budget.reading, ramping)}` : describeReading(budget.reading, ramping);
 var describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
   `${cores} cores`,
   `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
@@ -31092,7 +31093,7 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup or leaves files that fail its gates) is fixed on the spot too, measured like any other change, without proposing it to the user first. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 `;
 
 var precedence_default = `## Precedence
@@ -31103,6 +31104,8 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 var writing_default = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: its lint, tests, build and commits pick up what lies inside. When the usual sibling location for a worktree is not writable, use the temp area, never inside the project.
 `;
 
 var ROOT_CORE = [identity_default, precedence_default, writing_default, delegating_default, dispatch_default, task_list_default].map((text) => text.trim()).join(`

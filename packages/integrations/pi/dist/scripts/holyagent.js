@@ -13707,7 +13707,7 @@ var init_acceptance = __esm(() => {
   });
 });
 
-var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITER_CORES = 1, RAMP_MS = 60000, RAMP_CORES = 0.5, writerBudget = (reading) => {
+var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITERS_PER_CORE = 2, WRITER_CORES = 1, RAMP_MS = 60000, RAMP_CORES = 0.5, writerBudget = (reading) => {
   const cores = Math.max(1, Math.floor(reading.cores));
   const memory = Math.floor(reading.freeMemoryBytes / WRITER_MEMORY_BYTES);
   const limits = reading.busyCores === undefined ? [
@@ -13715,7 +13715,7 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITER_CORES = 1, RAMP_MS = 60
     ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
   ] : [
-    ["cores", cores],
+    ["cores", cores * WRITERS_PER_CORE],
     ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
@@ -13727,7 +13727,7 @@ var GIB, WRITER_MEMORY_BYTES, HEAVY_MEMORY_BYTES, WRITER_CORES = 1, RAMP_MS = 60
     limit: "pinned",
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
-}, describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping), describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
+}, describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : budget.limit === "cores" && budget.reading.busyCores !== undefined ? `at most ${WRITERS_PER_CORE} writers per core; ${describeReading(budget.reading, ramping)}` : describeReading(budget.reading, ramping), describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
   `${cores} cores`,
   `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
   `load ${loadAverage.toFixed(1)}`,
@@ -30115,7 +30115,7 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup or leaves files that fail its gates) is fixed on the spot too, measured like any other change, without proposing it to the user first. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 `;
 var init_task_list = () => {};
 
@@ -30128,6 +30128,8 @@ var init_precedence = () => {};
 var writing_default = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: its lint, tests, build and commits pick up what lies inside. When the usual sibling location for a worktree is not writable, use the temp area, never inside the project.
 `;
 var init_writing = () => {};
 
@@ -41341,6 +41343,8 @@ Take the light path by default:
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
+Friction that slows the loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is something to fix on the spot as part of the loop: make the fix as a trial, measure it like any other change, keep it only when the loop gets faster or cleaner, and do not propose it to the user first.
+
 Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
@@ -41921,7 +41925,7 @@ Use \`assignment create\`, then \`plan\`, and start from the route it recommends
 
 ## Order of work
 
-Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade.
+Start independent Assignments together, each writer in its own git worktree from the intended base (kept outside the project tree), removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade. When the CLI holds a ready independent item over the writer budget (\`OverBudget\`) and you would otherwise only wait for the running writers, do that item yourself: record it as direct work where the rules require an Assignment, and release it to a writer if a slot frees before you have made headway. The budget limits writers, not you, and waiting idle on ready work only costs time.
 
 - Before dispatching parallel writers, list each Assignment's predicted paths and the hot shared files (registries, manifests, lockfiles, barrel files, test indexes, shared types). Give each hand-written hot file one owner per wave and move other writers' changes to it to the next wave. Never merge a generated file; rebuild it with the project's build task after merging. Merge branches in dependency order, then rebuild once and run one full verify.
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
@@ -42477,6 +42481,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -42591,6 +42597,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -42707,6 +42715,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -42821,6 +42831,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -42937,6 +42949,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -43051,6 +43065,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -43218,6 +43234,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -43332,6 +43350,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -43498,6 +43518,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -43612,6 +43634,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -43777,6 +43801,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -43951,6 +43977,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## Delegating
 
 Delegate when the work splits into independent pieces large enough to repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean. Otherwise work directly when the host and repository allow it, bounded edits and their checks included. Record direct work as an Assignment (\`assignment start <id>\`, no agent, brief or launch to record; close it with your own report and the evidence) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel as the \`orchestration\` skill says, and keep your own edits out of paths a writer owns. Carry the exact approval scope and provenance into briefs and handoffs. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
@@ -43985,7 +44013,7 @@ Put every question for the user (a clarification, confirmation, approval, choice
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 
 ## State records
 
@@ -44158,6 +44186,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -44336,6 +44366,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -44516,6 +44548,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -44690,6 +44724,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -44863,6 +44899,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -44988,6 +45026,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -45103,6 +45143,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 
 ## State records
 
@@ -45766,6 +45808,8 @@ Take the light path by default:
 4. Repeat until a stop condition below holds, then report where you started, the best verified result, the observed change and the uncertainty.
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
+
+Friction that slows the loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is something to fix on the spot as part of the loop: make the fix as a trial, measure it like any other change, keep it only when the loop gets faster or cleaner, and do not propose it to the user first.
 
 Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
@@ -52767,7 +52811,7 @@ Put every question for the user (clarification, confirmation, approval, choice, 
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 `;
 var init_task_list2 = () => {};
 
@@ -52829,6 +52873,8 @@ var init_records = () => {};
 var writing_default2 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 `;
 var init_writing2 = () => {};
 
@@ -52959,7 +53005,7 @@ Put every question for the user (a clarification, confirmation, approval, choice
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 `;
 var init_task_list3 = () => {};
 
@@ -53023,6 +53069,8 @@ var init_records2 = () => {};
 var writing_default3 = `## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 `;
 var init_writing3 = () => {};
 
@@ -53167,7 +53215,7 @@ Put every question for the user (a clarification, confirmation, approval, choice
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 `;
 var init_task_list4 = () => {};
 
@@ -53231,6 +53279,8 @@ var init_records3 = () => {};
 var writing_default4 = `## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. <!-- O9 --> Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 `;
 var init_writing4 = () => {};
 
@@ -53337,7 +53387,7 @@ Work whose result renders (an interface's screens, components, styles or layout,
 `;
 var init_skills5 = () => {};
 
-var task_list_default5 = "## Task list and messages\n\nKeep a task list (the `todo` tool) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.\n\nPut every question for the user (clarification, confirmation, approval, choice, missing fact, offer) through `ask_user_question`, recommended option first, with its reason; never in prose or as a closing offer. If the tool (or `todo`) is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message. Continue authorized independent work and never assume consent.\n\nFinish authorized work through verification, with the follow-ups your delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.\n\nFix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a stale local base), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a `vcs` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.\n";
+var task_list_default5 = "## Task list and messages\n\nKeep a task list (the `todo` tool) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.\n\nPut every question for the user (clarification, confirmation, approval, choice, missing fact, offer) through `ask_user_question`, recommended option first, with its reason; never in prose or as a closing offer. If the tool (or `todo`) is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message. Continue authorized independent work and never assume consent.\n\nFinish authorized work through verification, with the follow-ups your delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.\n\nFix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a stale local base), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a `vcs` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.\n";
 var init_task_list5 = () => {};
 
 var user_messages_default4 = `## User messages
@@ -53398,6 +53448,8 @@ var init_records4 = () => {};
 var writing_default5 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items. Give a command plain paths, one step per line, readable over clever.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 `;
 var init_writing5 = () => {};
 
@@ -53512,7 +53564,7 @@ Put every question for the user (clarification, confirmation, approval, choice, 
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is the same kind of thing: fix it on the spot as part of the loop, measured like any other change, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 `;
 var init_task_list6 = () => {};
 
@@ -53574,6 +53626,8 @@ var init_records5 = () => {};
 var writing_default6 = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points into short paragraphs and use a list only where the items are parallel. Give a command plain paths and one step per line, readable over clever.
+
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: the project's lint, tests, build and commits pick up whatever lies inside it. When the usual sibling location for a worktree is not writable, the worktree goes in the temp area, never inside the project.
 `;
 var init_writing6 = () => {};
 

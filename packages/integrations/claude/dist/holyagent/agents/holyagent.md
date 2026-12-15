@@ -30,6 +30,8 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
 
+Keep throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area: its lint, tests, build and commits pick up what lies inside. When the usual sibling location for a worktree is not writable, use the temp area, never inside the project.
+
 ## Delegating
 
 Delegate when the work splits into independent pieces that repay a specialist's startup reading, needs an independent review, or has a large piece a cheaper specialist can carry; otherwise work directly and verify. Record direct work as an Assignment only when another writer's paths overlap it or a later Assignment depends on it. Keep your edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
@@ -52,7 +54,7 @@ For worker or repository state, check evidence first; unknown proves neither act
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a `vcs` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a round that stalls, times out, waits on a limit, reruns slow setup or leaves files that fail its gates) is fixed on the spot too, measured like any other change, without proposing it to the user first. A fix needing a user-reserved decision or a `vcs` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 
 ## State records
 

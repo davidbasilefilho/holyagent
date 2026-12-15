@@ -3,6 +3,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { FAMILIES } from "../src/instructions/families.ts"
 import { PI_ROOT_PROMPTS } from "../src/pi/root-prompt.ts"
 import { CODEX_ROOT_TEXT, codexSkillFiles } from "../src/setup/codex/assets.ts"
 import { codexStartupFiles } from "../src/setup/codex/startup.ts"
@@ -196,4 +197,50 @@ test.each([
     checks.filter((check) => !check.test(text)).map((check) => `${surface} is missing ${check}`),
   )
   expect(missing).toEqual([])
+})
+
+test("a root held over the writer budget does the item itself instead of idling", async () => {
+  for (const [surface, text] of await rootsWithSkills()) {
+    expect(text, surface).toContain("(`OverBudget`)")
+    expect(text, surface).toContain("do that item yourself")
+    expect(text, surface).toContain("record it as direct work")
+    expect(text, surface).toContain("release it to a writer if a slot frees")
+  }
+})
+
+test("throwaway files and extra worktrees stay outside the project in every family, root and specialists", async () => {
+  const rule = [
+    "outside the project tree, in the scratchpad or the system temp area",
+    "extra git worktrees",
+    "the usual sibling location for a worktree is not writable",
+    "never inside the project",
+  ]
+  for (const family of FAMILIES) {
+    const text = await Bun.file(
+      join(import.meta.dir, `../src/instructions/${family}/shared/writing.md`),
+    ).text()
+    for (const phrase of rule) expect(text, `${family}: ${phrase}`).toContain(phrase)
+  }
+  // The shared section reaches the roots and the Claude specialists as built.
+  for (const [surface, text] of await rootsWithSkills())
+    for (const phrase of rule) expect(text, `${surface}: ${phrase}`).toContain(phrase)
+  const agents = join(claude, "..")
+  for (const name of ["worker-implementation", "default-writer", "reviewer-code"])
+    for (const phrase of rule)
+      expect(await Bun.file(join(agents, `${name}.md`)).text(), `${name}: ${phrase}`).toContain(
+        phrase,
+      )
+})
+
+test("friction that slows the iteration loop is fixed on the spot, in the hillclimb skill and the root's fix rule", async () => {
+  for (const family of FAMILIES) {
+    const base = join(import.meta.dir, `../src/instructions/${family}`)
+    const hillclimb = await Bun.file(join(base, "skills/hillclimb/SKILL.md")).text()
+    expect(hillclimb, family).toContain("fix on the spot as part of the loop")
+    expect(hillclimb, family).toContain("do not propose it to the user first")
+    expect(hillclimb, family).toContain("leaves files that fail its gates")
+    const root = await Bun.file(join(base, "root/task-list.md")).text()
+    expect(root, family).toContain("Friction that slows the iteration loop itself")
+    expect(root, family).toContain("without proposing it to the user first")
+  }
 })
