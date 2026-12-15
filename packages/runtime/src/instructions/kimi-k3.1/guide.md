@@ -23,7 +23,7 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 - K4 (P1, PROMPT): Use delimiters (triple quotes, XML tags, section headings) to separate parts of the input that need different handling. Section "Using Delimiters in Your Request to Clearly Distinguish Different Parts of the Input".
 - K5 (P1, PROMPT): Spell out the steps of a task explicitly, because explicit steps are easier to follow and give better output. Section "Clearly Define the Steps Needed to Complete the Task".
 - K6 (P1, PROMPT): Give examples of the desired output (few-shot). General guidance with examples is "usually more efficient than showing all permutations of the task", and few-shot suits styles that are hard to describe. Section "Provide Examples of Desired Output to the Model".
-- K7 (P1, PROMPT): Specify output length, in words, sentences, paragraphs or bullets. Word counts are "not highly precise", and the model is better at a set number of paragraphs or bullets. Section "Specify the Desired Length of the Model's Output".
+- K7 (P1, PROMPT): Specify output length, in words, sentences, paragraphs or bullets. Word counts are "not highly precise", and the model is better at a set number of paragraphs or bullets. Section "Specify the Desired Length of the Model's Output". HolyAgent goes further and states the reader and shape instead of any count the model would keep checking while it writes; the same holds for conflict-avoidance rules and repeated warnings, phrased once as the step to take at the point of action. That is an inference from K7 and the maintainer's observation that a model told to stay under a limit rehearses the worry, not Moonshot's statement.
 - K8 (P1, PROMPT): Supply credible reference text and tell the model to answer from it. Give a fallback such as "I can't find the answer" when the answer is absent. Section "Guide the Model to Use Reference Text to Answer Questions".
 - K9 (P1, PROMPT): For tasks with many independent instruction sets, classify the query type first. Then give only the instructions relevant to that class. Section "Categorize to Identify Instructions Relevant to User Queries".
 - K10 (P1, LOOP): In long dialogs, summarize or filter earlier turns because context is fixed. Summarize past rounds once a size threshold is hit, and carry the summary in the system message, or summarize asynchronously. Section "For Long-Running Dialog Applications, Summarize or Filter Previous Conversations".
@@ -88,6 +88,7 @@ Cited by the four pages and read for their facts; the facts are not numbered poi
 ## Gaps
 
 - No fetched page mentions Kimi K2.8 Preview or `kimi-for-coding`; any claim about them would be inference.
+- No fetched page covers skills, `AGENTS.md` or other instruction files. Skill structure for this family rests on the Agent Skills standard, and the prompt points K1 to K9, K25, K28 and K29 apply to skill text by inference.
 - P1 is generic prompt advice, not specific to K3.
 - P3 uses `kimi-k3`, not K3.1 Pro; its guidance is assumed to apply to K3.1, which the pages do not say.
 - P4 was read from search highlights, not a full fetch, and appeared complete to its closing list of the complete flow, which recaps K40 and K42 to K45.
