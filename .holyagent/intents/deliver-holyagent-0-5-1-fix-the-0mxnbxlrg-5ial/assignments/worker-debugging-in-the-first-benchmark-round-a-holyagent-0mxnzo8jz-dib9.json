@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxnzo8jz-dib9",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugging worker",
+    "kind": "writer"
+  },
+  "slug": "in-the-first-benchmark-round-a-holyagent",
+  "objective": "In the first benchmark round, a HolyAgent session running inside a harness sandbox that makes .git/config read-only (the Claude Code sandbox protects it) failed 'holyagent-cli state mode local --clone' with StateIo: git config --local holyagent.stateMode local exited 255, and had to work around it. Make state setup work where git config cannot be written: work tree /home/user/holyagent-state-readonly (branch fix/state-mode-readonly-config from origin/dev).",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "No version-control writes and no edits under .git or .holyagent of the repository; report changed paths",
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "With CI present, run targeted tests and mise run check; the full mise run verify runs in CI"
+  ],
+  "criteria": [
+    {
+      "text": "Where the clone's (or global) git config cannot be written, choosing local state does not fail: the CLI keeps state local (the default when no layer names a mode), creates and uses Intents and Assignments normally, and says in one line that the choice was not persisted and why; branch and work still fail with a clear tagged error naming the read-only config, since they need a recorded choice",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Intent and Assignment commands, hooks and vcs commit keep working in that read-only-config clone in local mode, with no git config write attempted on their paths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test reproduces the read-only git config (for example a read-only .git/config or GIT_CONFIG pointing at an unwritable file) and fails without the change; existing state-mode tests still pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The state-mode skill and docs say what happens when git config is read-only; mise run build regenerates the plugins",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-state-readonly"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T00:54:26.639Z"
+}
