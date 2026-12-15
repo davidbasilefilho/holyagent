@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxoqknyo-4gwv",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 15,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher",
+    "kind": "reader",
+    "focus": "the benchmark results site stack"
+  },
+  "slug": "propose-the-stack-and-backend-for-the",
+  "objective": "Propose the stack and backend for the benchmark results site from the maintainer's list, with evidence, so the site can be rebuilt on it.",
+  "state": "Ready",
+  "scope": [
+    "The site shows benchmark rounds (scores per gate and vision, captures, judge reports, verdict) and changes across HolyAgent versions; the data is committed under benchmark/rounds/<round>/ (PR #334: manifest.json, capture.json, captures, judge/report.md per condition) and grows by one round per release or so. Publishing runs from a GitHub Actions workflow with the GitHub environment holyagent-designbench, on a new Cloudflare account named holyagent (designbench.holyagent.workers.dev). The stopped first version is on branch feat/benchmark-results-worker (scripts/benchmark/worker/, results.ts, publish.ts) for reference only. The benchmark prompt guidelines the maintainer refers to are in the repository under scripts/benchmark (the round prompt and its rules; find them on origin/dev in /home/user/holyagent-budget-scratch, detached at origin/dev, read only)."
+  ],
+  "constraints": [
+    "Maintainer, verbatim: \"1. TanStack Start, TanStack Query, TanStack DB, TanStack Tables/Forms/Debouncer/etc. veja o site tanstack.com e proponha o que ajudaria. react ^19.0.0 com react compiler. regras de oxlint/oxfmt do projeto. base-ui + tabler icons. usa as mesmas guidelines que passei pra sessão usar no prompt do benchmark em si. se ajudar pode usar o pacote `motion`. vite ^8.0.0 com nitro para portabilidade. avalie o uso de pacotes de https://github.com/portablejs/portable, não tem problema ser repo novo / 2. avalie o que seria bom no nosso caso: convex free tier, elysia 2 rc (não tem problema ser rc) + cloudflare tentando evitar qualquer lock-in\"",
+    "Read current primary sources (tanstack.com and each library's docs, Convex pricing and limits pages, Elysia docs and releases, Nitro deployment presets, Vite 8 and React Compiler docs, Base UI and Tabler Icons docs, the portablejs/portable repository) and cite each fact with its URL; mark inference as inference; give versions as of today.",
+    "The maintainer's preference skills apply: web-stack, react-prefs, bun-stack-prefs and bun-prefs (load them by name with the Skill tool); say where his list and a skill differ."
+  ],
+  "criteria": [
+    {
+      "text": "The proposal lists which TanStack libraries help this site and for what (and which do not), with the reason for each.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal evaluates Convex free tier versus Elysia 2 RC on Cloudflare (and Cloudflare-native storage) for this read-mostly, CI-published data, against lock-in, cost, limits, CI publishing and the TanStack DB rule, and recommends one with the reason.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal states how Vite 8 with Nitro deploys to Cloudflare and what stays portable, which portablejs/portable packages fit (if any) with their age and runtime support, and whether motion helps.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal gives the final stack with versions, the site structure and the publish workflow shape, and the open decisions for the maintainer with a recommended option each.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "proposal with sources"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-budget-scratch"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:27:29.616Z"
+}
