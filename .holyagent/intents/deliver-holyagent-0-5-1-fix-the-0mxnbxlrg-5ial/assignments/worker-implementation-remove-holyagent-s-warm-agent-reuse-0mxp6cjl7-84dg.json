@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxp6cjl7-84dg",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 29,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer who removes HolyAgent's agent-resume logic",
+    "kind": "writer"
+  },
+  "slug": "remove-holyagent-s-warm-agent-reuse",
+  "objective": "Remove HolyAgent's warm-agent reuse: dispatch, plan and the root instructions stop deciding or prescribing whether to resume or continue a finished specialist; the model and harness decide. The user's words: \"então é melhor tirar completamente a necessidade de retomar sessão. o holyagent não mexerá com isso mais\" / \"deixa pro modelo e a harness decidireem isso\".",
+  "state": "Ready",
+  "scope": [
+    "packages/core/src/domain (directive, plan, lifecycle, launch, specialists, host words for reaching a warm agent), packages/runtime/src/cli (dispatch/plan output, overview, assignment help, settings for the warm TTL), packages/runtime/src/instructions (requirements and every family's root and skills text that tells the root to continue, resume or message a warm specialist), packages/runtime/src/setup/codex instructions, docs, generated plugin output via mise run build, and their tests"
+  ],
+  "constraints": [
+    "Keep launch recording, reconcile, liveness checks, independence rules and the routing provider affinity in packages/core/src/routing and packages/core/src/state/affinity.ts (that keeps a repeat Assignment on the provider whose prompt cache it used; it is not agent resumption)",
+    "Neither instruct resuming nor forbid it: the text says nothing about it, so the model and harness decide",
+    "No commits, branches or edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "assignment dispatch and assignment plan never return a continue action, a continues list or a warm agent to message; every Ready Assignment is launched as a new agent",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "no distributed root, skill or requirement text tells the root to resume, continue or message a finished specialist instead of launching one, and none forbids it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "launch recording, assignment record, reconcile, liveness, independence and provider affinity behave as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "tests of the removed behavior are removed or rewritten, and a test shows that dispatching an Assignment whose role task matches a recently finished specialist still launches a new agent",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build leaves no diff to regenerate; check, lint and fmt:check pass; the changed test files pass; the requirements coverage table stays complete",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "the warm TTL setting and environment variable are removed with their docs, and docs/decisions.md records why",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-run",
+    "gate-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "requirements"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T20:49:04.556Z"
+}
