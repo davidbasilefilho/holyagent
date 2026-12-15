@@ -45,6 +45,13 @@ const WRITER_MEMORY_BYTES = 1.5 * GIB
 /** Memory one heavy check (a full suite or a build) needs. */
 const HEAVY_MEMORY_BYTES = 2 * GIB
 
+/**
+ * The most writers a measured reading allows per core. A writer spends most of its time waiting on
+ * the model, so the cores in use, not the number of writers, show the load; this cap only keeps a
+ * large fan-out from exhausting the machine's processes and memory bandwidth.
+ */
+export const WRITERS_PER_CORE = 2
+
 /** The idle cores a writer needs to start: its checkout, git and its own targeted checks. */
 export const WRITER_CORES = 1
 
@@ -60,9 +67,11 @@ export const RAMP_CORES = 0.5
 /**
  * The number of writers the machine can carry at once, at least 1 so work always progresses.
  *
- * With a measured reading (`busyCores`), the writers are capped by the cores (one each) and by free
- * memory at 1.5 GiB each; the cores in use are judged by {@link budgetBlock} against the writers
- * actually Running, so a light task is not refused on a machine that is mostly idle.
+ * With a measured reading (`busyCores`), the writers are capped by {@link WRITERS_PER_CORE} per
+ * core (writers mostly wait on the model, so an idle 4-core machine takes 8) and by free memory at
+ * 1.5 GiB each; the cores in use are judged by {@link budgetBlock} against the writers actually
+ * Running, so a light task is not refused on a machine that is mostly idle and a loaded machine
+ * still refuses.
  *
  * Without one (the system gave no CPU times), the older rule applies: the least of half the cores
  * not held by heavy checks, so each writer's own targeted checks have a core and the editor and git
@@ -80,7 +89,7 @@ export const writerBudget = (reading: MachineReading): WriterBudget => {
           ["load", Math.floor(cores - reading.loadAverage)],
         ]
       : [
-          ["cores", cores],
+          ["cores", cores * WRITERS_PER_CORE],
           ["memory", memory],
         ]
   const [limit, writers] = limits.reduce((least, next) => (next[1] < least[1] ? next : least))
@@ -121,7 +130,11 @@ export const pinnedBudget = (value: string | undefined): WriterBudget | undefine
 }
 
 const describe = (budget: WriterBudget, ramping = 0): string =>
-  budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping)
+  budget.limit === "pinned"
+    ? `set by ${BUDGET_VARIABLE}`
+    : budget.limit === "cores" && budget.reading.busyCores !== undefined
+      ? `at most ${WRITERS_PER_CORE} writers per core; ${describeReading(budget.reading, ramping)}`
+      : describeReading(budget.reading, ramping)
 
 const describeReading = (
   { cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }: MachineReading,

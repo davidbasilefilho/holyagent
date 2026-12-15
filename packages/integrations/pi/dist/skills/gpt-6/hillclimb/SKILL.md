@@ -23,6 +23,8 @@ Take the light path by default. State the criterion and the check that judges it
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
+Friction that slows the loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is something to fix on the spot as part of the loop: make the fix as a trial, measure it like any other change, keep it only when the loop gets faster or cleaner, and do not propose it to the user first.
+
 Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
