@@ -19318,7 +19318,7 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
     yield* run.pipe(mapError2((error) => error instanceof MigrationJournalError || error instanceof MigrationRunnerConflict || error instanceof MigrationFilesError ? new StateIo({ path: journalPath, cause: error.message }) : error));
   }), patience, authorize);
 });
-var STATE_FILE = /^(?:config\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
+var STATE_FILE = /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
 var stageState = (worktree, env, copied, begin) => gen2(function* () {
   const tracked = [STATE_DIRECTORY, `:(exclude)${STATE_DIRECTORY}/local`];
   if ((yield* gitText(worktree, env, ["ls-files", "--", ...tracked])) !== "") {
@@ -21913,7 +21913,8 @@ var USAGE_ERRORS = new Set([
   "MissingOwnership",
   "UnknownRecord",
   "UnknownCriterion",
-  "AdditionWithoutWhy"
+  "AdditionWithoutWhy",
+  "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
   "DuplicateRecord",
@@ -21939,6 +21940,8 @@ var REFUSED_ERRORS = new Set([
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
+  "HillclimbPending",
+  "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS
 ]);
 var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
@@ -21972,6 +21975,9 @@ var HINTS = {
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
+  UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
+  HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+  HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -22809,6 +22815,8 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
   const readOnly = [
     "intent.show",
     "intent.list",
+    "hillclimb.list",
+    "hillclimb.show",
     "assignment.show",
     "assignment.list",
     "assignment.reports",
@@ -22827,6 +22835,8 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
   const result = yield* use({
     root: state.root,
     directory: state.directory,
+    resolved: state.resolved,
+    authorize: authorizeInitialization,
     read: readState,
     update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
       if (context.authorize(capability) !== true)

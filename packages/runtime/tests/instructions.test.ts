@@ -421,6 +421,17 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(owned).toContain(usage)
       expect(standalone).not.toContain(usage)
     }
+    // Saved hillclimbs are HolyAgent's own: the standalone copy names none of the commands.
+    for (const usage of [
+      "`holyagent-cli hillclimb save --from <definition file>`",
+      "`holyagent-cli hillclimb start <name>` begins a run as an ordinary Intent",
+      "Read the `SKILL.md` that the command names right away",
+      "approve it with `hillclimb approve <name> --user-answer`, quoting their own words",
+    ]) {
+      expect(owned).toContain(usage)
+      expect(standalone).not.toContain(usage)
+    }
+    expect(standalone).not.toMatch(/hillclimb (?:save|start|approve)/)
   })
 
   test("start the bundled CLI only in the form the family documents", () => {
