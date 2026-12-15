@@ -5,8 +5,8 @@ import { Data, Effect, Schema } from "effect"
 
 import {
   CODEX_ASSET_VERSION,
-  CODEX_DEFAULT_EFFORT,
-  CODEX_MODEL,
+  CODEX_ROOT_ONLY_EFFORT,
+  CODEX_ROOT_ONLY_MODEL,
   CODEX_ROOT_TEXT,
   codexMarketplaceFiles,
   codexRoleFiles,
@@ -48,8 +48,8 @@ export const codexStartupConfig = (rootOnlyCatalogPath?: string): string =>
   rootOnlyCatalogPath === undefined
     ? ""
     : [
-        `model = ${JSON.stringify(CODEX_MODEL)}`,
-        `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+        `model = ${JSON.stringify(CODEX_ROOT_ONLY_MODEL)}`,
+        `model_reasoning_effort = ${JSON.stringify(CODEX_ROOT_ONLY_EFFORT)}`,
         `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
         "",
         "[agents]",

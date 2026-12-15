@@ -61,8 +61,8 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./rdbdwhn4.js";
-import"./rmnb21s6.js";
+} from "./nag0jvaw.js";
+import"./256sfbhc.js";
 import {
   DEFAULT_CONFIG,
   killGroup,
@@ -84,7 +84,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./pk2btehh.js";
+} from "./w17vy16a.js";
 import"./t6rrq7h5.js";
 import {
   enabledPiProviders,
@@ -118,7 +118,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./5h9bys9j.js";
+} from "./cvf0jmbk.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -160,13 +160,13 @@ import {
   CODEX_ASSET_VERSION,
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
-  CODEX_MODEL,
-  CODEX_DEFAULT_EFFORT,
+  CODEX_ROOT_ONLY_MODEL,
+  CODEX_ROOT_ONLY_EFFORT,
   codexHolyAgentOnlyMarketplaceFiles,
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./h3a1fnf7.js";
+} from "./pr07nrbm.js";
 import {
   HARNESSES,
   harnessOf,
@@ -2793,8 +2793,8 @@ var auditableCodexQuestionConfig = `[features]
 default_mode_request_user_input = true
 `;
 var codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
-  `model = ${JSON.stringify(CODEX_MODEL)}`,
-  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+  `model = ${JSON.stringify(CODEX_ROOT_ONLY_MODEL)}`,
+  `model_reasoning_effort = ${JSON.stringify(CODEX_ROOT_ONLY_EFFORT)}`,
   `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
   "",
   "[agents]",

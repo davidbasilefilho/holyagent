@@ -236,7 +236,7 @@ describe("holyagent setup, T3 Code settings", () => {
   test("previews the selected Codex provider and writes the explicit root route as one choice", async () => {
     await machine()
     const preview = await install({ dryRun: true, providers: { providers: ["openai-codex"] } })
-    expect(preview.join("\n")).toContain("openai-codex/gpt-6.2-sol")
+    expect(preview.join("\n")).toContain("openai-codex/gpt-6.3-astra")
     expect(await exists(settingsFile())).toBe(false)
     await setConfig({
       pi: {

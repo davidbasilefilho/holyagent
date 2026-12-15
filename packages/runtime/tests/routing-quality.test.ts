@@ -21,7 +21,7 @@ import {
   routeModel,
 } from "../src/pi/provider.ts"
 import { selectConfiguredRoute } from "../src/routing/selection.ts"
-import { CODEX_DEFAULT_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
+import { CODEX_ROOT_ONLY_EFFORT, codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the
 // recorded baseline (the base commit, measured with the same selection entry point on a Kimi plus
@@ -102,7 +102,7 @@ describe("increment (c): the root follows pi.providers", () => {
     expect(COMBINATIONS.length).toBe(325)
   })
 
-  test("with openai-codex enabled the root is gpt-6.2-sol, in every combination and under fast", async () => {
+  test("with openai-codex enabled the root is gpt-6.3-astra, in every combination and under fast", async () => {
     let checked = 0
     for (const providers of COMBINATIONS.filter((combination) =>
       combination.includes("openai-codex"),
@@ -113,7 +113,7 @@ describe("increment (c): the root follows pi.providers", () => {
         })
         expect(rootModelSettings(config)).toMatchObject({
           defaultProvider: "openai-codex",
-          defaultModel: "gpt-6.2-sol",
+          defaultModel: "gpt-6.3-astra",
         })
         checked += 1
       }
@@ -328,12 +328,12 @@ describe("increment (a): role selection by domain replaces the role-name hash", 
     expect(model("Explorer.map")).toBe("minimax/MiniMax-M3.1-Flash")
     expect(model("Worker.mechanical")).toBe("minimax/MiniMax-M3.1-Flash")
     expect(model("Librarian.research")).toBe("kimi-coding/k3.1-pro")
-    expect(model("Worker.implementation")).toBe("openai-codex/gpt-6.2-sol")
-    expect(model("Worker.debugging")).toBe("openai-codex/gpt-6.2-sol")
-    expect(rootModelSettings(config)?.defaultModel).toBe("gpt-6.2-sol")
+    expect(model("Worker.implementation")).toBe("openai-codex/gpt-6.3-astra")
+    expect(model("Worker.debugging")).toBe("openai-codex/gpt-6.3-astra")
+    expect(rootModelSettings(config)?.defaultModel).toBe("gpt-6.3-astra")
   })
 
-  test("GLM-5.4 serves engineering above MiniMax and Kimi and below Codex's Sol", async () => {
+  test("GLM-5.4 serves engineering above MiniMax and Kimi and below Codex's Astra", async () => {
     const providers = ["minimax", "zai", "kimi-coding-global"] as const
     const config = await decode({ pi: { providers } })
     const selection = select(config, providers, "Worker.debugging", {
@@ -344,7 +344,7 @@ describe("increment (a): role selection by domain replaces the role-name hash", 
     const both = await decode({ pi: { providers: withCodex } })
     expect(
       select(both, withCodex, "Worker.debugging", { catalog: catalogOf(withCodex) }).model,
-    ).toBe("openai-codex/gpt-6.2-sol")
+    ).toBe("openai-codex/gpt-6.3-astra")
   })
 
   test("MiniMax M4 beats GLM-5.4 in visual and orchestration", async () => {
@@ -525,7 +525,7 @@ describe("c17: no route runs above xhigh", () => {
       expect(level, file.path).toBeDefined()
       expect(above(level ?? "max"), file.path).toBe(false)
     }
-    expect(above(CODEX_DEFAULT_EFFORT)).toBe(false)
+    expect(above(CODEX_ROOT_ONLY_EFFORT)).toBe(false)
     for (const role of roles) expect(above(routeFor(role).effort), role).toBe(false)
     for (const effort of Object.values(ROOT_EFFORTS)) expect(above(effort)).toBe(false)
   })

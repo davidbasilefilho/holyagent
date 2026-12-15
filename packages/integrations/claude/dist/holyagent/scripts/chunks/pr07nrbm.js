@@ -6,8 +6,9 @@ import {
   ROUTES
 } from "./npgnavxq.js";
 import {
+  SOL,
   CODEX_ROUTES
-} from "./rmnb21s6.js";
+} from "./256sfbhc.js";
 import {
   version
 } from "./k3ax2fb9.js";
@@ -5831,8 +5832,8 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
 var CODEX_ASSET_VERSION = version;
 var CODEX_MARKETPLACE = "holyagent-local";
 var CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
-var CODEX_MODEL = CODEX_ROUTES.root.model;
-var CODEX_DEFAULT_EFFORT = CODEX_ROUTES.root.thinking;
+var CODEX_ROOT_ONLY_MODEL = SOL;
+var CODEX_ROOT_ONLY_EFFORT = "xhigh";
 var json = (value) => `${JSON.stringify(value, null, 2)}
 `;
 var plugin = "plugins/holyagent";
@@ -5954,4 +5955,4 @@ var codexRoleFiles = () => ROUTES.map(({ roleTask, agent }) => {
   };
 });
 
-export { stripCitations, CODEX_ROOT_TEXT, CODEX_PROJECT_DOC_BYTES, CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN, CODEX_MODEL, CODEX_DEFAULT_EFFORT, codexSkillFiles, codexHolyAgentOnlyMarketplaceFiles, codexMarketplaceFiles, codexTwoCategoryMarketplaceFiles, codexRoleFiles };
+export { stripCitations, CODEX_ROOT_TEXT, CODEX_PROJECT_DOC_BYTES, CODEX_ASSET_VERSION, CODEX_MARKETPLACE, CODEX_PLUGIN, CODEX_ROOT_ONLY_MODEL, CODEX_ROOT_ONLY_EFFORT, codexSkillFiles, codexHolyAgentOnlyMarketplaceFiles, codexMarketplaceFiles, codexTwoCategoryMarketplaceFiles, codexRoleFiles };

@@ -240,6 +240,7 @@ test("mixed Pi launch verifies an unscored selection against the current authent
     expect(started.launch).toMatchObject({
       kind: "unscored-policy",
       model: "openai-codex/gpt-6-luna",
+      effort: "high",
       coverage: "pending",
     })
     expect(started.launch).not.toHaveProperty("score")
@@ -247,7 +248,7 @@ test("mixed Pi launch verifies an unscored selection against the current authent
       prompt: started.prompt,
       subagent_type: started.agent,
       model: "openai-codex/gpt-6-luna",
-      thinking: "medium",
+      thinking: "high",
     }
     expect(
       await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available)),
@@ -381,6 +382,7 @@ test("real Pi codemode nested calls cannot use wrong-provider fallback", async (
                     getAvailable: () => [
                       { provider: "openai-codex", id: "gpt-6.1-sol" },
                       { provider: "openai-codex", id: "gpt-6.2-sol" },
+                      { provider: "openai-codex", id: "gpt-6.3-astra" },
                       { provider: "openai-codex", id: "gpt-6.1-terra" },
                     ],
                   }) ??
