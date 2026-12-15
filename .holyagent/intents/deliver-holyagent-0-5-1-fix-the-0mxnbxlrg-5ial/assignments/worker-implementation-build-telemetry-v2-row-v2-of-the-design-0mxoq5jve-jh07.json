@@ -1,0 +1,69 @@
+{
+  "id": "assignment-0mxoq5jve-jh07",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 14,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the API list price table",
+    "kind": "writer"
+  },
+  "slug": "build-telemetry-v2-row-v2-of-the-design",
+  "objective": "Build telemetry v2 row V2 of the design: an API list price table from primary vendor pages, its refresh script and doc, and per-request API-equivalent cost.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-api-pricing (branch feat/api-pricing from dev). Prices come only from the vendors' own pricing pages (Anthropic, OpenAI and any other provider HolyAgent routes to that publishes list prices); a value no primary page gives stays missing. The routing data must not get API prices (docs/routing-data-refresh.md)."
+  ],
+  "constraints": [
+    "Follow the accepted telemetry v2 design at /home/user/holyagent-work/reports/assignment-0mxopaw0v-skkh.md (sections 1-5, 9); where this brief and the design differ, the design wins unless the brief names the change.",
+    "Repository rules (AGENTS.md): Effect for effects and tagged errors, no try/catch, new Promise, Promise statics or async functions in runtime and core source; Effect Schema at every data boundary decoded with onExcessProperty error; Bun APIs first; JSDoc on every export. Make no version-control writes and no edits under .git or .holyagent; report changed paths.",
+    "Add one AGENTS.md line, beside the routing evidence rule, saying the API price table is refreshed only through mise run pricing:refresh from primary vendor pages, never by hand."
+  ],
+  "criteria": [
+    {
+      "text": "Opus 5.5 usage of the observed totals costs 80.2423868 USD and Sonnet 5.5 34.9346814 USD; a 120k-prompt Haiku 5.5 request uses the higher tier; Anthropic 5m and 1h cache writes, cache-hit multipliers, inference_geo us x1.1, fast mode and web search are priced as the pages say; OpenAI input, cached, output and long-context rates are applied.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "An unknown model gives unpriced, not 0; every row has source_url and retrieved; the refresh refuses a non-primary source.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior above has a test in packages/core/tests/pricing.test.ts that fails without the code.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint and fmt:check pass; the AGENTS.md line is present.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "targeted test run",
+    "price sources",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/pricing",
+    "scripts/pricing",
+    "docs/pricing-refresh.md",
+    "packages/core/tests/pricing.test.ts",
+    "mise.toml",
+    "AGENTS.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-api-pricing"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/reports"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:15:44.474Z"
+}
