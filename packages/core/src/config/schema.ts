@@ -12,6 +12,7 @@ import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
 import { isMachineName, MACHINE_NAME } from "./machine-name.ts"
 import { ReleaseChannel } from "./release-channel.ts"
+import { DEFAULT_SYNC_INTERVAL, isSyncInterval, SYNC_INTERVAL_RULE } from "./sync-interval.ts"
 
 /**
  * An optional key whose absence decodes to the default. The key stays optional on the encoded side,
@@ -249,6 +250,20 @@ export const TelemetrySettings = Schema.Struct({
   enable: defaulted(Enabled, true),
   /** Sync the recorded runs in the background. Off until the user opts in. */
   autosync: defaulted(Enabled, false),
+  /**
+   * Minutes between background syncs: the period of the machine's scheduled job and of the cloud
+   * loop. Only a number the scheduler can repeat evenly on every platform is accepted (see
+   * `syncCron`). It is a property of the machine, so no integration overrides it.
+   */
+  syncInterval: defaulted(
+    Schema.Int.check(
+      Schema.isBetween({ minimum: 1, maximum: 1440 }),
+      Schema.makeFilter((minutes: number) =>
+        isSyncInterval(minutes) ? undefined : `must be ${SYNC_INTERVAL_RULE}`,
+      ),
+    ),
+    DEFAULT_SYNC_INTERVAL,
+  ),
   /**
    * A readable name for this machine in the shared telemetry repository; unset, the machine is
    * known by its short random id. It is a property of the machine, so no integration overrides it.

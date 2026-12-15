@@ -154,6 +154,16 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "Pushing telemetry is a remote publication without a native approval contract.",
   },
+  "telemetry register": {
+    kind: "unsupported",
+    reason:
+      "Registering the background sync job changes the operating system's scheduler for the account, which the owner does through the CLI, not a model tool call.",
+  },
+  "telemetry scheduled": {
+    kind: "unsupported",
+    reason:
+      "The scheduled sync is the operating system's job pushing telemetry, a remote publication without a native approval contract.",
+  },
   "telemetry report": {
     kind: "unsupported",
     reason:

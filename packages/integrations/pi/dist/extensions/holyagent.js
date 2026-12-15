@@ -10807,6 +10807,26 @@ var isReleaseChannel = (value) => value === "latest" || value === "dev" || EXACT
 var RELEASE_CHANNEL_RULE = "a release channel is latest, dev or an exact version such as 0.5.0";
 var ReleaseChannel = String5.check(makeFilter2((value) => isReleaseChannel(value) ? undefined : RELEASE_CHANNEL_RULE));
 
+var DEFAULT_SYNC_INTERVAL = 30;
+var MINUTES_PER_DAY = 24 * 60;
+var syncCron = (minutes) => {
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MINUTES_PER_DAY)
+    return;
+  if (minutes < 60)
+    return 60 % minutes === 0 ? `*/${minutes} * * * *` : undefined;
+  if (minutes % 60 !== 0)
+    return;
+  const hours = minutes / 60;
+  if (hours === 1)
+    return "0 * * * *";
+  if (hours === 24)
+    return "0 0 * * *";
+  return 24 % hours === 0 ? `0 */${hours} * * *` : undefined;
+};
+var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
+var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
+var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value)));
 var VcsSettings = Struct({
   api: optionalKey2(Boolean3),
@@ -10875,6 +10895,7 @@ var CAPABILITY_FIELDS = Object.fromEntries(CAPABILITIES.map((capability) => [cap
 var TelemetrySettings = Struct({
   enable: defaulted(Enabled, true),
   autosync: defaulted(Enabled, false),
+  syncInterval: defaulted(Int.check(isBetween({ minimum: 1, maximum: 1440 }), makeFilter2((minutes) => isSyncInterval(minutes) ? undefined : `must be ${SYNC_INTERVAL_RULE}`)), DEFAULT_SYNC_INTERVAL),
   machineName: optionalKey2(String5.check(isPattern2(MACHINE_NAME), makeFilter2((name) => isMachineName(name) ? undefined : "a machine name must not look like a credential")))
 });
 var TelemetryOverride = Struct({
@@ -10987,7 +11008,8 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join3(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var holyagentHome = (env) => firstNonEmpty(env[HOME_VARIABLE]?.trim());
+var userConfigFile = (env) => join3(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var readText2 = (path) => fileSystem.pipe(flatMap2((fs) => io(path, () => fs.readFile(path, "utf8"))), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined)));
@@ -37331,6 +37353,14 @@ var CAPABILITIES2 = {
   "telemetry sync": {
     kind: "unsupported",
     reason: "Pushing telemetry is a remote publication without a native approval contract."
+  },
+  "telemetry register": {
+    kind: "unsupported",
+    reason: "Registering the background sync job changes the operating system's scheduler for the account, which the owner does through the CLI, not a model tool call."
+  },
+  "telemetry scheduled": {
+    kind: "unsupported",
+    reason: "The scheduled sync is the operating system's job pushing telemetry, a remote publication without a native approval contract."
   },
   "telemetry report": {
     kind: "unsupported",
