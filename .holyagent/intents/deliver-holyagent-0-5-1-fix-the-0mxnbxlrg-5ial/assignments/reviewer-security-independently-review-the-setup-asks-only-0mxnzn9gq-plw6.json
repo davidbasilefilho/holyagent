@@ -10,7 +10,7 @@
   },
   "slug": "independently-review-the-setup-asks-only",
   "objective": "Independently review the setup-asks-only-what-is-missing change (work tree /home/user/holyagent-setup-questions, diff /home/user/holyagent-work/setup-questions.diff, range origin/dev fd0bc416..working tree) for security, privacy and correctness: the new gh calls that discover the account's holyagent-telemetry repository, the reuse of recorded answers, the hook's gap line, the read-only setup status command and telemetryDecided.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: no edits, no version-control writes, no writes under .git or .holyagent"
@@ -45,5 +45,10 @@
   "independentFrom": [
     "assignment-0mxniajfw-zz7p"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T00:53:46.512Z"
+  },
   "createdAt": "2026-12-15T00:53:41.162Z"
 }
