@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxomd9dh-b6ci",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "small-machine efficiency implementer",
+    "kind": "writer",
+    "focus": "the writer budget, idle root and scratch files"
+  },
+  "slug": "make-holyagent-work-better-on-a-small",
+  "objective": "Make HolyAgent work better on a small machine where agents mostly wait on the model (for example a 4-core cloud container), adaptively and with no environment-specific setting: (1) with a measured reading, the writer budget follows the cores actually busy and free memory instead of one writer per core, and the per-dispatch busy-core check keeps refusing on a loaded machine; (2) the root does an over-budget independent item itself instead of idling while writers run; (3) throwaway files (check scripts, captures, logs, extra worktrees) go outside the project tree, in the scratchpad or temp area. Evidence from a benchmark run: 4 writers on a 4-core machine with 0.1 cores busy held a fifth vision as OverBudget (limited by cores), the root waited, and the session timed out with 4 of 5 visions; specialists left .tide-check/ scripts in the project, which failed its lint; an earlier run put git worktrees under .worktrees/ in the project for the same reason.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "The repository has CI: run the targeted tests of what you change and mise run build, check, lint and fmt:check locally; leave the full test suite and mise run verify to the PR's CI",
+    "Change instruction text through the requirements procedure (requirements skill): requirements first, then each of the six families, coverage, and the Codex text; keep the Codex root under 32768 bytes"
+  ],
+  "criteria": [
+    {
+      "text": "With a measured reading (busyCores present) writerBudget allows more writers than cores when the machine is mostly idle, bounded by free memory and by a cap that scales with cores (for example two per core), and budgetBlock still refuses a dispatch when the busy cores plus the cores held for just-started writers leave less than a writer needs; without a measured reading the older rule is unchanged; the OverBudget message names the limit that applied",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The root rules (requirements and every family) say that when a ready independent item is held over the writer budget and the root would otherwise only wait for running writers, the root does that item directly, records it as direct work where the rules require, and releases it if a writer slot frees first",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The specialist and root rules (requirements and every family) say throwaway files (check or capture scripts, screenshots, logs, scratch builds) and extra git worktrees go outside the project tree, in the scratchpad or the system temp area, and when the usual sibling location for a worktree is not writable the worktree goes in the temp area, never inside the project, because files there are picked up by the project's lint, tests, build and commits",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the budget on an idle 4-core machine allowing more than 4 writers, the memory bound, a busy machine refusing through budgetBlock, and the unmeasured fallback unchanged; instruction tests pin the two new rules in every family; each fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs that describe the writer budget are updated; mise run build regenerates the integrations; mise run build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/domain",
+    "packages/core/tests",
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/setup/codex",
+    "packages/integrations/codex",
+    "packages/runtime/tests",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-budget-scratch"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T11:29:45.654Z"
+}
