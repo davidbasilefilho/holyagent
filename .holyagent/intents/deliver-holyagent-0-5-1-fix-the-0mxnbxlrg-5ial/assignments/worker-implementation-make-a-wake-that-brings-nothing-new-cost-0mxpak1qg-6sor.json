@@ -9,7 +9,7 @@
   },
   "slug": "make-a-wake-that-brings-nothing-new-cost",
   "objective": "Make a wake that brings nothing new cost the root almost nothing, and follow delivery after a merge only where it produces something. Measured on a long session: 21 wakes from GitHub events alone averaged 6.5 root calls each at about 225k tokens of context (about 20% of all rereads), including CI still running, a superseded head's suite, a duplicated subscription event and a merged notice for a PR the root had just merged. The user's direction: \"eliminação de etapas desnecessárias\", habits that are \"adaptativo e contextual\", written so they lead the right way without causing worry in the agent.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "The babysit skill and the root text that drive delivery follow-up and event handling, in packages/runtime/src/instructions/requirements (via the repository requirements skill) and every family translation: 1) a wake whose event changes nothing the root would do (checks still running, an event for a superseded head, a repeat of an event already handled, a merge notice for a merge the root made) ends the turn with at most a one-line status and no rereads of state, PR or records; 2) after a merge, follow CI and outputs on the target only when that merge is expected to produce something (a release, a published package, a deploy) or a later step of the delivery waits on it, and otherwise the merge ends that PR's follow-up; 3) when the root is waiting on CI, it reads the checks once when the event says the suite finished, not per check run. Keep the habit wording contextual with its reason, no counts or warnings. Docs and tests as needed."
   ],
@@ -51,5 +51,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T22:46:54.087Z"
+  },
   "createdAt": "2026-12-15T22:46:53.128Z"
 }
