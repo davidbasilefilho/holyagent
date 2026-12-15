@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxnzn9gq-plw6",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 6,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and privacy reviewer",
+    "kind": "reader",
+    "focus": "setup's telemetry discovery and the SessionStart gap line"
+  },
+  "slug": "independently-review-the-setup-asks-only",
+  "objective": "Independently review the setup-asks-only-what-is-missing change (work tree /home/user/holyagent-setup-questions, diff /home/user/holyagent-work/setup-questions.diff, range origin/dev fd0bc416..working tree) for security, privacy and correctness: the new gh calls that discover the account's holyagent-telemetry repository, the reuse of recorded answers, the hook's gap line, the read-only setup status command and telemetryDecided.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: no edits, no version-control writes, no writes under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "Every gh call the change adds is read-only, runs only during setup or setup status (never in a hook), and sends nothing but the account's own repository name; a repository that is not private is never offered or reused",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No telemetry content, path, host or personal value leaves the machine or reaches output beyond what docs/telemetry.md promises, and reused answers cannot be forged by a repository that is not the account's own",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The SessionStart hook spawns no process and stays within its time budget; a local session is never asked the release channel; existing setup flows without gh still ask as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Each blocking finding is backed by a reproduction or a source trace with file and line",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "report-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxniajfw-zz7p"
+  ],
+  "createdAt": "2026-12-15T00:53:41.162Z"
+}
