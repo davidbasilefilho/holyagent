@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxooywg8-iiz5",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "switch-the-codex-integration-s-heavy",
+  "objective": "Switch the Codex integration's heavy model and root model to GPT-6.3 Astra, keeping the light and default tiers as they are, in the shipped family data, the generated Codex profile and docs",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "Targeted tests and mise run build, check, lint and fmt:check locally; the full suite runs in the PR's CI",
+    "Keep the Codex root text within Codex's 32,768-byte project doc limit (it has about 34 bytes left once PR #332 merges); do not grow it"
+  ],
+  "criteria": [
+    {
+      "text": "The Codex integration and provider resolve the heavy tier and the root to gpt-6.3-astra, with the light and default tiers unchanged, and the instruction family the root reads matches the model it runs on",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests assert the heavy and root models for Codex and fail on the old values",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Routing data is not hand-edited (only mise run routing:refresh changes it); docs for Codex models are updated; mise run build regenerates the integrations; mise run build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/codex",
+    "packages/runtime/src/setup/codex",
+    "packages/core/src/routing",
+    "docs/install"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-codex-astra"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T12:42:34.568Z"
+}
