@@ -38,6 +38,11 @@ export interface Result {
   readonly stdout: string
   readonly stderr: string
   readonly code: number
+  /**
+   * The `_tag` of the error the run failed with, for the telemetry record, which keeps it only when
+   * it is a listed name (see `errorName`). Never the message.
+   */
+  readonly errorTag?: string
   /** Public setup presentation data, separate from its plain stdout. */
   readonly setupResult?: SetupResult
   /** Extra layout information for bare public help, independent of its plain stdout. */
@@ -537,10 +542,13 @@ const execute = (
     if (surface === "agent") {
       const stdout = emitted.join("")
       if (output instanceof Verbatim)
-        return toon(
-          { exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr },
-          output.code,
-        )
+        return {
+          ...toon(
+            { exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr },
+            output.code,
+          ),
+          ...(output.errorTag === undefined ? {} : { errorTag: output.errorTag }),
+        }
       if (output instanceof Streamed)
         return toon({ exitCode: output.code, stdout, stderr: "" }, output.code)
       if (output instanceof WithTrailer)
@@ -552,6 +560,7 @@ const execute = (
         stdout: plainText(output.stdout),
         stderr: plainText(output.stderr),
         code: output.code,
+        ...(output.errorTag === undefined ? {} : { errorTag: output.errorTag }),
       }
     if (output instanceof Streamed)
       return { stdout: emitted.join(""), stderr: "", code: output.code }
@@ -573,9 +582,18 @@ const failed = (error: unknown, env: Host["env"], surface: CliSurface) =>
     Effect.map((agent): Result => {
       const { tag, message, hint, code } = describeFailure(error, wordsFor(agent))
       if (surface === "agent")
-        return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code)
-      if (surface === "public") return { stdout: "", stderr: `Error: ${message}\n${hint}\n`, code }
-      return { stdout: "", stderr: `error: ${tag}: ${message}\nhint: ${hint}\n`, code }
+        return {
+          ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),
+          errorTag: tag,
+        }
+      if (surface === "public")
+        return { stdout: "", stderr: `Error: ${message}\n${hint}\n`, code, errorTag: tag }
+      return {
+        stdout: "",
+        stderr: `error: ${tag}: ${message}\nhint: ${hint}\n`,
+        code,
+        errorTag: tag,
+      }
     }),
   )
 

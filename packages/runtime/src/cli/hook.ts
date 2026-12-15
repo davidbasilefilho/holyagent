@@ -78,11 +78,10 @@ const hook = (
     call.text.pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Payload))),
       Effect.flatMap((payload) => run(payload, call)),
-      Effect.catch((error) =>
-        Effect.succeed(
-          new Verbatim("", `holyagent hook ${name}: ${describeFailure(error).message}\n`, 1),
-        ),
-      ),
+      Effect.catch((error) => {
+        const { tag, message } = describeFailure(error)
+        return Effect.succeed(new Verbatim("", `holyagent hook ${name}: ${message}\n`, 1, tag))
+      }),
     ),
 })
 

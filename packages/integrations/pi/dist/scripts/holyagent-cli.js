@@ -27497,10 +27497,12 @@ class Verbatim {
   stdout;
   stderr;
   code;
-  constructor(stdout, stderr, code) {
+  errorTag;
+  constructor(stdout, stderr, code, errorTag) {
     this.stdout = stdout;
     this.stderr = stderr;
     this.code = code;
+    this.errorTag = errorTag;
   }
 }
 
@@ -27784,6 +27786,105 @@ var init_cloud_run2 = __esm(() => {
 
 var init_integration2 = __esm(() => {
   init_integration();
+});
+
+var ERROR_NAMES, UNLISTED_ERROR = "Other", NAMES, errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
+var init_errors8 = __esm(() => {
+  ERROR_NAMES = [
+    "AdditionWithoutWhy",
+    "AgentIdMissing",
+    "AgentIdentity",
+    "AgentMismatch",
+    "AtomicWriteFailed",
+    "BaselineAlreadyRecorded",
+    "BrowserLaunchFailed",
+    "BundleFailed",
+    "CatalogUnavailable",
+    "CloudAuthor",
+    "CodexCloudExportFailure",
+    "CodexCloudProfileFailure",
+    "CommandFailed",
+    "ConfigInvalid",
+    "CorruptRecord",
+    "CriteriaChangeNotMaterial",
+    "CriterionLocked",
+    "DeadlineExceeded",
+    "DependencyNotAccepted",
+    "DetachedHead",
+    "DirectStartRefused",
+    "DistributionError",
+    "DuplicateRecord",
+    "GitFailed",
+    "GitHubFailed",
+    "InstructionsError",
+    "InsufficientAcceptance",
+    "IntentClosed",
+    "IntentHasOpenWork",
+    "InvalidAssessment",
+    "InvalidDraft",
+    "InvalidPath",
+    "InvalidPiRecord",
+    "InvalidTransition",
+    "LeaseIo",
+    "ListingNotRecognised",
+    "MachineFailed",
+    "MarkerFailed",
+    "MessageRefused",
+    "MigrationFilesError",
+    "MigrationJournalError",
+    "MigrationRefused",
+    "MigrationRunnerConflict",
+    "MigrationUnverified",
+    "MissingAsset",
+    "MissingOwnership",
+    "ModelsNotInCatalog",
+    "NativeDenied",
+    "NoActiveIntent",
+    "NoGoalCriteria",
+    "NoModelsListed",
+    "NoReopenTarget",
+    "NothingToCommit",
+    "NothingToMigrate",
+    "NullDeviceRefused",
+    "OutputUnreadable",
+    "OverBudget",
+    "OwnershipConflict",
+    "PatchContextError",
+    "PatchFileError",
+    "PatchPathError",
+    "PatchSyntaxError",
+    "PiRecordMissing",
+    "ProtocolError",
+    "ProviderInvalid",
+    "ProviderNotReady",
+    "RemoteMismatch",
+    "ReviewerUnavailable",
+    "SettingRefused",
+    "SetupFailure",
+    "SharedRemoteFailed",
+    "ShellFailed",
+    "SpecialistMismatch",
+    "SpecialistNotRecorded",
+    "StagedOutsideScope",
+    "StaleRevision",
+    "StartupStageError",
+    "StateFolderMissing",
+    "StateIo",
+    "StateLocked",
+    "StateModeRefused",
+    "StateSyncRefused",
+    "StdinMissing",
+    "TelemetryFailed",
+    "TuiUnavailable",
+    "Unauthorized",
+    "UnknownCriterion",
+    "UnknownRecord",
+    "UnknownRole",
+    "Usage",
+    "UsageStatusUnavailable",
+    "Defect"
+  ];
+  NAMES = new Set(ERROR_NAMES);
 });
 
 import { existsSync as existsSync3, readdirSync as readdirSync3 } from "fs";
@@ -28201,7 +28302,8 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
     version,
     harness: context.harness,
     os: process.platform,
-    machine
+    machine,
+    ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
   const directory = join45(folder, EVENTS_FOLDER, machine);
   const file = join45(directory, `${day(at)}.jsonl`);
@@ -28215,6 +28317,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
 var init_record3 = __esm(() => {
   init_dist();
   init_package();
+  init_errors8();
   init_folder();
   init_machine();
   init_setting();
@@ -29439,7 +29542,7 @@ var init_cmd2 = __esm(() => {
   init_cmd();
 });
 
-var init_errors8 = __esm(() => {
+var init_errors9 = __esm(() => {
   init_errors5();
 });
 
@@ -29477,7 +29580,7 @@ var init_browse_local_relay = __esm(() => {
   init_filesystem();
   init_json_file();
   init_environment3();
-  init_errors8();
+  init_errors9();
   RelayVersion = fromJsonString2(Struct({ version: String6, runtime: optionalKey2(String6) }));
   checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
@@ -30688,7 +30791,7 @@ var init_browse_setup = __esm(() => {
   init_load2();
   init_browse2();
   init_environment3();
-  init_errors8();
+  init_errors9();
   init_report2();
   init_shell2();
   init_load3();
@@ -30880,7 +30983,7 @@ var init_browser_preferences = __esm(() => {
   init_dist();
   init_json_file();
   init_load2();
-  init_errors8();
+  init_errors9();
   Selection = Struct({
     browsers: ArraySchema(String6.check(isPattern2(/^[a-z][a-z0-9-]{0,99}$/)))
   });
@@ -30962,7 +31065,7 @@ var init_browse_handoff = __esm(() => {
   init_browse2();
   init_browser_preferences();
   init_environment3();
-  init_errors8();
+  init_errors9();
   init_form2();
   init_report2();
   init_shell2();
@@ -38627,7 +38730,7 @@ var init_codex_browser_handoff = __esm(() => {
   init_identity2();
   init_browse_handoff();
   init_environment3();
-  init_errors8();
+  init_errors9();
   init_form2();
   init_report2();
   init_shell2();
@@ -39008,7 +39111,7 @@ var init_session = __esm(() => {
   init_browse2();
   init_browser_preferences();
   init_codex_browser_handoff();
-  init_errors8();
+  init_errors9();
   init_form2();
   init_pi_check2();
   init_report2();
@@ -39553,7 +39656,7 @@ var marker = () => promise2(() => Promise.resolve().then(() => (init_marker(), e
 var init_switch = __esm(() => {
   init_settings_lazy();
   init_dist();
-  init_errors8();
+  init_errors9();
 });
 
 var exports_repository = {};
@@ -40514,7 +40617,7 @@ Choose ${range} [1]: `);
       return url;
   }
   return;
-}), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, the HolyAgent version, the operating system and a random machine id; never arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, questions, askVersion = (ask) => gen2(function* () {
+}), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, questions, askVersion = (ask) => gen2(function* () {
   let problem;
   for (let attempt = 0;attempt < ATTEMPTS2; attempt += 1) {
     const text = yield* ask(`${problem === undefined ? "" : `Not usable: ${problem}.
@@ -40541,7 +40644,7 @@ var init_choices = __esm(() => {
   init_release_channel();
   init_dist();
   init_environment3();
-  init_errors8();
+  init_errors9();
   init_report2();
   init_shell2();
   init_folder();
@@ -40650,7 +40753,7 @@ var init_setup_channel = __esm(() => {
   init_dist();
   init_package_runner();
   init_channel2();
-  init_errors8();
+  init_errors9();
   init_report2();
   init_choices();
   channelStep = fn2("channelStep")(function* (step) {
@@ -41202,7 +41305,7 @@ var init_setup3 = __esm(() => {
   init_browse_handoff();
   init_cloud_run2();
   init_setup2();
-  init_errors8();
+  init_errors9();
   init_form2();
   init_integration2();
   init_pi_check2();
@@ -41961,6 +42064,7 @@ var init_credential2 = __esm(() => {
 var exports_report = {};
 __export(exports_report, {
   DEFAULT_TOP: () => DEFAULT_TOP,
+  RecordFields: () => RecordFields,
   decodeRecords: () => decodeRecords,
   matchMachines: () => matchMachines,
   percentile: () => percentile,
@@ -42168,7 +42272,11 @@ var init_report3 = __esm(() => {
     command: String6,
     ms: Finite,
     exit: Int,
-    version: String6
+    version: String6,
+    harness: optionalKey2(String6),
+    os: optionalKey2(String6),
+    machine: optionalKey2(String6),
+    error: optionalKey2(String6)
   });
   decodeLine = decodeUnknownOption2(fromJsonString2(RecordFields));
   SAFE_LABEL = /^[A-Za-z0-9 ._:@-]{1,100}$/;
@@ -44000,7 +44108,7 @@ var init_cloud = __esm(() => {
   init_dist();
   init_files();
   init_environment3();
-  init_errors8();
+  init_errors9();
   init_assets();
   MAX_ARCHIVE_CONTENT = 1024 * 1024;
   canonicalHome = fn2("codexCloudCanonicalHome")(function* (home) {
@@ -53011,8 +53119,11 @@ var hook = (name, summary, run, stateless) => ({
   flags: {},
   positionals: 0,
   ...stateless === undefined ? {} : { stateless },
-  run: (call) => call.text.pipe(flatMap2(decodeUnknownEffect2(fromJsonString2(Payload))), flatMap2((payload) => run(payload, call)), catch_2((error) => succeed6(new Verbatim("", `holyagent hook ${name}: ${describeFailure2(error).message}
-`, 1))))
+  run: (call) => call.text.pipe(flatMap2(decodeUnknownEffect2(fromJsonString2(Payload))), flatMap2((payload) => run(payload, call)), catch_2((error) => {
+    const { tag, message } = describeFailure2(error);
+    return succeed6(new Verbatim("", `holyagent hook ${name}: ${message}
+`, 1, tag));
+  }))
 });
 var RESUMED = new Set(["resume", "compact"]);
 var requirementsFrom = (snapshot) => resolveIntent2(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
@@ -53722,7 +53833,7 @@ var TELEMETRY_STATUS = {
   usage: "telemetry",
   summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
     "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
   ],
   flags: {},
@@ -53876,6 +53987,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
       command: commandName2(argv, commands),
       durationMs: performance.now(),
       exitCode: result.code,
+      ...result.errorTag === undefined ? {} : { errorTag: result.errorTag },
       harness: harnessOf(process.env),
       env: process.env
     });
@@ -54834,7 +54946,10 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
   if (surface === "agent") {
     const stdout = emitted.join("");
     if (output instanceof Verbatim)
-      return toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code);
+      return {
+        ...toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code),
+        ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
+      };
     if (output instanceof Streamed)
       return toon({ exitCode: output.code, stdout, stderr: "" }, output.code);
     if (output instanceof WithTrailer)
@@ -54845,7 +54960,8 @@ var execute = (given, initialHost, surface, profile) => gen2(function* () {
     return {
       stdout: plainText(output.stdout),
       stderr: plainText(output.stderr),
-      code: output.code
+      code: output.code,
+      ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
     };
   if (output instanceof Streamed)
     return { stdout: emitted.join(""), stderr: "", code: output.code };
@@ -54865,14 +54981,22 @@ var agentHint = (tag, hint) => {
 var failed6 = (error, env, surface) => hostForText(env).pipe(map5((agent) => {
   const { tag, message, hint, code } = describeFailure2(error, wordsFor(agent));
   if (surface === "agent")
-    return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code);
+    return {
+      ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),
+      errorTag: tag
+    };
   if (surface === "public")
     return { stdout: "", stderr: `Error: ${message}
 ${hint}
-`, code };
-  return { stdout: "", stderr: `error: ${tag}: ${message}
+`, code, errorTag: tag };
+  return {
+    stdout: "",
+    stderr: `error: ${tag}: ${message}
 hint: ${hint}
-`, code };
+`,
+    code,
+    errorTag: tag
+  };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_2((error) => failed6(error, host.env, surface)), catchCause2((cause) => failed6({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 

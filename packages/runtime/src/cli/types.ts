@@ -33,11 +33,15 @@ export class WithTrailer {
  * public and retained host surfaces use the streams directly.
  */
 export class Verbatim {
-  /** Builds a result from the text of stdout and stderr and the exit code. */
+  /**
+   * Builds a result from the text of stdout and stderr and the exit code, and the `_tag` of the
+   * error it reports when it reports one (kept in the telemetry record by name only).
+   */
   constructor(
     readonly stdout: string,
     readonly stderr: string,
     readonly code: number,
+    readonly errorTag?: string,
   ) {}
 }
 

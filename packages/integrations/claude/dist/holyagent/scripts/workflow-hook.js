@@ -2922,6 +2922,9 @@ ContImpl.prototype = OnSuccessProto;
 var returnPayload = function() {
   return this.payload;
 };
+var succeedPayload = function(_value, fiber) {
+  return fiber.succeedWith(this.payload);
+};
 var continuationMarksStack = /* @__PURE__ */ (() => {
   const limit = /* @__PURE__ */ getStackTraceLimit();
   if (limit === 0)
@@ -2945,7 +2948,15 @@ var andThenCont = function(value) {
   const f = this.payload;
   return f(value);
 };
+var tapCont = function(value) {
+  const f = this.payload;
+  return new ContImpl(f(value), succeedPayload, value);
+};
+var tapEffectCont = function(value) {
+  return new ContImpl(this.payload, succeedPayload, value);
+};
 var andThen = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? returnPayload : andThenCont, f));
+var tap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? tapEffectCont : tapCont, f));
 var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
 var flatMap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, andThenCont, f));
 var effectIsExit = (effect) => effect[ExitTypeId] !== undefined;
@@ -3677,6 +3688,7 @@ var forEach2 = forEach;
 var tryPromise2 = tryPromise;
 var succeed5 = succeed3;
 var suspend2 = suspend;
+var sync2 = sync;
 var void_3 = void_;
 var gen2 = gen;
 var fail5 = fail3;
@@ -3686,6 +3698,7 @@ var try_2 = try_;
 var fromResult2 = fromResult;
 var flatMap2 = flatMap;
 var andThen2 = andThen;
+var tap2 = tap;
 var exit2 = exit;
 var map4 = map2;
 var catch_2 = catch_;
@@ -6875,6 +6888,104 @@ import {
 import { basename, dirname as dirname3, join as join5 } from "path";
 var version = "0.5.1";
 
+var ERROR_NAMES = [
+  "AdditionWithoutWhy",
+  "AgentIdMissing",
+  "AgentIdentity",
+  "AgentMismatch",
+  "AtomicWriteFailed",
+  "BaselineAlreadyRecorded",
+  "BrowserLaunchFailed",
+  "BundleFailed",
+  "CatalogUnavailable",
+  "CloudAuthor",
+  "CodexCloudExportFailure",
+  "CodexCloudProfileFailure",
+  "CommandFailed",
+  "ConfigInvalid",
+  "CorruptRecord",
+  "CriteriaChangeNotMaterial",
+  "CriterionLocked",
+  "DeadlineExceeded",
+  "DependencyNotAccepted",
+  "DetachedHead",
+  "DirectStartRefused",
+  "DistributionError",
+  "DuplicateRecord",
+  "GitFailed",
+  "GitHubFailed",
+  "InstructionsError",
+  "InsufficientAcceptance",
+  "IntentClosed",
+  "IntentHasOpenWork",
+  "InvalidAssessment",
+  "InvalidDraft",
+  "InvalidPath",
+  "InvalidPiRecord",
+  "InvalidTransition",
+  "LeaseIo",
+  "ListingNotRecognised",
+  "MachineFailed",
+  "MarkerFailed",
+  "MessageRefused",
+  "MigrationFilesError",
+  "MigrationJournalError",
+  "MigrationRefused",
+  "MigrationRunnerConflict",
+  "MigrationUnverified",
+  "MissingAsset",
+  "MissingOwnership",
+  "ModelsNotInCatalog",
+  "NativeDenied",
+  "NoActiveIntent",
+  "NoGoalCriteria",
+  "NoModelsListed",
+  "NoReopenTarget",
+  "NothingToCommit",
+  "NothingToMigrate",
+  "NullDeviceRefused",
+  "OutputUnreadable",
+  "OverBudget",
+  "OwnershipConflict",
+  "PatchContextError",
+  "PatchFileError",
+  "PatchPathError",
+  "PatchSyntaxError",
+  "PiRecordMissing",
+  "ProtocolError",
+  "ProviderInvalid",
+  "ProviderNotReady",
+  "RemoteMismatch",
+  "ReviewerUnavailable",
+  "SettingRefused",
+  "SetupFailure",
+  "SharedRemoteFailed",
+  "ShellFailed",
+  "SpecialistMismatch",
+  "SpecialistNotRecorded",
+  "StagedOutsideScope",
+  "StaleRevision",
+  "StartupStageError",
+  "StateFolderMissing",
+  "StateIo",
+  "StateLocked",
+  "StateModeRefused",
+  "StateSyncRefused",
+  "StdinMissing",
+  "TelemetryFailed",
+  "TuiUnavailable",
+  "Unauthorized",
+  "UnknownCriterion",
+  "UnknownRecord",
+  "UnknownRole",
+  "Usage",
+  "UsageStatusUnavailable",
+  "Defect"
+];
+var UNLISTED_ERROR = "Other";
+var NAMES = new Set(ERROR_NAMES);
+var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
+
 import { existsSync, readdirSync } from "fs";
 import { homedir } from "os";
 import { isAbsolute, join, resolve as resolve3 } from "path";
@@ -7346,7 +7457,8 @@ var append = (context, folder, script, autosync) => ensureMachineId(folder, shar
     version,
     harness: context.harness,
     os: process.platform,
-    machine
+    machine,
+    ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
   const directory = join5(folder, EVENTS_FOLDER, machine);
   const file = join5(directory, `${day(at)}.jsonl`);
@@ -8001,20 +8113,29 @@ var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason
 }));
 var nonBlank = (text) => filterOrFail2(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
 
-var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(decodeUnknownEffect2(fromJsonString2(Payload))), flatMap2(reply), map4((stdout) => ({ stdout: plainText(stdout), stderr: "", code: 0 })), catch_2((error) => succeed5({
-  stdout: "",
-  stderr: `holyagent hook ${name}: ${describeFailure(error).message}
+var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(decodeUnknownEffect2(fromJsonString2(Payload))), flatMap2(reply), map4((stdout) => ({
+  stdout: plainText(stdout),
+  stderr: "",
+  code: 0,
+  errorTag: undefined
+})), catch_2((error) => {
+  const { tag, message } = describeFailure(error);
+  return succeed5({
+    stdout: "",
+    stderr: `holyagent hook ${name}: ${message}
 `,
-  code: 1
-})), map4((result) => {
+    code: 1,
+    errorTag: tag
+  });
+}), tap2((result) => sync2(() => {
   process.stdout.write(result.stdout);
   process.stderr.write(result.stderr);
   process.exitCode = result.code;
-  return result.code;
-}), flatMap2((exitCode) => recordRun({
+})), flatMap2(({ code, errorTag }) => recordRun({
   command: `hook ${name}`,
   durationMs: performance.now(),
-  exitCode,
+  exitCode: code,
+  ...errorTag === undefined ? {} : { errorTag },
   harness: "claude",
   env: process.env
 }))));

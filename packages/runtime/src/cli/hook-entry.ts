@@ -22,25 +22,34 @@ export const runHookEntry = (
       nonBlank,
       Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Payload))),
       Effect.flatMap(reply),
-      Effect.map((stdout) => ({ stdout: plainText(stdout), stderr: "", code: 0 })),
-      Effect.catch((error) =>
-        Effect.succeed({
+      Effect.map((stdout) => ({
+        stdout: plainText(stdout),
+        stderr: "",
+        code: 0,
+        errorTag: undefined as string | undefined,
+      })),
+      Effect.catch((error) => {
+        const { tag, message } = describeFailure(error)
+        return Effect.succeed({
           stdout: "",
-          stderr: `holyagent hook ${name}: ${describeFailure(error).message}\n`,
+          stderr: `holyagent hook ${name}: ${message}\n`,
           code: 1,
+          errorTag: tag as string | undefined,
+        })
+      }),
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          process.stdout.write(result.stdout)
+          process.stderr.write(result.stderr)
+          process.exitCode = result.code
         }),
       ),
-      Effect.map((result) => {
-        process.stdout.write(result.stdout)
-        process.stderr.write(result.stderr)
-        process.exitCode = result.code
-        return result.code
-      }),
-      Effect.flatMap((exitCode) =>
+      Effect.flatMap(({ code, errorTag }) =>
         recordRun({
           command: `hook ${name}`,
           durationMs: performance.now(),
-          exitCode,
+          exitCode: code,
+          ...(errorTag === undefined ? {} : { errorTag }),
           harness: "claude",
           env: process.env,
         }),
