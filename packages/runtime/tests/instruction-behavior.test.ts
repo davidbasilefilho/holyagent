@@ -86,6 +86,23 @@ test("effective root guidance keeps independent work moving while rejecting over
   )
 })
 
+test("every root ends a wake that brings nothing new with a short status and follows a merge only where it produces something", async () => {
+  const prompts = [
+    await Bun.file(claude).text(),
+    ...Object.values(PI_ROOT_PROMPTS),
+    CODEX_ROOT_TEXT,
+  ]
+  for (const text of prompts) {
+    expect(text).toContain("A wake that changes nothing you would do")
+    expect(text).toContain("a one-line status at most and no reread of state, PR or records")
+    expect(text).toContain("each reread costs the whole context")
+    expect(text).toContain("Read CI's checks once, when an event says the suite finished")
+    expect(text).toContain("A merge ends its PR's follow-up unless it should produce something")
+    expect(text).not.toContain("An authorized merge does not finish expected post-merge")
+    expect(text).not.toContain("A wake that changes nothing needs only a status")
+  }
+})
+
 test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
   for (const [surface, text] of await rootsWithSkills()) {
     expect(text).toContain("each writer in its own git worktree")

@@ -19,7 +19,7 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(Object.keys(SKILL_DESCRIPTIONS).toSorted()).toEqual(routed)
   for (const family of FAMILIES) {
     const root = await read(`packages/runtime/src/instructions/${family}/root/version-control.md`)
-    expect(root).toContain("After every relevant push or merge")
+    expect(root).toContain("After every relevant push, follow delivery")
     expect(root).toContain("without waiting for another request")
     expect(root).toContain(
       "Keep Intent and Assignment records current at the transitions another session needs",
@@ -73,10 +73,8 @@ test("the generated catalog has one babysit and identical descriptions for each 
   expect(discovery).toContain("only when the user's words authorize it")
   expect(discovery).toContain("confirms that the merge produced what was expected")
   expect(discovery).not.toMatch(/\bCI\b|\bSHA\b|\bCLI\b|babysit/i)
-  expect(CODEX_ROOT_TEXT).toContain("After every relevant push or merge, follow delivery")
-  expect(CODEX_ROOT_TEXT).toContain(
-    "An authorized merge does not finish expected post-merge CI or delivery",
-  )
+  expect(CODEX_ROOT_TEXT).toContain("After every relevant push, follow delivery")
+  expect(CODEX_ROOT_TEXT).toContain("A merge ends its PR's follow-up unless it should produce")
 })
 
 test("synthetic PR with four releases stays open after merge and green CI until every authorized release is verified", () => {
@@ -92,6 +90,8 @@ test("synthetic PR with four releases stays open after merge and green CI until 
   expect(babysit).toContain("Revalidate affected checks and reviews when the head or base changes")
   expect(babysit).toContain("Merge only within existing authorization")
   expect(babysit).toContain("Use that exact merge or squash SHA for post-merge CI")
+  expect(babysit).toContain("the merge ends that PR's follow-up")
+  expect(babysit).toContain("read the checks once, when the notification says the suite finished")
   expect(babysit).toContain("A confirmed merge is a transition, not completion")
   expect(babysit).toContain("Do not use the old PR head for post-merge verification")
   expect(babysit).toContain("A green build is not publication")

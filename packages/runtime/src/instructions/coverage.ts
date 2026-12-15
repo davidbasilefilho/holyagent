@@ -142,11 +142,11 @@ const EXISTING_COVERAGE = {
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-WAIT": {
       section: "root/workflows.md",
-      phrase: "respond to completion, submitted input or a supported bounded wait timeout",
+      phrase: "ends the turn with a one-line status at most",
     },
     "R-WAKE": {
       section: "root/workflows.md",
-      phrase: "respond to completion, submitted input or a supported bounded wait timeout",
+      phrase: "ends the turn with a one-line status at most",
     },
     "R-STOP": {
       section: "root/dispatch.md",
@@ -191,7 +191,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Use a supported watcher or a completion notification with bounded waits",
+      phrase: "the merge ends that PR's follow-up",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -503,7 +503,7 @@ const EXISTING_COVERAGE = {
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-WAKE": {
       section: "root/workflows.md",
-      phrase: "respond to completion, submitted input or a supported bounded wait timeout",
+      phrase: "ends the turn with a one-line status at most",
     },
     "R-STOP": {
       section: "root/dispatch.md",
@@ -721,7 +721,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Use a supported watcher or a completion notification with bounded waits",
+      phrase: "the merge ends that PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",
@@ -865,7 +865,7 @@ const EXISTING_COVERAGE = {
     "R-AGENT-CLI": { section: "root/dispatch.md", phrase: "The CLI runs without prompts" },
     "R-WAKE": {
       section: "root/workflows.md",
-      phrase: "respond to completion, submitted input or a supported bounded wait timeout",
+      phrase: "ends the turn with a one-line status at most",
     },
     "R-STOP": {
       section: "root/dispatch.md",
@@ -1083,7 +1083,7 @@ const EXISTING_COVERAGE = {
     },
     "R-CI": {
       carriedBy: "packages/runtime/src/instructions/babysit.md",
-      phrase: "Use a supported watcher or a completion notification with bounded waits",
+      phrase: "the merge ends that PR's follow-up",
     },
     "R-GUIDE": {
       section: "skills/instruction-writing/SKILL.md",

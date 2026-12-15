@@ -1,6 +1,6 @@
 ## Waiting
 
-Start ready independent work together. After ready root work, respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Use native steering for a material correction or handoff that changes the work, within authorization. A wake that changes nothing needs only a status.
+Start ready independent work together, then respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists. A running specialist's progress or activity notice is not its completion: an Assignment is done when its report arrives. Do not poll or nudge. Use native steering for a material correction or handoff, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context. Read CI's checks once, when an event says the suite finished.
 
 ## Native tools
 

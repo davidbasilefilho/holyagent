@@ -35,13 +35,13 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 ## Follow it through
 
-Start when a change is ready to leave the working tree, and after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Start when a change is ready to leave the working tree, and after pushing commits that trigger CI or opening or updating a pull request, and after a merge only as the merge step under Pull requests and merge says. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
-For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and then for its resulting merge commit.
+For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and, where its merge is expected to produce something, for its resulting merge commit.
 
-- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
+- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits, and read the checks once, when the notification says the suite finished, not per check run: a run still going, an event for a superseded head or one already handled changes nothing, so it needs no reread. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
 - Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
 - Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
 - With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
@@ -60,7 +60,7 @@ Code quality: good code on the final head is part of merge-ready, and one read o
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
-- After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
+- After an authorized merge, follow the target ref only when the merge is expected to produce something (a release, a published package, a deploy) or a later step of the delivery waits on it; otherwise nothing is left to verify and the merge ends that PR's follow-up. Then verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion, while expected outputs remain. Do not use the old PR head for post-merge verification.
 
 ## <!-- holyagent-only -->State and handoff<!-- /holyagent-only --><!-- standalone-only -->Handoff<!-- /standalone-only -->
 
@@ -361,13 +361,13 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 ## Follow it through
 
-Start when a change is ready to leave the working tree, and after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Start when a change is ready to leave the working tree, and after pushing commits that trigger CI or opening or updating a pull request, and after a merge only as the merge step under Pull requests and merge says. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
-For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and then for its resulting merge commit.
+For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and, where its merge is expected to produce something, for its resulting merge commit.
 
-- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
+- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits, and read the checks once, when the notification says the suite finished, not per check run: a run still going, an event for a superseded head or one already handled changes nothing, so it needs no reread. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
 - Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
 - Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
 - With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
@@ -386,7 +386,7 @@ Code quality: good code on the final head is part of merge-ready, and one read o
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
-- After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
+- After an authorized merge, follow the target ref only when the merge is expected to produce something (a release, a published package, a deploy) or a later step of the delivery waits on it; otherwise nothing is left to verify and the merge ends that PR's follow-up. Then verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion, while expected outputs remain. Do not use the old PR head for post-merge verification.
 
 ## State and handoff
 
@@ -3526,7 +3526,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 ## Waiting
 
-Start ready independent work together. After ready root work, call \`wait_agent\` for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns with nothing new and costs a turn), and respond to its result or to a completion notice. A progress or activity notice from a running specialist is not its completion: an Assignment is done when its report arrives. Do not poll or send status nudges. Steer a running specialist with \`send_input\` or \`followup_task\` for a material correction or handoff that changes the work, within authorization. A wake that changes nothing needs only a status.
+Start ready independent work together, then call \`wait_agent\` for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns nothing new and costs a turn), and respond to its result or a completion notice. A running specialist's progress or activity notice is not its completion: an Assignment is done when its report arrives. Do not poll or nudge. Steer a running specialist with \`send_input\` or \`followup_task\` for a material correction or handoff, within authorization. A wake that changes nothing you would do (CI still running, a superseded head, a repeated event, your own merge) ends the turn with a one-line status at most and no reread of state, PR or records: each reread costs the whole context. Read CI's checks once, when an event says the suite finished.
 
 ## Searching
 
@@ -3562,21 +3562,21 @@ Summarize routine verification in a line and list a check only when it failed or
 
 ## Version control
 
-Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it before proceeding. A \`vcs\` warning about project settings is a decision to make, not noise.
+Version control and state records are yours alone: specialists share one tree, so an unplanned commit, checkout or state edit can affect other Assignments. Use plain Git for commits and \`holyagent-cli vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]\` for pull requests. If a specialist report or \`git status\` shows an unexpected write, inspect it first. A \`vcs\` warning about project settings is a decision to make, not noise.
 
-Load the HolyAgent \`version-control\` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, the branch, worktree and stack plan, merge readiness and the merge method.
+Load the HolyAgent \`version-control\` skill before the first branch or worktree, commit, push, PR or merge of the work, and keep its rules for the rest of it: it holds commit and PR text, branch, worktree and stack plans, merge readiness and the merge method.
 
 ### Follow delivery
 
-Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready (the skill defines it); merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, as the takeover rules of the babysit skill say.
+Own delivery end to end: prove the change, open the PR ready for review and bring it to merge-ready; merge only when the user's words authorize it. Recheck head, approvals, checks and protections before merging. A standing authorization to merge when ready covers every later PR of the same delivery, follow-up PRs it creates included, without asking again. A PR that is not merge-ready stays unmerged, with what is missing reported. A PR someone else opened that the user asks you to take over continues with credit to its author, per babysit's takeover rules.
 
-After every relevant push or merge, follow delivery through verification without waiting for another request. Use babysit for standalone pushed commits, PR review and the resulting merge commit. An authorized merge does not finish expected post-merge CI or delivery.
+After every relevant push, follow delivery through verification without waiting for another request; babysit covers standalone pushed commits, PR review and merge outputs. A merge ends its PR's follow-up unless it should produce something (a release, package or deploy) or a later step waits on it.
 
-Delete a branch, local or remote, merged or not, only when the user asks: branches keep history and references after a merge, and deleting is destructive. Do not pass \`--delete-branch\` (or the API equivalent) when merging, leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.
+Delete a branch, local or remote, merged or not, only when the user asks, as deleting is destructive. When merging, pass no \`--delete-branch\` (or the API equivalent), leave a repository's auto-delete-on-merge setting as it is, and do not propose deletion or list kept branches as remaining work.
 
 ### Keep records current
 
-Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn. Write each change in its step's call when it needs only its result; the \`orchestration\` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
+Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn. Write each change in its step's call when it needs only its result. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
 
 At every commit, with or without the skill:
 - Never bypass hooks or signing (\`--no-verify\`, \`--no-gpg-sign\`, \`-c commit.gpgsign=false\`) unless the user asks, because they carry the repository's checks.
@@ -4827,13 +4827,13 @@ Deliver a change end to end: prove it, open the pull request and bring it to mer
 
 ## Follow it through
 
-Start when a change is ready to leave the working tree, and after pushing commits that trigger CI, opening or updating a pull request, or merging one. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
+Start when a change is ready to leave the working tree, and after pushing commits that trigger CI or opening or updating a pull request, and after a merge only as the merge step under Pull requests and merge says. Do not wait for another request. Record repository, ref, exact SHA, expected checks and authorized outputs. Choose the matching path. Get the expected outputs from the request and repository workflow, not from assumptions.
 
 ## Exact-revision CI and outputs
 
-For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and then for its resulting merge commit.
+For a standalone push, follow its commit without assuming a PR or publication. For a PR, use this same check procedure for its current head and, where its merge is expected to produce something, for its resulting merge commit.
 
-- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
+- Find runs and artifacts for that exact revision, event and ref. Use a supported watcher or a completion notification with bounded waits, and read the checks once, when the notification says the suite finished, not per check run: a run still going, an event for a superseded head or one already handled changes nothing, so it needs no reread. Do not chase the newest run on a moving branch. Missing evidence is Unknown, active work is Pending, and a skipped check proves nothing about its behavior.
 - Diagnose failures on the current attempt. Fix reversible, in-scope causes and revalidate the new exact SHA. Confirm a suspected baseline failure rather than labeling it environmental. Respect approval, permissions, required gates and the scope of any retry.
 - Verify each expected output where it is delivered. A green build is not publication. If a release or package was expected, verify its exact version, revision and availability through the authoritative release or registry surface. Keep tracking until every expected item is verified or has a named blocker.
 - With no PR, finish when that commit's applicable checks and expected outputs are verified or blocked. Do not create a PR or wait for a merge just to finish monitoring.
@@ -4852,7 +4852,7 @@ Code quality: good code on the final head is part of merge-ready, and one read o
 
 - Merge only within existing authorization and through the configured path, once the current head and all applicable reviews and gates are ready. Immediately before the write, recheck head, base, protection and readiness. If a gate is missing, leave the PR open and record the blocker. Do not bypass approvals or protections.
 - If merge is not authorized, finish the in-scope head checks and reviews, then leave the PR open. Record the head and the missing authorization or other blocker. Do not claim post-merge work or wait for a merge the user did not request.
-- After an authorized merge, verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion when follow-up outputs are expected. Do not use the old PR head for post-merge verification.
+- After an authorized merge, follow the target ref only when the merge is expected to produce something (a release, a published package, a deploy) or a later step of the delivery waits on it; otherwise nothing is left to verify and the merge ends that PR's follow-up. Then verify the resulting commit on the target ref. Use that exact merge or squash SHA for post-merge CI and every expected authorized release or other output. A confirmed merge is a transition, not completion, while expected outputs remain. Do not use the old PR head for post-merge verification.
 
 ## Handoff
 

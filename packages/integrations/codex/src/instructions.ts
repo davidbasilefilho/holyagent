@@ -145,7 +145,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     section("## Native tools", ""),
     replace(
       "respond to completion, submitted input or a supported bounded wait timeout. Use completion notices where no wait exists.",
-      `call ${wait} for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns with nothing new and costs a turn), and respond to its result or to a completion notice.`,
+      `call ${wait} for the running specialists, with a timeout of minutes where it takes \`timeout_ms\` (a short wait returns nothing new and costs a turn), and respond to its result or a completion notice.`,
     ),
     replace(
       "Use native steering for a material correction",
