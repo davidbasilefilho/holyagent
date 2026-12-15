@@ -1288,19 +1288,21 @@ describe("agents", () => {
     }
   })
 
-  test("a reader and an inspector list their tools, so they inherit no MCP tool schemas but their own; a writer and a visual agent deny built-ins and inherit MCP tools; only the readers keep the native web tools", () => {
+  test("every specialist lists its tools, so it inherits no MCP tool or connector it does not name; only the readers keep the native web tools", () => {
     for (const name of SPECIALISTS) {
       const path = `agents/${name}.md`
       const kind = kindOfAgent(name)
       const head = frontmatter(agent(name)?.content ?? "")
       expect(head).not.toMatch(/Agent\(/)
-      expect({ name, allowlist: /^tools:/m.test(head) }).toEqual({
-        name,
-        allowlist: kind === "reader" || kind === "inspector",
-      })
+      expect({ name, allowlist: /^tools:/m.test(head) }).toEqual({ name, allowlist: true })
       expect({ name, denylist: /^disallowedTools:/m.test(head) }).toEqual({
         name,
-        denylist: kind !== "reader" && kind !== "inspector",
+        denylist: false,
+      })
+      const mcp = allowedTools(path).filter((tool) => tool.startsWith("mcp__"))
+      expect({ name, mcp }).toEqual({
+        name,
+        mcp: kind === "visual" || kind === "inspector" ? [...VISUAL_MCP] : [],
       })
       for (const web of NATIVE_WEB_TOOLS)
         expect({ name, web, withheld: withholds(path, web) }).toEqual({
@@ -1314,7 +1316,7 @@ describe("agents", () => {
     }
   })
 
-  test("each capability has exactly its tools: a reader cannot edit, an inspector can neither edit nor run commands, a writer and a visual agent edit and run commands and inherit the session's MCP servers, and none can spawn agents, run workflows or message", () => {
+  test("each capability has exactly its tools: a reader cannot edit, an inspector can neither edit nor run commands, a writer and a visual agent edit and run commands, a visual agent also inspects through the visual MCP servers, and none can spawn agents, run workflows or message", () => {
     const reading = ["Read", "Bash", "WebSearch", "WebFetch", "Skill", "Monitor", "Grep", "Glob"]
     const writing = ["Read", "Write", "Edit", "Bash", "Skill", "Monitor", "Grep", "Glob"]
     // An inspector reads and searches, loads skills and the deferred MCP tools, and names the MCP
@@ -1346,22 +1348,18 @@ describe("agents", () => {
           withheld: true,
         })
     }
-    for (const name of [
-      "light-writer",
-      "default-writer",
-      "heavy-writer",
-      "default-visual",
-      "heavy-visual",
-    ]) {
-      const effective = BUILTIN_TOOLS.filter(
-        (tool) => !deniedTools(`agents/${name}.md`).includes(tool),
-      )
-      // ToolSearch loads deferred MCP tools, so a writer or visual agent keeps it beside its built-ins.
-      expect({ name, effective: effective.toSorted() }).toEqual({
+    for (const name of ["light-writer", "default-writer", "heavy-writer"])
+      expect({ name, tools: allowedTools(`agents/${name}.md`).toSorted() }).toEqual({
         name,
-        effective: [...writing, "ToolSearch"].toSorted(),
+        tools: writing.toSorted(),
       })
-    }
+    // A visual agent writes like a writer and inspects renders like an inspector: ToolSearch loads
+    // the deferred visual MCP tools it names.
+    for (const name of ["default-visual", "heavy-visual"])
+      expect({ name, tools: allowedTools(`agents/${name}.md`).toSorted() }).toEqual({
+        name,
+        tools: [...writing, "ToolSearch", ...VISUAL_MCP].toSorted(),
+      })
     for (const name of [
       "light-writer",
       "default-writer",

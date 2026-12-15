@@ -5,7 +5,7 @@ description: "Alias of holyagent:default-visual, kept for one version."
 model: sonnet
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob, ToolSearch, mcp__t3-code__*, mcp__computer-use__*, mcp__claude-in-chrome__*, mcp__Claude_Browser__*
 experimental:
   cacheTtl: 1h
 ---

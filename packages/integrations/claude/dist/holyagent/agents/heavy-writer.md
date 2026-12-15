@@ -5,7 +5,7 @@ description: "Use only for work that really needs the strongest model: a design 
 model: opus
 effort: high
 background: true
-disallowedTools: Agent, Artifact, AskUserQuestion, EnterWorktree, ExitWorktree, LSP, NotebookEdit, PowerShell, SendMessage, TaskCreate, TaskGet, TaskList, TaskStop, TaskUpdate, TodoWrite, WebFetch, WebSearch, Workflow
+tools: Read, Write, Edit, Bash, Skill, Monitor, Grep, Glob
 experimental:
   cacheTtl: 1h
 ---
