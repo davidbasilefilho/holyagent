@@ -9,7 +9,7 @@
   },
   "slug": "build-telemetry-v2-row-v2-of-the-design",
   "objective": "Build telemetry v2 row V2 of the design: an API list price table from primary vendor pages, its refresh script and doc, and per-request API-equivalent cost.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-api-pricing (branch feat/api-pricing from dev). Prices come only from the vendors' own pricing pages (Anthropic, OpenAI and any other provider HolyAgent routes to that publishes list prices); a value no primary page gives stays missing. The routing data must not get API prices (docs/routing-data-refresh.md)."
   ],
@@ -61,5 +61,13 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "a2a837c58032a4af6",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T13:26:49.918Z"
+  },
   "createdAt": "2026-12-15T13:15:44.474Z"
 }
