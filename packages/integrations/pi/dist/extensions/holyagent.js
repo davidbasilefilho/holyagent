@@ -9216,7 +9216,6 @@ function isBase64(annotations) {
     ...annotations
   });
 }
-var isFinite2 = isFinite;
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
@@ -9488,9 +9487,6 @@ var URLSearchParams2 = /* @__PURE__ */ instanceOf(globalThis.URLSearchParams, {
     encode: (params) => params.toString()
   }))
 });
-var NumberFromString = /* @__PURE__ */ String5.annotate({
-  expected: "a string that will be decoded as a number"
-}).pipe(/* @__PURE__ */ decodeTo2(Number5, numberFromString));
 var Base64String = /* @__PURE__ */ String5.annotate({
   expected: "a base64 encoded string that will be decoded as Uint8Array",
   format: "byte",
@@ -9678,7 +9674,6 @@ var TIER_MODELS = {
   default: "sonnet",
   heavy: "opus"
 };
-var tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default";
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
 var NO_LIGHT = new Set(["visual", "inspector"]);
 var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({ name: `${tier}-${kind}`, tier, kind, model: TIER_MODELS[tier] })));
@@ -12066,93 +12061,17 @@ var budgetBlock = (project, assignment, budget) => {
 };
 
 var DEFAULT_CONFIG = {
-  ttlMinutes: 55,
   workflowsAvailable: false,
   host: "claude"
 };
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
-var isWorkflowAgent = (agentId) => agentId.startsWith(WORKFLOW_AGENT_PREFIX) || agentId.startsWith(PI_WORKFLOW_AGENT_PREFIX);
-var independenceSubjects = (assignment) => isReviewer(assignment.roleTask) ? [...assignment.dependencies, ...assignment.independentFrom] : assignment.independentFrom;
-var touched = (entry, id) => entry.assignments.includes(id) || entry.related.includes(id);
-var STAGES = [
-  [
-    "idle specialist of this role task",
-    (entry, c) => !entry.running && entry.roleTask === c.assignment.roleTask
-  ],
-  [
-    "specialist with the same screen capability",
-    (entry, c) => entry.screen === true === (c.assignment.screen === true)
-  ],
-  [
-    "specialist of the same tier and effort",
-    (entry, c) => (entry.tier ?? tierOfModel(entry.model)) === c.tier && entry.effort === c.effort
-  ],
-  [
-    "specialist inside the cache window",
-    (entry, c) => entry.lastFinishedAt !== undefined && c.now - Date.parse(entry.lastFinishedAt) <= c.ttlMs
-  ],
-  [
-    "independent specialist",
-    (entry, c) => !independenceSubjects(c.assignment).some((id) => touched(entry, id))
-  ]
-];
-var RELEVANCE = [
-  [
-    "follow-up of its own Assignment",
-    (entry, a) => a.followUpOf !== undefined && entry.assignments.includes(a.followUpOf)
-  ],
-  [
-    "overlapping ownership paths",
-    (entry, a) => firstOverlap(a.ownershipPaths, entry.paths) !== undefined
-  ],
-  ["shared related Assignments", (entry, a) => relatedIds(a).some((id) => touched(entry, id))]
-];
-var relevance = (entry, assignment) => RELEVANCE.findIndex(([, relevant]) => relevant(entry, assignment));
-var compareEntries = (assignment) => (a, b) => relevance(a, assignment) - relevance(b, assignment) || Date.parse(b.lastFinishedAt ?? "") - Date.parse(a.lastFinishedAt ?? "") || (a.agentId < b.agentId ? -1 : 1);
-var directiveFor = (assignment, registry, now, config) => {
+var directiveFor = (assignment, config) => {
   const route = routeFor(assignment.roleTask);
-  if (config.profileRouting === true || config.intendedLaunch !== undefined)
-    return {
-      action: "spawn",
-      agent: agentFor(route, assignment.screen, config.screenForm),
-      model: route.model,
-      effort: route.effort,
-      reason: "the selected route has no observed warm-worker identity"
-    };
-  const candidate = {
-    assignment,
-    tier: route.tier,
-    effort: route.effort,
-    now: Date.parse(now),
-    ttlMs: config.ttlMinutes * 60000
-  };
-  let pool = registry.filter((entry) => !isWorkflowAgent(entry.agentId) && entry.intendedLaunch === undefined);
-  for (const [name, passes] of STAGES) {
-    pool = pool.filter((entry) => passes(entry, candidate));
-    if (pool.length === 0)
-      return {
-        action: "spawn",
-        agent: agentFor(route, assignment.screen, config.screenForm),
-        model: route.model,
-        effort: route.effort,
-        reason: `no ${name}`
-      };
-  }
-  const relevant = pool.filter((entry) => relevance(entry, assignment) >= 0);
-  const best = relevant.toSorted(compareEntries(assignment))[0];
-  if (best === undefined)
-    return {
-      action: "spawn",
-      agent: agentFor(route, assignment.screen, config.screenForm),
-      model: route.model,
-      effort: route.effort,
-      reason: "no specialist with relevant context"
-    };
   return {
-    action: "continue",
-    agentId: best.agentId,
-    reason: RELEVANCE[relevance(best, assignment)]?.[0] ?? "relevant context"
+    agent: agentFor(route, assignment.screen, config.screenForm),
+    model: route.model,
+    effort: route.effort
   };
 };
 
@@ -12167,39 +12086,30 @@ var CLAUDE_WORDS = {
   workflowsUnavailable: "the Workflow tool is disabled or unavailable",
   agentTool: "Agent",
   readTool: "Read",
-  message: "SendMessage",
   confirmGone: "SendMessage or transcript",
-  askForSupport: "SendMessage the subagent",
-  askAgain: "SendMessage the missing support to the same subagent",
   workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
   journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not, or for a continued agent"
+  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
 var PI_WORDS = {
   workflowTool: "subagent_workflow",
   workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
   agentTool: "agent",
   readTool: "read",
-  message: "the agent tool's resume",
   confirmGone: "get_subagent_result or transcript",
-  askForSupport: "Resume the subagent with the agent tool",
-  askAgain: "resume the same subagent with the agent tool and ask for the missing support",
   workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
   journal: "workflow run's journal",
-  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
+  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
   reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
-  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
+  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
   launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
 };
 var CODEX_WORDS = {
   workflowsUnavailable: "Codex has no workflow tool",
   agentTool: "spawn_agent",
   readTool: "shell",
-  message: "send_input or followup_task",
   confirmGone: "wait_agent or transcript",
-  askForSupport: "Message the subagent with send_input or followup_task",
-  askAgain: "ask the same subagent for the missing support with send_input or followup_task",
-  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns, including a continued one",
+  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
   agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
 };
@@ -12217,12 +12127,12 @@ var passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
   return is2(LaunchEffort)(level) ? level : undefined;
 };
-var launchProfile = (route, facts, warm) => {
-  if (warm !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
+var launchProfile = (route, facts, known) => {
+  if (known !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
     return {
-      ...warm.tier === undefined ? {} : { tier: warm.tier, kind: route.agentKind },
-      model: warm.model,
-      effort: warm.effort
+      ...known.tier === undefined ? {} : { tier: known.tier, kind: route.agentKind },
+      model: known.model,
+      effort: known.effort
     };
   const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
   const base = name === undefined ? undefined : baseAgentNamed(name);
@@ -12318,16 +12228,13 @@ var union2 = (a, b) => [
   ...new Set([...a, ...b])
 ];
 var update = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
-var pruneRegistry = (registry, now, ttlMinutes) => {
-  const kept = registry.filter((entry) => entry.running || entry.lastFinishedAt !== undefined && Date.parse(now) - Date.parse(entry.lastFinishedAt) <= ttlMinutes * 60000);
-  return kept.length === registry.length ? registry : kept;
-};
 var releaseSpecialist = (registry, agentId, options = {}) => update(registry, agentId, (entry) => ({
   ...entry,
   running: false,
   assignments: entry.assignments.filter((id) => id !== options.forget),
   ...options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }
 }));
+var finishSpecialist = (registry, agentId) => registry.filter((entry) => entry.agentId !== agentId);
 var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   const known = registry.find((entry) => entry.agentId === launch.agentId);
   const paths = assignment.ownershipPaths;
@@ -12372,44 +12279,28 @@ var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   }));
 });
 
-var dispatch = (project, registry, assignmentId, now, config, workTree, site = {}) => gen2(function* () {
+var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2(function* () {
   yield* decodeInput(Timestamp, now);
   const assignment = yield* findAssignment(project, assignmentId);
-  const warm = pruneRegistry(registry, now, config.ttlMinutes);
   const block = dispatchBlock(project, assignment, new Set, workTree, site.workTreeRoot);
   if (block !== undefined)
     return yield* block;
   const over = site.budget === undefined ? undefined : budgetBlock(project, assignment, site.budget);
   if (over !== undefined)
     return yield* over;
-  const directive = directiveFor(assignment, warm, now, config);
-  const route = routeFor(assignment.roleTask);
-  const continued = directive.action === "continue" ? warm.find((entry) => entry.agentId === directive.agentId) : undefined;
+  const directive = directiveFor(assignment, config);
   const running = {
     ...assignment,
     state: "Running",
     specialist: {
-      ...directive.action === "continue" ? { agentId: directive.agentId } : {},
-      model: route.model,
-      effort: route.effort,
-      ...continued?.tier === undefined ? {} : { tier: continued.tier, kind: route.agentKind },
+      model: directive.model,
+      effort: directive.effort,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
     }
   };
-  return {
-    assignment: running,
-    directive,
-    assignments: [running],
-    ...directive.action === "continue" ? {
-      registry: yield* bindSpecialist(warm, running, {
-        agentId: directive.agentId,
-        model: route.model,
-        effort: route.effort
-      })
-    } : warm === registry ? {} : { registry: warm }
-  };
+  return { assignment: running, directive, assignments: [running] };
 });
 var startDirect = (project, assignmentId, now, workTree, workTreeRoot) => gen2(function* () {
   yield* decodeInput(Timestamp, now);
@@ -12520,7 +12411,7 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   return {
     assignment: closed,
     assignments: [closed],
-    ...agentId === undefined ? {} : { registry: releaseSpecialist(registry, agentId, { finishedAt: now }) }
+    ...agentId === undefined ? {} : { registry: finishSpecialist(registry, agentId) }
   };
 });
 
@@ -15813,7 +15704,7 @@ var closeIntent = (project, registry, intentId, input, now) => gen2(function* ()
     intent,
     intents: [intent],
     assignments: dropped,
-    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : releaseSpecialist(kept, row.specialist.agentId, { finishedAt: now }), registry)
+    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
   };
 });
 var reopenIntent = (project, intentId) => gen2(function* () {
@@ -17105,7 +16996,7 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map4((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -22870,22 +22761,11 @@ var SHAPES = [
     false
   ]
 ];
-var continuations = (rows, beside, registry, now, config) => parallelSet(rows.filter((row) => beside.every((other) => independent(other, row))), () => true).flatMap((row) => {
-  const directive = directiveFor(row, registry, now, config);
-  return directive.action === "continue" ? [{ assignmentId: row.id, agentId: directive.agentId }] : [];
-});
-var recommend = (project, registry, now, config, workTree) => {
+var recommend = (project, config, workTree) => {
   const ready = project.assignments.filter((row) => row.state === "Ready");
   const dispatchable = ready.filter((row) => dispatchBlock(project, row, undefined, workTree) === undefined && awaited(project, row).length === 0);
-  const words = wordsFor(config.host);
   if (config.workflowsAvailable) {
-    const spawns = (row) => directiveFor(row, registry, now, config).action === "spawn";
-    const pool = {
-      project,
-      dispatchable: dispatchable.filter(spawns),
-      ready: ready.filter(spawns),
-      workTree
-    };
+    const pool = { project, dispatchable, ready, workTree };
     for (const [reason, pick, paired] of SHAPES) {
       const chosen = pick(pool);
       if (chosen.length >= 2) {
@@ -22895,47 +22775,18 @@ var recommend = (project, registry, now, config, workTree) => {
           assignmentIds: assignmentIds.filter((id) => !reviews.includes(id)),
           afterwards: reviews
         };
-        const continues = continuations(dispatchable.filter((row) => !spawns(row)), chosen, registry, now, config);
-        return {
-          action: "workflow",
-          assignmentIds,
-          fallback,
-          continues,
-          reason: continues.length === 0 ? reason : `${reason}; the Assignments in continues go by ${words.message} to their warm specialists`
-        };
+        return { action: "workflow", assignmentIds, fallback, reason };
       }
     }
   }
   const chosen = parallelSet(dispatchable, () => true);
   if (chosen.length === 0)
     return;
-  const assignmentIds = chosen.map((row) => row.id);
-  if (config.workflowsAvailable) {
-    const continues = continuations(chosen, [], registry, now, config);
-    if (continues.length === chosen.length)
-      return {
-        action: "continue",
-        assignmentIds,
-        continues,
-        reason: `each continues a warm specialist by ${words.message}`
-      };
-  }
-  if (chosen.length > 1)
-    return {
-      action: "subagent",
-      assignmentIds,
-      reason: config.workflowsAvailable ? "dispatch directly and continue any warm specialists without a workflow" : words.workflowsUnavailable
-    };
-  const [first] = chosen;
-  if (first === undefined)
-    return;
-  const directive = directiveFor(first, registry, now, config);
-  return directive.action === "continue" ? {
-    action: "continue",
-    assignmentIds,
-    continues: [{ assignmentId: first.id, agentId: directive.agentId }],
-    reason: directive.reason
-  } : { action: "subagent", assignmentIds, reason: directive.reason };
+  return {
+    action: "subagent",
+    assignmentIds: chosen.map((row) => row.id),
+    reason: chosen.length > 1 ? wordsFor(config.host).workflowsUnavailable : "one Assignment can start"
+  };
 };
 
 var SettingScope = Literals(["user", "clone"]);
@@ -22958,7 +22809,6 @@ var plan = (context, input) => gen2(function* () {
   return yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
     const intent = yield* resolveIntent(snapshot);
-    const at = new Date(yield* currentTimeMillis2).toISOString();
     const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
     const requested = raw === undefined || raw === "" ? undefined : yield* decode3(Literals(["normal", "fast"]), raw);
     const source = context.host === "pi" ? yield* loadConfigWithSource({
@@ -22974,7 +22824,7 @@ var plan = (context, input) => gen2(function* () {
     return recommend({
       intents: [intent],
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
-    }, snapshot.specialists, at, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
+    }, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
   }));
 });
 var status = (context, input) => gen2(function* () {
@@ -25384,10 +25234,6 @@ var workflowAvailability = (options, root) => gen2(function* () {
 });
 var executionConfig = (options, root) => gen2(function* () {
   const { env, host } = options;
-  const ttl = setting(env.HOLYAGENT_REUSE_TTL_MINUTES);
-  const ttlMinutes = ttl === undefined ? DEFAULT_CONFIG.ttlMinutes : yield* decodeUnknownEffect2(NumberFromString.check(isFinite2(), isGreaterThanOrEqualTo2(0)))(ttl).pipe(mapError2(() => new InvalidDraft({
-    message: "HOLYAGENT_REUSE_TTL_MINUTES must be a nonnegative number"
-  })));
   const available = yield* workflowAvailability(options, root);
   const pi = host === "pi" ? yield* loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map4((config) => config.pi), orElseSucceed2(() => {
     return;
@@ -25400,7 +25246,6 @@ var executionConfig = (options, root) => gen2(function* () {
   const profileRouting = host === "codex" || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
-    ttlMinutes,
     screenForm: screenForm(env),
     workflowsAvailable: available && !(host === "pi" && profileRouting),
     ...profileRouting ? { profileRouting: true } : {}
@@ -32938,7 +32783,7 @@ var SKILL_DESCRIPTIONS = {
   "instruction-writing": "Use when writing, changing, reviewing or auditing text that a model will read, for any harness or project: prompts, system prompts, skills and their descriptions, agent and subagent instructions, AGENTS.md or CLAUDE.md files, workflow guidance, and the briefs given to other agents. Holds the writing rules for that text and the audit criteria, friction such as word or token tracking and mandatory steps without gain included. Not for code comments or documentation written for people.",
   methods: "Use when an Assignment needs the method of its kind of work: debugging an unknown cause; code, test, security or requirements review; a mechanical change, refactor or integration; an operational task, render target or validation run; a documentation question, research, or locating, mapping or tracing code; a library fact that may have changed; building or reviewing a rendered interface; writing instruction text or reviewing an artifact. Holds one short reference per kind and the router to it, read only for the kind that applies. Not for the root's own coordination.",
   "mobile-design": "Use when building, changing, polishing or reviewing an iOS, iPadOS or Android app: screen layout, composition and spacing, touch targets, gestures, safe areas, navigation, reactive data and accessibility on phone and tablet, including a request to improve any of these. Holds the mobile checklist and the named quality axes a visual iteration judges for each OS, on captures at the required sizes. A responsive website is web-design and a native desktop app is desktop-design.",
-  orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, or writing a workflow script on a host that offers one. Holds what an Assignment and its brief carry, the dispatch, record, reuse and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration and the workflow script rules. Not for direct work, which needs only the root's own rules.",
+  orchestration: "Use before drafting or dispatching the first Assignment of a piece of work, and when planning parallel writers or a fan-out, choosing a route, agent, effort or reviewer, judging a contested finding, or writing a workflow script on a host that offers one. Holds what an Assignment and its brief carry, the dispatch, record and close steps, the Assignment lifecycle, the order of work, review rounds, evidence arbitration and the workflow script rules. Not for direct work, which needs only the root's own rules.",
   "state-mode": "Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.",
   "tui-design": "Use when building, changing, polishing or reviewing a terminal UI or a command-line tool's terminal output, interactive or not: full-screen layout and spacing, keyboard navigation and focus, resize, color and glyph handling, accessibility and piped output, including a request to improve any of these. Holds the terminal checklist and the named quality axes a visual iteration judges, on text and image frames of the running program. A graphical app is web-design, desktop-design or mobile-design.",
   "user-busy": "Use when the user says they are away, unavailable or busy, or asks not to be interrupted or asked questions. Keeps authorized work moving without questions: settles each decision on the recommended default, parks actions that need their approval, and records every default, parked action and blocker for their return.",
@@ -33146,7 +32991,7 @@ var fillPackageRoot = (prompt, packageRoot, platformPath = { sep: sep6 }, form =
 
 var asking_default = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 
-var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 
 var context_default = `## Briefs and evidence
 
@@ -33170,7 +33015,7 @@ If a specialist type does not resolve, stop that dispatch. Give no substitute th
 Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)\` and return only what you need. Use \`tools.bash\` with the installed CLI command in Dispatch. Run independent calls with \`Promise.allSettled\`, so a failed call leaves the other results visible. <!-- H10 --> Call \`ask_user_question\` directly. Read arguments from each tool's description and from \`holyagent-cli help [command]\`. <!-- H9 -->
 `;
 
-var dispatch_default = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 
 var evidence_and_steering_default = `## Evidence and steering
 
@@ -33336,7 +33181,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent \`dev-server\` skill to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
-Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing. Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.
+Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 ### Finishing
 
@@ -33368,7 +33213,7 @@ Leave every specialist's effort to its route: set no environment variable or fla
 
 var delegating_default2 = "## Delegating\n\nDelegate when the work splits into independent pieces large enough to repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean. Otherwise work directly when the host and repository allow it, bounded edits and their checks included. Record direct work as an Assignment (`assignment start <id>`, no agent, brief or launch to record; close it with your own report and the evidence) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel as the `orchestration` skill says, and keep your own edits out of paths a writer owns. Carry the exact approval scope and provenance into briefs and handoffs. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.\n\nIf a specialist type does not resolve, stop that dispatch. Do not treat a substitute as having the missing role’s permissions or independence, and run no agent outside the holyagent specialists (a host's built-in agents included): none has a role's grants or independence. Proceed with authorized direct or independent work. Keep any required independent review open and report what blocks it.\n\n## Calling tools\n\nRun independent reads, searches and CLI calls together and dependent ones in order. Run each shell command alone, quote its text as code and put no echo separators between commands. Argument details are in each tool's own description and in `holyagent-cli help [command]`; do not guess them.\n\nBefore changing anything, load `hillclimb` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller, or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and `--serves` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.\n";
 
-var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.\n";
+var dispatch_default2 = "## Dispatch\n\nUse `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.\n";
 
 var evidence_and_steering_default2 = `## Evidence and steering
 
@@ -33549,8 +33394,6 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
-Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.
-
 ### Finishing
 
 Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.
@@ -33594,7 +33437,7 @@ Run independent reads, searches and CLI calls together and dependent ones in ord
 Before changing anything, load \`hillclimb\` when the work is judged against a baseline over several trials (optimizing, tuning, hardening, reducing a cost or latency, raising a score or pass rate), the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller, or the user asks to iterate or hillclimb or to improve or polish existing work, however briefly worded, and record the starting state (the original baseline, or the empty state plus written criteria for something new). Give its path to anyone changing or measuring the relevant behavior. Orchestrate such work as the skill's paragraph on split work says; it also holds how the Intent's goal fields and \`--serves\` carry the criteria. Ordinary building, fixing, writing and research, a one-off edit, a quick fix, a single change and check and a single question stay direct.
 `;
 
-var dispatch_default3 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent. <!-- O22 -->\n";
+var dispatch_default3 = "## Dispatch\n\nUse `holyagent-cli <command>` through the shell for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Read its TOON help for typed flags and use the result fields directly. The CLI runs without prompts. Use the host's question tool when a decision belongs to the user.\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent. <!-- O22 -->\n";
 
 var evidence_and_steering_default3 = `## Evidence and steering
 
@@ -33745,7 +33588,7 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 
 var asking_default4 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 
-var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 
 var context_default4 = `## Briefs and evidence
 
@@ -33769,7 +33612,7 @@ If a specialist type does not resolve, stop that dispatch. Give no substitute th
 Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)\` and return only what you need. Use \`tools.bash\` with the installed CLI command in Dispatch. Run independent calls with \`Promise.allSettled\`, so one failure hides no other result. <!-- K34 --> Call \`ask_user_question\` directly. Read arguments from each tool's description and the CLI's TOON help. <!-- K28, K36 -->
 `;
 
-var dispatch_default4 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- K28, K36: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default4 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- K28, K36: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 
 var evidence_and_steering_default4 = `## Evidence and steering
 
@@ -33906,7 +33749,7 @@ Keep throwaway files (scripts, captures, logs, scratch builds) and extra git wor
 
 var asking_default5 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 
-var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 
 var context_default5 = `## Briefs and evidence
 
@@ -33930,7 +33773,7 @@ If a specialist type does not resolve, stop that dispatch. Give no substitute th
 Pi runs tools through codemode: write JavaScript that calls \`tools.<name>(args)\` and return only what you need. Use \`tools.bash\` with the installed CLI command in Dispatch. Run independent calls with \`Promise.allSettled\`, so a failed call leaves the other results visible. <!-- H10 --> Call \`ask_user_question\` directly. Read arguments from each tool's description and from \`holyagent-cli help [command]\`. <!-- H9 -->
 `;
 
-var dispatch_default5 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
+var dispatch_default5 = "## Dispatch\n\nUse `holyagent-cli` for Intents and Assignments, except where Native tools names a `holyagent_*` tool. Start it through bash as `${HOLYAGENT_PI_ROOT}/scripts/holyagent-cli.js <command>` and read its TOON help for typed flags. The CLI runs without prompts. <!-- H9: command arguments belong in help. -->\n\nEvery Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.\n\n## Stopping and resuming\n\nHonor cancellation or loss of authorization promptly with the host’s stop control. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.\n\nAfter a resume or compaction, `reconcile` is in context: at once close as `interrupted` each Running Assignment whose agent is not running (an ended session, an agent `get_subagent_result` cannot reach, or no live agent in the report); never leave one Running with no live agent.\n";
 
 var evidence_and_steering_default5 = `## Evidence and steering
 
@@ -36318,7 +36161,7 @@ var REFUSED_ERRORS = new Set([
   "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",

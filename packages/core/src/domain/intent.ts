@@ -17,7 +17,7 @@ import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireOpen } from "./project.ts"
 import { Parked, Snooze } from "./reminder.ts"
 import { Slug, slugOf } from "./slug.ts"
-import { type Registry, releaseSpecialist } from "./specialists.ts"
+import { finishSpecialist, type Registry } from "./specialists.ts"
 
 /** Whether an Intent still authorizes work. */
 export const IntentState = Schema.Literals(["Open", "Closed"])
@@ -272,7 +272,7 @@ export const closeIntent = (
         (kept, row) =>
           row.specialist?.agentId === undefined
             ? kept
-            : releaseSpecialist(kept, row.specialist.agentId, { finishedAt: now }),
+            : finishSpecialist(kept, row.specialist.agentId),
         registry,
       ),
     } satisfies Change & { intent: Intent }

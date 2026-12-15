@@ -212,17 +212,13 @@ export const coreCommand = (name: string) => (call: Call) =>
         // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
         // sees it here and can dispatch again from the writer's own worktree when it is wrong.
         const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`
-        const directive =
-          started.directive.action === "continue"
-            ? { continue: started.directive.agentId, reason: started.directive.reason, workTree }
-            : present({
-                agent: started.agent,
-                model: "model" in started.launch ? started.launch.model : undefined,
-                effort: "effort" in started.launch ? started.launch.effort : undefined,
-                reason: started.directive.reason,
-                workTree,
-                ...("kind" in started.launch ? { routing: started.launch } : {}),
-              })
+        const directive = present({
+          agent: started.agent,
+          model: "model" in started.launch ? started.launch.model : undefined,
+          effort: "effort" in started.launch ? started.launch.effort : undefined,
+          workTree,
+          ...("kind" in started.launch ? { routing: started.launch } : {}),
+        })
         return new WithTrailer(
           { id: started.assignment.id, state: started.assignment.state, ...directive },
           "prompt",
@@ -370,22 +366,8 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "plan": {
         const result = yield* plan(context, {})
         if (result.action === "none") return result
-        const continues = "continues" in result ? result.continues : []
         return present({
           action: result.action,
-          continue:
-            result.action === "continue" && continues.length === 1
-              ? continues[0]?.agentId
-              : undefined,
-          continues:
-            result.action === "subagent" ||
-            continues.length === 0 ||
-            (result.action === "continue" && continues.length === 1)
-              ? undefined
-              : continues.map(({ assignmentId, agentId }) => ({
-                  assignment: assignmentId,
-                  agent: agentId,
-                })),
           assignments: result.assignmentIds,
           parallel: result.assignmentIds.length > 1 ? true : undefined,
           fallback:

@@ -1,16 +1,9 @@
 import type { Assignment } from "./assignment.ts"
-import { directiveFor, type ExecutionConfig } from "./directive.ts"
+import type { ExecutionConfig } from "./directive.ts"
 import { wordsFor } from "./host.ts"
 import type { Project } from "./project.ts"
 import { dispatchBlock, writersConflict } from "./readiness.ts"
 import { isReviewer, isWriter } from "./route.ts"
-import type { Registry } from "./specialists.ts"
-
-/** An Assignment that continues a warm specialist, which only a message can reach. */
-export interface Continuation {
-  readonly assignmentId: string
-  readonly agentId: string
-}
 
 /** How the root should run a set of Ready Assignments. */
 export type Recommendation =
@@ -30,14 +23,6 @@ export type Recommendation =
         readonly assignmentIds: ReadonlyArray<string>
         readonly afterwards: ReadonlyArray<string>
       }
-      /** Ready work beside the workflow that continues a warm specialist, by a message. */
-      readonly continues: ReadonlyArray<Continuation>
-      readonly reason: string
-    }
-  | {
-      readonly action: "continue"
-      readonly assignmentIds: ReadonlyArray<string>
-      readonly continues: ReadonlyArray<Continuation>
       readonly reason: string
     }
   | {
@@ -135,43 +120,18 @@ const SHAPES: ReadonlyArray<
 ]
 
 /**
- * The Assignments among `rows` that continue a warm specialist and can run beside `beside` and each
- * other, with the agent to message.
- */
-const continuations = (
-  rows: ReadonlyArray<Assignment>,
-  beside: ReadonlyArray<Assignment>,
-  registry: Registry,
-  now: string,
-  config: ExecutionConfig,
-): ReadonlyArray<Continuation> =>
-  parallelSet(
-    rows.filter((row) => beside.every((other) => independent(other, row))),
-    () => true,
-  ).flatMap((row) => {
-    const directive = directiveFor(row, registry, now, config)
-    return directive.action === "continue"
-      ? [{ assignmentId: row.id, agentId: directive.agentId }]
-      : []
-  })
-
-/**
- * Recommends how to run the project's Ready Assignments that can start now (the others are left
+ * Recommends how to launch the project's Ready Assignments that can start now (the others are left
  * out, see {@link dispatchBlock}; a review waits for the unfinished work it names in
  * independentFrom), or undefined when none can. With workflows available it names the first shape
  * the set fits for the root's inline script: writers with the reviews of their work, as writer and
  * review ids in turn, or two or more independent Assignments, each with its direct-subagent
- * fallback. Work that would continue a warm specialist, which a workflow cannot message, is listed
- * beside it as `continues`, or is the whole `continue` recommendation when nothing else is ready. A
- * single new dispatch goes directly to its agent, even if the host has workflows. Without workflows
- * it takes the Assignments that can run side by side as `subagent` work. With the key of the work
- * tree the root dispatches from in `workTree`, a Running writer in another work tree does not block
- * the paths it owns, as in `assignment dispatch`.
+ * fallback. A single Assignment goes directly to its agent, even if the host has workflows. Without
+ * workflows it takes the Assignments that can run side by side as `subagent` work. With the key of
+ * the work tree the root dispatches from in `workTree`, a Running writer in another work tree does
+ * not block the paths it owns, as in `assignment dispatch`.
  */
 export const recommend = (
   project: Project,
-  registry: Registry,
-  now: string,
   config: ExecutionConfig,
   workTree?: string,
 ): Recommendation | undefined => {
@@ -181,17 +141,8 @@ export const recommend = (
       dispatchBlock(project, row, undefined, workTree) === undefined &&
       awaited(project, row).length === 0,
   )
-  const words = wordsFor(config.host)
   if (config.workflowsAvailable) {
-    // A workflow's agents are new and cannot be messaged, so work that would continue a warm
-    // specialist stays out; the warm context is worth more than the workflow.
-    const spawns = (row: Assignment) => directiveFor(row, registry, now, config).action === "spawn"
-    const pool: Pool = {
-      project,
-      dispatchable: dispatchable.filter(spawns),
-      ready: ready.filter(spawns),
-      workTree,
-    }
+    const pool: Pool = { project, dispatchable, ready, workTree }
     for (const [reason, pick, paired] of SHAPES) {
       const chosen = pick(pool)
       // A workflow coordinates multiple launches. A lone launch does not need the extra layer.
@@ -204,58 +155,16 @@ export const recommend = (
           assignmentIds: assignmentIds.filter((id) => !reviews.includes(id)),
           afterwards: reviews,
         }
-        // The warm work a workflow cannot message goes beside it, as long as it does not collide.
-        const continues = continuations(
-          dispatchable.filter((row) => !spawns(row)),
-          chosen,
-          registry,
-          now,
-          config,
-        )
-        return {
-          action: "workflow",
-          assignmentIds,
-          fallback,
-          continues,
-          reason:
-            continues.length === 0
-              ? reason
-              : `${reason}; the Assignments in continues go by ${words.message} to their warm specialists`,
-        }
+        return { action: "workflow", assignmentIds, fallback, reason }
       }
     }
   }
   const chosen = parallelSet(dispatchable, () => true)
   if (chosen.length === 0) return undefined
-  const assignmentIds = chosen.map((row) => row.id)
-  if (config.workflowsAvailable) {
-    // No new workflow is justified. Keep the continuation route when all chosen work can reuse.
-    const continues = continuations(chosen, [], registry, now, config)
-    if (continues.length === chosen.length)
-      return {
-        action: "continue",
-        assignmentIds,
-        continues,
-        reason: `each continues a warm specialist by ${words.message}`,
-      }
+  return {
+    action: "subagent",
+    assignmentIds: chosen.map((row) => row.id),
+    reason:
+      chosen.length > 1 ? wordsFor(config.host).workflowsUnavailable : "one Assignment can start",
   }
-  if (chosen.length > 1)
-    return {
-      action: "subagent",
-      assignmentIds,
-      reason: config.workflowsAvailable
-        ? "dispatch directly and continue any warm specialists without a workflow"
-        : words.workflowsUnavailable,
-    }
-  const [first] = chosen
-  if (first === undefined) return undefined
-  const directive = directiveFor(first, registry, now, config)
-  return directive.action === "continue"
-    ? {
-        action: "continue",
-        assignmentIds,
-        continues: [{ assignmentId: first.id, agentId: directive.agentId }],
-        reason: directive.reason,
-      }
-    : { action: "subagent", assignmentIds, reason: directive.reason }
 }

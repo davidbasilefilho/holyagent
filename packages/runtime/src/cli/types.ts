@@ -126,7 +126,7 @@ export interface Call {
   readonly update: <A extends StateChange, E>(
     transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
   ) => ReturnType<typeof updateState<A, E>>
-  /** The warm-reuse settings from the environment and the settings files. */
+  /** The execution settings from the environment and the settings files. */
   readonly config: Effect.Effect<ExecutionConfig, Usage>
   /** Reads stdin as raw text; blank input is StdinMissing. */
   readonly text: Effect.Effect<string, StdinMissing>

@@ -1,7 +1,7 @@
 - R-LEAN: Use the short dispatch prompt for delegated work and attach the original report file when closing it. Give the result and decision-relevant evidence; put long logs in files and inspect the detail when it affects the verdict.
 - R-NO-PRESSURE: Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly. Reason: an agent cannot meter them, and pressure only makes it cut work short.
 - R-CACHE-STATIC: Order stable material before task specifics and keep dates, counters and session state in the dynamic part. Cache behavior belongs to the integration.
-- R-CACHE-WINDOW: The cache window: `holyagent setup` sets `subagentPromptCacheTtl` to 1h for subagents, so a specialist stays warm for the CLI's reuse window (55 minutes by default, `HOLYAGENT_REUSE_TTL_MINUTES`).
+- R-CACHE-WINDOW: The cache window: `holyagent setup` sets `subagentPromptCacheTtl` to 1h for subagents.
 - R-CTX-EFFORT: Document the Claude Code main-thread effort and context configuration in docs/usage.md. Keep the host's actual settings and behavior intact.
 - R-CTX-ENV: Never set `CLAUDE_CODE_EFFORT_LEVEL`: it overrides the frontmatter effort of every specialist, which the routes set.
 - R-CTX-READ: Use the dispatch prompt verbatim and consult report or repository detail as needed to verify the result.

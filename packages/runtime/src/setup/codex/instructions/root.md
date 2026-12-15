@@ -70,13 +70,13 @@ Before changing anything, load `hillclimb` when the work is judged against a bas
 
 Use `holyagent-cli <command>` for Intents and Assignments; `holyagent-cli help [command]` describes the typed flags. The CLI runs without prompts. Ask the user for decisions the user owns, as Task list and messages says.
 
-Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record, reuse and close steps. Launch each specialist with `spawn_agent`, passing the printed agent as `agent_type`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out. `spawn_agent` records nothing, so run `assignment record <id> --agent <agent-id>` with the id it returns. Send a continued specialist its text, and an evidence gap, with `send_input` or `followup_task` (`resume_agent` first if it was closed).
+Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its dispatch, record and close steps. Launch each specialist with `spawn_agent`, passing the printed agent as `agent_type`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out. `spawn_agent` records nothing, so run `assignment record <id> --agent <agent-id>` with the id it returns.
 
 ## Stopping and resuming
 
-Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`. A closed agent takes no message until `resume_agent` reopens it, where the session lists it.
+Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with `--outcome stopped`.
 
-Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and `spawn_agent` fails at the limit. After `assignment close`, shut the specialist down with `close_agent` unless you expect to continue it.
+Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and `spawn_agent` fails at the limit. After `assignment close`, shut the specialist down with `close_agent`.
 
 After a resume or compaction, run `holyagent-cli reconcile` first and continue from it, and close as `interrupted`, in that turn, every Running Assignment whose agent is not running (an ended session, an unreachable agent id or a reconcile report with no live agent confirms it). Never leave one Running with no live agent.
 
@@ -171,7 +171,7 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.
 - A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
 
-Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing. Resume an accidentally interrupted specialist with `send_input` or `followup_task` (`resume_agent` first if it was closed); relaunching its brief in parallel doubles the work and the writes.
+Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
 ### Finishing
 

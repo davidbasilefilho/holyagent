@@ -1880,9 +1880,7 @@ describe("agents", () => {
     }
     // The dispatch steps moved to the root-internal orchestration skill, beside the routes.
     const dispatch = read(CLAUDE, "skills", "orchestration", "SKILL.md")
-    expect(dispatch).toContain(
-      "Use its agent or warm agent; pass `effort` as Routes and agents says",
-    )
+    expect(dispatch).toContain("Use its agent; pass `effort` as Routes and agents says")
     expect(dispatch).not.toContain("its agent, effort")
   })
 

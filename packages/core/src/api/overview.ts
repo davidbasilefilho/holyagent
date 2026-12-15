@@ -1,4 +1,4 @@
-import { Clock, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import { loadConfigWithSource } from "../config/load.ts"
 import { IntentId } from "../domain/ids.ts"
@@ -45,7 +45,6 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
         const intent = yield* resolveIntent(snapshot)
-        const at = new Date(yield* Clock.currentTimeMillis).toISOString()
         const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim()
         const requested =
           raw === undefined || raw === ""
@@ -78,8 +77,6 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
               intents: [intent],
               assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id),
             },
-            snapshot.specialists,
-            at,
             execution,
             workTreeKey(root),
           ) ?? { action: "none" as const, reason: "no Ready Assignment can start now" }

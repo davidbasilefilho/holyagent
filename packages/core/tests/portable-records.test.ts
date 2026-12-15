@@ -45,7 +45,7 @@ describe("a criterion or evidence label that names the home directory is still a
     cwd: home,
     env: { HOME: home },
     host: "claude",
-    execution: { host: "claude", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "claude", workflowsAvailable: false },
     authorize: () => true,
   })
 

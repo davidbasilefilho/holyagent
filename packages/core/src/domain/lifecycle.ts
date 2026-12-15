@@ -11,7 +11,12 @@ import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
 import { dispatchBlock, workTreeValue } from "./readiness.ts"
 import { AgentKind, AgentModel, LaunchEffort, routeFor, Tier } from "./route.ts"
-import { bindSpecialist, pruneRegistry, type Registry, releaseSpecialist } from "./specialists.ts"
+import {
+  bindSpecialist,
+  finishSpecialist,
+  type Registry,
+  releaseSpecialist,
+} from "./specialists.ts"
 
 /** Where a dispatch happens: what it needs beyond the records, read by the caller at use time. */
 export interface DispatchSite {
@@ -31,19 +36,15 @@ export interface Dispatched extends Change {
 }
 
 /**
- * Validates an Assignment (see {@link dispatchBlock}) and reserves it: Ready becomes Running and,
- * when the directive continues a warm specialist, that specialist is bound to it at once, so a
- * second dispatch cannot take it and its history is complete even if the launch is never recorded.
- * `workTree` is the key of the work tree it is dispatched from: it is recorded with the run, with
- * the work tree's root (`site.workTreeRoot`) next to it, and only Running writers of that work tree
- * (or of an unknown one) can hold its paths. Specialists that are idle past the cache window are
- * dropped from the registry (see {@link pruneRegistry}). With a `budget` in `site`, a writer that
- * would exceed it is refused with OverBudget, after the other rules, and stays Ready. A refusal
- * changes nothing.
+ * Validates an Assignment (see {@link dispatchBlock}) and reserves it: Ready becomes Running, and
+ * the directive names the agent, model and effort of the new specialist to launch. `workTree` is
+ * the key of the work tree it is dispatched from: it is recorded with the run, with the work tree's
+ * root (`site.workTreeRoot`) next to it, and only Running writers of that work tree (or of an
+ * unknown one) can hold its paths. With a `budget` in `site`, a writer that would exceed it is
+ * refused with OverBudget, after the other rules, and stays Ready. A refusal changes nothing.
  */
 export const dispatch = (
   project: Project,
-  registry: Registry,
   assignmentId: string,
   now: string,
   config: ExecutionConfig,
@@ -53,58 +54,33 @@ export const dispatch = (
   Effect.gen(function* () {
     yield* decodeInput(Timestamp, now)
     const assignment = yield* findAssignment(project, assignmentId)
-    // Specialists past the cache window can never be chosen again, so each dispatch drops them.
-    const warm = pruneRegistry(registry, now, config.ttlMinutes)
     const block = dispatchBlock(project, assignment, new Set(), workTree, site.workTreeRoot)
     if (block !== undefined) return yield* block
     const over =
       site.budget === undefined ? undefined : budgetBlock(project, assignment, site.budget)
     if (over !== undefined) return yield* over
-    const directive = directiveFor(assignment, warm, now, config)
-    const route = routeFor(assignment.roleTask)
-    // A continued specialist was matched on its tier and effort, so it carries the launch it ran as.
-    const continued =
-      directive.action === "continue"
-        ? warm.find((entry) => entry.agentId === directive.agentId)
-        : undefined
+    const directive = directiveFor(assignment, config)
     const running: Assignment = {
       ...assignment,
       state: "Running",
       specialist: {
-        ...(directive.action === "continue" ? { agentId: directive.agentId } : {}),
-        model: route.model,
-        effort: route.effort,
-        ...(continued?.tier === undefined ? {} : { tier: continued.tier, kind: route.agentKind }),
+        model: directive.model,
+        effort: directive.effort,
         ...(config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch }),
         startedAt: now,
         ...(workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }),
       },
     }
-    return {
-      assignment: running,
-      directive,
-      assignments: [running],
-      ...(directive.action === "continue"
-        ? {
-            registry: yield* bindSpecialist(warm, running, {
-              agentId: directive.agentId,
-              model: route.model,
-              effort: route.effort,
-            }),
-          }
-        : warm === registry
-          ? {}
-          : { registry: warm }),
-    } satisfies Dispatched
+    return { assignment: running, directive, assignments: [running] } satisfies Dispatched
   })
 
 /**
  * Starts an Assignment the root does itself, under the same rules as {@link dispatch} (the Intent's
  * revision, dependencies, and ownership against Running writers) but with no specialist: Ready
- * becomes Running as direct work, which needs no launch and no registry entry, so no warm agent is
- * bound or reused. It closes and is accepted with evidence as delegated work is. A Reviewer, or an
- * Assignment that names independentFrom, is refused: its value is a judgment made apart from the
- * work, and the root that did or arranged the work cannot give it. A refusal changes nothing.
+ * becomes Running as direct work, which needs no launch and no registry entry. It closes and is
+ * accepted with evidence as delegated work is. A Reviewer, or an Assignment that names
+ * independentFrom, is refused: its value is a judgment made apart from the work, and the root that
+ * did or arranged the work cannot give it. A refusal changes nothing.
  */
 export const startDirect = (
   project: Project,
@@ -222,13 +198,13 @@ export const Closing = Schema.Struct({
 export type Closing = typeof Closing.Type
 
 /**
- * Finishes an Assignment with its outcome and result, frees its specialist (starting the cache
- * window), and, when asked, accepts it in the same step. A Running Assignment can end any way, but
- * Succeeded needs direct work or a specialist whose registry entry lists the Assignment; a Ready
- * one can only be Cancelled. If the acceptance is refused, nothing is closed. A Succeeded
- * Assignment that was not accepted yet can be closed as Succeeded again with a corrected report
- * (the evidence gap that refused its acceptance is the usual reason): the report is replaced, the
- * specialist is not touched again, and the acceptance may come with it.
+ * Finishes an Assignment with its outcome and result, frees its specialist and, when asked, accepts
+ * it in the same step. A Running Assignment can end any way, but Succeeded needs direct work or a
+ * specialist whose registry entry lists the Assignment; a Ready one can only be Cancelled. If the
+ * acceptance is refused, nothing is closed. A Succeeded Assignment that was not accepted yet can be
+ * closed as Succeeded again with a corrected report (the evidence gap that refused its acceptance
+ * is the usual reason): the report is replaced, the specialist is not touched again, and the
+ * acceptance may come with it.
  */
 export const closeAssignment = (
   project: Project,
@@ -283,8 +259,6 @@ export const closeAssignment = (
     return {
       assignment: closed,
       assignments: [closed],
-      ...(agentId === undefined
-        ? {}
-        : { registry: releaseSpecialist(registry, agentId, { finishedAt: now }) }),
+      ...(agentId === undefined ? {} : { registry: finishSpecialist(registry, agentId) }),
     } satisfies Change & { assignment: Assignment }
   })

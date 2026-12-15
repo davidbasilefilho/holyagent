@@ -214,7 +214,7 @@ describe("actual subscription dispatch", () => {
       }
     }
   })
-  test("unverified model identity does not reuse a profile worker after a route change", async () => {
+  test("a route change after a finished profile worker launches a new agent on the new route", async () => {
     const f = await fixture("pi", { pi: { provider: "openai-codex" }, routing }, "fast")
     try {
       const first = await f.fields(["assignment", "dispatch"], draft)

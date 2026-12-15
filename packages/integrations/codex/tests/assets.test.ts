@@ -158,15 +158,13 @@ test("the root text names the Codex controls as Codex 0.172.0 has them, for V1 a
     // Launching: both versions, with the history left out (V2 forks the whole history by default).
     "Launch each specialist with `spawn_agent`",
     'pass `fork_turns: "none"` where the call takes `fork_turns` (it defaults to `all`) and leave `fork_context` out',
-    // Messaging and waiting: V1 `send_input` and V2 `followup_task`; `wait_agent` in both.
+    // Steering and waiting: V1 `send_input` and V2 `followup_task`; `wait_agent` in both.
     "Steer a running specialist with `send_input` or `followup_task`",
     "call `wait_agent` for the running specialists, with a timeout of minutes where it takes `timeout_ms`",
-    // Resuming and closing: only V1 has `resume_agent` and `close_agent`; V2 has `interrupt_agent`.
-    "(`resume_agent` first if it was closed)",
+    // Closing: only V1 has `close_agent`; V2 has `interrupt_agent`.
     "Honor cancellation or loss of authorization promptly with `close_agent` or `interrupt_agent`, whichever the session lists",
-    "A closed agent takes no message until `resume_agent` reopens it, where the session lists it",
     "Where the session lists `close_agent`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed",
-    "shut the specialist down with `close_agent` unless you expect to continue it",
+    "shut the specialist down with `close_agent`",
     // Questions: `request_user_input` is listed in Plan mode; Default mode asks in plain text.
     "through `request_user_input` when the session lists it, recommended option first",
     "ask one concise question in plain text, as the last thing in the message",

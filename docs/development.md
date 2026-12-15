@@ -7,7 +7,7 @@ The contributing rules are in `AGENTS.md`; this page explains the layout and the
 ```text
 packages/
   runtime/                      shared by every harness
-    src/domain/                 Intents, Assignments, routes, readiness, plan, warm-reuse directive
+    src/domain/                 Intents, Assignments, routes, readiness, plan, launch directive
     src/state/                  records under .holyagent/, the state mode, the state branch and its worktree, the lock, per-clone local state
     src/cli/                    the runtime CLI: intent, assignment, plan, status, reconcile, state, migrate, hook, setup, doctor
     src/setup/                  what setup and doctor read and write: Claude Code settings, ctx7, the shell

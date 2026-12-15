@@ -21,15 +21,13 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Every Assignment goes through `assignment dispatch`:
 
-1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. State with `--role`, in one phrase of your own such as "security reviewer for the setup undo paths", the role the agent will have. It writes the brief and returns a `prompt` value alongside the agent, model and effort, or `continue` with a warm agent and the text to send. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
-2. Launch a single specialist with the host's agent tool. A launcher that records a spawn says so in its result; otherwise, for a continued agent and on a resume, run `assignment record <id> --agent <agent-id>`, with the host prefix `holyagent-cli help assignment` names (`--failed` on launch failure).
+1. Run `assignment dispatch` with the draft's typed flags or `--id <id>` for a Ready Assignment. State with `--role`, in one phrase of your own such as "security reviewer for the setup undo paths", the role the agent will have. It writes the brief and returns a `prompt` value alongside the agent, model and effort. Pass that value verbatim and keep the brief out of your context. Name package files in the brief by absolute path.
+2. Launch a single specialist with the host's agent tool. A launcher that records a spawn says so in its result; otherwise run `assignment record <id> --agent <agent-id>`, with the host prefix `holyagent-cli help assignment` names (`--failed` on launch failure).
 3. Close with `assignment close <id> --outcome <o> --report-file <path>`. Use the original report file, or save the notice's report text verbatim if no file exists. Add `--accept "<rationale>"` once its evidence holds.
 
-Send an evidence gap to the same specialist through the host's resume control and close again; for a workflow agent, draft a follow-up with `--follow-up-of`.
+Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 
-Reuse is the CLI's decision. For `continue`, resume that agent and send the text instead of launching a new one. The CLI continues an idle specialist of the same role, model and effort whose context is relevant, and never one a review must be independent from.
-
-Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. Where the host offers a workflow tool, it is the strongest way to orchestrate: when `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow, with the script written inline as Workflow scripts says. Otherwise, or when a route requires it, launch a single specialist and the ready writers `plan` lists directly, each under its own agent type and all started together. Keep work that continues a warm specialist out of a workflow, since a workflow agent cannot be resumed; resume the specialist when `plan` names it in `continues`.
+Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. Where the host offers a workflow tool, it is the strongest way to orchestrate: when `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow, with the script written inline as Workflow scripts says. Otherwise, or when a route requires it, launch a single specialist and the ready writers `plan` lists directly, each under its own agent type and all started together.
 
 ## Order of work
 
@@ -39,7 +37,7 @@ Start independent Assignments together, each writer in its own git worktree from
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
 - Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
-- Give long mechanical work (paging, exporting) to fresh specialists in independent batches. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
+- Give long mechanical work (paging, exporting) to specialists in independent batches. Each such Assignment names the file its results go to, outside `.holyagent/` (specialists must not write there); you read that file.
 
 ## Routes and agents
 
@@ -117,4 +115,4 @@ The example's literal agent types are for a worker-implementation writer and a r
 
 Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A script with a `while`, `do` or uncounted `for` loop is refused, so a loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
 
-After launch, record each entry as `assignment record <id> --agent <run-id>/<id>` with the host prefix from `holyagent-cli help assignment`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation because workflow agents cannot be resumed.
+After launch, record each entry as `assignment record <id> --agent <run-id>/<id>` with the host prefix from `holyagent-cli help assignment`. The completion notice identifies the journal; `assignment reports <journal>` writes reports by label. Close each Assignment with `--report-file`. Once the run completes, an Assignment it does not list returned no result and has no running agent; close it errored without further confirmation.

@@ -480,8 +480,8 @@ const EXISTING_COVERAGE = {
       phrase: "hold no dates, times or other time-varying text",
     },
     "R-CACHE-WINDOW": {
-      carriedBy: "docs/cache-and-workflows.md",
-      phrase: "HOLYAGENT_REUSE_TTL_MINUTES",
+      carriedBy: "packages/core/src/setup/settings.ts",
+      phrase: "subagentPromptCacheTtl",
     },
     "R-CTX-EFFORT": {
       section: "root/context.md",
@@ -842,8 +842,8 @@ const EXISTING_COVERAGE = {
       phrase: "hold no dates, times or other time-varying text",
     },
     "R-CACHE-WINDOW": {
-      carriedBy: "docs/cache-and-workflows.md",
-      phrase: "HOLYAGENT_REUSE_TTL_MINUTES",
+      carriedBy: "packages/core/src/setup/settings.ts",
+      phrase: "subagentPromptCacheTtl",
     },
     "R-CTX-EFFORT": {
       section: "root/context.md",
@@ -2185,7 +2185,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-BATCH-MECHANICAL": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "Give long mechanical work (paging, exporting) to fresh specialists",
+    phrase: "Give long mechanical work (paging, exporting) to specialists",
   },
   "R-BRIEF": { section: "skills/orchestration/SKILL.md", phrase: "what done means" },
   "R-BRIEF-WRITING": {
@@ -2306,10 +2306,6 @@ const SKILL_MOVES_SHARED = {
 
 /** The skill anchors Kimi K3.1, MiniMax M4 and GLM-5.4 share, since their skill text is one. */
 const SKILL_MOVES_KIMI = {
-  "R-CACHE-REUSE": {
-    section: "skills/orchestration/SKILL.md",
-    phrase: "selects an idle specialist of the same role, model and effort",
-  },
   "R-COMMIT-ATOMIC": {
     section: "skills/version-control/SKILL.md",
     phrase: "each commit on a branch is atomic",
@@ -2333,7 +2329,6 @@ const SKILL_MOVES_KIMI = {
 const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> = {
   "claude-5.5": {
     ...SKILL_MOVES_SHARED,
-    "R-CACHE-REUSE": { section: "skills/orchestration/SKILL.md", phrase: "or warm agent" },
     "R-COMMIT-ATOMIC": {
       section: "skills/version-control/SKILL.md",
       phrase: "commit on a branch is atomic",
@@ -2358,10 +2353,6 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
   },
   "gpt-6": {
     ...SKILL_MOVES_SHARED,
-    "R-CACHE-REUSE": {
-      section: "skills/orchestration/SKILL.md",
-      phrase: "continues an idle specialist of the same role, model and effort",
-    },
     "R-COMMIT-ATOMIC": {
       section: "skills/version-control/SKILL.md",
       phrase: "each commit on a branch is atomic",
@@ -2383,10 +2374,6 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
   },
   "gpt-6.2": {
     ...SKILL_MOVES_SHARED,
-    "R-CACHE-REUSE": {
-      section: "skills/orchestration/SKILL.md",
-      phrase: "continues an idle specialist of the same role, model and effort",
-    },
     "R-COMMIT-ATOMIC": {
       section: "skills/version-control/SKILL.md",
       phrase: "each commit on a branch is atomic",

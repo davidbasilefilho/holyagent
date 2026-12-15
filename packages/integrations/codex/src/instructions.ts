@@ -98,10 +98,7 @@ export const checkEditKeys = (
 }
 
 const spawn = `\`${CODEX_WORDS.agentTool}\``
-const message = CODEX_WORDS.message
-  .split(" or ")
-  .map((name) => `\`${name}\``)
-  .join(" or ")
+const steer = "`send_input` or `followup_task`"
 const wait = "`wait_agent`"
 
 /**
@@ -129,15 +126,15 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "Use `holyagent-cli <command>` for Intents and Assignments, except where",
       "Use `holyagent-cli <command>` for Intents and Assignments; `holyagent-cli help [command]` describes the typed flags. The CLI runs without prompts. Ask the user for decisions the user owns, as Task list and messages says.",
     ),
-    // The orchestration skill is host-neutral, so the root carries how Codex launches, records and
-    // messages a specialist.
+    // The orchestration skill is host-neutral, so the root carries how Codex launches and records a
+    // specialist.
     replace(
-      "the `orchestration` skill holds its launch, record, reuse and close steps.",
-      `the \`orchestration\` skill holds its dispatch, record, reuse and close steps. Launch each specialist with ${spawn}, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. ${spawn} records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns. Send a continued specialist its text, and an evidence gap, with ${message} (\`resume_agent\` first if it was closed).`,
+      "the `orchestration` skill holds its launch, record and close steps.",
+      `the \`orchestration\` skill holds its dispatch, record and close steps. Launch each specialist with ${spawn}, passing the printed agent as \`agent_type\`: the profile pins its model and effort, so pass neither. The brief is the specialist's whole task, and an inherited history costs context and weakens an independent review, so pass \`fork_turns: "none"\` where the call takes \`fork_turns\` (it defaults to \`all\`) and leave \`fork_context\` out. ${spawn} records nothing, so run \`assignment record <id> --agent <agent-id>\` with the id it returns.`,
     ),
     paragraph(
       "Honor cancellation or loss of authorization promptly",
-      `Honor cancellation or loss of authorization promptly with \`close_agent\` or \`interrupt_agent\`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`. A closed agent takes no message until \`resume_agent\` reopens it, where the session lists it.\n\nWhere the session lists \`close_agent\`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and ${spawn} fails at the limit. After \`assignment close\`, shut the specialist down with \`close_agent\` unless you expect to continue it.`,
+      `Honor cancellation or loss of authorization promptly with \`close_agent\` or \`interrupt_agent\`, whichever the session lists. When a new requirement conflicts, stop or redirect only the affected work. Let valid work finish when repair costs less than a restart. Close stopped work with \`--outcome stopped\`.\n\nWhere the session lists \`close_agent\`, a finished specialist stays open and counts toward the limit on concurrent agents until it is closed, and ${spawn} fails at the limit. After \`assignment close\`, shut the specialist down with \`close_agent\`.`,
     ),
     replace(
       "`reconcile` is in context: continue from it",
@@ -152,7 +149,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
     replace(
       "Use native steering for a material correction",
-      `Steer a running specialist with ${message} for a material correction`,
+      `Steer a running specialist with ${steer} for a material correction`,
     ),
   ],
   "search.md": [
@@ -164,10 +161,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   ],
   "assignments.md": [
     section("### The screen capability", ""),
-    replace(
-      "through the host's resume control;",
-      `with ${message} (\`resume_agent\` first if it was closed);`,
-    ),
     replace(
       "(decisions go through the host's question tool)",
       "(a decision is asked as Task list and messages says)",

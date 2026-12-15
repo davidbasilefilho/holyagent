@@ -364,7 +364,6 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                     }
               const attempt = yield* dispatchDomain(
                 project,
-                snapshot.specialists,
                 id,
                 at,
                 execution,

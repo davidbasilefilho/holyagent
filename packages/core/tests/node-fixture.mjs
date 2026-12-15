@@ -27,7 +27,7 @@ try {
     cwd,
     env: { HOME: cwd },
     host: "claude",
-    execution: { host: "claude", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "claude", workflowsAvailable: false },
     authorize: () => true,
   }
   const run = Effect.runPromise

@@ -52,7 +52,7 @@ const contextIn = async (mode?: string): Promise<Context> => {
     env: { HOME: home, ...GIT_ENV },
     host: "pi",
     authorize: () => true,
-    execution: { host: "pi", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "pi", workflowsAvailable: false },
   }
 }
 

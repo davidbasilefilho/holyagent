@@ -78,7 +78,7 @@ const contextOf = async (cwd: string, host: Context["host"] = "claude"): Promise
     env: { HOME: home, ...GIT_ENV },
     host,
     authorize: () => true,
-    execution: { host, ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host, workflowsAvailable: false },
   }
 }
 

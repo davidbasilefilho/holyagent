@@ -6,15 +6,15 @@ import { AgentId, AssignmentId } from "./ids.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { AgentModel, IntendedLaunch, LaunchEffort, RoleTask, Tier } from "./route.ts"
 
-/** What the registry remembers of one launched specialist, so the root can reuse it warm. */
+/** What the registry remembers of one recorded specialist. */
 export const SpecialistEntry = Schema.Struct({
   agentId: AgentId,
   roleTask: RoleTask,
   model: AgentModel,
   effort: LaunchEffort,
   /**
-   * The tier of the base agent it was launched as, which warm reuse matches on. Absent for an entry
-   * kept before launches recorded it; its tier then reads from its model.
+   * The tier of the base agent it was launched as. Absent for an entry kept before launches
+   * recorded it.
    */
   tier: Schema.optionalKey(Tier),
   /** A requested launch identity, not an observation of what the host ran. */
@@ -52,25 +52,8 @@ const update = (
 ): Registry => registry.map((entry) => (entry.agentId === agentId ? change(entry) : entry))
 
 /**
- * Drops the specialists that can never be continued again: an idle one that finished longer ago
- * than `ttlMinutes` (the cache window of the continuation rules of the directive) or never
- * finished. A running one stays, and so does one inside the window. Returns the same array when
- * nothing is dropped.
- */
-export const pruneRegistry = (registry: Registry, now: string, ttlMinutes: number): Registry => {
-  const kept = registry.filter(
-    (entry) =>
-      entry.running ||
-      (entry.lastFinishedAt !== undefined &&
-        Date.parse(now) - Date.parse(entry.lastFinishedAt) <= ttlMinutes * 60_000),
-  )
-  return kept.length === registry.length ? registry : kept
-}
-
-/**
- * Frees a specialist. With `finishedAt` it also stamps when its work ended, which starts the cache
- * window. With `forget` it drops that Assignment from its history, for a launch that never
- * happened; the paths and relations it gathered stay, which can only make reuse more cautious.
+ * Frees a specialist. With `finishedAt` it also stamps when its work ended. With `forget` it drops
+ * that Assignment from its history, for a launch that never happened.
  */
 export const releaseSpecialist = (
   registry: Registry,
@@ -83,6 +66,13 @@ export const releaseSpecialist = (
     assignments: entry.assignments.filter((id) => id !== options.forget),
     ...(options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }),
   }))
+
+/**
+ * Drops a specialist whose work ended. Nothing reuses a finished specialist, so keeping its entry
+ * would only grow the registry with every launch.
+ */
+export const finishSpecialist = (registry: Registry, agentId: string): Registry =>
+  registry.filter((entry) => entry.agentId !== agentId)
 
 /**
  * Binds a specialist to a running Assignment: registers it on first use, or marks the known one

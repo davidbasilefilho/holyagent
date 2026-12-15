@@ -9309,7 +9309,7 @@ function isNonEmpty(annotations) {
 function fromJsonString2(schema, options) {
   return JsonString.pipe(decodeTo2(schema, fromJsonString(options)));
 }
-var SchemaError, is2, decodeUnknownOption2, encodeEffect, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isFinite2, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, NumberFromString, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
+var SchemaError, is2, decodeUnknownOption2, encodeEffect, make10, optionalKey2, optional2, toType2, toEncoded2, Unknown2, Null2, Undefined2, String6, Number6, Boolean3, Symbol3, BigInt6, ArraySchema, NonEmptyArray, NullOr, UndefinedOr, makeFilter2, Finite, isGreaterThanOrEqualTo2, isBetween2, Int, NonEmptyString, RegExp3, URLString, URL2, JsonString, File, URLSearchParams2, Base64String, Uint8Array2, arbitraryMinimumDateTimestamp = -8640000000000000, arbitraryMaximumDateTimestamp = 8640000000000000, arbitraryMinimumZonedDateTimeTimestamp, arbitraryMaximumZonedDateTimeTimestamp, arbitraryMinimumTimeZoneOffset, arbitraryMaximumTimeZoneOffset, Json2, JsonObject;
 var init_Schema = __esm(() => {
   init_Cause();
   init_Data();
@@ -9398,7 +9398,6 @@ var init_Schema = __esm(() => {
   UndefinedOr = /* @__PURE__ */ lambda((self) => Union2([self, Undefined2]));
   makeFilter2 = makeFilter;
   Finite = /* @__PURE__ */ make10(finite);
-  isFinite2 = isFinite;
   isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
     order: Number2,
     annotate: (minimum) => ({
@@ -9531,9 +9530,6 @@ var init_Schema = __esm(() => {
       encode: (params) => params.toString()
     }))
   });
-  NumberFromString = /* @__PURE__ */ String6.annotate({
-    expected: "a string that will be decoded as a number"
-  }).pipe(/* @__PURE__ */ decodeTo2(Number6, numberFromString));
   Base64String = /* @__PURE__ */ String6.annotate({
     expected: "a base64 encoded string that will be decoded as Uint8Array",
     format: "byte",
@@ -10810,7 +10806,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what) => String6.pipe(decode
     }, given)) : succeed6(found);
   }),
   encode: transform((name) => name)
-})), RoleTaskName, Model, Tier, AgentModel, TIER_MODELS, tierOfModel = (model) => Tier.literals.find((tier) => TIER_MODELS[tier] === model) ?? "default", AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
+})), RoleTaskName, Model, Tier, AgentModel, TIER_MODELS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => BASE_AGENTS.find((agent) => agent.name === name), Effort, LaunchEffort, BASE_AGENT_EFFORT = "high", IntendedLaunch, Mutability, Independence, Capability, spec = (role, task, tier, effort, mutability, independence, capabilities = []) => ({ role, task, tier, effort, mutability, independence, capabilities }), kindOf = (spec) => spec.capabilities.includes("VisualInspection") ? spec.mutability === "ScopedWrite" ? "visual" : "inspector" : spec.mutability === "ScopedWrite" ? "writer" : "reader", SPECS, routeFor = (roleTask) => {
   const own = SPECS[roleTask];
   const kind = kindOf(own);
   return {
@@ -10925,22 +10921,6 @@ var init_route = __esm(() => {
   BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
 });
 
-var Slug, MAX_LENGTH = 40, READ_LENGTH = 512, slugOf = (text) => {
-  const words = text.slice(0, READ_LENGTH).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== "");
-  let slug = "";
-  for (const word of words) {
-    const next = slug === "" ? word : `${slug}-${word}`;
-    if (next.length > MAX_LENGTH)
-      break;
-    slug = next;
-  }
-  return slug === "" ? (words[0] ?? "").slice(0, MAX_LENGTH) : slug;
-}, recordName = (slug, id) => slug === "" ? id : `${slug}-${id}`;
-var init_slug = __esm(() => {
-  init_dist();
-  Slug = String6.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
-});
-
 var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
 var init_errors = __esm(() => {
   init_dist();
@@ -10969,6 +10949,22 @@ var init_errors = __esm(() => {
       return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
     }
   };
+});
+
+var Slug, MAX_LENGTH = 40, READ_LENGTH = 512, slugOf = (text) => {
+  const words = text.slice(0, READ_LENGTH).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== "");
+  let slug = "";
+  for (const word of words) {
+    const next = slug === "" ? word : `${slug}-${word}`;
+    if (next.length > MAX_LENGTH)
+      break;
+    slug = next;
+  }
+  return slug === "" ? (words[0] ?? "").slice(0, MAX_LENGTH) : slug;
+}, recordName = (slug, id) => slug === "" ? id : `${slug}-${id}`;
+var init_slug = __esm(() => {
+  init_dist();
+  Slug = String6.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
 });
 
 import { join } from "path";
@@ -16343,6 +16339,99 @@ import { constants as constants8, fstatSync } from "fs";
 import { open as open8, stat as stat7 } from "fs/promises";
 import { resolve as resolve14 } from "path";
 
+init_route();
+var DEFAULT_CONFIG = {
+  workflowsAvailable: false,
+  host: "claude"
+};
+var WORKFLOW_AGENT_PREFIX = "workflow:";
+var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
+var directiveFor = (assignment, config) => {
+  const route = routeFor(assignment.roleTask);
+  return {
+    agent: agentFor(route, assignment.screen, config.screenForm),
+    model: route.model,
+    effort: route.effort
+  };
+};
+
+init_route();
+var AGENT_HOSTS = ["claude", "pi", "codex"];
+var CLAUDE_WORDS = {
+  workflowTool: "Workflow",
+  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
+  agentTool: "Agent",
+  readTool: "Read",
+  confirmGone: "SendMessage or transcript",
+  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
+  journal: "Workflow run's journal",
+  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
+};
+var PI_WORDS = {
+  workflowTool: "subagent_workflow",
+  workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
+  agentTool: "agent",
+  readTool: "read",
+  confirmGone: "get_subagent_result or transcript",
+  workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
+  journal: "workflow run's journal",
+  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
+  reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
+  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns, and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
+  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
+};
+var CODEX_WORDS = {
+  workflowsUnavailable: "Codex has no workflow tool",
+  agentTool: "spawn_agent",
+  readTool: "shell",
+  confirmGone: "wait_agent or transcript",
+  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
+  agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
+  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
+};
+var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
+var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
+var PI_PROJECT_FLAG = "--project";
+var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
+
+init_errors();
+
+init_layout();
+
+init_dist();
+import { createHash } from "crypto";
+import { lstat } from "fs/promises";
+
+init_dist();
+var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
+var IntentId = identifier2("intent");
+var AssignmentId = identifier2("assignment");
+var BranchId = identifier2("branch");
+var PullId = identifier2("pull");
+var AgentId = String6.check(isPattern2(/\S/));
+var newId = (kind) => gen2(function* () {
+  const time = (yield* currentTimeMillis2).toString(36).padStart(9, "0");
+  const digits = yield* forEach2([0, 1, 2, 3], () => nextIntBetween(0, 35));
+  return `${kind}-${time}-${digits.map((digit) => digit.toString(36)).join("")}`;
+});
+
+init_dist();
+var Text = String6.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
+init_dist();
+
 init_dist();
 import { isAbsolute } from "path";
 
@@ -16485,21 +16574,6 @@ var TRAILING = /[\s.,;:!?*_`]+$/;
 var LEADING = /^(?:[\s*_`>\u2022+-]+|\d+[.)]\s+|\[[ xX]\](?=\s))+/;
 var normalizedKey = (text) => text.replace(LEADING, "").replace(MARKER, "").replace(/\s+/g, " ").replace(TRAILING, "").replace(DIMENSION, "").replace(TRAILING, "").replace(/[-_\s]+/g, " ").toLowerCase();
 
-init_dist();
-var Text = String6.check(isPattern2(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo2(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String6.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
-
 var CriterionId = String6.check(isPattern2(/^c[1-9]\d*$/));
 var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
 var AdditionWhy = Literals(["checkable", "guardrail"]);
@@ -16641,19 +16715,6 @@ var changeGoal = (intentId, current, change, material) => gen2(function* () {
     assumptions,
     ...current?.baseline === undefined || changesCriteria ? {} : { baseline: current.baseline }
   };
-});
-
-init_dist();
-var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
-var IntentId = identifier2("intent");
-var AssignmentId = identifier2("assignment");
-var BranchId = identifier2("branch");
-var PullId = identifier2("pull");
-var AgentId = String6.check(isPattern2(/\S/));
-var newId = (kind) => gen2(function* () {
-  const time = (yield* currentTimeMillis2).toString(36).padStart(9, "0");
-  const digits = yield* forEach2([0, 1, 2, 3], () => nextIntBetween(0, 35));
-  return `${kind}-${time}-${digits.map((digit) => digit.toString(36)).join("")}`;
 });
 
 init_dist();
@@ -17283,155 +17344,6 @@ var settle = (assignment, outcome, result, now) => ({
 });
 
 init_route();
-var DEFAULT_CONFIG = {
-  ttlMinutes: 55,
-  workflowsAvailable: false,
-  host: "claude"
-};
-var WORKFLOW_AGENT_PREFIX = "workflow:";
-var PI_WORKFLOW_AGENT_PREFIX = "pi-workflow:";
-var isWorkflowAgent = (agentId) => agentId.startsWith(WORKFLOW_AGENT_PREFIX) || agentId.startsWith(PI_WORKFLOW_AGENT_PREFIX);
-var independenceSubjects = (assignment) => isReviewer(assignment.roleTask) ? [...assignment.dependencies, ...assignment.independentFrom] : assignment.independentFrom;
-var touched = (entry, id) => entry.assignments.includes(id) || entry.related.includes(id);
-var STAGES = [
-  [
-    "idle specialist of this role task",
-    (entry, c) => !entry.running && entry.roleTask === c.assignment.roleTask
-  ],
-  [
-    "specialist with the same screen capability",
-    (entry, c) => entry.screen === true === (c.assignment.screen === true)
-  ],
-  [
-    "specialist of the same tier and effort",
-    (entry, c) => (entry.tier ?? tierOfModel(entry.model)) === c.tier && entry.effort === c.effort
-  ],
-  [
-    "specialist inside the cache window",
-    (entry, c) => entry.lastFinishedAt !== undefined && c.now - Date.parse(entry.lastFinishedAt) <= c.ttlMs
-  ],
-  [
-    "independent specialist",
-    (entry, c) => !independenceSubjects(c.assignment).some((id) => touched(entry, id))
-  ]
-];
-var RELEVANCE = [
-  [
-    "follow-up of its own Assignment",
-    (entry, a) => a.followUpOf !== undefined && entry.assignments.includes(a.followUpOf)
-  ],
-  [
-    "overlapping ownership paths",
-    (entry, a) => firstOverlap(a.ownershipPaths, entry.paths) !== undefined
-  ],
-  ["shared related Assignments", (entry, a) => relatedIds(a).some((id) => touched(entry, id))]
-];
-var relevance = (entry, assignment) => RELEVANCE.findIndex(([, relevant]) => relevant(entry, assignment));
-var compareEntries = (assignment) => (a, b) => relevance(a, assignment) - relevance(b, assignment) || Date.parse(b.lastFinishedAt ?? "") - Date.parse(a.lastFinishedAt ?? "") || (a.agentId < b.agentId ? -1 : 1);
-var directiveFor = (assignment, registry, now, config) => {
-  const route = routeFor(assignment.roleTask);
-  if (config.profileRouting === true || config.intendedLaunch !== undefined)
-    return {
-      action: "spawn",
-      agent: agentFor(route, assignment.screen, config.screenForm),
-      model: route.model,
-      effort: route.effort,
-      reason: "the selected route has no observed warm-worker identity"
-    };
-  const candidate = {
-    assignment,
-    tier: route.tier,
-    effort: route.effort,
-    now: Date.parse(now),
-    ttlMs: config.ttlMinutes * 60000
-  };
-  let pool = registry.filter((entry) => !isWorkflowAgent(entry.agentId) && entry.intendedLaunch === undefined);
-  for (const [name, passes] of STAGES) {
-    pool = pool.filter((entry) => passes(entry, candidate));
-    if (pool.length === 0)
-      return {
-        action: "spawn",
-        agent: agentFor(route, assignment.screen, config.screenForm),
-        model: route.model,
-        effort: route.effort,
-        reason: `no ${name}`
-      };
-  }
-  const relevant = pool.filter((entry) => relevance(entry, assignment) >= 0);
-  const best = relevant.toSorted(compareEntries(assignment))[0];
-  if (best === undefined)
-    return {
-      action: "spawn",
-      agent: agentFor(route, assignment.screen, config.screenForm),
-      model: route.model,
-      effort: route.effort,
-      reason: "no specialist with relevant context"
-    };
-  return {
-    action: "continue",
-    agentId: best.agentId,
-    reason: RELEVANCE[relevance(best, assignment)]?.[0] ?? "relevant context"
-  };
-};
-
-init_route();
-var AGENT_HOSTS = ["claude", "pi", "codex"];
-var CLAUDE_WORDS = {
-  workflowTool: "Workflow",
-  workflowsUnavailable: "the Workflow tool is disabled or unavailable",
-  agentTool: "Agent",
-  readTool: "Read",
-  message: "SendMessage",
-  confirmGone: "SendMessage or transcript",
-  askForSupport: "SendMessage the subagent",
-  askAgain: "SendMessage the missing support to the same subagent",
-  workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
-  journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not, or for a continued agent"
-};
-var PI_WORDS = {
-  workflowTool: "subagent_workflow",
-  workflowsUnavailable: "the subagent_workflow tool is disabled or unavailable",
-  agentTool: "agent",
-  readTool: "read",
-  message: "the agent tool's resume",
-  confirmGone: "get_subagent_result or transcript",
-  askForSupport: "Resume the subagent with the agent tool",
-  askAgain: "resume the same subagent with the agent tool and ask for the missing support",
-  workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
-  journal: "workflow run's journal",
-  recordNote: "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns, including a continued one",
-  reportsNote: "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
-  agentIdNote: "under the pi host an agent is recorded as pi:<agent-id>, the ID the agent tool returns (strip pi: to message it), and a workflow's agent as pi-workflow:<run-id>/<id>, with the run ID and the label the script gave the agent (the Assignment id); any other form is refused",
-  launchNote: "under the pi host model is the Pi route table's `<provider>/<id>` and effort its thinking level for the specialist (pi.routes in config.json), as @tintinweb/pi-subagents takes them: pass model as it is, and effort as agent()'s effort or the agent tool's thinking. With pi.enable false both are left out and the specialist inherits the session's"
-};
-var CODEX_WORDS = {
-  workflowsUnavailable: "Codex has no workflow tool",
-  agentTool: "spawn_agent",
-  readTool: "shell",
-  message: "send_input or followup_task",
-  confirmGone: "wait_agent or transcript",
-  askForSupport: "Message the subagent with send_input or followup_task",
-  askAgain: "ask the same subagent for the missing support with send_input or followup_task",
-  recordNote: "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns, including a continued one",
-  agentIdNote: "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
-  launchNote: "under the codex host agent is the profile to pass as spawn_agent's agent_type (setup writes it as agents/<agent>.toml in the Codex home); the profile pins the model and the reasoning effort, so no model or effort is given to spawn_agent"
-};
-var wordsFor = (host) => host === "pi" ? PI_WORDS : host === "codex" ? CODEX_WORDS : CLAUDE_WORDS;
-var launchedAgent = (host, agentName) => host === "pi" ? agentName : host === "codex" ? `holyagent-${agentName}` : `holyagent:${BASE_AGENT_ALIASES[agentName] ?? agentName}`;
-var PI_PROJECT_FLAG = "--project";
-var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
-
-init_errors();
-
-init_layout();
-
-init_dist();
-import { createHash } from "crypto";
-import { lstat } from "fs/promises";
-
-init_dist();
-init_route();
 var SpecialistEntry = Struct({
   agentId: AgentId,
   roleTask: RoleTask,
@@ -17451,16 +17363,13 @@ var union2 = (a, b) => [
   ...new Set([...a, ...b])
 ];
 var update = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
-var pruneRegistry = (registry, now, ttlMinutes) => {
-  const kept = registry.filter((entry) => entry.running || entry.lastFinishedAt !== undefined && Date.parse(now) - Date.parse(entry.lastFinishedAt) <= ttlMinutes * 60000);
-  return kept.length === registry.length ? registry : kept;
-};
 var releaseSpecialist = (registry, agentId, options = {}) => update(registry, agentId, (entry) => ({
   ...entry,
   running: false,
   assignments: entry.assignments.filter((id) => id !== options.forget),
   ...options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }
 }));
+var finishSpecialist = (registry, agentId) => registry.filter((entry) => entry.agentId !== agentId);
 var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
   const known = registry.find((entry) => entry.agentId === launch.agentId);
   const paths = assignment.ownershipPaths;
@@ -17696,7 +17605,7 @@ var closeIntent = (project, registry, intentId, input, now) => gen2(function* ()
     intent,
     intents: [intent],
     assignments: dropped,
-    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : releaseSpecialist(kept, row.specialist.agentId, { finishedAt: now }), registry)
+    registry: dropped.reduce((kept, row) => row.specialist?.agentId === undefined ? kept : finishSpecialist(kept, row.specialist.agentId), registry)
   };
 });
 var reopenIntent = (project, intentId) => gen2(function* () {
@@ -17970,44 +17879,28 @@ var dispatchBlock = (project, assignment, assumeAccepted = new Set, workTree, wo
 };
 
 init_route();
-var dispatch = (project, registry, assignmentId, now, config, workTree, site = {}) => gen2(function* () {
+var dispatch = (project, assignmentId, now, config, workTree, site = {}) => gen2(function* () {
   yield* decodeInput(Timestamp, now);
   const assignment = yield* findAssignment(project, assignmentId);
-  const warm = pruneRegistry(registry, now, config.ttlMinutes);
   const block = dispatchBlock(project, assignment, new Set, workTree, site.workTreeRoot);
   if (block !== undefined)
     return yield* block;
   const over = site.budget === undefined ? undefined : budgetBlock(project, assignment, site.budget);
   if (over !== undefined)
     return yield* over;
-  const directive = directiveFor(assignment, warm, now, config);
-  const route = routeFor(assignment.roleTask);
-  const continued = directive.action === "continue" ? warm.find((entry) => entry.agentId === directive.agentId) : undefined;
+  const directive = directiveFor(assignment, config);
   const running = {
     ...assignment,
     state: "Running",
     specialist: {
-      ...directive.action === "continue" ? { agentId: directive.agentId } : {},
-      model: route.model,
-      effort: route.effort,
-      ...continued?.tier === undefined ? {} : { tier: continued.tier, kind: route.agentKind },
+      model: directive.model,
+      effort: directive.effort,
       ...config.intendedLaunch === undefined ? {} : { intendedLaunch: config.intendedLaunch },
       startedAt: now,
       ...workTree === undefined ? {} : { workTree: workTreeValue(workTree, site.workTreeRoot) }
     }
   };
-  return {
-    assignment: running,
-    directive,
-    assignments: [running],
-    ...directive.action === "continue" ? {
-      registry: yield* bindSpecialist(warm, running, {
-        agentId: directive.agentId,
-        model: route.model,
-        effort: route.effort
-      })
-    } : warm === registry ? {} : { registry: warm }
-  };
+  return { assignment: running, directive, assignments: [running] };
 });
 var startDirect = (project, assignmentId, now, workTree, workTreeRoot) => gen2(function* () {
   yield* decodeInput(Timestamp, now);
@@ -18118,7 +18011,7 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   return {
     assignment: closed,
     assignments: [closed],
-    ...agentId === undefined ? {} : { registry: releaseSpecialist(registry, agentId, { finishedAt: now }) }
+    ...agentId === undefined ? {} : { registry: finishSpecialist(registry, agentId) }
   };
 });
 
@@ -22904,7 +22797,7 @@ var REFUSED_ERRORS = new Set([
   "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
@@ -23055,12 +22948,12 @@ var passedEffort = (value) => {
   const level = typeof value === "string" ? value.trim().toLowerCase() : value;
   return is2(LaunchEffort)(level) ? level : undefined;
 };
-var launchProfile = (route, facts, warm) => {
-  if (warm !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
+var launchProfile = (route, facts, known) => {
+  if (known !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
     return {
-      ...warm.tier === undefined ? {} : { tier: warm.tier, kind: route.agentKind },
-      model: warm.model,
-      effort: warm.effort
+      ...known.tier === undefined ? {} : { tier: known.tier, kind: route.agentKind },
+      model: known.model,
+      effort: known.effort
     };
   const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
   const base = name === undefined ? undefined : baseAgentNamed(name);
@@ -24539,7 +24432,7 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...selected.evidenceRevision === undefined ? {} : { evidenceRevision: selected.evidenceRevision }
         }
       };
-      const attempt = yield* dispatch(project, snapshot.specialists, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
+      const attempt = yield* dispatch(project, id, at, execution, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map5((started) => ({ started })), catchTag2("OverBudget", (over) => ("id" in request) ? fail5(over) : succeed6({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -29378,22 +29271,11 @@ var SHAPES = [
     false
   ]
 ];
-var continuations = (rows, beside, registry, now, config) => parallelSet(rows.filter((row) => beside.every((other) => independent(other, row))), () => true).flatMap((row) => {
-  const directive = directiveFor(row, registry, now, config);
-  return directive.action === "continue" ? [{ assignmentId: row.id, agentId: directive.agentId }] : [];
-});
-var recommend = (project, registry, now, config, workTree) => {
+var recommend = (project, config, workTree) => {
   const ready = project.assignments.filter((row) => row.state === "Ready");
   const dispatchable = ready.filter((row) => dispatchBlock(project, row, undefined, workTree) === undefined && awaited(project, row).length === 0);
-  const words = wordsFor(config.host);
   if (config.workflowsAvailable) {
-    const spawns = (row) => directiveFor(row, registry, now, config).action === "spawn";
-    const pool = {
-      project,
-      dispatchable: dispatchable.filter(spawns),
-      ready: ready.filter(spawns),
-      workTree
-    };
+    const pool = { project, dispatchable, ready, workTree };
     for (const [reason, pick, paired] of SHAPES) {
       const chosen = pick(pool);
       if (chosen.length >= 2) {
@@ -29403,47 +29285,18 @@ var recommend = (project, registry, now, config, workTree) => {
           assignmentIds: assignmentIds.filter((id) => !reviews.includes(id)),
           afterwards: reviews
         };
-        const continues = continuations(dispatchable.filter((row) => !spawns(row)), chosen, registry, now, config);
-        return {
-          action: "workflow",
-          assignmentIds,
-          fallback,
-          continues,
-          reason: continues.length === 0 ? reason : `${reason}; the Assignments in continues go by ${words.message} to their warm specialists`
-        };
+        return { action: "workflow", assignmentIds, fallback, reason };
       }
     }
   }
   const chosen = parallelSet(dispatchable, () => true);
   if (chosen.length === 0)
     return;
-  const assignmentIds = chosen.map((row) => row.id);
-  if (config.workflowsAvailable) {
-    const continues = continuations(chosen, [], registry, now, config);
-    if (continues.length === chosen.length)
-      return {
-        action: "continue",
-        assignmentIds,
-        continues,
-        reason: `each continues a warm specialist by ${words.message}`
-      };
-  }
-  if (chosen.length > 1)
-    return {
-      action: "subagent",
-      assignmentIds,
-      reason: config.workflowsAvailable ? "dispatch directly and continue any warm specialists without a workflow" : words.workflowsUnavailable
-    };
-  const [first] = chosen;
-  if (first === undefined)
-    return;
-  const directive = directiveFor(first, registry, now, config);
-  return directive.action === "continue" ? {
-    action: "continue",
-    assignmentIds,
-    continues: [{ assignmentId: first.id, agentId: directive.agentId }],
-    reason: directive.reason
-  } : { action: "subagent", assignmentIds, reason: directive.reason };
+  return {
+    action: "subagent",
+    assignmentIds: chosen.map((row) => row.id),
+    reason: chosen.length > 1 ? wordsFor(config.host).workflowsUnavailable : "one Assignment can start"
+  };
 };
 
 init_layout();
@@ -29468,7 +29321,6 @@ var plan = (context, input) => gen2(function* () {
   return yield* withState(context, "plan", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
     const intent = yield* resolveIntent(snapshot);
-    const at = new Date(yield* currentTimeMillis2).toISOString();
     const raw = context.env.HOLYAGENT_ROUTING_PROFILE?.trim();
     const requested = raw === undefined || raw === "" ? undefined : yield* decode4(Literals(["normal", "fast"]), raw);
     const source = context.host === "pi" ? yield* loadConfigWithSource({
@@ -29484,7 +29336,7 @@ var plan = (context, input) => gen2(function* () {
     return recommend({
       intents: [intent],
       assignments: snapshot.project.assignments.filter((row) => row.intentId === intent.id)
-    }, snapshot.specialists, at, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
+    }, execution, workTreeKey(root)) ?? { action: "none", reason: "no Ready Assignment can start now" };
   }));
 });
 var status = (context, input) => gen2(function* () {
@@ -30182,10 +30034,6 @@ var workflowAvailability = (options, root) => gen2(function* () {
 });
 var executionConfig = (options, root) => gen2(function* () {
   const { env, host } = options;
-  const ttl = setting(env.HOLYAGENT_REUSE_TTL_MINUTES);
-  const ttlMinutes = ttl === undefined ? DEFAULT_CONFIG.ttlMinutes : yield* decodeUnknownEffect2(NumberFromString.check(isFinite2(), isGreaterThanOrEqualTo2(0)))(ttl).pipe(mapError2(() => new InvalidDraft({
-    message: "HOLYAGENT_REUSE_TTL_MINUTES must be a nonnegative number"
-  })));
   const available = yield* workflowAvailability(options, root);
   const pi = host === "pi" ? yield* loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.pi), orElseSucceed2(() => {
     return;
@@ -30198,7 +30046,6 @@ var executionConfig = (options, root) => gen2(function* () {
   const profileRouting = host === "codex" || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
   return {
     host,
-    ttlMinutes,
     screenForm: screenForm(env),
     workflowsAvailable: available && !(host === "pi" && profileRouting),
     ...profileRouting ? { profileRouting: true } : {}
@@ -31610,11 +31457,10 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const input = { ...given, ...asked === undefined ? {} : { workTree: asked } };
       const started = yield* dispatch2(context, input);
       const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}`;
-      const directive = started.directive.action === "continue" ? { continue: started.directive.agentId, reason: started.directive.reason, workTree } : present4({
+      const directive = present4({
         agent: started.agent,
         model: "model" in started.launch ? started.launch.model : undefined,
         effort: "effort" in started.launch ? started.launch.effort : undefined,
-        reason: started.directive.reason,
         workTree,
         ..."kind" in started.launch ? { routing: started.launch } : {}
       });
@@ -31710,14 +31556,8 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const result = yield* plan(context, {});
       if (result.action === "none")
         return result;
-      const continues = "continues" in result ? result.continues : [];
       return present4({
         action: result.action,
-        continue: result.action === "continue" && continues.length === 1 ? continues[0]?.agentId : undefined,
-        continues: result.action === "subagent" || continues.length === 0 || result.action === "continue" && continues.length === 1 ? undefined : continues.map(({ assignmentId, agentId }) => ({
-          assignment: assignmentId,
-          agent: agentId
-        })),
         assignments: result.assignmentIds,
         parallel: result.assignmentIds.length > 1 ? true : undefined,
         fallback: result.action === "workflow" ? present4({

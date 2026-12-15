@@ -12,7 +12,7 @@ import { run } from "../src/cli/program.ts"
 import { DEFAULT_CONFIG } from "../src/domain/directive.ts"
 import { recommend } from "../src/domain/plan.ts"
 import { validateOperationalResources } from "../src/state/operational.ts"
-import { assignment, NOW, project } from "./fixtures.ts"
+import { assignment, project } from "./fixtures.ts"
 
 let base: string
 let root: string
@@ -238,9 +238,7 @@ test("plan does not schedule an operational writer beside another writer", () =>
     ownershipPaths: [],
   })
   const second = assignment({ id: "assignment-b", ownershipPaths: ["src/other.ts"] })
-  expect(recommend(project([first, second]), [], NOW, DEFAULT_CONFIG)?.assignmentIds).toEqual([
-    first.id,
-  ])
+  expect(recommend(project([first, second]), DEFAULT_CONFIG)?.assignmentIds).toEqual([first.id])
 })
 
 describe.each(["claude", "pi"])("%s host", (host) => {

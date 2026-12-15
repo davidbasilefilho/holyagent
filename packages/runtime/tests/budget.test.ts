@@ -117,7 +117,7 @@ describe("dispatch over the budget", () => {
     })
   const budget = (over: Partial<MachineReading> = {}) => writerBudget(reading(over))
   const start = (rows: Parameters<typeof project>[0], over: Partial<MachineReading> = {}) =>
-    dispatch(project(rows), [], "assignment-a", NOW, DEFAULT_CONFIG, "tree", {
+    dispatch(project(rows), "assignment-a", NOW, DEFAULT_CONFIG, "tree", {
       budget: budget(over),
     })
 
@@ -161,7 +161,7 @@ describe("dispatch over the budget", () => {
   const measured = (over: Partial<MachineReading> = {}) =>
     budget({ takenAt: TAKEN, busyCores: 0.4, ...over })
   const startMeasured = (rows: Parameters<typeof project>[0], over: Partial<MachineReading> = {}) =>
-    dispatch(project(rows), [], "assignment-a", NOW, DEFAULT_CONFIG, "tree", {
+    dispatch(project(rows), "assignment-a", NOW, DEFAULT_CONFIG, "tree", {
       budget: measured(over),
     })
 
@@ -205,7 +205,6 @@ describe("dispatch over the budget", () => {
       ok(
         dispatch(
           project([assignment(), ...fresh(5, 5_000)]),
-          [],
           "assignment-a",
           NOW,
           DEFAULT_CONFIG,
