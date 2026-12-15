@@ -11125,31 +11125,31 @@ var init_thinking = __esm(() => {
   };
 });
 
-var CODEX_PROVIDER_ID = "openai-codex", SOL = "gpt-6.2-sol", TERRA = "gpt-6.1-terra", LUNA = "gpt-6-luna", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
+var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", SOL = "gpt-6.2-sol", TERRA = "gpt-6.1-terra", LUNA = "gpt-6-luna", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
   const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
   return choice(TERRA, higher);
 };
 var init_routes = __esm(() => {
   init_thinking();
   CODEX_ROUTES = {
-    root: choice(SOL, "xhigh"),
+    root: choice(ASTRA, "xhigh"),
     "Explorer.map": choice(SOL, "medium"),
     "Explorer.lookup": choice(SOL, "medium"),
-    "Explorer.trace": choice(SOL, "medium"),
+    "Explorer.trace": choice(ASTRA, "xhigh"),
     "Librarian.lookup": choice(SOL, "medium"),
     "Librarian.research": choice(TERRA, "xhigh"),
     "Worker.mechanical": choice(SOL, "medium"),
-    "Worker.implementation": choice(SOL, "medium"),
-    "Worker.integration": choice(SOL, "medium"),
+    "Worker.implementation": choice(ASTRA, "xhigh"),
+    "Worker.integration": choice(ASTRA, "xhigh"),
     "Worker.operations": choice(SOL, "medium"),
     "Worker.validation": choice(SOL, "medium"),
-    "Worker.debugging": choice(SOL, "medium"),
+    "Worker.debugging": choice(ASTRA, "xhigh"),
     "Worker.visual": choice(SOL, "xhigh"),
     "Reviewer.visual": choice(SOL, "xhigh"),
-    "Reviewer.code": choice(SOL, "medium"),
-    "Reviewer.testing": choice(SOL, "medium"),
-    "Reviewer.audit": choice(SOL, "medium"),
-    "Reviewer.security": choice(SOL, "medium"),
+    "Reviewer.code": choice(ASTRA, "xhigh"),
+    "Reviewer.testing": choice(ASTRA, "xhigh"),
+    "Reviewer.audit": choice(ASTRA, "xhigh"),
+    "Reviewer.security": choice(ASTRA, "xhigh"),
     "Reviewer.artifact": choice(TERRA, "xhigh")
   };
 });
@@ -11189,7 +11189,7 @@ var init_domains = __esm(() => {
     orchestration: [
       {
         provider: "openai-codex",
-        basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict")
+        basis: maintainer("(1) the root uses gpt-6.3-astra when Codex is enabled", "E7 and E8 hold no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14) and E1 has no index for it (no SWE-Atlas-QnA row), so the data neither supports nor contradicts the choice; the root boards put GPT-6.1 Sol max 1282 above Sol 1244 and Terra level with Sol")
       },
       {
         provider: "minimax",
@@ -11253,11 +11253,11 @@ var init_domains = __esm(() => {
     engineering: [
       {
         provider: "openai-codex",
-        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4", "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first")
+        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4", "E11 holds no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14); Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514, which the light roles still run: a conflict with Codex first")
       },
       {
         provider: "zai",
-        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
       },
       {
         provider: "minimax",
@@ -37212,7 +37212,7 @@ Also capture a keyboard-only focus traversal, each state of the key control, the
   ];
 });
 
-var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_MODEL, CODEX_DEFAULT_EFFORT, json = (value) => `${JSON.stringify(value, null, 2)}
+var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_ROOT_ONLY_MODEL, CODEX_ROOT_ONLY_EFFORT = "xhigh", json = (value) => `${JSON.stringify(value, null, 2)}
 `, plugin = "plugins/holyagent", codexSkillFiles, codexStandaloneFiles, entry = (name, source, category) => ({
   name,
   source: { source: "local", path: `./${source}` },
@@ -37311,8 +37311,7 @@ var init_assets = __esm(() => {
   init_instructions();
   CODEX_ASSET_VERSION = version;
   CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
-  CODEX_MODEL = CODEX_ROUTES.root.model;
-  CODEX_DEFAULT_EFFORT = CODEX_ROUTES.root.thinking;
+  CODEX_ROOT_ONLY_MODEL = SOL;
   codexSkillFiles = catalog_generated_default;
   codexStandaloneFiles = standalone_generated_default;
   CODEX_SETUP_SKILL = {
@@ -37346,8 +37345,8 @@ import { isAbsolute as isAbsolute15, join as join53 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace", catalogName = "root-only-models.json", verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068", Catalog, legacyDirectCodexStartupConfig, auditableCodexQuestionConfig = `[features]
 default_mode_request_user_input = true
 `, codexStartupConfig = (rootOnlyCatalogPath) => rootOnlyCatalogPath === undefined ? "" : [
-  `model = ${JSON.stringify(CODEX_MODEL)}`,
-  `model_reasoning_effort = ${JSON.stringify(CODEX_DEFAULT_EFFORT)}`,
+  `model = ${JSON.stringify(CODEX_ROOT_ONLY_MODEL)}`,
+  `model_reasoning_effort = ${JSON.stringify(CODEX_ROOT_ONLY_EFFORT)}`,
   `model_catalog_json = ${JSON.stringify(rootOnlyCatalogPath)}`,
   "",
   "[agents]",

@@ -15,29 +15,30 @@ var stepDown = (thinking, levels) => {
 };
 
 var CODEX_PROVIDER_ID = "openai-codex";
+var ASTRA = "gpt-6.3-astra";
 var SOL = "gpt-6.2-sol";
 var TERRA = "gpt-6.1-terra";
 var LUNA = "gpt-6-luna";
 var choice = (model, thinking) => ({ model, thinking });
 var CODEX_ROUTES = {
-  root: choice(SOL, "xhigh"),
+  root: choice(ASTRA, "xhigh"),
   "Explorer.map": choice(SOL, "medium"),
   "Explorer.lookup": choice(SOL, "medium"),
-  "Explorer.trace": choice(SOL, "medium"),
+  "Explorer.trace": choice(ASTRA, "xhigh"),
   "Librarian.lookup": choice(SOL, "medium"),
   "Librarian.research": choice(TERRA, "xhigh"),
   "Worker.mechanical": choice(SOL, "medium"),
-  "Worker.implementation": choice(SOL, "medium"),
-  "Worker.integration": choice(SOL, "medium"),
+  "Worker.implementation": choice(ASTRA, "xhigh"),
+  "Worker.integration": choice(ASTRA, "xhigh"),
   "Worker.operations": choice(SOL, "medium"),
   "Worker.validation": choice(SOL, "medium"),
-  "Worker.debugging": choice(SOL, "medium"),
+  "Worker.debugging": choice(ASTRA, "xhigh"),
   "Worker.visual": choice(SOL, "xhigh"),
   "Reviewer.visual": choice(SOL, "xhigh"),
-  "Reviewer.code": choice(SOL, "medium"),
-  "Reviewer.testing": choice(SOL, "medium"),
-  "Reviewer.audit": choice(SOL, "medium"),
-  "Reviewer.security": choice(SOL, "medium"),
+  "Reviewer.code": choice(ASTRA, "xhigh"),
+  "Reviewer.testing": choice(ASTRA, "xhigh"),
+  "Reviewer.audit": choice(ASTRA, "xhigh"),
+  "Reviewer.security": choice(ASTRA, "xhigh"),
   "Reviewer.artifact": choice(TERRA, "xhigh")
 };
 var SCREEN_MINIMUM_THINKING = "medium";
@@ -46,4 +47,4 @@ var screenRoute = (row) => {
   return choice(TERRA, higher);
 };
 
-export { THINKING_RANK, stepDown, CODEX_PROVIDER_ID, LUNA, CODEX_ROUTES, screenRoute };
+export { THINKING_RANK, stepDown, CODEX_PROVIDER_ID, SOL, LUNA, CODEX_ROUTES, screenRoute };

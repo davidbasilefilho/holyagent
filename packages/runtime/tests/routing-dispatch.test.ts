@@ -552,7 +552,7 @@ describe("actual mixed Pi dispatch", () => {
     async () => {
       const f = await fixture("pi", { pi: { providers: twoProviders } }, undefined, [
         "kimi-coding kimi-for-coding 1000000",
-        "openai-codex gpt-6.2-sol 400000",
+        "openai-codex gpt-6.3-astra 400000",
       ])
       try {
         const first = await f.fields(["assignment", "dispatch"], draft)
@@ -564,7 +564,7 @@ describe("actual mixed Pi dispatch", () => {
         expect(first.routing).not.toHaveProperty("score")
         expect(second.routing).toMatchObject({ kind: "unscored-policy", coverage: "pending" })
         expect(new Set([first.model, second.model])).toEqual(
-          new Set(["openai-codex/gpt-6.2-sol", "kimi-coding/kimi-for-coding"]),
+          new Set(["openai-codex/gpt-6.3-astra", "kimi-coding/kimi-for-coding"]),
         )
         expect(await Bun.file(f.commands).text()).toBe("--list-models\n--list-models\n")
       } finally {

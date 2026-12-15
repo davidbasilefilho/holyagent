@@ -168,7 +168,7 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
     })
     // Codex runs the writers, so the reviewer takes Z.ai, and a reviewer that ran on Codex moves.
     expect(select().provider).toBe("zai")
-    const moved = select({ affinity: binding("openai-codex", "gpt-6.2-sol") })
+    const moved = select({ affinity: binding("openai-codex", "gpt-6.3-astra") })
     expect(moved.provider).toBe("zai")
     expect(moved.thread).toMatchObject({ state: "moved" })
     expect(moved.thread?.reason).toContain("runs the writer this role reviews")
@@ -176,7 +176,7 @@ describe("cache affinity: a thread stays on the route it ran on", () => {
     const cooldown = classifyProviderFailure("zai", { status: 429, headers: {} }, now)
     if (cooldown === undefined) throw new Error("no cooldown")
     expect(
-      select({ affinity: binding("openai-codex", "gpt-6.2-sol"), cooldowns: [cooldown] }).thread,
+      select({ affinity: binding("openai-codex", "gpt-6.3-astra"), cooldowns: [cooldown] }).thread,
     ).toMatchObject({ state: "kept" })
   })
 
@@ -408,7 +408,7 @@ describe("the evidence-ranked path is judged by the evidence alone", () => {
       providers: ["openai-codex", "zai"],
       role: "Reviewer.code",
       extra: declare("Reviewer.code", [
-        ["openai-codex", "gpt-6.2-sol", "xhigh", "p"],
+        ["openai-codex", "gpt-6.3-astra", "xhigh", "p"],
         ["zai", "glm-5.4", "high", "p"],
       ]),
     })
@@ -418,7 +418,7 @@ describe("the evidence-ranked path is judged by the evidence alone", () => {
     expect(first).toMatchObject({ kind: "ranked", provider: "openai-codex" })
     expect(first.reason).not.toContain("runs the writer")
     expect(first.reason).not.toContain("rather than")
-    const kept = select({ affinity: binding("openai-codex", "gpt-6.2-sol") })
+    const kept = select({ affinity: binding("openai-codex", "gpt-6.3-astra") })
     expect(kept).toMatchObject({
       kind: "ranked",
       provider: "openai-codex",
