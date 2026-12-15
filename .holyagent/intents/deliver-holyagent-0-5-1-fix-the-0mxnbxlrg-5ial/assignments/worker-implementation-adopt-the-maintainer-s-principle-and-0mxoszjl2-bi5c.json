@@ -9,7 +9,7 @@
   },
   "slug": "adopt-the-maintainer-s-principle-and",
   "objective": "Adopt the maintainer's principle and Elysia's commit and code conventions in this repository. His words: 'holyagent deve ser ergonomico para agentes e humanos, mas sendo humano. gostei dos commits do repositório, reformule a convenção pra usar isso. mesma coisa com o código no repo' (sources elysiajs/elysia and elysiajs/eden).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-commit-convention (branch chore/elysia-commit-convention from dev 8ef23aff). Research to follow: /home/user/holyagent/.git/holyagent/reports/assignment-0mxors3mk-459b.md sections 2, 3 and 4 (grammar, the place table, the code-style traits)."
   ],
@@ -69,5 +69,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:35:20.629Z"
+  },
   "createdAt": "2026-12-15T14:35:03.015Z"
 }
