@@ -352,7 +352,9 @@ describe("the role through the CLI", () => {
     await agent("intent", "create", "--objective=Harden setup")
     const id = await create("--role-task=Reviewer.code")
     expect(
-      data(await agent("assignment", "edit", id, "--role=review lead for the lock"))["role"],
+      data(await agent("assignment", "edit", id, "--role=review lead for the lock", "--full"))[
+        "role"
+      ],
     ).toMatchObject({ says: "review lead for the lock", kind: "reader" })
   })
 
