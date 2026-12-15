@@ -10,7 +10,7 @@
   },
   "slug": "review-the-reusable-hillclimbs-change",
   "objective": "Review the reusable hillclimbs change (branch feat/reusable-hillclimbs) for security and correctness before its PR into dev.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-hillclimbs (read only), range origin/dev...HEAD (HEAD cc29adb99). Diff without generated files: /tmp/claude-0/s/171956625184/scratchpad/hillclimbs-pr.diff. Writer report: /home/user/holyagent-work/reports/assignment-0mxop2q1k-ci4i.md."
   ],
@@ -48,5 +48,10 @@
   "independentFrom": [
     "assignment-0mxop2q1k-ci4i"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T13:14:18.569Z"
+  },
   "createdAt": "2026-12-15T13:14:10.989Z"
 }
