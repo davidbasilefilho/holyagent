@@ -73,8 +73,7 @@
     ".oxlintrc.json",
     ".oxfmtrc.json",
     ".gitignore",
-    "docs/benchmark.md",
-    "mise.toml"
+    "docs/benchmark.md"
   ],
   "dependencies": [],
   "independentFrom": [],
