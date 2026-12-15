@@ -10,7 +10,7 @@
   },
   "slug": "measure-the-current-instructions-before",
   "objective": "Measure the current instructions before the rewrite (step 0 of the design) and add the eval cases the rewrite is judged by, including the implicit-hillclimb cases the audit found missing",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "Work tree /home/user/holyagent-eval-baseline (branch test/instruction-eval-baseline from dev). Design: /home/user/holyagent/.git/holyagent/reports/assignment-0mxorsjs6-ewjz.md section 4 step 0 and section 5. Audit: /home/user/holyagent-work/reports/assignment-0mxos1dee-svc4.md (causes 2-4: no opening-rule trigger for improve/polish/design/observed results, per-item triggers hidden in a delivery Intent, agent-seen friction)."
   ],
@@ -53,7 +53,9 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-15T14:37:27.101Z"
+    "startedAt": "2026-12-15T14:37:27.101Z",
+    "finishedAt": "2026-12-15T19:17:58.601Z"
   },
+  "result": "stopped: Stopped by the root at 19:08 UTC so the usage diagnosis could run first, as the maintainer asked. The work is kept in each work tree, uncommitted. It resumes in a fresh agent with a handoff once the new direction is approved.\n",
   "createdAt": "2026-12-15T14:37:00.439Z"
 }
