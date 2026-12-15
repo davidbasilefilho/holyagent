@@ -60,7 +60,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with `rg` and `fd`, or system `grep` and `find` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.

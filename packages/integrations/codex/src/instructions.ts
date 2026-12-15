@@ -109,7 +109,11 @@ const wait = "`wait_agent`"
  * plain-text question with no multiple-choice list, so the rule covers both.
  */
 const QUESTION =
-  "Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent."
+  'Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through `request_user_input` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.'
+
+/** What a Codex root does with its final message, which may end on that one plain-text question. */
+const FINAL_QUESTION =
+  "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each one a call of it first. Drop an offer of a step you can take yourself, and ask no question beyond the one the plain-text rule above allows."
 
 /**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
@@ -167,6 +171,10 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
       "(decisions go through the host's question tool)",
       "(a decision is asked as Task list and messages says)",
     ),
+    replace(
+      "ask through the question tool whether you may",
+      "ask whether you may, as Task list and messages says",
+    ),
   ],
   "recover-work.md": [
     replace(
@@ -179,7 +187,10 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     ),
     replace(" The hook only notifies; it closes nothing.", ""),
   ],
-  "task-list.md": [paragraph("Put every question for the user", QUESTION)],
+  "task-list.md": [
+    paragraph("Put every question for the user", QUESTION),
+    paragraph("Before you write the final message", FINAL_QUESTION),
+  ],
   "asking.md": [
     replace(
       "Ask only through the host's native question tool, as Task list and messages says; a question in prose is a defect.",

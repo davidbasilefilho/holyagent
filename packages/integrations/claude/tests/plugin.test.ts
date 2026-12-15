@@ -786,11 +786,14 @@ describe("agents", () => {
     for (const rule of [
       "Acknowledge a user message that arrives mid-turn with one short line",
       "mention, suggestion or capability question is not approval",
-      "Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion",
+      'Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion',
       "Never work around an unresolved denial through another tool, script or link",
       "After an explicit user denial, stop that line of work",
       "that line is not the answer",
       "TaskCreate/TaskUpdate",
+      "The final message ends on the report, with no question mark",
+      "ask through AskUserQuestion whether you may, and write it only on a yes",
+      "leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI",
     ])
       expect({ rule, count: content.split(rule).length - 1 }).toEqual({ rule, count: 1 })
   })
@@ -1037,7 +1040,7 @@ describe("agents", () => {
     for (const part of [
       "load the `asking-questions` skill and follow it",
       "through AskUserQuestion, recommended option first",
-      "only if the host has none, ask one concise question in the final message",
+      "Only when the host has no question tool, state each open decision in the report",
     ])
       expect({ part, found: root.includes(part) }).toEqual({ part, found: true })
     const content = (ownedSkill("asking-questions")?.content ?? "").replace(/\s+/g, " ")
