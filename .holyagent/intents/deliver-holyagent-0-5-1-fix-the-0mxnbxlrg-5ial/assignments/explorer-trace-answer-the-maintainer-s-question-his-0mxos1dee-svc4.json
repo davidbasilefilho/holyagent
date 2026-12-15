@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0mxos1dee-svc4",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 19,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "auditor of whether implicit hillclimbs started in recent sessions",
+    "kind": "reader"
+  },
+  "slug": "answer-the-maintainer-s-question-his",
+  "objective": "Answer the maintainer's question, his words: 'eu quis saber sobre os hillclimbs implícitos se estavam funcionando em outras sessões': for each recent HolyAgent work item (0.4.5 and 0.5.0 era, 2026-12-07 to 2026-12-15), did the hillclimb start on its own when the work called for it, and when it did not, why",
+  "state": "Ready",
+  "scope": [
+    "Evidence is the HolyAgent state each session left: Intents (objective, requirements with the maintainer's quoted words, goal fields, assumptions) and Assignments (--serves goal criteria, baselines, hillclimb mentions) on the holyagent/state branches of davidbasilefilho/holyagent (git fetch origin holyagent/state, or holyagent-cli intent list/show from /home/user/holyagent) and davidbasilefilho/hostspire (public; clone read-only under the scratchpad with GIT_LFS_SKIP_SMUDGE=1 and fetch its holyagent/state), plus PR descriptions and commit messages of those repositories in the window",
+    "The hillclimb skill's trigger as shipped in 0.4.5 and 0.5.0 (packages/integrations/claude/dist/holyagent/skills/hillclimb/SKILL.md description at the 0.4.5 and 0.5.0 tags or release commits) decides when it should have started: a measurable target, optimizing or reducing a cost or latency, raising a score, improving or polishing existing work, iterate"
+  ],
+  "constraints": [
+    "Read-only; no pushes, no edits in any checkout; report to /home/user/holyagent-work/reports/<assignment id>.md. Keep personal details out of the report beyond what the task needs"
+  ],
+  "criteria": [
+    {
+      "text": "A table with one row per work item (repository, Intent or session, date, version): whether the work met the hillclimb trigger (quote the triggering words), whether a hillclimb started (the evidence: goal fields, baseline, criteria, a hillclimb mention), whether the maintainer had named it himself, and the verdict (worked, missed, not applicable, unknown with the reason).",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A short conclusion: how often implicit hillclimb started when it should have, the patterns of misses, and the instruction or skill-description cause for each pattern, with file and line.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "table with sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:08:28.694Z"
+}
