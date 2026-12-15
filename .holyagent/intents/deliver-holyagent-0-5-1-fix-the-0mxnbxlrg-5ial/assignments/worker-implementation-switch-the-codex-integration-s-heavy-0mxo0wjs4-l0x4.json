@@ -9,7 +9,7 @@
   },
   "slug": "switch-the-codex-integration-s-heavy",
   "objective": "Switch the Codex integration's heavy model and root model to GPT-6.3 Astra, keeping the light and default tiers as they are, in the shipped family data, the generated Codex profile and docs.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -49,5 +49,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: Re-planned at revision 11 on dev 27be0893\n",
   "createdAt": "2026-12-15T01:28:54.053Z"
 }
