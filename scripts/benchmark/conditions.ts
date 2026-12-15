@@ -146,11 +146,15 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
 
 /**
  * What a session's environment adds to the maintainer's own: the install cache moves into the run
- * (the sandbox keeps writes out of the home folder) and the framework telemetry stays off.
+ * (the sandbox keeps writes out of the home folder), the framework telemetry stays off, and print
+ * mode waits for background subagents instead of stopping them ten minutes after the main turn
+ * ends, so a session that delegates its visions to background agents still finishes them (the run's
+ * timeout bounds the wait).
  */
 export const sessionExtras = (cacheDirectory: string): Record<string, string> => ({
   BUN_INSTALL_CACHE_DIR: cacheDirectory,
   NEXT_TELEMETRY_DISABLED: "1",
+  CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0",
 })
 
 /** Variables that would replace the maintainer's login with a key, or change how a session loads. */
