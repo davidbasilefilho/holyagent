@@ -10,7 +10,7 @@
   },
   "slug": "confirm-that-the-repair-committed-as",
   "objective": "Confirm that the repair committed as db47ae998 on feat/telemetry-scheduled-sync closes findings N1, N2 and N3 of the previous review without opening a new path for project-controlled or other-account code to run under the account through the scheduled telemetry job",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-telemetry-schedule (do not edit, no version-control writes); range 1a64b0121..db47ae998; diff file /tmp/claude-0/s/171956625184/scratchpad/331-n123.diff (excludes generated dist); previous review report /home/user/holyagent-work/reports/assignment-0mxorpo3f-3gue.md; writer report /home/user/holyagent-work/reports/assignment-0mxos4sno-lf60.md"
   ],
@@ -44,5 +44,13 @@
     "assignment-0mxos4sno-lf60"
   ],
   "followUpOf": "assignment-0mxorpo3f-3gue",
+  "specialist": {
+    "agentId": "a35703fa56808ef7e",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
+    "startedAt": "2026-12-15T14:34:05.821Z"
+  },
   "createdAt": "2026-12-15T14:33:58.533Z"
 }
