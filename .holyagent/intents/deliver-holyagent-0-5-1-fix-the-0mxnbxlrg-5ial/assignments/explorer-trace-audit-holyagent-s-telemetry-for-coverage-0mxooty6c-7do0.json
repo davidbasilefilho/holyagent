@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxooty6c-7do0",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "Explorer.trace",
+    "kind": "reader"
+  },
+  "slug": "audit-holyagent-s-telemetry-for-coverage",
+  "objective": "Audit HolyAgent's telemetry for coverage, precision and depth, and say how benchmark rounds can use it to measure what they need (plan usage, stalls, budget refusals, delegation), as input for an implementation Assignment",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Maintainer's words: \"se puder dar uma revisada na telemetria do holyagent pra melhorar a abrangência, precisão e profundidade dos dados / ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"",
+    "Read-only; base the audit on dev plus the open PR #331 (scheduled sync, worktree /home/user/holyagent-telemetry-schedule); do not print environment variables",
+    "Every proposal keeps the privacy promise in docs/telemetry.md (no prompt text, code, paths, personal data or credentials) or says exactly which line of it would change and why"
+  ],
+  "criteria": [
+    {
+      "text": "An inventory of every telemetry event and field recorded today on Claude, Pi and Codex, with where it is emitted, when, and what it can and cannot answer",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A ranked list of gaps in coverage (events or harnesses not recorded), precision (wrong, lossy, ambiguous or unjoinable values, clock and id issues) and depth (missing context such as durations, outcomes, token or cost use, retries, budget refusals, model and effort), each with evidence from the code or from real records in the account's telemetry repository if readable",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A concrete design for benchmark rounds to use telemetry: how a sandboxed benchmark session's records are captured and tied to its run, and which round metrics come from them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A proposed implementation split into Assignments with ownership paths, tests and the privacy check for each",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "telemetry-audit"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-results-worker"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-schedule"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a406b9fe5b749f4a6",
+    "model": "sonnet",
+    "effort": "high",
+    "tier": "default",
+    "kind": "reader",
+    "startedAt": "2026-12-15T12:38:48.758Z"
+  },
+  "createdAt": "2026-12-15T12:38:43.524Z"
+}

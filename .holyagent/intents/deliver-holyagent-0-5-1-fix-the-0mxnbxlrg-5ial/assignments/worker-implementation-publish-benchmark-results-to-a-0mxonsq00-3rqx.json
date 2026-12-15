@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0mxonsq00-3rqx",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "publish-benchmark-results-to-a",
+  "objective": "Publish benchmark results to a Cloudflare Worker (static viewer pages and captures in R2, run index in D1) with a one-command deploy from scripts/benchmark, so each round's report carries a stable URL",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Approved hosting: a Cloudflare Worker with R2 and D1 on the maintainer's personal workers.dev account; no other platform or account",
+    "Add no new dependency: talk to the Cloudflare REST API with fetch from Bun (dependencies change only through mise run deps:update)",
+    "The token comes only from the CLOUDFLARE_API_TOKEN environment variable and the account id from a flag or CLOUDFLARE_ACCOUNT_ID; never print, log or store either",
+    "Effect for effects and errors with tagged errors, Effect Schema at data boundaries, JSDoc on exports, Bun APIs, as AGENTS.md requires",
+    "Make no version-control writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "A publish command (bun scripts/benchmark/main.ts publish --round <id> ...) uploads every stored run's viewer pages, captures and videos to R2, upserts the run index into D1, deploys the Worker script, and prints the workers.dev URL",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Worker serves the round index and each run page from R2 and D1 read-only, with no write route and correct content types",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Re-publishing a round is idempotent: it overwrites the same keys and rows, never duplicates",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "With no token, or a token the API rejects, publish fails with a tagged error naming the missing or rejected credential and changes nothing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the request plan (R2 keys, D1 statements, Worker upload form) against a fake fetch, the Worker's routing, and the credential errors",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md says how to publish and where the URL appears; bun run check, lint and fmt:check pass for the changed files",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-results-worker"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "aea4679a19808221d",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T12:32:28.730Z"
+  },
+  "createdAt": "2026-12-15T12:09:46.657Z"
+}
