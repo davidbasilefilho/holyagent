@@ -43,7 +43,8 @@
     "Benchmark home and reuse (maintainer, verbatim, 2026-12-15 12:35Z): \"ah outra coisa: esse processo de hillclimb de benchmark deve virar um hillclimb reutilizável / e outra coisa: os resultados do benchmark e tudo do benchmark tem que estar no monorepo do holyagent\"",
     "Benchmark resume (maintainer, verbatim, 2026-12-15 12:35Z, answering the plan-efficiency request): \"daí vai usar essa versão nova quando voltar com os benchmarks sem descartas os rounds anteriores\"",
     "Telemetry review (maintainer, verbatim, 2026-12-15 12:38Z): \"outra coisa: se puder dar uma revisada na telemetria do holyagent pra melhorar a abrangência, precisão e profundidade dos dados / ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"",
-    "Telemetry into the repository (maintainer, verbatim, 2026-12-15 12:39Z, adding to the telemetry review): \"como o meu repo de telemetria é privado. os dados relevantes não sensíveis podem ser copiados para o repo do holyagent automaticamente\""
+    "Telemetry into the repository (maintainer, verbatim, 2026-12-15 12:39Z, adding to the telemetry review): \"como o meu repo de telemetria é privado. os dados relevantes não sensíveis podem ser copiados para o repo do holyagent automaticamente\"",
+    "Correction to the telemetry copy (maintainer, verbatim, 2026-12-15 12:39Z): \"automaticamente não porque daí isso mencionaria o meu repo de telemetria no repo público\". The copy is not automatic, and nothing in the public repository (code, workflows, docs, data, commits, PR text) names or points to the private telemetry repository."
   ],
   "revision": 11,
   "state": "Open",
