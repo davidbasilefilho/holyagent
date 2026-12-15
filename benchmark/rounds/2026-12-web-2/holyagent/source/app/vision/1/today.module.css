@@ -1,0 +1,55 @@
+/* The Today section: a 12-column editorial grid with the ledger and the margin. */
+
+.today {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--s6);
+  align-items: start;
+}
+
+.today[data-dragging],
+.today[data-dragging] * {
+  cursor: grabbing;
+}
+
+/* The notice or entry that follows the pointer during a drag. */
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  width: var(--w);
+  height: var(--h);
+  padding: 0 var(--s3);
+  border: 1px solid var(--ink);
+  background: var(--raised);
+  box-shadow: 4px 4px 0 var(--ink);
+  pointer-events: none;
+  transform: translate3d(var(--x), var(--y), 0);
+}
+
+.ghostTitle {
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghostTime {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--verm);
+}
+
+@media (max-width: 767px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

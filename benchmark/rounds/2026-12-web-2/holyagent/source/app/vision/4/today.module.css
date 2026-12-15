@@ -1,0 +1,813 @@
+/* Today: the day's rail with pebbles, and the sticker tray. */
+
+.today {
+  display: grid;
+  gap: var(--sp-4);
+  max-width: 1032px;
+  margin: 0 auto;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.date {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.heading {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.tally {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: 22px;
+  background: var(--lilac);
+  box-shadow: 0 3px 0 var(--lilac-deep);
+}
+
+.tallyNumber {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.tallyLabel {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
+}
+
+/* -------------------------------------------------------------- the rail */
+
+.railSection {
+  min-width: 0;
+}
+
+.rail {
+  --gutter: 80px;
+
+  position: relative;
+}
+
+.track {
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: 54px;
+  width: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--lilac-deep);
+}
+
+.trackFill {
+  height: 100%;
+  background: var(--grape-soft);
+  transform-origin: top;
+}
+
+.hours {
+  position: absolute;
+  inset: 0;
+}
+
+.hour {
+  position: absolute;
+  left: 0;
+  width: var(--gutter);
+  height: 0;
+}
+
+.hourLabel {
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 44px;
+  color: var(--ink-soft);
+  font-family: var(--font-pixel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: right;
+  -webkit-text-stroke: 0.45px currentcolor;
+}
+
+.hourLabel[data-hidden] {
+  opacity: 0;
+}
+
+.hourDot {
+  position: absolute;
+  top: -8px;
+  left: 50px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 4px solid var(--rail-dot);
+  border-radius: 50%;
+  background: var(--cream);
+}
+
+.hourDot[data-past] {
+  border-color: var(--grape-soft);
+  background: var(--grape-soft);
+}
+
+.halfDot {
+  position: absolute;
+  left: 54px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--lilac-deep);
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 0;
+}
+
+.nowLabel {
+  position: absolute;
+  top: -12px;
+  left: 0;
+  width: 46px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--grape);
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+}
+
+.nowDot {
+  position: absolute;
+  top: -11px;
+  left: 47px;
+  width: 22px;
+  height: 22px;
+  border: 4px solid var(--cream);
+  border-radius: 50%;
+  background: var(--grape);
+  box-shadow: 0 0 0 3px var(--grape);
+}
+
+.nowLine {
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 70px;
+  height: 0;
+  border-top: 3px dashed var(--grape);
+  opacity: 0.55;
+}
+
+.pebbles {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* -------------------------------------------------------------- pebbles */
+
+.slot {
+  position: absolute;
+  top: calc(var(--pad) + (var(--start) - var(--day-start)) * var(--ppm));
+  left: calc(var(--gutter) + (100% - var(--gutter)) * var(--lane) / var(--lanes));
+  width: calc((100% - var(--gutter)) / var(--lanes));
+  height: calc(var(--dur) * var(--ppm));
+  padding: 1px 2px 5px;
+}
+
+.pebble {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 16px 30px minmax(0, 1fr) auto;
+  column-gap: 6px;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px 0 4px;
+  border-radius: 28px;
+  background: var(--tag);
+  box-shadow: 0 4px 0 var(--tag-edge);
+  transition: transform 300ms var(--spring-soft);
+}
+
+.pebble:active {
+  transform: scale(0.96);
+}
+
+.pebble[data-size="compact"] {
+  grid-template-columns: 14px 26px minmax(0, 1fr) auto;
+  padding: 0 4px 0 2px;
+  column-gap: 4px;
+}
+
+.pebble[data-done] {
+  background: color-mix(in srgb, var(--tag) 42%, var(--paper));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--tag-edge) 45%, var(--paper));
+}
+
+.pebble[data-active] {
+  outline: 3px solid var(--grape);
+  outline-offset: 2px;
+}
+
+.pebble[data-dragging],
+.sticker[data-dragging] {
+  opacity: 0.35;
+}
+
+.pebble[data-pop],
+.sticker[data-pop] {
+  animation: pop 440ms var(--spring-bouncy) backwards;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0.2;
+    transform: scale(0.65);
+  }
+}
+
+/* The part of the planned time already focused, drawn as a darker wash from the left. */
+.fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--tag-edge) 62%, transparent);
+  clip-path: inset(0 calc((1 - var(--progress)) * 100%) 0 0 round 28px);
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+  cursor: grab;
+  touch-action: none;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.6);
+  color: var(--cream);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.pebble[data-size="compact"] .check {
+  width: 26px;
+  height: 26px;
+}
+
+.check[data-checked] {
+  background: var(--ink);
+}
+
+.check:active {
+  transform: scale(0.9);
+}
+
+.check:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 3px;
+}
+
+.checkMark {
+  display: grid;
+  animation: check-pop 380ms var(--spring-bouncy) backwards;
+}
+
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+.main {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.main:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 1px;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.pebble[data-size="compact"] .title {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.pebble[data-size="tall"] .title {
+  font-size: 1.125rem;
+}
+
+.pebble[data-done] .title {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* A 15-minute pebble has one line: its name, then when it starts. */
+.pebble[data-size="compact"] .main {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+  align-items: center;
+  padding-block: 0;
+}
+
+.pebble[data-size="compact"] .tagMark,
+.pebble[data-size="compact"] .length {
+  display: none;
+}
+
+/*
+ * On a phone a pebble has about 120px for its text. A 15-minute pebble drops the start time
+ * (the rail's hours show it), and a 30 to 45 minute one drops the length chip (its height shows it).
+ */
+@media (max-width: 519px) {
+  .pebble[data-size="compact"] .time {
+    display: none;
+  }
+
+  .pebble[data-size="regular"] .length {
+    display: none;
+  }
+
+  .pebble[data-size="regular"] .meta {
+    flex-wrap: nowrap;
+  }
+}
+
+.time {
+  white-space: nowrap;
+}
+
+.tagMark {
+  display: inline-grid;
+  place-items: center;
+}
+
+.length {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 253, 247, 0.66);
+  line-height: 20px;
+}
+
+.notes {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.actionButton {
+  width: 32px;
+  height: 32px;
+}
+
+.pebble[data-size="compact"] .actionButton {
+  width: 26px;
+  height: 26px;
+}
+
+/* -------------------------------------------------- previews while placing */
+
+.preview,
+.placement {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--gutter);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sp-4);
+  border: 3px dashed var(--grape);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--tag) 55%, transparent);
+  transition: transform 140ms ease-out;
+}
+
+.previewTime {
+  color: var(--ink);
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.placement {
+  transition: transform 260ms var(--spring-settle);
+}
+
+/* The range input takes the keys; the dashed silhouette beside it is what you see. */
+.sliderInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  scroll-margin-block: 168px 120px;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--sp-4);
+  border: 3px dashed var(--grape);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--tag) 70%, var(--paper));
+  box-shadow: 0 4px 0 var(--tag-edge);
+}
+
+.sliderInput:focus-visible + .slider {
+  outline: 3px solid var(--grape);
+  outline-offset: 3px;
+}
+
+.hint {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  margin: 0;
+  padding: 6px var(--sp-3);
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--cream);
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+}
+
+/* ----------------------------------------------------------- the tray */
+
+.tray {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 calc(var(--sp-4) * -1);
+  padding: var(--sp-3) var(--sp-4) var(--sp-3);
+  border-radius: 0 0 28px 28px;
+  background: var(--lilac);
+  box-shadow:
+    0 4px 0 var(--lilac-deep),
+    0 18px 24px -18px rgba(42, 34, 69, 0.4);
+}
+
+/* A pebble dragged over the tray is about to go back to it. */
+.tray[data-drop] {
+  outline: 3px dashed var(--grape);
+  outline-offset: -3px;
+}
+
+.trayHead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+
+.trayTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: -0.01em;
+}
+
+.trayCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 var(--sp-2);
+  border-radius: 13px;
+  background: var(--paper);
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+.trayEmpty {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--sp-2) 0 var(--sp-3);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.trayHint {
+  display: none;
+  margin: var(--sp-4) 0 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.stickers {
+  display: flex;
+  gap: var(--sp-3);
+  margin: 0 calc(var(--sp-4) * -1);
+  padding: var(--sp-1) var(--sp-4) var(--sp-3);
+  overflow-x: auto;
+  list-style: none;
+  scroll-padding-inline: var(--sp-4);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.stickers::-webkit-scrollbar {
+  display: none;
+}
+
+.stickerSlot {
+  flex: none;
+  width: 212px;
+  scroll-snap-align: start;
+}
+
+.sticker {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1);
+  align-items: stretch;
+  min-height: 82px;
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  border: 3px solid var(--paper);
+  border-radius: 28px;
+  background: var(--tag);
+  box-shadow:
+    0 4px 0 var(--tag-edge),
+    0 12px 18px -10px rgba(42, 34, 69, 0.45);
+  cursor: grab;
+  rotate: var(--tilt);
+  touch-action: pan-x;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.sticker:active {
+  transform: scale(0.96);
+}
+
+.sticker[data-done] {
+  background: color-mix(in srgb, var(--tag) 42%, var(--paper));
+}
+
+.stickerMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+  touch-action: inherit;
+}
+
+.stickerMain:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 1px;
+}
+
+.stickerTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.sticker[data-done] .stickerTitle {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.stickerTag {
+  display: inline-block;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.stickerLength {
+  padding: 0 8px;
+  border-radius: 10px;
+  background: rgba(255, 253, 247, 0.66);
+  font-size: 0.8125rem;
+  line-height: 20px;
+}
+
+.stickerActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  justify-content: center;
+}
+
+/* ----------------------------------------------------------- the drag ghost */
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+.ghostCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  overflow: hidden;
+  border: 3px solid var(--paper);
+  border-radius: 28px;
+  background: var(--tag);
+  box-shadow:
+    0 6px 0 var(--tag-edge),
+    0 24px 32px -12px rgba(42, 34, 69, 0.55);
+  rotate: -3deg;
+  scale: 1.04;
+}
+
+.ghostCard[data-over] {
+  rotate: 0deg;
+  scale: 1;
+}
+
+.ghostTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: var(--weight-heavy);
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ghostLength {
+  font-size: 0.8125rem;
+}
+
+/* ------------------------------------------------------------- wide screens */
+
+@media (min-width: 900px) {
+  .heading {
+    font-size: 3rem;
+  }
+
+  .board {
+    grid-template-columns: minmax(0, 640px) minmax(280px, 360px);
+    gap: var(--sp-6);
+    align-items: start;
+    justify-content: center;
+  }
+
+  .tray {
+    top: var(--sp-5);
+    grid-column: 2;
+    grid-row: 1;
+    /* Leaves the corner below it to the add button. */
+    max-height: calc(100dvh - var(--sp-5) - 76px - var(--sp-5) - var(--sp-4));
+    margin: 0;
+    padding: var(--sp-4);
+    overflow-y: auto;
+    border-radius: 32px;
+    box-shadow: 0 4px 0 var(--lilac-deep);
+    transition: transform 300ms var(--spring-soft);
+  }
+
+  .railSection {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .trayHint {
+    display: block;
+  }
+
+  .stickers {
+    flex-direction: column;
+    gap: var(--sp-4);
+    margin: 0;
+    padding: var(--sp-1) var(--sp-1) 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .stickerSlot {
+    width: auto;
+  }
+
+  .sticker {
+    touch-action: pan-y;
+  }
+}

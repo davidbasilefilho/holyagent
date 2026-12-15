@@ -1,0 +1,159 @@
+/* Popups: the task menu and the start-time select. Portaled, so each carries the token class too. */
+
+.menuTrigger {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: rgb(13 15 18 / 0.82);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) linear,
+    opacity var(--t-fast) linear;
+}
+
+.menuTrigger:hover,
+.menuTrigger[data-popup-open] {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.positioner {
+  z-index: 80;
+  outline: none;
+}
+
+.popup {
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  box-shadow: 0 16px 40px -16px rgb(0 0 0 / 0.9);
+  font-size: 12px;
+  outline: none;
+  transform-origin: var(--transform-origin);
+  transition:
+    transform var(--t-fast) var(--snap),
+    opacity var(--t-fast) linear;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.menuHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.menuSwatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--c);
+}
+
+.menuHeadTitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 2px;
+  color: var(--text);
+  letter-spacing: 0.02em;
+  cursor: default;
+  outline: none;
+  user-select: none;
+}
+
+.item svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.item[data-highlighted] {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.item[data-highlighted] svg {
+  color: var(--ink);
+}
+
+.itemDanger {
+  color: var(--danger);
+}
+
+.itemDanger svg {
+  color: var(--danger);
+}
+
+.itemDanger[data-highlighted] {
+  background: var(--danger);
+  color: var(--ink);
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+/* ---------------------------------------------------------------- select */
+
+.selectList {
+  max-height: min(320px, var(--available-height));
+  overflow-y: auto;
+  scroll-padding-block: 8px;
+}
+
+.selectItem {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 10px 0 8px;
+  border-radius: 2px;
+  color: var(--text);
+  cursor: default;
+  outline: none;
+  user-select: none;
+}
+
+.selectItem[data-highlighted] {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.selectIndicator {
+  grid-column: 1;
+  display: grid;
+  place-items: center;
+}
+
+.selectText {
+  grid-column: 2;
+}
