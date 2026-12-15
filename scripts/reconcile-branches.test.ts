@@ -224,7 +224,7 @@ describe("main into dev", () => {
       squash,
     ])
     expect(await g(box.remote, "log", "-1", "--format=%s", after)).toBe(
-      "chore: reconcile main into dev after the release squash (#10)",
+      ":broom: chore: reconcile main into dev after the release squash (#10)",
     )
     expect(await remoteIsAncestor(box, dev, "dev")).toBe(true)
     expect(await remoteIsAncestor(box, squash, "dev")).toBe(true)

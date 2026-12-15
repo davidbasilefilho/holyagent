@@ -2,6 +2,10 @@
 
 Repository-specific rules live in this file. The active harness's project-instruction settings determine how it is loaded.
 
+## The principle
+
+HolyAgent is ergonomic for agents and for humans, human first: the history, the code and the docs read as a person wrote them, and a person can read, search and review them without knowing which tool made them. This repository takes the commit titles and the code habits of [Elysia](https://github.com/elysiajs/elysia) and [Eden](https://github.com/elysiajs/eden); where a rule below says otherwise, the rule wins. It governs this repository only: the instructions HolyAgent distributes and the messages it writes into other repositories keep following the target repository's own convention.
+
 ## The session agent
 
 - The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/holyagent/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Use the installed HolyAgent integration in Codex; repository skills are not a substitute for it. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
@@ -13,7 +17,13 @@ Repository-specific rules live in this file. The active harness's project-instru
 - Prefer Bun APIs over Node equivalents, and fall back to `node:` where Bun has none.
 - Use the Bun Shell `$` from "bun" wherever a process would be spawned.
 - Add only tools that do something Bun and the configured toolchain do not already do. Bun covers the runtime, dependency installation and tests; Oxlint with tsrs checks types and lints, and Oxfmt formats.
-- Write JSDoc on every exported or public function, type, type alias and interface.
+- Write JSDoc on every exported or public function, type, type alias and interface. Open with what it does for its caller, and add an `@example` when the input is not obvious.
+- In the code a change touches, write as Elysia and Eden do, within the rules above, and leave the rest as it is: no sweeping rewrite, and `.oxfmtrc.json` stays.
+  - One `Schema` defines the check and exports its type under the same name (`export type X = typeof X.Type`), and a failure is a small tagged error with only the fields a caller branches on.
+  - Prefer web-standard APIs (`fetch`, `Request`, `Response`, `URLSearchParams`) and Bun's own before `node:` modules.
+  - Give a module one concern and a short plain name for the noun a reader would search, with no `Manager`, `Helper` or `Util` suffix. Return early on a guard, and let a comment give the reason.
+  - Name a test as a short behavior phrase, call the public entry with real objects (a tiny helper beats a mock) and assert what a caller sees; every fix gets a regression test.
+  - Elysia's `try/catch`, `any`, `@ts-ignore`, namespaces and fixed test ports do not carry over. Where a cast is unavoidable, write `@ts-expect-error` with its reason on the same line.
 - For each published skill, review what its description says the skill does and the concrete situations where the model should load it. Distinguish neighboring skills when useful, with no required opening formula. Edit the canonical description and compare the generated integrations.
 
 ## Done
@@ -25,7 +35,18 @@ Repository-specific rules live in this file. The active harness's project-instru
 
 ## Commits
 
-- Follow Conventional Commits, in English, in commit messages and pull request titles. A PR merges by squash with its title as the commit message, so `branch-model` checks the title; a release PR is titled `chore(release): HolyAgent <version>`.
+- Write commit messages and pull request titles in English as `<emoji> <type>(<scope>): <summary>`: Conventional Commits led by an ASCII shortcode, as Elysia writes them, never the Unicode character. The emoji follows the type.
+
+  | Emoji         | Types                                                         |
+  | ------------- | ------------------------------------------------------------- |
+  | `:tada:`      | `feat`, `perf`, `release`                                     |
+  | `:wrench:`    | `fix`                                                         |
+  | `:blue_book:` | `docs`                                                        |
+  | `:broom:`     | `chore`, `refactor`, `test`, `ci`, `build`, `style`, `revert` |
+
+  The scope is optional and lowercase, for a module or package; `!` after it marks a breaking change. The summary is short, imperative and lowercase, with no final period, and the detail goes in the PR description, for example `:wrench: fix(setup): keep the recorded answers`.
+
+- A PR merges by squash with its title as the commit message, so `branch-model` checks the title, and the `commit-msg` hook in `hk.pkl` checks every commit's first line with the same table (`scripts/commit-title.ts`; merge, revert, fixup, squash and amend subjects pass). A release PR is titled `:tada: release: HolyAgent <version>`, and the version bump commit `:broom: chore(release): bump the version to <version>`.
 - Write as the author, in first person or neutral voice, about what the change does and why. Keep agents, Claude, sessions and "the user" out of the text, and leave attribution trailers off.
 
 ## Branches and worktrees

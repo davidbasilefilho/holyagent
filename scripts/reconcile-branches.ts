@@ -165,7 +165,7 @@ export const reconcileMainIntoDev = (ctx: Context) =>
       const created = yield* mergeOurs(
         repo,
         main,
-        `chore: reconcile main into dev after the release squash (#${release.number})`,
+        `:broom: chore: reconcile main into dev after the release squash (#${release.number})`,
       )
       if ((yield* treeOf(repo, created)) !== (yield* treeOf(repo, dev)))
         return yield* fail("The -s ours merge changed dev's content; not pushing it")

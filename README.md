@@ -39,6 +39,7 @@ Agents follow this route without asking questions.
 
 ## Why HolyAgent?
 
+- **Made for agents, written for people.** Agents get typed commands and compact output; you get history, code, docs and reports that read as a person wrote them, short and to the point.
 - **It fits the work you have.** From a one-line fix to a stacked multi-PR delivery, through bug hunts, codebase questions, reviews, refactors, UI work and solo or coursework repositories ([docs/usage.md](docs/usage.md#what-it-fits)).
 - **A root agent with specialists when needed.** The root handles simple tasks directly and owns the plan and final decision. For complex work, specialists take bounded Assignments with acceptance criteria and evidence.
 - **A warm cache, by design.** Prompts put stable material first, specialists are reused while their cache is alive, and the CLI embeds the timing so the model carries none of that reasoning. See [docs/cache-and-workflows.md](docs/cache-and-workflows.md).
@@ -58,7 +59,7 @@ bunx --no-install mise run build    # regenerate the Claude plugin after changin
 bunx --no-install mise run verify   # type-check, lint, format check and tests
 ```
 
-`mise.toml` is the source of commands, and the repository uses stable Bun plus the locked Oxlint, tsrs and Oxfmt development tools. Commits follow Conventional Commits.
+`mise.toml` is the source of commands, and the repository uses stable Bun plus the locked Oxlint, tsrs and Oxfmt development tools. Commits and pull request titles follow Conventional Commits with a leading emoji, as Elysia writes them; the [grammar](docs/development.md#branches-ci-and-releases) is in the development docs.
 
 ## Special thanks
 

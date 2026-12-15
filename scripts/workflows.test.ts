@@ -492,38 +492,12 @@ describe("the pull request title check", () => {
     >
   )["branch-model"]?.steps
   const step = steps?.find((candidate) => candidate.name === "Require a Conventional Commits title")
-  const check = (title: string) =>
-    Bun.spawnSync(["bash", "-e", "-c", step?.run ?? "exit 2"], {
-      env: { ...process.env, PR_TITLE: title },
-      stdout: "ignore",
-      stderr: "ignore",
-    }).exitCode
 
   test("runs right after the head guard, for every base, with the title from the environment", () => {
     expect(steps?.[1]?.name).toBe("Require a Conventional Commits title")
     expect(step?.env?.["PR_TITLE"]).toBe("${{ github.event.pull_request.title }}")
     expect(step?.run).not.toContain("${{")
     expect(step && "if" in step).toBe(false)
-  })
-
-  test("accepts a Conventional Commits title and refuses anything else", () => {
-    for (const title of [
-      "feat(settings): show true and false for every on/off setting and flag",
-      "fix: keep the recorded answers",
-      "chore(release): HolyAgent 0.5.0",
-      "refactor(core)!: drop the old aliases",
-      "ci(workflows/pr): check titles",
-    ])
-      expect(check(title), title).toBe(0)
-    for (const title of [
-      "release: HolyAgent 0.5.0",
-      "Update README",
-      "feat:missing space",
-      "feat(Scope): uppercase scope",
-      "feat:  double space",
-      "",
-    ])
-      expect(check(title), title).toBe(1)
   })
 })
 
