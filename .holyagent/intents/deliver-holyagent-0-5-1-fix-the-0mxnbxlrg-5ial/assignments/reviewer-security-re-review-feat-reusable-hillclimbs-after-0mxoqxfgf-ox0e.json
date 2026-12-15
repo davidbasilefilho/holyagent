@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxoqxfgf-ox0e",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 15,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security re-reviewer",
+    "kind": "reader",
+    "focus": "the reusable hillclimbs repair"
+  },
+  "slug": "re-review-feat-reusable-hillclimbs-after",
+  "objective": "Re-review feat/reusable-hillclimbs after the repair: confirm S1, S2, S3 and T1 are fixed and the repair adds no new way to approve or write without approval on this clone.",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-hillclimbs (read only), delta cc29adb99..44a4199 (diff without generated files: /tmp/claude-0/s/171956625184/scratchpad/hillclimbs-repair.diff), plus the open findings from the first round in /home/user/holyagent-work/reports/assignment-0mxoq3jqi-879l.md. Repair report: /home/user/holyagent-work/reports/assignment-0mxoqh93w-j9u0.md."
+  ],
+  "constraints": [
+    "Findings ledger from round 1: S1, S2, S3, T1 open (blocking); C2 wording and R3 docs open; C1, C3, C4, C5, R1, R2 optional and not fixed; R4 kept by decision. Mark each fixed, open or rejected with evidence."
+  ],
+  "criteria": [
+    {
+      "text": "Each of S1, S2, S3 and T1 is shown fixed by rerunning its reproduction against 44a4199, or reported still open with the reproduction.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Report any new way the repair lets a record, a fetched state branch, a link or a crafted name approve a record or write outside .claude/skills/, .agents/skills/, .git/info/exclude or the clone folder, with a reproduction or source trace.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "findings ledger"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-hillclimbs"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxoqh93w-j9u0"
+  ],
+  "followUpOf": "assignment-0mxoq3jqi-879l",
+  "createdAt": "2026-12-15T13:37:25.119Z"
+}
