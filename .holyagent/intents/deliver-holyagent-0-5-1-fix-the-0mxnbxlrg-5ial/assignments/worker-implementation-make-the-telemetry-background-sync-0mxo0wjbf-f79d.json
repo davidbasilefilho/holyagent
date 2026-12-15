@@ -9,7 +9,7 @@
   },
   "slug": "make-the-telemetry-background-sync",
   "objective": "Make the telemetry background sync independent of sessions: a Bun.cron job per machine (no hand-written per-OS files), and in the cloud a sync at the end of each turn plus a loop while the container lives, every telemetry.syncInterval minutes (default 30).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Do not register a real scheduler entry on this machine outside a test sandbox",
@@ -60,5 +60,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T01:29:01.033Z"
+  },
   "createdAt": "2026-12-15T01:28:53.451Z"
 }
