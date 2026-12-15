@@ -9,7 +9,7 @@
   },
   "slug": "rebuild-the-benchmark-results-site",
   "objective": "Rebuild the benchmark results site (designbench) on the stack the maintainer set, in packages/designbench, so the recorded rounds in benchmark/rounds can be browsed, compared across versions and annotated, local-first with optimistic mutations, and deployed to designbench.holyagent.workers.dev by CI",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "New private workspace packages/designbench: TanStack Start on Vite 8 with Nitro (cloudflare_module preset), React 19 with React Compiler, Base UI, Tabler Icons, Tailwind 4 + cn, TanStack DB with browser SQLite (OPFS) persistence over Query collections, TanStack Table/Form/Pacer/Hotkeys where they help, Elysia 2 RC API with Drizzle 1.0 RC on Cloudflare D1, Better Auth with GitHub sign-in for the maintainer's writes",
     "export-data script that turns benchmark/rounds into static JSON and capture files the site serves as static assets (built per-vision site/ folders excluded)",
@@ -77,5 +77,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T13:55:01.267Z"
+  },
   "createdAt": "2026-12-15T13:49:52.173Z"
 }
