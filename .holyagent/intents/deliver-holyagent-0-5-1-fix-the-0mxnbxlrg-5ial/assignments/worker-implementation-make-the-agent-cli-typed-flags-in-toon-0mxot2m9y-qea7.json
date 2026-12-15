@@ -9,7 +9,7 @@
   },
   "slug": "make-the-agent-cli-typed-flags-in-toon",
   "objective": "Make the agent CLI typed flags in, TOON out (maintainer: 'json para agentes is not the way, toon is'), and make assignment dispatch hold an over-budget item in a queue instead of exiting 3 OverBudget, so the root needs no text workaround",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "Work tree /home/user/holyagent-agent-cli (branch feat/agent-cli-typed-flags from dev). Design: /home/user/holyagent/.git/holyagent/reports/assignment-0mxorsjs6-ewjz.md section 2.4 and section 4 step 4 (only the --input removal and the queue; the Pi/Codex H-row moves belong to the later rewrite)."
   ],
@@ -65,7 +65,9 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-15T14:51:44.825Z"
+    "startedAt": "2026-12-15T14:51:44.825Z",
+    "finishedAt": "2026-12-15T19:17:59.542Z"
   },
+  "result": "stopped: Stopped by the root at 19:08 UTC so the usage diagnosis could run first, as the maintainer asked. The work is kept in each work tree, uncommitted. It resumes in a fresh agent with a handoff once the new direction is approved.\n",
   "createdAt": "2026-12-15T14:37:26.470Z"
 }
