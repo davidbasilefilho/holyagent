@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0mxomqcvr-rm0h",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark flow tuner",
+    "kind": "writer",
+    "focus": "this cloud container"
+  },
+  "slug": "make-benchmark-rounds-run-smoothly-in",
+  "objective": "Make benchmark rounds run smoothly in this session's cloud container (4 cores, about 15 GiB free memory, one shared Claude plan whose 5-hour limit stops sessions), where rounds stalled: a plan-limit stop ended the runner with exit 2 and needed a manual rerun hours later, a HolyAgent session timed out at 50 minutes with 4 of 5 visions, and every run reinstalled the starter's dependencies into its own cache. Tune the runner in scripts/benchmark for this container while keeping both conditions treated alike.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths",
+    "The repository has CI: run the targeted tests of what you change (bun test scripts/benchmark) and mise run check, lint and fmt:check locally; leave the full suite to the PR's CI",
+    "Never use bypassPermissions, --bare or the login token; keep the sandbox settings and credential-file denials as they are; both conditions get the same limits"
+  ],
+  "criteria": [
+    {
+      "text": "When a session stops on the plan limit and states a reset time, the runner waits until that time plus a short margin, logs the wait, and resumes the same run without a rerun; a --max-wait-minutes flag (default covering one 5-hour window) bounds the wait, and with no reset time or a longer wait it stops with exit 2 as today",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The default per-session time limit is long enough for five visions with background agents on this machine (90 minutes), still set by --timeout-minutes and recorded in each run's manifest, and the same for both conditions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Runs of one round share one install cache inside the round folder, so a starter's dependencies download once per round; the sandbox write allowance names that shared cache instead of a per-run one, and nothing outside the round folder becomes writable",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the plan-limit wait and resume (with an injected clock and session), the max-wait refusal, the default limit, and the shared cache path in the session environment and sandbox settings; they fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes the wait, the limit and the shared cache; mise run check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-bench-flow"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T11:39:56.727Z"
+}
