@@ -53,9 +53,18 @@
     "packages/runtime/src/cli/setup.ts",
     "packages/core/src/setup/atomic-file.ts",
     "packages/core/src/config",
-    "packages/runtime/tests",
-    "packages/core/tests",
-    "docs/telemetry.md"
+    "docs/telemetry.md",
+    "packages/runtime/tests/schedule.test.ts",
+    "packages/runtime/tests/launcher.test.ts",
+    "packages/runtime/tests/register-job.test.ts",
+    "packages/runtime/tests/setup-schedule.test.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/setup-telemetry.test.ts",
+    "packages/runtime/tests/setup-check.test.ts",
+    "packages/runtime/tests/telemetry-security.test.ts",
+    "packages/core/tests/sync-interval.test.ts",
+    "packages/core/tests/atomic-file.test.ts"
   ],
   "operationalResources": [
     {
