@@ -10903,7 +10903,7 @@ var init_filesystem = __esm(() => {
   fileSystem = serviceOption2(FileSystem).pipe(map5(getOrElse(() => nodeFileSystem)));
 });
 
-var StateIo, CorruptRecord, StateLocked, StateModeRefused;
+var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
 var init_errors = __esm(() => {
   init_dist();
   StateIo = class StateIo extends TaggedError2("StateIo") {
@@ -10924,6 +10924,11 @@ var init_errors = __esm(() => {
   StateModeRefused = class StateModeRefused extends TaggedError2("StateModeRefused") {
     get message() {
       return `The state mode stays as it is: ${this.reason}`;
+    }
+  };
+  StateConfigReadOnly = class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+    get message() {
+      return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
     }
   };
 });
@@ -15643,13 +15648,10 @@ var DEFAULT_STATE_BRANCH = "holyagent/state", REPOSITORY_VARIABLES, gitEnvironme
   code: output.code,
   stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
   stderr: output.stderr
-}))), failed = (cwd, args, ran) => new StateIo({
-  path: cwd,
-  cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
+}))), detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
 ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
-`)}`
-}), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient), stateModeOf = (top, env, read) => gen2(function* () {
+`)}`, failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) }), gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran)))), gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0)), BOOKKEEPING, NOT_A_REPOSITORY, stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient), stateModeOf = (top, env, read) => gen2(function* () {
   return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
 }), EXCLUDE_LINE, EXCLUDE_MARK = "# added by holyagent (state mode local)", gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, ""), isMark = (line) => gitPattern(line) === EXCLUDE_MARK, isEntry = (line) => gitPattern(line) === EXCLUDE_LINE, hasEntry = (lines) => lines.some(isEntry), withEntry = (lines) => {
   if (hasEntry(lines))
@@ -16257,7 +16259,7 @@ ${ran.stdout}`.trim().split(`
     return yield* failed(repository.top, ["rev-parse"], ref);
   yield* requireComplete;
   return { common: repository.common, head: ref.code === 0 ? ref.stdout.trim() : null };
-}), requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
+}), CLONE_CONFIG = "this clone's git config", USER_CONFIG = "your global git config", requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
 })) : succeed6(repository))), readStateMode = (cwd, env) => gen2(function* () {
@@ -16283,14 +16285,15 @@ ${ran.stdout}`.trim().split(`
   if (scope === "clone")
     return {
       flag: "--local",
-      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
+      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+      where: CLONE_CONFIG
     };
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
       reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
     });
-  return { flag: "--global", key: userKey(entry, setting) };
+  return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 }), valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map5((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key]))), setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
   return yield* withFileLock(join9(common, "holyagent", "worktree.lock"), gen2(function* () {
@@ -16317,7 +16320,25 @@ ${ran.stdout}`.trim().split(`
     if (effective === "local")
       yield* excludeState(top, common, env);
     const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
-    yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(tapError2(() => effective === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, mode]);
+    if (wrote.code !== 0) {
+      const reason = detailOf(["config", written.flag, written.key, mode], wrote);
+      if (mode === "local" && previous === "local")
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: false,
+          notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`
+        };
+      if (effective === "local" && (previous !== "local" || !chosen))
+        yield* unexcludeState(top, common, env).pipe(ignore2);
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason
+      });
+    }
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
@@ -16326,7 +16347,13 @@ ${ran.stdout}`.trim().split(`
           cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`
         }))
       }))));
-    return { previous, mode: effective, scope, overridden: effective !== mode };
+    return {
+      previous,
+      mode: effective,
+      scope,
+      overridden: effective !== mode,
+      notPersisted: undefined
+    };
   }), WORKTREE_PATIENCE);
 }), setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
   const { top, common } = yield* requireRepository(cwd, env);
@@ -16346,7 +16373,13 @@ ${ran.stdout}`.trim().split(`
       return yield* new StateModeRefused({
         reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
       });
-    yield* gitText(top, env, ["config", written.flag, written.key, branch]);
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, branch]);
+    if (wrote.code !== 0)
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason: detailOf(["config", written.flag, written.key, branch], wrote)
+      });
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
@@ -18122,7 +18155,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
     ...carryForward ? { carryForward: true } : {}
   });
 }, section2 = (heading, items) => items.length === 0 ? [] : [`${heading}:`, ...items.map((item) => `- ${item}`)], PROMPT_LINE, dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
-`, 1)[0] ?? "")?.[1], SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.", HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.", renderPrompt = (assignment, agent, goal = [], workTree) => [
+`, 1)[0] ?? "")?.[1], SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.", HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.", CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule.", renderPrompt = (assignment, agent, goal = [], workTree) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
   ...workTree === undefined ? [] : [
@@ -18132,6 +18165,7 @@ var EVIDENCE_HEADING, indentOf = (line) => line.length - line.trimStart().length
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join20(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
+  CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
     "Acceptance criteria:",
     ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
@@ -27346,6 +27380,7 @@ var init_errors7 = __esm(() => {
     "MigrationRefused",
     "NothingToMigrate",
     "StateModeRefused",
+    "StateConfigReadOnly",
     "StateSyncRefused",
     "Unauthorized",
     "SettingRefused",
@@ -27380,6 +27415,7 @@ var init_errors7 = __esm(() => {
     MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
     BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
     StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+    StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
     CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
     CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
     StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -27732,6 +27768,72 @@ var init_browser_launch = __esm(() => {
   };
 });
 
+import { basename as basename9 } from "path";
+var setupLacks = (env, cwd) => {
+  const cloud = inCloudSession(env);
+  const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
+  const gaps = fn2("gaps")(function* (file) {
+    const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
+    return (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
+  });
+  const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
+    return;
+  }));
+  const missing = gen2(function* () {
+    const user = yield* gaps(userFiles(env).settings);
+    if (cwd === undefined || user.length === 0)
+      return user;
+    const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
+    return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
+  });
+  return missing.pipe(orElseSucceed2(() => []), map5((keys) => [
+    ...isNone2(ctx7) ? ["ctx7"] : [],
+    ...keys.length === 0 ? [] : ["user settings keys"]
+  ]));
+}, setupNotice = (env, cwd, found) => {
+  const cloud = inCloudSession(env);
+  const kept = gen2(function* () {
+    const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
+    const files = [
+      userFiles(env).settings,
+      ...local.filter((file) => basename9(file) === "settings.local.json")
+    ];
+    return (yield* all2(files.map((file) => compactionKept(env, file)))).some(Boolean);
+  }).pipe(orElseSucceed2(() => false));
+  const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
+    return;
+  })));
+  const gapsFound = found === undefined ? setupLacks(env, cwd).pipe(map5((lacks) => ({ lacks, questions: [] }))) : succeed6(found);
+  const windowless = cloud ? gen2(function* () {
+    const others = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
+    return yield* compactionWindowDefaulted(env, userFiles(env).settings, others);
+  }).pipe(orElseSucceed2(() => false)) : succeed6(false);
+  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([{ lacks, questions }, overridden, defaulted, channel]) => {
+    const skill = "Load the holyagent:setup skill before the user's task.";
+    const asks = questions.length === 0 ? "" : ` Questions open: ${questions.join(", ")}.`;
+    const incomplete = lacks.length === 0 && questions.length === 0 ? undefined : lacks.length === 0 ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}` : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`;
+    const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
+    const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter((line) => line !== undefined);
+    return lines.length === 0 ? undefined : lines.join(" ");
+  }));
+  return integrationEnabled(env, "claude").pipe(flatMap2((on) => on ? checked : succeed6(`holyagent: ${integrationOffText("claude")}. Tell the user once.`)));
+};
+var init_check = __esm(() => {
+  init_dist();
+  init_identity();
+  init_channel();
+  init_context7();
+  init_environment2();
+  init_integration();
+  init_scope();
+  init_settings4();
+  init_shell();
+});
+
+var init_check2 = __esm(() => {
+  init_check();
+});
+
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname as dirname14 } from "path";
 var AtomicWriteFailed, writeFileAtomic = (file, text) => {
@@ -27781,7 +27883,7 @@ var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => 
     return setup !== undefined && namesCloudSetupLine(setup) ? undefined : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`;
   if (run.failed.length > 0)
     return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`;
-  return run.channel === null ? `holyagent: the release channel of the environment's setup line is not chosen, so it runs latest. ${skill} It asks once and saves the answer on the line.` : undefined;
+  return;
 });
 var init_cloud_run = __esm(() => {
   init_dist();
@@ -27804,10 +27906,6 @@ var init_cloud_run = __esm(() => {
 
 var init_cloud_run2 = __esm(() => {
   init_cloud_run();
-});
-
-var init_integration2 = __esm(() => {
-  init_integration();
 });
 
 import { existsSync as existsSync3, readdirSync as readdirSync3 } from "fs";
@@ -27846,6 +27944,60 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set 
 var init_folder = __esm(() => {
   init_dist();
   HARNESSES = ["claude", "pi", "codex"];
+});
+
+var exports_setting = {};
+__export(exports_setting, {
+  telemetryAutosync: () => telemetryAutosync,
+  telemetryAutosyncAny: () => telemetryAutosyncAny,
+  telemetryConfigProblem: () => telemetryConfigProblem,
+  telemetryConfigured: () => telemetryConfigured,
+  telemetryEnabled: () => telemetryEnabled,
+  telemetryFlags: () => telemetryFlags,
+  telemetryMachineName: () => telemetryMachineName,
+  telemetrySetting: () => telemetrySetting,
+  telemetrySyncInterval: () => telemetrySyncInterval
+});
+import { readFileSync as readFileSync4 } from "fs";
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), objectAt2 = (value, key) => isRecord2(value) ? value[key] : undefined, flagAt = (config, path) => {
+  const value = path.reduce(objectAt2, config);
+  return typeof value === "boolean" ? value : undefined;
+}, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
+  enable: resolved(config, integration, "enable") ?? true,
+  autosync: resolved(config, integration, "autosync") ?? false
+})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+  const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
+  return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
+}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
+  ...integration === undefined ? [] : [integration],
+  "telemetry",
+  name
+]) !== undefined))), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+  const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
+  return typeof value === "string" && isMachineName(value) ? value : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), decodeJson, telemetryConfigProblem = (env) => {
+  const file = userConfigFile(env);
+  return try_2({
+    try: () => readFileSync4(file, "utf8"),
+    catch: (cause) => cause
+  }).pipe(map5((text) => {
+    if (text.trim() === "")
+      return;
+    const parsed = decodeJson(text);
+    if (isNone2(parsed) || !isRecord2(parsed.value))
+      return `${file} is not a JSON object, so telemetry uses its default settings until it is fixed`;
+    return;
+  }), catch_2((cause) => succeed6(cause.code === "ENOENT" ? undefined : `${file} cannot be read (${cause.code ?? "error"}), so telemetry uses its default settings`)));
+};
+var init_setting = __esm(() => {
+  init_machine_name();
+  init_sync_interval();
+  init_user_file();
+  init_dist();
+  init_folder();
+  decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 });
 
 var MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_META_BYTES = 4096, MAX_LINE_CHARS = 4096, MAX_RUN_FILES = 20000, MAX_MACHINES = 1000, sizeOf = (path) => Bun.file(path).size, tooLarge = (name, size) => `${name} is ${size} bytes, over the limit of ${MAX_FILE_BYTES}, and was skipped`, tooMany = (left) => `${left} run files or machine folders beyond the limits (${MAX_RUN_FILES} files, ${MAX_MACHINES} machines) were skipped`, withinTotal = (files, size) => {
@@ -27898,7 +28050,7 @@ import {
   linkSync,
   mkdirSync as mkdirSync2,
   readdirSync as readdirSync4,
-  readFileSync as readFileSync4,
+  readFileSync as readFileSync5,
   renameSync as renameSync2,
   rmdirSync,
   rmSync as rmSync2,
@@ -27906,7 +28058,7 @@ import {
 } from "fs";
 import { homedir as homedir4 } from "os";
 import { dirname as dirname16, join as join43 } from "path";
-var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join43(dirname16(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync4(file, "utf8")).pipe(map5((text) => {
+var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMachineId = (value) => MACHINE_ID.test(value), MachineFailed, MachineFile, decodeFile, sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join43(dirname16(userConfigFile(env)), "telemetry", MACHINE_FILE), readIdFile = (file) => try_2(() => readFileSync5(file, "utf8")).pipe(map5((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
 }), orElseSucceed2(() => {
@@ -27950,7 +28102,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
     return void_3;
   const claim = join43(folder, `.joining-${process.pid}-${newId2()}`);
   return try_2(() => renameSync2(file, claim)).pipe(andThen2(try_2(() => {
-    const text = readFileSync4(claim, "utf8");
+    const text = readFileSync5(claim, "utf8");
     appendFileSync(into, text.endsWith(`
 `) ? text : `${text}
 `);
@@ -28011,74 +28163,129 @@ var init_machine = __esm(() => {
   });
 });
 
-import { existsSync as existsSync5 } from "fs";
+var FORMS = "give an https:// or ssh:// URL, or user@host:path", remoteProblem = (url) => {
+  if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
+    return "the URL has whitespace or control characters";
+  if (url.startsWith("-"))
+    return "the URL starts with a dash";
+  if (/^[a-z][a-z0-9+.-]*::/i.test(url))
+    return "remote helper transports are not allowed";
+  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
+  if (scheme === undefined) {
+    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
+    if (scp === null)
+      return FORMS;
+    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
+  }
+  if (scheme !== "https" && scheme !== "ssh")
+    return `${scheme}:// is not allowed: ${FORMS}`;
+  if (/[?#]/.test(url))
+    return "the URL has a query or a fragment";
+  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
+  if (path === "")
+    return "the URL has no path";
+  const at = authority.lastIndexOf("@");
+  if (scheme === "https" && at >= 0)
+    return "the URL carries a username or password: use a git credential helper instead";
+  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
+    return "the URL carries a password: use an ssh key instead";
+  const host = authority.slice(at + 1).replace(/:\d*$/, "");
+  if (host === "")
+    return "the URL has no host";
+  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
+}, savedRemoteProblem = (url) => remoteProblem(url) ?? (/[^A-Za-z0-9._~:/@%+=,-]/.test(url) ? "the URL has a character that cannot be saved as plain text on a setup line (only letters, digits and . _ ~ : / @ % + = , - can), such as $, `, ;, |, &, a quote, a bracket, a parenthesis or a letter outside ASCII" : undefined), NAME = "[A-Za-z0-9_.-]+", GITHUB_FORMS, githubRepository = (url) => {
+  for (const form of GITHUB_FORMS) {
+    const found = form.exec(url);
+    const owner = found?.[1];
+    const name = found?.[2];
+    if (owner !== undefined && name !== undefined && !/^\.+$/.test(owner) && !/^\.+$/.test(name))
+      return { owner, name };
+  }
+  return;
+};
+var init_remote = __esm(() => {
+  GITHUB_FORMS = [
+    new RegExp(`^https://github\\.com/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
+    new RegExp(`^ssh://(?:git@)?github\\.com(?::22)?/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
+    new RegExp(`^[\\w.-]+@github\\.com:(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i")
+  ];
+});
+
+import { readFileSync as readFileSync6, rmSync as rmSync3 } from "fs";
 import { dirname as dirname17, join as join44 } from "path";
+var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decodeFile2, sharedRemoteFile = (env) => {
+  const machine = sharedMachineFile(env);
+  return machine === undefined ? undefined : join44(dirname17(machine), SHARED_REMOTE_FILE);
+}, readSharedRemote = (env) => {
+  const file = sharedRemoteFile(env);
+  if (file === undefined)
+    return succeed6(undefined);
+  return try_2(() => readFileSync6(file, "utf8")).pipe(map5((text) => {
+    const decoded = decodeFile2(text);
+    return isSome2(decoded) && savedRemoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
+  }), orElseSucceed2(() => {
+    return;
+  }));
+}, writeSharedRemote = (env, url) => {
+  const file = sharedRemoteFile(env);
+  if (file === undefined)
+    return void_3;
+  return writeFileAtomic(file, JSON.stringify({ url })).pipe(mapError2((error) => new SharedRemoteFailed({ detail: error.detail })));
+}, clearSharedRemote = (env) => {
+  const file = sharedRemoteFile(env);
+  if (file === undefined)
+    return void_3;
+  return try_2({
+    try: () => rmSync3(file, { force: true }),
+    catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
+  });
+}, hasOrigin = (folder) => try_2(() => readFileSync6(join44(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
+var init_shared_remote = __esm(() => {
+  init_dist();
+  init_atomic_file();
+  init_machine();
+  init_remote();
+  SharedRemoteFailed = class SharedRemoteFailed extends TaggedError2("SharedRemoteFailed") {
+    get message() {
+      return `Telemetry remote could not be saved: ${this.detail}`;
+    }
+  };
+  SharedRemote = Struct({ url: String6 });
+  decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
+    onExcessProperty: "error"
+  });
+});
+
+var telemetryDecided = (env) => gen2(function* () {
+  if (yield* telemetryConfigured(env))
+    return true;
+  if ((yield* readSharedRemote(env)) !== undefined)
+    return true;
+  for (const harness of HARNESSES)
+    if (yield* hasOrigin(telemetryFolder(harness, env, Bun.main)))
+      return true;
+  return false;
+});
+var init_decided = __esm(() => {
+  init_dist();
+  init_folder();
+  init_setting();
+  init_shared_remote();
+});
+
+import { existsSync as existsSync5 } from "fs";
+import { dirname as dirname18, join as join45 } from "path";
 var userTelemetryFolder = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : dirname17(machine);
+  return machine === undefined ? undefined : dirname18(machine);
 }, CLOUD_FILE = "cloud.json", inCloud = (env) => {
   if (env["CLAUDE_CODE_REMOTE"] === "true")
     return true;
   const folder = userTelemetryFolder(env);
-  return folder !== undefined && existsSync5(join44(folder, CLOUD_FILE));
+  return folder !== undefined && existsSync5(join45(folder, CLOUD_FILE));
 };
 var init_cloud = __esm(() => {
   init_machine();
-});
-
-import { readFileSync as readFileSync5, realpathSync as realpathSync3 } from "fs";
-import { userInfo as userInfo2 } from "os";
-import { join as join45, resolve as resolve15 } from "path";
-var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json", NOTICE_FILE = "schedule-failed", Cron, liveCron, NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again", FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled", passwdEntry = (uid) => {
-  const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
-  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} });
-  return done.exitCode === 0 ? done.stdout.toString().trim().split(`
-`)[0]?.split(":") : undefined;
-}, accountHome = () => {
-  if (process.platform === "win32")
-    return try_2(() => userInfo2().homedir).pipe(orElseSucceed2(() => {
-      return;
-    }));
-  const uid = process.getuid?.();
-  if (uid === undefined)
-    return succeed6(undefined);
-  const inFile = try_2(() => readFileSync5("/etc/passwd", "utf8").split(`
-`).map((line) => line.split(":")).find((fields) => fields[2] === String(uid))?.[5]).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  const home = process.platform === "darwin" ? 8 : 5;
-  const inDatabase = try_2(() => passwdEntry(uid)?.[home]).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  return flatMap2(process.platform === "darwin" ? succeed6(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed6(found));
-}, ownsHome = (env) => {
-  if ((env["HOLYAGENT_HOME"] ?? "").trim() !== "")
-    return succeed6(false);
-  const canonical = (folder) => try_2(() => realpathSync3(folder)).pipe(orElseSucceed2(() => resolve15(folder)), map5((real) => process.platform === "win32" ? real.toLowerCase() : real));
-  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map5(([own, theirs]) => own === theirs))));
-}, cronFor = (env) => gen2(function* () {
-  const injected = yield* serviceOption2(Cron);
-  if (isSome2(injected))
-    return injected.value === undefined ? { refused: NEEDS_BUN } : { cron: injected.value };
-  if (typeof Bun === "undefined" || typeof Bun.cron !== "function")
-    return { refused: NEEDS_BUN };
-  if (!(yield* ownsHome(env)))
-    return { refused: FOREIGN_HOME };
-  return { cron: liveCron };
-}), registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync5(join45(folder, SCHEDULE_FILE), "utf8"))).pipe(map5((saved) => {
-  const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
-  return typeof minutes === "number" ? minutes : undefined;
-}), orElseSucceed2(() => {
-  return;
-})), registrationFailure = (folder) => try_2(() => readFileSync5(join45(folder, NOTICE_FILE), "utf8").trim()).pipe(map5((line) => line === "" ? undefined : line), orElseSucceed2(() => {
-  return;
-}));
-var init_job = __esm(() => {
-  init_dist();
-  init_environment3();
-  Cron = class Cron extends Service()("holyagent/Cron") {
-  };
-  liveCron = Object.assign((script, pattern, title) => Bun.cron(script, pattern, title), { remove: (title) => Bun.cron.remove(title) });
 });
 
 var ERROR_NAMES, UNLISTED_ERROR = "Other", NAMES, errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
@@ -28162,6 +28369,7 @@ var init_errors8 = __esm(() => {
     "StagedOutsideScope",
     "StaleRevision",
     "StartupStageError",
+    "StateConfigReadOnly",
     "StateFolderMissing",
     "StateIo",
     "StateLocked",
@@ -28181,151 +28389,59 @@ var init_errors8 = __esm(() => {
   NAMES = new Set(ERROR_NAMES);
 });
 
-var exports_setting = {};
-__export(exports_setting, {
-  telemetryAutosync: () => telemetryAutosync,
-  telemetryAutosyncAny: () => telemetryAutosyncAny,
-  telemetryConfigProblem: () => telemetryConfigProblem,
-  telemetryDecided: () => telemetryDecided,
-  telemetryEnabled: () => telemetryEnabled,
-  telemetryFlags: () => telemetryFlags,
-  telemetryMachineName: () => telemetryMachineName,
-  telemetrySetting: () => telemetrySetting,
-  telemetrySyncInterval: () => telemetrySyncInterval
-});
-import { readFileSync as readFileSync6 } from "fs";
-var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value), objectAt2 = (value, key) => isRecord2(value) ? value[key] : undefined, flagAt = (config, path) => {
-  const value = path.reduce(objectAt2, config);
-  return typeof value === "boolean" ? value : undefined;
-}, resolved = (config, integration, name) => flagAt(config, [integration, "telemetry", name]) ?? flagAt(config, ["telemetry", name]), telemetrySetting = (env, integration, name, fallback) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => resolved(config, integration, name) ?? fallback), orElseSucceed2(() => fallback)), telemetryFlags = (env, integration) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => ({
-  enable: resolved(config, integration, "enable") ?? true,
-  autosync: resolved(config, integration, "autosync") ?? false
-})), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => {
-  const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
-  return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
-}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryDecided = (env) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
-  ...integration === undefined ? [] : [integration],
-  "telemetry",
-  "enable"
-]) !== undefined)), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync6(userConfigFile(env), "utf8"))).pipe(map5((config) => {
-  const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
-  return typeof value === "string" && isMachineName(value) ? value : undefined;
-}), orElseSucceed2(() => {
-  return;
-})), decodeJson, telemetryConfigProblem = (env) => {
-  const file = userConfigFile(env);
-  return try_2({
-    try: () => readFileSync6(file, "utf8"),
-    catch: (cause) => cause
-  }).pipe(map5((text) => {
-    if (text.trim() === "")
+import { readFileSync as readFileSync7, realpathSync as realpathSync3 } from "fs";
+import { userInfo as userInfo2 } from "os";
+import { join as join46, resolve as resolve15 } from "path";
+var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json", NOTICE_FILE = "schedule-failed", Cron, liveCron, NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again", FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled", passwdEntry = (uid) => {
+  const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
+  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} });
+  return done.exitCode === 0 ? done.stdout.toString().trim().split(`
+`)[0]?.split(":") : undefined;
+}, accountHome = () => {
+  if (process.platform === "win32")
+    return try_2(() => userInfo2().homedir).pipe(orElseSucceed2(() => {
       return;
-    const parsed = decodeJson(text);
-    if (isNone2(parsed) || !isRecord2(parsed.value))
-      return `${file} is not a JSON object, so telemetry uses its default settings until it is fixed`;
-    return;
-  }), catch_2((cause) => succeed6(cause.code === "ENOENT" ? undefined : `${file} cannot be read (${cause.code ?? "error"}), so telemetry uses its default settings`)));
-};
-var init_setting = __esm(() => {
-  init_machine_name();
-  init_sync_interval();
-  init_user_file();
-  init_dist();
-  init_folder();
-  decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
-});
-
-var FORMS = "give an https:// or ssh:// URL, or user@host:path", remoteProblem = (url) => {
-  if (url !== url.trim() || /[\s\p{Cc}]/u.test(url))
-    return "the URL has whitespace or control characters";
-  if (url.startsWith("-"))
-    return "the URL starts with a dash";
-  if (/^[a-z][a-z0-9+.-]*::/i.test(url))
-    return "remote helper transports are not allowed";
-  const scheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1]?.toLowerCase();
-  if (scheme === undefined) {
-    const scp = /^[\w.-]+@([\w.-]+):\S/.exec(url);
-    if (scp === null)
-      return FORMS;
-    return scp[1]?.startsWith("-") === true ? "the host starts with a dash" : undefined;
-  }
-  if (scheme !== "https" && scheme !== "ssh")
-    return `${scheme}:// is not allowed: ${FORMS}`;
-  if (/[?#]/.test(url))
-    return "the URL has a query or a fragment";
-  const [authority = "", path = ""] = url.slice(scheme.length + 3).split(/\/(.*)/s);
-  if (path === "")
-    return "the URL has no path";
-  const at = authority.lastIndexOf("@");
-  if (scheme === "https" && at >= 0)
-    return "the URL carries a username or password: use a git credential helper instead";
-  if (scheme === "ssh" && authority.slice(0, at + 1).includes(":"))
-    return "the URL carries a password: use an ssh key instead";
-  const host = authority.slice(at + 1).replace(/:\d*$/, "");
-  if (host === "")
-    return "the URL has no host";
-  return host.startsWith("-") || authority.startsWith("-") ? "the host starts with a dash" : undefined;
-}, savedRemoteProblem = (url) => remoteProblem(url) ?? (/[^A-Za-z0-9._~:/@%+=,-]/.test(url) ? "the URL has a character that cannot be saved as plain text on a setup line (only letters, digits and . _ ~ : / @ % + = , - can), such as $, `, ;, |, &, a quote, a bracket, a parenthesis or a letter outside ASCII" : undefined), NAME = "[A-Za-z0-9_.-]+", GITHUB_FORMS, githubRepository = (url) => {
-  for (const form of GITHUB_FORMS) {
-    const found = form.exec(url);
-    const owner = found?.[1];
-    const name = found?.[2];
-    if (owner !== undefined && name !== undefined && !/^\.+$/.test(owner) && !/^\.+$/.test(name))
-      return { owner, name };
-  }
-  return;
-};
-var init_remote = __esm(() => {
-  GITHUB_FORMS = [
-    new RegExp(`^https://github\\.com/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
-    new RegExp(`^ssh://(?:git@)?github\\.com(?::22)?/(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i"),
-    new RegExp(`^[\\w.-]+@github\\.com:(${NAME})/(${NAME}?)(?:\\.git)?/?$`, "i")
-  ];
-});
-
-import { readFileSync as readFileSync7, rmSync as rmSync3 } from "fs";
-import { dirname as dirname18, join as join46 } from "path";
-var SHARED_REMOTE_FILE = "remote.json", SharedRemoteFailed, SharedRemote, decodeFile2, sharedRemoteFile = (env) => {
-  const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join46(dirname18(machine), SHARED_REMOTE_FILE);
-}, readSharedRemote = (env) => {
-  const file = sharedRemoteFile(env);
-  if (file === undefined)
+    }));
+  const uid = process.getuid?.();
+  if (uid === undefined)
     return succeed6(undefined);
-  return try_2(() => readFileSync7(file, "utf8")).pipe(map5((text) => {
-    const decoded = decodeFile2(text);
-    return isSome2(decoded) && savedRemoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
-  }), orElseSucceed2(() => {
+  const inFile = try_2(() => readFileSync7("/etc/passwd", "utf8").split(`
+`).map((line) => line.split(":")).find((fields) => fields[2] === String(uid))?.[5]).pipe(orElseSucceed2(() => {
     return;
   }));
-}, writeSharedRemote = (env, url) => {
-  const file = sharedRemoteFile(env);
-  if (file === undefined)
-    return void_3;
-  return writeFileAtomic(file, JSON.stringify({ url })).pipe(mapError2((error) => new SharedRemoteFailed({ detail: error.detail })));
-}, clearSharedRemote = (env) => {
-  const file = sharedRemoteFile(env);
-  if (file === undefined)
-    return void_3;
-  return try_2({
-    try: () => rmSync3(file, { force: true }),
-    catch: (cause) => new SharedRemoteFailed({ detail: String(cause) })
-  });
-}, hasOrigin = (folder) => try_2(() => readFileSync7(join46(folder, ".git", "config"), "utf8")).pipe(map5((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false)), hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map5((url) => url !== undefined)))), adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map5((has) => has ? undefined : url))));
-var init_shared_remote = __esm(() => {
+  const home = process.platform === "darwin" ? 8 : 5;
+  const inDatabase = try_2(() => passwdEntry(uid)?.[home]).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  return flatMap2(process.platform === "darwin" ? succeed6(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed6(found));
+}, ownsHome = (env) => {
+  if ((env["HOLYAGENT_HOME"] ?? "").trim() !== "")
+    return succeed6(false);
+  const canonical = (folder) => try_2(() => realpathSync3(folder)).pipe(orElseSucceed2(() => resolve15(folder)), map5((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map5(([own, theirs]) => own === theirs))));
+}, cronFor = (env) => gen2(function* () {
+  const injected = yield* serviceOption2(Cron);
+  if (isSome2(injected))
+    return injected.value === undefined ? { refused: NEEDS_BUN } : { cron: injected.value };
+  if (typeof Bun === "undefined" || typeof Bun.cron !== "function")
+    return { refused: NEEDS_BUN };
+  if (!(yield* ownsHome(env)))
+    return { refused: FOREIGN_HOME };
+  return { cron: liveCron };
+}), registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync7(join46(folder, SCHEDULE_FILE), "utf8"))).pipe(map5((saved) => {
+  const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
+  return typeof minutes === "number" ? minutes : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), registrationFailure = (folder) => try_2(() => readFileSync7(join46(folder, NOTICE_FILE), "utf8").trim()).pipe(map5((line) => line === "" ? undefined : line), orElseSucceed2(() => {
+  return;
+}));
+var init_job = __esm(() => {
   init_dist();
-  init_atomic_file();
-  init_machine();
-  init_remote();
-  SharedRemoteFailed = class SharedRemoteFailed extends TaggedError2("SharedRemoteFailed") {
-    get message() {
-      return `Telemetry remote could not be saved: ${this.detail}`;
-    }
+  init_environment3();
+  Cron = class Cron extends Service()("holyagent/Cron") {
   };
-  SharedRemote = Struct({ url: String6 });
-  decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
-    onExcessProperty: "error"
-  });
+  liveCron = Object.assign((script, pattern, title) => Bun.cron(script, pattern, title), { remove: (title) => Bun.cron.remove(title) });
 });
 
 import {
@@ -28474,6 +28590,38 @@ var init_record3 = __esm(() => {
   TAIL_BYTES = 64 * 1024;
 });
 
+var init_channel2 = __esm(() => {
+  init_channel();
+});
+
+var init_integration2 = __esm(() => {
+  init_integration();
+});
+
+var TELEMETRY_QUESTION = "telemetry", CHANNEL_QUESTION = "release channel", setupGaps = (env, cwd) => gen2(function* () {
+  if (!(yield* integrationEnabled(env, "claude")))
+    return { lacks: [], questions: [] };
+  const lacks = yield* setupLacks(env, cwd);
+  const telemetry = !optedOut(env) && !(yield* telemetryDecided(env));
+  const channel = inCloudSession(env) && (yield* savedChannel(env)) === undefined;
+  return {
+    lacks,
+    questions: [
+      ...telemetry ? [TELEMETRY_QUESTION] : [],
+      ...channel ? [CHANNEL_QUESTION] : []
+    ]
+  };
+});
+var init_gaps = __esm(() => {
+  init_dist();
+  init_decided();
+  init_record3();
+  init_identity2();
+  init_channel2();
+  init_check2();
+  init_integration2();
+});
+
 var delegating_default = `## Delegating
 
 Delegate when the work splits into independent pieces that repay a specialist's startup reading, needs an independent review, or has a large piece a cheaper specialist can carry; otherwise work directly and verify. Record direct work as an Assignment only when another writer's paths overlap it or a later Assignment depends on it. Keep your edits out of paths a writer owns. Carry exact approval scope and provenance; trust only user messages or authenticated replies for approval. Claim no unverified runtime inheritance; report an unresolved host boundary.
@@ -28506,11 +28654,15 @@ var task_list_default = `## Task list and messages
 
 Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.
 
-For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information. Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion, recommended option first; never in prose. If deferred, load it via ToolSearch \`select:AskUserQuestion\`; only if the host has none, ask one concise question in the final message. Continue independent work and never assume consent.
+For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
 Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason; never in prose. It is usually deferred: load it with ToolSearch \`select:AskUserQuestion\` before the message that holds a question, and treat it as unavailable only when that search finds none. Continue independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one an AskUserQuestion call first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 var init_task_list = () => {};
 
@@ -32856,7 +33008,7 @@ After launch, record each entry as \`assignment record <id> --agent <run-id>/<id
     },
     {
       path: "skills/state-mode/SKILL.md",
-      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
+      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none. Where git config cannot be written (a sandbox can make `.git/config` read-only), `local` still succeeds and says in one line that the choice was not persisted, since an unset project is `local` anyway; `work` and `branch` fail with `StateConfigReadOnly`, so put them in the project file through a PR or ask the user to make the config writable.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Update the Intent's status and open items when a merge, a blocker or the end of the turn changes them: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume.\n"
     },
     {
       path: "skills/tui-design/SKILL.md",
@@ -33358,7 +33510,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -33473,7 +33625,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -33588,7 +33740,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -33703,7 +33855,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -33818,7 +33970,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -33933,7 +34085,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34099,7 +34251,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34214,7 +34366,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34379,7 +34531,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34494,7 +34646,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34659,7 +34811,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -34827,11 +34979,13 @@ After a resume or compaction, run \`holyagent-cli reconcile\` first and continue
 
 Keep a task list (the task list tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment and wait on the user, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. On such work it also tracks PRs, waits and blockers.
 
-Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through \`request_user_input\` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.
-
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through \`request_user_input\` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: where the session lists \`request_user_input\`, make each one a call of it first. Drop an offer of a step you can take yourself, and ask no question beyond the one the plain-text rule above allows.
 
 ## State records
 
@@ -34902,11 +35056,11 @@ Search through the available shell with \`rg\` and \`fd\`, or system \`grep\` an
 
 ## Assignments and acceptance
 
-The Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent \`orchestration\` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.
+The Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask whether you may, as Task list and messages says, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent \`orchestration\` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.
 
 ### Acceptance
 
-Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (\`lease run -- <command>\`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls \`lease run\`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (\`lease run -- <command>\`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls \`lease run\`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
 
 - Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
 - Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent \`dev-server\` skill to material visual findings. Address optional changes only when materially useful and within scope.
@@ -35040,7 +35194,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35218,7 +35372,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35397,7 +35551,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35571,7 +35725,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35744,7 +35898,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35869,7 +36023,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -35985,7 +36139,7 @@ Never change HEAD, a branch, the index or the working tree of a checkout other w
 
 ## Working
 
-- Use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
+- Where the repository has CI, the brief's standing rule leaves the full test suite, builds and repo-wide validation to CI, so report them as left to CI and run locally only the targeted tests of what you changed. Otherwise use the project's own lint, format, type-check, build and test commands: run the ones that exercise your change now, on the tree you report, before you claim done. The root judges from the check output, so an earlier run, a check that failed to start or one that only parsed shows nothing. Report each as command, exit code and counts; a relevant check that already fails on the base is a baseline, and an environment that blocks a check is the blocker.
 - Search through the shell with \`rg\` and \`fd\`, or system \`grep\` and \`find\` if those are unavailable.
 - Put independent reads, searches and checks in parallel and keep dependent steps in order. Run each shell command alone with its text quoted as code, with no echo separators between commands.
 - Read the ranges you need, not whole large files.
@@ -39801,6 +39955,71 @@ var init_session = __esm(() => {
   });
 });
 
+var REPOSITORY_NAME = "holyagent-telemetry", GH_TIMEOUT = "60 seconds", TIMED_OUT, gh2 = (env, args) => gen2(function* () {
+  const shell = yield* Shell;
+  return yield* shell.run("gh", args, {
+    cwd: homeDirectory2(env),
+    env: { GH_HOST: "github.com", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
+  });
+}).pipe(timeoutOrElse2({ duration: GH_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), LOGIN;
+var init_gh = __esm(() => {
+  init_dist();
+  init_environment3();
+  init_shell2();
+  TIMED_OUT = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" };
+  LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+});
+
+var NOT_FOUND, ownMachine = (env) => readMachineId(claudeDefaultFolder(env), sharedMachineFile(env)).pipe(orElseSucceed2(() => {
+  return;
+})), discoverTelemetryRepository = (env) => gen2(function* () {
+  const shell = yield* Shell;
+  if (isNone2(yield* shell.which("gh")))
+    return { _tag: "NoGh" };
+  const status = yield* gh2(env, ["auth", "status", "--hostname", "github.com"]);
+  if (status.exitCode !== 0)
+    return { _tag: "SignedOut" };
+  const account = yield* gh2(env, ["api", "--hostname", "github.com", "user", "--jq", ".login"]);
+  const login = account.stdout.trim();
+  if (account.exitCode !== 0 || !LOGIN.test(login))
+    return { _tag: "Unavailable", detail: "gh api user failed" };
+  const slug = `${login}/${REPOSITORY_NAME}`;
+  const view = yield* gh2(env, [
+    "repo",
+    "view",
+    slug,
+    "--json",
+    "url,isPrivate",
+    "--jq",
+    '[.url, (.isPrivate | tostring)] | join(" ")'
+  ]);
+  if (view.exitCode !== 0)
+    return NOT_FOUND.test(view.stderr) ? { _tag: "NoRepository", login } : { _tag: "Unavailable", detail: "gh repo view failed" };
+  const [url = "", visibility = ""] = view.stdout.trim().split(" ");
+  if (url !== `https://github.com/${slug}`)
+    return { _tag: "Unavailable", detail: "gh repo view named another repository" };
+  const listed = yield* gh2(env, [
+    "api",
+    "--hostname",
+    "github.com",
+    `repos/${slug}/contents/events`,
+    "--jq",
+    '.[] | select(.type == "dir") | .name'
+  ]);
+  const own = yield* ownMachine(env);
+  const machines = listed.exitCode === 0 ? listed.stdout.split(`
+`).map((line) => line.trim()).filter((id) => isMachineId(id) && id !== own) : [];
+  return { _tag: "Found", login, slug, url, isPrivate: visibility === "true", machines };
+}).pipe(provide4(Shell.live(env)));
+var init_discover = __esm(() => {
+  init_dist();
+  init_shell2();
+  init_folder();
+  init_gh();
+  init_machine();
+  NOT_FOUND = /could not resolve to a repository|not found|404/i;
+});
+
 // packages/runtime/src/telemetry/launcher.txt
 var launcher_default = `// The HolyAgent telemetry launcher. \`holyagent setup\` writes this file and registers it with
 // Bun.cron, which runs \`scheduled()\` every telemetry.syncInterval minutes; a cloud container, which
@@ -40361,13 +40580,13 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     writeFileSync5(file, body);
   },
   catch: (cause) => new TelemetryFailed({ step: "meta", detail: String(cause) })
-}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT, remoteGit = (folder, env, args) => git5(folder, env, [
+}), clean = (text, limit = 300) => text.replaceAll(/[\p{Cc}\p{Cf}]/gu, " ").replaceAll(/\s+/g, " ").trim().slice(0, limit), shown = (url) => clean(scrub(url), 120), TIMED_OUT2, remoteGit = (folder, env, args) => git5(folder, env, [
   "-c",
   "protocol.file.allow=never",
   "-c",
   "transfer.fsckObjects=true",
   ...args
-]).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), checkedRemote = (folder, env) => gen2(function* () {
+]).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT2) })), checkedRemote = (folder, env) => gen2(function* () {
   const { configured, all } = yield* urlsOf(folder, env);
   for (const url of all) {
     const problem = remoteProblem(url);
@@ -40693,15 +40912,15 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     step: "merge",
     detail: `merging origin/${branch} conflicted and was aborted: ${clean(merged.stderr || merged.stdout)}`
   });
-}), gh2 = (env, args) => runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT) })), PullRequest, decodePulls, decodePull, PULL_PAGE, pullRequest2 = (folder, env, repository, branch, label) => gen2(function* () {
-  const signedIn = yield* gh2(env, ["auth", "status", "--hostname", "github.com"]);
+}), gh3 = (env, args) => runProgram("gh", env, args, { GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }).pipe(timeoutOrElse2({ duration: REMOTE_TIMEOUT, orElse: () => succeed6(TIMED_OUT2) })), PullRequest, decodePulls, decodePull, PULL_PAGE, pullRequest2 = (folder, env, repository, branch, label) => gen2(function* () {
+  const signedIn = yield* gh3(env, ["auth", "status", "--hostname", "github.com"]);
   if (signedIn.code !== 0)
     return {
       note: `no pull request opened: gh is not installed or not signed in to github.com (run gh auth login); open one from ${branch} to ${BRANCH}`
     };
   const slug = `${repository.owner}/${repository.name}`;
   const head = encodeURIComponent(`${repository.owner}:${branch}`);
-  const open = yield* gh2(env, [
+  const open = yield* gh3(env, [
     "api",
     "--hostname",
     "github.com",
@@ -40712,7 +40931,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const existing = open.code === 0 ? getOrUndefined(decodePulls(open.stdout))?.find(({ html_url }) => PULL_PAGE.test(html_url)) : undefined;
   if (existing !== undefined)
     return { pullRequest: existing.html_url };
-  const created = yield* gh2(env, [
+  const created = yield* gh3(env, [
     "api",
     "--hostname",
     "github.com",
@@ -40770,7 +40989,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
     ]);
     if (pushed.code === 0)
       return {};
-    if (pushed.stderr === TIMED_OUT.stderr)
+    if (pushed.stderr === TIMED_OUT2.stderr)
       return yield* new TelemetryFailed({ step: "push", detail: "timed out" });
     if (!BEHIND.test(pushed.stderr))
       return yield* proposeBranch(folder, env, remote, machine, label, pushed.stderr);
@@ -40919,7 +41138,7 @@ var init_repository = __esm(() => {
     onExcessProperty: "error"
   });
   DAY_FILE = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
-  TIMED_OUT = { code: -1, stdout: "", stderr: "timed out" };
+  TIMED_OUT2 = { code: -1, stdout: "", stderr: "timed out" };
   RUN_PATH = /^events\/(?:[0-9a-f]{12}\/)?(?!(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$))[^/\0]+\.jsonl$/i;
   META_PATH = /^events\/([0-9a-f]{12})\/meta\.json$/;
   CONFLICT_MARKER = /^(?:<{7}|={7}|>{7}|\|{7})(?: |$)/;
@@ -40933,30 +41152,24 @@ var init_repository = __esm(() => {
 });
 
 import { createInterface } from "readline";
-var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository))), REPOSITORY_NAME = "holyagent-telemetry", hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined, GH_TIMEOUT = "60 seconds", TIMED_OUT2, gh3 = (env, args) => gen2(function* () {
-  const shell = yield* Shell;
-  return yield* shell.run("gh", args, {
-    cwd: homeDirectory2(env),
-    env: { GH_HOST: "github.com", GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" }
-  });
-}).pipe(timeoutOrElse2({ duration: GH_TIMEOUT, orElse: () => succeed6(TIMED_OUT2) })), LOGIN, TAKEN, createRepository = (env) => gen2(function* () {
+var repository = () => promise2(() => Promise.resolve().then(() => (init_repository(), exports_repository))), hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined, TAKEN, createRepository = (env) => gen2(function* () {
   const shell = yield* Shell;
   if (isNone2(yield* shell.which("gh")))
     return {
       problem: "! telemetry: gh is not installed, so no private repository was made: install it from https://cli.github.com, run `gh auth login`, then run setup again with --telemetry-remote create (or give the URL of a repository you already have)"
     };
-  const status = yield* gh3(env, ["auth", "status", "--hostname", "github.com"]);
+  const status = yield* gh2(env, ["auth", "status", "--hostname", "github.com"]);
   if (status.exitCode !== 0)
     return {
       problem: "! telemetry: gh is not signed in to github.com, so no private repository was made: run `gh auth login`, then run setup again with --telemetry-remote create"
     };
-  const account = yield* gh3(env, ["api", "--hostname", "github.com", "user", "--jq", ".login"]);
+  const account = yield* gh2(env, ["api", "--hostname", "github.com", "user", "--jq", ".login"]);
   const login = account.stdout.trim();
   if (account.exitCode !== 0 || !LOGIN.test(login))
     return { problem: failed2("telemetry: gh api user", account) };
   const slug = `${login}/${REPOSITORY_NAME}`;
   const url = `https://github.com/${slug}`;
-  const made = yield* gh3(env, [
+  const made = yield* gh2(env, [
     "repo",
     "create",
     slug,
@@ -41103,43 +41316,20 @@ Choose ${range} [1]: `);
       return url;
   }
   return;
-}), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, questions, askVersion = (ask) => gen2(function* () {
-  let problem;
-  for (let attempt = 0;attempt < ATTEMPTS2; attempt += 1) {
-    const text = yield* ask(`${problem === undefined ? "" : `Not usable: ${problem}.
-`}Version (such as 0.5.0): `);
-    const version = text?.trim();
-    if (version === undefined || version === "")
-      return;
-    if (isReleaseChannel(version))
-      return version;
-    problem = RELEASE_CHANNEL_RULE;
-  }
-  return;
-}), channelQuestion = (ask) => gen2(function* () {
-  const picked = yield* choose(ask, "Release channel: a cloud environment's setup line runs `bunx holyagent@<channel>` as root each time a container starts. Which release should it run?", [
-    "latest: the newest stable release, followed at every start (recommended)",
-    "dev: the newest prerelease, followed at every start",
-    "An exact version: it stays that release until you change it"
-  ]);
-  if (picked === undefined)
-    return;
-  return picked === 0 ? "latest" : picked === 1 ? "dev" : yield* askVersion(ask);
-}), askChannel;
+}), INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.", askTelemetryChoices, machinesWord = (count) => count === 1 ? "another machine" : `${count} other machines`, confirmFound = (ask, found) => choose(ask, `${INTRODUCTION}
+Your private repository ${found.slug} already holds the records of ${machinesWord(found.machines.length)}. Record here the same way and share into it?`, ["Yes, record and share into it (recommended)", "No, let me choose"]), questions;
 var init_choices = __esm(() => {
-  init_release_channel();
   init_dist();
-  init_environment3();
   init_errors9();
   init_report2();
   init_shell2();
+  init_discover();
   init_folder();
+  init_gh();
   init_remote();
   init_schedule2();
   init_shared_remote();
   init_switch();
-  TIMED_OUT2 = { exitCode: 124, stdout: "", stderr: "timed out after 60 seconds" };
-  LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
   TAKEN = /already exists|already taken|name already/i;
   applyTelemetryChoices = fn2("applyTelemetryChoices")(function* (env, harness, choices, dryRun) {
     const folder = telemetryFolder(harness, env, Bun.main);
@@ -41170,38 +41360,63 @@ var init_choices = __esm(() => {
   questions = fn2("telemetryQuestions")(function* (env, harness, ask) {
     const notes = [];
     const unanswered = (what) => notes.push(hint(`telemetry: no answer about ${what}, so it is left as it was`));
-    const record = yield* choose(ask, `${INTRODUCTION}
-Record how HolyAgent runs on this machine?`, [
-      "Yes, record it (recommended)",
-      "No, record nothing"
-    ]);
-    if (record === undefined) {
-      unanswered("recording");
-      return { choices: {}, notes };
-    }
-    if (record === 1)
-      return { choices: { enable: false }, notes };
     const { remoteOf } = yield* repository();
     const current = yield* remoteOf(remoteFolder(harness, env), env).pipe(orElseSucceed2(() => {
       return;
     }));
+    const discovered = current === undefined ? yield* discoverTelemetryRepository(env) : undefined;
+    const found = discovered?._tag === "Found" ? discovered : undefined;
+    if (found !== undefined && !found.isPrivate)
+      notes.push(hint(`telemetry: ${found.slug} exists but is not private, so it is not offered; records are shared only into a private repository`));
+    const offered = found?.isPrivate === true ? found : undefined;
     let remote;
-    if (current === undefined) {
-      const where = yield* choose(ask, "Where should the records be shared?", [
-        "Nowhere: keep them on this machine (recommended)",
-        "A new private GitHub repository in your account, made with gh",
-        "A git repository you already have"
-      ]);
-      if (where === undefined)
-        unanswered("the remote");
-      else if (where === 1)
-        remote = { kind: "create" };
-      else if (where === 2) {
-        const url = yield* askUrl(ask);
-        if (url === undefined)
-          unanswered("the repository URL");
-        else
-          remote = { kind: "url", url };
+    let adopted = false;
+    if (offered !== undefined && offered.machines.length > 0) {
+      const same = yield* confirmFound(ask, offered);
+      if (same === undefined) {
+        unanswered("the repository");
+        return { choices: {}, notes };
+      }
+      adopted = same === 0;
+      if (adopted)
+        remote = { kind: "url", url: offered.url };
+    }
+    if (!adopted) {
+      const record = yield* choose(ask, `${INTRODUCTION}
+Record how HolyAgent runs on this machine?`, ["Yes, record it (recommended)", "No, record nothing"]);
+      if (record === undefined) {
+        unanswered("recording");
+        return { choices: {}, notes };
+      }
+      if (record === 1)
+        return { choices: { enable: false }, notes };
+      if (current === undefined) {
+        const sharing = [
+          { label: "Nowhere: keep them on this machine (recommended)", kind: "none" }
+        ];
+        if (offered !== undefined)
+          sharing.push({ label: `Your existing private repository ${offered.slug}`, kind: "found" });
+        else if (found === undefined)
+          sharing.push({
+            label: "A new private GitHub repository in your account, made with gh",
+            kind: "create"
+          });
+        sharing.push({ label: "A git repository you already have", kind: "url" });
+        const where = yield* choose(ask, "Where should the records be shared?", sharing.map(({ label }) => label));
+        const kind = where === undefined ? undefined : sharing[where]?.kind;
+        if (where === undefined)
+          unanswered("the remote");
+        else if (kind === "create")
+          remote = { kind: "create" };
+        else if (kind === "found" && offered !== undefined)
+          remote = { kind: "url", url: offered.url };
+        else if (kind === "url") {
+          const url = yield* askUrl(ask);
+          if (url === undefined)
+            unanswered("the repository URL");
+          else
+            remote = { kind: "url", url };
+        }
       }
     }
     let autosync;
@@ -41224,18 +41439,6 @@ Record how HolyAgent runs on this machine?`, [
       notes
     };
   });
-  askChannel = fn2("askChannel")(function* () {
-    const service = yield* serviceOption2(TelemetryPrompt);
-    if (isSome2(service))
-      return yield* channelQuestion(service.value.ask);
-    if (process.stdin.isTTY !== true || process.stdout.isTTY !== true)
-      return;
-    return yield* withTerminal(channelQuestion);
-  });
-});
-
-var init_channel2 = __esm(() => {
-  init_channel();
 });
 
 import { realpathSync as realpathSync4 } from "fs";
@@ -41247,12 +41450,10 @@ var init_setup_channel = __esm(() => {
   init_channel2();
   init_errors9();
   init_report2();
-  init_choices();
   channelStep = fn2("channelStep")(function* (step) {
     const { env, choice, dryRun } = step;
     const saved = yield* savedChannel(env);
-    const asked = choice === undefined && saved === undefined && step.ask === true && !dryRun ? yield* askChannel() : undefined;
-    const wanted = choice ?? asked;
+    const wanted = choice;
     if (wanted === undefined) {
       if (saved !== undefined || step.remind !== true)
         return { lines: [], ok: true };
@@ -41304,7 +41505,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
   return new Verbatim(`${lines.join(`
 `)}
 `, "", report.ok || cloud !== undefined ? 0 : 1);
-}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or the user config already holds a choice about recording; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join60(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
+}, resolveScope, CLAUDE_CHOICE_USAGE = " [--git-instructions apply|keep] [--compaction apply|keep] [--keep-effort]", TELEMETRY_USAGE = " [--telemetry true|false] [--telemetry-remote create|<url>|none] [--telemetry-autosync true|false] [--channel latest|dev|<version>]", TELEMETRY_FLAGS, TELEMETRY_NOTES, TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask", SETUP_USAGE, INTERNAL_USAGE, CLAUDE_USAGE, PI_USAGE, CODEX_USAGE, PublicManifest, installedVersion2 = (installedPackageRoot) => installedPackageRoot === undefined ? succeed6(undefined) : tryPromise2(() => Bun.file(join60(installedPackageRoot, "package.json")).json()).pipe(flatMap2(decodeUnknownEffect2(PublicManifest)), map5(({ version }) => Bun.semver.satisfies(version, version) ? version : undefined), orElseSucceed2(() => {
   return;
 })), codexPlan = (args, env, cwd, installedPackageRoot, dryRun, expectedPlan, managedInstructions, delegation, rootInstructions, skipSharedPrerequisites = false, managedCloud = false) => gen2(function* () {
   const catalog = delegation === "preserve" ? undefined : stringFlag(args, "root-only-catalog");
@@ -41449,7 +41650,6 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
           hint: `Usage: holyagent ${usage}`
         });
       const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf(env);
-      let claudeApplied = false;
       const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
         env,
         harness: telemetryHarness,
@@ -41463,8 +41663,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         env,
         choice: channel,
         dryRun: booleanFlag(args, "dry-run"),
-        ask: ask && claudeApplied,
-        remind: cloudRun || telemetryHarness === "claude" && !t3Workflow,
+        remind: cloudRun,
         ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
       })));
       const flagged = {
@@ -41518,8 +41717,6 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       let piReviewGeneration = 0;
       const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
         const selectedTarget = selected?.target ?? target;
-        if (selectedTarget === "claude" && selected?.dryRun !== true)
-          claudeApplied = true;
         const capture = selected?.reviewPiProfile === "capture";
         const generation = capture ? ++piReviewGeneration : piReviewGeneration;
         if (capture)
@@ -41814,9 +42011,9 @@ var init_setup3 = __esm(() => {
   init_result_file();
   init_session();
   init_choices();
+  init_decided();
   init_folder();
   init_remote();
-  init_setting();
   init_identity2();
   init_args();
   init_errors7();
@@ -41845,7 +42042,7 @@ var init_setup3 = __esm(() => {
   TELEMETRY_NOTES = [
     "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-    "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once"
+    "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
   SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
   INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
@@ -42571,6 +42768,134 @@ var init_settings8 = __esm(() => {
       })
     }
   ];
+});
+
+var exports_status = {};
+__export(exports_status, {
+  setupStatus: () => setupStatus
+});
+var MACHINES = (count) => count === 1 ? "another machine" : `${count} other machines`, discoveryFacts = (found) => {
+  switch (found._tag) {
+    case "NoGh":
+      return [
+        "gh is not installed, so no repository was looked up and none can be made until gh is installed and `gh auth login` is run"
+      ];
+    case "SignedOut":
+      return [
+        "gh is not signed in to github.com, so no repository was looked up and none can be made until `gh auth login` is run"
+      ];
+    case "Unavailable":
+      return [
+        `gh is signed in but could not look up your repository (${found.detail}); treat it as not found`
+      ];
+    case "NoRepository":
+      return [`gh is signed in as ${found.login}; ${found.login}/${REPOSITORY_NAME} does not exist`];
+    case "Found":
+      return !found.isPrivate ? [
+        `${found.slug} exists but is not private, so it is not offered: records are shared only into a private repository`
+      ] : found.machines.length === 0 ? [`${found.slug} exists and is private; no other machine records into it yet`] : [
+        `${found.slug} exists and is private; ${MACHINES(found.machines.length)} record into it, which means recording is on there and this repository is the remote they share into`
+      ];
+  }
+}, SYNC, telemetryItem = (found, cloud) => {
+  const repository = found._tag === "Found" && found.isPrivate ? found : undefined;
+  const confirmed = repository !== undefined && repository.machines.length > 0 ? repository : undefined;
+  const where = [
+    "Nowhere, keep the records on this machine (recommended): no flag",
+    ...repository !== undefined ? [
+      `Your existing private repository ${repository.slug}: --telemetry-remote ${repository.url}`
+    ] : found._tag === "Found" ? [] : [
+      `A new private repository in the user's GitHub account, made with gh${found._tag === "NoGh" || found._tag === "SignedOut" ? " (needs gh installed and signed in; setup says so if not)" : ""}: --telemetry-remote create`
+    ],
+    "A git repository the user already has (the user types its URL): --telemetry-remote <url>"
+  ];
+  const full = [
+    {
+      ask: "Record how HolyAgent's own commands and hooks run on this machine?",
+      answers: [
+        "Yes, record it (recommended): --telemetry true",
+        "No, record nothing (skip the other questions): --telemetry false"
+      ]
+    },
+    { ask: "Where should the records be shared?", answers: where },
+    { ask: `${SYNC.ask} Ask only when a remote was chosen.`, answers: SYNC.answers }
+  ];
+  return {
+    known: [
+      "no telemetry choice is saved (telemetry.enable, telemetry.autosync or a remote); recording is on by default and nothing leaves this machine until a remote is set",
+      "a run records the command or hook name, its duration and exit code, for a failed run the name of its error from a fixed list, the HolyAgent version, the harness, the operating system and a random machine id; never messages, arguments, paths, host or user names or content",
+      ...discoveryFacts(found)
+    ],
+    questions: confirmed === undefined ? full : [
+      {
+        ask: `Record here the same way and share into ${confirmed.slug}, as ${MACHINES(confirmed.machines.length)} already do?`,
+        answers: [
+          `Yes (recommended): --telemetry true --telemetry-remote ${confirmed.url}; then ask only the sync question below`,
+          "No, let the user choose: ask the full questions below"
+        ]
+      },
+      ...full
+    ],
+    tell: [
+      "records go to a git repository on this machine and leave it only to the remote the user sets, which setup makes private when it makes one",
+      ...cloud ? [
+        "this is a claude.ai cloud session: its container is lost when the session ends, so the answers are also saved as flags on the claude.ai environment's setup script line, or the next session asks again; a sync from a fresh container needs git push access to the repository"
+      ] : []
+    ]
+  };
+}, channelItem = () => ({
+  known: [
+    "this is a claude.ai cloud session; the environment's setup line runs as root at every container start, and no release channel is saved, so it runs latest"
+  ],
+  questions: [
+    {
+      ask: "Which release should the cloud environment's setup line run, as root, each time a container starts?",
+      answers: [
+        "latest, the newest stable release (recommended): --channel latest",
+        "dev, the newest prerelease: --channel dev",
+        "An exact version (the user types it, such as 0.5.0): --channel <version>"
+      ]
+    }
+  ],
+  tell: [
+    "latest and dev run whatever is published under that tag at that start, so a new release reaches the next session unreviewed, while an exact version never changes",
+    "claude.ai syncs the plugin separately, so the plugin and the CLI the line runs can be different releases"
+  ]
+}), setupStatus = (env, cwd) => gen2(function* () {
+  const { lacks, questions } = yield* setupGaps(env, cwd);
+  const cloud = inCloudSession(env);
+  const telemetry = questions.includes(TELEMETRY_QUESTION) ? telemetryItem(yield* discoverTelemetryRepository(env), cloud) : undefined;
+  const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined;
+  const repair = lacks.length === 0 ? undefined : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`;
+  const apply = [
+    "ask each open question with the question tool, one at a time, recommended answer first, and only what is open here",
+    "then run `setup --keep-effort` once with every answer's flags; an answer left out changes nothing",
+    ...cloud ? [
+      `save the same flags on the claude.ai environment's setup script line: ${cloudSetupLine("claude", undefined, "<flags>")}`
+    ] : []
+  ];
+  return {
+    open: [...lacks, ...questions],
+    ...repair === undefined ? {} : { repair },
+    ...telemetry === undefined ? {} : { telemetry },
+    ...channel === undefined ? {} : { channel },
+    ...questions.length === 0 ? {} : { apply }
+  };
+});
+var init_status = __esm(() => {
+  init_dist();
+  init_discover();
+  init_gh();
+  init_identity2();
+  init_gaps();
+  init_settings7();
+  SYNC = {
+    ask: "Sync the records with the remote in the background (a job on this machine, every 30 minutes by default)?",
+    answers: [
+      "Yes, sync in the background (recommended): --telemetry-autosync true",
+      "No, only when the user runs `holyagent telemetry sync`: --telemetry-autosync false"
+    ]
+  };
 });
 
 var init_credential2 = __esm(() => {
@@ -43316,7 +43641,7 @@ var init_session_reminder6 = () => {};
 var asking_default = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking = () => {};
 
-var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 var init_assignments = () => {};
 
 var context_default = `## Briefs and evidence
@@ -43420,11 +43745,13 @@ var task_list_default2 = `## Task list and messages
 
 Keep a task list (the \`todo\` tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, wait on the user, PR and blocker, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. Write a one-line acknowledgment and, in the final message, the answers, the blockers only the user can clear and the report.
 
-Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer) through \`ask_user_question\`, recommended option first, with its reason; never in prose or as a closing offer. If the tool is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message. Continue authorized independent work and never assume consent.
-
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through \`ask_user_question\`, recommended option first, with its reason; never in prose or as a closing offer. If the tool is deferred, load it before the message that holds a question, and treat it as unavailable only when that load finds none. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one a call of the question tool first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 var init_task_list2 = () => {};
 
@@ -43505,7 +43832,38 @@ When the user asks, in any words, to be asked for what needs their ok, wait for 
 `;
 var init_asking2 = () => {};
 
-var assignments_default2 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them.\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing. Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete, and resolve or report remaining blockers and pending Assignments before closing the work. Leave unrequested features and refactors out of the change.\n\nThe final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, relevant review and merge state, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n\nSummarize routine verification in a line and list a check only when it failed or decides a criterion.\n";
+var assignments_default2 = `## Assignments and acceptance
+
+The Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through the question tool whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent \`orchestration\` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.
+
+### The screen capability
+
+Pass \`--screen\` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in \`-screen\`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave \`screen\` off every other Assignment, because the tools stay out of the specialists that do not need them.
+
+### Acceptance
+
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the orchestration skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (\`lease run -- <command>\`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls \`lease run\`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
+
+- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
+- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent \`dev-server\` skill to material visual findings. Address optional changes only when materially useful and within scope.
+- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
+
+Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing. Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.
+
+### Finishing
+
+Finish when the requested work, applicable checks and required reviews are complete, and resolve or report remaining blockers and pending Assignments before closing the work. Leave unrequested features and refactors out of the change.
+
+The final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:
+
+- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).
+- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.
+- What was found: Unknown results, waived gates, relevant review and merge state, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.
+
+A section with nothing in it says none.
+
+Summarize routine verification in a line and list a check only when it failed or decides a criterion.
+`;
 var init_assignments2 = () => {};
 
 var context_default2 = `## Briefs and evidence
@@ -43612,11 +43970,13 @@ var task_list_default3 = `## Task list and messages
 
 Keep a task list (the task list tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment and wait on the user, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. On such work it also tracks PRs, waits and blockers.
 
-Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through the host\u2019s native question tool, recommended option first with the reason beside it; never in prose or as a closing offer. If the tool is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message and say so. Continue authorized independent work and never assume consent.
-
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through the host\u2019s native question tool, recommended option first with the reason beside it; never in prose or as a closing offer. If the tool is deferred, load it before the message that holds a question, and treat it as unavailable only when that load finds none. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one a call of the question tool first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 var init_task_list3 = () => {};
 
@@ -43700,7 +44060,42 @@ Before asking any question, and when the user asks to be asked whenever somethin
 `;
 var init_asking3 = () => {};
 
-var assignments_default3 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- O1: state the result and the context; the method is the specialist's. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n\nSummarize routine verification in a line and list a check only when it failed or decides a criterion.\n";
+var assignments_default3 = `## Assignments and acceptance
+
+The Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through the question tool whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent \`orchestration\` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.
+
+### The screen capability
+
+Pass \`--screen\` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in \`-screen\`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave \`screen\` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- O1: state the result and the context; the method is the specialist's. -->
+
+### Acceptance
+
+Match the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the \`orchestration\` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (\`lease run -- <command>\`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls \`lease run\`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.
+
+- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.
+- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent \`dev-server\` skill to material visual findings. Address optional changes only when materially useful and within scope.
+- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.
+
+Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
+
+Resume an accidentally interrupted specialist through the host's resume control; relaunching its brief in parallel doubles the work and the writes.
+
+### Finishing
+
+Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change.
+
+Resolve or report remaining blockers and pending Assignments before closing the work.
+
+The final report goes to the user in the language of the user's latest message, opens with the outcome and has three sections, each with its reason:
+
+- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through the host's question tool).
+- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.
+- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.
+
+A section with nothing in it says none.
+
+Summarize routine verification in a line and list a check only when it failed or decides a criterion.
+`;
 var init_assignments3 = () => {};
 
 var context_default3 = `## Briefs and evidence
@@ -43820,11 +44215,13 @@ var task_list_default4 = `## Task list and messages
 
 Keep a task list (the task list tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment and wait on the user, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. On such work it also tracks PRs, waits and blockers. Write a one-line acknowledgment (User messages) and, in the final message, the answers, the blockers only the user can clear and the report.
 
-Put every question for the user (a clarification, confirmation, approval, choice, missing fact or offer) through the host\u2019s native question tool, recommended option first with the reason beside it; never in prose or as a closing offer. If the tool is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message and say so. Continue authorized independent work and never assume consent.
-
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through the host\u2019s native question tool, recommended option first with the reason beside it; never in prose or as a closing offer. If the tool is deferred, load it before the message that holds a question, and treat it as unavailable only when that load finds none. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one a call of the question tool first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 var init_task_list4 = () => {};
 
@@ -43894,7 +44291,7 @@ var init_writing4 = () => {};
 var asking_default4 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking4 = () => {};
 
-var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default4 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- K2: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 var init_assignments4 = () => {};
 
 var context_default4 = `## Briefs and evidence
@@ -43994,7 +44391,18 @@ Work whose result renders (an interface's screens, components, styles or layout,
 `;
 var init_skills5 = () => {};
 
-var task_list_default5 = "## Task list and messages\n\nKeep a task list (the `todo` tool) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.\n\nPut every question for the user (clarification, confirmation, approval, choice, missing fact, offer) through `ask_user_question`, recommended option first, with its reason; never in prose or as a closing offer. If the tool (or `todo`) is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message. Continue authorized independent work and never assume consent.\n\nFinish authorized work through verification, with the follow-ups your delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.\n\nFix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a stale local base), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a `vcs` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.\n";
+var task_list_default5 = `## Task list and messages
+
+Keep a task list (the \`todo\` tool) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens, and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.
+
+Finish authorized work through verification, with the follow-ups your delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
+
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a stale local base), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through \`ask_user_question\`, recommended option first, with its reason; never in prose or as a closing offer. If the tool is deferred, load it before the message that holds a question, and treat it as unavailable only when that load finds none. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one a call of the question tool first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
+`;
 var init_task_list5 = () => {};
 
 var user_messages_default4 = `## User messages
@@ -44061,7 +44469,7 @@ var init_writing5 = () => {};
 var asking_default5 = "## Asking\n\nYour own judgement decides first and the user is the fallback. When the request, the repository, research or a specialist can settle a choice, make it yourself, including picking between options once research has narrowed them, and record it as a default when an Intent is already in use. Ask only when the choice is genuinely the user's (taste, priorities, scope, a risk they must own, an approval the rules reserve) and the evidence leaves it open. Ask only through `ask_user_question`, as Task list and messages says; a question in prose is a defect.\n\nWhen the user asks, in any words, to be asked for what needs their ok, wait for their answer through `ask_user_question` before every action that needs approval (the identity rules list them), however minor it looks, and keep doing so until they say otherwise: they chose to be asked, so no default spares the question. That instruction outranks every default that discourages asking, here, in User messages and in the `asking-questions` skill. Your own judgement that an action is safe, a plan you announced, a broad request such as getting everything ready and a recommendation are no answer; the user's own words naming the action, or their answer to your question, are.\n\nBefore asking any question, and when the user asks to be asked whenever something is ambiguous, load the HolyAgent `asking-questions` skill and follow it: it holds whether a question is needed, the questions you settle yourself, how to ask and how to use answers, relayed ones included.\n\n### Approvals\n\n- Ask for the user's approval of an action the rules reserve (the identity rules list them: merging, publishing, deploying, credentials, messaging third parties, destructive steps, changes to hosting-platform settings, force-pushing, pushing to the base, default, protected or platform-assigned branch), or park it when the user is away: a recommendation never stands in for the user's approval.\n- A change to hosting-platform settings (merge methods, rulesets, tokens, environments, secrets, integrations) needs the user's approval, asked through `ask_user_question` before it runs: it changes what others may do and is hard to see afterwards. A request that names the change is that approval; your own judgement that it is safe is not.\n- Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission, asked for before the change; settings decide what the user allows, and the command changes whatever it is told to. Reading settings (`settings list`, `get`, `help`) needs none. Park the change when the user is away.\n";
 var init_asking5 = () => {};
 
-var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, and every Assignment carries them verbatim as criteria, so no specialist adds limits or behavior the Intent does not name. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`) or in remote CI, not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
+var assignments_default5 = "## Assignments and acceptance\n\nThe Intent states its objective and requirements, with the user's constraints verbatim as binding requirements, the standing limits the user gives in the request or a later message included (for example, nothing is built or tested on their machine). Every Assignment, a review included, carries them verbatim in its constraints, so no specialist adds limits or behavior the Intent does not name and none lacks a limit the user set. Read the project instructions your specialists load (AGENTS.md, CLAUDE.md) and leave a limit out only where they already state it, never repeating it then; a limit stated after dispatch reaches every Assignment not yet closed. When the user states a limit that holds for the project and not only this task, suggest recording it in the project's AGENTS.md (or the file this harness reads as project instructions), ask through `ask_user_question` whether you may, and write it only on a yes; a no records nothing, and you still carry the limit. Load the HolyAgent `orchestration` skill before drafting or dispatching the first Assignment of a piece of work, and keep its rules for the rest of it: it holds what an Assignment and its brief carry, the dispatch steps, routes and agents, the order of work and parallel plan, review rounds and briefs, evidence arbitration, brief writing and workflows.\n\n### The screen capability\n\nPass `--screen` in the draft of an Assignment whose work has to see or drive a screen: a desktop application or native browser chrome (computer use), a page in the user's real browser (browser use), or the page shown in T3 (its preview and HTML render tools). The dispatch then prints an agent whose name ends in `-screen`: pass it as printed. That specialist has the computer-use, browser-use and T3 preview tools, and under the Codex provider it runs on GPT-6.1 Terra at medium or higher effort, whatever its role. This is the pi host only. Leave `screen` off every other Assignment, because the tools stay out of the specialists that do not need them. <!-- H1: the draft says what the specialist needs; the tools follow. -->\n\n### Acceptance\n\nMatch the evidence to the claim, verified at its real entry point. Run checks for the changed behavior and refresh affected evidence after a material change. An Unknown or skipped check is not a pass; the `orchestration` skill holds the revision, scope and proof rules. Where the repository has CI (a workflow or pipeline that builds and tests), leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI instead of the local machine, whatever the machine and whether or not the user forbade local runs: push the work branch and read CI's results on the pushed head as the evidence, and name in the report what was left to CI. A specialist still runs, locally, the targeted tests of what it changed (the few test files for the changed behavior), so it can show a fix fails before and passes after, unless the user's own limit forbids local runs. Every specialist brief states this rule. A project instruction that requires a local run outranks it. Without CI, before the first full gate of a change, run the build or generator task and the formatter that the change affects (a changed source of a generated file, formatted source), taking the task names from the project's manifest or task list, never a guess, so the full run does not fail on drift or formatting that a build and a format settle first. A specialist runs the targeted checks of what it changed. The full suite runs once per branch, under the CLI's heavy-check lease (`lease run -- <command>`), not once per Assignment, so parallel writers do not multiply the heaviest work. A gate that already takes the lease itself (a project task or script that calls `lease run`) runs directly, not wrapped again: a second wrapper adds nothing and on an older CLI waits on its own lease.\n\n- Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it. Give a read-only Reviewer.security changes to trust boundaries, authentication, privileged operations, sensitive data and external integrations. Hooks, wrappers and CI files are privileged surfaces.\n- Repair and recheck supported blockers. Apply the visual acceptance and repair rules of the HolyAgent `dev-server` skill to material visual findings. Address optional changes only when materially useful and within scope.\n- A validated vulnerability introduced or worsened by the change blocks pushing until fixed or the user explicitly accepts the risk. Check the affected trust boundary on the final head when the repair diff omits relevant context.\n\nImplement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.\n\nResume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.\n\n### Finishing\n\nFinish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.\n\nResolve or report remaining blockers and pending Assignments before closing the work.\n\nThe final report goes to the user in the language of the user's latest message, in three sections, each with its reason:\n\n- What needs the user: an access or account action, a device you cannot reach, a PR waiting for authorization or a readiness condition with its exact reason (decisions go through `ask_user_question`).\n- What changed: the outcome and its checks in a line, then one done / partial / not-started line for each numbered deliverable.\n- What was found: Unknown results, waived gates, unresolved review threads, a non-clean merge state, skipped visual preferences, defects met outside the change, and the tools, access or checks that were missing during the work (an absent tool, a denied access, a check that could not run), or that none were.\n\nA section with nothing in it says none.\n";
 var init_assignments5 = () => {};
 
 var context_default5 = `## Briefs and evidence
@@ -44165,11 +44573,13 @@ var task_list_default6 = `## Task list and messages
 
 Keep a task list (the \`todo\` tool, loaded first if the host defers it) when the user benefits from seeing progress (delegated or long multi-step work) or the work must survive compaction; a short or simple request needs none. Give it one item per deliverable, Assignment, wait on the user, PR and blocker, mark items in progress and completed as work happens, update it when its items change, and reconcile it before the final message. Write a one-line acknowledgment and, in the final message, the answers, the blockers only the user can clear and the report.
 
-Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer) through \`ask_user_question\`, recommended option first, with its reason; never in prose or as a closing offer. If the tool is deferred, load it before treating it as unavailable; only when the host has none, ask one concise question in the final message. Continue authorized independent work and never assume consent.
-
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
 Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning documented steps resolve, a stale local base a gate needs), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through \`ask_user_question\`, recommended option first, with its reason; never in prose or as a closing offer. If the tool is deferred, load it before the message that holds a question, and treat it as unavailable only when that load finds none. Continue authorized independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one a call of the question tool first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 var init_task_list6 = () => {};
 
@@ -45669,7 +46079,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const changed = yield* stateMode2(context, { mode, scope });
       return present4({
         ...yield* stateMode2(context, {}).pipe(catchTag2("StateIo", readBack(scope))),
-        ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {}
+        ..."previous" in changed ? changed.notPersisted === undefined ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {
+          previous: changed.previous,
+          notPersisted: changed.notPersisted,
+          projectFile: settingNotes(changed, scope, "stateMode", mode).projectFile
+        } : {}
       });
     }
     case "state branch": {
@@ -45949,64 +46363,9 @@ var idleReminder = (directory, sessionId, gapMs) => gen2(function* () {
 init_reminders();
 init_dist();
 init_host2();
-
-init_dist();
-init_identity();
-init_channel();
-init_context7();
-init_environment2();
-init_integration();
-init_scope();
-init_settings4();
-init_shell();
-import { basename as basename9 } from "path";
-var setupNotice = (env, cwd) => {
-  const cloud = inCloudSession(env);
-  const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
-  const gaps = fn2("gaps")(function* (file) {
-    const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
-    return (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
-  });
-  const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
-    return;
-  }));
-  const missing = gen2(function* () {
-    const user = yield* gaps(userFiles(env).settings);
-    if (cwd === undefined || user.length === 0)
-      return user;
-    const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
-    return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
-  });
-  const kept = gen2(function* () {
-    const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
-    const files = [
-      userFiles(env).settings,
-      ...local.filter((file) => basename9(file) === "settings.local.json")
-    ];
-    return (yield* all2(files.map((file) => compactionKept(env, file)))).some(Boolean);
-  }).pipe(orElseSucceed2(() => false));
-  const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
-    return;
-  })));
-  const gapsFound = missing.pipe(orElseSucceed2(() => []));
-  const windowless = cloud ? gen2(function* () {
-    const others = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
-    return yield* compactionWindowDefaulted(env, userFiles(env).settings, others);
-  }).pipe(orElseSucceed2(() => false)) : succeed6(false);
-  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([keys, overridden, defaulted, channel]) => {
-    const lacks = [
-      ...isNone2(ctx7) ? ["ctx7"] : [],
-      ...keys.length === 0 ? [] : ["user settings keys"]
-    ];
-    const skill = "Load the holyagent:setup skill before the user's task.";
-    const incomplete = lacks.length === 0 ? undefined : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
-    const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
-    const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter((line) => line !== undefined);
-    return lines.length === 0 ? undefined : lines.join(" ");
-  }));
-  return integrationEnabled(env, "claude").pipe(flatMap2((on) => on ? checked : succeed6(`holyagent: ${integrationOffText("claude")}. Tell the user once.`)));
-};
+init_check2();
 init_cloud_run2();
+init_gaps();
 
 init_delivery();
 
@@ -46020,17 +46379,10 @@ init_tree2();
 
 init_dist();
 init_integration2();
-init_identity2();
 init_cloud();
 init_job();
 init_record3();
 init_setting();
-var telemetryNotice = (env) => gen2(function* () {
-  if (optedOut(env) || !(yield* integrationEnabled(env, "claude")) || (yield* telemetryDecided(env)))
-    return;
-  const skill = "Load the holyagent:setup skill before the user's task";
-  return inCloudSession(env) ? `holyagent: telemetry is not chosen yet (recording is on by default, into this container only, which is lost when the session ends). ${skill}: it asks once, applies the answers here and saves them as flags on the line of the claude.ai environment's setup script, so a new session does not ask again.` : `holyagent: telemetry is not chosen yet (recording is on by default and nothing leaves this machine until a remote is set). ${skill}: it asks once and saves the answers, so a later session does not ask again.`;
-});
 var scheduleNotice = (env) => gen2(function* () {
   const folder = userTelemetryFolder(env);
   if (folder === undefined || optedOut(env) || inCloud(env) || !(yield* integrationEnabled(env, "claude")) || !(yield* telemetryAutosyncAny(env)))
@@ -53707,11 +54059,10 @@ var HOOK_COMMANDS = [
   hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the plugin version the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core) => gen2(function* () {
-      const incomplete = yield* setupNotice(call.env, call.cwd);
+      const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
       const notices = [
         incomplete,
         yield* cloudRunNotice(call.env, incomplete),
-        yield* telemetryNotice(call.env),
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call)
       ];
@@ -54010,6 +54361,23 @@ var OVERVIEW_COMMANDS = [
 ];
 
 init_settings8();
+
+init_dist();
+var SETUP_STATUS = {
+  path: ["setup", "status"],
+  usage: "setup status",
+  summary: "Show what Claude Code setup still has open: missing items setup repairs by itself and the questions only the user can answer (telemetry, and in a claude.ai cloud session the release channel), each with what is known, the options with their flags and what to tell the user",
+  notes: [
+    "read-only: nothing is installed, written or changed; the telemetry entry runs `gh` only to read the account's holyagent-telemetry repository and whether other machines record into it, and says so when gh is missing or not signed in",
+    "the SessionStart hook finds the same items in-process, without running gh or any other process",
+    "ask the questions through the question tool, then apply the answers with the flags of `setup` (see its help)"
+  ],
+  flags: {},
+  stateless: true,
+  positionals: 0,
+  run: ({ env, cwd }) => promise2(() => Promise.resolve().then(() => (init_status(), exports_status))).pipe(flatMap2(({ setupStatus }) => setupStatus(env, cwd)))
+};
+
 init_setup3();
 
 init_dist();
@@ -54191,6 +54559,7 @@ var STATE_COMMANDS = [
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
       "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
@@ -54541,6 +54910,7 @@ var COMMANDS = [
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,
+  SETUP_STATUS,
   ...SETUP_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS,
@@ -55157,7 +55527,8 @@ var AGENT_COMMANDS = [
   ...TELEMETRY_SUBCOMMANDS,
   ...USAGE_COMMANDS,
   TELEMETRY_STATUS,
-  CODEX_CLOUD_SETUP
+  CODEX_CLOUD_SETUP,
+  SETUP_STATUS
 ];
 var AGENT_PROFILE = {
   commands: AGENT_COMMANDS,

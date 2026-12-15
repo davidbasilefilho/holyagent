@@ -410,7 +410,13 @@ export const coreCommand = (name: string) => (call: Call) =>
         return present({
           ...(yield* stateMode(context, {}).pipe(Effect.catchTag("StateIo", readBack(scope)))),
           ...("previous" in changed
-            ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) }
+            ? changed.notPersisted === undefined
+              ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) }
+              : {
+                  previous: changed.previous,
+                  notPersisted: changed.notPersisted,
+                  projectFile: settingNotes(changed, scope, "stateMode", mode).projectFile,
+                }
             : {}),
         })
       }

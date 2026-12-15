@@ -7386,6 +7386,7 @@ var ERROR_NAMES = [
   "StagedOutsideScope",
   "StaleRevision",
   "StartupStageError",
+  "StateConfigReadOnly",
   "StateFolderMissing",
   "StateIo",
   "StateLocked",
@@ -8280,6 +8281,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateConfigReadOnly",
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
@@ -8315,6 +8317,7 @@ var HINTS = {
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -8421,6 +8424,12 @@ class StateModeRefused extends TaggedError2("StateModeRefused") {
   }
 }
 
+class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+  get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+  }
+}
+
 var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) });
 var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === code;
 
@@ -8521,11 +8530,15 @@ var task_list_default = `## Task list and messages
 
 Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.
 
-For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information. Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion, recommended option first; never in prose. If deferred, load it via ToolSearch \`select:AskUserQuestion\`; only if the host has none, ask one concise question in the final message. Continue independent work and never assume consent.
+For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
 Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason; never in prose. It is usually deferred: load it with ToolSearch \`select:AskUserQuestion\` before the message that holds a question, and treat it as unavailable only when that search finds none. Continue independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one an AskUserQuestion call first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 
 var precedence_default = `## Precedence

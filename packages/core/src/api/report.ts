@@ -308,6 +308,15 @@ const SCREEN_LINE =
 export const HEADLESS_SCREEN_LINE =
   "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it."
 
+/**
+ * The standing rule every brief carries: where the repository has CI, the full test suite, builds
+ * and repo-wide validation are left to CI on any local machine, whether or not the user forbade
+ * local runs, while the targeted tests of what the specialist changed still run. The root rules
+ * hold the same rule for the root's own work.
+ */
+export const CI_RULE_LINE =
+  "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule."
+
 /** The work tree a brief sends its specialist to: its top folder and, when it has one, its branch. */
 export interface BriefWorkTree {
   readonly root: string
@@ -317,13 +326,13 @@ export interface BriefWorkTree {
 /**
  * The Assignment as the specialist reads it, in a fixed order: the role line (the marker
  * {@link dispatchedAssignment} reads back), objective, scope, constraints, ownership paths, the
- * screen capability when it carries one, acceptance criteria, required evidence and the closing
- * line that asks for the `evidence:` block {@link acceptanceFrom} reads. The goal criteria the
- * Assignment serves (`goal`) are listed after the evidence labels, each to be supported by its id.
- * With `workTree`, the work tree line follows the objective and the ownership paths are absolute
- * under it, so a specialist whose session starts elsewhere still works in the right checkout. It is
- * the text of the brief file, which the root never reads or re-emits: it sends
- * {@link dispatchPrompt}.
+ * screen capability when it carries one, the standing CI rule ({@link CI_RULE_LINE}), acceptance
+ * criteria, required evidence and the closing line that asks for the `evidence:` block
+ * {@link acceptanceFrom} reads. The goal criteria the Assignment serves (`goal`) are listed after
+ * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
+ * the objective and the ownership paths are absolute under it, so a specialist whose session starts
+ * elsewhere still works in the right checkout. It is the text of the brief file, which the root
+ * never reads or re-emits: it sends {@link dispatchPrompt}.
  */
 export const renderPrompt = (
   assignment: Assignment,
@@ -352,6 +361,7 @@ export const renderPrompt = (
     ...(assignment.screen === true
       ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE]
       : []),
+    CI_RULE_LINE,
     ...(assignment.criteria.length === 0
       ? []
       : [

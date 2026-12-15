@@ -91,7 +91,7 @@ export const clearSharedRemote = (env: Env): Effect.Effect<void, SharedRemoteFai
  * and runs no process, so the recorder can ask on every run; a folder that is no repository, or a
  * config that cannot be read, has none.
  */
-const hasOrigin = (folder: string): Effect.Effect<boolean> =>
+export const hasOrigin = (folder: string): Effect.Effect<boolean> =>
   Effect.try(() => readFileSync(join(folder, ".git", "config"), "utf8")).pipe(
     Effect.map((config) => /^\[remote "origin"\]/m.test(config)),
     Effect.orElseSucceed(() => false),

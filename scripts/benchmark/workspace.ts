@@ -33,9 +33,10 @@ const step = (what: string, run: () => Promise<{ exitCode: number; stderr: Buffe
  * Makes the folder a run works in: a fresh copy of the starter, a git repository whose one commit
  * is the starter (so every run, of either condition, starts from the same recorded state and the
  * agent's changes show as a diff), and its locked dependencies installed. Nothing of an earlier run
- * is reused: the folder must not exist yet.
+ * is reused: the folder must not exist yet. The install goes through `cacheDirectory`, the round's
+ * shared install cache, so the dependencies download once for the round.
  */
-export const prepareWorkspace = (starter: string, workspace: string) =>
+export const prepareWorkspace = (starter: string, workspace: string, cacheDirectory: string) =>
   Effect.gen(function* () {
     yield* copyStarter(starter, workspace).pipe(
       Effect.mapError((error) => new WorkspaceFailed({ detail: error.detail })),
@@ -49,7 +50,11 @@ export const prepareWorkspace = (starter: string, workspace: string) =>
         .nothrow(),
     )
     yield* step("bun install", () =>
-      $`bun install --frozen-lockfile`.cwd(workspace).quiet().nothrow(),
+      $`bun install --frozen-lockfile`
+        .cwd(workspace)
+        .env({ ...process.env, BUN_INSTALL_CACHE_DIR: cacheDirectory })
+        .quiet()
+        .nothrow(),
     )
     return workspace
   })

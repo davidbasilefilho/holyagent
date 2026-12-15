@@ -7337,6 +7337,12 @@ class StateModeRefused extends TaggedError2("StateModeRefused") {
   }
 }
 
+class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+  get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+  }
+}
+
 var StateMode = Literals(["branch", "work", "local"]);
 
 var BILLION_CONTEXT_GUARDRAILS_FILE = {

@@ -32,14 +32,17 @@ describe.each(sets)("root question policy: %s", (set) => {
     expect(text).toMatch(/information the user can (?:actually )?provide/i)
   })
 
-  test("uses the host's native question tool when available and never infers approval", async () => {
+  test("asks through the native question tool, ends the final message on the report and never infers approval", async () => {
     const text = await section("task-list")
     expect(text).toMatch(
-      /every question[^.]*(?:AskUserQuestion|native question tool|ask_user_question)|(?:AskUserQuestion|native question tool|ask_user_question)[^.]*available/i,
+      /every question for the user \([^)]*\) through (?:the host[’']s )?(?:AskUserQuestion|native question tool|`ask_user_question`)/i,
     )
+    expect(text).toMatch(/never (?:write a question )?in prose/i)
+    // With no question tool the decision is stated in the report, never asked in prose.
     expect(text).toMatch(
-      /(?:otherwise|unavailable|no native question tool|only (?:if|when) the host has (?:none|no such tool))[^.]*one concise question/i,
+      /only when the host has no question tool, state each open decision[^.]*as a statement/i,
     )
+    expect(text).toMatch(/the final message ends on the report, with no question mark/i)
     expect(text).toMatch(/never (?:assume|default to) consent/i)
   })
 

@@ -114,11 +114,11 @@ export const toolchainDirectories = (
  *
  * - Claude Code's Bash sandbox is on and required (`failIfUnavailable`), with no unsandboxed retry
  *   (`allowUnsandboxedCommands: false`) and no excluded command. Sandboxed commands write only to
- *   the workspace, the temporary folder and `cacheDirectory` (the install cache of this run), and
- *   reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They cannot read
- *   {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the toolchain
- *   ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a condition
- *   runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
+ *   the workspace, the temporary folder and `cacheDirectory` (the install cache the round's runs
+ *   share), and reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They
+ *   cannot read {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the
+ *   toolchain ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a
+ *   condition runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
  * - The file tools (Edit and Write) sit outside the sandbox, so permission rules confine them: they
  *   are allowed in the working directory only, refused outside it, and refused on `.claude`. Reads
  *   outside the working directory are refused as well, and the web tools are denied.
@@ -146,11 +146,15 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
 
 /**
  * What a session's environment adds to the maintainer's own: the install cache moves into the run
- * (the sandbox keeps writes out of the home folder) and the framework telemetry stays off.
+ * (the sandbox keeps writes out of the home folder), the framework telemetry stays off, and print
+ * mode waits for background subagents instead of stopping them ten minutes after the main turn
+ * ends, so a session that delegates its visions to background agents still finishes them (the run's
+ * timeout bounds the wait).
  */
 export const sessionExtras = (cacheDirectory: string): Record<string, string> => ({
   BUN_INSTALL_CACHE_DIR: cacheDirectory,
   NEXT_TELEMETRY_DISABLED: "1",
+  CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0",
 })
 
 /** Variables that would replace the maintainer's login with a key, or change how a session loads. */

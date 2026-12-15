@@ -74,11 +74,14 @@ export type Tokens = typeof Tokens.Type
 /** How a run ended. */
 export const EXIT_STATUSES = ["completed", "failed", "timed-out", "isolation-violation"] as const
 
-/** One try of a run: a rate-limited try is followed by a backoff and another try. */
+/**
+ * One try of a run: a rate-limited try is followed by a backoff and another try, and a try that hit
+ * the plan limit by a wait for its reset (`backoffMs`) and another try.
+ */
 export const Attempt = Schema.Struct({
   startedAt: Timestamp,
   endedAt: Timestamp,
-  outcome: Schema.Literals(["finished", "rate-limited"]),
+  outcome: Schema.Literals(["finished", "rate-limited", "plan-limit"]),
   backoffMs: Schema.optionalKey(Count),
 })
 /** One try of a run. */
@@ -106,6 +109,10 @@ export const Manifest = Schema.Struct({
     code: Schema.NullOr(Schema.Number.check(Schema.isInt())),
     detail: Schema.optionalKey(Schema.String),
   }),
+  /** The time limit one session ran under; absent from runs recorded before it was written. */
+  timeoutMs: Schema.optionalKey(
+    Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+  ),
   turns: Count,
   tokens: Tokens,
   costUsd: Schema.NullOr(Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))),

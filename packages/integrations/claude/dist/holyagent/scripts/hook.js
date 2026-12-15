@@ -10941,7 +10941,7 @@ var init_slug = __esm(() => {
   Slug = String6.check(isPattern2(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/));
 });
 
-var StateIo, CorruptRecord, StateLocked, StateModeRefused;
+var StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly;
 var init_errors = __esm(() => {
   init_dist();
   StateIo = class StateIo extends TaggedError2("StateIo") {
@@ -10962,6 +10962,11 @@ var init_errors = __esm(() => {
   StateModeRefused = class StateModeRefused extends TaggedError2("StateModeRefused") {
     get message() {
       return `The state mode stays as it is: ${this.reason}`;
+    }
+  };
+  StateConfigReadOnly = class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+    get message() {
+      return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
     }
   };
 });
@@ -13639,6 +13644,7 @@ var init_errors4 = __esm(() => {
     "StagedOutsideScope",
     "StaleRevision",
     "StartupStageError",
+    "StateConfigReadOnly",
     "StateFolderMissing",
     "StateIo",
     "StateLocked",
@@ -13722,7 +13728,7 @@ __export(exports_setting, {
   telemetryAutosync: () => telemetryAutosync,
   telemetryAutosyncAny: () => telemetryAutosyncAny,
   telemetryConfigProblem: () => telemetryConfigProblem,
-  telemetryDecided: () => telemetryDecided,
+  telemetryConfigured: () => telemetryConfigured,
   telemetryEnabled: () => telemetryEnabled,
   telemetryFlags: () => telemetryFlags,
   telemetryMachineName: () => telemetryMachineName,
@@ -13739,11 +13745,11 @@ var isRecord2 = (value) => typeof value === "object" && value !== null && !Array
 })), orElseSucceed2(() => ({ enable: true, autosync: false }))), telemetryAutosyncAny = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => HARNESSES.some((integration) => resolved(config, integration, "autosync") === true)), orElseSucceed2(() => false)), telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "syncInterval");
   return isSyncInterval(value) ? value : DEFAULT_SYNC_INTERVAL;
-}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryDecided = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => flagAt(config, [
+}), orElseSucceed2(() => DEFAULT_SYNC_INTERVAL)), telemetryEnabled = (env, integration) => telemetrySetting(env, integration, "enable", true), telemetryAutosync = (env, integration) => telemetrySetting(env, integration, "autosync", false), telemetryConfigured = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => [undefined, "claude", "pi", "codex"].some((integration) => ["enable", "autosync"].some((name) => flagAt(config, [
   ...integration === undefined ? [] : [integration],
   "telemetry",
-  "enable"
-]) !== undefined)), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
+  name
+]) !== undefined))), orElseSucceed2(() => false)), telemetryMachineName = (env) => try_2(() => JSON.parse(readFileSync4(userConfigFile(env), "utf8"))).pipe(map5((config) => {
   const value = objectAt2(objectAt2(config, "telemetry"), "machineName");
   return typeof value === "string" && isMachineName(value) ? value : undefined;
 }), orElseSucceed2(() => {
@@ -19254,13 +19260,11 @@ var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" 
   stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
   stderr: output.stderr
 })));
-var failed = (cwd, args, ran) => new StateIo({
-  path: cwd,
-  cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
+var detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
 ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
-`)}`
-});
+`)}`;
+var failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) });
 var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran))));
 var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map5((ran) => ran.code === 0));
 var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
@@ -20085,6 +20089,8 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     return { root: top, directory, resolved };
   });
 }
+var CLONE_CONFIG = "this clone's git config";
+var USER_CONFIG = "your global git config";
 var requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
@@ -20114,14 +20120,15 @@ var target = (top, env, scope, setting) => gen2(function* () {
   if (scope === "clone")
     return {
       flag: "--local",
-      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
+      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+      where: CLONE_CONFIG
     };
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
       reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
     });
-  return { flag: "--global", key: userKey(entry, setting) };
+  return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 });
 var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map5((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
 var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
@@ -20150,7 +20157,25 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
     if (effective === "local")
       yield* excludeState(top, common, env);
     const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
-    yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(tapError2(() => effective === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, mode]);
+    if (wrote.code !== 0) {
+      const reason = detailOf(["config", written.flag, written.key, mode], wrote);
+      if (mode === "local" && previous === "local")
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: false,
+          notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`
+        };
+      if (effective === "local" && (previous !== "local" || !chosen))
+        yield* unexcludeState(top, common, env).pipe(ignore2);
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason
+      });
+    }
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
@@ -20159,7 +20184,13 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
           cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`
         }))
       }))));
-    return { previous, mode: effective, scope, overridden: effective !== mode };
+    return {
+      previous,
+      mode: effective,
+      scope,
+      overridden: effective !== mode,
+      notPersisted: undefined
+    };
   }), WORKTREE_PATIENCE);
 });
 var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
@@ -20180,7 +20211,13 @@ var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
       return yield* new StateModeRefused({
         reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
       });
-    yield* gitText(top, env, ["config", written.flag, written.key, branch]);
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, branch]);
+    if (wrote.code !== 0)
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason: detailOf(["config", written.flag, written.key, branch], wrote)
+      });
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
@@ -22391,6 +22428,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateConfigReadOnly",
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
@@ -22426,6 +22464,7 @@ var HINTS = {
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -23742,6 +23781,7 @@ var dispatchedAssignment = (prompt) => PROMPT_LINE.exec(prompt.split(`
 `, 1)[0] ?? "")?.[1];
 var SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine has a graphical session: you have computer use, browser use (the mcp__browse__* tools) and, where T3 hosts the session, T3's preview tools. Report a tool that is missing instead of working around it.";
 var HEADLESS_SCREEN_LINE = "Screen capability: this Assignment carries it, and this machine is headless: you have a headless browser (outside T3 the mcp__browser_use__browser_exec and mcp__browser_use__browser_screenshot tools, a temporary profile; where T3 hosts the session, T3's preview tools, and browser-use is not available) and no desktop, so computer use and the user's real browser are not available. Report a tool that is missing instead of working around it.";
+var CI_RULE_LINE = "Standing rule: where the repository has CI, leave the full test suite, builds and repo-wide validation (lint, type-check, format check) to CI and do not run them on this machine; report them as left to CI. The targeted tests of what you changed (the few test files for the changed behavior) still run here, so you can show a fix fails before and passes after, unless the user's limit forbids local runs. With no CI, run everything here. A project instruction that requires a local run outranks this rule.";
 var renderPrompt = (assignment, agent, goal = [], workTree) => [
   `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
   `Objective: ${assignment.objective}`,
@@ -23752,6 +23792,7 @@ var renderPrompt = (assignment, agent, goal = [], workTree) => [
   ...section2("Constraints", assignment.constraints),
   ...section2("Ownership paths (write only here)", workTree === undefined ? assignment.ownershipPaths : assignment.ownershipPaths.map((path) => path === WHOLE_TREE ? workTree.root : join20(workTree.root, path))),
   ...assignment.screen === true ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE] : [],
+  CI_RULE_LINE,
   ...assignment.criteria.length === 0 ? [] : [
     "Acceptance criteria:",
     ...assignment.criteria.map(({ text, blocking, dimension }, index) => `${index + 1}. [${blocking ? "blocking" : "non-blocking"}] ${text} (${dimension})`)
@@ -30292,7 +30333,7 @@ init_environment2();
 init_scope();
 init_settings2();
 init_shell();
-var setupNotice = (env, cwd) => {
+var setupLacks = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
   const gaps = fn2("gaps")(function* (file) {
@@ -30309,6 +30350,13 @@ var setupNotice = (env, cwd) => {
     const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
     return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
   });
+  return missing.pipe(orElseSucceed2(() => []), map5((keys) => [
+    ...isNone2(ctx7) ? ["ctx7"] : [],
+    ...keys.length === 0 ? [] : ["user settings keys"]
+  ]));
+};
+var setupNotice = (env, cwd, found) => {
+  const cloud = inCloudSession(env);
   const kept = gen2(function* () {
     const local = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
     const files = [
@@ -30320,18 +30368,15 @@ var setupNotice = (env, cwd) => {
   const override = flatMap2(kept, (silenced) => silenced ? succeed6(undefined) : compactionOverride(userFiles(env).settings).pipe(orElseSucceed2(() => {
     return;
   })));
-  const gapsFound = missing.pipe(orElseSucceed2(() => []));
+  const gapsFound = found === undefined ? setupLacks(env, cwd).pipe(map5((lacks) => ({ lacks, questions: [] }))) : succeed6(found);
   const windowless = cloud ? gen2(function* () {
     const others = cwd === undefined ? [] : yield* projectSettingsFiles(cwd);
     return yield* compactionWindowDefaulted(env, userFiles(env).settings, others);
   }).pipe(orElseSucceed2(() => false)) : succeed6(false);
-  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([keys, overridden, defaulted, channel]) => {
-    const lacks = [
-      ...isNone2(ctx7) ? ["ctx7"] : [],
-      ...keys.length === 0 ? [] : ["user settings keys"]
-    ];
+  const checked = all2([gapsFound, override, windowless, savedChannel(env)]).pipe(map5(([{ lacks, questions }, overridden, defaulted, channel]) => {
     const skill = "Load the holyagent:setup skill before the user's task.";
-    const incomplete = lacks.length === 0 ? undefined : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}). In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}). ${skill}`;
+    const asks = questions.length === 0 ? "" : ` Questions open: ${questions.join(", ")}.`;
+    const incomplete = lacks.length === 0 && questions.length === 0 ? undefined : lacks.length === 0 ? `holyagent: setup has open questions (${questions.join(", ")}). ${skill}` : cloud ? `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} In this claude.ai cloud session, ${cloudFix(channel)}. ${skill}` : `holyagent: setup is incomplete (missing ${lacks.join(", ")}).${asks} ${skill}`;
     const note = overridden === undefined ? undefined : `holyagent: ${overridden}. Tell the user once; to keep the window, load the holyagent:setup skill and run it with --compaction keep.`;
     const lines = [incomplete, note, defaulted ? CLOUD_WINDOW_NOTE : undefined].filter((line) => line !== undefined);
     return lines.length === 0 ? undefined : lines.join(" ");
@@ -30371,19 +30416,47 @@ var cloudRunNotice = (env, setup) => gen2(function* () {
     return setup !== undefined && namesCloudSetupLine(setup) ? undefined : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`;
   if (run.failed.length > 0)
     return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`;
-  return run.channel === null ? `holyagent: the release channel of the environment's setup line is not chosen, so it runs latest. ${skill} It asks once and saves the answer on the line.` : undefined;
+  return;
+});
+init_dist();
+
+init_dist();
+init_folder();
+init_setting();
+init_shared_remote();
+var telemetryDecided = (env) => gen2(function* () {
+  if (yield* telemetryConfigured(env))
+    return true;
+  if ((yield* readSharedRemote(env)) !== undefined)
+    return true;
+  for (const harness of HARNESSES)
+    if (yield* hasOrigin(telemetryFolder(harness, env, Bun.main)))
+      return true;
+  return false;
+});
+
+init_record2();
+var TELEMETRY_QUESTION = "telemetry";
+var CHANNEL_QUESTION = "release channel";
+var setupGaps = (env, cwd) => gen2(function* () {
+  if (!(yield* integrationEnabled(env, "claude")))
+    return { lacks: [], questions: [] };
+  const lacks = yield* setupLacks(env, cwd);
+  const telemetry = !optedOut(env) && !(yield* telemetryDecided(env));
+  const channel = inCloudSession(env) && (yield* savedChannel(env)) === undefined;
+  return {
+    lacks,
+    questions: [
+      ...telemetry ? [TELEMETRY_QUESTION] : [],
+      ...channel ? [CHANNEL_QUESTION] : []
+    ]
+  };
 });
 init_dist();
 init_cloud();
 init_job();
 init_record2();
 init_setting();
-var telemetryNotice = (env) => gen2(function* () {
-  if (optedOut(env) || !(yield* integrationEnabled(env, "claude")) || (yield* telemetryDecided(env)))
-    return;
-  const skill = "Load the holyagent:setup skill before the user's task";
-  return inCloudSession(env) ? `holyagent: telemetry is not chosen yet (recording is on by default, into this container only, which is lost when the session ends). ${skill}: it asks once, applies the answers here and saves them as flags on the line of the claude.ai environment's setup script, so a new session does not ask again.` : `holyagent: telemetry is not chosen yet (recording is on by default and nothing leaves this machine until a remote is set). ${skill}: it asks once and saves the answers, so a later session does not ask again.`;
-});
 var scheduleNotice = (env) => gen2(function* () {
   const folder = userTelemetryFolder(env);
   if (folder === undefined || optedOut(env) || inCloud(env) || !(yield* integrationEnabled(env, "claude")) || !(yield* telemetryAutosyncAny(env)))
@@ -31181,7 +31254,11 @@ var coreCommand = (name) => (call) => gen2(function* () {
       const changed = yield* stateMode2(context, { mode, scope });
       return present4({
         ...yield* stateMode2(context, {}).pipe(catchTag2("StateIo", readBack(scope))),
-        ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {}
+        ..."previous" in changed ? changed.notPersisted === undefined ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {
+          previous: changed.previous,
+          notPersisted: changed.notPersisted,
+          projectFile: settingNotes(changed, scope, "stateMode", mode).projectFile
+        } : {}
       });
     }
     case "state branch": {
@@ -31518,11 +31595,15 @@ var task_list_default = `## Task list and messages
 
 Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.
 
-For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information. Put every question (clarification, confirmation, approval, choice, missing fact, offer) through AskUserQuestion, recommended option first; never in prose. If deferred, load it via ToolSearch \`select:AskUserQuestion\`; only if the host has none, ask one concise question in the final message. Continue independent work and never assume consent.
+For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
 Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason; never in prose. It is usually deferred: load it with ToolSearch \`select:AskUserQuestion\` before the message that holds a question, and treat it as unavailable only when that search finds none. Continue independent work and never assume consent.
+
+Before you write the final message, read it for a question or an offer to the user: make each one an AskUserQuestion call first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
 `;
 
 var precedence_default = `## Precedence
@@ -38945,11 +39026,10 @@ var HOOK_COMMANDS = [
   hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that makes the main thread read the root agent file by sections, with the core root rules only when that file cannot be read, and the closing block of rules the root agent file also holds; the root gets neither), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that tells the root setup is incomplete and to load the holyagent:setup skill before the user's task, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (in a claude.ai cloud session the line names the environment's setup script, and gains one sentence when no compaction window is set, since the session then compacts at the model's default window; nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps and the skill to load, or that no run is on record, or that the release channel is not chosen; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`), which in a cloud session says the answers are saved on the line of the environment's setup script; one more line while no layer has chosen the project's state mode and the project holds no Intent, which names the holyagent:state-mode skill to load before the first `intent create` and is absent once a mode is chosen or an Intent exists; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming the folder and `holyagent-cli migrate`, with the same rules; for a project with none of the three, the takeover line and the reminder when the holyagent agent is not the main thread, otherwise nothing; it also records the plugin version the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (core) => gen2(function* () {
-      const incomplete = yield* setupNotice(call.env, call.cwd);
+      const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
       const notices = [
         incomplete,
         yield* cloudRunNotice(call.env, incomplete),
-        yield* telemetryNotice(call.env),
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call)
       ];

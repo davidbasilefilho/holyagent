@@ -11,7 +11,7 @@ A round runs serially, one run for each condition, and repeats that pair as ofte
 | `holyagent` | The HolyAgent plugin built at a named commit, and no `frontend-design` skill            |
 | `baseline`  | Anthropic's `frontend-design` skill, as a plugin of its own, and nothing from HolyAgent |
 
-Every run starts from a fresh copy of the versioned web starter (`scripts/benchmark/starters/web`: Next.js and React with the React Compiler on, strict TypeScript, Oxlint with type-aware tsrs, Oxfmt, Base UI, Tabler Icons and Geist, built as a static export, with its own lockfile, so its dependencies are not part of the repository's). The copy is a git repository with one commit, and its locked dependencies are installed before the session starts. One unattended `claude -p` session then reads the versioned Tide prompt (`scripts/benchmark/prompts/tide-v1.md`), which asks for five distinct design visions of Tide, a personal day planner (a timeline you drag tasks onto, a focus timer that runs against it and a weekly review), as five separate routes, `/vision/1` to `/vision/5`. It names the bar: interactivity, fluidity, sensible but elegant animation and accessibility, and asks for visions that differ in layout, type, colour and motion, not only palette.
+Every run starts from a fresh copy of the versioned web starter (`scripts/benchmark/starters/web`: Next.js and React with the React Compiler on, strict TypeScript, Oxlint with type-aware tsrs, Oxfmt, Base UI, Tabler Icons and Geist, built as a static export, with its own lockfile, so its dependencies are not part of the repository's). The copy is a git repository with one commit, and its locked dependencies are installed before the session starts, by the runner through an install cache shared by the round's runs (`<out>/<round>/cache`), so they download once per round. Only the runner writes that cache; a session writes its own cache inside its run and cannot write the shared one, so one condition's session cannot influence the next through cached packages. One unattended `claude -p` session then reads the versioned Tide prompt (`scripts/benchmark/prompts/tide-v1.md`), which asks for five distinct design visions of Tide, a personal day planner (a timeline you drag tasks onto, a focus timer that runs against it and a weekly review), as five separate routes, `/vision/1` to `/vision/5`. It names the bar: interactivity, fluidity, sensible but elegant animation and accessibility, and asks for visions that differ in layout, type, colour and motion, not only palette.
 
 The prompt and the starter are pinned by version: `PINNED_HASHES` in `scripts/benchmark/assets.ts` holds the hash each version had when it was set, a test fails when either file set changes without a new version, and every manifest records the hashes it ran with.
 
@@ -25,7 +25,9 @@ The session reports what it loaded at its start. The runner checks that report a
 
 The session runs on the maintainer's own Claude Code login. `--bare` is never used, as it would stop reading the login, and the benchmark never reads or copies the token. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are removed from the session's environment, so a key cannot replace the login and bill the API.
 
-A rate limit (status 429 or 529, an overloaded service) is retried from a fresh copy after a wait that starts at one minute, doubles up to 30 minutes and is never shorter than the service asked, for at most six tries; every try is in the manifest. A plan limit (the session, weekly, Opus or Sonnet allowance) stops the round at once. A run that was stopped leaves no record, so running the same command again repeats it and skips the runs already finished.
+A rate limit (status 429 or 529, an overloaded service) is retried from a fresh copy after a wait that starts at one minute, doubles up to 30 minutes and is never shorter than the service asked, for at most six tries; every try is in the manifest. A plan limit (the session, weekly, Opus or Sonnet allowance) that states when it resets is waited out: the runner sleeps until that time plus a two-minute margin, logs the wait, and then resumes the same run from a fresh copy of the starter, with no rerun of the command. The wait is one entry (`plan-limit`, with the wait in `backoffMs`) in the run's tries and does not use up the six rate-limit tries. `--max-wait-minutes` bounds one wait (default 330, a 5-hour window with room for the margin). A limit with no stated reset time, one that resets later than the bound (a weekly allowance, say), or one still in force after the reset it stated stops the round at once with exit code 2. A run that was stopped leaves no record, so running the same command again repeats it and skips the runs already finished.
+
+A session may run for 90 minutes by default (`--timeout-minutes`), which five visions with background agents need. The limit is the same for both conditions and is recorded in each run's manifest as `timeoutMs`; a session that passes it is stopped and recorded as `timed-out`.
 
 ### Confinement
 
@@ -38,6 +40,8 @@ The session never runs with `bypassPermissions`. It runs with `--permission-mode
 - sets `autoAllowBashIfSandboxed`, so sandboxed commands run with no prompt, and `dontAsk`, which denies anything else that would prompt
 - confines the file tools, which run outside the sandbox: Edit and Write are allowed in the working directory only, reads and writes outside it are refused, `.claude` is not writable, and WebFetch and WebSearch are denied
 
+Print mode stops a session's background subagents ten minutes after its main turn ends. The first round lost both conditions' visions that way, since each delegated them to background agents and ended its turn, so the session environment sets `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` (`sessionExtras`): print mode then waits for them and wakes the main agent when each finishes, and the run's `--timeout-minutes` bounds the whole session.
+
 Requirements: macOS, Linux or WSL2 (on Linux and WSL2, `bubblewrap` and `socat` installed); native Windows has no sandbox, so its sessions refuse to start there (`failIfUnavailable`). Limits to know: Claude Code's documentation says the sandbox is not a security boundary, and hooks and local MCP servers run outside it, so the HolyAgent condition's plugin hooks run with the maintainer's access. The first real session (2026-12-14, Linux) proved two gaps in the earlier version, which wrote the settings into the workspace: Edit and Write were denied and `bun` was not found; the next one showed the HolyAgent CLI could not be read from its plugin folder. Probe sessions with the settings file passed through `--settings` then ran `bun --version`, wrote and edited a file, and could not read `~/.claude.json` or `~/.ssh`. After each round, read `session.jsonl` for `permission_denials` and for commands that failed on the sandbox, and widen `ALLOWED_DOMAINS` only for a host the install needs.
 
 Sources (read 2026-12-14): `https://code.claude.com/docs/en/sandboxing.md`, `https://code.claude.com/docs/en/sandbox-reference.md`, `https://code.claude.com/docs/en/sandbox-setup.md`, `https://code.claude.com/docs/en/permission-modes.md`, `https://code.claude.com/docs/en/permissions.md` and `https://code.claude.com/docs/en/settings-reference.md`.
@@ -48,7 +52,7 @@ Sources (read 2026-12-14): `https://code.claude.com/docs/en/sandboxing.md`, `htt
 
 - the cell: HolyAgent version and commit (or `none`), harness and its version, model, effort, type, prompt version, starter version and repeat
 - the hashes of the prompt, the starter and, for the baseline, the `frontend-design` skill (the branch it is downloaded from moves)
-- start and end times, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported
+- start and end times, the time limit the session ran under, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported
 - what the session loaded, and one entry for each try
 
 ## Capture
@@ -76,21 +80,22 @@ bun scripts/benchmark/main.ts run \
   --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
 ```
 
-`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 60), `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
+`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
 
-The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
+The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
 
 Layout of the output folder:
 
 ```text
 <out>/assets/                       the downloaded skill and one extracted plugin per commit
 <out>/<round>/round.log
+<out>/<round>/cache/                the install cache the runner's installs share; no session writes it
 <out>/<round>/<condition>-web-r<n>/
   manifest.json  capture.json       written once
   prompt.md  session.jsonl          the prompt given and the session's raw stream
   session-settings.json             the session's sandbox and permission settings, passed with --settings
   workspace/                        the agent's project, with its git history
-  cache/                            the session's install cache
+  cache/                            the session's own install cache
   captures/  logs/                  screenshots, video and the gates' output
 ```
 
