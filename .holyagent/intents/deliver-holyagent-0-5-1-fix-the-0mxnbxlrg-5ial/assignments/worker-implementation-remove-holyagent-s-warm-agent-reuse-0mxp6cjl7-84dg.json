@@ -9,7 +9,7 @@
   },
   "slug": "remove-holyagent-s-warm-agent-reuse",
   "objective": "Remove HolyAgent's warm-agent reuse: dispatch, plan and the root instructions stop deciding or prescribing whether to resume or continue a finished specialist; the model and harness decide. The user's words: \"então é melhor tirar completamente a necessidade de retomar sessão. o holyagent não mexerá com isso mais\" / \"deixa pro modelo e a harness decidireem isso\".",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/core/src/domain (directive, plan, lifecycle, launch, specialists, host words for reaching a warm agent), packages/runtime/src/cli (dispatch/plan output, overview, assignment help, settings for the warm TTL), packages/runtime/src/instructions (requirements and every family's root and skills text that tells the root to continue, resume or message a warm specialist), packages/runtime/src/setup/codex instructions, docs, generated plugin output via mise run build, and their tests"
   ],
@@ -63,9 +63,54 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "aa5a964cda46153eb",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-15T20:49:18.749Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T20:49:18.749Z",
+    "finishedAt": "2026-12-15T21:32:10.320Z"
+  },
+  "result": "result: warm-agent reuse removed; dispatch/plan always launch a new agent; all gates and the full suite pass\nchanged: packages/core/src/{api/{assignment,construct,overview}.ts,domain/{directive,host,launch,lifecycle,plan,specialists}.ts}; packages/runtime/src/cli/{assignment,core,errors,overview,types}.ts; packages/runtime/src/instructions (requirements, six families' root/assignments, root/dispatch, skills/orchestration, coverage.ts, skill-catalog.ts); packages/integrations/codex/src/instructions.ts; docs (README, cache-and-workflows, decisions, development, hooks, core-api, routing, usage, agent-cli-output, instruction-audit, pi/*); tests in packages/core, runtime, integrations; generated outputs from mise run build (claude/pi dist, codex generated files)\nchecks: mise run build -> 0 (second run leaves no diff); mise run check -> 0; mise run lint -> 0; mise run fmt:check -> 0; bun test --timeout 30000 --parallel packages -> 0 (5959 pass, 16 skip, 0 fail, 240 files); after last doc edits: bun test scripts + requirements + host tests -> 1129 pass, 0 fail\nblockers: none\nquestions: none\nnotes:\n- Registry kept for launch recording and the close check; pruneRegistry (TTL pruning) is gone, so entries now live until released.\n- Kept: affinity, liveness (confirmGone), the Codex \"steer a running specialist\" wording, Pi/Claude harness-level resume/SendMessage allowlists.\n- HOLYAGENT_REUSE_TTL_MINUTES and ttlMinutes removed from src, docs and tests; docs/decisions.md records the reason.\n- Dispatch output no longer carries `reason` or `continue`; plan output no longer carries `continue`/`continues`.\n- I ran `git add -N .` and `git reset -q` once in the work tree to compare diffs; the index ends as it began (nothing staged).\n- The diff is large because tracked dist files were regenerated.\nevidence:\nassignment dispatch and assignment plan never return a continue action, a continues list or a warm agent to message; every Ready Assignment is launched as a new agent: packages/core/src/domain/{directive,plan,lifecycle}.ts (directiveFor returns agent/model/effort only; recommend returns workflow|subagent); cli.test \"a later dispatch launches a new agent although a specialist of its role task just finished\", plan tests, host.test pi follow-up tests pass\nNo distributed root, skill or requirement text tells the root to resume, continue or message a finished specialist instead of launching one, and none forbids it.: rg over requirements, six families, generated dist and codex root.md finds no resume/continue/warm-reuse text; coverage R-CACHE-REUSE entries removed\nLaunch recording, assignment record, reconcile, liveness, independence and provider affinity behave as before.: launch-record, lifecycle, routing-dispatch, host, cli tests pass in the full run (0 fail)\ntests of the removed behavior are removed or rewritten, and a test shows that dispatching an Assignment whose role task matches a recently finished specialist still launches a new agent: packages/runtime/tests/cli.test.ts lifecycle test; launch-record.test.ts \"a follow-up of a finished specialist\"; lifecycle.test.ts new-specialist test\nmise run build leaves no diff to regenerate; check, lint and fmt:check pass; the changed test files pass; the requirements coverage table stays complete: build x2 exit 0 with identical git diff; check/lint/fmt:check exit 0; requirements.test and plugin.test pass\nThe warm TTL setting and env var are removed with their docs, and `docs/decisions.md` records why.: rg HOLYAGENT_REUSE_TTL|ttlMinutes finds none outside generated history; docs/decisions.md entry \"HolyAgent no longer decides whether to resume a specialist.\"\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxp6cjl7-84dg.diff\ntest-run: bun test --timeout 30000 --parallel packages -> exit 0, 5959 pass, 16 skip, 0 fail\ngate-run: bunx --no-install mise run build|check|lint|fmt:check -> 0|0|0|0\n",
+  "acceptance": {
+    "revision": 29,
+    "rationale": "Diff read in the decisive files; gates and targeted suites rerun by the root after adding registry cleanup; PR #344 opened",
+    "criteria": [
+      {
+        "criterion": "assignment dispatch and assignment plan never return a continue action, a continues list or a warm agent to message; every Ready Assignment is launched as a new agent",
+        "support": "packages/core/src/domain/{directive,plan,lifecycle}.ts (directiveFor returns agent/model/effort only; recommend returns workflow|subagent); cli.test \"a later dispatch launches a new agent although a specialist of its role task just finished\", plan tests, host.test pi follow-up tests pass"
+      },
+      {
+        "criterion": "no distributed root, skill or requirement text tells the root to resume, continue or message a finished specialist instead of launching one, and none forbids it",
+        "support": "rg over requirements, six families, generated dist and codex root.md finds no resume/continue/warm-reuse text; coverage R-CACHE-REUSE entries removed"
+      },
+      {
+        "criterion": "launch recording, assignment record, reconcile, liveness, independence and provider affinity behave as before",
+        "support": "launch-record, lifecycle, routing-dispatch, host, cli tests pass in the full run (0 fail)"
+      },
+      {
+        "criterion": "tests of the removed behavior are removed or rewritten, and a test shows that dispatching an Assignment whose role task matches a recently finished specialist still launches a new agent",
+        "support": "packages/runtime/tests/cli.test.ts lifecycle test; launch-record.test.ts \"a follow-up of a finished specialist\"; lifecycle.test.ts new-specialist test"
+      },
+      {
+        "criterion": "mise run build leaves no diff to regenerate; check, lint and fmt:check pass; the changed test files pass; the requirements coverage table stays complete",
+        "support": "build x2 exit 0 with identical git diff; check/lint/fmt:check exit 0; requirements.test and plugin.test pass"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxp6cjl7-84dg.diff"
+      },
+      {
+        "label": "test-run",
+        "support": "bun test --timeout 30000 --parallel packages -> exit 0, 5959 pass, 16 skip, 0 fail"
+      },
+      {
+        "label": "gate-run",
+        "support": "bunx --no-install mise run build|check|lint|fmt:check -> 0|0|0|0"
+      }
+    ]
   },
   "createdAt": "2026-12-15T20:49:04.556Z"
 }
