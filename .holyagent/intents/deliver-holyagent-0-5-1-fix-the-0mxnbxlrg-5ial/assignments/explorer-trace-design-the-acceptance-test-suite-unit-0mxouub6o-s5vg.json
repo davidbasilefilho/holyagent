@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxouub6o-s5vg",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 25,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "designer of the benchmark's acceptance tests",
+    "kind": "reader"
+  },
+  "slug": "design-the-acceptance-test-suite-unit",
+  "objective": "Design the acceptance test suite (unit, integration, e2e with Playwright) that each benchmark vision's built result must pass before the run counts as done, so the agent only finishes when it passes them.",
+  "state": "Ready",
+  "scope": [
+    "scripts/benchmark (prompts, starters, harness, runner, capture, rubrics, scores), benchmark/rounds, docs/benchmark.md on origin/dev, read-only"
+  ],
+  "constraints": [
+    "The maintainer's words, binding: \"e também acho dahora ter um set de testes para os benchmarks em si que o resultado do agente tem que passar e só vai conseguir quando passar neles. unit, integration, e2e com playwright\"",
+    "Read-only: no repository file changes; the proposal goes to /home/user/holyagent-work/reports/<assignment id>.md",
+    "Visions are open designs: tests must check the behavior each vision's prompt requires without dictating its look, so the judge still scores design freely"
+  ],
+  "criteria": [
+    {
+      "text": "The proposal says how each vision gets unit, integration and Playwright e2e tests, whether the agent sees and runs them during the session (and how the run is held until they pass), the contract the tests rely on (roles, labels, data, test ids or a test harness the starter provides) and how that contract stays design-neutral",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal says how the harness runs the suite after the session, records pass and fail per layer in the run's evidence, and how a failing suite affects the run's score, gates and the judge, with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal lists the files to change with what each change is, the tests that prove it, and the open decisions for the maintainer with a recommended option each",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The proposal names what it changes for the two recorded rounds and the pinned prompt hashes",
+      "blocking": false,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T15:26:58.081Z"
+}
