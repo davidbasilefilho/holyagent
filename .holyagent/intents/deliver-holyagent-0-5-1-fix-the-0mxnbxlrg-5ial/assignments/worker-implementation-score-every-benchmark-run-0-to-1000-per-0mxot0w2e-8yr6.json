@@ -9,7 +9,7 @@
   },
   "slug": "score-every-benchmark-run-0-to-1000-per",
   "objective": "Score every benchmark run 0 to 1000 per relevant criterion with their mean, per the maintainer: 'tem que ser de 0 a 1000, não até 750. extrapole os resultados atuais... cada iteração de uma categoria de round deve ter pontuação de critérios relevantes e a média deles'; a human evaluator can score each criterion and select elements in the artifact to describe what would be better; reference sites anchor about 800 on the scale ('deixar como 800 em vez do claude design').",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-bench-scores (branch feat/benchmark-scores from dev 8ef23aff). Design to follow: /home/user/holyagent/.git/holyagent/reports/assignment-0mxors458-vimo.md sections 1-5 (the results-worker branch it mentions is abandoned: map its publish/worker/site items onto nothing here; the new site in packages/designbench, built by another writer, reads the files this work produces). Converted data: /home/user/holyagent-work/reports/assignment-0mxors458-vimo.web-2-scores.json and .web-1-scores.json."
   ],
@@ -63,5 +63,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:36:12.393Z"
+  },
   "createdAt": "2026-12-15T14:36:05.846Z"
 }
