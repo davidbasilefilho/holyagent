@@ -37596,7 +37596,7 @@ var Receipt2, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
   const windows = process.platform === "win32";
   const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join57(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside4, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && Bun.semver.order(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve16(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join57(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read2, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml = (content) => try_2({
   try: () => record4(Bun.TOML.parse(content)),
   catch: () => fail12("Invalid Codex config.toml; left it unchanged")
 }), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
@@ -37753,7 +37753,7 @@ var init_setup2 = __esm(() => {
     }
     return join57(yield* io3(ancestor, () => realpath10(ancestor)), ...suffix);
   });
-  inside4 = fn2("codexSetupPath")(function* (home, relativePath) {
+  inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
     const root = yield* statOptional(home);
     if (root !== undefined && !root.isDirectory())
@@ -37770,7 +37770,7 @@ var init_setup2 = __esm(() => {
     return path;
   });
   read2 = fn2("codexSetupRead")(function* (home, entry) {
-    const file = yield* inside4(home, entry);
+    const file = yield* inside3(home, entry);
     const stat = yield* statOptional(file);
     if (stat === undefined)
       return;
@@ -37785,7 +37785,7 @@ var init_setup2 = __esm(() => {
       for (let parent = dirname25(path);parent !== root; parent = dirname25(parent))
         directories.add(parent);
     for (const directory of directories) {
-      const absolute = yield* inside4(home, directory);
+      const absolute = yield* inside3(home, directory);
       const stat = yield* statOptional(absolute);
       if (stat === undefined && !complete)
         continue;
@@ -37818,7 +37818,7 @@ var init_setup2 = __esm(() => {
     const expected = join57(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
-    const prior = yield* resolvedLocalPath(yield* inside4(oldHome, CODEX_STARTUP_MARKETPLACE));
+    const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
     if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
       return;
     const snapshot = yield* read2(oldHome, receiptFile2);
@@ -38158,8 +38158,8 @@ var init_setup2 = __esm(() => {
     return yield* guarded.pipe(orElseSucceed2(() => false));
   });
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
-    const lockPath = yield* inside4(home, delegationLock);
-    const path = yield* inside4(home, name);
+    const lockPath = yield* inside3(home, delegationLock);
+    const path = yield* inside3(home, name);
     yield* io3(lockPath, () => mkdir14(dirname25(lockPath), { recursive: true, mode: 448 }));
     yield* acquireUseRelease2(io3(lockPath, () => open8(lockPath, "wx", 384)).pipe(mapError2(() => fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged."))), () => gen2(function* () {
       const original = yield* statOptional(path);
@@ -38171,7 +38171,7 @@ var init_setup2 = __esm(() => {
       const sameFile = () => gen2(function* () {
         if ((yield* read2(home, name)) !== before)
           return false;
-        const now = yield* statOptional(yield* inside4(home, name));
+        const now = yield* statOptional(yield* inside3(home, name));
         return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
       });
       if (!(yield* sameFile()))
@@ -38224,7 +38224,7 @@ var init_setup2 = __esm(() => {
   store2 = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
     if (expected === content)
       return;
-    const path = yield* inside4(home, relativePath);
+    const path = yield* inside3(home, relativePath);
     yield* io3(path, () => mkdir14(dirname25(path), { recursive: true }));
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
@@ -38422,7 +38422,7 @@ var init_setup2 = __esm(() => {
       path: join57(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
-    const cached = yield* statOptional(yield* inside4(home, cache));
+    const cached = yield* statOptional(yield* inside3(home, cache));
     if (cached !== undefined)
       yield* checkPluginTree(home, cache, expectedCache, true);
     const install = plugin.enabled !== true || cached === undefined;
@@ -38504,7 +38504,7 @@ var init_setup2 = __esm(() => {
         fingerprint,
         ...managedConflicts.length > 0 ? { managedConflicts } : {}
       };
-    if (migration !== undefined && (yield* statOptional(yield* inside4(home, delegationLock))) !== undefined)
+    if (migration !== undefined && (yield* statOptional(yield* inside3(home, delegationLock))) !== undefined)
       return yield* fail12("Could not lock this Codex profile's delegation migration; kept config.toml unchanged.");
     const backups = [];
     let rootWrite;
@@ -38550,9 +38550,9 @@ var init_setup2 = __esm(() => {
           if (retired.length > 0)
             yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
           for (const asset of retired) {
-            const legacyPath = yield* inside4(home, asset.path);
+            const legacyPath = yield* inside3(home, asset.path);
             const backupRelative = join57(backupRoot, asset.path);
-            const backup = yield* inside4(home, backupRelative);
+            const backup = yield* inside3(home, backupRelative);
             yield* io3(backup, () => mkdir14(dirname25(backup), { recursive: true, mode: 448 }));
             if ((yield* read2(home, asset.path)) !== asset.content)
               return yield* fail12("The legacy skill changed. Review it before migrating.");
@@ -38582,7 +38582,7 @@ var init_setup2 = __esm(() => {
           }
           for (const asset of assets) {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
-              const backup = asset.conflict ? yield* inside4(home, join57(backupRoot, asset.path)) : undefined;
+              const backup = asset.conflict ? yield* inside3(home, join57(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
                 yield* io3(backup, () => mkdir14(dirname25(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
@@ -38706,7 +38706,7 @@ var init_setup2 = __esm(() => {
     return { ok: true, lines, fingerprint };
   });
   dropOwnedFile = fn2("dropOwnedCodexSetupFile")(function* (home, relativePath, expected) {
-    const path = yield* inside4(home, relativePath);
+    const path = yield* inside3(home, relativePath);
     if ((yield* read2(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${WHILE_OFF}: ${path}`);
     yield* io3(path, () => rm21(path));
@@ -38741,7 +38741,7 @@ var init_setup2 = __esm(() => {
       return { ok: true, lines };
     }
     const receipt = yield* receiptFor(text);
-    yield* forEach2(Object.keys(receipt.files).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside4(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
+    yield* forEach2(Object.keys(receipt.files).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside3(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
     const heldBack = (path) => path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ? config.includes(CODEX_MARKETPLACE) : path === "root-only-models.json" && config.includes(path);
     const remaining = {};
     const blockDigest = receipt.files[rootBlockReceipt];
@@ -44638,7 +44638,7 @@ var failed5 = (message) => new SetupFailure({ message }), portableFiles = (versi
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...body, central, end]);
-}, inside5 = (root, path) => {
+}, inside4 = (root, path) => {
   const rest = relative10(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep10}`) && !isAbsolute20(rest);
 }, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename16(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed5(failure)))), canonicalHome, destination, exportCodexCloud;
@@ -44696,10 +44696,10 @@ var init_cloud = __esm(() => {
       ...configuredHome === undefined ? [] : [resolve19(cwd, configuredHome)]
     ]);
     for (const home of homes) {
-      if (inside5(home, requested))
+      if (inside4(home, requested))
         return yield* failed5("Choose an output path outside Codex profile directories.");
       const canonical = yield* canonicalHome(home);
-      if (inside5(canonical, target))
+      if (inside4(canonical, target))
         return yield* failed5("Choose an output path outside Codex profile directories.");
     }
     const exists = yield* existsAt(target, "The output path could not be inspected.");
@@ -46391,15 +46391,16 @@ var realPathOf = (path) => io(path, () => realpath8(path)).pipe(catchIf2((error)
   const parent = dirname14(path);
   return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join41(real, basename9(path))));
 }))));
-var inside3 = (realRoot, real) => {
+var under = (base, real) => {
   if (real === undefined)
     return false;
-  const path = relative8(realRoot, real);
-  return path === "" || !path.startsWith("..") && !isAbsolute13(path);
+  const path = relative8(base, real);
+  return path !== "" && !path.startsWith("..") && !isAbsolute13(path);
 };
 var staysInside = (root, path) => gen2(function* () {
   const realRoot = yield* io(root, () => realpath8(root));
-  return inside3(realRoot, yield* realPathOf(join41(root, path)));
+  const real = yield* realPathOf(join41(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join41(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,

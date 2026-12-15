@@ -2228,15 +2228,16 @@ var realPathOf = (path) => io(path, () => realpath(path)).pipe(catchIf((error) =
   const parent = dirname(path);
   return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join(real, basename(path))));
 }))));
-var inside = (realRoot, real) => {
+var under = (base, real) => {
   if (real === undefined)
     return false;
-  const path = relative(realRoot, real);
-  return path === "" || !path.startsWith("..") && !isAbsolute2(path);
+  const path = relative(base, real);
+  return path !== "" && !path.startsWith("..") && !isAbsolute2(path);
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath(root));
-  return inside(realRoot, yield* realPathOf(join(root, path)));
+  const real = yield* realPathOf(join(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,

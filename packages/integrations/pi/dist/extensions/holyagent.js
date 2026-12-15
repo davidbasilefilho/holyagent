@@ -36918,15 +36918,16 @@ var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error)
   const parent = dirname17(path);
   return parent === path ? succeed6(path) : realPathOf(parent).pipe(map4((real) => real === undefined ? undefined : join43(real, basename12(path))));
 }))));
-var inside3 = (realRoot, real) => {
+var under = (base, real) => {
   if (real === undefined)
     return false;
-  const path = relative8(realRoot, real);
-  return path === "" || !path.startsWith("..") && !isAbsolute14(path);
+  const path = relative8(base, real);
+  return path !== "" && !path.startsWith("..") && !isAbsolute14(path);
 };
 var staysInside = (root, path) => gen2(function* () {
   const realRoot = yield* io(root, () => realpath9(root));
-  return inside3(realRoot, yield* realPathOf(join43(root, path)));
+  const real = yield* realPathOf(join43(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join43(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,

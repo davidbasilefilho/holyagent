@@ -80,23 +80,26 @@ const realPathOf = (path: string): Effect.Effect<string | undefined, StateIo> =>
     ),
   )
 
-/** Whether `real` is the repository's real root or lies under it. */
-const inside = (realRoot: string, real: string | undefined): boolean => {
+/** Whether `real` lies strictly under `base`. */
+const under = (base: string, real: string | undefined): boolean => {
   if (real === undefined) return false
-  const path = relative(realRoot, real)
-  return path === "" || (!path.startsWith("..") && !isAbsolute(path))
+  const path = relative(base, real)
+  return path !== "" && !path.startsWith("..") && !isAbsolute(path)
 }
 
 /**
- * Whether the skill file at `path` stays inside the repository once every link is followed. A link
- * that stays inside (this repository's own `.agents/skills` points at `.claude/skills`) is fine;
- * one that leaves, in the skills folder, the skill's folder or the file, is not: a repository, or a
- * state branch fetched into it, can commit such a link, and a write would follow it.
+ * Whether the skill file at `path` stays inside one of the repository's skill folders once every
+ * link is followed. A link between them (this repository's own `.agents/skills` points at
+ * `.claude/skills`) is fine; one that leaves them, in the skills folder, the skill's folder or the
+ * file, is not, even to another folder of the repository: a repository, or a state branch fetched
+ * into it, can commit such a link, and a write would follow it and leave an untracked SKILL.md
+ * where a later `git add -A` commits it.
  */
 const staysInside = (root: string, path: string) =>
   Effect.gen(function* () {
     const realRoot = yield* io(root, () => realpath(root))
-    return inside(realRoot, yield* realPathOf(join(root, path)))
+    const real = yield* realPathOf(join(root, path))
+    return SKILL_TARGETS.some(({ folder }) => under(join(realRoot, folder), real))
   })
 
 const fileOf = (harness: SkillHarness, path: string, status: SkillStatus): SkillFile => ({

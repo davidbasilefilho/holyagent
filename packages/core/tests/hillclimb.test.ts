@@ -1279,6 +1279,16 @@ describe("a skill path that leads out of the repository through a link", () => {
     expect((await failure(hillclimb.save(context, draft)))?._tag).toBe("StateIo")
     expect(await readdir(outside)).toEqual([])
   })
+  test("a link to another folder of the repository is refused too, and nothing is written there", async () => {
+    const root = await repository("local")
+    const context = await contextOf(root)
+    await mkdir(join(root, "src"), { recursive: true })
+    await mkdir(join(root, ".claude/skills"), { recursive: true })
+    await symlink("../../src", join(root, ".claude/skills/hillclimb-faster-build"))
+
+    expect((await failure(hillclimb.save(context, draft)))?._tag).toBe("StateIo")
+    expect(await readdir(join(root, "src"))).toEqual([])
+  })
 })
 
 describe.each(["local", "work", "branch"] as const)(
