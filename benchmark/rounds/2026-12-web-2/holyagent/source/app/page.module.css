@@ -1,0 +1,99 @@
+.page {
+  min-height: 100dvh;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 8vw, 5rem) 1.25rem 4rem;
+  color: #16181d;
+  background: #fafaf9;
+}
+
+.header {
+  margin-bottom: 2.5rem;
+}
+
+.title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.5rem, 9vw, 4rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.lede {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: #4a4f59;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 1rem 1.125rem;
+  border: 1px solid #e3e3e0;
+  border-radius: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+  background: #fff;
+  transition:
+    border-color 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+.card:hover {
+  border-color: #9a9ea6;
+  transform: translateY(-1px);
+}
+
+.card:focus-visible {
+  outline: 3px solid #2457d6;
+  outline-offset: 2px;
+}
+
+.number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  color: #fff;
+  background: #16181d;
+}
+
+.body {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 1.0625rem;
+}
+
+.summary {
+  color: #4a4f59;
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
+}

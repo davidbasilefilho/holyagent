@@ -1,0 +1,66 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [],
+    "filesystem": {
+      "allowWrite": [
+        "<benchmark-out>/2026-12-web-2/holyagent-web-r1/cache"
+      ],
+      "allowRead": [
+        "~/.bun/bin",
+        "/opt/node22/bin",
+        "<benchmark-out>/assets/holyagent-4fe8fac95041e4c96eb45df873f0341e51d0b2be/packages/integrations/claude/dist/holyagent"
+      ]
+    },
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.npmrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.git-credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.claude.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.claude/.credentials.json",
+          "mode": "deny"
+        }
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org"
+      ]
+    }
+  },
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Edit(*)",
+      "Write(*)"
+    ],
+    "deny": [
+      "WebFetch",
+      "WebSearch",
+      "Edit(/.claude/**)"
+    ],
+    "blockReadsOutsideWorkingDirectories": true,
+    "blockWritesOutsideWorkingDirectories": true
+  }
+}

@@ -63,6 +63,7 @@
     "/.holyagent/**",
     "/scripts/benchmark/starters/**",
     "/scripts/benchmark/fixtures/**",
+    "/benchmark/rounds/**",
     "/.agents/skills/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",

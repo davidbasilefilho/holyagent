@@ -337,8 +337,8 @@ describe("the public setup renderer", () => {
       const lines = review.harnesses?.flatMap((entry) => entry.lines) ?? []
       expect(lines.join("\n")).toContain("openai-codex, kimi-coding-global")
       // The root follows pi.providers: the first provider is the root's.
-      expect(lines.join("\n")).toContain('defaultModel "gpt-6.2-sol"')
-      expect(lines.join("\n")).toContain('"model":"openai-codex/gpt-6.2-sol"')
+      expect(lines.join("\n")).toContain('defaultModel "gpt-6.3-astra"')
+      expect(lines.join("\n")).toContain('"model":"openai-codex/gpt-6.3-astra"')
       return {
         _tag: "Applied",
         applied: await input.apply(choices, new AbortController().signal),
@@ -358,13 +358,13 @@ describe("the public setup renderer", () => {
     const settings = await Bun.file(join(pi, "settings.json")).json()
     expect(settings).toMatchObject({
       defaultProvider: "openai-codex",
-      defaultModel: "gpt-6.2-sol",
+      defaultModel: "gpt-6.3-astra",
       defaultThinkingLevel: "xhigh",
     })
     expect(await t3Settings()).toMatchObject({
       defaultModelSelection: {
         instanceId: "pi",
-        model: "openai-codex/gpt-6.2-sol",
+        model: "openai-codex/gpt-6.3-astra",
         options: [{ id: "thinking", value: "xhigh" }],
       },
     })

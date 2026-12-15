@@ -12,8 +12,11 @@ A folder or file name leaves out the kind its parent folder or role prefix alrea
 | Assignment | `intents/<intent folder>/assignments/<role-task>-<slug>-<id without assignment->.json` |
 | Branch     | `intents/<intent folder>/branches/<id without branch->.json`                           |
 | Pull       | `intents/<intent folder>/pulls/<id without pull->.json`                                |
+| Hillclimb  | `hillclimbs/<name>.json`                                                               |
 
 The role task is the agent name, as in `worker-implementation`. An empty slug leaves out its hyphen.
+
+A hillclimb record travels with the state (see [hillclimbs.md](hillclimbs.md)), but the clone's approval of it does not: approvals are kept in `holyagent/hillclimb-approvals.json` of the clone's git common directory, never in the state folder, so no checkout, fetched state branch or work commit can supply one. A folder that is not a git repository keeps them in `local/hillclimb-approvals.json` of the state folder. `hillclimbs/` must be a real directory: a link or a file in its place is refused before anything is read or written.
 
 ## Editing records
 

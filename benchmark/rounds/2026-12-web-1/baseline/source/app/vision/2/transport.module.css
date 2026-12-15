@@ -1,0 +1,362 @@
+.transport {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0 clamp(12px, 2vw, 28px);
+  padding: 10px clamp(12px, 2vw, 20px);
+  border-bottom: 1px solid var(--line);
+  background: rgb(17 20 25 / 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* A lime scan line along the bottom edge while recording. */
+.transport::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--lime);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms var(--snap);
+}
+
+.transport[data-status="rec"]::after {
+  transform: scaleX(1);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.play,
+.stop {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast) linear,
+    border-color var(--t-fast) linear,
+    color var(--t-fast) linear,
+    transform 60ms linear;
+}
+
+.play {
+  width: 44px;
+  height: 44px;
+}
+
+.stop {
+  width: 32px;
+  height: 32px;
+}
+
+.play:hover:not(:disabled),
+.stop:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.play:active:not(:disabled),
+.stop:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.play:disabled,
+.stop:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.transport[data-status="armed"] .play,
+.transport[data-status="paused"] .play {
+  border-color: var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.transport[data-status="rec"] .play {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.readoutBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line-2);
+}
+
+.transport[data-status="armed"] .led {
+  background: var(--cyan);
+}
+
+.transport[data-status="paused"] .led {
+  background: var(--warn);
+}
+
+.transport[data-status="rec"] .status {
+  color: var(--lime);
+}
+
+.transport[data-status="rec"] .led {
+  background: var(--lime);
+  box-shadow: 0 0 8px var(--lime);
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.readout {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums slashed-zero;
+  transition: color var(--t-fast) linear;
+}
+
+.transport[data-status="rec"] .readout {
+  color: var(--lime);
+}
+
+.transport[data-status="paused"] .readout {
+  color: var(--text);
+}
+
+.track {
+  min-width: 0;
+  padding-left: clamp(12px, 2vw, 24px);
+  border-left: 1px solid var(--line);
+}
+
+.trackTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.trackTitle[data-empty] {
+  color: var(--muted);
+}
+
+.trackCode {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--c);
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--c);
+}
+
+.trackName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trackMeta {
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.remain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.remainLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.remainValue {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--cyan);
+}
+
+.remain[data-over] .remainLabel,
+.remain[data-over] .remainValue {
+  color: var(--warn);
+}
+
+.meterBlock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: repeat(24, 4px);
+  gap: 2px;
+  height: 22px;
+}
+
+.segment {
+  border-radius: 1px;
+  background: var(--line);
+  transition: background-color 120ms steps(1, end);
+}
+
+.segment[data-lit] {
+  background: var(--lime);
+}
+
+.segment:nth-child(n + 19)[data-lit] {
+  background: #e6ff8a;
+}
+
+.meter[data-over] .segment[data-lit] {
+  background: var(--warn);
+}
+
+.meterValue {
+  min-width: 4ch;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: pre;
+}
+
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+  padding-left: clamp(12px, 2vw, 24px);
+  border-left: 1px solid var(--line);
+}
+
+.clockValue {
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- mid widths */
+
+@media (max-width: 1099px) {
+  .meterBlock {
+    display: none;
+  }
+}
+
+@media (max-width: 879px) and (min-width: 720px) {
+  .clock {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- phones: dock at the bottom */
+
+@media (max-width: 719px) {
+  .transport {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "controls readout remain"
+      "track track track";
+    gap: 6px 12px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .transport::after {
+    top: -1px;
+    bottom: auto;
+  }
+
+  .controls {
+    grid-area: controls;
+  }
+
+  .readoutBlock {
+    grid-area: readout;
+  }
+
+  .readout {
+    font-size: 26px;
+  }
+
+  .remain {
+    grid-area: remain;
+  }
+
+  .remainValue {
+    font-size: 15px;
+  }
+
+  .track {
+    grid-area: track;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .trackTitle {
+    font-size: 12px;
+  }
+
+  .trackMeta {
+    display: none;
+  }
+
+  .clock {
+    display: none;
+  }
+}

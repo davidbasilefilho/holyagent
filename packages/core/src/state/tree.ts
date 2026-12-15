@@ -316,6 +316,61 @@ const excludeState = (top: string, common: string, env: Environment) =>
 const unexcludeState = (top: string, common: string, env: Environment) =>
   editExclude(top, common, env, (lines) => Effect.succeed(withoutMarked(lines)))
 
+/**
+ * The lines with `entries` in place under the comment line `mark`: lines already there stay, the
+ * missing ones go directly below the comment (added first when it is absent, at the end).
+ */
+const withMarkedEntries = (
+  lines: ReadonlyArray<string>,
+  mark: string,
+  entries: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const missing = entries.filter((entry) => !lines.some((line) => gitPattern(line) === entry))
+  if (missing.length === 0) return lines
+  const at = lines.findIndex((line) => gitPattern(line) === mark)
+  return at >= 0
+    ? [...lines.slice(0, at + 1), ...missing, ...lines.slice(at + 1)]
+    : [...lines, mark, ...missing]
+}
+
+/**
+ * The folder where holyagent keeps what only this clone may decide: `holyagent/` in the clone's git
+ * common directory (where the migration markers live too), shared by every work tree of the clone.
+ * No checkout, fetched branch or commit supplies a file there, since git never tracks its own
+ * directory. Undefined outside a git repository.
+ */
+export const cloneFolder = (cwd: string, env: Environment) =>
+  locate(cwd, env).pipe(
+    Effect.map((repository) =>
+      repository === undefined ? undefined : join(repository.common, "holyagent"),
+    ),
+  )
+
+/**
+ * Keeps files holyagent generates out of git, in every work tree of the clone and in every state
+ * mode: it adds `entries` (exclude patterns, rooted at the work tree) to the clone's exclude file
+ * under the comment line `mark`, under the same lock as the state entry, and nothing outside a git
+ * repository. A pattern the user already wrote stays theirs. The lines are left in place when the
+ * generated files go, since another work tree may still hold some.
+ */
+export const excludeGenerated = (
+  cwd: string,
+  env: Environment,
+  mark: string,
+  entries: ReadonlyArray<string>,
+) =>
+  Effect.gen(function* () {
+    const repository = yield* locate(cwd, env)
+    if (repository === undefined) return
+    yield* editExclude(
+      repository.top,
+      repository.common,
+      env,
+      (lines) => Effect.succeed(withMarkedEntries(lines, mark, entries)),
+      (lines) => withMarkedEntries(lines, mark, entries) === lines,
+    )
+  })
+
 const isDirectory = (path: string) =>
   io(path, () => stat(path)).pipe(
     Effect.map((info) => info.isDirectory()),
@@ -1318,7 +1373,7 @@ const migrateWorkTree = <E>(
  * which stages those files by name (see {@link stageState}) whether or not this pattern matches.
  */
 const STATE_FILE =
-  /^(?:config\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/
+  /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/
 
 /**
  * Stages the changes under `.holyagent/` of the state worktree: the changes and removals of what

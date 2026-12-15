@@ -73,6 +73,7 @@ const USAGE_ERRORS = new Set([
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "UnknownHillclimb",
 ])
 
 const REFUSED_ERRORS = new Set([
@@ -99,6 +100,8 @@ const REFUSED_ERRORS = new Set([
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
+  "HillclimbPending",
+  "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS,
 ])
 
@@ -158,6 +161,11 @@ const HINTS: Readonly<Record<string, string>> = {
     "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   StateConfigReadOnly:
     "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
+  UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
+  HillclimbPending:
+    "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+  HillclimbSkillRefused:
+    "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
   CodexCloudExportFailure:
     "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure:

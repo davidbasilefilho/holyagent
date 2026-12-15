@@ -237,6 +237,30 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
     expect(shipped[0]?.content).toContain("Point to it with the condition that makes it relevant")
   })
 
+  test("has the web-design skill state the rules for the defects a render shows and ask for the frames that show them", async () => {
+    const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
+    const web = skills.find((skill) => skill.path === "web-design/SKILL.md")?.content ?? ""
+    const section = (heading: string) =>
+      web.split(/^## /m).find((part) => part.startsWith(heading)) ?? ""
+    const rules = section("Web rules")
+    for (const rule of [
+      "Every feature the brief names, motion included, is present in every variant or vision",
+      "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it",
+      "A summary count or total agrees with what the view shows",
+      "Controls inside a dialog or popover fit inside it at every width",
+      "A marker or badge never covers the label beneath it",
+      "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
+      "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+    ])
+      expect({ rule, stated: rules.includes(rule) }).toEqual({ rule, stated: true })
+    const captures = section("Capture checklist")
+    for (const frame of [
+      "a phone capture mid-scroll with the fixed chrome in place",
+      "a keyboard drag sequence frame with its preview showing",
+    ])
+      expect({ frame, asked: captures.includes(frame) }).toEqual({ frame, asked: true })
+  })
+
   test("assembles iteration guidance for the shared harness skill pipeline", async () => {
     const skills = await Effect.runPromise(skillFiles(family, () => "test source"))
     // The full route to hillclimb lives with the skill routing; the opening rules carry the trigger.
@@ -421,6 +445,17 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(owned).toContain(usage)
       expect(standalone).not.toContain(usage)
     }
+    // Saved hillclimbs are HolyAgent's own: the standalone copy names none of the commands.
+    for (const usage of [
+      "`holyagent-cli hillclimb save --from <definition file>`",
+      "`holyagent-cli hillclimb start <name>` begins a run as an ordinary Intent",
+      "Read the `SKILL.md` that the command names right away",
+      "approve it with `hillclimb approve <name> --user-answer`, quoting their own words",
+    ]) {
+      expect(owned).toContain(usage)
+      expect(standalone).not.toContain(usage)
+    }
+    expect(standalone).not.toMatch(/hillclimb (?:save|start|approve)/)
   })
 
   test("start the bundled CLI only in the form the family documents", () => {

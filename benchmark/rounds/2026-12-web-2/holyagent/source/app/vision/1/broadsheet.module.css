@@ -1,0 +1,720 @@
+/*
+ * Broadsheet: Tide as a daily newspaper.
+ * Palette (one role each): paper (ground), raised (entries), wash (strip, done), ink (text and
+ * rules), ink-2 (secondary text), vermilion (live things: the clock, the now rule, focus rings).
+ * Type: Geist Serif for headlines and numerals, Geist Sans small caps for labels, Geist Mono
+ * for times. Spacing steps: 4, 8, 12, 16, 24, 32, 48, 64.
+ */
+
+.root {
+  --paper: #f4efe6;
+  --raised: #faf7f0;
+  --wash: #ebe3d3;
+  --ink: #1a1713;
+  --ink-2: #4d463a;
+  --verm: #b8341a;
+  --hair: rgb(26 23 19 / 0.34);
+  --faint: rgb(26 23 19 / 0.16);
+
+  --serif: var(--font-geist-serif), "Times New Roman", Times, serif;
+  --sans: var(--font-geist-sans), system-ui, sans-serif;
+  --mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page-pad: var(--s6);
+
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.45;
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+.root ::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--verm);
+  outline-offset: 2px;
+}
+
+.root button,
+.root a,
+.root [role="checkbox"],
+.root input,
+.root textarea,
+.root main {
+  /* Keep a focused control clear of the sticky timer strip. */
+  scroll-margin-top: 168px;
+  scroll-margin-bottom: 32px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip {
+  position: absolute;
+  top: -80px;
+  left: var(--s4);
+  z-index: 100;
+  padding: var(--s3) var(--s4);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.skip:focus-visible {
+  top: var(--s3);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: var(--page-pad);
+}
+
+/* ---------- Masthead ---------- */
+
+.masthead {
+  margin-top: var(--s4);
+  border-top: 4px solid var(--ink);
+  padding-top: 3px;
+}
+
+.masthead::before {
+  content: "";
+  display: block;
+  border-top: 1px solid var(--ink);
+}
+
+.nameplateRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--s5);
+  padding-block: var(--s5) var(--s3);
+}
+
+.nameplate {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(72px, 11vw, 120px);
+  line-height: 0.86;
+  letter-spacing: -0.035em;
+  text-align: center;
+  animation: wipe 560ms var(--ease) both;
+}
+
+.ear {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-bottom: var(--s2);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.ear[data-ready] {
+  opacity: 1;
+}
+
+.ear[data-side="date"] {
+  text-align: right;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  font-variant-caps: all-small-caps;
+  color: var(--ink-2);
+}
+
+.earValue {
+  min-height: 24px;
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums;
+}
+
+/* The section nav: Base UI Tabs set as a newspaper's section bar. */
+
+.sections {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--s7);
+  border-block: 1px solid var(--ink);
+}
+
+.section {
+  appearance: none;
+  margin: 0;
+  padding: var(--s3) var(--s2);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  font-variant-caps: all-small-caps;
+  cursor: pointer;
+}
+
+.section:hover,
+.section[data-active] {
+  color: var(--ink);
+}
+
+.section:focus-visible {
+  outline-offset: -3px;
+}
+
+.sectionMark {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: var(--active-tab-width);
+  height: 4px;
+  background: var(--ink);
+  translate: var(--active-tab-left) 0;
+  transition:
+    translate 260ms var(--ease),
+    width 260ms var(--ease);
+}
+
+/* ---------- The focus strip ---------- */
+
+.strip {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--wash);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.stripInner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s6);
+  padding: var(--s4) var(--s5);
+  min-height: 112px;
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.strip[data-ready] .stripInner {
+  opacity: 1;
+}
+
+.kicker {
+  margin: 0 0 var(--s1);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  font-variant-caps: all-small-caps;
+  color: var(--ink-2);
+}
+
+.kicker[data-live] {
+  color: var(--verm);
+}
+
+.readout {
+  min-width: 0;
+}
+
+.clock {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(52px, 6vw, 76px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.clock[data-over] {
+  color: var(--verm);
+}
+
+.numerals {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.digit {
+  display: inline-block;
+  width: 0.56em;
+  text-align: center;
+}
+
+.glyph {
+  display: inline-block;
+  text-align: center;
+  padding-inline: 0.02em;
+}
+
+.subject {
+  min-width: 0;
+}
+
+.subjectTitle {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 26px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subjectMeta {
+  margin: var(--s1) 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.picker {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  margin: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px dotted var(--ink);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerIcon {
+  display: grid;
+  flex: none;
+}
+
+.controls {
+  display: flex;
+  gap: var(--s3);
+}
+
+/* Buttons: square, ruled, set in small caps. One filled button leads each view. */
+
+.button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--s5);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  font-variant-caps: all-small-caps;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button[data-primary] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button[data-primary]:hover:not(:disabled) {
+  background: var(--verm);
+  border-color: var(--verm);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Sections ---------- */
+
+.main {
+  flex: 1;
+  padding-block: var(--s6) var(--s8);
+  outline: none;
+}
+
+.panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  outline: none;
+  transition: opacity 250ms ease-out;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel[data-starting-style],
+.panel[data-ending-style] {
+  opacity: 0;
+}
+
+.panel[data-ending-style] {
+  pointer-events: none;
+}
+
+/* ---------- Shared marks ---------- */
+
+.iconButton {
+  appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.iconButton::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+
+.iconButton:hover,
+.iconButton[data-popup-open] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.iconButton[data-tone="ink"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.iconButton[data-tone="ink"]:hover {
+  background: var(--verm);
+}
+
+.grip {
+  color: var(--ink-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip[data-placing] {
+  background: var(--verm);
+  color: var(--paper);
+}
+
+.tick {
+  appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: var(--raised);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.tick::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.tick[data-checked] {
+  background: var(--ink);
+}
+
+.tickMark {
+  display: grid;
+  place-items: center;
+}
+
+.tagLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  font-variant-caps: all-small-caps;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* A tag's mark is a print pattern, so it reads in black and white and beside its name. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ink);
+  background-color: var(--raised);
+}
+
+.swatch[data-tag="deep"] {
+  background: var(--ink);
+}
+
+.swatch[data-tag="meeting"] {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 4px);
+}
+
+.swatch[data-tag="admin"] {
+  background: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, transparent 1.5px 4px);
+}
+
+.swatch[data-tag="personal"] {
+  background: radial-gradient(circle, var(--ink) 1px, transparent 1.4px) 0 0 / 4px 4px;
+}
+
+.swatch[data-tag="learning"] {
+  background: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0) 0 0 / 6px
+    6px;
+}
+
+/* ---------- Animation ---------- */
+
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 1023px) {
+  .stripInner {
+    column-gap: var(--s5);
+  }
+}
+
+@media (max-width: 767px) {
+  .stripInner {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "readout controls"
+      "subject subject";
+    row-gap: var(--s3);
+  }
+
+  .readout {
+    grid-area: readout;
+  }
+
+  .controls {
+    grid-area: controls;
+    justify-content: flex-end;
+  }
+
+  .subject {
+    grid-area: subject;
+  }
+}
+
+@media (max-width: 639px) {
+  .root {
+    --page-pad: var(--s4);
+  }
+
+  .nameplateRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "nameplate date"
+      "nameplate edition";
+    row-gap: var(--s1);
+    padding-block: var(--s4) var(--s3);
+  }
+
+  .nameplate {
+    grid-area: nameplate;
+    font-size: 72px;
+    text-align: left;
+  }
+
+  .ear {
+    padding-bottom: 0;
+    text-align: right;
+  }
+
+  .ear[data-side="date"] {
+    grid-area: date;
+    align-self: end;
+  }
+
+  .ear[data-side="edition"] {
+    grid-area: edition;
+    align-self: start;
+    grid-auto-flow: column;
+    justify-content: end;
+    align-items: baseline;
+    gap: var(--s2);
+  }
+
+  .earValue {
+    font-size: 18px;
+    min-height: 20px;
+  }
+
+  .sections {
+    gap: 0;
+  }
+
+  .section {
+    flex: 1;
+    padding-block: var(--s3);
+  }
+
+  .stripInner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "readout"
+      "subject"
+      "controls";
+    padding: var(--s3) var(--s4) var(--s4);
+    min-height: 0;
+  }
+
+  .controls {
+    justify-content: stretch;
+  }
+
+  .controls > .button {
+    flex: 1;
+  }
+
+  .clock {
+    font-size: 56px;
+  }
+
+  .subjectTitle,
+  .picker {
+    font-size: 22px;
+  }
+
+  .strip {
+    /* Phones keep the timer in the flow: a sticky strip would eat a third of the screen. */
+    position: static;
+    margin-inline: calc(var(--page-pad) * -1);
+  }
+
+  .button {
+    padding-inline: var(--s4);
+  }
+
+  .main {
+    padding-top: var(--s5);
+  }
+}
+
+/* ---------- Reduced motion: no wipes or movement, only instant or opacity changes ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .nameplate {
+    animation: fade 160ms ease-out both;
+  }
+
+  .sectionMark {
+    transition: none;
+  }
+
+  .stripInner,
+  .ear,
+  .panel {
+    transition-duration: 150ms;
+  }
+}
