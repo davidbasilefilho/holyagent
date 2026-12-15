@@ -2,7 +2,7 @@
 
 Use `holyagent-cli <command>` for Intents and Assignments, except where Native tools names a `holyagent_*` tool in Pi. Its TOON help describes the typed flags. The CLI runs without prompts. Use the host's question tool for decisions the user owns.
 
-Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record, reuse and close steps.
+Every Assignment goes through `assignment dispatch`; the `orchestration` skill holds its launch, record and close steps.
 
 ## Stopping and resuming
 

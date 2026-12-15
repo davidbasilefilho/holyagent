@@ -16,8 +16,6 @@ Match the evidence to the claim, verified at its real entry point. Run checks fo
 
 Implement, commit locally when a committed range is needed, run any required review, repair blockers and recheck the affected evidence on the final head before pushing.
 
-Resume an accidentally interrupted specialist through the `agent` tool's `resume`; relaunching its brief in parallel doubles the work and the writes.
-
 ### Finishing
 
 Finish when the requested work, applicable checks and required reviews are complete. Report Unknown results, waived gates and relevant review and merge state in the final report. Leave unrequested features and refactors out of the change. Keep written deliverables (PR text, the final report) free of filler sections, redundant summaries and boilerplate.

@@ -69,8 +69,8 @@ describe("what a launch ran as", () => {
     expect(launchProfile(writer, { effort: "low" })).toEqual({ model: "sonnet", effort: "low" })
   })
 
-  test("a continued specialist keeps what it ran as", () => {
-    const warm = {
+  test("a known specialist keeps what it ran as", () => {
+    const known = {
       agentId: "agent-1",
       roleTask: "Worker.implementation",
       model: "opus",
@@ -81,13 +81,13 @@ describe("what a launch ran as", () => {
       paths: [],
       running: false,
     } as const
-    expect(launchProfile(writer, {}, warm)).toEqual({
+    expect(launchProfile(writer, {}, known)).toEqual({
       tier: "heavy",
       kind: "writer",
       model: "opus",
       effort: "high",
     })
-    expect(launchProfile(writer, { type: "default-writer" }, warm)).toMatchObject({
+    expect(launchProfile(writer, { type: "default-writer" }, known)).toMatchObject({
       tier: "default",
     })
   })
@@ -270,40 +270,22 @@ describe("the launch hook records what the launch ran as", () => {
   })
 })
 
-describe("warm reuse matches on the recorded tier and effort", () => {
-  /** Launches and finishes a reviewer, then dispatches a follow-up of it, and says how it runs. */
-  const followUp = async (type: string, effort: unknown) => {
+describe("a follow-up of a finished specialist", () => {
+  test("launches a new agent although a specialist of the same tier and effort just finished", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
     const first = await dispatched(ctx)
-    await launched(first.prompt, type, effort, "agent-warm")
+    // Reviewer.code runs on the default tier at xhigh, as the finished specialist did.
+    await launched(first.prompt, "holyagent:default-reader", "xhigh", "agent-done")
     await closed(ctx, first.assignment.id)
     const again = await dispatched(ctx, {
       objective: "Check the lexer",
       followUpOf: first.assignment.id,
     })
-    return again.directive
-  }
-
-  test("continues a specialist launched on the route's tier and effort", async () => {
-    // Reviewer.code runs on the default tier at xhigh.
-    expect(await followUp("holyagent:default-reader", "xhigh")).toMatchObject({
-      action: "continue",
-      agentId: "agent-warm",
-    })
-  })
-
-  test("does not continue a heavy launch for work routed to the default tier", async () => {
-    expect(await followUp("holyagent:heavy-reader", "xhigh")).toMatchObject({
-      action: "spawn",
-      reason: "no specialist of the same tier and effort",
-    })
-  })
-
-  test("does not continue a launch that ran at another effort", async () => {
-    expect(await followUp("holyagent:default-reader", "medium")).toMatchObject({
-      action: "spawn",
-      reason: "no specialist of the same tier and effort",
+    expect(again.directive).toEqual({
+      agent: expect.any(String),
+      model: expect.any(String),
+      effort: expect.any(String),
     })
   })
 })

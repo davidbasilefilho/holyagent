@@ -86,7 +86,7 @@ try {
     cwd,
     env,
     host: "pi",
-    execution: { host: "pi", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "pi", workflowsAvailable: false },
     authorize: () => true,
   }
   const run = Effect.runPromise

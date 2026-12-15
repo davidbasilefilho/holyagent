@@ -214,12 +214,17 @@ describe("actual subscription dispatch", () => {
       }
     }
   })
-  test("unverified model identity does not reuse a profile worker after a route change", async () => {
+  test("a route change after a finished profile worker launches a new agent on the new route", async () => {
     const f = await fixture("pi", { pi: { provider: "openai-codex" }, routing }, "fast")
     try {
       const first = await f.fields(["assignment", "dispatch"], draft)
       const id = String(first.id)
       await f.fields(["assignment", "record", id, "--agent", "pi:agent-1"])
+      const recorded = await Effect.runPromise(readState(join(f.root, ".holyagent")))
+      expect(recorded.specialists[0]?.intendedLaunch).toMatchObject({
+        model: "openai-codex/gpt-6.1-sol",
+        profile: "fast",
+      })
       await f.fields(["assignment", "close", id, "--outcome", "success"], "fixture report")
       const changed = {
         ...routing,
@@ -241,12 +246,9 @@ describe("actual subscription dispatch", () => {
       })
       expect(second.model).toBe("openai-codex/gpt-6.1-terra")
       expect(second).not.toHaveProperty("continue")
+      // The finished specialist left the registry when its Assignment closed.
       const snapshot = await Effect.runPromise(readState(join(f.root, ".holyagent")))
-      expect(snapshot.specialists.map((entry) => entry.agentId)).toContain("pi:agent-1")
-      expect(snapshot.specialists[0]?.intendedLaunch).toMatchObject({
-        model: "openai-codex/gpt-6.1-sol",
-        profile: "fast",
-      })
+      expect(snapshot.specialists.map((entry) => entry.agentId)).not.toContain("pi:agent-1")
     } finally {
       await rm(f.base, { recursive: true, force: true })
     }

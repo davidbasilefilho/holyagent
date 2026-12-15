@@ -28,16 +28,7 @@ import { bindSpecialist } from "../src/domain/specialists.ts"
 import { CODEX_ROUTES, SCREEN_MINIMUM_THINKING, screenRoute } from "../src/pi/codex/routes.ts"
 import { routeModel } from "../src/pi/provider.ts"
 import { DEFAULT_CONFIG as DEFAULT_PI_CONFIG } from "./config/defaults.ts"
-import {
-  after,
-  assignment,
-  entry,
-  NOW,
-  ok,
-  project as projectOf,
-  refused,
-  running,
-} from "./fixtures.ts"
+import { assignment, ok, project as projectOf, refused, running } from "./fixtures.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
 if (process.platform === "win32") setDefaultTimeout(60_000)
@@ -457,36 +448,13 @@ describe("the route of a screen Assignment", () => {
   })
 })
 
-describe("a screen specialist is not reused for work without the capability, and the reverse", () => {
-  const warm = (over = {}) => entry({ lastFinishedAt: after(-5), ...over })
-  const next = (over = {}) =>
-    assignment({ id: "assignment-new", followUpOf: "assignment-old", ...over })
-  const directive = (registry: ReturnType<typeof entry>[], over = {}) =>
-    directiveFor(next(over), registry, NOW, EXECUTION)
+describe("a screen specialist", () => {
+  const directive = (over = {}) =>
+    directiveFor(assignment({ id: "assignment-new", ...over }), EXECUTION)
 
-  test("a screen Assignment spawns the -screen agent, and continues only a screen specialist", () => {
-    expect(directive([], { screen: true })).toMatchObject({
-      action: "spawn",
-      agent: "worker-implementation-screen",
-    })
-    expect(directive([warm()], { screen: true })).toMatchObject({
-      action: "spawn",
-      agent: "worker-implementation-screen",
-      reason: "no specialist with the same screen capability",
-    })
-    expect(directive([warm({ screen: true })], { screen: true })).toMatchObject({
-      action: "continue",
-      agentId: "agent-1",
-    })
-  })
-
-  test("an Assignment without the capability never continues a screen specialist", () => {
-    expect(directive([warm({ screen: true })])).toMatchObject({
-      action: "spawn",
-      agent: "worker-implementation",
-      reason: "no specialist with the same screen capability",
-    })
-    expect(directive([warm()]).action).toBe("continue")
+  test("a screen Assignment launches the -screen agent and any other the plain one", () => {
+    expect(directive({ screen: true })).toMatchObject({ agent: "worker-implementation-screen" })
+    expect(directive()).toMatchObject({ agent: "worker-implementation" })
   })
 
   test("binding registers the capability, and a specialist cannot take work of the other kind", () => {

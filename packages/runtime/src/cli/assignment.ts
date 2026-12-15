@@ -49,14 +49,14 @@ const launchRoute = (words: HostWords) =>
     : `as the prompt of its agent() in your inline workflow script first, to the ${words.agentTool} tool only when ${words.workflowsUnavailable}`
 
 const dispatchOutput = (words: HostWords) => ({
-  output: `TOON fields (id, state, agent/model/effort or continue, reason), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}, and by ${words.message} only for a warm continuation. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
+  output: `TOON fields (id, state, agent, model, effort, workTree), then a line \`prompt:\` alone, then a two-line specialist prompt that names the brief file the full Assignment was written to; pass that text as it is: ${launchRoute(words)}. The brief itself is never printed: the specialist reads it with the ${words.readTool} tool${words.launchNote === undefined ? "" : `. ${words.launchNote}`}`,
 })
 
 const recordHelp = (words: HostWords) => ({
   summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
-    `the agent id is in the ${words.agentTool} result, or is the continued agent's; --failed returns the Assignment to Ready`,
-    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own). A continued agent keeps the launch it was recorded with",
+    `the agent id is in the ${words.agentTool} result; --failed returns the Assignment to Ready`,
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own)",
     words.recordNote,
     ...(words.agentIdNote === undefined ? [] : [words.agentIdNote]),
   ],
@@ -65,7 +65,7 @@ const recordHelp = (words: HostWords) => ({
 const closeNotes = (words: HostWords): ReadonlyArray<string> => [
   "pass the report through a quoted heredoc so it stays intact",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
-  `an evidence gap (InsufficientAcceptance) records nothing: ${words.askAgain}, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; a workflow agent cannot be messaged, so draft a follow-up with followUpOf"}`,
+  `an evidence gap (InsufficientAcceptance) records nothing: get the missing support for the report, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; for a workflow agent, draft a follow-up with followUpOf"}`,
   `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it). A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`,
 ]
 
@@ -143,7 +143,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary:
-      "Start an Assignment and say how to run it: spawn an agent or continue a warm one. A new draft is created and started in one step",
+      "Start an Assignment and print the agent, model and effort to launch it with, and its prompt. A new draft is created and started in one step",
     input: `{id, workTree?: path} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with an optional workTree: path`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
@@ -164,7 +164,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Start a Ready Assignment as direct work of the root: no brief, agent or launch to record. Close it with evidence like delegated work",
     notes: [
-      "the same checks as dispatch apply (revision, dependencies, ownership against Running writers); a warm specialist is neither bound nor reused",
+      "the same checks as dispatch apply (revision, dependencies, ownership against Running writers)",
       WORK_TREE_NOTE,
       "close it with the root's own report (assignment close <id> --outcome success --accept <rationale>); an independent review is a separate Assignment that names this one in independentFrom",
     ],

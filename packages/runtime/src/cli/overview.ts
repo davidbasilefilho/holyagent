@@ -35,18 +35,17 @@ export const resumeOf = (directory: string, words: HostWords = CLAUDE_WORDS) =>
 const planNotes = (words: HostWords): ReadonlyArray<string> =>
   words.workflowTool === undefined
     ? [
-        "`subagent` launches the `assignments` directly, together when `parallel` is true; `continue` continues a warm specialist. Use `assignment dispatch` for each agent and prompt",
+        "`subagent` launches the `assignments` directly, together when `parallel` is true. Use `assignment dispatch` for each agent and prompt",
         ...(words.launchNote === undefined ? [] : [words.launchNote]),
-        `\`continues\` lists Ready work that continues a warm specialist, by ${words.message}`,
       ]
     : [
         "`workflow` coordinates multiple launches: `assignments` are the ids in run order, a writer followed by the review of its work. Use `assignment dispatch` for each agent, model, effort and prompt. A single new Assignment uses a direct agent launch, even when workflows are available",
         ...(words.launchNote === undefined ? [] : [words.launchNote]),
-        `\`continues\` lists Ready work that continues a warm specialist, by ${words.message} beside the workflow. \`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`,
+        `\`fallback\` is the same work as direct subagents, for a session where ${words.workflowsUnavailable}: its writers launch together, and the \`afterwards\` reviews launch once the writers they depend on are terminal`,
       ]
 
 const planSummary = (words: HostWords) =>
-  `Choose ${words.workflowTool === undefined ? "direct agents or warm continuations" : "direct agents, warm continuations or a workflow"} for the Ready Assignments of the Intent in use`
+  `Choose ${words.workflowTool === undefined ? "direct agents" : "direct agents or a workflow"} for the Ready Assignments of the Intent in use`
 
 /** The `plan`, `status` and `reconcile` commands. */
 export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
@@ -77,7 +76,7 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
     summary: "List the Running Assignments with their agent ids, to confirm after a resume",
     flags: {},
     positionals: 0,
-    // Reads the host alone, not the whole config: a bad TTL or workflows setting must not refuse it.
+    // Reads the host alone, not the whole config: a bad workflows setting must not refuse it.
     core: true,
     run: coreCommand("reconcile"),
   },

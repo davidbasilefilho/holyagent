@@ -428,7 +428,7 @@ describe("an Assignment that serves goal criteria", () => {
       update({ material: true, editCriteria: [{ id: "c2", text: "no failures" }] }),
     ).intent
     const base = project([planned], [changed])
-    expect(refused(dispatch(base, [], "assignment-new", NOW, DEFAULT_CONFIG))).toMatchObject({
+    expect(refused(dispatch(base, "assignment-new", NOW, DEFAULT_CONFIG))).toMatchObject({
       _tag: "StaleRevision",
       given: 1,
       live: 2,

@@ -146,10 +146,10 @@ describe("the host and the workflow switch", () => {
     }
   })
 
-  test("recording an agent needs only the host, so a bad TTL or workflows setting does not block it", async () => {
+  test("recording an agent needs only the host, so a bad workflows setting does not block it", async () => {
     await createIntent()
     const id = String(data(await cli(["assignment", "dispatch"], writer)).id)
-    const broken = { HOLYAGENT_REUSE_TTL_MINUTES: "soon", HOLYAGENT_WORKFLOWS: "yes" }
+    const broken = { HOLYAGENT_WORKFLOWS: "yes" }
     expect((await cli(["plan"], undefined, broken)).code).toBe(2)
     expect(
       data(await cli(["assignment", "record", id, "--agent", "a-1"], undefined, broken)).agent,
@@ -253,18 +253,17 @@ describe("help under each host", () => {
   test("under pi the help names pi-subagents' tools", async () => {
     const dispatch = (await cli(["help", "assignment", "dispatch"], undefined, PI)).stdout
     expect(dispatch).toContain(
-      "to the agent tool only when the subagent_workflow tool is disabled or unavailable, and by the agent tool's resume only for a warm continuation",
+      "to the agent tool only when the subagent_workflow tool is disabled or unavailable.",
     )
     expect(dispatch).toContain("reads it with the read tool")
     const plan = (await cli(["help", "plan"], undefined, PI)).stdout
-    expect(plan).toContain("by the agent tool's resume beside the workflow")
     expect(plan).toContain("where the subagent_workflow tool is disabled or unavailable")
     const record = (await cli(["help", "assignment", "record"], undefined, PI)).stdout
     expect(record).toContain("a workflow's agent as pi-workflow:<run-id>/<id>")
     expect(record).toContain("an agent is recorded as pi:<agent-id>")
     const close = (await cli(["help", "assignment", "close"], undefined, PI)).stdout
     expect(close).toContain(
-      "records nothing: resume the same subagent with the agent tool and ask for the missing support, then close again",
+      "records nothing: get the missing support for the report, then close again",
     )
   })
 
@@ -308,7 +307,7 @@ describe("help under each host", () => {
     }
     const dispatch = (await cli(["help", "assignment", "dispatch"])).stdout
     expect(dispatch).toContain(
-      "to the Agent tool only when the Workflow tool is disabled or unavailable, and by SendMessage only for a warm continuation",
+      "to the Agent tool only when the Workflow tool is disabled or unavailable.",
     )
     expect(dispatch).toContain("reads it with the Read tool")
     expect((await cli(["help", "assignment", "reports"])).stdout).toContain(
@@ -340,10 +339,10 @@ describe("dispatch and the hints under the pi host", () => {
     )
   })
 
-  test("an evidence gap hints at resuming the subagent under pi and SendMessage under Claude", async () => {
-    for (const [env, agent, hint] of [
-      [PI, "pi:agent-1", "Resume the subagent with the agent tool for the missing support"],
-      [{}, "agent-1", "SendMessage the subagent for the missing support"],
+  test("an evidence gap hint names no tool to reach the subagent, under pi or Claude", async () => {
+    for (const [env, agent] of [
+      [PI, "pi:agent-1"],
+      [{}, "agent-1"],
     ] as const) {
       await createIntent(env)
       const id = String(data(await cli(["assignment", "dispatch"], writer, env)).id)
@@ -355,8 +354,8 @@ describe("dispatch and the hints under the pi host", () => {
       )
       expect(refused.code).toBe(3)
       expect(refused.stderr).toContain("InsufficientAcceptance")
-      expect(refused.stderr).toContain(hint)
-      if (env === PI) expect(refused.stderr).not.toContain("SendMessage")
+      expect(refused.stderr).toContain("Get the missing support for the report, then run")
+      expect(refused.stderr).not.toMatch(/SendMessage|resume/i)
       await rm(join(project, ".holyagent"), { recursive: true, force: true })
     }
   })
@@ -431,18 +430,22 @@ describe("agent ids", () => {
     expect(data(await record(id, "toolu_01ABC"))).toMatchObject({ agent: "toolu_01ABC" })
   })
 
-  test("a pi workflow's agent is never continued, a direct one is for a follow-up", async () => {
-    const id = await dispatchWriter(PI)
-    data(await record(id, `pi-workflow:wf-1/${id}`, PI))
-    data(await cli(["assignment", "close", id, "--outcome", "failure"], "stopped", PI))
+  test("a follow-up of a pi workflow's agent launches a new agent", async () => {
+    const workflow = await dispatchWriter(PI)
+    data(await record(workflow, `pi-workflow:wf-1/${workflow}`, PI))
+    data(await cli(["assignment", "close", workflow, "--outcome", "failure"], "stopped", PI))
     const next = data(
-      await cli(["assignment", "dispatch"], { ...writer, objective: "Fix it", followUpOf: id }, PI),
+      await cli(
+        ["assignment", "dispatch"],
+        { ...writer, objective: "Fix it", followUpOf: workflow },
+        PI,
+      ),
     )
     expect(next).toMatchObject({ agent: "worker-implementation" })
     expect(next).not.toHaveProperty("continue")
   })
 
-  test("a warm direct pi agent is continued under its recorded id", async () => {
+  test("a follow-up of a finished direct pi agent launches a new agent", async () => {
     const id = await dispatchWriter(PI)
     data(await record(id, "pi:agent-9", PI))
     data(
@@ -455,10 +458,8 @@ describe("agent ids", () => {
     const next = data(
       await cli(["assignment", "dispatch"], { ...writer, objective: "Fix it", followUpOf: id }, PI),
     )
-    expect(next).toMatchObject({
-      continue: "pi:agent-9",
-      reason: "follow-up of its own Assignment",
-    })
+    expect(next).toMatchObject({ agent: "worker-implementation" })
+    expect(next).not.toHaveProperty("continue")
   })
 })
 

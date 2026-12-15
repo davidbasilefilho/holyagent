@@ -112,7 +112,7 @@ describe("intent transitions", () => {
       ["assignment-a", "Cancelled", "user changed course"],
       ["assignment-b", "Cancelled", "user changed course"],
     ])
-    expect(result.registry[0]).toMatchObject({ running: false, lastFinishedAt: NOW })
+    expect(result.registry).toEqual([])
   })
 
   test("reopen bumps the revision and clears the reason; an open Intent cannot reopen", () => {

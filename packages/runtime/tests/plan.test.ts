@@ -17,7 +17,7 @@ describe("the recommendation across work trees", () => {
   })
   const ready = assignment()
   const plan = (workTree?: string) =>
-    recommend(project([ready, elsewhere]), [], NOW, DEFAULT_CONFIG, workTree)
+    recommend(project([ready, elsewhere]), DEFAULT_CONFIG, workTree)
 
   test("a writer is not blocked by a Running writer of another work tree on the same path", () => {
     expect(plan("tree-two")).toMatchObject({ assignmentIds: [ready.id] })

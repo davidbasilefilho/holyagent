@@ -169,8 +169,8 @@ describe("state store", () => {
 
     // A later write keeps the entry as it was and leaves the old file alone.
     await Effect.runPromise(
-      updateState(directory, ({ project, specialists }) =>
-        dispatch(project, specialists, "assignment-bbb", NOW, DEFAULT_CONFIG),
+      updateState(directory, ({ project }) =>
+        dispatch(project, "assignment-bbb", NOW, DEFAULT_CONFIG),
       ),
     )
     expect(await Bun.file(join(directory, "local/vcs.json")).json()).toEqual({ branch: "main" })
@@ -179,8 +179,8 @@ describe("state store", () => {
   test("dispatch and record persist the Running Assignment and the specialist registry", async () => {
     await Effect.runPromise(seed())
     await Effect.runPromise(
-      updateState(directory, ({ project, specialists }) =>
-        dispatch(project, specialists, "assignment-bbb", NOW, DEFAULT_CONFIG),
+      updateState(directory, ({ project }) =>
+        dispatch(project, "assignment-bbb", NOW, DEFAULT_CONFIG),
       ),
     )
     await Effect.runPromise(
@@ -231,8 +231,8 @@ describe("state store", () => {
   test("closing an Intent with a blank drop reason leaves Running work and the store as they were", async () => {
     await Effect.runPromise(seed())
     await Effect.runPromise(
-      updateState(directory, ({ project, specialists }) =>
-        dispatch(project, specialists, "assignment-bbb", NOW, DEFAULT_CONFIG),
+      updateState(directory, ({ project }) =>
+        dispatch(project, "assignment-bbb", NOW, DEFAULT_CONFIG),
       ),
     )
     const before = await snapshot()
@@ -255,8 +255,8 @@ describe("state store", () => {
     const before = await files(directory)
     const result = await Effect.runPromise(
       Effect.flip(
-        updateState(directory, ({ project, specialists }) =>
-          dispatch(project, specialists, "assignment-missing", NOW, DEFAULT_CONFIG),
+        updateState(directory, ({ project }) =>
+          dispatch(project, "assignment-missing", NOW, DEFAULT_CONFIG),
         ),
       ),
     )
@@ -291,9 +291,7 @@ describe("state store", () => {
     )
     const start = (id: string) =>
       Effect.result(
-        updateState(directory, ({ project, specialists }) =>
-          dispatch(project, specialists, id, NOW, DEFAULT_CONFIG),
-        ),
+        updateState(directory, ({ project }) => dispatch(project, id, NOW, DEFAULT_CONFIG)),
       )
     const outcomes = await Effect.runPromise(
       Effect.all([start("assignment-one"), start("assignment-two")], { concurrency: "unbounded" }),

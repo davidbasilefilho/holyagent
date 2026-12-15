@@ -66,19 +66,18 @@ export const passedEffort = (value: unknown): LaunchEffort | undefined => {
  * the agent file's own: {@link BASE_AGENT_EFFORT} for a base agent or on Claude Code, and the
  * route's pin for a role-named agent of another host. With no agent type, only the model and effort
  * are given, as the route pins them. A launch that says nothing at all about itself and names an
- * agent the registry already holds (`warm`, a continued specialist) is what that specialist ran
- * as.
+ * agent the registry already holds (`known`) is what that specialist ran as.
  */
 export const launchProfile = (
   route: Route,
   facts: LaunchFacts,
-  warm?: SpecialistEntry,
+  known?: SpecialistEntry,
 ): LaunchProfile => {
-  if (warm !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
+  if (known !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
     return {
-      ...(warm.tier === undefined ? {} : { tier: warm.tier, kind: route.agentKind }),
-      model: warm.model,
-      effort: warm.effort,
+      ...(known.tier === undefined ? {} : { tier: known.tier, kind: route.agentKind }),
+      model: known.model,
+      effort: known.effort,
     }
   const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host)
   const base = name === undefined ? undefined : baseAgentNamed(name)

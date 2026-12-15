@@ -24,7 +24,7 @@ export interface ContextOptions {
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
   readonly piModels?: Context["piModels"]
-  /** Skip launch-only settings for operations that do not choose a model or warm worker. */
+  /** Skip launch-only settings for operations that do not choose a model. */
   readonly deferRouting?: true
 }
 
@@ -85,24 +85,10 @@ export const workflowAvailability = (
     )).includes(true)
   })
 
-/** Resolves warm reuse, workflow exposure and profile policy using trusted host inputs. */
+/** Resolves workflow exposure and profile policy using trusted host inputs. */
 export const executionConfig = (options: ContextOptions, root: string) =>
   Effect.gen(function* () {
     const { env, host } = options
-    const ttl = setting(env.HOLYAGENT_REUSE_TTL_MINUTES)
-    const ttlMinutes =
-      ttl === undefined
-        ? DEFAULT_CONFIG.ttlMinutes
-        : yield* Schema.decodeUnknownEffect(
-            Schema.NumberFromString.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0)),
-          )(ttl).pipe(
-            Effect.mapError(
-              () =>
-                new InvalidDraft({
-                  message: "HOLYAGENT_REUSE_TTL_MINUTES must be a nonnegative number",
-                }),
-            ),
-          )
     const available = yield* workflowAvailability(options, root)
     const pi =
       host === "pi"
@@ -123,7 +109,6 @@ export const executionConfig = (options: ContextOptions, root: string) =>
         : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
     return {
       host,
-      ttlMinutes,
       screenForm: screenForm(env),
       workflowsAvailable: available && !(host === "pi" && profileRouting),
       ...(profileRouting ? { profileRouting: true as const } : {}),

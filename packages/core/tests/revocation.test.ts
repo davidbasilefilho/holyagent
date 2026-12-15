@@ -62,7 +62,7 @@ const context = (cwd: string, env: Record<string, string>, authorize: () => bool
   cwd,
   env,
   host: "claude",
-  execution: { host: "claude", ttlMinutes: 55, workflowsAvailable: false },
+  execution: { host: "claude", workflowsAvailable: false },
   authorize,
 })
 

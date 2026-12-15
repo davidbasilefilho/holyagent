@@ -183,7 +183,7 @@ describe("lifecycle", () => {
     })
   })
 
-  test("a later dispatch continues the warm specialist that finished inside the cache window", async () => {
+  test("a later dispatch launches a new agent although a specialist of its role task just finished", async () => {
     await createIntent()
     const first = await runToClose(writer(), "agent-1", true)
 
@@ -193,18 +193,23 @@ describe("lifecycle", () => {
         writer({ objective: "Fix the parser", followUpOf: first }),
       ),
     )
-    expect(next).toMatchObject({ state: "Running", continue: "agent-1" })
-    expect(next).not.toHaveProperty("agent")
+    expect(next).toMatchObject({ state: "Running", agent: "holyagent:default-writer" })
+    expect(next).not.toHaveProperty("continue")
+    expect(next).not.toHaveProperty("reason")
+    // The Assignment waits for its own launch: no agent is bound to it before `assignment record`.
+    expect(data(await cli(["reconcile"]))).toMatchObject({ running: [{ id: next.id }] })
+    expect(data(await cli(["assignment", "show", String(next.id), "--full"]))).not.toMatchObject({
+      specialist: { agentId: expect.anything() },
+    })
   })
 
-  test("a reviewer is never continued from the writer or from a reviewer of the same work", async () => {
+  test("a review is a new agent, never the writer or an earlier reviewer of the same work", async () => {
     await createIntent()
     const built = await runToClose(writer(), "writer-1", true)
 
     const review = (over = {}) => reviewer("Reviewer.code", { dependencies: [built], ...over })
     const firstReview = data(await cli(["assignment", "dispatch"], review()))
     expect(firstReview).toMatchObject({ agent: "holyagent:default-reader" })
-    expect(firstReview).not.toHaveProperty("continue")
     const firstId = String(firstReview.id)
     data(await cli(["assignment", "record", firstId, "--agent", "reviewer-1"]))
     data(await cli(["assignment", "close", firstId, "--outcome", "success"], "clean"))
@@ -306,20 +311,6 @@ describe("workflow runs", () => {
     expect(
       data(await cli(["assignment", "record", id, "--agent", `workflow:run-1/${id}`])),
     ).toMatchObject({ id, state: "Running", agent: `workflow:run-1/${id}` })
-  })
-
-  test("a workflow's agent is never continued, even for a follow-up of its Assignment", async () => {
-    await createIntent()
-    const id = await dispatchWriter()
-    data(await cli(["assignment", "record", id, "--agent", `workflow:run-1/${id}`]))
-    data(
-      await cli(["assignment", "close", id, "--outcome", "success", "--accept", "ok"], FULL_REPORT),
-    )
-    const next = data(
-      await cli(["assignment", "dispatch"], writer({ objective: "Fix it", followUpOf: id })),
-    )
-    expect(next).toMatchObject({ agent: "holyagent:default-writer" })
-    expect(next).not.toHaveProperty("continue")
   })
 
   test("closes from the JSON report a workflow returned, evidence included", async () => {
@@ -751,10 +742,10 @@ describe("report and prompt", () => {
     await closeWith(first, FULL_REPORT, "--accept", "ok")
     const followUp = writer({ objective: "Fix the parser", followUpOf: first })
     const nextRaw = await cli(["assignment", "dispatch"], followUp)
-    expect(nextRaw.stdout).toContain(`\ncontinue: agent-1\n`)
-    expect(nextRaw.stdout.indexOf("continue:")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
+    expect(nextRaw.stdout.indexOf("agent: ")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
-    expect(next).toMatchObject({ continue: "agent-1", workTree: project })
+    expect(next).toMatchObject({ agent: "holyagent:default-writer", workTree: project })
+    expect(next).not.toHaveProperty("continue")
     expect(nextRaw.stdout).not.toContain("Fix the parser")
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()
@@ -1210,7 +1201,7 @@ describe("command line", () => {
     ])
       expect(close).toContain(part)
     expect(await help("assignment", "record")).toContain("a hook records")
-    expect(close).toContain("a workflow agent cannot be messaged")
+    expect(close).toContain("for a workflow agent, draft a follow-up with followUpOf")
     const accept = await help("assignment", "accept")
     expect(accept).toContain("--carry-forward")
     expect(accept).toContain("validation Assignment")
@@ -1219,7 +1210,6 @@ describe("command line", () => {
     for (const part of [
       "a writer followed by the review of its work",
       "A single new Assignment uses a direct agent launch",
-      "`continues` lists Ready work that continues a warm specialist",
       "Workflow tool is disabled or unavailable",
       "`afterwards` reviews launch once the writers they depend on are terminal",
     ])
@@ -1330,7 +1320,7 @@ describe("plan", () => {
     })
   })
 
-  test("a single new Assignment and a warm continuation need no workflow", async () => {
+  test("a follow-up of a finished Assignment is planned like any other Ready work", async () => {
     await createIntent()
     const first = await runToClose(writer(), "agent-1", true)
     const follow = String(
@@ -1341,28 +1331,22 @@ describe("plan", () => {
       data(await cli(["assignment", "create"], writer({ ownershipPaths: ["src/other.ts"] }))).id,
     )
     const plan = data(await cli(["plan"]))
-    expect(plan).toMatchObject({
-      action: "subagent",
-      parallel: true,
-    })
-    expect(plan.assignments).toHaveLength(2)
+    expect(plan).toMatchObject({ action: "workflow", parallel: true })
     expect(plan.assignments).toEqual(expect.arrayContaining([follow, other]))
-    expect(plan).not.toHaveProperty("fallback")
-    expect(String(plan.reason)).toContain("continue any warm specialists")
+    expect(plan).not.toHaveProperty("continues")
+    expect(plan).not.toHaveProperty("continue")
   })
 
-  test("a single Ready Assignment with a warm specialist is a continue", async () => {
+  test("a single Ready follow-up is a direct launch, whatever finished before it", async () => {
     await createIntent()
     const first = await runToClose(writer(), "agent-1", true)
     const id = String(
       data(await cli(["assignment", "create"], writer({ objective: "Fix it", followUpOf: first })))
         .id,
     )
-    expect(data(await cli(["plan"]))).toMatchObject({
-      action: "continue",
-      continue: "agent-1",
-      assignments: [id],
-    })
+    const plan = data(await cli(["plan"]))
+    expect(plan).toMatchObject({ action: "subagent", assignments: [id] })
+    expect(plan).not.toHaveProperty("continue")
   })
 })
 
@@ -1495,7 +1479,7 @@ describe("failures", () => {
     expect(end).toBe("")
     expect((await cli(["bogus"])).code).toBe(2)
     await createIntent()
-    expect((await cli(["plan"], undefined, { HOLYAGENT_REUSE_TTL_MINUTES: "soon" })).code).toBe(2)
+    expect((await cli(["plan"], undefined, { HOLYAGENT_WORKFLOWS: "yes" })).code).toBe(2)
   })
 
   test("a step the current state refuses exits 3 and changes nothing", async () => {

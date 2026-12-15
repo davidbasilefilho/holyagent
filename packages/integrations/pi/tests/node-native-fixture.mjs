@@ -55,7 +55,7 @@ const services = await createAgentSessionServices({
                 cwd,
                 env: { HOME: cwd, HOLYAGENT_HOME: cwd },
                 host: "pi",
-                execution: { host: "pi", ttlMinutes: 55, workflowsAvailable: false },
+                execution: { host: "pi", workflowsAvailable: false },
                 authorize: (capability) => capability === "doctor.read",
               }
               const shell = Layer.succeed(Shell, {

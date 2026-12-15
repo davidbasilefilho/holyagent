@@ -23,7 +23,7 @@ const fixture = async () => {
     cwd,
     env: { HOME: cwd },
     host: "claude",
-    execution: { host: "claude", ttlMinutes: 55, workflowsAvailable: false },
+    execution: { host: "claude", workflowsAvailable: false },
     authorize: () => true,
   }
   return { cwd, context, close: () => rm(cwd, { recursive: true, force: true }) }
@@ -218,7 +218,6 @@ describe("direct shared application operations", () => {
           env: {
             ...f.context.env,
             HOLYAGENT_ROUTING_PROFILE: "fast",
-            HOLYAGENT_REUSE_TTL_MINUTES: "12",
           },
           host: "pi",
           workflowsAvailable: true,
@@ -227,7 +226,6 @@ describe("direct shared application operations", () => {
       )
       expect(context.execution).toMatchObject({
         host: "pi",
-        ttlMinutes: 12,
         profileRouting: true,
         workflowsAvailable: false,
       })

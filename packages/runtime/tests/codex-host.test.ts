@@ -139,7 +139,6 @@ describe("the codex host", () => {
     expect(CODEX_WORDS).toMatchObject({
       agentTool: "spawn_agent",
       readTool: "shell",
-      message: "send_input or followup_task",
       confirmGone: "wait_agent or transcript",
     })
     expect(CODEX_WORDS.workflowTool).toBeUndefined()
@@ -299,9 +298,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     )
     expect(refused.code).toBe(3)
     expect(refused.stderr).toContain("InsufficientAcceptance")
-    expect(refused.stderr).toContain(
-      "Message the subagent with send_input or followup_task for the missing support",
-    )
+    expect(refused.stderr).toContain("Get the missing support for the report, then run")
     expect(refused.stderr).not.toMatch(FOREIGN_TOOLS)
   })
 
@@ -346,17 +343,17 @@ describe("help under the codex host", () => {
   test("dispatch, plan and record help name Codex's controls and the profile names", async () => {
     const dispatch = (await cli(["help", "assignment", "dispatch"])).stdout
     expect(dispatch).toContain("to the spawn_agent tool")
-    expect(dispatch).toContain("send_input or followup_task only for a warm continuation")
+    expect(dispatch).not.toContain("send_input")
     expect(dispatch).toContain("reads it with the shell tool")
     expect(dispatch).toContain("agents/<agent>.toml")
     const plan = (await cli(["help", "plan"])).stdout
-    expect(plan).toContain("continues a warm specialist, by send_input or followup_task")
+    expect(plan).not.toContain("send_input")
     expect(plan).toContain("agent_type")
     const record = (await cli(["help", "assignment", "record"])).stdout
     expect(record).toContain("the id spawn_agent returns")
     expect(record).not.toContain("a hook records")
     const close = (await cli(["help", "assignment", "close"])).stdout
-    expect(close).toContain("send_input or followup_task")
+    expect(close).not.toContain("send_input")
   })
 
   test("the help of Claude and Pi carries none of the codex words", async () => {

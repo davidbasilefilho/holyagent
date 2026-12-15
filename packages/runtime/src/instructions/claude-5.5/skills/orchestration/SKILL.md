@@ -21,15 +21,15 @@ Start an Assignment before its work begins and close it when its report or end i
 
 Every Assignment goes through `assignment dispatch`:
 
-1. Run `assignment dispatch` with typed flags (`--role` is the role the agent will have) or `--id <id>` for Ready work. Use its agent or warm agent; pass `effort` as Routes and agents says. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
-2. Start a single specialist with Agent. Use Workflow for several Assignments. A hook records a spawn; otherwise or on SendMessage, run `assignment record <id> --agent <agentId>` (`--failed` on failure).
+1. Run `assignment dispatch` with typed flags (`--role` is the role the agent will have) or `--id <id>` for Ready work. Use its agent; pass `effort` as Routes and agents says. Pass the `prompt` value verbatim. Keep the brief out of context. Name plugin files by literal absolute path from the directory above `scripts/`.
+2. Start a single specialist with Agent. Use Workflow for several Assignments. A hook records a spawn; otherwise run `assignment record <id> --agent <agentId>` (`--failed` on failure).
 3. Run `assignment close <id> --outcome <o> --report-file <path>` with the original file. Save notice-only reports verbatim. Add `--accept "<rationale>"` when evidence holds.
 
-Send gaps via SendMessage and close again; workflow agents need a draft with `--follow-up-of`.
+Fix an evidence gap with a corrected report and close again, or draft a follow-up with `--follow-up-of`.
 
 Use `assignment create`, then `plan`, and start from the route it recommends: it is advice, so size a fan-out to the list and run review and repair per item. A workflow is the strongest way to orchestrate here. When `plan` recommends one, run its two or more Assignments that belong together (parallel writers, writers followed by their independent reviews, a fan-out over a discovered list, or a review and repair round) as one workflow, with the script written inline as Workflow scripts says. Using this agent is the opt-in to Workflow; the existing permission checks still apply.
 
-Launch directly, with the host's agent tool, a single specialist and the ready writers `plan` lists when it recommends no workflow or a route requires direct launches. Keep work that continues a warm specialist out of the workflow, since a workflow agent cannot be messaged; resume the specialist when `plan` names it in `continues`.
+Launch directly, with the host's agent tool, a single specialist and the ready writers `plan` lists when it recommends no workflow or a route requires direct launches.
 
 ## Order of work
 
@@ -38,7 +38,7 @@ Launch directly, with the host's agent tool, a single specialist and the ready w
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
 - Size a fan-out over a discovered list to the list and to the CLI's writer budget and heavy-check lease: join list items that share ownership paths into one Assignment (the other overlap rules above govern the rest), dispatch no more writers than the budget accepts, and keep the full suite out of the items.
 - Repeat a round of work until a condition holds, never for a fixed count (discovery until a round finds nothing new). Read each round's reports before deciding the next one, since its Assignments come from them.
-- Give long mechanical work (paging, exporting) to fresh specialists in independent batches. Each Assignment names the file its results go to, outside the scratchpad and `.holyagent/` (specialists must not write there); you read that file.
+- Give long mechanical work (paging, exporting) to specialists in independent batches. Each Assignment names the file its results go to, outside the scratchpad and `.holyagent/` (specialists must not write there); you read that file.
 
 ## Routes and agents
 
@@ -102,4 +102,4 @@ Anything else (another or computed agent type, no `agentType`, `workflow()`, `sc
 
 Put in the script only the Assignments `assignment dispatch` dispatched; a writer it held `OverBudget`, and the review of its work, wait for a later workflow. A loop that repeats until a condition holds runs one round per workflow: read the returned ids, then the report files `assignment reports` writes, before creating the next round's Assignments.
 
-After launch, record each entry with `assignment record <id> --agent workflow:<run-id>/<id>`. After completion, `holyagent-cli assignment reports <journal.jsonl>` writes reports by label; the notice names the journal in its diagnostics as `<transcript dir>/journal.jsonl`. Close each Assignment with `--report-file`. An Assignment it does not list returned no result and has no running agent; a workflow agent cannot be messaged, so close it with `--outcome errored` once the run has completed, without further confirmation.
+After launch, record each entry with `assignment record <id> --agent workflow:<run-id>/<id>`. After completion, `holyagent-cli assignment reports <journal.jsonl>` writes reports by label; the notice names the journal in its diagnostics as `<transcript dir>/journal.jsonl`. Close each Assignment with `--report-file`. An Assignment it does not list returned no result and has no running agent; close it with `--outcome errored` once the run has completed, without further confirmation.

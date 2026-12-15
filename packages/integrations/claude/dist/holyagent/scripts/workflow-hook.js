@@ -492,9 +492,6 @@ function isString(input) {
 function isNumber(input) {
   return typeof input === "number";
 }
-function isBoolean(input) {
-  return typeof input === "boolean";
-}
 function isSymbol(input) {
   return typeof input === "symbol";
 }
@@ -1389,10 +1386,7 @@ var Number2 = /* @__PURE__ */ make((self, that) => {
   return self < that ? -1 : 1;
 });
 var mapInput = /* @__PURE__ */ dual(2, (self, f) => make((b1, b2) => self(f(b1), f(b2))));
-var isLessThan = (O) => dual(2, (self, that) => O(self, that) === -1);
 var isGreaterThan = (O) => dual(2, (self, that) => O(self, that) === 1);
-var isLessThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== 1);
-var isGreaterThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== -1);
 
 var none2 = () => none;
 var some2 = some;
@@ -4299,21 +4293,6 @@ function transformEffect(f) {
     transform: f
   });
 }
-function transformOptional(f) {
-  return makeGetter({
-    _tag: "TransformOptional",
-    transform: f
-  });
-}
-function transformOptionalEffect(f) {
-  return makeGetter({
-    _tag: "TransformOptionalEffect",
-    transform: f
-  });
-}
-function omit() {
-  return transformOptional(() => none2());
-}
 function Number3() {
   return transform(globalThis.Number);
 }
@@ -4514,16 +4493,6 @@ var Declaration = class extends ASTNodeImpl {
     return "<Declaration>";
   }
 };
-var Null = class extends ASTNodeImpl {
-  _tag = "Null";
-  getParser() {
-    return fromConst(this, null);
-  }
-  getExpected() {
-    return "null";
-  }
-};
-var null_ = /* @__PURE__ */ new Null;
 var Unknown = class extends ASTNodeImpl {
   _tag = "Unknown";
   getParser() {
@@ -4621,185 +4590,6 @@ function hasCheck(checks, id) {
   return checks.some((check) => check.annotations?.representation?.id === id || check._tag === "FilterGroup" && hasCheck(check.checks, id));
 }
 var number2 = /* @__PURE__ */ new Number4;
-var Boolean2 = class extends ASTNodeImpl {
-  _tag = "Boolean";
-  getParser() {
-    return fromRefinement(this, isBoolean);
-  }
-  getExpected() {
-    return "boolean";
-  }
-};
-var boolean = /* @__PURE__ */ new Boolean2;
-var Arrays = class extends ASTNodeImpl {
-  _tag = "Arrays";
-  isMutable;
-  elements;
-  rest;
-  encodingChecks;
-  constructor(isMutable, elements, rest, annotations, checks, encoding, context, encodingChecks) {
-    super(annotations, checks, encoding, context);
-    this.isMutable = isMutable;
-    this.elements = elements;
-    this.rest = rest;
-    this.encodingChecks = encodingChecks;
-    let hasOptional = false;
-    for (let i = 0;i < elements.length; i++) {
-      if (isOptional(elements[i])) {
-        hasOptional = true;
-      } else if (hasOptional) {
-        throw new Error("A required element cannot follow an optional element. ts(1257)");
-      }
-    }
-    if (hasOptional && rest.length > 1) {
-      throw new Error("A required element cannot follow an optional element. ts(1257)");
-    }
-    for (let i = 1;i < rest.length; i++) {
-      if (isOptional(rest[i])) {
-        throw new Error("An optional element cannot follow a rest element. ts(1266)");
-      }
-    }
-  }
-  getParser(compile, compileField = compile) {
-    const ast = this;
-    let elements;
-    let rest;
-    let itemRefinement;
-    const elementLen = ast.elements.length;
-    const tailLen = Math.max(0, ast.rest.length - 1);
-    function getParser(tailThreshold, index) {
-      if (index < elementLen) {
-        return elements[index];
-      } else if (index >= tailThreshold) {
-        return rest[index - tailThreshold + 1];
-      }
-      return rest[0];
-    }
-    const finish = (state) => {
-      const {
-        input,
-        len,
-        options
-      } = state;
-      if (ast.rest.length === 0 && len > elementLen) {
-        for (let i = elementLen;i < len; i++) {
-          const unexpected = new UnexpectedKey(ast, input[i], options);
-          const failure = addIssue(state, ast, new Pointer([i], unexpected));
-          if (failure)
-            return failure;
-        }
-      }
-      if (state.issues) {
-        return fail5(new Composite(ast, state.issues, input, options));
-      }
-      return succeed6(state.output);
-    };
-    const parse = (input, options) => {
-      const len = input.length;
-      const concurrency = options.concurrency === undefined ? 1 : resolveConcurrency(options.concurrency);
-      const output = [];
-      const refinement = concurrency === 1 ? itemRefinement : undefined;
-      let start = 0;
-      let item;
-      if (refinement !== undefined) {
-        while (start < len && refinement(item = input[start]))
-          output[start++] = item;
-        if (start === len)
-          return succeed6(output);
-      }
-      const state = {
-        ast,
-        getParser,
-        input,
-        len,
-        tailThreshold: Math.max(elementLen, len - tailLen),
-        output,
-        issues: undefined,
-        options
-      };
-      if (refinement !== undefined) {
-        const exit = rest[0].parser(item, options);
-        const terminal = stepArray(state, item, exit, start++);
-        if (terminal)
-          return terminal;
-      }
-      const end = ast.rest.length === 0 ? elementLen : Math.max(len, elementLen + tailLen);
-      const eff = concurrency === 1 ? parseArray(state, input, start, end) : parseArrayConcurrent(state, input, {
-        concurrency,
-        end
-      });
-      if (!eff)
-        return finish(state);
-      if (effectIsExit(eff))
-        return flatMapEager2(eff, () => finish(state));
-      let first = true;
-      return suspend2(() => {
-        if (!first)
-          return parse(input, options);
-        first = false;
-        return flatMap2(eff, () => finish(state));
-      });
-    };
-    return (input, options) => {
-      if (input === missing)
-        return missingExit;
-      try {
-        if (!Array.isArray(input)) {
-          return fail5(new InvalidType(ast, input, options));
-        }
-        if (!elements) {
-          elements = ast.elements.map((ast) => ({
-            ast,
-            parser: compileField(ast)
-          }));
-          rest = ast.rest.map((ast) => ({
-            ast,
-            parser: compileField(ast)
-          }));
-          if (elementLen === 0 && rest.length === 1)
-            itemRefinement = refinements.get(rest[0].parser);
-        }
-        return parse(input, options);
-      } catch (error) {
-        return die3(error);
-      }
-    };
-  }
-  recur(recur) {
-    const elements = mapOrSame(this.elements, recur);
-    const rest = mapOrSame(this.rest, recur);
-    return elements === this.elements && rest === this.rest ? this : new Arrays(this.isMutable, elements, rest, this.annotations, this.checks, undefined, this.context, this.encodingChecks);
-  }
-  flip(recur) {
-    return flipChecks(this.recur(recur));
-  }
-  getExpected() {
-    return "array";
-  }
-};
-function stepArray(s, item, exit, i) {
-  if (exit._tag === "Failure") {
-    return wrapPropertyKeyIssue(s, s.ast, i, exit);
-  }
-  const value = isSameExit(exit) ? item : exit[args];
-  if (value !== missing) {
-    s.output[i] = value;
-  } else {
-    const p = s.getParser(s.tailThreshold, i);
-    if (isOptional(p.ast))
-      return;
-    return addIssue(s, s.ast, new Pointer([i], new MissingKey(p.ast.context?.annotations)));
-  }
-}
-var parseArrayOptions = {
-  onItem(s, item, i) {
-    const value = i < s.len ? item : missing;
-    return s.getParser(s.tailThreshold, i).parser(value, s.options);
-  },
-  step: stepArray
-};
-var parseArray = /* @__PURE__ */ iterateEager()(parseArrayOptions);
-var parseArrayConcurrent = /* @__PURE__ */ iterateConcurrent()(parseArrayOptions);
 var wrapPropertyKeyIssue = (s, ast, key, exit) => {
   if (exit.cause.reasons.length === 0) {
     return exit;
@@ -6031,16 +5821,6 @@ function reverseBody(body, edge) {
   reprojected.add(out);
   return out;
 }
-function fromConst(ast, value) {
-  const succeed = value === 0 ? sameExit : succeed6(value);
-  return (input, options) => {
-    if (input === missing)
-      return missingExit;
-    if (input === value)
-      return succeed;
-    return fail5(new InvalidType(ast, input, options));
-  };
-}
 var refinements = /* @__PURE__ */ new WeakMap;
 function fromRefinement(ast, refinement) {
   const parser = (input, options) => {
@@ -6628,9 +6408,6 @@ var make6 = make5;
 var optionalKey2 = /* @__PURE__ */ lambda((schema) => make6(optionalKey(schema.ast), {
   schema
 }));
-var toEncoded2 = /* @__PURE__ */ lambda((schema) => make6(toEncoded(schema.ast), {
-  schema
-}));
 function Literal2(literal) {
   const out = make6(new Literal(literal), {
     literal,
@@ -6644,10 +6421,8 @@ function Literal2(literal) {
   return out;
 }
 var Unknown2 = /* @__PURE__ */ make6(unknown);
-var Null2 = /* @__PURE__ */ make6(null_);
 var String5 = /* @__PURE__ */ make6(string2);
 var Number5 = /* @__PURE__ */ make6(number2);
-var Boolean3 = /* @__PURE__ */ make6(boolean);
 function makeStruct(ast, fields) {
   return make6(ast, {
     fields,
@@ -6666,12 +6441,6 @@ function Record(key, value) {
     value
   });
 }
-var ArraySchema = /* @__PURE__ */ lambda((schema) => make6(new Arrays(false, [], [schema.ast]), {
-  value: schema
-}));
-var NonEmptyArray = /* @__PURE__ */ lambda((schema) => make6(new Arrays(false, [schema.ast], [schema.ast]), {
-  value: schema
-}));
 function makeUnion(ast, members) {
   return make6(ast, {
     members,
@@ -6700,7 +6469,6 @@ function Literals(literals) {
     }
   });
 }
-var NullOr = /* @__PURE__ */ lambda((self) => Union2([self, Null2]));
 function decodeTo2(to, transformation) {
   return (from) => {
     return make6(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough2()), {
@@ -6708,21 +6476,6 @@ function decodeTo2(to, transformation) {
       to
     });
   };
-}
-function toIssueEffect(self) {
-  if (effectIsExit(self) && self._tag === "Success") {
-    return self;
-  }
-  return catchCause2(self, (cause) => failCauseSync2(() => map3(cause, (error) => error.issue)));
-}
-function withDecodingDefaultKey(defaultValue, options) {
-  const fallback = mapEager2(toIssueEffect(defaultValue), some2);
-  const decode = transformOptionalEffect((input) => isSome2(input) ? succeed5(input) : fallback);
-  const encode = options?.encodingStrategy === "omit" ? omit() : passthrough();
-  return (self) => optionalKey2(toEncoded2(self)).pipe(decodeTo2(self, {
-    decode,
-    encode
-  }));
 }
 function instanceOf(constructor, annotations) {
   return declare((u) => u instanceof constructor, annotations);
@@ -6765,95 +6518,6 @@ function isBase64(annotations) {
     ...annotations
   });
 }
-function makeIsGreaterThanOrEqualTo(options) {
-  const gte = isGreaterThanOrEqualTo(options.order);
-  const formatter = options.formatter ?? format;
-  return (minimum, annotations) => {
-    return makeFilter2((input) => gte(input, minimum), {
-      expected: `a value greater than or equal to ${formatter(minimum)}`,
-      arbitraryConstraint: {
-        order: options.order,
-        minimum
-      },
-      ...options.annotate?.(minimum),
-      ...annotations
-    });
-  };
-}
-function makeIsBetween(deriveOptions) {
-  const greaterThanOrEqualTo = isGreaterThanOrEqualTo(deriveOptions.order);
-  const greaterThan = isGreaterThan(deriveOptions.order);
-  const lessThanOrEqualTo = isLessThanOrEqualTo(deriveOptions.order);
-  const lessThan = isLessThan(deriveOptions.order);
-  const formatter = deriveOptions.formatter ?? format;
-  return (options, annotations) => {
-    const gte = options.exclusiveMinimum ? greaterThan : greaterThanOrEqualTo;
-    const lte = options.exclusiveMaximum ? lessThan : lessThanOrEqualTo;
-    return makeFilter2((input) => gte(input, options.minimum) && lte(input, options.maximum), {
-      expected: `a value between ${formatter(options.minimum)}${options.exclusiveMinimum ? " (excluded)" : ""} and ${formatter(options.maximum)}${options.exclusiveMaximum ? " (excluded)" : ""}`,
-      arbitraryConstraint: {
-        order: deriveOptions.order,
-        minimum: options.minimum,
-        maximum: options.maximum,
-        ...options.exclusiveMinimum && {
-          exclusiveMinimum: true
-        },
-        ...options.exclusiveMaximum && {
-          exclusiveMaximum: true
-        }
-      },
-      ...deriveOptions.annotate?.(options),
-      ...annotations
-    });
-  };
-}
-function encodeNumberPayload(number) {
-  if (!globalThis.Number.isFinite(number)) {
-    throw new globalThis.RangeError(`Expected a finite number, got ${format(number)}`);
-  }
-  return number;
-}
-var isGreaterThanOrEqualTo2 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
-  order: Number2,
-  annotate: (minimum) => ({
-    representation: {
-      id: "effect/schema/isGreaterThanOrEqualTo",
-      payload: {
-        minimum: encodeNumberPayload(minimum)
-      }
-    },
-    toJsonSchema: () => ({
-      minimum
-    })
-  })
-});
-var isBetween = /* @__PURE__ */ makeIsBetween({
-  order: Number2,
-  annotate: (options) => {
-    const exclusiveMinimum = options.exclusiveMinimum ? true : undefined;
-    const exclusiveMaximum = options.exclusiveMaximum ? true : undefined;
-    const payload = {
-      minimum: encodeNumberPayload(options.minimum),
-      maximum: encodeNumberPayload(options.maximum),
-      ...exclusiveMinimum && {
-        exclusiveMinimum
-      },
-      ...exclusiveMaximum && {
-        exclusiveMaximum
-      }
-    };
-    return {
-      representation: {
-        id: "effect/schema/isBetween",
-        payload
-      },
-      toJsonSchema: () => ({
-        [exclusiveMinimum ? "exclusiveMinimum" : "minimum"]: options.minimum,
-        [exclusiveMaximum ? "exclusiveMaximum" : "maximum"]: options.maximum
-      })
-    };
-  }
-});
 function isInt(annotations) {
   return makeFilter2((n) => globalThis.Number.isSafeInteger(n), {
     expected: "an integer",
@@ -7783,410 +7447,6 @@ var cloudSync = (context, folder, script, directory, own) => endsTurn(context) &
 class Usage extends TaggedError2("Usage") {
 }
 
-class UnknownRecord extends TaggedError2("UnknownRecord") {
-  get message() {
-    return `Unknown ${this.kind} ${this.id}`;
-  }
-}
-
-class DuplicateRecord extends TaggedError2("DuplicateRecord") {
-  get message() {
-    return `A ${this.kind} with id ${this.id} already exists`;
-  }
-}
-
-class InvalidPath extends TaggedError2("InvalidPath") {
-  get message() {
-    return `Invalid path "${this.path}": ${this.reason}`;
-  }
-}
-
-class InvalidDraft extends TaggedError2("InvalidDraft") {
-}
-
-class MissingOwnership extends TaggedError2("MissingOwnership") {
-  get message() {
-    return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
-  }
-}
-
-class StaleRevision extends TaggedError2("StaleRevision") {
-  get message() {
-    return `Stale intent revision ${this.given}; the live revision is ${this.live}`;
-  }
-}
-
-class IntentClosed extends TaggedError2("IntentClosed") {
-  get message() {
-    return `Intent ${this.intentId} is closed; reopen it first`;
-  }
-}
-
-class IntentHasOpenWork extends TaggedError2("IntentHasOpenWork") {
-  get message() {
-    return `Intent ${this.intentId} has Running (${this.running.join(", ")}) or unaccepted (${this.unaccepted.join(", ")}) Assignments; settle them or give a reason to drop them`;
-  }
-}
-
-class InvalidTransition extends TaggedError2("InvalidTransition") {
-  get message() {
-    return `Cannot ${this.action} ${this.id} while it is ${this.state}`;
-  }
-}
-
-class DirectStartRefused extends TaggedError2("DirectStartRefused") {
-  get message() {
-    return `${this.id} cannot be started as direct work: ${this.reason}`;
-  }
-}
-
-class OwnershipConflict extends TaggedError2("OwnershipConflict") {
-  get message() {
-    return `${this.id} cannot start: ${this.runningId} is Running and owns an overlapping path (${this.path})`;
-  }
-}
-
-class OverBudget extends TaggedError2("OverBudget") {
-  get message() {
-    return `${this.id} stays Ready: ${this.running} writers are already Running on this machine and its budget is ${this.writers}, limited by ${this.limit} (${this.detail}). Wait for ${this.waitFor}, then dispatch it again by id`;
-  }
-}
-
-class DependencyNotAccepted extends TaggedError2("DependencyNotAccepted") {
-  get message() {
-    return `${this.id} cannot start: dependency ${this.dependency} ${this.reason}`;
-  }
-}
-
-class InsufficientAcceptance extends TaggedError2("InsufficientAcceptance") {
-  get message() {
-    return `Acceptance of ${this.id} rejected: ${this.detail}`;
-  }
-}
-
-class SpecialistMismatch extends TaggedError2("SpecialistMismatch") {
-  get message() {
-    return `Specialist ${this.agentId}: ${this.detail}`;
-  }
-}
-
-class SpecialistNotRecorded extends TaggedError2("SpecialistNotRecorded") {
-  get message() {
-    return `${this.id} has no recorded specialist, so it cannot be closed as Succeeded`;
-  }
-}
-
-class CriterionLocked extends TaggedError2("CriterionLocked") {
-  get message() {
-    return `Criterion ${this.id} is the user's; ${this.action} it only with a material update (--material)`;
-  }
-}
-
-class CriteriaChangeNotMaterial extends TaggedError2("CriteriaChangeNotMaterial") {
-  get message() {
-    return "Changing the goal criteria is a material change: it moves the revision and clears the baseline, so pass --material";
-  }
-}
-
-class AdditionWithoutWhy extends TaggedError2("AdditionWithoutWhy") {
-  get message() {
-    return `The addition "${this.text}" needs a why: checkable or guardrail`;
-  }
-}
-
-class UnknownCriterion extends TaggedError2("UnknownCriterion") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criterion ${this.ids.join(", ")}; ${this.known.length === 0 ? "it has none" : `it has ${this.known.join(", ")}`}`;
-  }
-}
-
-class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
-  get message() {
-    return `Intent ${this.intentId} already has its baseline at revision ${this.revision}; a criteria change clears it and a new revision allows another`;
-  }
-}
-
-class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
-  get message() {
-    return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
-  }
-}
-
-var Text = String5.check(isPattern2(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo2(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String5.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
-
-var CriterionId = String5.check(isPattern2(/^c[1-9]\d*$/));
-var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
-var AdditionWhy = Literals(["checkable", "guardrail"]);
-var GoalCriterion = Struct({
-  id: CriterionId,
-  text: Text,
-  source: Literals(["user", "addition"]),
-  why: optionalKey2(AdditionWhy),
-  kind: CriterionKind,
-  threshold: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"));
-var Baseline = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text),
-  revision: Revision,
-  at: Timestamp
-});
-var Goal = Struct({
-  criteria: ArraySchema(GoalCriterion),
-  issued: Int.check(isGreaterThanOrEqualTo2(0)),
-  assumptions: TextList,
-  baseline: optionalKey2(Baseline)
-}).check(makeFilter2((goal) => {
-  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
-  if (new Set(numbers).size !== numbers.length)
-    return "goal criteria have distinct ids";
-  if (numbers.some((number) => number > goal.issued))
-    return "a goal criterion id is within the ids issued";
-  return;
-}));
-var CriterionInput = Struct({
-  text: Text,
-  kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
-});
-var AdditionInput = Struct({
-  ...CriterionInput.fields,
-  why: optionalKey2(AdditionWhy)
-});
-var CriterionEdit = Struct({
-  id: CriterionId,
-  text: optionalKey2(Text),
-  kind: optionalKey2(CriterionKind),
-  threshold: optionalKey2(Text)
-});
-var GoalDraftFields = {
-  criteria: optionalKey2(ArraySchema(CriterionInput)),
-  additions: optionalKey2(ArraySchema(AdditionInput)),
-  assumptions: optionalKey2(TextList)
-};
-var GoalUpdateFields = {
-  ...GoalDraftFields,
-  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
-  removeCriteria: optionalKey2(ArraySchema(CriterionId))
-};
-var BaselineInput = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text)
-});
-
-var identifier2 = (kind) => String5.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`)));
-var IntentId = identifier2("intent");
-var AssignmentId = identifier2("assignment");
-var BranchId = identifier2("branch");
-var PullId = identifier2("pull");
-var AgentId = String5.check(isPattern2(/\S/));
-
-var Position = Int.check(isGreaterThanOrEqualTo2(1));
-var ItemRef = Union2([Position, Text]);
-var listEdit = (item) => Struct({
-  add: optionalKey2(ArraySchema(item)),
-  remove: optionalKey2(ArraySchema(ItemRef)),
-  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
-});
-var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
-
-var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
-var pathProblem = (path) => {
-  if (path.startsWith("/"))
-    return "absolute path";
-  if (UNSAFE_CHARACTERS.test(path))
-    return "character that is not portable";
-  for (const segment of path.split("/")) {
-    if (segment === "")
-      return "empty segment";
-    if (segment === "." || segment === "..")
-      return `"${segment}" segment`;
-    if (segment.endsWith(".") || segment.endsWith(" "))
-      return "trailing dot or space";
-  }
-  return;
-};
-var PortablePath = String5.check(makeFilter2((path) => pathProblem(path) ?? undefined));
-var WHOLE_TREE = ".";
-var ownershipProblem = (path) => {
-  if (path === WHOLE_TREE)
-    return;
-  const problem = pathProblem(path);
-  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
-};
-var OwnershipPath = String5.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
-
-var MAX_SNOOZE_STOPS = 100;
-var Snooze = Struct({
-  stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
-  userAnswer: Text,
-  at: Timestamp
-});
-var Parked = Struct({
-  reason: Text,
-  userAnswer: Text,
-  at: Timestamp
-});
-var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
-var ParkInput = Struct({ reason: Text, userAnswer: Text });
-var DAY_MS = 24 * 60 * 60 * 1000;
-
-var AssignmentRole = Struct({
-  name: Text,
-  kind: AgentKind,
-  focus: optionalKey2(Text)
-});
-
-var Dimension = Literals([
-  "behavior",
-  "regressions",
-  "tests",
-  "scope",
-  "style",
-  "repo-standards"
-]);
-var Criterion = Struct({
-  text: Text,
-  blocking: Boolean3,
-  dimension: Dimension
-});
-var CriterionInput2 = Struct({
-  ...Criterion.fields,
-  dimension: caseInsensitive(Dimension, "Dimension")
-});
-var Acceptance = Struct({
-  revision: Revision,
-  carriedFrom: optionalKey2(Revision),
-  rationale: Text,
-  criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text })),
-  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
-});
-var Specialist = Struct({
-  agentId: optionalKey2(AgentId),
-  direct: optionalKey2(Literal2(true)),
-  model: AgentModel,
-  effort: LaunchEffort,
-  tier: optionalKey2(Tier),
-  kind: optionalKey2(AgentKind),
-  intendedLaunch: optionalKey2(IntendedLaunch),
-  startedAt: Timestamp,
-  finishedAt: optionalKey2(Timestamp),
-  workTree: optionalKey2(Text)
-});
-var AssignmentState = Literals([
-  "Ready",
-  "Running",
-  "Succeeded",
-  "Failed",
-  "Cancelled"
-]);
-var OperationalResource = Struct({
-  kind: Literal2("local-path"),
-  target: Text
-});
-var AssignmentDraft = Struct({
-  intentId: IntentId,
-  intentRevision: Revision,
-  roleTask: RoleTaskName,
-  role: optionalKey2(Text),
-  objective: Text,
-  scope: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
-  constraints: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
-  criteria: NonEmptyArray(CriterionInput2),
-  evidence: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
-  ownershipPaths: TextList.pipe(withDecodingDefaultKey(succeed5([]))),
-  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
-  dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed5([]))),
-  independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed5([]))),
-  followUpOf: optionalKey2(AssignmentId),
-  serves: optionalKey2(ArraySchema(CriterionId)),
-  screen: optionalKey2(Boolean3)
-});
-var fields = {
-  id: AssignmentId,
-  intentId: IntentId,
-  intentRevision: Revision,
-  roleTask: RoleTask,
-  role: optionalKey2(AssignmentRole),
-  slug: Slug,
-  objective: Text,
-  state: AssignmentState,
-  scope: TextList,
-  constraints: TextList,
-  criteria: NonEmptyArray(Criterion),
-  evidence: TextList,
-  ownershipPaths: ArraySchema(OwnershipPath),
-  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
-  dependencies: ArraySchema(AssignmentId),
-  independentFrom: ArraySchema(AssignmentId),
-  followUpOf: optionalKey2(AssignmentId),
-  serves: optionalKey2(ArraySchema(CriterionId)),
-  screen: optionalKey2(Boolean3),
-  specialist: optionalKey2(Specialist),
-  result: optionalKey2(Text),
-  acceptance: optionalKey2(Acceptance),
-  snooze: optionalKey2(Snooze),
-  createdAt: Timestamp
-};
-var coherenceProblem = (row) => {
-  const { state, specialist, result, acceptance } = row;
-  if (state === "Ready")
-    return specialist || result || acceptance ? "a Ready Assignment has no run yet" : undefined;
-  if (state === "Running")
-    return specialist && !specialist.finishedAt && !result && !acceptance ? undefined : "a Running Assignment has a started specialist and no result";
-  if (!result)
-    return `a ${state} Assignment records its result`;
-  if (acceptance && state !== "Succeeded")
-    return "only a Succeeded Assignment can be accepted";
-  return;
-};
-var Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
-var Creation = Struct({ id: AssignmentId, now: Timestamp });
-var IMMUTABLE_ASSIGNMENT_FIELDS = {
-  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
-  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
-  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
-  slug: "it names the record's file and stays as the first objective made it",
-  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
-  specialist: "dispatch and record bind the specialist",
-  result: "the result is the specialist's report, recorded by assignment close",
-  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
-  snooze: "the reminder snooze changes only through assignment snooze",
-  createdAt: "the creation time is a record of history"
-};
-var AssignmentEdit = Struct({
-  objective: optionalKey2(Text),
-  role: optionalKey2(Text),
-  scope: optionalKey2(listEdit(Text)),
-  constraints: optionalKey2(listEdit(Text)),
-  criteria: optionalKey2(listEdit(CriterionInput2)),
-  evidence: optionalKey2(listEdit(Text)),
-  ownershipPaths: optionalKey2(listEdit(Text)),
-  operationalResources: optionalKey2(listEdit(OperationalResource)),
-  dependencies: optionalKey2(listEdit(AssignmentId)),
-  independentFrom: optionalKey2(listEdit(AssignmentId)),
-  serves: optionalKey2(listEdit(CriterionId)),
-  followUpOf: optionalKey2(NullOr(AssignmentId)),
-  screen: optionalKey2(Boolean3),
-  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
-});
-var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
-
 var WORKFLOW_AGENT_PREFIX = "workflow:";
 
 var CLAUDE_WORDS = {
@@ -8194,13 +7454,10 @@ var CLAUDE_WORDS = {
   workflowsUnavailable: "the Workflow tool is disabled or unavailable",
   agentTool: "Agent",
   readTool: "Read",
-  message: "SendMessage",
   confirmGone: "SendMessage or transcript",
-  askForSupport: "SendMessage the subagent",
-  askAgain: "SendMessage the missing support to the same subagent",
   workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
   journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not, or for a continued agent"
+  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
 };
 class GitFailed extends TaggedError2("GitFailed") {
   get message() {
@@ -8346,7 +7603,7 @@ var REFUSED_ERRORS = new Set([
   "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent intent use <id>`, or start one with `holyagent intent create`.",
@@ -8684,12 +7941,12 @@ function codePointToString(code) {
   return String.fromCharCode((code >> 10) + 55296, (code & 1023) + 56320);
 }
 var loneSurrogate2 = /(?:[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF])/;
-var Position2 = function Position(line, col) {
+var Position = function Position(line, col) {
   this.line = line;
   this.column = col;
 };
-Position2.prototype.offset = function offset(n) {
-  return new Position2(this.line, this.column + n);
+Position.prototype.offset = function offset(n) {
+  return new Position(this.line, this.column + n);
 };
 var SourceLocation = function SourceLocation(p, start, end) {
   this.start = start;
@@ -8702,7 +7959,7 @@ function getLineInfo(input, offset) {
   for (var line = 1, cur = 0;; ) {
     var nextBreak = nextLineBreak(input, cur, offset);
     if (nextBreak < 0) {
-      return new Position2(line, offset - cur);
+      return new Position(line, offset - cur);
     }
     ++line;
     cur = nextBreak;
@@ -11727,7 +10984,7 @@ pp$4.raise = function(pos, message) {
 pp$4.raiseRecoverable = pp$4.raise;
 pp$4.curPosition = function() {
   if (this.options.locations) {
-    return new Position2(this.curLine, this.pos - this.lineStart);
+    return new Position(this.curLine, this.pos - this.lineStart);
   }
 };
 var pp$3 = Parser.prototype;
@@ -13823,7 +13080,7 @@ Parser.acorn = {
   Parser,
   version: version2,
   defaultOptions,
-  Position: Position2,
+  Position,
   SourceLocation,
   getLineInfo,
   Node,

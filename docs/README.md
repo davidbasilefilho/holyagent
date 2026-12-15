@@ -4,7 +4,7 @@ HolyAgent turns a coding agent into a root that plans work as Intents and Assign
 
 It has two layers:
 
-- **Shared runtime** (`packages/runtime`): the domain (Intents, Assignments, the specialist routes, warm reuse), the state under `.holyagent/`, the `vcs` commands, the instruction text and the command surface the root calls.
+- **Shared runtime** (`packages/runtime`): the domain (Intents, Assignments, the specialist routes), the state under `.holyagent/`, the `vcs` commands, the instruction text and the command surface the root calls.
 - **Per-harness integrations** (`packages/integrations/*`): code that turns the runtime into a plugin for one harness. `packages/integrations/claude` generates the Claude Code plugin.
 
 HolyAgent maintains official support for [Claude Code](install/claude-code.md), [T3 Code with Pi](install/t3-pi.md), and [Codex](install/codex-native.md). Choose the route that matches your host in [INSTALL.md](../INSTALL.md).
