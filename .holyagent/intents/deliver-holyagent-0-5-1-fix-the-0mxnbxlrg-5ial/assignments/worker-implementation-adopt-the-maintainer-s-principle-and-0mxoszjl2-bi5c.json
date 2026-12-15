@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0mxoszjl2-bi5c",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 21,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the repository's human-first principle and Elysia-style commit convention",
+    "kind": "writer"
+  },
+  "slug": "adopt-the-maintainer-s-principle-and",
+  "objective": "Adopt the maintainer's principle and Elysia's commit and code conventions in this repository. His words: 'holyagent deve ser ergonomico para agentes e humanos, mas sendo humano. gostei dos commits do repositório, reformule a convenção pra usar isso. mesma coisa com o código no repo' (sources elysiajs/elysia and elysiajs/eden).",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-commit-convention (branch chore/elysia-commit-convention from dev 8ef23aff). Research to follow: /home/user/holyagent/.git/holyagent/reports/assignment-0mxors3mk-459b.md sections 2, 3 and 4 (grammar, the place table, the code-style traits)."
+  ],
+  "constraints": [
+    "Title grammar: an emoji shortcode then the Conventional type, strict pairs ':tada:' feat|perf|release, ':wrench:' fix, ':blue_book:' docs, ':broom:' chore|refactor|test|ci|build|style|revert; optional lowercase scope; release PR ':tada: release: HolyAgent <version>'. ASCII shortcodes as Elysia writes them, never Unicode.",
+    "Repo-only: distributed instruction text, the vcs core sources and the messages the product writes into users' repositories stay unchanged (research section 3.1); the squash body stays the PR description",
+    "Code style applies to touched code only: no .oxfmtrc.json change, no sweeping rewrites; AGENTS.md rules (Effect, Schema, Bun, JSDoc) win over Elysia where they conflict",
+    "README keeps exactly its six sections in order",
+    "No version-control writes and nothing under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "The branch-model title check in .github/workflows/validation.yml accepts the new grammar and refuses old-form, wrong-pair, typo, Unicode and malformed titles; its error text shows a new-form example",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A commit-msg step in hk.pkl runs a new scripts/commit-title.ts (Effect, tagged error naming the grammar) that refuses a bad first line and skips Merge, Revert, fixup!, squash! and amend! lines",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "One shared accept/refuse table drives both the workflow-pattern test and scripts/commit-title.test.ts; the new accept cases fail on the base pattern",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "scripts/reconcile-branches.ts writes ':broom: chore: reconcile main into dev after the release squash (#N)' and its test expects it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "AGENTS.md states the principle (ergonomic for agents and humans, human first), the title grammar with the pair table, and the touched-code style traits that fit its rules; docs/development.md and README.md follow, README linking to docs rather than repeating",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "bunx --no-install mise run build, check, lint and fmt:check exit 0 and the changed tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    ".github/workflows/validation.yml",
+    "hk.pkl",
+    "scripts/commit-title.ts",
+    "scripts/commit-title.test.ts",
+    "scripts/workflows.test.ts",
+    "scripts/reconcile-branches.ts",
+    "scripts/reconcile-branches.test.ts",
+    "AGENTS.md",
+    "docs/development.md",
+    "README.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:35:03.015Z"
+}
