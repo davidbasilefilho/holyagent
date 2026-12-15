@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0mxopaw0v-skkh",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 12,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "telemetry architect",
+    "kind": "reader",
+    "focus": "per-prompt usage across integrations"
+  },
+  "slug": "design-holyagent-telemetry-v2-so-the",
+  "objective": "Design HolyAgent telemetry v2 so the maintainer's telemetry repository holds what he asked for, consistently in Claude Code, Pi and Codex, and split the build into Assignments with disjoint ownership paths.",
+  "state": "Ready",
+  "scope": [
+    "Read dev (origin/dev) in the worktree /home/user/holyagent-budget-scratch (detached at origin/dev; read only). Also read PR #331 head in /home/user/holyagent-telemetry-schedule (scheduled sync; a security repair is being written there now) and the earlier audit at /home/user/holyagent-work/reports/assignment-0mxooty6c-7do0.md."
+  ],
+  "constraints": [
+    "Maintainer, verbatim: \"tem que ter uso de tokens de cada tipo de tokens, uso de tokens médio por turn (uma fala do usuário até parar, sem contar steering no meio) também com a distribuição de tipos de tokens. custo equivalente na api, latência de várias etapas incluindo o turn inteiro, tool calls, hooks / se não estiver separando por máquina de forma que não cause conflito de merge separe / também tem que ter os dados agregados de todas a sessões de cada máquina e de todas as máquinas / no meu repo tem só um events que não precisava existir e o que tá dentro desse dir poderia colocar na raiz, etc\"",
+    "Maintainer, verbatim: \"turn não, prompt. chama de prompt isso mas separa isso de steering\" / \"e também tem que separar, um prompt enviado primeiramente, steering, e um prompt na mesma sessão depois de ter terminado\" / \"e seria bom gerar um readme pro repo de telemetria de forma que dê pra visualizar os dados, com links para os READMEs de máquinas, e nos READMEs de máquinas tem os links pra READMEs de sessões\" / \"e também tem que contar subagentes e tudo mais / tudo de forma que funcione consistentemente nas integrações\" / \"e não tá usando o meu usuário\" (sync commits are authored \"HolyAgent telemetry\" instead of his git identity).",
+    "The telemetry repository is private and must never be named or linked from the public holyagent repository (code, docs, tests, fixtures). Records hold no prompt text, file paths, repository names or personal data: counts, durations, token numbers, model ids, closed enums.",
+    "Use the harnesses' own documented data (Claude Code hook inputs and transcript usage fields, Codex rollout or hook data, Pi session events); verify each field against current docs (Context7 or the vendor docs) or a real local file in this container, and mark a field Unknown where no source gives it. API-equivalent cost needs a primary price source per model; say where HolyAgent already keeps prices (routing data) or what source to add."
+  ],
+  "criteria": [
+    {
+      "text": "The design defines a prompt kind with three values (first prompt of a session, steering sent while a prompt is running, a later prompt after the previous one finished) and how each integration detects each kind.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design records per prompt the tokens of each type (input, output, cache read, cache write and any reasoning type a harness reports), subagent usage counted with the parent and also broken out, API-equivalent cost, and latency of the whole prompt, each tool call and each hook, with the data source per integration.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design gives a repository layout with no events directory, one directory per machine so concurrent syncs from different machines never touch the same file, session files under the machine, aggregates per machine and across all machines, and generated READMEs linking root to machines to sessions, plus how existing events/<machine>/ data migrates.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design makes sync commits use the configured git identity of the machine, with the fallback when none is set.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design splits the build into Assignments with objective, disjoint ownership paths, dependencies (including on PR #331), and tests that fail without each change, and folds or retires the earlier audit rows A, B2, C, D, E and F.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "design document",
+    "source citations per field"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-budget-scratch"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-telemetry-schedule"
+    },
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-work/reports"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T12:51:53.888Z"
+}
