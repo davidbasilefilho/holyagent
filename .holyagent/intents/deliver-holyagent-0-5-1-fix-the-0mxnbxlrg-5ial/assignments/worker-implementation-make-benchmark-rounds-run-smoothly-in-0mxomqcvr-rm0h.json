@@ -10,7 +10,7 @@
   },
   "slug": "make-benchmark-rounds-run-smoothly-in",
   "objective": "Make benchmark rounds run smoothly in this session's cloud container (4 cores, about 15 GiB free memory, one shared Claude plan whose 5-hour limit stops sessions), where rounds stalled: a plan-limit stop ended the runner with exit 2 and needed a manual rerun hours later, a HolyAgent session timed out at 50 minutes with 4 of 5 visions, and every run reinstalled the starter's dependencies into its own cache. Tune the runner in scripts/benchmark for this container while keeping both conditions treated alike.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -62,9 +62,50 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a2f76a0b4f2c62c09",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-15T11:40:03.982Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T11:40:03.982Z",
+    "finishedAt": "2026-12-15T11:48:17.198Z"
+  },
+  "result": "result: runner now waits out a stated plan-limit reset and resumes the run, defaults to a 90-minute session limit recorded in the manifest, and installs the starter through one shared per-round cache the sessions cannot write; gates pass.\nchanged: scripts/benchmark/{runner,main,schema,store,conditions,workspace}.ts; tests runner.test.ts, schema.test.ts, conditions.test.ts, assets.test.ts, new main.test.ts; docs/benchmark.md (all under /home/user/holyagent-bench-flow)\nchecks: bun test scripts/benchmark -> 0, 82 pass 0 fail; bunx --no-install mise run check -> 0; mise run lint -> 0; mise run fmt:check -> 0 (log: /home/user/holyagent-work/reports/assignment-0mxomqcvr-rm0h.check.log)\nblockers: none\nquestions: none\nnotes:\n- Design choices: wait = reset - now + 2 min margin (PLAN_LIMIT_MARGIN_MS); --max-wait-minutes default 330 (5 h window plus margin; a 300 default would refuse a full-window wait because of the margin). The wait is recorded as a try with new attempt outcome `plan-limit` (backoffMs = wait) and does not use rate-limit tries. A second limit carrying the same reset time stops the round (exit 2) instead of looping.\n- Manifest gained optional `timeoutMs` (optional so manifests of the round now running still decode). The attempt outcome enum gained `plan-limit`. A run's startedAt/endedAt span includes any plan-limit wait; the attempts list has the real session times.\n- The shared cache is `<out>/<round>/cache`, outside each run folder, so retries (which clear the run folder) keep it; only the runner writes it. prepareWorkspace takes it as a third argument and runs `bun install` with BUN_INSTALL_CACHE_DIR set to it; the session keeps its per-run cache and sandbox allowWrite as before; `deps.prepare` signature changed accordingly. listRuns skips folders without a manifest, so the cache folder is not listed as a run.\n- Did not run the tests against the base (no stash allowed); the new tests import new exports/fields and assert the wait, the refusal, the 90-minute default and the per-run and shared cache paths, so they cannot pass on the base.\n- Slow suite: bun test scripts/benchmark took ~116 s (existing capture/asset tests), the targeted four files take 0.5 s.\nevidence:\nWhen a session stops on the plan limit and states a reset time, the runner waits until that time plus a short margin, logs the wait, and resumes the same run without a rerun; a --max-wait-minutes flag (default covering one 5-hour window) bounds the wait, and with no reset time or a longer wait it stops with exit 2 as today: runner.ts runCell + planLimitWait; main.ts --max-wait-minutes (default 330, RUN_OPTIONS); tests in runner.test.ts \"a plan limit\" (wait + resume with injected clock/sleep, log line, margin, exact-bound, no reset time, longer wait, repeated reset) all pass; exit 2 path unchanged in main.ts.\nThe default per-session time limit is long enough for five visions with background agents on this machine (90 minutes), still set by --timeout-minutes and recorded in each run's manifest, and the same for both conditions: DEFAULT_TIMEOUT_MINUTES = 90 in runner.ts used by RUN_OPTIONS; manifest.timeoutMs written for both conditions; tests \"the session time limit\" in runner.test.ts and main.test.ts pass.\nRuns of one round share one install cache inside the round folder, so a starter's dependencies download once per round; the sandbox write allowance names that shared cache instead of a per-run one, and nothing outside the round folder becomes writable: revised split per the coordinator. The runner's prepareWorkspace `bun install` (before any session) uses the shared <out>/<round>/cache (roundCacheDirectory in store.ts), so the starter's dependencies download once per round. The session's BUN_INSTALL_CACHE_DIR and sandbox allowWrite (its only entry) name the per-run cache <run>/cache; the shared cache appears nowhere in the session settings (not in allowWrite, not in allowRead, not in env), so nothing outside the run folder is writable and no session can influence the next through it. runner.test.ts \"each run gets its own sandbox settings ... never the round's shared one\" (prepare cache = shared; env and allowWrite = per-run cache; settings JSON does not contain the shared path) and \"the shared cache survives a retried try\" pass; conditions.test.ts keeps the per-run cache path.\nTests cover the plan-limit wait and resume (with an injected clock and session), the max-wait refusal, the default limit, and the shared cache path in the session environment and sandbox settings; they fail without the change: runner.test.ts, main.test.ts, conditions.test.ts (per-run cache path unchanged), schema.test.ts; bun test scripts/benchmark -> 82 pass, 0 fail.\ndocs/benchmark.md describes the wait, the limit and the shared cache; mise run check, lint and fmt:check pass: docs/benchmark.md sections \"The login, limits and permissions\", \"Confinement\", \"Running the first round\", manifest and layout; mise run check/lint/fmt:check exit 0 each.\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxomqcvr-rm0h.diff\ncheck-log: /home/user/holyagent-work/reports/assignment-0mxomqcvr-rm0h.check.log\n",
+  "acceptance": {
+    "revision": 8,
+    "rationale": "Runner diff read: plan-limit wait and resume with a bounded, non-looping wait; 90-minute default recorded in the manifest; the shared round cache serves only the runner's pre-session install while sessions keep a per-run writable cache (deliberately tighter than the criterion's wording, so neither condition can affect the other). 82 benchmark tests, check, lint and fmt:check pass.",
+    "criteria": [
+      {
+        "criterion": "When a session stops on the plan limit and states a reset time, the runner waits until that time plus a short margin, logs the wait, and resumes the same run without a rerun; a --max-wait-minutes flag (default covering one 5-hour window) bounds the wait, and with no reset time or a longer wait it stops with exit 2 as today",
+        "support": "runner.ts runCell + planLimitWait; main.ts --max-wait-minutes (default 330, RUN_OPTIONS); tests in runner.test.ts \"a plan limit\" (wait + resume with injected clock/sleep, log line, margin, exact-bound, no reset time, longer wait, repeated reset) all pass; exit 2 path unchanged in main.ts."
+      },
+      {
+        "criterion": "The default per-session time limit is long enough for five visions with background agents on this machine (90 minutes), still set by --timeout-minutes and recorded in each run's manifest, and the same for both conditions",
+        "support": "DEFAULT_TIMEOUT_MINUTES = 90 in runner.ts used by RUN_OPTIONS; manifest.timeoutMs written for both conditions; tests \"the session time limit\" in runner.test.ts and main.test.ts pass."
+      },
+      {
+        "criterion": "Runs of one round share one install cache inside the round folder, so a starter's dependencies download once per round; the sandbox write allowance names that shared cache instead of a per-run one, and nothing outside the round folder becomes writable",
+        "support": "revised split per the coordinator. The runner's prepareWorkspace `bun install` (before any session) uses the shared <out>/<round>/cache (roundCacheDirectory in store.ts), so the starter's dependencies download once per round. The session's BUN_INSTALL_CACHE_DIR and sandbox allowWrite (its only entry) name the per-run cache <run>/cache; the shared cache appears nowhere in the session settings (not in allowWrite, not in allowRead, not in env), so nothing outside the run folder is writable and no session can influence the next through it. runner.test.ts \"each run gets its own sandbox settings ... never the round's shared one\" (prepare cache = shared; env and allowWrite = per-run cache; settings JSON does not contain the shared path) and \"the shared cache survives a retried try\" pass; conditions.test.ts keeps the per-run cache path."
+      },
+      {
+        "criterion": "Tests cover the plan-limit wait and resume (with an injected clock and session), the max-wait refusal, the default limit, and the shared cache path in the session environment and sandbox settings; they fail without the change",
+        "support": "runner.test.ts, main.test.ts, conditions.test.ts (per-run cache path unchanged), schema.test.ts; bun test scripts/benchmark -> 82 pass, 0 fail."
+      },
+      {
+        "criterion": "docs/benchmark.md describes the wait, the limit and the shared cache; mise run check, lint and fmt:check pass",
+        "support": "docs/benchmark.md sections \"The login, limits and permissions\", \"Confinement\", \"Running the first round\", manifest and layout; mise run check/lint/fmt:check exit 0 each."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxomqcvr-rm0h.diff"
+      },
+      {
+        "label": "check-log",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxomqcvr-rm0h.check.log"
+      }
+    ]
   },
   "createdAt": "2026-12-15T11:39:56.727Z"
 }
