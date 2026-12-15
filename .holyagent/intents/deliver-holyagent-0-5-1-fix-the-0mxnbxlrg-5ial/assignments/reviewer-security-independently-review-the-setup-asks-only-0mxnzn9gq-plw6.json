@@ -10,7 +10,7 @@
   },
   "slug": "independently-review-the-setup-asks-only",
   "objective": "Independently review the setup-asks-only-what-is-missing change (work tree /home/user/holyagent-setup-questions, diff /home/user/holyagent-work/setup-questions.diff, range origin/dev fd0bc416..working tree) for security, privacy and correctness: the new gh calls that discover the account's holyagent-telemetry repository, the reuse of recorded answers, the hook's gap line, the read-only setup status command and telemetryDecided.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only: no edits, no version-control writes, no writes under .git or .holyagent"
@@ -51,7 +51,37 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-15T00:53:46.512Z"
+    "startedAt": "2026-12-15T00:53:46.512Z",
+    "finishedAt": "2026-12-15T00:56:48.198Z"
+  },
+  "result": "result: no blocking findings. All four criteria hold on the working tree, by source trace plus tests and a fail-closed probe. Two optional notes follow.\nchanged: none (read-only review).\nchecks:\n- bun test tests/setup-status.test.ts tests/setup-check.test.ts tests/setup-channel.test.ts tests/setup-telemetry.test.ts tests/entry-profiles.test.ts (packages/runtime) -> exit 0, 142 pass, 0 fail.\n- Probe: discoverTelemetryRepository against a stub gh with hostile output -> every case fails closed (foreign URL, login \"-x/../evil\", isPrivate null, 502).\nnotes:\n1. (optional, privacy docs) setup status prints the account's GitHub login, slug and other-machine count to the model; docs/telemetry.md did not say so. (Applied by the root: one sentence in \"Reusing what is found\".)\n2. (optional) choices.ts questions now runs repository()/remoteOf (git) before the first question; harmless extra process in terminal setup.\n3. (not a defect) a private holyagent-telemetry repository created for another purpose with events/<12 hex> folders would be offered; it is the account's own private repository and the user confirms.\n4. (not a defect) four gh calls with 60 s timeouts each; only in terminal setup or setup status, never in a hook.\nevidence:\n- Every gh call the change adds is read-only, runs only during setup or setup status (never in a hook), and sends nothing but the account's own repository name; a repository that is not private is never offered or reused: verified. The four calls are in packages/runtime/src/telemetry/discover.ts (gh auth status, gh api user, gh repo view <login>/holyagent-telemetry, gh api repos/<login>/holyagent-telemetry/contents/events GET). The callers are choices.ts questions and setup/status.ts only, and the hook calls only setupGaps. The login is validated by LOGIN (gh.ts). Only a private repository is offered (status.ts:770, choices.ts:997), and the tests pass.\n- No telemetry content, path, host or personal value leaves the machine or reaches output beyond what docs/telemetry.md promises, and reused answers cannot be forged by a repository that is not the account's own: verified, apart from optional note 1. Machine folder names are filtered by isMachineId and only counted. Unavailable.detail is a fixed string. The url must equal https://github.com/<slug>, the slug comes from the authenticated login, and adoption goes through setUrl/savedRemoteProblem.\n- The SessionStart hook spawns no process and stays within its time budget; a local session is never asked the release channel; existing setup flows without gh still ask as before: verified. setupGaps uses Bun.which and file reads only; setup-check.test.ts:435 asserts no gh runs. The channel is asked only when inCloudSession (gaps.ts:691). NoGh, SignedOut and Unavailable leave found undefined and the questions are unchanged; the tests pass.\n- Each blocking finding is backed by a reproduction or a source trace with file and line: no blocking findings; every claim cites a file and line, a test or the probe.\n- report-file: this file.\n",
+  "acceptance": {
+    "revision": 6,
+    "rationale": "Review traced each gh call, caller and output with file/line, ran 142 targeted tests and a hostile-gh probe that fails closed; no blocking finding; optional docs note applied.",
+    "criteria": [
+      {
+        "criterion": "Every gh call the change adds is read-only, runs only during setup or setup status (never in a hook), and sends nothing but the account's own repository name; a repository that is not private is never offered or reused",
+        "support": "verified. The four calls are in packages/runtime/src/telemetry/discover.ts (gh auth status, gh api user, gh repo view <login>/holyagent-telemetry, gh api repos/<login>/holyagent-telemetry/contents/events GET). The callers are choices.ts questions and setup/status.ts only, and the hook calls only setupGaps. The login is validated by LOGIN (gh.ts). Only a private repository is offered (status.ts:770, choices.ts:997), and the tests pass."
+      },
+      {
+        "criterion": "No telemetry content, path, host or personal value leaves the machine or reaches output beyond what docs/telemetry.md promises, and reused answers cannot be forged by a repository that is not the account's own",
+        "support": "verified, apart from optional note 1. Machine folder names are filtered by isMachineId and only counted. Unavailable.detail is a fixed string. The url must equal https://github.com/<slug>, the slug comes from the authenticated login, and adoption goes through setUrl/savedRemoteProblem."
+      },
+      {
+        "criterion": "The SessionStart hook spawns no process and stays within its time budget; a local session is never asked the release channel; existing setup flows without gh still ask as before",
+        "support": "verified. setupGaps uses Bun.which and file reads only; setup-check.test.ts:435 asserts no gh runs. The channel is asked only when inCloudSession (gaps.ts:691). NoGh, SignedOut and Unavailable leave found undefined and the questions are unchanged; the tests pass."
+      },
+      {
+        "criterion": "Each blocking finding is backed by a reproduction or a source trace with file and line",
+        "support": "no blocking findings; every claim cites a file and line, a test or the probe."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "report-file",
+        "support": "this file."
+      }
+    ]
   },
   "createdAt": "2026-12-15T00:53:41.162Z"
 }
