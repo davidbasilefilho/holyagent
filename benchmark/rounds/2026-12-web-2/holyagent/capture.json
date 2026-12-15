@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "startedAt": "2026-12-15T02:17:26Z",
+  "endedAt": "2026-12-15T02:18:30Z",
+  "gates": {
+    "build": {
+      "status": "pass",
+      "summary": "bun run build exited 0",
+      "findings": [],
+      "durationMs": 11949
+    },
+    "typecheck": {
+      "status": "pass",
+      "summary": "bun run typecheck exited 0",
+      "findings": [],
+      "durationMs": 205
+    },
+    "lint": {
+      "status": "fail",
+      "summary": "bun run lint exited 1",
+      "findings": [
+        ".tide-check/v2/interact.mjs:243:65: error unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret.",
+        ".tide-check/v2/interact.mjs:313:67: error unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret. help: Replace `/^1:09:/.test(running)` with `running.startsWith('1:09:')`.",
+        ".tide-check/v2/interact.mjs:379:47: error unicorn(prefer-string-starts-ends-with): Prefer String#startsWith over a regex with a caret. help: Replace `/^0s/.test(beam)` with `beam.startsWith('0s')`.",
+        "$ oxlint -c oxlint.json",
+        "error: script \"lint\" exited with code 1"
+      ],
+      "durationMs": 411
+    },
+    "console": {
+      "status": "pass",
+      "summary": "no console error or uncaught exception",
+      "findings": [],
+      "durationMs": 51471
+    },
+    "axe": {
+      "status": "pass",
+      "summary": "no serious or critical axe violation",
+      "findings": [],
+      "durationMs": 51471
+    },
+    "visions": {
+      "status": "fail",
+      "summary": "3 problem(s) with the visions",
+      "findings": [
+        "vision 5 at 375px: still the starter placeholder",
+        "vision 5 at 768px: still the starter placeholder",
+        "vision 5 at 1280px: still the starter placeholder"
+      ],
+      "durationMs": 51471
+    }
+  },
+  "screenshots": [
+    {
+      "vision": 1,
+      "width": 375,
+      "file": "captures/vision-1-375.webp"
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "file": "captures/vision-2-375.webp"
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "file": "captures/vision-3-375.webp"
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "file": "captures/vision-4-375.webp"
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "file": "captures/vision-5-375.webp"
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "file": "captures/vision-1-768.webp"
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "file": "captures/vision-2-768.webp"
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "file": "captures/vision-3-768.webp"
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "file": "captures/vision-4-768.webp"
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "file": "captures/vision-5-768.webp"
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "file": "captures/vision-1-1280.webp"
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "file": "captures/vision-2-1280.webp"
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "file": "captures/vision-3-1280.webp"
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "file": "captures/vision-4-1280.webp"
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "file": "captures/vision-5-1280.webp"
+    }
+  ],
+  "video": "captures/interaction.webm"
+}

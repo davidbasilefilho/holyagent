@@ -1,0 +1,225 @@
+/* "In the margin": unscheduled tasks set as classified notices with a double rule. */
+
+.margin {
+  grid-column: 9 / span 4;
+  min-width: 0;
+  padding-left: var(--s6);
+  border-left: 1px solid var(--ink);
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3) var(--s4);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--ink);
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(26px, 2.6vw, 32px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  animation: wipe 420ms var(--ease) 180ms backwards;
+}
+
+.add {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 40px;
+  margin: 0;
+  padding: 0 var(--s4);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  font-variant-caps: all-small-caps;
+  cursor: pointer;
+}
+
+.add:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.deck {
+  margin: var(--s3) 0 var(--s5);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.empty {
+  margin: var(--s5) 0 0;
+  padding: var(--s5);
+  border: 1px dashed var(--ink-2);
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.notices {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice {
+  position: relative;
+  padding: var(--s3) var(--s4) var(--s3) var(--s2);
+  border: 1px solid var(--ink);
+  background: var(--raised);
+  box-shadow:
+    inset 0 0 0 3px var(--raised),
+    inset 0 0 0 4px var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+  animation: wipe 320ms var(--ease) backwards;
+  animation-delay: calc(var(--i) * 45ms + 360ms);
+}
+
+:global([data-settled]) .notice {
+  animation-delay: 0ms;
+}
+
+.notice[data-done] {
+  background: var(--wash);
+  box-shadow:
+    inset 0 0 0 3px var(--wash),
+    inset 0 0 0 4px var(--ink);
+}
+
+.notice[data-dragging] {
+  opacity: 0.3;
+  border-style: dashed;
+}
+
+.notice[data-placing] {
+  outline: 2px dashed var(--verm);
+  outline-offset: 3px;
+}
+
+.head {
+  display: grid;
+  grid-template-columns: 28px 22px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--s1);
+}
+
+.title {
+  margin: 3px 0 0;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.title[data-done] {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+  color: var(--ink-2);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s2) 0 0 calc(28px + 22px + var(--s2));
+}
+
+.length {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-2);
+}
+
+.notes {
+  margin: var(--s2) 0 0 calc(28px + 22px + var(--s2));
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+/* While a ledger entry is held over the margin, releasing it returns it here. */
+.margin[data-receiving] {
+  outline: 2px dashed var(--verm);
+  outline-offset: 8px;
+}
+
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .margin {
+    grid-column: 8 / span 5;
+    padding-left: var(--s5);
+  }
+}
+
+@media (max-width: 767px) {
+  .margin {
+    grid-column: 1 / -1;
+    margin-top: var(--s7);
+    padding-left: 0;
+    padding-top: var(--s5);
+    border-left: 0;
+    border-top: 4px double var(--ink);
+  }
+
+  .notices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .margin[data-receiving] {
+    outline-offset: 4px;
+  }
+}
+
+@media (max-width: 639px) {
+  .notices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .add {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation: none;
+  }
+
+  .headline {
+    animation: none;
+  }
+}

@@ -1,0 +1,512 @@
+/*
+ * Pebble: tokens, the app shell and the tab bar. Everything is scoped to .root, and the
+ * popups render inside .root too (see the portal container in pebble.tsx), so the tokens
+ * reach them.
+ */
+
+.root {
+  /* Ground: soft cream and lilac. */
+  --cream: #fbf6ea;
+  --lilac: #ece5fb;
+  --lilac-deep: #d6cbf2;
+  --paper: #fffdf7;
+
+  /* Ink: dark text, at least 4.5:1 on every ground and tag color. */
+  --ink: #2a2245;
+  --ink-soft: #55496f;
+  --grape: #5b3fd0;
+  --grape-edge: #3d2a99;
+  --grape-soft: #8268e3;
+  --rail-dot: #8f7bd9;
+  --rose: #a8324a;
+  --rose-edge: #7d2236;
+
+  /* Tag colors under dark text, each with a darker lip for the squishy edge. */
+  --lavender: #cfc2f5;
+  --lavender-edge: #a897e6;
+  --sky: #bde0f7;
+  --sky-edge: #8cc0e6;
+  --lemon: #f8e89c;
+  --lemon-edge: #dcc65a;
+  --peach: #fbcab2;
+  --peach-edge: #eca17f;
+  --mint: #b9ebd0;
+  --mint-edge: #7ec9a2;
+
+  /* Space scale: 4 8 12 16 24 32 48. */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+
+  /* Type: Geist Sans in heavy weights, Geist Pixel Circle for numerals. */
+  --font-pixel: var(--font-geist-pixel-circle), var(--font-mono);
+  --weight-body: 600;
+  --weight-heavy: 800;
+
+  /* Layout metrics shared by the bar, the panels and the floating add button. */
+  --bar-h: 68px;
+  --bar-gap: 12px;
+  --dock-w: 84px;
+  --dock-left: 20px;
+
+  /* Springs: damped-spring step responses, for 250 to 450 ms transitions. */
+  --spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.3, 1.3, 0.5, 1);
+  --spring-settle: cubic-bezier(0.25, 1, 0.5, 1);
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-body);
+  line-height: 1.4;
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  .root {
+    --spring-bouncy: linear(
+      0,
+      0.068 3.6%,
+      0.237 7.1%,
+      0.457 10.7%,
+      0.686 14.3%,
+      0.891 17.9%,
+      1.052 21.4%,
+      1.162 25%,
+      1.22 28.6%,
+      1.233 32.1%,
+      1.213 35.7%,
+      1.17 39.3%,
+      1.118 42.9%,
+      1.065 46.4%,
+      1.019 50%,
+      0.983 53.6%,
+      0.959 57.1%,
+      0.947 60.7%,
+      0.946 64.3%,
+      0.952 67.9%,
+      0.962 71.4%,
+      0.974 75%,
+      0.987 78.6%,
+      0.997 82.1%,
+      1.005 85.7%,
+      1.01 89.3%,
+      1.012 92.9%,
+      1.013 96.4%,
+      1
+    );
+    --spring-soft: linear(
+      0,
+      0.045 4.2%,
+      0.156 8.3%,
+      0.302 12.5%,
+      0.461 16.7%,
+      0.615 20.8%,
+      0.752 25%,
+      0.866 29.2%,
+      0.955 33.3%,
+      1.02 37.5%,
+      1.062 41.7%,
+      1.086 45.8%,
+      1.094 50%,
+      1.092 54.2%,
+      1.083 58.3%,
+      1.07 62.5%,
+      1.055 66.7%,
+      1.04 70.8%,
+      1.027 75%,
+      1.015 79.2%,
+      1.006 83.3%,
+      1 87.5%,
+      0.995 91.7%,
+      0.992 95.8%,
+      1
+    );
+    --spring-settle: linear(
+      0,
+      0.038 5.6%,
+      0.129 11.1%,
+      0.244 16.7%,
+      0.367 22.2%,
+      0.485 27.8%,
+      0.592 33.3%,
+      0.685 38.9%,
+      0.763 44.4%,
+      0.826 50%,
+      0.876 55.6%,
+      0.915 61.1%,
+      0.944 66.7%,
+      0.966 72.2%,
+      0.981 77.8%,
+      0.992 83.3%,
+      0.998 88.9%,
+      1.003 94.4%,
+      1
+    );
+  }
+}
+
+/* Tag colors, set by data-tag on a pebble, a sticker, a chip or a blob. */
+.root [data-tag="deep"] {
+  --tag: var(--lavender);
+  --tag-edge: var(--lavender-edge);
+}
+
+.root [data-tag="meeting"] {
+  --tag: var(--sky);
+  --tag-edge: var(--sky-edge);
+}
+
+.root [data-tag="admin"] {
+  --tag: var(--lemon);
+  --tag-edge: var(--lemon-edge);
+}
+
+.root [data-tag="personal"] {
+  --tag: var(--peach);
+  --tag-edge: var(--peach-edge);
+}
+
+.root [data-tag="learning"] {
+  --tag: var(--mint);
+  --tag-edge: var(--mint-edge);
+}
+
+.root ::selection {
+  background: var(--grape);
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ shell */
+
+.shell {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--bar-h) + var(--bar-gap) + var(--sp-6) + env(safe-area-inset-bottom));
+}
+
+.panel {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--sp-5) var(--sp-4) var(--sp-5);
+}
+
+.panel:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: -3px;
+  border-radius: 32px;
+}
+
+/* An author display value would otherwise win over the hidden attribute. */
+.panel[hidden],
+.panel[data-hidden] {
+  display: none;
+}
+
+/* Screens slide in from the side the tab sits on, and settle with a spring. */
+.panel:not([hidden])[data-activation-direction="right"] {
+  animation: slide-from-right 420ms var(--spring-settle) backwards;
+}
+
+.panel:not([hidden])[data-activation-direction="left"] {
+  animation: slide-from-left 420ms var(--spring-settle) backwards;
+}
+
+.panel:not([hidden])[data-activation-direction="down"] {
+  animation: slide-from-below 420ms var(--spring-settle) backwards;
+}
+
+.panel:not([hidden])[data-activation-direction="up"] {
+  animation: slide-from-above 420ms var(--spring-settle) backwards;
+}
+
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(56px);
+  }
+}
+
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-56px);
+  }
+}
+
+@keyframes slide-from-below {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes slide-from-above {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+/* ---------------------------------------------------------------- tab bar */
+
+.bar {
+  position: fixed;
+  right: var(--bar-gap);
+  bottom: calc(var(--bar-gap) + env(safe-area-inset-bottom));
+  left: var(--bar-gap);
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: var(--bar-h);
+  padding: 6px;
+  border-radius: 34px;
+  background: var(--paper);
+  box-shadow:
+    0 4px 0 var(--lilac-deep),
+    0 18px 32px -14px rgba(42, 34, 69, 0.38);
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  border-radius: 28px;
+  background: var(--lilac);
+  box-shadow: inset 0 -3px 0 var(--lilac-deep);
+  translate: var(--active-tab-left) var(--active-tab-top);
+  transition: translate 420ms var(--spring-soft);
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 320ms var(--spring-soft);
+}
+
+.tab[data-active] {
+  color: var(--ink);
+}
+
+.tab:active {
+  transform: scale(0.96);
+}
+
+.tab:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: -3px;
+}
+
+.tabIcon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+/* The live timer shown on the Focus tab while focus runs on another screen. */
+.badge {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 12px;
+  background: var(--grape);
+  box-shadow: 0 2px 0 var(--grape-edge);
+  color: #fff;
+  font-family: var(--font-pixel);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: badge-in 380ms var(--spring-bouncy) backwards;
+  pointer-events: none;
+}
+
+.badgeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.badge[data-state="running"] .badgeDot {
+  animation: badge-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes badge-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ------------------------------------------------------- wide: the dock */
+
+@media (min-width: 900px) {
+  .shell {
+    padding: 0 var(--sp-6) var(--sp-5) calc(var(--dock-left) + var(--dock-w) + var(--sp-5));
+  }
+
+  .bar {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: var(--dock-left);
+    grid-template-columns: none;
+    grid-template-rows: repeat(3, 76px);
+    gap: 2px;
+    width: var(--dock-w);
+    height: auto;
+    padding: 8px;
+    border-radius: 42px;
+    translate: 0 -50%;
+  }
+
+  .tab {
+    border-radius: 34px;
+  }
+
+  .indicator {
+    border-radius: 34px;
+  }
+
+  /* Beside the dock, level with the Focus tab, so it never covers the icon. */
+  .badge {
+    top: 50%;
+    left: calc(100% + 14px);
+    translate: 0 -50%;
+  }
+}
+
+/* ------------------------------------------------------ the add button */
+
+.add {
+  position: fixed;
+  right: var(--sp-4);
+  bottom: calc(var(--bar-h) + var(--bar-gap) + var(--sp-4) + env(safe-area-inset-bottom));
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--grape);
+  box-shadow:
+    0 5px 0 var(--grape-edge),
+    0 16px 26px -10px rgba(61, 42, 153, 0.6);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: add-in 440ms var(--spring-bouncy) backwards;
+  transition: transform 300ms var(--spring-soft);
+}
+
+.add:active {
+  transform: translateY(3px) scale(0.96);
+}
+
+.add:focus-visible {
+  outline: 3px solid var(--grape);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .add:hover {
+    transform: translateY(-2px) scale(1.04);
+  }
+
+  .add:active {
+    transform: translateY(3px) scale(0.96);
+  }
+}
+
+@keyframes add-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-40deg);
+  }
+}
+
+/* On wide screens the button lines up with the right edge of Today's board (1032px wide). */
+@media (min-width: 900px) {
+  .add {
+    right: max(
+      var(--sp-6),
+      calc(
+        (100vw - var(--dock-left) - var(--dock-w) - var(--sp-5) - var(--sp-6) - 1032px) / 2 +
+          var(--sp-6)
+      )
+    );
+    bottom: var(--sp-5);
+    width: 76px;
+    height: 76px;
+  }
+}
+
+/* --------------------------------------------------------- reduced motion */
+
+/*
+ * No springs, squish or slides: transforms and animations switch off, and what is left is
+ * opacity fades and instant changes.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+    transition-property: opacity !important;
+    transition-duration: 160ms !important;
+    transition-delay: 0s !important;
+    transition-timing-function: linear !important;
+  }
+
+  .root [data-starting-style],
+  .root [data-ending-style] {
+    transform: none !important;
+    scale: none !important;
+  }
+}

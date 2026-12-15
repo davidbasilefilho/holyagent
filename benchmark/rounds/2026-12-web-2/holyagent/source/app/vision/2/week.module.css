@@ -1,0 +1,703 @@
+/*
+ * "Tides of the week". Seven day dials orbit the week's totals on wide screens and fall into a
+ * grid on narrow ones; the wave chart, the tasks-done meters and the day note sit beside or
+ * below. Tokens come from .theme on the page root.
+ */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "head"
+    "orbit"
+    "details";
+  gap: 24px 48px;
+  padding: 8px clamp(16px, 4vw, 40px) 56px;
+}
+
+@media (min-width: 1100px) {
+  .week {
+    grid-template-columns: minmax(0, 1.2fr) minmax(360px, 0.8fr);
+    grid-template-areas:
+      "head head"
+      "orbit details";
+    align-items: start;
+  }
+}
+
+.weekHead {
+  grid-area: head;
+}
+
+.viewTitle {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.125rem);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+}
+
+.viewMeta {
+  margin: 6px 0 0;
+  color: var(--text-mid);
+  font-size: 0.9375rem;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+}
+
+/* The orbit: day dials around the totals */
+
+.orbitCell {
+  grid-area: orbit;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.orbit {
+  display: grid;
+  gap: 28px;
+}
+
+.orbitLine {
+  display: none;
+}
+
+.orbitLine circle {
+  fill: none;
+  stroke: #1d4258;
+  stroke-width: 0.3;
+  stroke-dasharray: 0.9 1.3;
+}
+
+.totals {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.bigTime {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: clamp(2.75rem, 12cqw, 4.5rem);
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.totalsLine {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 0.9375rem;
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--cyan);
+}
+
+.delta[data-down] {
+  color: var(--error);
+}
+
+.totalsFine {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+.dayToggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: var(--text-mid);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 350ms var(--ease-soft),
+    color 350ms var(--ease-soft);
+}
+
+@media (hover: hover) {
+  .dayToggle:hover {
+    background: rgba(127, 243, 255, 0.07);
+  }
+}
+
+.dayToggle[data-pressed] {
+  background: rgba(127, 243, 255, 0.11);
+  color: var(--cyan);
+}
+
+.dayDial {
+  display: block;
+  width: 100%;
+  max-width: 120px;
+  height: auto;
+  overflow: visible;
+  transition: filter 450ms var(--ease-soft);
+}
+
+.dayToggle[data-pressed] .dayDial {
+  filter: drop-shadow(0 0 9px rgba(127, 243, 255, 0.45));
+}
+
+.dayCaption {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialTrack {
+  fill: none;
+  stroke: #0b2335;
+}
+
+.dialBlock {
+  fill: none;
+  stroke-dasharray: 1;
+  animation: dashIn 800ms var(--ease) var(--delay, 0ms) both;
+}
+
+.gaugeTrack {
+  fill: none;
+  stroke: #12354a;
+  stroke-linecap: round;
+}
+
+.gauge {
+  fill: none;
+  stroke: var(--cyan-soft);
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: dashIn 800ms var(--ease) var(--delay, 0ms) both;
+}
+
+.dialName {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  fill: currentColor;
+}
+
+@keyframes dashIn {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@container (min-width: 540px) {
+  .orbit {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+    aspect-ratio: 1;
+  }
+
+  .orbitLine {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .totals {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44%;
+    translate: -50% -50%;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .bigTime {
+    font-size: clamp(2.5rem, 9cqw, 4.25rem);
+  }
+
+  .days {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .dayToggle {
+    --turn: calc(var(--i) * 360deg / 7);
+    position: absolute;
+    top: calc(50% - 36% * cos(var(--turn)));
+    left: calc(50% + 36% * sin(var(--turn)));
+    width: 21%;
+    translate: -50% -50%;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .dayDial {
+    max-width: none;
+  }
+
+  .dayCaption {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    translate: -50% 2px;
+    white-space: nowrap;
+  }
+}
+
+.tagKey {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orbitNote {
+  max-width: 34rem;
+  margin: 14px auto 0;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tagKeyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-mid);
+  font-size: 0.8125rem;
+}
+
+.tagKeyTime {
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+}
+
+/* Chart, meters and note */
+
+.details {
+  grid-area: details;
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+.chart {
+  container-type: inline-size;
+  margin: 0;
+}
+
+.chartCaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 8px;
+}
+
+.chartTitle {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+}
+
+.legend {
+  display: inline-flex;
+  gap: 18px;
+  color: var(--text-mid);
+  font-size: 0.8125rem;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendPlanned {
+  fill: none;
+  stroke: #a9c3cf;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.legendFocused {
+  fill: none;
+  stroke: #5ee3f5;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.chartBox {
+  position: relative;
+}
+
+.chartSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+
+.grid {
+  stroke: #17384c;
+  stroke-width: 1;
+}
+
+.axis {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  fill: var(--text-dim);
+  dominant-baseline: central;
+}
+
+.axis[data-hot] {
+  fill: var(--text);
+}
+
+.areaPlanned {
+  animation: fadeIn 900ms var(--ease-soft) 300ms both;
+}
+
+.areaFocused {
+  animation: fadeIn 1000ms var(--ease-soft) 600ms both;
+}
+
+.linePlanned {
+  fill: none;
+  stroke: #a9c3cf;
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+  animation: fadeIn 700ms var(--ease-soft) 200ms both;
+}
+
+.lineFocused {
+  fill: none;
+  stroke: #5ee3f5;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: dashIn 1100ms var(--ease) both;
+}
+
+.crosshair {
+  stroke: #a9c3cf;
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.dot {
+  fill: #5ee3f5;
+  stroke: var(--ground);
+  stroke-width: 2.5;
+  animation: fadeIn 500ms var(--ease-soft) 900ms both;
+}
+
+.chartHit {
+  cursor: crosshair;
+}
+
+.tooltip {
+  position: absolute;
+  top: 4px;
+  left: clamp(4.5rem, var(--at), calc(100% - 4.5rem));
+  display: grid;
+  gap: 3px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: #123349;
+  color: var(--text);
+  font-size: 0.8125rem;
+  translate: -50% 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tooltipDay {
+  font-weight: 400;
+}
+
+.tooltipRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  color: var(--text-mid);
+}
+
+.swatchFocused,
+.swatchPlanned {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.swatchFocused {
+  background: #5ee3f5;
+}
+
+.swatchPlanned {
+  border: 2px solid #a9c3cf;
+}
+
+/* The chart scales with its width, so its labels grow in steps to stay readable. */
+@container (max-width: 560px) {
+  .axis {
+    font-size: 15px;
+  }
+}
+
+@container (max-width: 400px) {
+  .axis {
+    font-size: 19px;
+  }
+}
+
+.done {
+  min-width: 0;
+}
+
+.doneList {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doneRow {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 3.25rem;
+  align-items: center;
+  gap: 12px;
+}
+
+.doneDay {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-mid);
+}
+
+.meter {
+  min-width: 0;
+}
+
+.meterTrack {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #11304a;
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cyan-soft);
+  transform-origin: left;
+  animation: scaleIn 800ms var(--ease) var(--delay, 0ms) both;
+}
+
+.doneCount {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  text-align: right;
+  color: var(--text);
+}
+
+.doneOf {
+  color: var(--text-dim);
+}
+
+.note {
+  min-height: 12.5rem;
+  padding: 22px 24px;
+  border: 1px solid var(--edge);
+  border-radius: 28px;
+  background: linear-gradient(180deg, #0d2738 0%, #0a1d2c 100%);
+}
+
+.note:not([data-open]) {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+}
+
+.noteHint {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.noteHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.noteDay {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+}
+
+.energy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-mid);
+  font-size: 0.8125rem;
+}
+
+.energyLabel {
+  margin-right: 6px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 400;
+  font-size: 0.75rem;
+}
+
+.energyMoon {
+  color: var(--control);
+}
+
+.energyMoon[data-lit] {
+  color: var(--cyan);
+  fill: rgba(127, 243, 255, 0.28);
+}
+
+.noteText {
+  margin: 14px 0 18px;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.noteStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.noteStats dt {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.noteStats dd {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 480px) {
+  .noteStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialBlock,
+  .gauge,
+  .lineFocused {
+    stroke-dasharray: none;
+    animation: fadeIn 160ms linear var(--delay, 0ms) both;
+  }
+
+  .linePlanned {
+    stroke-dasharray: 6 5;
+  }
+
+  .areaPlanned,
+  .areaFocused,
+  .linePlanned,
+  .dot {
+    animation: fadeIn 160ms linear both;
+  }
+
+  .meterFill {
+    animation: fadeIn 160ms linear both;
+  }
+
+  .dayToggle,
+  .dayDial {
+    transition: none;
+  }
+}

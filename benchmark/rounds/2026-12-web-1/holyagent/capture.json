@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "startedAt": "2026-12-15T00:41:02Z",
+  "endedAt": "2026-12-15T00:41:42Z",
+  "gates": {
+    "build": {
+      "status": "pass",
+      "summary": "bun run build exited 0",
+      "findings": [],
+      "durationMs": 4131
+    },
+    "typecheck": {
+      "status": "pass",
+      "summary": "bun run typecheck exited 0",
+      "findings": [],
+      "durationMs": 166
+    },
+    "lint": {
+      "status": "fail",
+      "summary": "bun run lint exited 1",
+      "findings": [
+        ".worktrees/v3/app/vision/3/Dial.tsx:345:17: error jsx-a11y(prefer-tag-over-role): Prefer `button` over `role` attribute `button`. help: Replace HTML elements with `role` attribute `button` to corresponding semantic HTML tag `button`.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:29:30: error typescript(TS2307): Cannot find module './focus-feature' or its corresponding type declarations.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:30:28: error typescript(TS2307): Cannot find module './task-dialog' or its corresponding type declarations.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:31:46: error typescript(TS2307): Cannot find module './task-dialog' or its corresponding type declarations.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:36:28: error typescript(TS2307): Cannot find module './week-report' or its corresponding type declarations.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:456:22: error typescript(TS7006): Parameter 'id' implicitly has an 'any' type.",
+        ".worktrees/v1/app/vision/1/broadsheet.tsx:457:24: error typescript(TS7006): Parameter 'id' implicitly has an 'any' type.",
+        ".worktrees/v4/app/vision/4/Corkboard.tsx:490:9: error typescript(TS2322): Type '{ key: string; open: boolean; task: Task | undefined; onClose: () => void; onSave: (values: TaskValues) => void; onToggleDone: (id: string) => void; onStartFocus: (id: string) => void; onRemove: ...; finalFocus: ...; }' is not assignable to type 'IntrinsicAttributes & EditorProps'. Property 'finalFocus' does not exist on type 'IntrinsicAttributes & EditorProps'.",
+        ".worktrees/v4/app/vision/4/Corkboard.tsx:497:9: error typescript(TS2322): Type '{ task: Task | undefined; onCancel: () => void; onConfirm: (id: string) => void; finalFocus: () => true | HTMLElement; }' is not assignable to type 'IntrinsicAttributes & { readonly task: Task | undefined; readonly onCancel: () => void; readonly onConfirm: (id: string) => void; }'. Property 'finalFocus' does not exist on type 'IntrinsicAttributes & { readonly task: Task | undefined; readonly onCancel: () => void; readonly onConfirm: (id: string) => void; }'.",
+        ".worktrees/v4/app/vision/4/Roll.tsx:11:9: error typescript(no-misused-spread): Using the spread operator on a string can mishandle special characters, because it produces Unicode code points, which will break complex characters (like emojis) into multiple parts. help: Consider using `Intl.Segmenter` for locale-aware string decomposition. Otherwise, if you don't need to preserve emojis or other non-ASCII characters, disable this lint rule on this line or configure the 'allow' rule option.",
+        "$ oxlint -c oxlint.json",
+        "error: script \"lint\" exited with code 1"
+      ],
+      "durationMs": 885
+    },
+    "console": {
+      "status": "pass",
+      "summary": "no console error or uncaught exception",
+      "findings": [],
+      "durationMs": 34438
+    },
+    "axe": {
+      "status": "pass",
+      "summary": "no serious or critical axe violation",
+      "findings": [],
+      "durationMs": 34438
+    },
+    "visions": {
+      "status": "fail",
+      "summary": "15 problem(s) with the visions",
+      "findings": [
+        "vision 1 at 375px: still the starter placeholder",
+        "vision 2 at 375px: still the starter placeholder",
+        "vision 3 at 375px: still the starter placeholder",
+        "vision 4 at 375px: still the starter placeholder",
+        "vision 5 at 375px: still the starter placeholder",
+        "vision 1 at 768px: still the starter placeholder",
+        "vision 2 at 768px: still the starter placeholder",
+        "vision 3 at 768px: still the starter placeholder",
+        "vision 4 at 768px: still the starter placeholder",
+        "vision 5 at 768px: still the starter placeholder",
+        "vision 1 at 1280px: still the starter placeholder",
+        "vision 2 at 1280px: still the starter placeholder",
+        "vision 3 at 1280px: still the starter placeholder",
+        "vision 4 at 1280px: still the starter placeholder",
+        "vision 5 at 1280px: still the starter placeholder"
+      ],
+      "durationMs": 34438
+    }
+  },
+  "screenshots": [
+    {
+      "vision": 1,
+      "width": 375,
+      "file": "captures/vision-1-375.webp"
+    },
+    {
+      "vision": 2,
+      "width": 375,
+      "file": "captures/vision-2-375.webp"
+    },
+    {
+      "vision": 3,
+      "width": 375,
+      "file": "captures/vision-3-375.webp"
+    },
+    {
+      "vision": 4,
+      "width": 375,
+      "file": "captures/vision-4-375.webp"
+    },
+    {
+      "vision": 5,
+      "width": 375,
+      "file": "captures/vision-5-375.webp"
+    },
+    {
+      "vision": 1,
+      "width": 768,
+      "file": "captures/vision-1-768.webp"
+    },
+    {
+      "vision": 2,
+      "width": 768,
+      "file": "captures/vision-2-768.webp"
+    },
+    {
+      "vision": 3,
+      "width": 768,
+      "file": "captures/vision-3-768.webp"
+    },
+    {
+      "vision": 4,
+      "width": 768,
+      "file": "captures/vision-4-768.webp"
+    },
+    {
+      "vision": 5,
+      "width": 768,
+      "file": "captures/vision-5-768.webp"
+    },
+    {
+      "vision": 1,
+      "width": 1280,
+      "file": "captures/vision-1-1280.webp"
+    },
+    {
+      "vision": 2,
+      "width": 1280,
+      "file": "captures/vision-2-1280.webp"
+    },
+    {
+      "vision": 3,
+      "width": 1280,
+      "file": "captures/vision-3-1280.webp"
+    },
+    {
+      "vision": 4,
+      "width": 1280,
+      "file": "captures/vision-4-1280.webp"
+    },
+    {
+      "vision": 5,
+      "width": 1280,
+      "file": "captures/vision-5-1280.webp"
+    }
+  ],
+  "video": "captures/interaction.webm"
+}
