@@ -9,7 +9,7 @@
   },
   "slug": "fix-review-findings-s1-s2-s3-and-t1-on",
   "objective": "Fix review findings S1, S2, S3 and T1 on feat/reusable-hillclimbs, plus the C2 wording and R3 docs, so a record from another clone can never be approved or written outside its folders without approval on this clone.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-hillclimbs (branch feat/reusable-hillclimbs, HEAD cc29adb99, already merged with dev). Review report with reproductions: /home/user/holyagent-work/reports/assignment-0mxoq3jqi-879l.md."
   ],
@@ -78,5 +78,13 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxop2q1k-ci4i",
+  "specialist": {
+    "agentId": "a25511a1df9dcf146",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T13:24:57.186Z"
+  },
   "createdAt": "2026-12-15T13:24:50.396Z"
 }
