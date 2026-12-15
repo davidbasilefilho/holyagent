@@ -10,7 +10,7 @@
   },
   "slug": "re-review-feat-reusable-hillclimbs-after",
   "objective": "Re-review feat/reusable-hillclimbs after the repair: confirm S1, S2, S3 and T1 are fixed and the repair adds no new way to approve or write without approval on this clone.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Work tree /home/user/holyagent-hillclimbs (read only), delta cc29adb99..44a4199 (diff without generated files: /tmp/claude-0/s/171956625184/scratchpad/hillclimbs-repair.diff), plus the open findings from the first round in /home/user/holyagent-work/reports/assignment-0mxoq3jqi-879l.md. Repair report: /home/user/holyagent-work/reports/assignment-0mxoqh93w-j9u0.md."
   ],
@@ -44,5 +44,13 @@
     "assignment-0mxoqh93w-j9u0"
   ],
   "followUpOf": "assignment-0mxoq3jqi-879l",
+  "specialist": {
+    "agentId": "a7d673a2d9c972e08",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
+    "startedAt": "2026-12-15T13:37:31.226Z"
+  },
   "createdAt": "2026-12-15T13:37:25.119Z"
 }
