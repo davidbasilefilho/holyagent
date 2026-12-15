@@ -9,7 +9,7 @@
   },
   "slug": "build-reusable-hillclimbs-as-designed-in",
   "objective": "Build reusable hillclimbs as designed in the accepted report .holyagent/local/reports/assignment-0mxnm9qig-hcqx.md (copy at /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxnm9qig-hcqx.md), with the maintainer's answers, and make the frontend benchmark loop its first reusable hillclimb, defined in the repository",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Maintainer's answers: only hillclimbs created or approved on this clone become skills; one neutral SKILL.md body; auto-invocable with a warning past 20; generated skills excluded from git in every mode; an unset state mode saves as local with a notice; the Pi reload handoff lives in HolyAgent's extension; persistent runs are Codex-only",
@@ -82,5 +82,13 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxoozekz-hpci",
+  "specialist": {
+    "agentId": "a25511a1df9dcf146",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T12:45:39.118Z"
+  },
   "createdAt": "2026-12-15T12:45:32.888Z"
 }
