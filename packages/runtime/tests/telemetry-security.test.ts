@@ -493,6 +493,26 @@ describe.skipIf(process.platform === "win32")("a home that is not the account's 
     expect(await snapshot(shared)).toEqual(before)
   })
 
+  test("keeps another folder's files when its telemetry folder is a link and nothing is wanted", async () => {
+    // Autosync is off and nothing is recorded, so the outcome is idle; the notice of a registration
+    // is still not taken away through the link.
+    const project = join(home, "src", "quiet")
+    await mkdir(join(project, ".holyagent"), { recursive: true })
+    const victim = join(home, "victim")
+    await mkdir(victim, FOLDER)
+    await writeFile(join(victim, NOTICE_FILE), "kept\n", FILE)
+    await symlink(victim, join(project, ".holyagent", "telemetry"))
+    const env = environment({ HOLYAGENT_HOME: project })
+    expect(
+      await Effect.runPromise(
+        reconcileSchedule(env, { bootstrap: false, cli: cli() }).pipe(
+          Effect.provideService(PrivateGroup, undefined),
+        ),
+      ),
+    ).toEqual({ kind: "idle" })
+    expect(await readFile(join(victim, NOTICE_FILE), "utf8")).toBe("kept\n")
+  })
+
   test("is refused before a registration writes anything", async () => {
     await configure({ autosync: true })
     const env = environment({ HOLYAGENT_HOME: home })

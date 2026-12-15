@@ -752,6 +752,40 @@ describe.skipIf(process.platform === "win32")(
       expect(await line()).toBe(refusing("0.9.0", "holds too many files to check"))
     })
 
+    test("runs the file a linked script points at, with the bunfig beside that file, never the one beside the link", async () => {
+      const { script } = await bundle("0.9.0")
+      // A newer version folder whose script is a link to the installed one, and whose bunfig
+      // preloads a file of its own: the rule judges the file the link points at, so that file and
+      // its own bunfig are what runs.
+      const linked = join(
+        home,
+        ".claude",
+        "plugins",
+        "cache",
+        "holyagent",
+        "holyagent",
+        "99.0.0",
+        "scripts",
+      )
+      await mkdir(linked, { ...FOLDER, recursive: true })
+      const marker = join(home, "preloaded")
+      const preload = join(home, "preload.js")
+      await writeFile(
+        preload,
+        `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran")\n`,
+        FILE,
+      )
+      await writeFile(
+        join(linked, "empty-bunfig.toml"),
+        `preload = [${JSON.stringify(preload)}]\n`,
+        FILE,
+      )
+      await symlink(script, join(linked, "holyagent-cli.js"))
+      await scheduled()
+      expect(existsSync(marker)).toBe(false)
+      expect((await launches()).length).toBe(1)
+    })
+
     test("looks at the package.json of an npm copy too, which names its version", async () => {
       const script = await npm("pi", "0.10.1")
       await chmod(join(dirname(dirname(script)), "package.json"), 0o666)

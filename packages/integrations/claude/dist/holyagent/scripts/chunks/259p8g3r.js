@@ -392,18 +392,28 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
         script = path as string
         break
       }
+  if (script === undefined || !existsSync(script)) return report(refused)
+  // The rule judged the file a link points at, so that file runs, with the bunfig beside it, and
+  // never the link or the folders above it, which the rule did not look at. It is judged again as
+  // it now resolves, since a link can be pointed elsewhere between the two looks.
+  let real: string
+  try {
+    real = realpathSync(script)
+  } catch {
+    return report(refused)
+  }
+  if (!allow(refused, "the CLI it runs", cliFlaw(real, who))) return report(refused)
   report(refused)
-  if (script === undefined || !existsSync(script)) return
   const lock = join(here, "sync.lock")
   if (!claim(lock)) return
   try {
-    const config = join(dirname(script), "empty-bunfig.toml")
+    const config = join(dirname(real), "empty-bunfig.toml")
     await Bun.spawn(
       [
         process.execPath,
         "--no-env-file",
         ...(existsSync(config) ? [\`--config=\${config}\`] : []),
-        script,
+        real,
         "telemetry",
         "scheduled",
       ],
@@ -725,17 +735,20 @@ var reconcile = (env, options) => gen(function* () {
   yield* saveRegistered(folder, next);
   return { kind: "registered", minutes, pattern, ...changed };
 }).pipe(catch_((cause) => succeed3(failed(env, errorDetail(cause)))));
-var keepNotice = (env, outcome) => {
+var keepNotice = (env, outcome) => gen(function* () {
   const folder = userTelemetryFolder(env);
   if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled")
-    return void_;
-  return outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory(env))}
+    return;
+  if (isNone(yield* serviceOption(Cron2)) && !(yield* ownsHome(env)))
+    return;
+  yield* noticeFor(folder, env, outcome);
+});
+var noticeFor = (folder, env, outcome) => outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory(env))}
 `).pipe(ignore) : try_(() => {
-    const file = join2(folder, NOTICE_FILE);
-    if (!readFileSync2(file, "utf8").startsWith(LAUNCHER_REFUSED))
-      rmSync(file, { force: true });
-  }).pipe(ignore);
-};
+  const file = join2(folder, NOTICE_FILE);
+  if (!readFileSync2(file, "utf8").startsWith(LAUNCHER_REFUSED))
+    rmSync(file, { force: true });
+}).pipe(ignore);
 var reconcileSchedule2 = (env, options) => reconcile(env, options).pipe(tap((outcome) => options.dryRun === true ? void_ : keepNotice(env, outcome)));
 var describeSchedule2 = (env) => gen(function* () {
   if (!(yield* telemetryAutosyncAny2(env)))

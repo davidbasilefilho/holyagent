@@ -365,11 +365,19 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
  * at its last run, which a registration says nothing of, and the launcher removes it itself when a
  * sync refuses nothing.
  */
-const keepNotice = (env: Env, outcome: ScheduleOutcome): Effect.Effect<void> => {
-  const folder = userTelemetryFolder(env)
-  if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled")
-    return Effect.void
-  return outcome.kind === "failed"
+const keepNotice = (env: Env, outcome: ScheduleOutcome): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const folder = userTelemetryFolder(env)
+    if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled") return
+    // A home that is not the account's own is left alone here too (see `reconcile`): its folder may
+    // be a link to another one, whose files this would remove.
+    if (Option.isNone(yield* Effect.serviceOption(Cron)) && !(yield* ownsHome(env))) return
+    yield* noticeFor(folder, env, outcome)
+  })
+
+// Writes the line of a failed registration, or takes a registration's line away after any other outcome.
+const noticeFor = (folder: string, env: Env, outcome: ScheduleOutcome): Effect.Effect<void> =>
+  outcome.kind === "failed"
     ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory(env))}\n`).pipe(
         Effect.ignore,
       )
@@ -377,7 +385,6 @@ const keepNotice = (env: Env, outcome: ScheduleOutcome): Effect.Effect<void> => 
         const file = join(folder, NOTICE_FILE)
         if (!readFileSync(file, "utf8").startsWith(LAUNCHER_REFUSED)) rmSync(file, { force: true })
       }).pipe(Effect.ignore)
-}
 
 /**
  * Brings the machine's background sync in line with the settings. One job serves every harness: it

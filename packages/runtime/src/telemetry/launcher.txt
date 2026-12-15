@@ -319,18 +319,28 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
         script = path as string
         break
       }
+  if (script === undefined || !existsSync(script)) return report(refused)
+  // The rule judged the file a link points at, so that file runs, with the bunfig beside it, and
+  // never the link or the folders above it, which the rule did not look at. It is judged again as
+  // it now resolves, since a link can be pointed elsewhere between the two looks.
+  let real: string
+  try {
+    real = realpathSync(script)
+  } catch {
+    return report(refused)
+  }
+  if (!allow(refused, "the CLI it runs", cliFlaw(real, who))) return report(refused)
   report(refused)
-  if (script === undefined || !existsSync(script)) return
   const lock = join(here, "sync.lock")
   if (!claim(lock)) return
   try {
-    const config = join(dirname(script), "empty-bunfig.toml")
+    const config = join(dirname(real), "empty-bunfig.toml")
     await Bun.spawn(
       [
         process.execPath,
         "--no-env-file",
         ...(existsSync(config) ? [`--config=${config}`] : []),
-        script,
+        real,
         "telemetry",
         "scheduled",
       ],

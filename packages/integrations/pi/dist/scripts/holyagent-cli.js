@@ -40384,18 +40384,28 @@ export const sync = async (who: Account | undefined, fallback?: string) => {
         script = path as string
         break
       }
+  if (script === undefined || !existsSync(script)) return report(refused)
+  // The rule judged the file a link points at, so that file runs, with the bunfig beside it, and
+  // never the link or the folders above it, which the rule did not look at. It is judged again as
+  // it now resolves, since a link can be pointed elsewhere between the two looks.
+  let real: string
+  try {
+    real = realpathSync(script)
+  } catch {
+    return report(refused)
+  }
+  if (!allow(refused, "the CLI it runs", cliFlaw(real, who))) return report(refused)
   report(refused)
-  if (script === undefined || !existsSync(script)) return
   const lock = join(here, "sync.lock")
   if (!claim(lock)) return
   try {
-    const config = join(dirname(script), "empty-bunfig.toml")
+    const config = join(dirname(real), "empty-bunfig.toml")
     await Bun.spawn(
       [
         process.execPath,
         "--no-env-file",
         ...(existsSync(config) ? [\`--config=\${config}\`] : []),
-        script,
+        real,
         "telemetry",
         "scheduled",
       ],
@@ -40677,17 +40687,19 @@ var LAUNCHER_FILE = "sync.ts", ScheduleFailed, CloudLoop, loopCommand = (launche
   });
   yield* saveRegistered(folder, next);
   return { kind: "registered", minutes, pattern, ...changed };
-}).pipe(catch_2((cause) => succeed6(failed5(env, errorDetail(cause))))), keepNotice = (env, outcome) => {
+}).pipe(catch_2((cause) => succeed6(failed5(env, errorDetail(cause))))), keepNotice = (env, outcome) => gen2(function* () {
   const folder = userTelemetryFolder(env);
   if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled")
-    return void_3;
-  return outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory2(env))}
+    return;
+  if (isNone2(yield* serviceOption2(Cron)) && !(yield* ownsHome(env)))
+    return;
+  yield* noticeFor(folder, env, outcome);
+}), noticeFor = (folder, env, outcome) => outcome.kind === "failed" ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory2(env))}
 `).pipe(ignore2) : try_2(() => {
-    const file = join59(folder, NOTICE_FILE);
-    if (!readFileSync9(file, "utf8").startsWith(LAUNCHER_REFUSED))
-      rmSync6(file, { force: true });
-  }).pipe(ignore2);
-}, reconcileSchedule = (env, options) => reconcile2(env, options).pipe(tap2((outcome) => options.dryRun === true ? void_3 : keepNotice(env, outcome))), describeSchedule = (env) => gen2(function* () {
+  const file = join59(folder, NOTICE_FILE);
+  if (!readFileSync9(file, "utf8").startsWith(LAUNCHER_REFUSED))
+    rmSync6(file, { force: true });
+}).pipe(ignore2), reconcileSchedule = (env, options) => reconcile2(env, options).pipe(tap2((outcome) => options.dryRun === true ? void_3 : keepNotice(env, outcome))), describeSchedule = (env) => gen2(function* () {
   if (!(yield* telemetryAutosyncAny(env)))
     return "off";
   const minutes = yield* telemetrySyncInterval(env);
