@@ -123,7 +123,7 @@ describe("the fresh workspace", () => {
       await mkdir(join(starter, "node_modules", "left-over"), { recursive: true })
       await mkdir(join(starter, "dist"), { recursive: true })
       const workspace = join(dir, "run", "workspace")
-      await Effect.runPromise(prepareWorkspace(starter, workspace))
+      await Effect.runPromise(prepareWorkspace(starter, workspace, join(dir, "cache")))
       expect(await Bun.file(join(workspace, "package.json")).exists()).toBe(true)
       expect(await Bun.file(join(workspace, "node_modules", "left-over")).exists()).toBe(false)
       const log = await Bun.$`git log --format=%s`.cwd(workspace).quiet().text()
@@ -136,7 +136,9 @@ describe("the fresh workspace", () => {
   test("refuses a folder that is not there to copy from", async () => {
     await scratch(async (dir) => {
       const error = await Effect.runPromise(
-        Effect.flip(prepareWorkspace(join(dir, "missing"), join(dir, "workspace"))),
+        Effect.flip(
+          prepareWorkspace(join(dir, "missing"), join(dir, "workspace"), join(dir, "cache")),
+        ),
       )
       expect(error._tag).toBe("WorkspaceFailed")
     })

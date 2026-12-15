@@ -11,11 +11,21 @@ import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.
 import {
   backoffDelay,
   type ConditionPlan,
+  DEFAULT_MAX_WAIT_MINUTES,
+  DEFAULT_TIMEOUT_MINUTES,
+  PLAN_LIMIT_MARGIN_MS,
+  planLimitWait,
   runRound,
   type RoundConfig,
   type RunnerDeps,
 } from "./runner.ts"
-import { readCapture, readManifest, runDirectory, writeManifest } from "./store.ts"
+import {
+  readCapture,
+  readManifest,
+  roundCacheDirectory,
+  runDirectory,
+  writeManifest,
+} from "./store.ts"
 import { aCapture, aManifest } from "./testing.ts"
 
 const HOLYAGENT_LOADED = { skills: ["holyagent:web-design"], plugins: ["holyagent"], agents: [] }
@@ -64,7 +74,10 @@ interface Rig {
   readonly sleeps: Array<number>
   readonly logs: Array<string>
   readonly captured: Array<string>
+  readonly prepared: Array<{ readonly workspace: string; readonly cache: string }>
 }
+
+const START = Date.parse("2026-12-14T10:00:00Z")
 
 /**
  * A round with a scripted harness: `script(input, call)` answers each session, `call` counting from
@@ -80,7 +93,9 @@ const withRig = async (
   const sleeps: Array<number> = []
   const logs: Array<string> = []
   const captured: Array<string> = []
+  const prepared: Array<{ readonly workspace: string; readonly cache: string }> = []
   const calls = new Map<string, number>()
+  let clock = START
   const harness: Harness = {
     name: "claude-code",
     version: Effect.succeed("2.1.346"),
@@ -95,7 +110,10 @@ const withRig = async (
   }
   const deps: RunnerDeps = {
     harness,
-    prepare: (_starter, workspace) => Effect.promise(() => mkdir(workspace, { recursive: true })),
+    prepare: (_starter, workspace, cache) =>
+      Effect.promise(() => mkdir(workspace, { recursive: true })).pipe(
+        Effect.tap(() => Effect.sync(() => void prepared.push({ workspace, cache }))),
+      ),
     capture: ({ runId }) =>
       options.captureFails === true
         ? Effect.fail(new CaptureFailed({ detail: "no browser" }))
@@ -103,8 +121,12 @@ const withRig = async (
             captured.push(runId)
             return aCapture(runId, "pass")
           }),
-    sleep: (ms) => Effect.sync(() => void sleeps.push(ms)),
-    now: () => new Date("2026-12-14T10:00:00Z"),
+    sleep: (ms) =>
+      Effect.sync(() => {
+        sleeps.push(ms)
+        clock += ms
+      }),
+    now: () => new Date(clock),
     log: (line) => Effect.sync(() => void logs.push(line)),
   }
   const config: RoundConfig = {
@@ -121,9 +143,10 @@ const withRig = async (
     timeoutMs: 1000,
     toolchainDirs: ["/toolchain/bun/bin"],
     backoff: options.backoff ?? { maxAttempts: 4, baseMs: 100, maxMs: 1000 },
+    maxWaitMs: DEFAULT_MAX_WAIT_MINUTES * 60_000,
   }
   try {
-    await use({ out, config, deps, sessions, sleeps, logs, captured })
+    await use({ out, config, deps, sessions, sleeps, logs, captured, prepared })
   } finally {
     await rm(out, { recursive: true, force: true })
   }
@@ -312,12 +335,98 @@ describe("rate limits", () => {
 })
 
 describe("a plan limit", () => {
-  test("stops the round at that run, keeps finished runs, and continues from there on the next call", async () => {
+  const RESET = "2026-12-14T15:00:00.000Z"
+  const waitUntilReset = Date.parse(RESET) - START + PLAN_LIMIT_MARGIN_MS
+
+  test("a stated reset within the maximum wait is waited out, logged and the same run resumed without a rerun", async () => {
+    await withRig(
+      (input, call) =>
+        input.setup.condition === "baseline" && call === 1
+          ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
+          : ok(input),
+      async (rig) => {
+        const outcome = await run(rig)
+        expect(outcome).toEqual({
+          finished: ["holyagent-web-r1", "baseline-web-r1"],
+          skipped: [],
+          stopped: undefined,
+        })
+        // One wait, until the reset and a margin past it; the next try starts from a fresh copy.
+        expect(rig.sleeps).toEqual([waitUntilReset])
+        expect(waitUntilReset).toBe((5 * 60 + 2) * 60_000)
+        expect(
+          rig.logs.some((line) => /baseline-web-r1: plan limit, waiting 302 min/.test(line)),
+        ).toBe(true)
+        expect(rig.sessions.filter((s) => s.setup.condition === "baseline")).toHaveLength(2)
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "baseline-web-r1")),
+        )
+        expect(manifest.attempts.map((a) => a.outcome)).toEqual(["plan-limit", "finished"])
+        expect(manifest.attempts[0]?.backoffMs).toBe(waitUntilReset)
+        expect(manifest.exit.status).toBe("completed")
+      },
+    )
+  })
+
+  test("a wait does not use up the rate-limit tries", async () => {
+    await withRig(
+      (input, call) =>
+        input.setup.condition === "holyagent"
+          ? call === 1
+            ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
+            : call === 2
+              ? { _tag: "RateLimited", retryAfterMs: undefined, detail: "429" }
+              : ok(input)
+          : ok(input),
+      async (rig) => {
+        const outcome = await run(rig, { backoff: { maxAttempts: 2, baseMs: 100, maxMs: 1000 } })
+        expect(outcome.stopped).toBeUndefined()
+        expect(rig.sleeps).toEqual([waitUntilReset, 100])
+      },
+    )
+  })
+
+  test("a reset later than the maximum wait stops the round with the run unrecorded", async () => {
+    await withRig(
+      (input) =>
+        input.setup.condition === "baseline"
+          ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
+          : ok(input),
+      async (rig) => {
+        const outcome = await run(rig, { maxWaitMs: waitUntilReset - 1 })
+        expect(outcome.finished).toEqual(["holyagent-web-r1"])
+        expect(outcome.stopped).toEqual({
+          reason: "plan-limit",
+          runId: "baseline-web-r1",
+          detail: "session limit",
+          resetsAt: RESET,
+        })
+        expect(rig.sleeps).toEqual([])
+        expect(await exists(runDirectory(rig.out, "r1", "baseline-web-r1"))).toBe(false)
+      },
+    )
+  })
+
+  test("a reset exactly at the maximum wait is waited for", async () => {
+    await withRig(
+      (input, call) =>
+        input.setup.condition === "baseline" && call === 1
+          ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
+          : ok(input),
+      async (rig) => {
+        const outcome = await run(rig, { maxWaitMs: waitUntilReset })
+        expect(outcome.stopped).toBeUndefined()
+        expect(rig.sleeps).toEqual([waitUntilReset])
+      },
+    )
+  })
+
+  test("a limit that states no reset time stops the round and continues from there on the next call", async () => {
     let limited = true
     await withRig(
       (input) =>
         input.setup.condition === "baseline" && limited
-          ? { _tag: "PlanLimit", resetsAt: "2026-12-14T15:00:00.000Z", detail: "session limit" }
+          ? { _tag: "PlanLimit", resetsAt: undefined, detail: "session limit" }
           : ok(input),
       async (rig) => {
         const first = await run(rig, { repeats: 2 })
@@ -326,7 +435,7 @@ describe("a plan limit", () => {
           reason: "plan-limit",
           runId: "baseline-web-r1",
           detail: "session limit",
-          resetsAt: "2026-12-14T15:00:00.000Z",
+          resetsAt: undefined,
         })
         expect(rig.sleeps).toEqual([])
         expect(rig.sessions).toHaveLength(2)
@@ -347,6 +456,49 @@ describe("a plan limit", () => {
             "utf8",
           ),
         ).toBe(kept)
+      },
+    )
+  })
+
+  test("a limit that is still in force after its stated reset stops the round instead of waiting again", async () => {
+    await withRig(
+      (input) =>
+        input.setup.condition === "baseline"
+          ? { _tag: "PlanLimit", resetsAt: RESET, detail: "session limit" }
+          : ok(input),
+      async (rig) => {
+        const outcome = await run(rig)
+        expect(rig.sleeps).toEqual([waitUntilReset])
+        expect(outcome.stopped).toMatchObject({ reason: "plan-limit", runId: "baseline-web-r1" })
+      },
+    )
+  })
+
+  test("the wait is the time to the reset plus the margin, and nothing usable gives no wait", () => {
+    const now = new Date(START)
+    expect(planLimitWait(RESET, now)).toBe(waitUntilReset)
+    // A reset already past waits only the margin.
+    expect(planLimitWait("2026-12-14T09:00:00.000Z", now)).toBe(PLAN_LIMIT_MARGIN_MS)
+    expect(planLimitWait(undefined, now)).toBeUndefined()
+    expect(planLimitWait("tomorrow", now)).toBeUndefined()
+    expect(DEFAULT_MAX_WAIT_MINUTES * 60_000).toBeGreaterThanOrEqual(
+      5 * 3_600_000 + PLAN_LIMIT_MARGIN_MS,
+    )
+  })
+})
+
+describe("the session time limit", () => {
+  test("defaults to 90 minutes and is recorded in each run's manifest, the same for both conditions", async () => {
+    expect(DEFAULT_TIMEOUT_MINUTES).toBe(90)
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await run(rig, { timeoutMs: DEFAULT_TIMEOUT_MINUTES * 60_000 })
+        expect(rig.sessions.map((s) => s.timeoutMs)).toEqual([5_400_000, 5_400_000])
+        for (const id of ["holyagent-web-r1", "baseline-web-r1"]) {
+          const manifest = await Effect.runPromise(readManifest(runDirectory(rig.out, "r1", id)))
+          expect(manifest.timeoutMs).toBe(5_400_000)
+        }
       },
     )
   })
@@ -391,12 +543,13 @@ describe("isolation in a round", () => {
     )
   })
 
-  test("each run gets its own sandbox settings outside its workspace, and a cache inside the run", async () => {
+  test("each run gets its own sandbox settings outside its workspace and a cache of its own, never the round's shared one", async () => {
     await withRig(
       (input) => ok(input),
       async (rig) => {
         await run(rig)
         expect(rig.sessions).toHaveLength(2)
+        const shared = roundCacheDirectory(rig.out, "r1")
         for (const session of rig.sessions) {
           const runDir = session.cwd.replace(/workspace$/, "")
           // The settings sit in the run's folder, outside the workspace the agent can write.
@@ -410,11 +563,34 @@ describe("isolation in a round", () => {
             ...session.setup.pluginDirs,
           ])
           expect(settings.permissions.defaultMode).toBe("dontAsk")
-          const cache = settings.sandbox.filesystem.allowWrite[0]
-          expect(cache.startsWith(session.cwd.replace(/workspace$/, ""))).toBe(true)
+          // The session writes one cache, inside its own run, and the shared one is not writable.
+          const cache = join(runDir, "cache")
+          expect(settings.sandbox.filesystem.allowWrite).toEqual([cache])
           expect(session.env?.BUN_INSTALL_CACHE_DIR).toBe(cache)
+          expect(cache).not.toBe(shared)
+          expect(JSON.stringify(settings)).not.toContain(shared)
           expect((await stat(cache)).isDirectory()).toBe(true)
         }
+        // The runner's install before each session goes through the round's shared cache.
+        expect(rig.prepared.map((p) => p.cache)).toEqual([shared, shared])
+      },
+    )
+  })
+
+  test("the shared cache survives a retried try", async () => {
+    await withRig(
+      (input, call) =>
+        call === 1 && input.setup.condition === "holyagent"
+          ? { _tag: "RateLimited", retryAfterMs: undefined, detail: "429" }
+          : ok(input),
+      async (rig) => {
+        const cache = roundCacheDirectory(rig.out, "r1")
+        await mkdir(cache, { recursive: true })
+        await Bun.write(join(cache, "package"), "downloaded once")
+        await run(rig)
+        expect(await readFile(join(cache, "package"), "utf8")).toBe("downloaded once")
+        expect(new Set(rig.prepared.map((p) => p.cache))).toEqual(new Set([cache]))
+        expect(rig.prepared).toHaveLength(3)
       },
     )
   })

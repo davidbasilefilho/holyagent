@@ -27,11 +27,20 @@ export const SESSION_FILE = "session.jsonl"
 /** The run's own session settings, passed with `--settings` and kept outside the workspace. */
 export const SETTINGS_FILE = "session-settings.json"
 
-/** The folder of a run that holds the session's install cache, inside the run. */
+/**
+ * The folder name of an install cache: in a run (the session's own) and in a round (the shared
+ * one).
+ */
 export const CACHE_DIR = "cache"
 
 /** The folder of one run: `<out>/<round>/<runId>`. */
 export const runDirectory = (out: string, round: string, runId: string) => join(out, round, runId)
+
+/**
+ * The install cache of a round, `<out>/<round>/cache`: the runner's own installs of the runs share
+ * it and it is kept between tries. A session never writes it.
+ */
+export const roundCacheDirectory = (out: string, round: string) => join(out, round, CACHE_DIR)
 
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
