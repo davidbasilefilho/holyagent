@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mxoozekz-hpci",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 11,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "build-reusable-hillclimbs-as-designed-in",
+  "objective": "Build reusable hillclimbs as designed in the accepted report .holyagent/local/reports/assignment-0mxnm9qig-hcqx.md (copy at /home/user/holyagent-work/reports/.holyagent/local/reports/assignment-0mxnm9qig-hcqx.md), with the maintainer's answers, and make the frontend benchmark loop its first reusable hillclimb, defined in the repository",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer's answers: only hillclimbs created or approved on this clone become skills; one neutral SKILL.md body; auto-invocable with a warning past 20; generated skills excluded from git in every mode; an unset state mode saves as local with a notice; the Pi reload handoff lives in HolyAgent's extension; persistent runs are Codex-only",
+    "Maintainer's words: \"esse processo de hillclimb de benchmark deve virar um hillclimb reutilizável\" and \"os resultados do benchmark e tudo do benchmark tem que estar no monorepo do holyagent\": the benchmark hillclimb's definition is a committed file in the repository (for example benchmark/hillclimb.md) that holyagent-cli can save from; the generated SKILL.md stays git-excluded like every other",
+    "No version-control writes and no edits under .git or .holyagent; report changed paths. Targeted tests and mise run build, check, lint and fmt:check locally; the full suite runs in the PR's CI",
+    "Do not grow the Claude root core (12 characters left) or the Codex root text (about 34 bytes left); put new guidance in the hillclimb skill or a new skill"
+  ],
+  "criteria": [
+    {
+      "text": "A saved hillclimb is a new state record kind (Effect Schema, decoded with onExcessProperty error) stored per state mode through holyagent-cli only, with save, list, show, approve and remove commands; a record from another clone is not materialized until approved on this clone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each approved record is generated as a SKILL.md to the write-skills standard in .claude/skills/ and .agents/skills/, excluded from git via .git/info/exclude, with a content hash detecting hand edits; save and start output names the SKILL.md path so a running session uses it at once in Claude Code, Pi and Codex; Pi gets a reload handoff in HolyAgent's extension; a hillclimb start creates an ordinary Intent; Codex gets a printed persistent goal text within its 4000-character limit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The benchmark loop (run a round with the runner, blind judge, fix, rerun; stop when the maintainer approves a good result) is written as a committed hillclimb definition in the repository that holyagent-cli saves from, with its real check commands from scripts/benchmark",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover the schema, each state mode, trust gating, generation and hash detection, the 20-record warning, saving from a committed definition and the CLI output pointing to the skill; docs describe the feature",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "JSDoc on every export; mise run build regenerates the integrations; build, check, lint and fmt:check pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/state",
+    "packages/core/src/domain",
+    "packages/core/src/api",
+    "packages/runtime/src/cli",
+    "packages/runtime/src/state",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/instructions",
+    "packages/runtime/src/native",
+    "packages/runtime/tests",
+    "packages/core/tests",
+    "packages/integrations/pi",
+    "packages/integrations/claude",
+    "docs/hillclimbs.md",
+    "benchmark/hillclimb.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-hillclimbs"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T12:42:58.067Z"
+}
