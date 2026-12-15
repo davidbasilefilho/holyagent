@@ -9,7 +9,7 @@
   },
   "slug": "add-the-generalizable-defect-classes",
   "objective": "Add the generalizable defect classes from benchmark round 2026-12-web-2's blind judge to the web-design skill (requirements and all six families), so HolyAgent's visual work checks them",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Edit the requirements tree first and translate per family as the requirements skill says; keep each family's voice and the skill's existing structure (rules with (default)/(preference)/(behavior check) tags, refuse list, capture checklist)",
@@ -54,5 +54,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:32:29.901Z"
+  },
   "createdAt": "2026-12-15T12:31:49.633Z"
 }
