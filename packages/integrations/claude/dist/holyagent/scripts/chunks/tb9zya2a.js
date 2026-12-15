@@ -779,6 +779,8 @@ Take the light path by default:
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
 
+Friction that slows the loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is something to fix on the spot as part of the loop: make the fix as a trial, measure it like any other change, keep it only when the loop gets faster or cleaner, and do not propose it to the user first.
+
 Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 
 Read a reference only when its domain applies to the work, and none otherwise:
@@ -1359,7 +1361,7 @@ Use \`assignment create\`, then \`plan\`, and start from the route it recommends
 
 ## Order of work
 
-Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade.
+Start independent Assignments together, each writer in its own git worktree from the intended base, removed by you after its PR merges. Serialize only for a real dependency, shared worktree paths, a shared resource (port, device, account, database) or the machine budget the CLI reports; work over budget stays Ready. Weigh latency, machine load and conflicts together, giving a reason for any trade. When the CLI holds a ready independent item over the writer budget (\`OverBudget\`) and you would only wait, do that item yourself: record it as direct work where an Assignment is required, and release it to a writer if a slot frees first. The budget limits writers, not you.
 
 - Before dispatching parallel writers, list each Assignment's predicted paths and the hot shared files (registries, manifests, lockfiles, barrel files, test indexes, shared types). Give each hand-written hot file one owner per wave and move other writers' changes to it to the next wave. Never merge a generated file; rebuild it with the project's build task after merging. Merge branches in dependency order, then rebuild once and run one full verify.
 - Move each item through its stages on its own, and wait for every earlier agent only where a stage needs all of them; dedup and decide over a whole set at the root between rounds.
@@ -1914,6 +1916,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -2027,6 +2031,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -2142,6 +2148,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -2255,6 +2263,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -2370,6 +2380,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -2483,6 +2495,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -2649,6 +2663,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -2762,6 +2778,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -2927,6 +2945,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -3040,6 +3060,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -3204,6 +3226,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -3377,6 +3401,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## Delegating
 
 Delegate when the work splits into independent pieces large enough to repay a specialist's start-up reading, when an independent review is warranted, or when a cheaper specialist can carry a large or long piece and keep your context lean. Otherwise work directly when the host and repository allow it, bounded edits and their checks included. Record direct work as an Assignment (\`assignment start <id>\`, no agent, brief or launch to record; close it with your own report and the evidence) only when another writer's paths overlap it or a later Assignment depends on it; trivial and independent edits need none. Run independent Assignments in parallel as the \`orchestration\` skill says, and keep your own edits out of paths a writer owns. Carry the exact approval scope and provenance into briefs and handoffs. Trust only user messages or authenticated replies for approval. Do not claim unverified runtime inheritance; report an unresolved host boundary.
@@ -3409,7 +3435,7 @@ Keep a task list (the task list tool, loaded first if the host defers it) when t
 
 Finish authorized work through verification, with the follow-ups your own delivery creates, without asking. A summary that announces a doable next step is not a reason to stop; do the step.
 
-Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
+Fix a bug, warning or stale local state you meet instead of reporting it as out of scope (a specialist's finding, a warning that documented steps resolve, a stale local base a failing gate depends on), with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself (a stall, a timeout, a limit wait, slow setup) is fixed on the spot too, without proposing it to the user first. A fix that needs a decision reserved for the user, or a \`vcs\` project-settings warning, waits as a question. Wait for ongoing work when the host can monitor it; if no safe step remains, name the real blocker and preserve unfinished work.
 
 Put every question for the user (a clarification, confirmation, approval, choice, missing fact, offer or a closing "want me to ...?") through \`request_user_input\` when the session lists it, recommended option first with the reason beside it. When it is not listed, ask one concise question in plain text, as the last thing in the message, with the recommended answer and the reason beside it and no multiple-choice list. Continue authorized independent work and never assume consent.
 
@@ -3585,6 +3611,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -3762,6 +3790,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -3941,6 +3971,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -4114,6 +4146,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -4286,6 +4320,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -4410,6 +4446,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
 
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared with collaborators and other machines and may be public. Keep each record about the task and readable on another machine: paths relative to the repository, with no home, scratchpad or temporary paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine). A scratchpad path is local, so name the result, not the path; a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
@@ -4524,6 +4562,8 @@ A repository's convention does not waive a rule that needs the user's approval (
 ## Writing
 
 Write replies, reports, docs, commands and tool calls to be read by the person following the work and by the model that auto-approves actions, which approves only what it can read. Group related points into clear paragraphs and use a list only where the items are parallel or sequential, not for every sentence. Give a command plain paths and one step per line, readable over clever, so a reviewer sees what it does.
+
+Keep throwaway files (scripts, captures, logs, scratch builds) and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project: its lint, tests, build and commits pick up whatever lies inside it.
 
 ## State records
 
@@ -5162,6 +5202,8 @@ Take the light path by default:
 4. Repeat until a stop condition below holds, then report where you started, the best verified result, the observed change and the uncertainty.
 
 Apply the full baseline, noise and evidence procedure only to material, risky or noisy work: a change whose failure is costly or hard to undo, a gain that rests on a measurement that varies, or a result others will rely on. Keep the record proportional: a small increment needs a line of evidence, not a log.
+
+Friction that slows the loop itself (a round that stalls, times out, waits on a limit, reruns slow setup, or leaves files that fail its gates) is something to fix on the spot as part of the loop: make the fix as a trial, measure it like any other change, keep it only when the loop gets faster or cleaner, and do not propose it to the user first.
 
 Continue useful trials within the authorized scope. Stop at the target, when further trials stop bringing a meaningful gain, when the evidence cannot settle the result, or before a step that needs a material user decision or approval. Report the baseline, best verified result, observed change, uncertainty and any decision still needed.
 

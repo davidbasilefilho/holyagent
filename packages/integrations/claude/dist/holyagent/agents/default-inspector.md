@@ -24,6 +24,8 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
 
+Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up.
+
 ## State records
 
 The state you write (Intents, Assignments, reports, evidence) is shared and may be public: it travels with the repository to collaborators and other machines. Keep each record about the task and readable on another machine: repository-relative paths, with no home, scratchpad or temp paths, and hardware, installed software or personal details only when the task needs them, and then generically (the capability, not the machine); a scratchpad path is local, so name the result, not the path, except that a report may name a file the next role must open (a diff or log). Keep the user's task requirements in their words.
