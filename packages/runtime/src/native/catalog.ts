@@ -105,6 +105,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "Interactive setup and installation changes require terminal and approval contracts.",
   },
+  "setup status": {
+    kind: "unsupported",
+    reason:
+      "Setup status runs gh to read the account's telemetry repository and prints the setup questions for the CLI's own setup flow; run `holyagent-cli setup status`.",
+  },
   doctor: {
     kind: "unsupported",
     reason:

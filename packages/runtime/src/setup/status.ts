@@ -1,0 +1,178 @@
+import { Effect } from "effect"
+
+import { type Discovery, discoverTelemetryRepository } from "../telemetry/discover.ts"
+import { REPOSITORY_NAME } from "../telemetry/gh.ts"
+import { inCloudSession } from "../vcs/identity.ts"
+import { CHANNEL_QUESTION, setupGaps, TELEMETRY_QUESTION } from "./gaps.ts"
+import { cloudSetupLine } from "./settings.ts"
+
+type Env = Readonly<Record<string, string | undefined>>
+
+/** One question for the person: what to ask, and each answer with the flag that applies it. */
+interface Question {
+  readonly ask: string
+  readonly answers: ReadonlyArray<string>
+}
+
+/** What is known about one open item, the questions it needs and what the person must hear. */
+interface Item {
+  readonly known: ReadonlyArray<string>
+  readonly questions: ReadonlyArray<Question>
+  readonly tell: ReadonlyArray<string>
+}
+
+const MACHINES = (count: number) => (count === 1 ? "another machine" : `${count} other machines`)
+
+/** The facts `gh` gave about the account's telemetry repository, one line each. */
+const discoveryFacts = (found: Discovery): ReadonlyArray<string> => {
+  switch (found._tag) {
+    case "NoGh":
+      return [
+        "gh is not installed, so no repository was looked up and none can be made until gh is installed and `gh auth login` is run",
+      ]
+    case "SignedOut":
+      return [
+        "gh is not signed in to github.com, so no repository was looked up and none can be made until `gh auth login` is run",
+      ]
+    case "Unavailable":
+      return [
+        `gh is signed in but could not look up your repository (${found.detail}); treat it as not found`,
+      ]
+    case "NoRepository":
+      return [`gh is signed in as ${found.login}; ${found.login}/${REPOSITORY_NAME} does not exist`]
+    case "Found":
+      return !found.isPrivate
+        ? [
+            `${found.slug} exists but is not private, so it is not offered: records are shared only into a private repository`,
+          ]
+        : found.machines.length === 0
+          ? [`${found.slug} exists and is private; no other machine records into it yet`]
+          : [
+              `${found.slug} exists and is private; ${MACHINES(found.machines.length)} record into it, which means recording is on there and this repository is the remote they share into`,
+            ]
+  }
+}
+
+const SYNC: Question = {
+  ask: "Sync the records with the remote in the background, at most once an hour?",
+  answers: [
+    "Yes, sync in the background (recommended): --telemetry-autosync true",
+    "No, only when the user runs `holyagent telemetry sync`: --telemetry-autosync false",
+  ],
+}
+
+const telemetryItem = (found: Discovery, cloud: boolean): Item => {
+  const repository = found._tag === "Found" && found.isPrivate ? found : undefined
+  const confirmed =
+    repository !== undefined && repository.machines.length > 0 ? repository : undefined
+  const where: ReadonlyArray<string> = [
+    "Nowhere, keep the records on this machine (recommended): no flag",
+    ...(repository !== undefined
+      ? [
+          `Your existing private repository ${repository.slug}: --telemetry-remote ${repository.url}`,
+        ]
+      : found._tag === "Found"
+        ? []
+        : [
+            `A new private repository in the user's GitHub account, made with gh${found._tag === "NoGh" || found._tag === "SignedOut" ? " (needs gh installed and signed in; setup says so if not)" : ""}: --telemetry-remote create`,
+          ]),
+    "A git repository the user already has (the user types its URL): --telemetry-remote <url>",
+  ]
+  const full: ReadonlyArray<Question> = [
+    {
+      ask: "Record how HolyAgent's own commands and hooks run on this machine?",
+      answers: [
+        "Yes, record it (recommended): --telemetry true",
+        "No, record nothing (skip the other questions): --telemetry false",
+      ],
+    },
+    { ask: "Where should the records be shared?", answers: where },
+    { ask: `${SYNC.ask} Ask only when a remote was chosen.`, answers: SYNC.answers },
+  ]
+  return {
+    known: [
+      "no telemetry choice is saved (telemetry.enable, telemetry.autosync or a remote); recording is on by default and nothing leaves this machine until a remote is set",
+      "a run records the command or hook name, its duration and exit code, for a failed run the name of its error from a fixed list, the HolyAgent version, the harness, the operating system and a random machine id; never messages, arguments, paths, host or user names or content",
+      ...discoveryFacts(found),
+    ],
+    questions:
+      confirmed === undefined
+        ? full
+        : [
+            {
+              ask: `Record here the same way and share into ${confirmed.slug}, as ${MACHINES(confirmed.machines.length)} already do?`,
+              answers: [
+                `Yes (recommended): --telemetry true --telemetry-remote ${confirmed.url}; then ask only the sync question below`,
+                "No, let the user choose: ask the full questions below",
+              ],
+            },
+            ...full,
+          ],
+    tell: [
+      "records go to a git repository on this machine and leave it only to the remote the user sets, which setup makes private when it makes one",
+      ...(cloud
+        ? [
+            "this is a claude.ai cloud session: its container is lost when the session ends, so the answers are also saved as flags on the claude.ai environment's setup script line, or the next session asks again; a sync from a fresh container needs git push access to the repository",
+          ]
+        : []),
+    ],
+  }
+}
+
+const channelItem = (): Item => ({
+  known: [
+    "this is a claude.ai cloud session; the environment's setup line runs as root at every container start, and no release channel is saved, so it runs latest",
+  ],
+  questions: [
+    {
+      ask: "Which release should the cloud environment's setup line run, as root, each time a container starts?",
+      answers: [
+        "latest, the newest stable release (recommended): --channel latest",
+        "dev, the newest prerelease: --channel dev",
+        "An exact version (the user types it, such as 0.5.0): --channel <version>",
+      ],
+    },
+  ],
+  tell: [
+    "latest and dev run whatever is published under that tag at that start, so a new release reaches the next session unreviewed, while an exact version never changes",
+    "claude.ai syncs the plugin separately, so the plugin and the CLI the line runs can be different releases",
+  ],
+})
+
+/**
+ * What `setup status` reports: the open items of the one detector (see `setupGaps`), and for each
+ * open question what is known, the questions with the flag that applies each answer, and the facts
+ * the person must hear before answering. For telemetry it first looks up the account's private
+ * telemetry repository through `gh` (see `discoverTelemetryRepository`), so the questions reuse
+ * what another machine recorded; the hook never does this. Read-only: nothing is installed or
+ * written, and `gh` only reads.
+ */
+export const setupStatus = (env: Env, cwd: string) =>
+  Effect.gen(function* () {
+    const { lacks, questions } = yield* setupGaps(env, cwd)
+    const cloud = inCloudSession(env)
+    const telemetry = questions.includes(TELEMETRY_QUESTION)
+      ? telemetryItem(yield* discoverTelemetryRepository(env), cloud)
+      : undefined
+    const channel = questions.includes(CHANNEL_QUESTION) ? channelItem() : undefined
+    const repair =
+      lacks.length === 0
+        ? undefined
+        : `missing ${lacks.join(", ")}: run \`setup --keep-effort\` with no questions, before the user's task`
+    const apply = [
+      "ask each open question with the question tool, one at a time, recommended answer first, and only what is open here",
+      "then run `setup --keep-effort` once with every answer's flags; an answer left out changes nothing",
+      ...(cloud
+        ? [
+            `save the same flags on the claude.ai environment's setup script line: ${cloudSetupLine("claude", undefined, "<flags>")}`,
+          ]
+        : []),
+    ]
+    return {
+      open: [...lacks, ...questions],
+      ...(repair === undefined ? {} : { repair }),
+      ...(telemetry === undefined ? {} : { telemetry }),
+      ...(channel === undefined ? {} : { channel }),
+      ...(questions.length === 0 ? {} : { apply }),
+    }
+  })
