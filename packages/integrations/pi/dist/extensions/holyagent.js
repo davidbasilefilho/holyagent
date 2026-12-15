@@ -12712,13 +12712,8 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealLocalDirectory = (directory) => {
-  const folder = localFile(directory, "");
-  return io(folder, () => lstat2(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({
-    path: folder,
-    cause: "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it"
-  }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
-};
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat2(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
+var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
 var ensureLocalDirectory = (directory, authorize = void_3) => {
   const ignore = localFile(directory, ".gitignore");
   return requireRealLocalDirectory(directory).pipe(andThen2(readText(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
@@ -14113,6 +14108,7 @@ var withMarkedEntries = (lines, mark, entries) => {
   const at = lines.findIndex((line) => gitPattern(line) === mark);
   return at >= 0 ? [...lines.slice(0, at + 1), ...missing, ...lines.slice(at + 1)] : [...lines, mark, ...missing];
 };
+var cloneFolder = (cwd, env) => locate(cwd, env).pipe(map4((repository) => repository === undefined ? undefined : join10(repository.common, "holyagent")));
 var excludeGenerated = (cwd, env, mark, entries) => gen2(function* () {
   const repository = yield* locate(cwd, env);
   if (repository === undefined)
@@ -36463,7 +36459,7 @@ var registerLaunchRecord = (pi, options) => {
 
 import { Type as Type2 } from "typebox";
 
-import { isAbsolute as isAbsolute14, join as join45 } from "node:path";
+import { isAbsolute as isAbsolute15, join as join45 } from "node:path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -36908,8 +36904,8 @@ var skillFileState = (text, rendered) => {
   return claimed !== undefined && sha256(text.replace(HASH_LINE, `  hash: "${NO_HASH}"`)) === claimed ? "outdated" : "edited";
 };
 
-import { rm as rm16, rmdir as rmdir3 } from "node:fs/promises";
-import { dirname as dirname17, join as join43 } from "node:path";
+import { lstat as lstat12, realpath as realpath9, rm as rm16, rmdir as rmdir3 } from "node:fs/promises";
+import { basename as basename12, dirname as dirname17, isAbsolute as isAbsolute14, join as join43, relative as relative8 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -36918,16 +36914,39 @@ var EXCLUDE_MARK2 = "# added by holyagent (generated hillclimb skills)";
 var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName("*")}/`);
 var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
+var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat12(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
+  const parent = dirname17(path);
+  return parent === path ? succeed6(path) : realPathOf(parent).pipe(map4((real) => real === undefined ? undefined : join43(real, basename12(path))));
+}))));
+var inside3 = (realRoot, real) => {
+  if (real === undefined)
+    return false;
+  const path = relative8(realRoot, real);
+  return path === "" || !path.startsWith("..") && !isAbsolute14(path);
+};
+var staysInside = (root, path) => gen2(function* () {
+  const realRoot = yield* io(root, () => realpath9(root));
+  return inside3(realRoot, yield* realPathOf(join43(root, path)));
+});
+var fileOf = (harness, path, status) => ({
+  harness,
+  path,
+  status
+});
 var skillFiles = (root, record) => forEach2(SKILL_TARGETS, ({ harness, folder }) => gen2(function* () {
   const path = pathOf(folder, record.name);
+  if (!(yield* staysInside(root, path)))
+    return fileOf(harness, path, "outside");
   const text = yield* readText(join43(root, path));
-  return {
-    harness,
-    path,
-    status: text === undefined ? "missing" : skillFileState(text, renderSkill(record))
-  };
+  return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
+  const outside = files.find((file) => file.status === "outside");
+  if (outside !== undefined)
+    return fail5(new StateIo({
+      path: outside.path,
+      cause: "the skill path leads out of the repository through a link, so nothing is written there; move the link aside"
+    }));
   const blocked = files.find((file) => file.status === "foreign" || file.status === "edited" && !force);
   return blocked === undefined ? void_3 : fail5(new HillclimbSkillRefused({
     path: blocked.path,
@@ -36949,7 +36968,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
   for (const file of files) {
     if (file.status === "missing")
       continue;
-    if (file.status === "foreign" || file.status === "edited" && !force) {
+    if (file.status === "outside" || file.status === "foreign" || file.status === "edited" && !force) {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
@@ -36963,6 +36982,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
 
 import { rm as rm17 } from "node:fs/promises";
 import { join as join44 } from "node:path";
+var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String5.check(isPattern2(/^[0-9a-f]{64}$/)),
   how: Literals(["saved", "approved"]),
@@ -36970,9 +36990,10 @@ var Approval = Struct({
   answer: optionalKey2(Text)
 });
 var ApprovalsFile = Struct({ approved: Record(HillclimbName, Approval) });
-var approvalsFile = (directory) => localFile(directory, "hillclimb-approvals.json");
-var readApprovals = (directory) => readJson(ApprovalsFile, approvalsFile(directory)).pipe(map4((file) => file?.approved ?? {}));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map4((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join44(folder, APPROVALS)));
+var readApprovals = (place) => approvalsFile(place).pipe(flatMap2((path) => readJson(ApprovalsFile, path)), map4((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen2(function* () {
+  yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(map4((paths) => paths.map((path) => toPosix(path))), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = yield* forEach2(files, (file) => gen2(function* () {
     const path = join44(directory, file);
@@ -36999,42 +37020,50 @@ var describe4 = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED2).join(", ")}`;
 };
-var updateHillclimbs = (directory, transition, env = {}, patience = STATE_PATIENCE, resolved, authorize = void_3) => withStateLock(directory, gen2(function* () {
-  const hillclimbs = yield* readHillclimbs(directory);
-  const approvals = yield* readApprovals(directory);
-  const change = yield* transition({ hillclimbs, approvals });
-  const files = [];
-  const approved = { ...approvals };
-  for (const { record, approval } of change.write ?? []) {
-    const content = yield* encodeJson(Hillclimb, record);
-    files.push({ path: hillclimbFile(directory, record.name), content });
-    approved[record.name] = { hash: sha256(content), at: record.updatedAt, ...approval };
-  }
-  const at = new Date(yield* currentTimeMillis2).toISOString();
-  for (const { name, approval } of change.approve ?? []) {
-    const stored = hillclimbs.find((item) => item.record.name === name);
-    if (stored !== undefined)
-      approved[name] = { hash: stored.hash, at, ...approval };
-  }
-  for (const name of change.remove ?? [])
-    delete approved[name];
-  const changesApprovals = (change.write?.length ?? 0) + (change.approve?.length ?? 0) + (change.remove?.length ?? 0) > 0;
-  const approvalsContent = yield* encodeJson(ApprovalsFile, { approved });
-  yield* uninterruptible2(gen2(function* () {
-    yield* authorize;
-    for (const file of files)
-      yield* commitFile(file.path, file.content);
-    for (const name of change.remove ?? [])
-      yield* io(hillclimbFile(directory, name), () => rm17(hillclimbFile(directory, name), { force: true }));
-    if (changesApprovals) {
-      yield* ensureLocalDirectory(directory);
-      yield* commitFile(approvalsFile(directory), approvalsContent);
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap2((folder) => folder === undefined ? use : withFileLock(join44(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var updateHillclimbs = (place, transition, options = {}) => {
+  const { directory, env } = place;
+  const patience = options.patience ?? STATE_PATIENCE;
+  const authorize = options.authorize ?? void_3;
+  return withStateLock(directory, withApprovalsLock(place, gen2(function* () {
+    const hillclimbs = yield* readHillclimbs(directory);
+    const approvals = yield* readApprovals(place);
+    const change = yield* transition({ hillclimbs, approvals });
+    const files = [];
+    const approved = { ...approvals };
+    for (const { record, approval } of change.write ?? []) {
+      const content = yield* encodeJson(Hillclimb, record);
+      files.push({ path: hillclimbFile(directory, record.name), content });
+      approved[record.name] = { hash: sha256(content), at: record.updatedAt, ...approval };
     }
-    if ((change.write?.length ?? 0) + (change.remove?.length ?? 0) > 0)
-      yield* commitState(directory, env, describe4(change), [], resolved);
-  }));
-  return change;
-}), patience, authorize);
+    const at = new Date(yield* currentTimeMillis2).toISOString();
+    for (const { name, approval } of change.approve ?? []) {
+      const stored = hillclimbs.find((item) => item.record.name === name);
+      if (stored !== undefined)
+        approved[name] = { hash: stored.hash, at, ...approval };
+    }
+    for (const name of change.remove ?? [])
+      delete approved[name];
+    const changesApprovals = (change.write?.length ?? 0) + (change.approve?.length ?? 0) + (change.remove?.length ?? 0) > 0;
+    const approvalsContent = yield* encodeJson(ApprovalsFile, { approved });
+    const approvalsPath = yield* approvalsFile(place);
+    yield* uninterruptible2(gen2(function* () {
+      yield* authorize;
+      for (const file of files)
+        yield* commitFile(file.path, file.content);
+      for (const name of change.remove ?? [])
+        yield* io(hillclimbFile(directory, name), () => rm17(hillclimbFile(directory, name), { force: true }));
+      if (changesApprovals) {
+        if (approvalsPath === localFile(directory, APPROVALS))
+          yield* ensureLocalDirectory(directory);
+        yield* commitFile(approvalsPath, approvalsContent);
+      }
+      if ((change.write?.length ?? 0) + (change.remove?.length ?? 0) > 0)
+        yield* commitState(directory, env, describe4(change), [], options.resolved);
+    }));
+    return change;
+  }), patience, authorize), patience, authorize);
+};
 
 var schemas6 = {
   save: Union2([
@@ -37059,11 +37088,16 @@ var find = (stored, name) => gen2(function* () {
     return yield* new UnknownHillclimb({ name, known: stored.map((item) => item.record.name) });
   return found;
 });
+var placeOf = (context, root, directory) => ({
+  root,
+  directory,
+  env: context.env
+});
 var view = (file) => ({ harness: file.harness, path: file.path, status: file.status });
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen2(function* () {
-  const file = isAbsolute14(path) ? path : join45(root, path);
+  const file = isAbsolute15(path) ? path : join45(root, path);
   const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -37083,7 +37117,8 @@ var save2 = (context, input) => gen2(function* () {
   return yield* withState(context, "hillclimb.save", "create", ({ root, directory, resolved, authorize }) => gen2(function* () {
     const force = request.force === true;
     const draft = "from" in request ? yield* readDefinition(root, request.from) : (({ force: _force, ...fields }) => fields)(request);
-    const result = yield* updateHillclimbs(directory, (state) => gen2(function* () {
+    const place = placeOf(context, root, directory);
+    const result = yield* updateHillclimbs(place, (state) => gen2(function* () {
       const earlier = state.hillclimbs.find((item) => item.record.name === draft.name);
       const saved = saveHillclimb(draft, earlier?.record, at);
       yield* requireWritable(yield* skillFiles(root, saved.record), force);
@@ -37094,10 +37129,10 @@ var save2 = (context, input) => gen2(function* () {
         write: saved.changed ? [{ record: saved.record, approval: { how: "saved" } }] : [],
         approve: reaffirmed ? [{ name: draft.name, approval: { how: "saved" } }] : []
       };
-    }), context.env, undefined, resolved, authorize);
+    }), { resolved, authorize });
     const made = yield* materializeSkills(root, context.env, result.record, force);
     const stored = yield* readHillclimbs(directory);
-    const warning = crowded(approvedCount(stored, yield* readApprovals(directory)));
+    const warning = crowded(approvedCount(stored, yield* readApprovals(place)));
     return {
       name: result.record.name,
       revision: result.record.revision,
@@ -37114,7 +37149,7 @@ var list5 = (context, input) => gen2(function* () {
   yield* decode3(schemas6.list, input);
   return yield* withState(context, "hillclimb.list", "ifPresent", ({ root, directory }) => gen2(function* () {
     const stored = yield* readHillclimbs(directory);
-    const approvals = yield* readApprovals(directory);
+    const approvals = yield* readApprovals(placeOf(context, root, directory));
     const rows = yield* forEach2(stored, (item) => gen2(function* () {
       return {
         name: item.record.name,
@@ -37134,7 +37169,7 @@ var show4 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas6.show, input);
   return yield* withState(context, "hillclimb.show", "ifPresent", ({ root, directory }) => gen2(function* () {
     const found = yield* find(yield* readHillclimbs(directory), request.name);
-    const approved = isApproved(yield* readApprovals(directory), found);
+    const approved = isApproved(yield* readApprovals(placeOf(context, root, directory)), found);
     const { version: _version, ...record } = found.record;
     return {
       ...record,
@@ -37149,7 +37184,7 @@ var show4 = (context, input) => gen2(function* () {
 var remove = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas6.remove, input);
   return yield* withState(context, "hillclimb.remove", "ifPresent", ({ root, directory, resolved, authorize }) => gen2(function* () {
-    const { record } = yield* updateHillclimbs(directory, (state) => find(state.hillclimbs, request.name).pipe(map4((found) => ({ record: found.record, remove: [request.name] }))), context.env, undefined, resolved, authorize);
+    const { record } = yield* updateHillclimbs(placeOf(context, root, directory), (state) => find(state.hillclimbs, request.name).pipe(map4((found) => ({ record: found.record, remove: [request.name] }))), { resolved, authorize });
     const gone = yield* removeSkills(root, record, request.force === true);
     return {
       name: record.name,
@@ -37163,7 +37198,7 @@ var start2 = (context, input) => gen2(function* () {
   const request = yield* decode3(schemas6.start, input);
   const found = yield* withState(context, "hillclimb.start", "ifPresent", ({ root, directory }) => gen2(function* () {
     const stored = yield* find(yield* readHillclimbs(directory), request.name);
-    if (!isApproved(yield* readApprovals(directory), stored))
+    if (!isApproved(yield* readApprovals(placeOf(context, root, directory)), stored))
       return yield* new HillclimbPending({ name: request.name });
     const made = yield* materializeSkills(root, context.env, stored.record, request.force === true);
     return { record: stored.record, made };

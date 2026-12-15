@@ -29,6 +29,7 @@ import {
 } from "../state/hillclimb-skills.ts"
 import {
   type Approvals,
+  type HillclimbPlace,
   readApprovals,
   readHillclimbs,
   type StoredHillclimb,
@@ -76,6 +77,16 @@ const find = (stored: ReadonlyArray<StoredHillclimb>, name: string) =>
       return yield* new UnknownHillclimb({ name, known: stored.map((item) => item.record.name) })
     return found
   })
+
+/**
+ * Where a command works, for the state functions: the work tree, the state folder and git's
+ * environment.
+ */
+const placeOf = (context: Context, root: string, directory: string): HillclimbPlace => ({
+  root,
+  directory,
+  env: context.env,
+})
 
 const view = (file: SkillFile) => ({ harness: file.harness, path: file.path, status: file.status })
 
@@ -147,8 +158,9 @@ export const save = (context: Context, input: typeof schemas.save.Encoded) =>
             "from" in request
               ? yield* readDefinition(root, request.from)
               : (({ force: _force, ...fields }) => fields)(request)
+          const place = placeOf(context, root, directory)
           const result = yield* updateHillclimbs(
-            directory,
+            place,
             (state) =>
               Effect.gen(function* () {
                 const earlier = state.hillclimbs.find((item) => item.record.name === draft.name)
@@ -167,14 +179,11 @@ export const save = (context: Context, input: typeof schemas.save.Encoded) =>
                     : [],
                 }
               }),
-            context.env,
-            undefined,
-            resolved,
-            authorize,
+            { resolved, authorize },
           )
           const made = yield* materializeSkills(root, context.env, result.record, force)
           const stored = yield* readHillclimbs(directory)
-          const warning = crowded(approvedCount(stored, yield* readApprovals(directory)))
+          const warning = crowded(approvedCount(stored, yield* readApprovals(place)))
           return {
             name: result.record.name,
             revision: result.record.revision,
@@ -199,7 +208,7 @@ export const list = (context: Context, input: typeof schemas.list.Encoded) =>
     return yield* withState(context, "hillclimb.list", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const stored = yield* readHillclimbs(directory)
-        const approvals = yield* readApprovals(directory)
+        const approvals = yield* readApprovals(placeOf(context, root, directory))
         const rows = yield* Effect.forEach(stored, (item) =>
           Effect.gen(function* () {
             return {
@@ -229,7 +238,7 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
     return yield* withState(context, "hillclimb.show", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const found = yield* find(yield* readHillclimbs(directory), request.name)
-        const approved = isApproved(yield* readApprovals(directory), found)
+        const approved = isApproved(yield* readApprovals(placeOf(context, root, directory)), found)
         const { version: _version, ...record } = found.record
         return {
           ...record,
@@ -260,8 +269,9 @@ export const approve = (context: Context, input: typeof schemas.approve.Encoded)
       ({ root, directory, resolved, authorize }) =>
         Effect.gen(function* () {
           const force = request.force === true
+          const place = placeOf(context, root, directory)
           const result = yield* updateHillclimbs(
-            directory,
+            place,
             (state) =>
               Effect.gen(function* () {
                 const found = yield* find(state.hillclimbs, request.name)
@@ -278,14 +288,11 @@ export const approve = (context: Context, input: typeof schemas.approve.Encoded)
                       ],
                 }
               }),
-            context.env,
-            undefined,
-            resolved,
-            authorize,
+            { resolved, authorize },
           )
           const made = yield* materializeSkills(root, context.env, result.record, force)
           const warning = crowded(
-            approvedCount(yield* readHillclimbs(directory), yield* readApprovals(directory)),
+            approvedCount(yield* readHillclimbs(directory), yield* readApprovals(place)),
           )
           return {
             name: result.record.name,
@@ -315,15 +322,12 @@ export const remove = (context: Context, input: typeof schemas.remove.Encoded) =
       ({ root, directory, resolved, authorize }) =>
         Effect.gen(function* () {
           const { record } = yield* updateHillclimbs(
-            directory,
+            placeOf(context, root, directory),
             (state) =>
               find(state.hillclimbs, request.name).pipe(
                 Effect.map((found) => ({ record: found.record, remove: [request.name] })),
               ),
-            context.env,
-            undefined,
-            resolved,
-            authorize,
+            { resolved, authorize },
           )
           const gone = yield* removeSkills(root, record, request.force === true)
           return {
@@ -348,7 +352,7 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
     const found = yield* withState(context, "hillclimb.start", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const stored = yield* find(yield* readHillclimbs(directory), request.name)
-        if (!isApproved(yield* readApprovals(directory), stored))
+        if (!isApproved(yield* readApprovals(placeOf(context, root, directory)), stored))
           return yield* new HillclimbPending({ name: request.name })
         const made = yield* materializeSkills(
           root,

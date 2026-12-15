@@ -54,14 +54,14 @@ import {
 } from "./q1vk5ezb.js";
 import {
   userConfigFile
-} from "./dke4cw0n.js";
+} from "./085467mb.js";
 import {
   BROWSE_PACKAGE,
   CAPABILITIES,
   formContent,
   unavailableIn,
   PiProvider
-} from "./rbm4fegv.js";
+} from "./an867b9q.js";
 import"./rmnb21s6.js";
 import {
   DEFAULT_CONFIG,
@@ -84,7 +84,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./c0x42svb.js";
+} from "./78afvw10.js";
 import"./hff22mhh.js";
 import {
   enabledPiProviders,
@@ -118,7 +118,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./ntnbgmp5.js";
+} from "./8c10g99g.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -128,7 +128,7 @@ import {
   integrationSwitch,
   integrationEnabled,
   shellLive
-} from "./yn1evcb9.js";
+} from "./h2p07dja.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -154,7 +154,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./ccrj59d7.js";
+} from "./rrrvzbsm.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -172,8 +172,8 @@ import {
   harnessOf,
   telemetryFolder,
   claudeDefaultFolder
-} from "./xbwq94k9.js";
-import"./a5b18ck1.js";
+} from "./y6pgf1vw.js";
+import"./gwf3jnth.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -183,7 +183,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./sb478mcv.js";
+} from "./wkb3t914.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -5144,7 +5144,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./dxnx0cze.js"));
+var repository = () => promise(() => import("./vzqxwc1v.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

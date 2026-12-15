@@ -101,8 +101,9 @@ The agent CLI takes flags and one name; there is no JSON input. The native Pi to
 
 A record's text becomes instructions a model follows, so a record that arrives from elsewhere does nothing until the user approves it on this clone.
 
-- Each clone keeps its approvals in `local/hillclimb-approvals.json` of the state folder, never shared. An approval holds the SHA-256 of the record's bytes, so a record that changes after it was approved is pending again.
-- `save` approves the record it writes: the hillclimb was made on this clone. Saving the same content again approves a record that arrived unchanged, without a second revision.
+- Each clone keeps its approvals in `holyagent/hillclimb-approvals.json` of its git common directory (`.git/holyagent/` in a plain checkout; every work tree of the clone shares it), never in the state folder. No checkout, fetched state branch or work commit can supply that file, so a tracked or fetched approvals file approves nothing, and only a command run on this clone writes it. A folder that is not a git repository keeps them in `local/hillclimb-approvals.json` of the state folder. An approval holds the SHA-256 of the record's bytes, so a record that changes after it was approved is pending again. Approvals an earlier build wrote to `local/` of a git clone are not read.
+- `save` approves the record it writes: the hillclimb was made on this clone. Saving the same content again to a record that is pending approves it too, without a second revision and without any user words, so a model that can run `save` can approve a record whose content it has.
+- `--user-answer` is honor-based. It makes `approve` require words and keeps them as an audit trail; nothing checks that the user wrote them. The protection is that a record that arrives from elsewhere is pending until some command on this clone approves it, and that the record shows in `show` and `list` before any skill is generated.
 - A pending record is listed with its state, produces no skill and is refused by `start` (`HillclimbPending`, exit 3). The model shows it to the user with `show` and runs `approve` with the user's answer, which is recorded with the approval.
 
 ## The state mode
@@ -116,6 +117,8 @@ Each approved record is generated as `hillclimb-<name>/SKILL.md` to the Agent Sk
 - Both folders are excluded from git through `.git/info/exclude` in every state mode, before the first file is written. The patterns stay when a hillclimb is removed, since other work trees of the clone may hold skills.
 - The frontmatter records a SHA-256 of the whole file (with the hash zeroed). A skill the next save would replace is `current`, `outdated` (generated and untouched), `edited` (generated, then changed by hand) or `foreign` (not generated from a hillclimb). A save or start that would overwrite an `edited` skill is refused with `HillclimbSkillRefused` (exit 3) before any record is written, and `--force` replaces it. A `foreign` skill is never overwritten, even with `--force`. `remove` deletes only the generated `SKILL.md` and its folder when nothing else is in it, and reports what it kept.
 - Another work tree of the clone gets its skills from `hillclimb approve <name>` or `hillclimb start <name>`, which generate whatever is missing there.
+- Every path a skill is written to or removed from is resolved to its real location first, and one that leaves the repository's real root (a `.claude/skills`, `.agents/skills`, skill folder or `SKILL.md` that is a link to somewhere else, or a link that dangles) is refused with `StateIo` (exit 4) before anything is written, `--force` or not. A link that stays inside the repository still works, such as this repository's `.agents/skills -> ../.claude/skills`. `list` reports a skill behind a leaving link as `outside`, and `remove` keeps it.
+- `hillclimbs/` of the state folder must be a real directory. A link or a file in its place is refused with `StateIo` (exit 4) before any read or write, as `local/` is, because a write through it would leave the state folder.
 
 ## Using a skill at once
 

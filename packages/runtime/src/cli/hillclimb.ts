@@ -32,9 +32,12 @@ const nameOf = (call: Call) => call.args.positionals[0] ?? ""
 const forced = (call: Call) => (booleanFlag(call.args, "force") ? { force: true } : {})
 
 /**
- * The user's own words that approved a record from another clone. The command refuses without them,
- * so a model cannot turn a record it did not write into a skill on its own: it has to show the
- * record, ask the user and quote the answer.
+ * The words recorded with an approval of a record from another clone. The command requires them and
+ * keeps them as an audit trail; it cannot check that the user wrote them, so the flag is
+ * honor-based, and saving identical content again to a pending record approves it without any
+ * words. The protection is where approvals live: in the clone's git directory, which no checkout,
+ * fetch or work commit can supply, so a record from elsewhere stays pending until a command on this
+ * clone approves it.
  */
 const userAnswer = (call: Call, name: string) =>
   Effect.gen(function* () {

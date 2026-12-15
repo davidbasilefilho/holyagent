@@ -334,6 +334,19 @@ const withMarkedEntries = (
 }
 
 /**
+ * The folder where holyagent keeps what only this clone may decide: `holyagent/` in the clone's git
+ * common directory (where the migration markers live too), shared by every work tree of the clone.
+ * No checkout, fetched branch or commit supplies a file there, since git never tracks its own
+ * directory. Undefined outside a git repository.
+ */
+export const cloneFolder = (cwd: string, env: Environment) =>
+  locate(cwd, env).pipe(
+    Effect.map((repository) =>
+      repository === undefined ? undefined : join(repository.common, "holyagent"),
+    ),
+  )
+
+/**
  * Keeps files holyagent generates out of git, in every work tree of the clone and in every state
  * mode: it adds `entries` (exclude patterns, rooted at the work tree) to the clone's exclude file
  * under the comment line `mark`, under the same lock as the state entry, and nothing outside a git

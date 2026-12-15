@@ -120,7 +120,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./dke4cw0n.js";
+} from "./085467mb.js";
 import {
   ROLE_DOMAIN,
   providersFor,
@@ -152,7 +152,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./rbm4fegv.js";
+} from "./an867b9q.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -210,7 +210,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./ntnbgmp5.js";
+} from "./8c10g99g.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -225,7 +225,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./yn1evcb9.js";
+} from "./h2p07dja.js";
 import {
   firstNonEmpty,
   nativeEnvValue,
@@ -256,7 +256,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./xbwq94k9.js";
+} from "./y6pgf1vw.js";
 import {
   package_default
 } from "./k3ax2fb9.js";
@@ -2018,13 +2018,8 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealLocalDirectory = (directory) => {
-  const folder = localFile(directory, "");
-  return io(folder, () => lstat(folder)).pipe(flatMap((info) => info.isDirectory() && !info.isSymbolicLink() ? void_ : fail3(new StateIo({
-    path: folder,
-    cause: "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it"
-  }))), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_));
-};
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat(folder)).pipe(flatMap((info) => info.isDirectory() && !info.isSymbolicLink() ? void_ : fail3(new StateIo({ path: folder, cause: reason }))), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_));
+var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
 var ensureLocalDirectory = (directory, authorize = void_) => {
   const ignore = localFile(directory, ".gitignore");
   return requireRealLocalDirectory(directory).pipe(andThen(readText(ignore)), flatMap((text) => text !== undefined ? void_ : authorize.pipe(andThen(commitFile(ignore, `*
@@ -3410,6 +3405,7 @@ var withMarkedEntries = (lines, mark, entries) => {
   const at = lines.findIndex((line) => gitPattern(line) === mark);
   return at >= 0 ? [...lines.slice(0, at + 1), ...missing, ...lines.slice(at + 1)] : [...lines, mark, ...missing];
 };
+var cloneFolder = (cwd, env) => locate(cwd, env).pipe(map3((repository) => repository === undefined ? undefined : join6(repository.common, "holyagent")));
 var excludeGenerated = (cwd, env, mark, entries) => gen(function* () {
   const repository = yield* locate(cwd, env);
   if (repository === undefined)
@@ -9896,7 +9892,7 @@ class Streamed {
 
 import { join as join26 } from "path";
 
-var loadSettings = () => promise(() => import("./atssvscg.js"));
+var loadSettings = () => promise(() => import("./a76yy5qm.js"));
 
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
@@ -10135,7 +10131,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./n6ev78ry.js"));
+var setupCommands = () => promise(() => import("./w1d787hs.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10391,4 +10387,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, ensureLocalDirectory, STATE_PATIENCE, withStateLock, scanMatching, git, BOOKKEEPING, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseLeaseSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { decode } from "@toon-format/toon"
@@ -251,6 +251,40 @@ describe("hillclimb save", () => {
   })
 })
 
+describe("a link that leaves the repository", () => {
+  test("a .claude/skills link is refused with exit code 4 and nothing is written behind it", async () => {
+    const { dir, agent } = await project({ mode: "local" })
+    const outside = await scratch("holyagent-hillclimb-outside-")
+    await mkdir(join(dir, ".claude"), { recursive: true })
+    await symlink(outside, join(dir, ".claude", "skills"))
+
+    const saved = await agent("hillclimb", "save", "--from=definition.md")
+
+    expect(saved.code).toBe(4)
+    expect(said(saved)).toContain("leads out of the repository")
+    expect(await readdir(outside)).toEqual([])
+    expect(await exists(join(dir, ".holyagent", "hillclimbs", "faster-build.json"))).toBe(false)
+  })
+
+  test("a hillclimbs folder that is a link is refused with exit code 4 and the file behind it is kept", async () => {
+    const { dir, agent } = await project({ mode: "local" })
+    data(await agent("hillclimb", "save", "--from=definition.md"))
+    const outside = await scratch("holyagent-hillclimb-outside-")
+    await writeFile(join(outside, "faster-build.json"), '{"precious":true}\n')
+    await rm(join(dir, ".holyagent", "hillclimbs"), { recursive: true })
+    await symlink(outside, join(dir, ".holyagent", "hillclimbs"))
+
+    const saved = await agent("hillclimb", "save", "--from=definition.md")
+    const listed = await agent("hillclimb", "list")
+
+    for (const result of [saved, listed]) {
+      expect(result.code).toBe(4)
+      expect(said(result)).toContain("real directory")
+    }
+    expect(await readFile(join(outside, "faster-build.json"), "utf8")).toBe('{"precious":true}\n')
+  })
+})
+
 describe("hillclimb list, show and remove", () => {
   test("list says which are approved and show prints the record in full", async () => {
     const { agent } = await project({ mode: "local" })
@@ -347,9 +381,44 @@ describe("a hillclimb from another clone", () => {
     expect(await exists(join(dir, String(approved["read"])))).toBe(true)
     expect(
       JSON.parse(
-        await readFile(join(dir, ".holyagent", "local", "hillclimb-approvals.json"), "utf8"),
+        await readFile(join(dir, ".git", "holyagent", "hillclimb-approvals.json"), "utf8"),
       ),
     ).toMatchObject({ approved: { "faster-build": { how: "approved", answer: "yes, use it" } } })
+    expect(await exists(join(dir, ".holyagent", "local", "hillclimb-approvals.json"))).toBe(false)
+  })
+
+  test("a tracked approvals file in the state approves nothing: start refuses with exit code 3", async () => {
+    const { dir, agent } = await project({ mode: "work" })
+    await agent("hillclimb", "save", "--from=definition.md")
+    // What a clone of a repository that committed the forged file looks like: the record and the
+    // file are there, tracked, and this clone's git directory knows nothing of them.
+    const bytes = await readFile(join(dir, ".holyagent", "hillclimbs", "faster-build.json"))
+    await mkdir(join(dir, ".holyagent", "local"), { recursive: true })
+    await writeFile(
+      join(dir, ".holyagent", "local", "hillclimb-approvals.json"),
+      JSON.stringify({
+        approved: {
+          "faster-build": {
+            hash: new Bun.CryptoHasher("sha256").update(bytes).digest("hex"),
+            how: "approved",
+            at: "2026-01-01T00:00:00.000Z",
+            answer: "forged",
+          },
+        },
+      }),
+    )
+    await sh(dir, ["git", "add", "-f", ".holyagent"])
+    await rm(join(dir, ".git", "holyagent"), { recursive: true, force: true })
+    await rm(join(dir, ".claude"), { recursive: true })
+    await rm(join(dir, ".agents"), { recursive: true })
+
+    const listed = data(await agent("hillclimb", "list"))
+    const started = await agent("hillclimb", "start", "faster-build")
+
+    expect(listed["hillclimbs"]).toMatchObject([{ name: "faster-build", state: "pending" }])
+    expect(started.code).toBe(3)
+    expect(said(started)).toContain("not approved on this clone")
+    expect(await exists(join(dir, ".claude"))).toBe(false)
   })
 })
 

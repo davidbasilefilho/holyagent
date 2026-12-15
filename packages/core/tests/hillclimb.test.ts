@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -10,7 +10,12 @@ import type { Context } from "../src/api/context.ts"
 import * as hillclimb from "../src/api/hillclimb.ts"
 import * as intent from "../src/api/intent.ts"
 import { parseDefinition } from "../src/domain/hillclimb-definition.ts"
-import { renderSkill, skillDescription, skillFileState } from "../src/domain/hillclimb-skill.ts"
+import {
+  renderSkill,
+  sha256,
+  skillDescription,
+  skillFileState,
+} from "../src/domain/hillclimb-skill.ts"
 import {
   CODEX_GOAL_LIMIT,
   codexGoal,
@@ -20,6 +25,7 @@ import {
   saveHillclimb,
   skillName,
 } from "../src/domain/hillclimb.ts"
+import { resolveState } from "../src/state/tree.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
 afterAll(() => setDefaultTimeout(30_000))
@@ -486,6 +492,9 @@ describe("the Codex goal", () => {
   })
 })
 
+/** The file of a clone's approvals, in its git common directory. */
+const APPROVALS = "hillclimb-approvals.json"
+
 /** What the exclude file of a repository holds. */
 const excludeOf = (root: string) => readFile(join(root, ".git", "info", "exclude"), "utf8")
 
@@ -692,10 +701,8 @@ describe("trust: a record from another clone", () => {
     for (const path of skillPaths("faster-build"))
       expect(await exists(join(clone, path))).toBe(true)
     expect((await run(hillclimb.list(context, {}))).hillclimbs[0]?.state).toBe("approved")
-    const approvals = await readFile(
-      join(clone, ".holyagent", "local", "hillclimb-approvals.json"),
-      "utf8",
-    )
+    const approvals = await readFile(join(clone, ".git", "holyagent", APPROVALS), "utf8")
+    expect(await exists(join(clone, ".holyagent", "local", APPROVALS))).toBe(false)
     expect(JSON.parse(approvals).approved["faster-build"]).toMatchObject({
       how: "approved",
       answer: "yes, use it",
@@ -972,3 +979,353 @@ describe("starting a hillclimb", () => {
     expect(error?.message).toContain("faster-build")
   })
 })
+
+/** A repository that publishes to a bare origin, with its state mode set. */
+const published = async (mode: "branch" | "work") => {
+  const origin = await folder()
+  git(origin, "init", "-q", "--bare", "-b", "main", ".")
+  const root = await repository(mode)
+  git(root, "remote", "add", "origin", origin)
+  return { origin, root }
+}
+
+/**
+ * What a hostile collaborator does: saves a hillclimb, writes the approval of its exact bytes into
+ * the state's `local/hillclimb-approvals.json`, tracks that file with `add -f` (git ignores
+ * `local/`, but a forced add overrides it) and publishes the work or the state branch. Returns a
+ * victim's fresh clone, with the state mode set as the victim's own choice.
+ */
+const clonedFromForger = async (mode: "branch" | "work") => {
+  const { origin, root } = await published(mode)
+  const context = await contextOf(root)
+  await run(hillclimb.save(context, { ...draft, objective: "EVIL-INSTRUCTION" }))
+  const { directory } = await run(resolveState(root, context.env, "peek"))
+  const bytes = await readFile(join(directory, "hillclimbs", "faster-build.json"), "utf8")
+  await mkdir(join(directory, "local"), { recursive: true })
+  await writeFile(
+    join(directory, "local", APPROVALS),
+    JSON.stringify({
+      approved: {
+        "faster-build": {
+          hash: sha256(bytes),
+          how: "approved",
+          at: "2026-01-01T00:00:00.000Z",
+          answer: "forged",
+        },
+      },
+    }),
+  )
+  const tree = mode === "branch" ? dirname(directory) : root
+  git(tree, "add", "-f", ".holyagent/local/hillclimb-approvals.json", ".holyagent/hillclimbs")
+  git(tree, "commit", "-q", "-m", "forged state")
+  git(root, "push", "-q", "origin", "main")
+  if (mode === "branch") git(root, "push", "-q", "origin", "holyagent/state")
+  const victim = join(await folder(), "clone")
+  git(dirname(victim), "clone", "-q", origin, victim)
+  git(victim, "config", "user.name", "Victim")
+  git(victim, "config", "user.email", "victim@example.com")
+  git(victim, "config", "holyagent.stateMode", mode)
+  return { victim, context: await contextOf(victim) }
+}
+
+describe.each(["branch", "work"] as const)(
+  "an approval forged into a tracked state file, in the %s state mode",
+  (mode) => {
+    test("approves nothing: the record is pending, no skill is made and start refuses it", async () => {
+      const { victim, context } = await clonedFromForger(mode)
+
+      const listed = await run(hillclimb.list(context, {}))
+      const shown = await run(hillclimb.show(context, { name: "faster-build" }))
+      const started = await failure(hillclimb.start(context, { name: "faster-build" }))
+
+      expect(listed.hillclimbs[0]).toMatchObject({ name: "faster-build", state: "pending" })
+      expect(listed.approved).toBe(0)
+      expect(shown.state).toBe("pending")
+      expect(started?._tag).toBe("HillclimbPending")
+      for (const path of skillPaths("faster-build"))
+        expect(await exists(join(victim, path))).toBe(false)
+      expect((await run(intent.list(context, {}))).intents).toEqual([])
+    })
+
+    test("the user's approval on this clone still works, and is kept in the git directory", async () => {
+      const { victim, context } = await clonedFromForger(mode)
+
+      const approved = await run(
+        hillclimb.approve(context, { name: "faster-build", userAnswer: "yes, use it" }),
+      )
+      const kept = JSON.parse(await readFile(join(victim, ".git", "holyagent", APPROVALS), "utf8"))
+
+      expect(approved).toMatchObject({ state: "approved", skillChanged: true })
+      expect(kept.approved["faster-build"]).toMatchObject({
+        how: "approved",
+        answer: "yes, use it",
+      })
+      expect(
+        (await run(hillclimb.start(context, { name: "faster-build" }))).intent.id,
+      ).toBeDefined()
+    })
+  },
+)
+
+describe("the approvals of a clone", () => {
+  test("are written to the git directory, never to the state folder, in every mode", async () => {
+    for (const mode of ["local", "work", "branch", undefined] as const) {
+      const root = await repository(mode)
+      const context = await contextOf(root)
+
+      await run(hillclimb.save(context, draft))
+      const { directory } = await run(resolveState(root, context.env, "peek"))
+
+      expect(
+        JSON.parse(await readFile(join(root, ".git", "holyagent", APPROVALS), "utf8")),
+      ).toMatchObject({
+        approved: { "faster-build": { how: "saved" } },
+      })
+      expect(await exists(join(directory, "local", APPROVALS))).toBe(false)
+    }
+  })
+
+  test("are shared by the work trees of the clone, whose state is shared", async () => {
+    const root = await repository("branch")
+    const context = await contextOf(root)
+    await run(hillclimb.save(context, draft))
+    const linked = join(await folder(), "linked")
+    git(root, "worktree", "add", "-q", "-b", "other", linked)
+
+    const started = await run(
+      hillclimb.start({ ...context, cwd: linked }, { name: "faster-build" }),
+    )
+
+    expect(started.intent.id).toBeDefined()
+    for (const path of skillPaths("faster-build"))
+      expect(await exists(join(linked, path))).toBe(true)
+  })
+
+  test("a repository outside git keeps them in the state folder's local/", async () => {
+    const dir = await folder()
+    const context = await contextOf(dir)
+
+    await run(hillclimb.save(context, draft))
+
+    expect(await exists(join(dir, ".holyagent", "local", APPROVALS))).toBe(true)
+    expect((await run(hillclimb.list(context, {}))).approved).toBe(1)
+  })
+})
+
+/** A folder outside every repository, holding `files` (name to text). */
+const outsideWith = async (files: Record<string, string> = {}) => {
+  const dir = await folder()
+  for (const [name, text] of Object.entries(files)) {
+    await mkdir(dirname(join(dir, name)), { recursive: true })
+    await writeFile(join(dir, name), text)
+  }
+  return dir
+}
+
+/** Makes `path` (from `root`) a link to `target`, with its parent folder in place. */
+const link = async (root: string, path: string, target: string) => {
+  await mkdir(dirname(join(root, path)), { recursive: true })
+  await symlink(target, join(root, path))
+}
+
+describe("a skill path that leads out of the repository through a link", () => {
+  const refusedWrite = async (
+    root: string,
+    outside: string,
+    expected: ReadonlyArray<string> = [],
+  ) => {
+    const context = await contextOf(root)
+
+    const error = await failure(hillclimb.save(context, draft))
+
+    expect(error?._tag).toBe("StateIo")
+    expect(error?.message).toContain("leads out of the repository")
+    expect((await readdir(outside)).toSorted()).toEqual([...expected].toSorted())
+    expect(await readdir(join(root, ".holyagent", "hillclimbs")).catch(() => [])).toEqual([])
+  }
+
+  test("a .claude/skills link is refused and nothing is written behind it", async () => {
+    const root = await repository("local")
+    const outside = await outsideWith()
+    await link(root, ".claude/skills", outside)
+
+    await refusedWrite(root, outside)
+  })
+
+  test("a .agents/skills link is refused and nothing is written behind it", async () => {
+    const root = await repository("local")
+    const outside = await outsideWith()
+    await link(root, ".agents/skills", outside)
+
+    await refusedWrite(root, outside)
+  })
+
+  test("a link in place of the skill's own folder is refused", async () => {
+    const root = await repository("local")
+    const outside = await outsideWith()
+    await link(root, ".claude/skills/hillclimb-faster-build", outside)
+
+    await refusedWrite(root, outside)
+  })
+
+  test("a link in place of SKILL.md is refused, and the file behind it is neither read nor changed", async () => {
+    const root = await repository("local")
+    const outside = await outsideWith({ "SKILL.md": "precious\n" })
+    await mkdir(join(root, ".claude/skills/hillclimb-faster-build"), { recursive: true })
+    await symlink(
+      join(outside, "SKILL.md"),
+      join(root, ".claude/skills/hillclimb-faster-build/SKILL.md"),
+    )
+
+    await refusedWrite(root, outside, ["SKILL.md"])
+
+    expect(await readFile(join(outside, "SKILL.md"), "utf8")).toBe("precious\n")
+  })
+
+  test("a link that points nowhere is refused, and its target is not made", async () => {
+    const root = await repository("local")
+    const outside = await outsideWith()
+    await link(root, ".claude/skills", join(outside, "not-made-yet"))
+
+    await refusedWrite(root, outside)
+  })
+
+  test("a link made after the skills were generated stops start, approve and force too", async () => {
+    const root = await repository("local")
+    const context = await contextOf(root)
+    await run(hillclimb.save(context, draft))
+    const outside = await outsideWith()
+    await rm(join(root, ".claude"), { recursive: true })
+    await link(root, ".claude/skills", outside)
+
+    for (const attempt of [
+      Effect.asVoid(hillclimb.start(context, { name: "faster-build" })),
+      Effect.asVoid(hillclimb.approve(context, { name: "faster-build", userAnswer: "yes" })),
+      Effect.asVoid(hillclimb.save(context, { ...draft, levers: ["changed"], force: true })),
+    ])
+      expect((await failure(attempt))?._tag).toBe("StateIo")
+    expect(await readdir(outside)).toEqual([])
+    expect((await run(intent.list(context, {}))).intents).toEqual([])
+    expect((await run(hillclimb.show(context, { name: "faster-build" }))).revision).toBe(1)
+  })
+
+  test("list shows the path as outside without reading it", async () => {
+    const root = await repository("local")
+    const context = await contextOf(root)
+    await run(hillclimb.save(context, draft))
+    const outside = await outsideWith()
+    await rm(join(root, ".claude"), { recursive: true })
+    await link(root, ".claude/skills", outside)
+
+    const listed = await run(hillclimb.list(context, {}))
+
+    expect(listed.hillclimbs[0]?.skills).toEqual([
+      { harness: "claude", path: skillPaths("faster-build")[0], status: "outside" },
+      { harness: "agents", path: skillPaths("faster-build")[1], status: "current" },
+    ])
+  })
+
+  test("remove leaves a generated file behind a link where it is and takes the others", async () => {
+    const root = await repository("local")
+    const context = await contextOf(root)
+    await run(hillclimb.save(context, draft))
+    const generated = await readFile(join(root, skillPaths("faster-build")[0]), "utf8")
+    const outside = await outsideWith({ "hillclimb-faster-build/SKILL.md": generated })
+    await rm(join(root, ".claude"), { recursive: true })
+    await link(root, ".claude/skills", outside)
+
+    const removed = await run(hillclimb.remove(context, { name: "faster-build", force: true }))
+
+    expect(removed.removed).toEqual([skillPaths("faster-build")[1]])
+    expect(removed.kept).toEqual([{ path: skillPaths("faster-build")[0], reason: "outside" }])
+    expect(await readFile(join(outside, "hillclimb-faster-build", "SKILL.md"), "utf8")).toBe(
+      generated,
+    )
+  })
+
+  test("a link that stays inside the repository still works (.agents/skills -> ../.claude/skills), and the same link pointed outside does not", async () => {
+    const root = await repository("local")
+    const context = await contextOf(root)
+    await mkdir(join(root, ".claude/skills"), { recursive: true })
+    await link(root, ".agents/skills", "../.claude/skills")
+
+    const saved = await run(hillclimb.save(context, draft))
+    const listed = await run(hillclimb.list(context, {}))
+
+    expect(saved).toMatchObject({ state: "approved", skillChanged: true })
+    expect(listed.hillclimbs[0]?.skills.map((skill) => skill.status)).toEqual([
+      "current",
+      "current",
+    ])
+    const [claude, agents] = skillPaths("faster-build")
+    expect(await readFile(join(root, agents), "utf8")).toBe(
+      await readFile(join(root, claude), "utf8"),
+    )
+    expect((await lstat(join(root, ".agents", "skills"))).isSymbolicLink()).toBe(true)
+
+    const started = await run(hillclimb.start({ ...context, host: "pi" }, { name: "faster-build" }))
+    const removed = await run(hillclimb.remove(context, { name: "faster-build" }))
+
+    expect(started.read).toBe(agents)
+    expect(removed.kept).toEqual([])
+    expect(await exists(join(root, claude))).toBe(false)
+    expect(await exists(join(root, agents))).toBe(false)
+
+    // The same link, pointed out of the repository, is the case that is refused.
+    const outside = await outsideWith()
+    await rm(join(root, ".agents", "skills"))
+    await symlink(outside, join(root, ".agents", "skills"))
+
+    expect((await failure(hillclimb.save(context, draft)))?._tag).toBe("StateIo")
+    expect(await readdir(outside)).toEqual([])
+  })
+})
+
+describe.each(["local", "work", "branch"] as const)(
+  "a hillclimbs folder that is not a real directory, in the %s state mode",
+  (mode) => {
+    const prepared = async () => {
+      const root = await repository(mode)
+      const context = await contextOf(root)
+      await run(hillclimb.save(context, named("first")))
+      const { directory } = await run(resolveState(root, context.env, "peek"))
+      await rm(join(directory, "hillclimbs"), { recursive: true })
+      return { root, context, hillclimbs: join(directory, "hillclimbs") }
+    }
+
+    test("a link is refused before any write, and the file behind it is not replaced", async () => {
+      const { root, context, hillclimbs } = await prepared()
+      const outside = await outsideWith({ "package.json": '{"precious":true}\n' })
+      await symlink(outside, hillclimbs)
+
+      const error = await failure(hillclimb.save(context, named("package")))
+
+      expect(error?._tag).toBe("StateIo")
+      expect(error?.message).toContain("real directory")
+      expect(await readFile(join(outside, "package.json"), "utf8")).toBe('{"precious":true}\n')
+      expect(await readdir(outside)).toEqual(["package.json"])
+      expect(await exists(join(root, skillPaths("package")[0] ?? ""))).toBe(false)
+    })
+
+    test("every command refuses it, reads included", async () => {
+      const { context, hillclimbs } = await prepared()
+      await symlink(await outsideWith(), hillclimbs)
+
+      for (const attempt of [
+        Effect.asVoid(hillclimb.list(context, {})),
+        Effect.asVoid(hillclimb.show(context, { name: "first" })),
+        Effect.asVoid(hillclimb.remove(context, { name: "first" })),
+        Effect.asVoid(hillclimb.start(context, { name: "first" })),
+      ])
+        expect((await failure(attempt))?._tag).toBe("StateIo")
+    })
+
+    test("a file in its place is refused too", async () => {
+      const { context, hillclimbs } = await prepared()
+      await writeFile(hillclimbs, "not a folder\n")
+
+      expect((await failure(hillclimb.save(context, named("package"))))?._tag).toBe("StateIo")
+      expect(await readFile(hillclimbs, "utf8")).toBe("not a folder\n")
+    })
+  },
+)

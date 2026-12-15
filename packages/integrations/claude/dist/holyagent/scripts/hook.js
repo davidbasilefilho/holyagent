@@ -13391,6 +13391,8 @@ var init_errors4 = __esm(() => {
     "DuplicateRecord",
     "GitFailed",
     "GitHubFailed",
+    "HillclimbPending",
+    "HillclimbSkillRefused",
     "InstructionsError",
     "InsufficientAcceptance",
     "IntentClosed",
@@ -13454,6 +13456,7 @@ var init_errors4 = __esm(() => {
     "TuiUnavailable",
     "Unauthorized",
     "UnknownCriterion",
+    "UnknownHillclimb",
     "UnknownRecord",
     "UnknownRole",
     "Usage",
@@ -16555,13 +16558,8 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealLocalDirectory = (directory) => {
-  const folder = localFile(directory, "");
-  return io(folder, () => lstat(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({
-    path: folder,
-    cause: "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it"
-  }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
-};
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
+var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
 var ensureLocalDirectory = (directory, authorize = void_3) => {
   const ignore = localFile(directory, ".gitignore");
   return requireRealLocalDirectory(directory).pipe(andThen2(readText(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*

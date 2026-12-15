@@ -39,7 +39,7 @@ import {
 import {
   CONFIG_FILE,
   userConfigFile
-} from "./dke4cw0n.js";
+} from "./085467mb.js";
 import {
   THINKING_RANK,
   stepDown,

@@ -54,4 +54,4 @@ var homeDirectory = (env, fallback = homedir) => firstNonEmpty2(env.HOME, env.US
 var HOME_VARIABLE = "HOLYAGENT_HOME";
 var userConfigFile = (env) => join2(firstNonEmpty2(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
-export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, hillclimbFile, localFile, firstNonEmpty2, userConfigFile };
+export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, hillclimbsFolder, hillclimbFile, localFile, firstNonEmpty2, userConfigFile };

@@ -1,11 +1,12 @@
-import { rm, rmdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { lstat, realpath, rm, rmdir } from "node:fs/promises"
+import { basename, dirname, isAbsolute, join, relative } from "node:path"
 
 import { Effect } from "effect"
 
 import { renderSkill, type SkillFileState, skillFileState } from "../domain/hillclimb-skill.ts"
 import { type Hillclimb, HillclimbSkillRefused, skillName } from "../domain/hillclimb.ts"
-import { commitFile, io, readText } from "./files.ts"
+import { StateIo } from "./errors.ts"
+import { commitFile, hasCode, io, readText } from "./files.ts"
 import { type Environment, excludeGenerated } from "./tree.ts"
 
 // A saved hillclimb is the source; its skill is generated into the work tree for each harness that
@@ -32,8 +33,11 @@ const EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillNam
 export const harnessOf = (host: "claude" | "pi" | "codex"): SkillHarness =>
   host === "claude" ? "claude" : "agents"
 
-/** The state of a skill file on disk, or `missing` when there is none. */
-export type SkillStatus = SkillFileState | "missing"
+/**
+ * The state of a skill file on disk: `missing` when there is none, or `outside` when its real path
+ * is not under the repository, which is never read, written or removed.
+ */
+export type SkillStatus = SkillFileState | "missing" | "outside"
 
 /** One generated skill file of a hillclimb. */
 export interface SkillFile {
@@ -46,28 +50,96 @@ export interface SkillFile {
 const pathOf = (folder: string, name: string) => `${folder}/${skillName(name)}/SKILL.md`
 
 /**
+ * The real path of `path`: every link in it followed, and for the part that does not exist yet the
+ * real path of the nearest folder that does, with the missing names appended. A link that points
+ * nowhere cannot be followed, so its target cannot be vouched for: it resolves to undefined, which
+ * {@link inside} refuses.
+ */
+const realPathOf = (path: string): Effect.Effect<string | undefined, StateIo> =>
+  io(path, () => realpath(path)).pipe(
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
+      () =>
+        io(path, () => lstat(path)).pipe(
+          // Something is there but realpath cannot follow it: a link to nowhere.
+          Effect.as(undefined),
+          Effect.catchIf(
+            (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
+            () => {
+              const parent = dirname(path)
+              return parent === path
+                ? Effect.succeed(path)
+                : realPathOf(parent).pipe(
+                    Effect.map((real) =>
+                      real === undefined ? undefined : join(real, basename(path)),
+                    ),
+                  )
+            },
+          ),
+        ),
+    ),
+  )
+
+/** Whether `real` is the repository's real root or lies under it. */
+const inside = (realRoot: string, real: string | undefined): boolean => {
+  if (real === undefined) return false
+  const path = relative(realRoot, real)
+  return path === "" || (!path.startsWith("..") && !isAbsolute(path))
+}
+
+/**
+ * Whether the skill file at `path` stays inside the repository once every link is followed. A link
+ * that stays inside (this repository's own `.agents/skills` points at `.claude/skills`) is fine;
+ * one that leaves, in the skills folder, the skill's folder or the file, is not: a repository, or a
+ * state branch fetched into it, can commit such a link, and a write would follow it.
+ */
+const staysInside = (root: string, path: string) =>
+  Effect.gen(function* () {
+    const realRoot = yield* io(root, () => realpath(root))
+    return inside(realRoot, yield* realPathOf(join(root, path)))
+  })
+
+const fileOf = (harness: SkillHarness, path: string, status: SkillStatus): SkillFile => ({
+  harness,
+  path,
+  status,
+})
+
+/**
  * Reads where each skill of a hillclimb stands in the work tree, judged against what its record
- * renders now.
+ * renders now. A path that leads out of the repository through a link is `outside` and is not
+ * read.
  */
 export const skillFiles = (root: string, record: Hillclimb) =>
   Effect.forEach(SKILL_TARGETS, ({ harness, folder }) =>
     Effect.gen(function* () {
       const path = pathOf(folder, record.name)
+      if (!(yield* staysInside(root, path))) return fileOf(harness, path, "outside")
       const text = yield* readText(join(root, path))
-      return {
+      return fileOf(
         harness,
         path,
-        status: text === undefined ? "missing" : skillFileState(text, renderSkill(record)),
-      } satisfies SkillFile
+        text === undefined ? "missing" : skillFileState(text, renderSkill(record)),
+      )
     }),
   )
 
 /**
  * Fails when writing the skills of a hillclimb would overwrite a file it must not: a skill
  * HolyAgent did not generate, or a generated one edited by hand (unless `force`, which replaces the
- * latter).
+ * latter). A path that leads out of the repository through a link fails as a StateIo, and `force`
+ * does not allow it.
  */
 export const requireWritable = (files: ReadonlyArray<SkillFile>, force: boolean) => {
+  const outside = files.find((file) => file.status === "outside")
+  if (outside !== undefined)
+    return Effect.fail(
+      new StateIo({
+        path: outside.path,
+        cause:
+          "the skill path leads out of the repository through a link, so nothing is written there; move the link aside",
+      }),
+    )
   const blocked = files.find(
     (file) => file.status === "foreign" || (file.status === "edited" && !force),
   )
@@ -118,22 +190,30 @@ export const materializeSkills = (
 /** What removing the skills of a hillclimb did: the files taken away and the ones left in place. */
 export interface Dematerialized {
   readonly removed: ReadonlyArray<string>
-  readonly kept: ReadonlyArray<{ readonly path: string; readonly reason: "edited" | "foreign" }>
+  readonly kept: ReadonlyArray<{
+    readonly path: string
+    readonly reason: "edited" | "foreign" | "outside"
+  }>
 }
 
 /**
  * Removes the generated skills of a hillclimb from the work tree. Only a skill HolyAgent generated
- * and nobody edited goes (an edited one too with `force`); an edited or foreign file stays and is
- * reported. The exclude patterns stay, since another work tree of the clone may still hold skills.
+ * and nobody edited goes (an edited one too with `force`); an edited or foreign file, and one whose
+ * path leads out of the repository through a link, stays and is reported. The exclude patterns
+ * stay, since another work tree of the clone may still hold skills.
  */
 export const removeSkills = (root: string, record: Hillclimb, force: boolean) =>
   Effect.gen(function* () {
     const files = yield* skillFiles(root, record)
     const removed: Array<string> = []
-    const kept: Array<{ path: string; reason: "edited" | "foreign" }> = []
+    const kept: Array<{ path: string; reason: "edited" | "foreign" | "outside" }> = []
     for (const file of files) {
       if (file.status === "missing") continue
-      if (file.status === "foreign" || (file.status === "edited" && !force)) {
+      if (
+        file.status === "outside" ||
+        file.status === "foreign" ||
+        (file.status === "edited" && !force)
+      ) {
         kept.push({ path: file.path, reason: file.status })
         continue
       }

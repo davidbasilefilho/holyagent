@@ -7,13 +7,13 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./xbwq94k9.js";
+} from "./y6pgf1vw.js";
 import {
   telemetryFlags2
-} from "./a5b18ck1.js";
+} from "./gwf3jnth.js";
 import {
   adoptableRemote
-} from "./ccrj59d7.js";
+} from "./rrrvzbsm.js";
 import {
   version
 } from "./k3ax2fb9.js";
@@ -64,6 +64,8 @@ var ERROR_NAMES = [
   "DuplicateRecord",
   "GitFailed",
   "GitHubFailed",
+  "HillclimbPending",
+  "HillclimbSkillRefused",
   "InstructionsError",
   "InsufficientAcceptance",
   "IntentClosed",
@@ -127,6 +129,7 @@ var ERROR_NAMES = [
   "TuiUnavailable",
   "Unauthorized",
   "UnknownCriterion",
+  "UnknownHillclimb",
   "UnknownRecord",
   "UnknownRole",
   "Usage",

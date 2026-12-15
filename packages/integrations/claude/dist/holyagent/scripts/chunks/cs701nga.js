@@ -8,8 +8,8 @@ import {
   telemetryConfigured2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./a5b18ck1.js";
-import"./dke4cw0n.js";
+} from "./gwf3jnth.js";
+import"./085467mb.js";
 import"./q1vk5ezb.js";
 export {
   telemetryAutosync2 as telemetryAutosync,
