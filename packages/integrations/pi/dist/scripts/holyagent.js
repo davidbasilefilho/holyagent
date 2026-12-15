@@ -29573,6 +29573,7 @@ var init_errors10 = __esm(() => {
     "StagedOutsideScope",
     "StaleRevision",
     "StartupStageError",
+    "StateConfigReadOnly",
     "StateFolderMissing",
     "StateIo",
     "StateLocked",

@@ -13443,6 +13443,7 @@ var init_errors4 = __esm(() => {
     "StagedOutsideScope",
     "StaleRevision",
     "StartupStageError",
+    "StateConfigReadOnly",
     "StateFolderMissing",
     "StateIo",
     "StateLocked",
