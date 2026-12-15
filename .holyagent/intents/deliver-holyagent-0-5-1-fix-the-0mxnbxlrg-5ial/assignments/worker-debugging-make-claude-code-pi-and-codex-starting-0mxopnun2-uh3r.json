@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxopnun2-uh3r",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 12,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugger",
+    "kind": "writer",
+    "focus": "the concurrent machine id race"
+  },
+  "slug": "make-claude-code-pi-and-codex-starting",
+  "objective": "Make Claude Code, Pi and Codex starting at the same moment on one machine always settle on one telemetry machine id, so no record lands under a second id.",
+  "state": "Ready",
+  "scope": [
+    "CI run 49543837268 (PR #333, head a6446c84) failed packages/runtime/tests/telemetry-machine.test.ts:257 \"record under one machine id, also when they start at the same moment\": the codex records carried 21ebae6d9a1d while the shared id was f3c237fc86a7. The code is packages/runtime/src/telemetry/machine.ts. Work in a git worktree from origin/dev that the root creates at /home/user/holyagent-machine-id (branch fix/telemetry-machine-id-race).",
+    "Root trace so far: the failing assertion is the record loop (line 257), after readdir(events) already equals [shared id], so the codex run files were moved into events/<shared>/ but their lines still carry the first id. The first concurrent codex run apparently settled on its own id (place on the shared file fell back to alone()), and moveRuns renames files without rewriting the machine field. Find why the first run went alone, and decide whether moved lines must be rewritten."
+  ],
+  "constraints": [
+    "Use Effect and tagged errors, Bun APIs, no try/catch or Promise statics in runtime source (repository AGENTS.md). Make no version-control writes; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "Concurrent first starts of the three harnesses produce exactly one machine id, and every record carries it.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test that reproduces the race deterministically (or loops it enough to fail on the current code) fails before the fix and passes after it.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The existing telemetry-machine tests and the other telemetry tests pass.",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "reproduction before the fix",
+    "targeted test run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry/machine.ts",
+    "packages/runtime/tests/telemetry-machine.test.ts"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-machine-id"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T13:01:58.622Z"
+}
