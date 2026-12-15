@@ -42,6 +42,25 @@ export const Region = Schema.Struct({
 export type Region = typeof Region.Type
 
 /**
+ * What a note answers in another evaluator's critique of the same vision: one of its points by id,
+ * or its line on one criterion, and optionally the exact passage the evaluator selected in it.
+ */
+export const Reply = Schema.Struct({
+  evaluator: Name,
+  noteId: Schema.optionalKey(Name),
+  criterion: Schema.optionalKey(CriterionId),
+  quote: Schema.optionalKey(Text),
+}).check(
+  Schema.makeFilter((reply) =>
+    reply.noteId === undefined && reply.criterion === undefined
+      ? "a reply names the point it answers (noteId) or the criterion line (criterion)"
+      : undefined,
+  ),
+)
+/** What a note answers in another evaluator's critique. */
+export type Reply = typeof Reply.Type
+
+/**
  * A remark about one element of one vision: a defect the judge ranked, or what an evaluator who
  * selected the element in a capture says would be better. `selector` and `region` are optional
  * pointers a viewer can use to highlight the element; `widths` absent means every width.
@@ -55,6 +74,13 @@ export const ElementNote = Schema.Struct({
   optional: Schema.optionalKey(Schema.Boolean),
   selector: Schema.optionalKey(Text),
   region: Schema.optionalKey(Region),
+  // A short name for a design habit that models repeat across designs and use out of place (cards
+  // for everything, decorative type), so the same habit can be counted across visions and runs.
+  // A person spots these more easily than a judge; the habit is not wrong in itself, its misuse is.
+  pattern: Schema.optionalKey(Name),
+  // A stable name for this point, unique in its vision, so another evaluator can answer it.
+  id: Schema.optionalKey(Name),
+  about: Schema.optionalKey(Reply),
 }).check(
   Schema.makeFilter((note) =>
     note.region !== undefined && note.widths?.length !== 1
@@ -72,7 +98,12 @@ export const VisionScore = Schema.Struct({
     Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
   ),
   criteria: Schema.Record(CriterionId, CriterionScore),
-  elementNotes: Schema.Array(ElementNote),
+  elementNotes: Schema.Array(ElementNote).check(
+    Schema.makeFilter((notes) => {
+      const ids = notes.flatMap((note) => (note.id === undefined ? [] : [note.id]))
+      return new Set(ids).size === ids.length ? undefined : "a note id is used once in its vision"
+    }),
+  ),
 })
 /** One vision of a run. */
 export type VisionScore = typeof VisionScore.Type
@@ -213,3 +244,46 @@ export const decodeReference = (path: string, text: string) =>
     Schema.fromJsonString(Reference),
     options,
   )(text).pipe(Effect.mapError((error) => new RecordInvalid({ path, detail: error.message })))
+
+/**
+ * How many element notes name each design pattern across the runs of an evaluation, most frequent
+ * first: a habit that recurs in several visions or runs is a model's tendency rather than one
+ * design's choice.
+ *
+ * @example
+ *   patternCounts(evaluation) // [["cards-everywhere", 6], ["decorative-type", 2]]
+ */
+export const patternCounts = (evaluation: Evaluation): ReadonlyArray<readonly [string, number]> => {
+  const counts = new Map<string, number>()
+  for (const run of evaluation.runs)
+    for (const vision of run.visions)
+      for (const note of vision.elementNotes)
+        if (note.pattern !== undefined)
+          counts.set(note.pattern, (counts.get(note.pattern) ?? 0) + 1)
+  return [...counts].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+}
+
+/** The most stars a person gives one criterion; each star is a fifth of {@link MAX_SCORE}. */
+export const MAX_STARS = 5
+
+/**
+ * The 0 to 1000 score of a star rating from 0 to 5 in half stars, the quick way a person scores one
+ * criterion at a time; undefined for anything that is not such a rating.
+ *
+ * @example
+ *   starsToScore(3.5) // 700
+ */
+export const starsToScore = (stars: number): number | undefined =>
+  Number.isInteger(stars * 2) && stars >= 0 && stars <= MAX_STARS
+    ? (stars * MAX_SCORE) / MAX_STARS
+    : undefined
+
+/**
+ * The star rating, in half stars, closest to a 0 to 1000 score, for showing a judge's or a recorded
+ * score on the same stars a person uses.
+ *
+ * @example
+ *   scoreToStars(640) // 3
+ */
+export const scoreToStars = (score: number): number =>
+  Math.round((score / MAX_SCORE) * MAX_STARS * 2) / 2
