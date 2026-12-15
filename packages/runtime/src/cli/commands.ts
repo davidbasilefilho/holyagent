@@ -7,6 +7,7 @@ import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
+import { SETUP_STATUS } from "./setup-status.ts"
 import { SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
@@ -21,6 +22,8 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MIGRATE_COMMANDS,
+  // Before the bare `setup`, whose path is a prefix of it: the first match runs.
+  SETUP_STATUS,
   ...SETUP_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS,
