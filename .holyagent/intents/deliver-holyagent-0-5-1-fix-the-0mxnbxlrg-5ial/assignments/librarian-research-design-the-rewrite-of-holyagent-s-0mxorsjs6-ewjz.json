@@ -9,7 +9,7 @@
   },
   "slug": "design-the-rewrite-of-holyagent-s",
   "objective": "Design the rewrite of HolyAgent's requirements, the write-skills skill and every distributed instruction around the maintainer's principle and values, so the build that follows can redo requirements, write-skills (model guides for every family, a new GPT-6.3 guide) and then all instructions in one coherent pass",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Read first: docs/instruction-audit.md, docs/research/videos/ (README, notes, transcripts), docs/usage.md, docs/decisions.md; then the requirements tree (packages/runtime/src/instructions/requirements/), the requirements and write-skills skills (.claude/skills/requirements, .claude/skills/write-skills with references/model-guides.md and agent-skills-standard.md), the family instruction sets and the built root files",
     "Propose: the consolidated values as requirement text; which requirements to merge, rewrite, drop or add; the write-skills rewrite with one model guide per supported family (Claude, GPT including GPT-6.3 from OpenAI's published guidance, Kimi, GLM, MiniMax and any other family the repository ships), each sourced; the past decisions in docs/decisions.md to change and why; the build order; and how the rewritten instructions are judged against the current ones (claude plugin eval suite or the existing evals) so nothing regresses"
@@ -40,5 +40,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:01:46.152Z"
+  },
   "createdAt": "2026-12-15T14:01:37.062Z"
 }
