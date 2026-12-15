@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxoot2vq-k7ru",
+  "intentId": "intent-0mxoogpup-luaa",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security and code reviewer",
+    "kind": "reader",
+    "focus": "the extracted squash-reconcile action"
+  },
+  "slug": "review-the-new-repository-at-home-user",
+  "objective": "Review the new repository at /home/user/squash-reconcile (all files, uncommitted, no history yet): a generic GitHub Action extracted from HolyAgent's reconcile (originals: git -C /home/user/holyagent show origin/dev:scripts/reconcile-branches.ts, reconcile-git.ts, reconcile-github.ts, their tests and .github/workflows/reconcile.yml). The port makes the release and integration branch names inputs, replaces the HolyAgent-specific branch exclusions with a skip-branches glob input, runs as a composite action (action.yml) under Bun, reads inputs from the environment, picks the mode from GITHUB_REF, and merges in a fresh git-init clone under RUNNER_TEMP instead of a worktree of the checkout. Report findings with file:line, severity and a concrete failure scenario.",
+  "state": "Running",
+  "scope": [
+    "/home/user/squash-reconcile"
+  ],
+  "constraints": [
+    "Read-only: edit no file in /home/user/squash-reconcile or /home/user/holyagent; run bun run check or bun test in /home/user/squash-reconcile only."
+  ],
+  "criteria": [
+    {
+      "text": "Every safety guard of the original survives the port: content-free check before each push to the integration branch, never forcing, the release-pull identification, tree equality with the released head, plain-branch checks on pull request and input branch names, token only in the scoped header of fetch and push and absent from Git children's environment",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "action.yml cannot be steered by the reconciled repository's files or by input values (no expression injection into run scripts, no bunfig, .env or node_modules of the workspace loaded, the action runs from its own folder with its own lockfile)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Generalized branch names are used consistently: no remaining hard-coded main or dev in logic or messages except as defaults, and custom names work end to end",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Changed behavior (inputs, mode selection, skip-branches, fresh clone and its removal on success and failure) has tests that fail without it, and bun run check passes",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "README and docs are accurate against the code (docs/setup.md, docs/how-it-works.md, README.md) and README keeps exactly the six sections # Squash Reconcile, How do I install it?, Why Squash Reconcile?, Development, Special thanks, License",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "serves": [
+    "c1",
+    "c3"
+  ],
+  "specialist": {
+    "agentId": "a2e16e2393e4630c3",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
+    "startedAt": "2026-12-15T12:38:02.966Z"
+  },
+  "createdAt": "2026-12-15T12:38:02.966Z"
+}
