@@ -102,6 +102,7 @@ export const mainWith = (
           command: commandName(argv, commands),
           durationMs: performance.now(),
           exitCode: result.code,
+          ...(result.errorTag === undefined ? {} : { errorTag: result.errorTag }),
           harness: harnessOf(process.env),
           env: process.env,
         })
