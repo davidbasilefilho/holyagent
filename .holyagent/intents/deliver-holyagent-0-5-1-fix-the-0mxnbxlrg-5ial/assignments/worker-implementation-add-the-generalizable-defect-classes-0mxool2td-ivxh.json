@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxool2td-ivxh",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Worker.implementation",
+    "kind": "writer"
+  },
+  "slug": "add-the-generalizable-defect-classes",
+  "objective": "Add the generalizable defect classes from benchmark round 2026-12-web-2's blind judge to the web-design skill (requirements and all six families), so HolyAgent's visual work checks them",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Edit the requirements tree first and translate per family as the requirements skill says; keep each family's voice and the skill's existing structure (rules with (default)/(preference)/(behavior check) tags, refuse list, capture checklist)",
+    "Add only rules that generalize beyond the Tide planner brief; no brief-specific wording",
+    "Keep the additions short: each new rule one line; do not grow any root text (the skill is not in the root core)",
+    "Effect/Bun/JSDoc rules of AGENTS.md apply to any code; make no version-control writes; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "The web-design skill in requirements and in every family states: on a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it; a keyboard alternative to drag shows its preview, keeps it scrolled into view, and a drop that collides with other content says so; pointer targets are at least 24 by 24 px including shapes on charts or dials; a summary count or total agrees with what the view shows; controls inside a dialog or popover fit inside it at every width; a marker or badge never covers the label beneath it; every feature the brief names, motion included, is present in every variant or vision",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The capture checklist asks for a phone capture with the fixed chrome in place mid-scroll and for a keyboard drag sequence frame, so a reviewer sees these defects",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test pins each new rule in the requirements and every family's web-design skill, and fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Coverage entries for any new requirement ids; mise run build regenerates the integrations; build, check, lint and fmt:check pass; the targeted instruction tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-output"
+  ],
+  "ownershipPaths": [
+    "packages"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-web-design-r2"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a2a837c58032a4af6",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T12:32:29.901Z"
+  },
+  "createdAt": "2026-12-15T12:31:49.633Z"
+}
