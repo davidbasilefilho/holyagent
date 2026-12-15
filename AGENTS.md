@@ -71,6 +71,7 @@ This repository's release convention includes CI checks; HolyAgent's instruction
 ## Routing evidence
 
 - Routing evidence (`packages/core/src/routing/data/`, `docs/routing-evidence.md`) is refreshed only by [docs/routing-data-refresh.md](docs/routing-data-refresh.md) (`mise run routing:refresh`), from each benchmark's primary source, with no proxy, estimate or interpolation: a value no source publishes stays `missing`. A hand-edited row or a secondary aggregator (AA's pages included) in place of a primary source is how the old proxy curves crept in. The model follows the full index at max and the effort follows FrontierCode 2.0 per level, labelled "1 of 3 components" wherever it is shown.
+- The API price table (`packages/core/src/pricing/data/api-prices.csv`) is refreshed only by [docs/pricing-refresh.md](docs/pricing-refresh.md) (`mise run pricing:refresh`), from each vendor's own pricing page, never by hand: a price no vendor page gives stays `missing`, and a hand-edited row or an aggregator's page in place of the vendor's is refused. The routing data never holds an API price.
 
 ## The README
 
