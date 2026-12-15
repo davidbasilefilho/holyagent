@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxosy5tx-ut99",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 20,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader",
+    "focus": "the scheduled telemetry job repair"
+  },
+  "slug": "confirm-that-the-repair-committed-as",
+  "objective": "Confirm that the repair committed as db47ae998 on feat/telemetry-scheduled-sync closes findings N1, N2 and N3 of the previous review without opening a new path for project-controlled or other-account code to run under the account through the scheduled telemetry job",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-telemetry-schedule (do not edit, no version-control writes); range 1a64b0121..db47ae998; diff file /tmp/claude-0/s/171956625184/scratchpad/331-n123.diff (excludes generated dist); previous review report /home/user/holyagent-work/reports/assignment-0mxorpo3f-3gue.md; writer report /home/user/holyagent-work/reports/assignment-0mxos4sno-lf60.md"
+  ],
+  "constraints": [
+    "Read-only: no edits, no version-control writes, nothing under .git or .holyagent",
+    "Findings ledger: mark each of N1-N9 from the previous review as fixed, open or accepted, with the deciding source line"
+  ],
+  "criteria": [
+    {
+      "text": "Each previous finding N1, N2, N3 is judged fixed or open from the source on db47ae998, with file and line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Any new or remaining path where an environment variable, a project file or another account can choose the CLI or code the scheduled job runs is reported with severity and a reproduction or source trace",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The new tests would fail without each fix (spot-check at least two by reading the test against the base source)",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "findings ledger"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [
+    "assignment-0mxos4sno-lf60"
+  ],
+  "followUpOf": "assignment-0mxorpo3f-3gue",
+  "createdAt": "2026-12-15T14:33:58.533Z"
+}
