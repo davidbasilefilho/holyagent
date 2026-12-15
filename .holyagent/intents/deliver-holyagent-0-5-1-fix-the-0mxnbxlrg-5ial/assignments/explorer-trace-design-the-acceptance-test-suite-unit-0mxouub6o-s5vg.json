@@ -9,7 +9,7 @@
   },
   "slug": "design-the-acceptance-test-suite-unit",
   "objective": "Design the acceptance test suite (unit, integration, e2e with Playwright) that each benchmark vision's built result must pass before the run counts as done, so the agent only finishes when it passes them.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "scripts/benchmark (prompts, starters, harness, runner, capture, rubrics, scores), benchmark/rounds, docs/benchmark.md on origin/dev, read-only"
   ],
@@ -44,5 +44,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T15:27:04.317Z"
+  },
   "createdAt": "2026-12-15T15:26:58.081Z"
 }
