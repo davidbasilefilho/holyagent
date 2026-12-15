@@ -11171,31 +11171,31 @@ var init_thinking = __esm(() => {
   };
 });
 
-var CODEX_PROVIDER_ID = "openai-codex", SOL = "gpt-6.2-sol", TERRA = "gpt-6.1-terra", LUNA = "gpt-6-luna", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
+var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", SOL = "gpt-6.2-sol", TERRA = "gpt-6.1-terra", LUNA = "gpt-6-luna", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
   const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
   return choice(TERRA, higher);
 };
 var init_routes = __esm(() => {
   init_thinking();
   CODEX_ROUTES = {
-    root: choice(SOL, "xhigh"),
+    root: choice(ASTRA, "xhigh"),
     "Explorer.map": choice(SOL, "medium"),
     "Explorer.lookup": choice(SOL, "medium"),
-    "Explorer.trace": choice(SOL, "medium"),
+    "Explorer.trace": choice(ASTRA, "xhigh"),
     "Librarian.lookup": choice(SOL, "medium"),
     "Librarian.research": choice(TERRA, "xhigh"),
     "Worker.mechanical": choice(SOL, "medium"),
-    "Worker.implementation": choice(SOL, "medium"),
-    "Worker.integration": choice(SOL, "medium"),
+    "Worker.implementation": choice(ASTRA, "xhigh"),
+    "Worker.integration": choice(ASTRA, "xhigh"),
     "Worker.operations": choice(SOL, "medium"),
     "Worker.validation": choice(SOL, "medium"),
-    "Worker.debugging": choice(SOL, "medium"),
+    "Worker.debugging": choice(ASTRA, "xhigh"),
     "Worker.visual": choice(SOL, "xhigh"),
     "Reviewer.visual": choice(SOL, "xhigh"),
-    "Reviewer.code": choice(SOL, "medium"),
-    "Reviewer.testing": choice(SOL, "medium"),
-    "Reviewer.audit": choice(SOL, "medium"),
-    "Reviewer.security": choice(SOL, "medium"),
+    "Reviewer.code": choice(ASTRA, "xhigh"),
+    "Reviewer.testing": choice(ASTRA, "xhigh"),
+    "Reviewer.audit": choice(ASTRA, "xhigh"),
+    "Reviewer.security": choice(ASTRA, "xhigh"),
     "Reviewer.artifact": choice(TERRA, "xhigh")
   };
 });
@@ -11235,7 +11235,7 @@ var init_domains = __esm(() => {
     orchestration: [
       {
         provider: "openai-codex",
-        basis: maintainer("(1) the root uses gpt-6.2-sol when Codex is enabled", "E7: GPT-6.1 Sol max 1282 is above Sol 1244 on Agent Task Outcome, and E1 has GPT-6.1 Sol 57.18 above Sol 55.52 at max, inside the 2-point near-tie: a conflict")
+        basis: maintainer("(1) the root uses gpt-6.3-astra when Codex is enabled", "E7 and E8 hold no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14) and E1 has no index for it (no SWE-Atlas-QnA row), so the data neither supports nor contradicts the choice; the root boards put GPT-6.1 Sol max 1282 above Sol 1244 and Terra level with Sol")
       },
       {
         provider: "minimax",
@@ -11299,11 +11299,11 @@ var init_domains = __esm(() => {
     engineering: [
       {
         provider: "openai-codex",
-        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.2-sol above GLM-5.4", "E11: Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514: a conflict with Sol first")
+        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4", "E11 holds no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14); Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514, which the light roles still run: a conflict with Codex first")
       },
       {
         provider: "zai",
-        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.2-sol; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
       },
       {
         provider: "minimax",
@@ -13595,6 +13595,8 @@ var init_errors4 = __esm(() => {
     "DuplicateRecord",
     "GitFailed",
     "GitHubFailed",
+    "HillclimbPending",
+    "HillclimbSkillRefused",
     "InstructionsError",
     "InsufficientAcceptance",
     "IntentClosed",
@@ -13659,6 +13661,7 @@ var init_errors4 = __esm(() => {
     "TuiUnavailable",
     "Unauthorized",
     "UnknownCriterion",
+    "UnknownHillclimb",
     "UnknownRecord",
     "UnknownRole",
     "Usage",
@@ -17516,13 +17519,8 @@ var WorkTree = Reference("holyagent/state/WorkTree", {
 var workTreeKey = (workTree) => createHash("sha1").update(workTree).digest("hex").slice(0, 16);
 var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
 var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealLocalDirectory = (directory) => {
-  const folder = localFile(directory, "");
-  return io(folder, () => lstat(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({
-    path: folder,
-    cause: "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it"
-  }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
-};
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
+var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
 var ensureLocalDirectory = (directory, authorize = void_3) => {
   const ignore = localFile(directory, ".gitignore");
   return requireRealLocalDirectory(directory).pipe(andThen2(readText(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
@@ -17832,6 +17830,7 @@ init_route();
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var WRITERS_PER_CORE = 2;
 var WRITER_CORES = 1;
 var RAMP_MS = 60000;
 var RAMP_CORES = 0.5;
@@ -17843,7 +17842,7 @@ var writerBudget = (reading) => {
     ["memory", memory],
     ["load", Math.floor(cores - reading.loadAverage)]
   ] : [
-    ["cores", cores],
+    ["cores", cores * WRITERS_PER_CORE],
     ["memory", memory]
   ];
   const [limit, writers] = limits.reduce((least, next) => next[1] < least[1] ? next : least);
@@ -17858,7 +17857,7 @@ var pinnedBudget = (value) => {
     reading: { cores: 0, freeMemoryBytes: 0, loadAverage: 0, heavyChecks: 0 }
   };
 };
-var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : describeReading(budget.reading, ramping);
+var describe = (budget, ramping = 0) => budget.limit === "pinned" ? `set by ${BUDGET_VARIABLE}` : budget.limit === "cores" && budget.reading.busyCores !== undefined ? `at most ${WRITERS_PER_CORE} writers per core; ${describeReading(budget.reading, ramping)}` : describeReading(budget.reading, ramping);
 var describeReading = ({ cores, freeMemoryBytes, loadAverage, heavyChecks, busyCores }, ramping) => [
   `${cores} cores`,
   `${(freeMemoryBytes / GIB).toFixed(1)} GiB free memory`,
@@ -20279,7 +20278,7 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
     yield* run.pipe(mapError2((error) => error instanceof MigrationJournalError || error instanceof MigrationRunnerConflict || error instanceof MigrationFilesError ? new StateIo({ path: journalPath, cause: error.message }) : error));
   }), patience, authorize);
 });
-var STATE_FILE = /^(?:config\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
+var STATE_FILE = /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
 var stageState = (worktree, env, copied, begin) => gen2(function* () {
   const tracked = [STATE_DIRECTORY, `:(exclude)${STATE_DIRECTORY}/local`];
   if ((yield* gitText(worktree, env, ["ls-files", "--", ...tracked])) !== "") {
@@ -22874,7 +22873,8 @@ var USAGE_ERRORS = new Set([
   "MissingOwnership",
   "UnknownRecord",
   "UnknownCriterion",
-  "AdditionWithoutWhy"
+  "AdditionWithoutWhy",
+  "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
   "DuplicateRecord",
@@ -22900,6 +22900,8 @@ var REFUSED_ERRORS = new Set([
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
+  "HillclimbPending",
+  "HillclimbSkillRefused",
   ...VCS_REFUSED_ERRORS
 ]);
 var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. ${words.askForSupport} for the missing support, then run \`holyagent assignment close ${id} --outcome success --accept <rationale>\` with the corrected report on stdin. For a succeeded, unaccepted assignment, you can instead run \`holyagent assignment accept ${id} --rationale <text> --report\` with the report on stdin.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
@@ -22933,6 +22935,9 @@ var HINTS = {
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
   StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
+  UnknownHillclimb: "List the saved hillclimbs with `holyagent-cli hillclimb list`.",
+  HillclimbPending: "Show it with `holyagent-cli hillclimb show <name>`, ask the user, then approve it with `holyagent-cli hillclimb approve <name> --user-answer <their words>`.",
+  HillclimbSkillRefused: "Move the file aside, or pass --force to replace a generated skill that was edited by hand; change what a hillclimb says in its definition and save it again.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",
@@ -23770,6 +23775,8 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
   const readOnly = [
     "intent.show",
     "intent.list",
+    "hillclimb.list",
+    "hillclimb.show",
     "assignment.show",
     "assignment.list",
     "assignment.reports",
@@ -23788,6 +23795,8 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
   const result = yield* use({
     root: state.root,
     directory: state.directory,
+    resolved: state.resolved,
+    authorize: authorizeInitialization,
     read: readState,
     update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
       if (context.authorize(capability) !== true)
@@ -32063,17 +32072,17 @@ Own the user relationship, material decisions, acceptance, version control and c
 
 var task_list_default = `## Task list and messages
 
-Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens and reconcile it before the final message. Acknowledge in one line; end with the answers, the blockers only the user can clear and the report.
+Keep a task list (TaskCreate/TaskUpdate, loaded first if deferred) when the user benefits from seeing progress (delegated or long multi-step) or the work must survive compaction; a short or simple request needs none. Give it an item per deliverable, Assignment, user wait, PR and blocker, mark items in progress and completed as work happens and reconcile it before the final message. End with the answers, the blockers only the user can clear and the report.
 
 For worker or repository state, check evidence first; unknown proves neither active nor inactive. Keep concurrency safeguards and ask only for actionable user decisions or information.
 
 Finish authorized work through verification and the follow-ups your delivery creates without asking; announcing a doable next step is no reason to stop.
 
-Fix a bug, warning or stale local state you meet (a specialist's finding, stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
+Fix a bug, warning or stale local state you meet (a stale local base) instead of reporting it as out of scope, with a test where code changes; a bug fix is not a feature. Friction that slows the iteration loop itself is fixed on the spot too, without proposing it to the user first. A fix needing a user-reserved decision or a \`vcs\` project-settings warning waits as a question. If blocked, preserve unfinished work and name the blocker.
 
-Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason; never in prose. It is usually deferred: load it with ToolSearch \`select:AskUserQuestion\` before the message that holds a question, and treat it as unavailable only when that search finds none. Continue independent work and never assume consent.
+Put every question for the user (clarification, confirmation, approval, choice, missing fact, offer, a closing "want me to ...?") through AskUserQuestion, recommended option first with its reason; never in prose. Load it via ToolSearch \`select:AskUserQuestion\`. Continue independent work and never assume consent.
 
-Before you write the final message, read it for a question or an offer to the user: make each one an AskUserQuestion call first, and drop an offer of a step you can take yourself. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement: the options and your recommendation; say that no question tool was available. The decision stays the user's: do no work that depends on the answer, and do not pick one for them.
+Before the final message, make each question or offer in it an AskUserQuestion call; take a step you can take instead of offering it. The final message ends on the report, with no question mark. Only when the host has no question tool, state each open decision in the report, under what needs the user, as a statement (the options and your recommendation), say no question tool was available, and do no work that depends on the answer.
 `;
 
 var precedence_default = `## Precedence
@@ -32084,6 +32093,8 @@ When rules conflict, after the user's instructions: 1. mergeability in the targe
 var writing_default = `## Writing
 
 Write replies, reports, docs, commands and tool calls for the person following the work and the model that auto-approves actions, which approves only what it can read. Group related points in prose, a list only for parallel items; give commands plain paths, one step per line, readable over clever.
+
+Keep throwaway files and extra git worktrees outside the project tree, in the scratchpad or the system temp area, never inside the project, where its gates and commits pick them up.
 `;
 
 var ROOT_CORE = [identity_default, precedence_default, writing_default, delegating_default, dispatch_default, task_list_default].map((text) => text.trim()).join(`

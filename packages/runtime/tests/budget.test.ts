@@ -64,14 +64,25 @@ describe("writer budget", () => {
     ).toBe(1)
   })
 
-  test("a measured reading caps the writers by cores and memory, not by half the cores or the load average", () => {
-    // Idle but for a little work: the old rule allowed 2 here, whatever the machine was doing.
-    expect(writerBudget(reading({ busyCores: 0.4 }))).toMatchObject({ writers: 4, limit: "cores" })
+  test("a measured reading allows more writers than cores when idle, bounded by memory and two per core", () => {
+    // Writers mostly wait on the model: an idle 4-core machine takes 8, the old rule allowed 2.
+    expect(writerBudget(reading({ busyCores: 0.4, freeMemoryBytes: 64 * GIB }))).toMatchObject({
+      writers: 8,
+      limit: "cores",
+    })
+    expect(
+      writerBudget(reading({ cores: 16, freeMemoryBytes: 64 * GIB, busyCores: 0 })).writers,
+    ).toBe(32)
+    // Free memory bounds it at 1.5 GiB a writer.
+    expect(writerBudget(reading({ busyCores: 0, freeMemoryBytes: 6 * GIB }))).toMatchObject({
+      writers: 4,
+      limit: "memory",
+    })
     expect(
       writerBudget(reading({ cores: 16, freeMemoryBytes: 4 * GIB, busyCores: 0 })),
     ).toMatchObject({ writers: 2, limit: "memory" })
     // The one-minute average no longer decides when the sample is there.
-    expect(writerBudget(reading({ loadAverage: 14.1, busyCores: 0.4 })).writers).toBe(4)
+    expect(writerBudget(reading({ loadAverage: 14.1, busyCores: 0.4 })).writers).toBe(5)
   })
 
   test("without a measured reading (no CPU times, as on Windows) the older rule holds", () => {
@@ -205,16 +216,46 @@ describe("dispatch over the budget", () => {
     ).toBe("Running")
   })
 
-  test("the writers' cap by cores and memory still holds on a measured reading", () => {
-    const rows = [
+  test("a 4-core container with about 15 GiB free and under one core busy takes a fifth writer", () => {
+    const container = { freeMemoryBytes: 15 * GIB, busyCores: 0.1 }
+    expect(measured(container).writers).toBeGreaterThanOrEqual(5)
+    const four = ["b", "c", "d", "e"].map((name) => startedAgo(`assignment-${name}`, 5_000))
+    expect(ok(startMeasured([assignment(), ...four], container)).assignment.state).toBe("Running")
+  })
+
+  test("the writers' cap of two per core and the free memory still hold on a measured reading", () => {
+    const rows = (count: number) => [
       assignment(),
-      ...["b", "c", "d", "e"].map((name) => startedAgo(`assignment-${name}`, OLD)),
+      ...Array.from({ length: count }, (_, index) => startedAgo(`assignment-w${index}`, OLD)),
     ]
-    expect(refused(startMeasured(rows, { busyCores: 0 }))).toMatchObject({
-      limit: "cores",
+    const cores = refused(startMeasured(rows(8), { busyCores: 0, freeMemoryBytes: 64 * GIB }))
+    expect(cores).toMatchObject({ limit: "cores", running: 8, writers: 8 })
+    expect(cores.message).toContain("at most 2 writers per core")
+    expect(
+      ok(startMeasured(rows(7), { busyCores: 0, freeMemoryBytes: 64 * GIB })).assignment.state,
+    ).toBe("Running")
+    // 6 GiB carries 4 writers at 1.5 GiB each.
+    expect(
+      refused(startMeasured(rows(4), { busyCores: 0, freeMemoryBytes: 6 * GIB })),
+    ).toMatchObject({
+      limit: "memory",
       running: 4,
       writers: 4,
     })
+  })
+
+  test("a busy machine refuses through budgetBlock although the budget has room", () => {
+    const rows = [
+      assignment(),
+      ...["b", "c", "d"].map((name) => startedAgo(`assignment-${name}`, OLD)),
+    ]
+    const busy = { freeMemoryBytes: 64 * GIB, busyCores: 3.5 }
+    expect(measured(busy).writers).toBe(8)
+    const error = refused(startMeasured(rows, busy))
+    expect(error).toMatchObject({ _tag: "OverBudget", limit: "load", running: 3, writers: 3 })
+    expect(error.message).toContain("3.5 cores busy")
+    // The same writers on an idle machine leave room.
+    expect(ok(startMeasured(rows, { ...busy, busyCores: 0.1 })).assignment.state).toBe("Running")
   })
 
   test("the root's direct work does not count as a Running writer", () => {

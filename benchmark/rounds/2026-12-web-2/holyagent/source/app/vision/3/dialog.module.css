@@ -1,0 +1,396 @@
+/* Dialogs (task form, shortcut help), form controls and tooltips. They render inside the vision's root. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 62%);
+  transition: opacity 100ms steps(2, end);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popup {
+  position: fixed;
+  inset: 16px;
+  z-index: 41;
+  width: min(560px, 100%);
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+  transition: transform 100ms steps(2, end);
+}
+
+.popup:focus-visible {
+  outline: none;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  transform: translate(6px, 6px);
+}
+
+.wide {
+  width: min(720px, 100%);
+}
+
+.head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 8px 8px 12px;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close {
+  composes: btn from "./ui.module.css";
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  --line: var(--paper);
+  --shade: var(--paper);
+  --focus: var(--acid);
+  color: var(--paper);
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .close:hover:not(:disabled) {
+    color: #000;
+    background: var(--acid);
+  }
+}
+
+.body {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.description {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 400 14px/1.4 var(--mono);
+  color: #000;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+textarea.input {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.input:focus-visible,
+.select:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  background: #f7ffd1;
+}
+
+.input:disabled {
+  color: var(--mute);
+  cursor: not-allowed;
+  background: transparent;
+  border-style: dashed;
+}
+
+.input[aria-invalid="true"],
+.input[data-invalid] {
+  border-width: 4px;
+  border-color: var(--now);
+}
+
+.error {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--now);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.select {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font: 400 14px/1.4 var(--mono);
+  color: #000;
+  text-align: left;
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+.selectValue {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.positioner {
+  z-index: 50;
+}
+
+.listPopup {
+  min-width: var(--anchor-width);
+  padding: 4px;
+  color: #000;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 12px 4px 8px;
+  cursor: default;
+  user-select: none;
+  outline: none;
+}
+
+.item[data-highlighted] {
+  background: var(--acid);
+}
+
+.itemText {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.numberGroup {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.step:first-child {
+  border-right: 0;
+}
+
+.step:last-child {
+  border-left: 0;
+}
+
+@media (hover: hover) {
+  .step:hover:not(:disabled, [data-disabled]) {
+    color: var(--paper);
+    background: var(--ink);
+  }
+}
+
+.step:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  background: var(--acid);
+}
+
+.numberInput {
+  composes: input;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  color: var(--acid);
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+.check[data-checked] {
+  background: var(--ink);
+}
+
+.check:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.checkMark[data-unchecked] {
+  display: none;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 8px;
+}
+
+.remove {
+  margin-right: auto;
+}
+
+/* Shortcut help */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+}
+
+.group {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.groupTitle {
+  margin: 0;
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--ink);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: minmax(84px, auto) 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 0;
+}
+
+.pair {
+  display: contents;
+}
+
+.keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.keys dd {
+  margin: 0;
+  font-size: 13px;
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 6px;
+  font: 700 12px/1.4 var(--mono);
+  text-align: center;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.tipPositioner {
+  z-index: 60;
+}
+
+.tooltip {
+  padding: 4px 8px;
+  font: 700 12px/1.3 var(--mono);
+  color: var(--paper);
+  background: var(--ink);
+  border: 2px solid var(--paper);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .popup {
+    transition: none;
+  }
+}

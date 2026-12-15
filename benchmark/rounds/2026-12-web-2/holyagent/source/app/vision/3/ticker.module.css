@@ -1,0 +1,221 @@
+/* The shell of Ticker: palette, page frame and the strip that acts on the selected task. */
+
+.root {
+  /* Palette: paper and ink, one acid accent for focus and selection (always under black text),
+     and signal red reserved for "now". Every text pair below is at least 4.5:1. */
+  --paper: #f2f2ee;
+  --ink: #000;
+  --acid: #d4ff2e;
+  --now: #c8001a;
+  --now-on-ink: #ff5468;
+  --mute: #55554f;
+  --on-ink-mute: #b8b8b0;
+  --rule: #b9b9b0;
+  --zebra: #e8e8e2;
+  --slip: #fff;
+
+  --mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --pixel: var(--font-geist-pixel-square), var(--font-geist-mono), ui-monospace, monospace;
+
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: clip;
+  font: 400 14px/1.5 var(--mono);
+  color: var(--ink);
+  caret-color: var(--ink);
+  color-scheme: light;
+  background: var(--paper);
+  scrollbar-color: var(--ink) var(--zebra);
+  -webkit-text-size-adjust: 100%;
+}
+
+.root ::selection {
+  color: #000;
+  background: var(--acid);
+}
+
+.root button,
+.root input,
+.root textarea {
+  font: inherit;
+}
+
+.skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  padding: 8px 12px;
+  font-weight: 700;
+  color: var(--paper);
+  text-transform: uppercase;
+  background: var(--ink);
+  transform: translateY(-200%);
+}
+
+.skip:focus-visible {
+  color: #000;
+  background: var(--acid);
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  transform: none;
+}
+
+.main {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 1680px;
+  padding: 24px 16px 48px;
+  margin: 0 auto;
+}
+
+@media (min-width: 720px) {
+  .main {
+    padding: 32px 24px 64px;
+  }
+}
+
+.main:focus-visible {
+  outline: none;
+}
+
+.panelBody {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.panelBody[hidden] {
+  display: none;
+}
+
+/* While a task is dragged: no text selection, and a grabbing cursor everywhere. */
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* The strip that shows the selected task and acts on it. */
+.actions {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.selected {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  min-height: 62px;
+}
+
+.selectedHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.selectedLabel {
+  flex: none;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.selectedTitle {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.selectedMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.selectedMeta > * {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.selectedNotes {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.log {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-height: 54px;
+  margin: 0;
+  padding-top: 10px;
+  font-size: 13px;
+  border-top: 2px dashed var(--ink);
+}
+
+.prompt {
+  flex: none;
+  font-weight: 700;
+}
+
+.logText {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.undo {
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+@media (min-width: 900px) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .log {
+    grid-column: 1 / -1;
+    min-height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

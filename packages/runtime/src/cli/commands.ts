@@ -1,6 +1,7 @@
 import { VCS_COMMANDS } from "../vcs/commands.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { BROWSER_SERVER_COMMANDS } from "./browser-server.ts"
+import { HILLCLIMB_COMMANDS } from "./hillclimb.ts"
 import { HOOK_COMMANDS } from "./hook.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
@@ -17,6 +18,7 @@ import { USAGE_COMMANDS } from "./usage.ts"
 /** Every command, in the order the help lists them. */
 export const COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
+  ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,

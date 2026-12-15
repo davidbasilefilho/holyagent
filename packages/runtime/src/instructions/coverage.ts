@@ -1240,6 +1240,10 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "enter the starting state with `intent baseline`",
   },
+  "R-HILLCLIMB-SAVED": {
+    section: HILLCLIMB,
+    phrase: "`holyagent-cli hillclimb start <name>` begins a run as an ordinary Intent",
+  },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB_REFERENCE("visual"),
     phrase: "the root's procedures for visual acceptance and evidence arbitration",
@@ -1281,6 +1285,55 @@ const QUALITY_AXES_COVERAGE = {
     phrase: "A surface named without a narrower scope means all of it",
   },
 } as const satisfies Record<string, Coverage>
+
+/**
+ * The web-design skill's rules for defects that a render shows, worded the same way in every family
+ * except for the capture items, which the Claude text sets in a sentence and the other families in
+ * a list.
+ */
+const webDesign = (family: Family): Record<string, Coverage> => {
+  const section = "skills/web-design/SKILL.md"
+  return {
+    "R-WEB-BRIEF-FEATURES": {
+      section,
+      phrase:
+        "Every feature the brief names, motion included, is present in every variant or vision",
+    },
+    "R-WEB-PHONE-CHROME": {
+      section,
+      phrase:
+        "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content",
+    },
+    "R-WEB-SUMMARY-AGREES": {
+      section,
+      phrase: "A summary count or total agrees with what the view shows",
+    },
+    "R-WEB-DIALOG-FIT": {
+      section,
+      phrase: "Controls inside a dialog or popover fit inside it at every width",
+    },
+    "R-WEB-MARKER-CLEAR": {
+      section,
+      phrase: "A marker or badge never covers the label beneath it",
+    },
+    "R-WEB-KEYBOARD-DRAG": {
+      section,
+      phrase:
+        "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
+    },
+    "R-WEB-TARGET-SIZE": {
+      section,
+      phrase: "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+    },
+    "R-WEB-CAPTURE-FRAMES": {
+      section,
+      phrase:
+        family === "claude-5.5"
+          ? "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame"
+          : "- a phone capture mid-scroll with the fixed chrome in place;",
+    },
+  }
+}
 
 /** The librarians' web tools, which each harness names in its own words. */
 const LIBRARIAN_WEB = {
@@ -2361,6 +2414,22 @@ const SKILL_MOVES: Readonly<Record<Family, Readonly<Record<string, Coverage>>>> 
   "glm-5.4": { ...SKILL_MOVES_SHARED, ...SKILL_MOVES_KIMI },
 }
 
+/** The rules for small machines, each carried by a phrase every family's file holds. */
+const SMALL_MACHINE_COVERAGE = {
+  "R-OVERFLOW-DIRECT": {
+    section: "skills/orchestration/SKILL.md",
+    phrase: "do that item yourself",
+  },
+  "R-SCRATCH-OUTSIDE": {
+    section: "shared/writing.md",
+    phrase: "outside the project tree, in the scratchpad or the system temp area",
+  },
+  "R-HILLCLIMB-FRICTION": {
+    section: "skills/hillclimb/SKILL.md",
+    phrase: "fix on the spot as part of the loop",
+  },
+} as const
+
 /**
  * Requirement anchors for each family; GPT-6.2 reuses unchanged anchors from GPT-6, and MiniMax M4
  * and GLM-5.4 reuse those of Kimi K3.1, whose text they start from.
@@ -2385,7 +2454,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS_CARRIED,
     ...LIBRARIAN_WEB["claude-5.5"],
     ...methodsAndTiers("claude-5.5"),
+    ...webDesign("claude-5.5"),
     ...reminder("claude-5.5"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["claude-5.5"],
@@ -2405,7 +2476,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6"],
     ...methodsAndTiers("gpt-6"),
+    ...webDesign("gpt-6"),
     ...reminder("gpt-6"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6"],
@@ -2425,7 +2498,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["gpt-6.2"],
     ...methodsAndTiers("gpt-6.2"),
+    ...webDesign("gpt-6.2"),
     ...reminder("gpt-6.2"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["gpt-6.2"],
@@ -2450,7 +2525,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...PI_NATIVE_TOOLS,
     ...LIBRARIAN_WEB["kimi-k3.1"],
     ...methodsAndTiers("kimi-k3.1"),
+    ...webDesign("kimi-k3.1"),
     ...reminder("kimi-k3.1"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2461,7 +2538,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("minimax-m4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("minimax-m4"),
+    ...webDesign("minimax-m4"),
     ...reminder("minimax-m4"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],
@@ -2472,7 +2551,9 @@ export const REQUIREMENT_COVERAGE: Readonly<Record<Family, Readonly<Record<strin
     ...standaloneSkills("glm-5.4", "the request setting"),
     ...LIBRARIAN_WEB_KIT,
     ...methodsAndTiers("glm-5.4"),
+    ...webDesign("glm-5.4"),
     ...reminder("glm-5.4"),
+    ...SMALL_MACHINE_COVERAGE,
     ...ROLE_COVERAGE,
     ...WRITING_COVERAGE,
     ...REVISED["kimi-k3.1"],

@@ -7,7 +7,7 @@ import { Config, KIMI_ROUTES, PROVIDER_ROUTES } from "../../src/config/schema.ts
 import { RoleTask, routeFor } from "../../src/domain/route.ts"
 import { checkModelCatalog } from "../../src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../src/pi/codex/apply-patch.ts"
-import { CODEX_ROUTES, LUNA, SOL, TERRA } from "../../src/pi/codex/routes.ts"
+import { ASTRA, CODEX_ROUTES, LUNA, SOL, TERRA } from "../../src/pi/codex/routes.ts"
 import {
   providerEnv,
   providerProfile,
@@ -28,25 +28,25 @@ const CODEX = await decode({ pi: { provider: "openai-codex" } })
 
 /** The approved Codex table, row by row, as `--model` values. */
 const APPROVED: Readonly<Record<string, string>> = {
-  root: "openai-codex/gpt-6.2-sol:xhigh",
+  root: "openai-codex/gpt-6.3-astra:xhigh",
   "Explorer.map": "openai-codex/gpt-6.2-sol:medium",
   "Explorer.lookup": "openai-codex/gpt-6.2-sol:medium",
   "Librarian.lookup": "openai-codex/gpt-6.2-sol:medium",
   "Worker.validation": "openai-codex/gpt-6.2-sol:medium",
   "Worker.mechanical": "openai-codex/gpt-6.2-sol:medium",
   "Worker.operations": "openai-codex/gpt-6.2-sol:medium",
-  "Reviewer.audit": "openai-codex/gpt-6.2-sol:medium",
-  "Explorer.trace": "openai-codex/gpt-6.2-sol:medium",
+  "Reviewer.audit": "openai-codex/gpt-6.3-astra:xhigh",
+  "Explorer.trace": "openai-codex/gpt-6.3-astra:xhigh",
   "Librarian.research": "openai-codex/gpt-6.1-terra:xhigh",
-  "Worker.integration": "openai-codex/gpt-6.2-sol:medium",
-  "Reviewer.testing": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.integration": "openai-codex/gpt-6.3-astra:xhigh",
+  "Reviewer.testing": "openai-codex/gpt-6.3-astra:xhigh",
   "Reviewer.artifact": "openai-codex/gpt-6.1-terra:xhigh",
-  "Worker.implementation": "openai-codex/gpt-6.2-sol:medium",
-  "Reviewer.code": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.implementation": "openai-codex/gpt-6.3-astra:xhigh",
+  "Reviewer.code": "openai-codex/gpt-6.3-astra:xhigh",
   "Worker.visual": "openai-codex/gpt-6.2-sol:xhigh",
   "Reviewer.visual": "openai-codex/gpt-6.2-sol:xhigh",
-  "Worker.debugging": "openai-codex/gpt-6.2-sol:medium",
-  "Reviewer.security": "openai-codex/gpt-6.2-sol:medium",
+  "Worker.debugging": "openai-codex/gpt-6.3-astra:xhigh",
+  "Reviewer.security": "openai-codex/gpt-6.3-astra:xhigh",
 }
 
 describe("the Codex route table", () => {
@@ -84,9 +84,9 @@ describe("the Codex route table", () => {
         routes: { "Worker.debugging": { thinking: "high" }, root: { model: "gpt-6.1-terra" } },
       },
     })
-    expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.2-sol:high")
+    expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.3-astra:high")
     expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
-    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.2-sol:medium")
+    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.3-astra:xhigh")
   })
 
   test("the Kimi provider and an empty config still resolve to the Kimi table", async () => {
@@ -126,12 +126,18 @@ describe("the Codex provider profile", () => {
   })
 
   test("the catalog check names the route models Pi's openai-codex catalog lacks", async () => {
-    const listed = [SOL, TERRA, LUNA].map((model) => ({ provider: "openai-codex", model }))
-    await Effect.runPromise(checkModelCatalog(CODEX, listed))
-    const failure = await Effect.runPromise(
-      Effect.flip(checkModelCatalog(CODEX, listed.slice(0, 1))),
+    const listing = (models: readonly string[]) =>
+      models.map((model) => ({ provider: "openai-codex", model }))
+    await Effect.runPromise(checkModelCatalog(CODEX, listing([ASTRA, SOL, TERRA, LUNA])))
+    const noTerra = await Effect.runPromise(
+      Effect.flip(checkModelCatalog(CODEX, listing([ASTRA, SOL]))),
     )
-    expect(failure.missing.map(({ model }) => model).sort()).toEqual([TERRA])
+    expect(noTerra.missing.map(({ model }) => model).sort()).toEqual([TERRA])
+    // A Pi catalog from before GPT-6.3 Astra (pi-ai 1.10.0) lacks the root's and the heavy tier's model.
+    const noAstra = await Effect.runPromise(
+      Effect.flip(checkModelCatalog(CODEX, listing([SOL, TERRA, LUNA]))),
+    )
+    expect(noAstra.missing.map(({ model }) => model).sort()).toEqual([ASTRA])
   })
 })
 

@@ -59,31 +59,35 @@ export interface Local {
 }
 
 /**
- * Refuses a `local/` folder that is not a real directory. The folder sits in the state worktree,
- * and a state branch fetched from a remote could commit it as a link, which would send every
- * per-clone write (the lock, the reminder records, the launch notes, the Intent in use) to wherever
- * the link points. A folder that does not exist yet is fine: it is created as a real one.
+ * Refuses a folder of the state worktree that is not a real directory, with `reason` (what the link
+ * would break). The state worktree can come from a remote, which could commit the folder as a link,
+ * and every write into it would then leave the worktree. A folder that does not exist yet is fine:
+ * it is created as a real one.
  */
-export const requireRealLocalDirectory = (directory: string) => {
-  const folder = localFile(directory, "")
-  return io(folder, () => lstat(folder)).pipe(
+export const requireRealDirectory = (folder: string, reason: string) =>
+  io(folder, () => lstat(folder)).pipe(
     Effect.flatMap((info) =>
       info.isDirectory() && !info.isSymbolicLink()
         ? Effect.void
-        : Effect.fail(
-            new StateIo({
-              path: folder,
-              cause:
-                "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
-            }),
-          ),
+        : Effect.fail(new StateIo({ path: folder, cause: reason })),
     ),
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"),
       () => Effect.void,
     ),
   )
-}
+
+/**
+ * Refuses a `local/` folder that is not a real directory. The folder sits in the state worktree,
+ * and a state branch fetched from a remote could commit it as a link, which would send every
+ * per-clone write (the lock, the reminder records, the launch notes, the Intent in use) to wherever
+ * the link points. A folder that does not exist yet is fine: it is created as a real one.
+ */
+export const requireRealLocalDirectory = (directory: string) =>
+  requireRealDirectory(
+    localFile(directory, ""),
+    "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
+  )
 
 /**
  * Makes the `local/` folder and, on first use, its `.gitignore` holding `*`, so nothing in it is

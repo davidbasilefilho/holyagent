@@ -15,9 +15,10 @@ import { specialistFiles } from "../../claude/src/agents.ts"
 /**
  * The GPT-6.2 family: the text Pi gives a GPT-6.2 root and its specialists, and the family a Codex
  * profile carries, since Codex runs the GPT models. The Codex files are this family's files with
- * Codex's own words, so one set of rules serves both hosts.
+ * Codex's own words, so one set of rules serves both hosts. The text applies to GPT-6.2 Sol and to
+ * GPT-6.3 Astra, the model of the Codex root, which Pi's `codexFamily` maps to it as well.
  */
-const FAMILY = "gpt-6.2"
+export const CODEX_FAMILY = "gpt-6.2"
 
 /**
  * How a Codex role reaches a HolyAgent skill: by name from the skill list Codex builds from the
@@ -310,7 +311,7 @@ export const CODEX_SPECIALIST_LEAD =
 export const codexRootText = (): string => {
   checkEditKeys(ROOT_EDITS, PI_ROOT_SECTIONS, "root files")
   const sections = PI_ROOT_SECTIONS.map((file) =>
-    apply(rootSection(FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
+    apply(rootSection(CODEX_FAMILY, file), `root/${file}`, ROOT_EDITS[file] ?? []),
   )
   return `${CODEX_SPECIALIST_LEAD}\n\n${joinRootSections(PI_ROOT_SECTIONS, sections)}\n`
 }
@@ -324,7 +325,7 @@ export const codexSpecialistTexts = async (): Promise<ReadonlyMap<string, string
   checkEditKeys(SPECIALIST_EDITS, ["*", ...ROUTES.map(({ agent }) => agent)], "agents")
   const routes = new Map(ROUTES.map((route) => [route.agent, route]))
   const files = await specialistFiles({
-    instructions: instructionsDirectory(FAMILY),
+    instructions: instructionsDirectory(CODEX_FAMILY),
     skills: CODEX_SKILLS,
     path: (route) => route.agent,
     head: () => "",
