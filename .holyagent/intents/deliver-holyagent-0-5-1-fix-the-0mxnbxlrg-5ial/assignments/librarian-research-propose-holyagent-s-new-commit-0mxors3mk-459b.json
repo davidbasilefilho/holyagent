@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0mxors3mk-459b",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 18,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "researcher of the Elysia commit and code conventions",
+    "kind": "reader",
+    "focus": "HolyAgent"
+  },
+  "slug": "propose-holyagent-s-new-commit",
+  "objective": "Propose HolyAgent's new commit convention and code style from elysiajs/elysia and elysiajs/eden (their commits, examples and AGENTS.md), with every repository change it needs, so the maintainer's 'gostei dos commits do repositório, reformule a convenção pra usar isso. mesma coisa com o código no repo' can be built in one pass",
+  "state": "Ready",
+  "scope": [
+    "Read the two repositories' recent commit history (gh api repos/elysiajs/elysia/commits and repos/elysiajs/eden/commits, a few hundred commits), their AGENTS.md or equivalent, examples and representative source; derive the emoji-to-type table actually used, casing, length, scope use, body use and PR or release practice",
+    "Map every HolyAgent place that parses or enforces commit and PR titles today (scripts/, .github/workflows/ branch-model and release, hk.pkl commit-msg hook, holyagent-cli vcs commit/pr checks in packages/runtime, release notes or changelog generation, docs/development.md, AGENTS.md) and what each must change; the emoji convention applies to this repository only, never to distributed instructions or to other projects' commits",
+    "Code style: list the Elysia code-style traits that fit HolyAgent's rules (Effect, Effect Schema, Bun, JSDoc on exports) and how to apply them to touched code, with examples from both codebases"
+  ],
+  "constraints": [
+    "Maintainer's words: 'holyagent deve ser ergonomico para agentes e humanos, mas sendo humano. gostei dos commits do repositório, reformule a convenção pra usar isso. mesma coisa com o código no repo'. Read-only; no repository edits; report to /home/user/holyagent-work/reports/<assignment id>.md"
+  ],
+  "criteria": [
+    {
+      "text": "The proposal gives the exact commit and PR-title grammar with the emoji table observed in elysia and eden (counts or examples per type), and states what squash-merge titles and release PR titles become.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal lists every file in HolyAgent that parses, checks or generates commit or PR text, with the change each needs and the tests that cover it.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The proposal states the code-style traits to adopt with examples and any conflict with AGENTS.md rules, with a recommendation per conflict.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "proposal with sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:01:16.124Z"
+}
