@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxot2m9y-qea7",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 21,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the typed-flags agent CLI and the dispatch queue",
+    "kind": "writer"
+  },
+  "slug": "make-the-agent-cli-typed-flags-in-toon",
+  "objective": "Make the agent CLI typed flags in, TOON out (maintainer: 'json para agentes is not the way, toon is'), and make assignment dispatch hold an over-budget item in a queue instead of exiting 3 OverBudget, so the root needs no text workaround",
+  "state": "Ready",
+  "scope": [
+    "Work tree /home/user/holyagent-agent-cli (branch feat/agent-cli-typed-flags from dev). Design: /home/user/holyagent/.git/holyagent/reports/assignment-0mxorsjs6-ewjz.md section 2.4 and section 4 step 4 (only the --input removal and the queue; the Pi/Codex H-row moves belong to the later rewrite)."
+  ],
+  "constraints": [
+    "Keep JSON only at hook and host boundaries (hook stdin, host payloads); agent-facing intent and assignment commands take typed flags only",
+    "A queued item starts when a writer slot frees on the next dispatch or close, visible in status and assignment show; nothing starts behind the root's back without a record",
+    "Instruction text is not edited here (the rewrite updates it); docs/agent-cli-output.md and docs/decisions.md record the change and why",
+    "No version-control writes and nothing under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "--input and stdin JSON are gone from the agent-facing intent and assignment commands, their help shows typed flags only, and a use of the old form fails with a message naming the flags",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "assignment dispatch over the writer budget records the item as queued and exits 0 with a TOON result saying so; the next dispatch or close that frees a slot starts or names the queued item",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests for both behaviors fail on the base; existing CLI tests that used --input are converted, not deleted",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint, fmt:check and the touched runtime and core tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "check-log"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/tests",
+    "packages/core/src/api/assignment.ts",
+    "packages/core/src/domain",
+    "packages/core/tests",
+    "docs/agent-cli-output.md",
+    "docs/decisions.md",
+    "packages/integrations/claude/dist",
+    "packages/integrations/pi/dist",
+    "packages/integrations/codex"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-15T14:37:26.470Z"
+}
