@@ -9554,6 +9554,12 @@ class StateModeRefused extends TaggedError2("StateModeRefused") {
   }
 }
 
+class StateConfigReadOnly extends TaggedError2("StateConfigReadOnly") {
+  get message() {
+    return `${this.where} is read-only here, so ${this.key} cannot be recorded (${this.reason}); set it where git config is writable, or choose local, which needs no record`;
+  }
+}
+
 var io = (path, run) => tryPromise2({ try: run, catch: (cause) => new StateIo({ path, cause }) });
 var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === code;
 var readText = (path) => io(path, () => readFile2(path, "utf8")).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined)));
@@ -13997,13 +14003,11 @@ var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" 
   stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
   stderr: output.stderr
 })));
-var failed = (cwd, args, ran) => new StateIo({
-  path: cwd,
-  cause: `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
+var detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
 ${ran.stdout}`.trim().split(`
 `).slice(-10).join(`
-`)}`
-});
+`)}`;
+var failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) });
 var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran))));
 var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map4((ran) => ran.code === 0));
 var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
@@ -14828,6 +14832,8 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     return { root: top, directory, resolved };
   });
 }
+var CLONE_CONFIG = "this clone's git config";
+var USER_CONFIG = "your global git config";
 var requireRepository = (cwd, env) => locate(cwd, env).pipe(flatMap2((repository) => repository === undefined ? fail5(new StateIo({
   path: cwd,
   cause: "not a git repository; the state modes apply inside one, and outside it the state is the .holyagent folder of the project"
@@ -14857,14 +14863,15 @@ var target = (top, env, scope, setting) => gen2(function* () {
   if (scope === "clone")
     return {
       flag: "--local",
-      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY
+      key: setting === "stateMode" ? STATE_MODE_KEY : STATE_BRANCH_KEY,
+      where: CLONE_CONFIG
     };
   const entry = yield* originEntry((args) => git2(top, env, args));
   if (entry === undefined)
     return yield* new StateModeRefused({
       reason: "this clone has no origin remote, so there is no project to keep a user-wide setting for; use --clone for this clone only"
     });
-  return { flag: "--global", key: userKey(entry, setting) };
+  return { flag: "--global", key: userKey(entry, setting), where: USER_CONFIG };
 });
 var valueRestore = (top, env, flag, key) => git2(top, env, ["config", flag, "--get", key]).pipe(map4((ran) => ran.code === 0 ? gitText(top, env, ["config", flag, key, ran.stdout.trim()]) : gitText(top, env, ["config", flag, "--unset", key])));
 var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
@@ -14893,7 +14900,25 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
     if (effective === "local")
       yield* excludeState(top, common, env);
     const restoreMode = effective === "local" ? undefined : yield* valueRestore(top, env, written.flag, written.key);
-    yield* gitText(top, env, ["config", written.flag, written.key, mode]).pipe(tapError2(() => effective === "local" && (previous !== "local" || !chosen) ? unexcludeState(top, common, env).pipe(ignore2) : void_3));
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, mode]);
+    if (wrote.code !== 0) {
+      const reason = detailOf(["config", written.flag, written.key, mode], wrote);
+      if (mode === "local" && previous === "local")
+        return {
+          previous,
+          mode: effective,
+          scope,
+          overridden: false,
+          notPersisted: `the choice was not persisted: ${written.where} cannot be written (${reason}); state stays local, as it is when no layer names a mode`
+        };
+      if (effective === "local" && (previous !== "local" || !chosen))
+        yield* unexcludeState(top, common, env).pipe(ignore2);
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason
+      });
+    }
     if (restoreMode !== undefined)
       yield* unexcludeState(top, common, env).pipe(catch_2((error) => restoreMode.pipe(matchEffect3({
         onSuccess: () => fail5(error),
@@ -14902,7 +14927,13 @@ var setStateMode = (cwd, env, mode, scope = "user") => gen2(function* () {
           cause: `${error.message}; the mode could not be put back to ${previous} either (${restoreError.message}); set git config ${written.key} by hand`
         }))
       }))));
-    return { previous, mode: effective, scope, overridden: effective !== mode };
+    return {
+      previous,
+      mode: effective,
+      scope,
+      overridden: effective !== mode,
+      notPersisted: undefined
+    };
   }), WORKTREE_PATIENCE);
 });
 var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
@@ -14923,7 +14954,13 @@ var setStateBranch = (cwd, env, name, scope = "user") => gen2(function* () {
       return yield* new StateModeRefused({
         reason: `this project already keeps its records on the ${previous} branch, and they are not moved to ${branch}`
       });
-    yield* gitText(top, env, ["config", written.flag, written.key, branch]);
+    const wrote = yield* git2(top, env, ["config", written.flag, written.key, branch]);
+    if (wrote.code !== 0)
+      return yield* new StateConfigReadOnly({
+        where: written.where,
+        key: written.key,
+        reason: detailOf(["config", written.flag, written.key, branch], wrote)
+      });
     const overridden = scope === "user" && settings.branchSource === "clone";
     return { previous, branch: overridden ? previous : branch, scope, overridden };
   }), WORKTREE_PATIENCE);
@@ -36137,6 +36174,7 @@ var REFUSED_ERRORS = new Set([
   "MigrationRefused",
   "NothingToMigrate",
   "StateModeRefused",
+  "StateConfigReadOnly",
   "StateSyncRefused",
   "Unauthorized",
   "SettingRefused",
@@ -36172,6 +36210,7 @@ var HINTS = {
   MigrationUnverified: "The records were written but do not load back: delete the files this run wrote (git status lists them), fix the cause the message names and run `holyagent-cli migrate --dry-run` again.",
   BrowserLaunchFailed: "Check the message: install uv (uvx) and a Chromium as `holyagent doctor` says, then restart the session; run `holyagent doctor` to see what the headless browser-use form needs.",
   StateModeRefused: "Leave the setting as it is and work with it. To change a mode deliberately, move the records by hand first: the command never moves or deletes them. A user-wide write needs an origin; without one, add --clone.",
+  StateConfigReadOnly: "The git config that would hold the choice cannot be written (a sandbox can make .git/config read-only). Choose local, which needs no record and is what a project with no recorded mode gets; for work or branch, make the git config writable or set vcs.stateMode in .holyagent/config.json on the default branch through a PR.",
   CodexCloudExportFailure: "Check the output path and run `holyagent-cli setup codex cloud --help`.",
   CodexCloudProfileFailure: "Keep the selected startup profile and review the native Codex setup diagnostic. Setup does not install or update the managed CLI.",
   StateSyncRefused: "Nothing was forced or lost. Fix what the message names (resolve the conflict by hand in the state worktree, commit or discard the changes it lists, or have the remote accept the push), then run `holyagent-cli state sync` again.",

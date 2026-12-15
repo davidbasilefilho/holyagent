@@ -116,6 +116,7 @@ var ERROR_NAMES = [
   "StagedOutsideScope",
   "StaleRevision",
   "StartupStageError",
+  "StateConfigReadOnly",
   "StateFolderMissing",
   "StateIo",
   "StateLocked",

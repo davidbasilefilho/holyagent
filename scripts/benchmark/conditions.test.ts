@@ -178,10 +178,11 @@ describe("session confinement", () => {
     expect(JSON.parse(text)).toEqual(settings)
   })
 
-  test("the install cache and telemetry settings of a session point into the run", () => {
+  test("a session keeps its install cache in the run, telemetry off and background subagents alive", () => {
     expect(sessionExtras("/out/r1/run/cache")).toEqual({
       BUN_INSTALL_CACHE_DIR: "/out/r1/run/cache",
       NEXT_TELEMETRY_DISABLED: "1",
+      CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0",
     })
   })
 })

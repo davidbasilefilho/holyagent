@@ -699,7 +699,7 @@ describe("the exclude file edge cases", () => {
   })
 
   test("a failed mode write takes the entry it was preceded by out again", async () => {
-    const dir = await repoIn()
+    const dir = await repoIn("work")
     await writeExclude(dir, "*.log\n")
     await writeFile(join(dir, ".git", "config.lock"), "")
 
@@ -708,7 +708,7 @@ describe("the exclude file edge cases", () => {
     expect(result.code).not.toBe(0)
     expect(await excludeFile(dir)).toBe("*.log\n")
     await rm(join(dir, ".git", "config.lock"))
-    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
   })
 
   test("a symbolic link at the exclude file is kept and the file it names is edited", async () => {
@@ -725,6 +725,105 @@ describe("the exclude file edge cases", () => {
     expect(await readFile(target, "utf8")).toContain("/.holyagent/")
     toon(await holy(dir, ["state", "mode", "work"]))
     expect(await readFile(target, "utf8")).toBe("*.log\n")
+  })
+})
+
+describe("a clone whose git config cannot be written", () => {
+  // `.git/config.lock` makes every `git config --local` write exit 255, as a sandbox that makes
+  // `.git/config` read-only does (a read-only file does not stop the root user the tests may run as).
+  const blockConfig = async (dir: string, file = join(dir, ".git", "config")) =>
+    writeFile(`${file}.lock`, "")
+
+  const assignmentInput = {
+    roleTask: "Worker.implementation",
+    objective: "Build the parser",
+    criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
+    ownershipPaths: ["src/parser.ts"],
+  }
+
+  test("choosing local keeps the state local, says it was not persisted and why, and the state commands work", async () => {
+    const dir = await repoIn()
+    await blockConfig(dir)
+
+    const chosen = toon(await holy(dir, ["state", "mode", "local"]))
+
+    expect(chosen).toMatchObject({ mode: "local", configured: false, previous: "local" })
+    expect(String(chosen["notPersisted"])).toContain("the choice was not persisted")
+    expect(String(chosen["notPersisted"])).toContain("this clone's git config")
+    expect(String(chosen["notPersisted"])).toContain("exited 255")
+    expect(String(chosen["notPersisted"]).includes("\n")).toBe(false)
+    expect(chosen["written"]).toBeUndefined()
+    expect(await excludeFile(dir)).toContain("/.holyagent/")
+
+    const intent = await createIntent(dir)
+    const assignment = toon(await holy(dir, ["assignment", "create"], assignmentInput))
+    expect(assignment).toMatchObject({ state: "Ready" })
+    expect(toon(await holy(dir, ["intent", "show", intent]))).toMatchObject({ id: intent })
+    await put(dir, { "a.txt": "a2\n" })
+    toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
+    expect(await filesOf(dir, "HEAD")).toEqual(["a.txt"])
+    expect(await sh(dir, ["git", "status", "--porcelain"])).toBe("")
+  })
+
+  test("the state commands and the hooks never write the git config in local mode", async () => {
+    const dir = await repoIn()
+    await blockConfig(dir)
+
+    await createIntent(dir)
+    await put(dir, { "a.txt": "a2\n" })
+    toon(await holy(dir, ["vcs", "commit", "-m", "Change a", "--", "a.txt"]))
+    const hook = await holy(dir, ["hook", "session-start"], { source: "startup" })
+
+    expect(hook.code).toBe(0)
+    expect(await readFile(join(dir, ".git", "config"), "utf8")).not.toContain("holyagent")
+  })
+
+  test("choosing work or branch fails with a tagged error that names the config, and changes nothing", async () => {
+    const dir = await repoIn()
+    await blockConfig(dir)
+
+    for (const mode of ["work", "branch"]) {
+      const result = await holy(dir, ["state", "mode", mode])
+      expect(result.code).toBe(3)
+      expect(result.stderr).toContain("StateConfigReadOnly")
+      expect(result.stderr).toContain("this clone's git config is read-only")
+      expect(result.stderr).toContain("holyagent.stateMode")
+    }
+    const branch = await holy(dir, ["state", "branch", "team/state", "--clone"])
+    expect(branch.code).toBe(3)
+    expect(branch.stderr).toContain("StateConfigReadOnly")
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "local" })
+    expect(await sh(dir, ["git", "branch", "--list", "holyagent/*"])).toBe("")
+  })
+
+  test("a clone that is in work mode cannot be moved to local, and keeps its mode", async () => {
+    const dir = await repoIn("work")
+    await blockConfig(dir)
+
+    const result = await holy(dir, ["state", "mode", "local"])
+
+    expect(result.code).toBe(3)
+    expect(result.stderr).toContain("StateConfigReadOnly")
+    expect(toon(await holy(dir, ["state", "mode"]))).toMatchObject({ mode: "work" })
+    expect(await excludeFile(dir)).not.toContain(".holyagent")
+  })
+
+  test("the user-wide write behaves the same when the global git config cannot be written", async () => {
+    const dir = await repoIn()
+    await sh(dir, ["git", "remote", "add", "origin", "https://github.com/Octo/Project.git"])
+    const file = join(dir, "global-gitconfig")
+    await writeFile(file, "")
+    await blockConfig(dir, file)
+    const env = { GIT_CONFIG_GLOBAL: file }
+    const run = (argv: ReadonlyArray<string>) => vcs(dir, argv, fakeGitHub().layer, undefined, env)
+
+    const local = toon(await run(["state", "mode", "local"]))
+    expect(local).toMatchObject({ mode: "local", configured: false })
+    expect(String(local["notPersisted"])).toContain("your global git config")
+
+    const work = await run(["state", "mode", "work"])
+    expect(work.code).toBe(3)
+    expect(work.stderr).toContain("your global git config is read-only")
   })
 })
 

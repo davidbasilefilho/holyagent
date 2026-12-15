@@ -8,7 +8,7 @@ import {
   StateIo,
   io,
   hasCode
-} from "./chunks/wkrc5k4r.js";
+} from "./chunks/yxn045f8.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -28,7 +28,7 @@ import {
 } from "./chunks/kg5wrkkv.js";
 import {
   StateMode
-} from "./chunks/66dnty16.js";
+} from "./chunks/rdbdwhn4.js";
 import"./chunks/rmnb21s6.js";
 import {
   currentTimeMillis,
@@ -123,12 +123,12 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/wkjqm3zj.js";
+} from "./chunks/evgz9xb5.js";
 import"./chunks/t6rrq7h5.js";
 import {
   providerEnv,
   detectForm
-} from "./chunks/ynd18rbd.js";
+} from "./chunks/5h9bys9j.js";
 import {
   Usage
 } from "./chunks/q15ep68z.js";
@@ -151,7 +151,7 @@ import {
 import {
   commandName,
   recordRun
-} from "./chunks/dwx5vd2z.js";
+} from "./chunks/1h8v6dsr.js";
 import"./chunks/hqx7fq7a.js";
 import {
   PI_ROOT_PLACEHOLDER,
@@ -1420,7 +1420,11 @@ var coreCommand = (name) => (call) => gen(function* () {
       const changed = yield* stateMode(context, { mode, scope });
       return present2({
         ...yield* stateMode(context, {}).pipe(catchTag("StateIo", readBack(scope))),
-        ..."previous" in changed ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {}
+        ..."previous" in changed ? changed.notPersisted === undefined ? { previous: changed.previous, ...settingNotes(changed, scope, "stateMode", mode) } : {
+          previous: changed.previous,
+          notPersisted: changed.notPersisted,
+          projectFile: settingNotes(changed, scope, "stateMode", mode).projectFile
+        } : {}
       });
     }
     case "state branch": {
@@ -1683,7 +1687,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/pcarny7d.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/af4h5955.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1706,7 +1710,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/g4cwav8g.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/wre5bnvx.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2105,7 +2109,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/t0ha1zxt.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/5ddq69a1.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -2280,6 +2284,7 @@ var STATE_COMMANDS = [
     notes: [
       "layers, first that names a mode wins: this clone's git config (holyagent.stateMode), your global git config under this project's entry (holyagent.<host>/<owner>/<repo>.stateMode), then vcs.stateMode in .holyagent/config.json as origin/HEAD holds it, never the checkout's copy; nothing is discovered, and when none names a mode the state stays local and nothing is created, so ask the user once which to use",
       "a set writes your global git config for this project by default and this clone's with --clone; the output says how to set the project file, which is a change to the default branch through a PR",
+      "where git config cannot be written (a sandbox can make .git/config read-only), `local` still succeeds and the output carries one `notPersisted` line, since an unset project is local anyway; work and branch fail with StateConfigReadOnly (exit 3), because they need the record",
       "branch: every transition is committed on the state branch in one shared worktree, and `state sync` carries that branch to and from the remote; work: `vcs commit` stages the changed .holyagent/ files with the work; local: .holyagent/ is added to .git/info/exclude (not .gitignore), so no commit and no PR carries it",
       "set the mode before the first Intent of a project. Records are never moved or deleted: changing away from branch is refused once the state branch exists, changing onto it is refused while the work tree's .holyagent/ holds records, and local is refused while git tracks .holyagent/ (use work). work and local switch freely"
     ],
@@ -2322,10 +2327,10 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/2ag2b1hw.js"));
+var repository = () => promise(() => import("./chunks/aw7k49gt.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/b66k61dk.js")),
+  promise(() => import("./chunks/t8xmk6w5.js")),
   promise(() => import("./chunks/9dzp1bcz.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -2493,10 +2498,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/fx7zqqsh.js")),
+  promise(() => import("./chunks/2q26081f.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/6yxhmm9c.js"));
+var meterModule = () => promise(() => import("./chunks/vxtzzbc8.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
