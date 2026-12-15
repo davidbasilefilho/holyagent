@@ -11,11 +11,13 @@ import {
   stateMode,
   status,
 } from "@holyagent/core"
+import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { Data, Effect, type Schema } from "effect"
 
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
+import { saveWithNotice } from "./hillclimb.ts"
 
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
@@ -39,6 +41,12 @@ const reminderApproval = {
   kind: "unsupported",
   reason:
     "Silencing the end-of-work reminder needs the user's own answer in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
+} as const
+
+const hillclimbApproval = {
+  kind: "unsupported",
+  reason:
+    "Approving a hillclimb that came from another clone needs the user's own words in --user-answer, which the CLI takes; a native call has no equivalent approval contract.",
 } as const
 
 const reminderResume = {
@@ -69,6 +77,12 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "intent snooze": reminderApproval,
   "intent park": reminderApproval,
   "intent resume": reminderResume,
+  "hillclimb save": supported(hillclimb.schemas.save, saveWithNotice),
+  "hillclimb list": supported(hillclimb.schemas.list, hillclimb.list),
+  "hillclimb show": supported(hillclimb.schemas.show, hillclimb.show),
+  "hillclimb approve": hillclimbApproval,
+  "hillclimb remove": supported(hillclimb.schemas.remove, hillclimb.remove),
+  "hillclimb start": supported(hillclimb.schemas.start, hillclimb.start),
   "assignment create": supported(assignment.schemas.create, assignment.create),
   "assignment edit": supported(assignment.schemas.edit, assignment.edit),
   "assignment dispatch": supported(assignment.schemas.dispatch, assignment.dispatch),

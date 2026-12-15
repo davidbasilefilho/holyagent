@@ -1,0 +1,77 @@
+# Frontend benchmark
+
+This file defines the frontend benchmark loop as a reusable hillclimb. Save it on a clone with `holyagent-cli hillclimb save --from benchmark/hillclimb.md`: that approves it there and generates the skill `hillclimb-frontend-benchmark`, which the next session loads when it is asked to improve HolyAgent's design instructions against the benchmark. `docs/hillclimbs.md` describes the format and the commands, and `docs/benchmark.md` the runner this loop calls. A change to this file changes the loop, so save it again afterwards.
+
+## Name
+
+frontend-benchmark
+
+## Use when
+
+the work is to improve how well HolyAgent's design instructions steer a session on the frontend benchmark: run a round with the runner, judge it blind, change the instructions to fix what the judge found, and run the next round
+
+## Objective
+
+Raise the quality of the front ends a HolyAgent-loaded session designs, as the frontend benchmark measures it. A round runs the same Tide prompt on the same starter once with HolyAgent and once with only Anthropic's frontend-design skill, a judge who is not told which is which compares the two, HolyAgent's instructions are changed to fix what the judge found, and a new round runs, until the maintainer approves a result as good.
+
+## Criteria
+
+- A judge who is not told the conditions scores the HolyAgent runs of a round above the baseline runs of the same round.
+  - kind: rubric
+  - checks: k3
+- The maintainer approves the result of a round as a good one.
+  - kind: observation
+  - checks: k4
+
+## Additions
+
+- Both conditions of a round finish inside the runner's isolation, on the same prompt and starter versions, with the automatic capture gates recorded; a round that does not is run again, not judged.
+  - why: guardrail
+  - kind: check
+  - checks: k1, k2
+- `mise run verify` passes on every instruction change a round is run against.
+  - why: guardrail
+  - kind: check
+  - checks: k5
+
+## Checks
+
+- k1: Whether a round ran to the end for both conditions, with each run's manifest and capture written and no isolation violation.
+  - how: command
+  - command: `mise run benchmark -- run --round <round> --holyagent <commit> --model <model> --effort <effort> --repeats <n>`
+  - cost: Every run is a full unattended Claude Code session of up to 90 minutes on the maintainer's login, serial, two conditions per repeat. Exit code 2 means the round stopped (a plan limit, a lasting rate limit or an isolation violation): run the same command again after the limit resets, and finished runs are skipped.
+- k2: Whether each run passes the automatic gates: build, type check, lint, no console errors, no serious axe violation, five visions present and distinct.
+  - how: command
+  - command: `mise run benchmark -- capture <run folder>`
+  - cost: The round's run captures each run already; use this for a run whose capture could not run. The gates say which runs deserve a judge's look, not which design is better.
+- k3: Which condition a judge who is not told the conditions scores higher, run by run on the Tide prompt's bar of interactivity, fluidity, sensible but elegant animation, accessibility and five visions that differ in layout, type, colour and motion.
+  - how: rubric
+  - repeat: 1
+  - cost: One judge pass for each round, over every run's three screenshots per vision and its video, with the condition hidden and the runs in random order, unblinded only after the scores are written. Use a judge that did not write the changes under test.
+- k4: Whether the maintainer, looking at the two conditions side by side in the viewer, approves the round's result as good.
+  - how: observation
+  - cost: Open the viewer with `mise run benchmark -- view` (127.0.0.1, port 4173) and ask the maintainer; nothing replaces their approval.
+- k5: Whether the repository's gates still pass after the instruction change.
+  - how: command
+  - command: `mise run verify`
+
+## Levers
+
+- The instructions the HolyAgent condition loads: the Claude family's skills and design core in packages/runtime/src/instructions/claude-5.5/ (web-design first), changed through their requirements in packages/runtime/src/instructions/requirements/ and regenerated with `mise run build`.
+- The commit that the next round names with --holyagent: a change counts only once its built plugin is committed, because the round extracts the plugin from that commit.
+
+## Frozen
+
+- The Tide prompt (scripts/benchmark/prompts/tide-v1.md) and the web starter (scripts/benchmark/starters/web), which are pinned by version.
+- The runner with its isolation and confinement (scripts/benchmark), and the baseline's frontend-design skill: a loop that edits its own judge only optimizes the judge.
+- The judge's rubric and its blindness, and the model, effort and repeats of the rounds being compared.
+- The maintainer's approval: no round is called good without it.
+
+## Stop
+
+- target: the maintainer approves the result of a round as a good one
+- ceiling: a round the runner stopped with exit code 2 that the same command cannot finish after the limit resets needs the maintainer before another try
+
+## Record
+
+benchmark/rounds

@@ -10,7 +10,7 @@ import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
 import { WorkTree } from "../state/local.ts"
 import { readState, type Snapshot, type StateChange, updateState } from "../state/store.ts"
-import { type Ensure, migrationReadCheckpoint, resolveState } from "../state/tree.ts"
+import { type Ensure, migrationReadCheckpoint, type Resolved, resolveState } from "../state/tree.ts"
 
 /** The named action a trusted host must explicitly authorize. */
 export type Capability =
@@ -22,6 +22,12 @@ export type Capability =
   | "intent.close"
   | "intent.reopen"
   | "intent.use"
+  | "hillclimb.save"
+  | "hillclimb.list"
+  | "hillclimb.show"
+  | "hillclimb.approve"
+  | "hillclimb.remove"
+  | "hillclimb.start"
   | "assignment.create"
   | "assignment.edit"
   | "assignment.dispatch"
@@ -103,6 +109,13 @@ export const withState = <A, E, R>(
   use: (state: {
     readonly root: string
     readonly directory: string
+    /**
+     * What `resolveState` found, for a writer that commits its own records (see
+     * `updateHillclimbs`).
+     */
+    readonly resolved: Resolved | undefined
+    /** Checks that the host still authorizes the operation and state initialization. */
+    readonly authorize: Effect.Effect<void, Unauthorized>
     readonly read: typeof readState
     readonly update: <B extends StateChange, F>(
       transition: (snapshot: Snapshot) => Effect.Effect<B, F>,
@@ -115,6 +128,8 @@ export const withState = <A, E, R>(
     const readOnly = [
       "intent.show",
       "intent.list",
+      "hillclimb.list",
+      "hillclimb.show",
       "assignment.show",
       "assignment.list",
       "assignment.reports",
@@ -147,6 +162,8 @@ export const withState = <A, E, R>(
     const result = yield* use({
       root: state.root,
       directory: state.directory,
+      resolved: state.resolved,
+      authorize: authorizeInitialization,
       read: readState,
       update: (transition, after) =>
         updateState(

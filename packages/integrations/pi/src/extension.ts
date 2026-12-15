@@ -94,6 +94,7 @@ import {
 import { createBash, type ShellLaunch } from "./bash.ts"
 import { type CodexSettings, codexSettings, registerCodex } from "./codex.ts"
 import { activePiFamily, DEFAULT_PI_FAMILY, familyAgentPrompt, familySkills } from "./families.ts"
+import { registerSkillReload } from "./hillclimb-reload.ts"
 import { subagentEventsKnown } from "./host-features.ts"
 import { registerLaunchRecord } from "./launch-record.ts"
 import { drivenByPerson, nativeRootGranted, registerNativeTools } from "./native-tools.ts"
@@ -2263,6 +2264,9 @@ export const createExtension =
     // The Stop reminder: a session that left Assignments Running is reminded once nothing runs,
     // unless the user switched HolyAgent off.
     registerReminder(pi, { env, isChild, off: () => held?.gatesOff === true })
+
+    // A hillclimb that wrote a skill file is listed by Pi only after a reload, which this starts once the turn ends.
+    registerSkillReload(pi, { isChild, off: () => held?.gatesOff === true })
 
     // The launcher records a dispatched Assignment's specialist, as the Claude hook does.
     registerLaunchRecord(pi, {

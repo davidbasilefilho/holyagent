@@ -1240,6 +1240,10 @@ const CONSOLIDATED = {
     section: HILLCLIMB,
     phrase: "enter the starting state with `intent baseline`",
   },
+  "R-HILLCLIMB-SAVED": {
+    section: HILLCLIMB,
+    phrase: "`holyagent-cli hillclimb start <name>` begins a run as an ordinary Intent",
+  },
   "R-HILLCLIMB-REUSE": {
     section: HILLCLIMB_REFERENCE("visual"),
     phrase: "the root's procedures for visual acceptance and evidence arbitration",

@@ -3,6 +3,7 @@ import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import type { Profile } from "./engine.ts"
+import { HILLCLIMB_COMMANDS } from "./hillclimb.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
@@ -23,6 +24,7 @@ import { USAGE_COMMANDS } from "./usage.ts"
  */
 export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...INTENT_COMMANDS,
+  ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
