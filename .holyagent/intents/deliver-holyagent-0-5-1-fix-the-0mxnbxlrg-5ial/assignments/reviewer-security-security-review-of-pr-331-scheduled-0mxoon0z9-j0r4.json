@@ -9,7 +9,7 @@
   },
   "slug": "security-review-of-pr-331-scheduled",
   "objective": "Security review of PR #331 (scheduled telemetry sync): the Bun.cron job registration, the launcher it runs, detached process spawns, the home guard, schedule.json and failure files, and the cloud end-of-turn sync",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: no edits and no version-control writes",
@@ -45,5 +45,10 @@
   "independentFrom": [
     "assignment-0mxo0wjbf-f79d"
   ],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:33:26.036Z"
+  },
   "createdAt": "2026-12-15T12:33:20.565Z"
 }
