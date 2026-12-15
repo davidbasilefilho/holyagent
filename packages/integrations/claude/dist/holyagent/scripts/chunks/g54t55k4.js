@@ -9806,10 +9806,12 @@ class Verbatim {
   stdout;
   stderr;
   code;
-  constructor(stdout, stderr, code) {
+  errorTag;
+  constructor(stdout, stderr, code, errorTag) {
     this.stdout = stdout;
     this.stderr = stderr;
     this.code = code;
+    this.errorTag = errorTag;
   }
 }
 
@@ -10073,7 +10075,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./9g1y2cfs.js"));
+var setupCommands = () => promise(() => import("./5fj56q4y.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

@@ -242,7 +242,7 @@ export const TELEMETRY_STATUS: Command = {
   summary:
     "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
     "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording",
   ],
   flags: {},

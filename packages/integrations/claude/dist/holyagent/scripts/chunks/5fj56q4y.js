@@ -84,7 +84,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./b1jck3xr.js";
+} from "./g54t55k4.js";
 import"./t6rrq7h5.js";
 import {
   enabledPiProviders,
@@ -5144,7 +5144,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./khx1d9d6.js"));
+var repository = () => promise(() => import("./2ag2b1hw.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
@@ -5312,7 +5312,7 @@ var askUrl = (ask) => gen(function* () {
   }
   return;
 });
-var INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, the HolyAgent version, the operating system and a random machine id; never arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.";
+var INTRODUCTION = "Telemetry: HolyAgent can record how its own commands and hooks run (the command name, how long it took, the exit code, for a failed run the name of its error from a fixed list of HolyAgent's own, the HolyAgent version, the operating system and a random machine id; never messages, arguments, paths, host or user names, or any content) in a git repository on this machine. Nothing leaves the machine unless you give it a remote.";
 var askTelemetryChoices = fn("askTelemetryChoices")(function* (env, harness) {
   const service = yield* serviceOption(TelemetryPrompt);
   if (isSome(service))

@@ -14,7 +14,7 @@ import"./hqx7fq7a.js";
 import"./709x3x6v.js";
 import {
   optedOut
-} from "./9favxncx.js";
+} from "./dwx5vd2z.js";
 import {
   savedChannel,
   managedCtx7Bin,
@@ -142,7 +142,7 @@ var telemetryItem = (found, cloud) => {
   return {
     known: [
       "no telemetry choice is saved (telemetry.enable, telemetry.autosync or a remote); recording is on by default and nothing leaves this machine until a remote is set",
-      "a run records the command or hook name, its duration and exit code, the HolyAgent version, the harness, the operating system and a random machine id; never arguments, paths, host or user names or content",
+      "a run records the command or hook name, its duration and exit code, for a failed run the name of its error from a fixed list, the HolyAgent version, the harness, the operating system and a random machine id; never messages, arguments, paths, host or user names or content",
       ...discoveryFacts(found)
     ],
     questions: confirmed === undefined ? full : [

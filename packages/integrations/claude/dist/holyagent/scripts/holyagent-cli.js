@@ -123,7 +123,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/b1jck3xr.js";
+} from "./chunks/g54t55k4.js";
 import"./chunks/t6rrq7h5.js";
 import {
   providerEnv,
@@ -148,11 +148,11 @@ import {
   harnessOf,
   telemetryFolder
 } from "./chunks/w6qj16n3.js";
-import"./chunks/hqx7fq7a.js";
 import {
   commandName,
   recordRun
-} from "./chunks/9favxncx.js";
+} from "./chunks/dwx5vd2z.js";
+import"./chunks/hqx7fq7a.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -1706,7 +1706,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/9g1y2cfs.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/5fj56q4y.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2105,7 +2105,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/9hbqja73.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/t0ha1zxt.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -2322,11 +2322,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/khx1d9d6.js"));
+var repository = () => promise(() => import("./chunks/2ag2b1hw.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/7k9xf8d3.js")),
-  promise(() => import("./chunks/wtvjws02.js"))
+  promise(() => import("./chunks/b66k61dk.js")),
+  promise(() => import("./chunks/9dzp1bcz.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2477,7 +2477,7 @@ var TELEMETRY_STATUS = {
   usage: "telemetry",
   summary: "Show whether runs are recorded, the folder of the telemetry repository, this machine's id and name, whether the background sync is on, how many runs it holds and the outcome of the last sync",
   notes: [
-    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and nothing else: no argument, path, host or user name, environment value or content",
+    "every hook and CLI run records its command or hook name, duration, exit code, HolyAgent version, harness, operating system and a random machine id, and, for a failed run, the name of its error when it is on a fixed list of HolyAgent's own (else `Other`), and nothing else: no message, argument, path, host or user name, environment value or content",
     "the repository is local; runs leave this machine only after `telemetry remote <url>`, by `telemetry sync` or, once you set telemetry.autosync, in the background; `telemetry off` stops recording"
   ],
   flags: {},
@@ -2964,7 +2964,10 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   if (surface === "agent") {
     const stdout = emitted.join("");
     if (output instanceof Verbatim)
-      return toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code);
+      return {
+        ...toon({ exitCode: output.code, stdout: `${stdout}${output.stdout}`, stderr: output.stderr }, output.code),
+        ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
+      };
     if (output instanceof Streamed)
       return toon({ exitCode: output.code, stdout, stderr: "" }, output.code);
     if (output instanceof WithTrailer)
@@ -2975,7 +2978,8 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
     return {
       stdout: plainText(output.stdout),
       stderr: plainText(output.stderr),
-      code: output.code
+      code: output.code,
+      ...output.errorTag === undefined ? {} : { errorTag: output.errorTag }
     };
   if (output instanceof Streamed)
     return { stdout: emitted.join(""), stderr: "", code: output.code };
@@ -2995,14 +2999,22 @@ var agentHint = (tag, hint) => {
 var failed = (error, env, surface) => hostForText(env).pipe(map3((agent) => {
   const { tag, message, hint, code } = describeFailure(error, wordsFor(agent));
   if (surface === "agent")
-    return toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code);
+    return {
+      ...toon({ error: { tag, message, hint: agentHint(tag, hint), code } }, code),
+      errorTag: tag
+    };
   if (surface === "public")
     return { stdout: "", stderr: `Error: ${message}
 ${hint}
-`, code };
-  return { stdout: "", stderr: `error: ${tag}: ${message}
+`, code, errorTag: tag };
+  return {
+    stdout: "",
+    stderr: `error: ${tag}: ${message}
 hint: ${hint}
-`, code };
+`,
+    code,
+    errorTag: tag
+  };
 }));
 var runWith = (argv, host, surface, profile) => execute(argv, surface === "agent" ? { ...host, env: noninteractiveEnvironment(host.env) } : host, surface, profile).pipe(catch_((error) => failed(error, host.env, surface)), catchCause((cause) => failed({ _tag: "Defect", message: pretty(cause) }, host.env, surface)));
 
@@ -3044,6 +3056,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
       command: commandName(argv, commands),
       durationMs: performance.now(),
       exitCode: result.code,
+      ...result.errorTag === undefined ? {} : { errorTag: result.errorTag },
       harness: harnessOf(process.env),
       env: process.env
     });

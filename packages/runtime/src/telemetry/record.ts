@@ -12,6 +12,7 @@ import { basename, dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
+import { errorName } from "./errors.ts"
 import { DEFAULT_CLAUDE_DATA, EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryFlags } from "./setting.ts"
@@ -67,8 +68,9 @@ const startsSync = (
 /**
  * What a run records, and nothing else: the command or hook name, how long the process ran, its
  * exit code, the HolyAgent version, the harness, the operating system and the random id of the
- * machine (see `ensureMachineId`). No argument, path, host name, user name, environment value or
- * content reaches a record.
+ * machine (see `ensureMachineId`). A failed run whose error is a tagged error adds the `error`: its
+ * `_tag` when it is one of `ERROR_NAMES`, else the placeholder `UNLISTED_ERROR`. No message,
+ * argument, path, host name, user name, environment value or content reaches a record.
  */
 export interface RunRecord {
   readonly at: string
@@ -79,6 +81,7 @@ export interface RunRecord {
   readonly harness: Harness
   readonly os: string
   readonly machine: string
+  readonly error?: string
 }
 
 /**
@@ -107,6 +110,11 @@ export interface RunContext {
   readonly command: string
   readonly durationMs: number
   readonly exitCode: number
+  /**
+   * The `_tag` of the error the run failed with, when it failed with one. Only a name of
+   * `ERROR_NAMES` is recorded; any other tag becomes the placeholder `UNLISTED_ERROR`.
+   */
+  readonly errorTag?: string
   readonly harness: Harness
   readonly env: Readonly<Record<string, string | undefined>>
   /** The running bundle, which locates the plugin's data folder when the host gave none. */
@@ -274,6 +282,7 @@ const append = (
         harness: context.harness,
         os: process.platform,
         machine,
+        ...(context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }),
       }
       const directory = join(folder, EVENTS_FOLDER, machine)
       const file = join(directory, `${day(at)}.jsonl`)
