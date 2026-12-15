@@ -9,7 +9,7 @@
   },
   "slug": "answer-the-maintainer-s-question-his",
   "objective": "Answer the maintainer's question, his words: 'eu quis saber sobre os hillclimbs implícitos se estavam funcionando em outras sessões': for each recent HolyAgent work item (0.4.5 and 0.5.0 era, 2026-12-07 to 2026-12-15), did the hillclimb start on its own when the work called for it, and when it did not, why",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Evidence is the HolyAgent state each session left: Intents (objective, requirements with the maintainer's quoted words, goal fields, assumptions) and Assignments (--serves goal criteria, baselines, hillclimb mentions) on the holyagent/state branches of davidbasilefilho/holyagent (git fetch origin holyagent/state, or holyagent-cli intent list/show from /home/user/holyagent) and davidbasilefilho/hostspire (public; clone read-only under the scratchpad with GIT_LFS_SKIP_SMUDGE=1 and fetch its holyagent/state), plus PR descriptions and commit messages of those repositories in the window",
     "The hillclimb skill's trigger as shipped in 0.4.5 and 0.5.0 (packages/integrations/claude/dist/holyagent/skills/hillclimb/SKILL.md description at the 0.4.5 and 0.5.0 tags or release commits) decides when it should have started: a measurable target, optimizing or reducing a cost or latency, raising a score, improving or polishing existing work, iterate"
@@ -35,5 +35,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T14:08:34.104Z"
+  },
   "createdAt": "2026-12-15T14:08:28.694Z"
 }
