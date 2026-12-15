@@ -53,8 +53,11 @@
     "c3"
   ],
   "specialist": {
+    "agentId": "a2e16e2393e4630c3",
     "model": "sonnet",
     "effort": "xhigh",
+    "tier": "default",
+    "kind": "reader",
     "startedAt": "2026-12-15T12:38:02.966Z"
   },
   "createdAt": "2026-12-15T12:38:02.966Z"
