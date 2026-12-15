@@ -9,7 +9,7 @@
   },
   "slug": "remove-holyagent-s-warm-agent-reuse",
   "objective": "Remove HolyAgent's warm-agent reuse: dispatch, plan and the root instructions stop deciding or prescribing whether to resume or continue a finished specialist; the model and harness decide. The user's words: \"então é melhor tirar completamente a necessidade de retomar sessão. o holyagent não mexerá com isso mais\" / \"deixa pro modelo e a harness decidireem isso\".",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "packages/core/src/domain (directive, plan, lifecycle, launch, specialists, host words for reaching a warm agent), packages/runtime/src/cli (dispatch/plan output, overview, assignment help, settings for the warm TTL), packages/runtime/src/instructions (requirements and every family's root and skills text that tells the root to continue, resume or message a warm specialist), packages/runtime/src/setup/codex instructions, docs, generated plugin output via mise run build, and their tests"
   ],
@@ -62,5 +62,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T20:49:18.749Z"
+  },
   "createdAt": "2026-12-15T20:49:04.556Z"
 }
