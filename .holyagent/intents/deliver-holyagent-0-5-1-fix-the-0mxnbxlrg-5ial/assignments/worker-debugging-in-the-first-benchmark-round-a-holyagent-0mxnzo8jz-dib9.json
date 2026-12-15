@@ -9,7 +9,7 @@
   },
   "slug": "in-the-first-benchmark-round-a-holyagent",
   "objective": "In the first benchmark round, a HolyAgent session running inside a harness sandbox that makes .git/config read-only (the Claude Code sandbox protects it) failed 'holyagent-cli state mode local --clone' with StateIo: git config --local holyagent.stateMode local exited 255, and had to work around it. Make state setup work where git config cannot be written: work tree /home/user/holyagent-state-readonly (branch fix/state-mode-readonly-config from origin/dev).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "No version-control writes and no edits under .git or .holyagent of the repository; report changed paths",
@@ -54,5 +54,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T00:54:32.008Z"
+  },
   "createdAt": "2026-12-15T00:54:26.639Z"
 }
