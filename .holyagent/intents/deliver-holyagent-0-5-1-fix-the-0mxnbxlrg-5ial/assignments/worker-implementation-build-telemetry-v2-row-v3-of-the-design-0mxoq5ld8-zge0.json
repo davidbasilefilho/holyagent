@@ -47,10 +47,6 @@
     {
       "kind": "local-path",
       "target": "/home/user/holyagent-telemetry-author"
-    },
-    {
-      "kind": "local-path",
-      "target": "/home/user/holyagent-work/reports"
     }
   ],
   "dependencies": [],
