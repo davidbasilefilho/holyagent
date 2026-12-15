@@ -61,10 +61,6 @@
     {
       "kind": "local-path",
       "target": "/home/user/holyagent-telemetry-v2-schema"
-    },
-    {
-      "kind": "local-path",
-      "target": "/home/user/holyagent-work/reports"
     }
   ],
   "dependencies": [],
