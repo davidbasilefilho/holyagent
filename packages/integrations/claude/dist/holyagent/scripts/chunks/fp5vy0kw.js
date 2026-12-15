@@ -54,14 +54,14 @@ import {
 } from "./npgnavxq.js";
 import {
   userConfigFile
-} from "./d1fr0p8t.js";
+} from "./mnc3v6dx.js";
 import {
   BROWSE_PACKAGE,
   CAPABILITIES,
   formContent,
   unavailableIn,
   PiProvider
-} from "./1nxfqw4r.js";
+} from "./zhg90ap3.js";
 import"./rmnb21s6.js";
 import"./qyx90ddz.js";
 import {
@@ -85,7 +85,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./r6mg0wz0.js";
+} from "./mvbbs45k.js";
 import"./t6rrq7h5.js";
 import {
   enabledPiProviders,
@@ -119,7 +119,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./9bdzpevv.js";
+} from "./zm775jyz.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -129,7 +129,7 @@ import {
   integrationSwitch,
   integrationEnabled,
   shellLive
-} from "./aej49w84.js";
+} from "./ccsm46p1.js";
 import {
   SetupFailure,
   errorMessage,
@@ -150,7 +150,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./hd56hbjc.js";
+} from "./ajsk9v5p.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -163,11 +163,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
 } from "./w64xxxed.js";
-import"./93zymzby.js";
-import"./137vrey6.js";
+import"./h6aynerc.js";
+import"./7q40kebc.js";
 import {
   reconcileSchedule2
-} from "./5cbg4zsd.js";
+} from "./d8b2av0k.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import {
@@ -176,7 +176,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./ddtq42da.js";
+} from "./wpvqth44.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -5150,7 +5150,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./hkdpywfm.js"));
+var repository = () => promise(() => import("./94c68krw.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

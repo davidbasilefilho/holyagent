@@ -9,8 +9,9 @@ import {
 } from "./npgnavxq.js";
 import {
   firstNonEmpty,
+  holyagentHome,
   userConfigFile
-} from "./d1fr0p8t.js";
+} from "./mnc3v6dx.js";
 import {
   EVENTS_FOLDER,
   harnessOf,
@@ -104,7 +105,7 @@ var MachineFile = Struct({
 var decodeFile = decodeUnknownOption(fromJsonString(MachineFile), {
   onExcessProperty: "error"
 });
-var sharedMachineFile2 = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE2);
+var sharedMachineFile2 = (env) => (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE2);
 var readIdFile = (file) => try_(() => readFileSync(file, "utf8")).pipe(map3((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;

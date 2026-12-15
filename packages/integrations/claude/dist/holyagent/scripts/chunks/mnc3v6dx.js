@@ -50,6 +50,7 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join2(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var holyagentHome = (env) => firstNonEmpty(env[HOME_VARIABLE]?.trim());
+var userConfigFile = (env) => join2(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
-export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, firstNonEmpty, userConfigFile };
+export { Slug, slugOf, STATE_DIRECTORY, CONFIG_FILE, TRACKED_STATE_PATHSPEC, stateDirectory, intentFolder, legacyIntentFolder, intentFile, assignmentFile, legacyAssignmentFile, branchFile, legacyBranchFile, pullFile, legacyPullFile, localFile, firstNonEmpty, holyagentHome, userConfigFile };

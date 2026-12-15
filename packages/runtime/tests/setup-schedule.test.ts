@@ -6,8 +6,13 @@ import { delimiter, dirname, join } from "node:path"
 import { Effect } from "effect"
 
 import { run } from "../src/cli/program.ts"
-import launcher from "../src/telemetry/launcher.txt" with { type: "text" }
-import { CloudLoop, Cron, type CronApi, type LoopApi } from "../src/telemetry/schedule.ts"
+import {
+  CloudLoop,
+  Cron,
+  type CronApi,
+  LAUNCHER_TEXT,
+  type LoopApi,
+} from "../src/telemetry/schedule.ts"
 import { scratch } from "./setup-fixture.ts"
 
 let home: string
@@ -100,7 +105,7 @@ describe("setup and the background sync job", () => {
       "+ telemetry: registered the background sync job with Bun.cron, every 30 minutes (cron */30 * * * *)",
     )
     expect(fake.calls).toEqual([`register ${TITLE} */30 * * * * ${launcherFile()}`])
-    expect(await readFile(launcherFile(), "utf8")).toBe(launcher)
+    expect(await readFile(launcherFile(), "utf8")).toBe(LAUNCHER_TEXT)
   })
 
   test("a later setup applies a changed telemetry.syncInterval, and says nothing new when the job is current", async () => {

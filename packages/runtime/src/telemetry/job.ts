@@ -1,9 +1,19 @@
-import { readFileSync, realpathSync } from "node:fs"
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs"
 import { userInfo } from "node:os"
 import { join, resolve } from "node:path"
 
+import { holyagentHome } from "@holyagent/core/config/user-file.ts"
 import { Context, Effect, Option } from "effect"
 
+import type { AtomicWriteOptions } from "../../../core/src/setup/atomic-file.ts"
 import { homeDirectory } from "../setup/environment.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -20,11 +30,21 @@ export const SCHEDULE_TITLE = "holyagent-telemetry-sync"
 export const SCHEDULE_FILE = "schedule.json"
 
 /**
- * The file of the user-level telemetry folder that holds the one line a failed registration of the
- * job left, which the next session start and `telemetry` show. A registration that works removes
- * it.
+ * The file of the user-level telemetry folder that holds the one line a failure of the job left,
+ * which the next session start and `telemetry` show: a registration that failed (a registration
+ * that works removes it) or what the launcher refused to read or run (see {@link LAUNCHER_REFUSED};
+ * the launcher removes that line when a sync refuses nothing).
  */
 export const NOTICE_FILE = "schedule-failed"
+
+/**
+ * What a line the launcher wrote into {@link NOTICE_FILE} starts with, which tells it from the line
+ * of a failed registration; `launcher.txt`, which is standalone, holds the same words. The rest of
+ * the line names what it refused (the saved CLI, schedule.json, a saved folder, an installed CLI,
+ * the launcher) and why (not absolute, outside your home, owned by another account, writable by
+ * others or by its group), with no path.
+ */
+export const LAUNCHER_REFUSED = "launcher refused: "
 
 /**
  * The part of `Bun.cron` the schedule uses: `Bun.cron(script, pattern, title)` registers an
@@ -107,7 +127,7 @@ const accountHome = (): Effect.Effect<string | undefined> => {
  * registering one would also leave a real entry in the account's scheduler for a sandbox.
  */
 export const ownsHome = (env: Env): Effect.Effect<boolean> => {
-  if ((env["HOLYAGENT_HOME"] ?? "").trim() !== "") return Effect.succeed(false)
+  if (holyagentHome(env) !== undefined) return Effect.succeed(false)
   const canonical = (folder: string) =>
     Effect.try(() => realpathSync(folder)).pipe(
       Effect.orElseSucceed(() => resolve(folder)),
@@ -122,6 +142,72 @@ export const ownsHome = (env: Env): Effect.Effect<boolean> => {
           ),
     ),
   )
+}
+
+/**
+ * The folders of the harnesses that a scheduler's bare environment does not carry: where the job
+ * looks for an installed CLI and what the CLI it runs reads. Only a run that sets the job up
+ * (setup, `telemetry register`) may save them, and only when they pass `trustedPath`; no other run,
+ * and never the environment of a session, decides them.
+ */
+export const HARNESS_FOLDERS = [
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "PI_CODING_AGENT_DIR",
+  "BUN_INSTALL",
+] as const
+
+/** What the files the job reads and runs are written with: the owner alone reads and writes. */
+export const OWNER_ONLY: AtomicWriteOptions = { mode: 0o600, folderMode: 0o700 }
+
+const narrowed = (path: string, kind: "folder" | "file") =>
+  Effect.try(() => {
+    const stat = kind === "file" ? lstatSync(path) : statSync(path)
+    if (kind === "file" ? !stat.isFile() : !stat.isDirectory()) return
+    if ((stat.mode & 0o077) !== 0)
+      chmodSync(path, (stat.mode & 0o700) | (kind === "file" ? 0o600 : 0o700))
+  }).pipe(Effect.ignore)
+
+/**
+ * Makes the user-level telemetry folder, owner only (`0o700`), and takes the group and other bits
+ * off the folder and off the files in it when an earlier run or another writer left them (a `mkdir
+ * -p` under a permissive umask). The job runs what this folder holds as the account, so a folder
+ * another account can write to is a way to run code as it. A file that is a link is left alone: it
+ * is never followed. Nothing here fails the caller, and there are no modes to change on Windows.
+ */
+export const secureFolder = (folder: string): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    yield* Effect.try(() => {
+      mkdirSync(folder, { recursive: true, mode: 0o700 })
+    }).pipe(Effect.ignore)
+    if (process.platform === "win32") return
+    yield* narrowed(folder, "folder")
+    const names = yield* Effect.try(() => readdirSync(folder)).pipe(
+      Effect.orElseSucceed((): string[] => []),
+    )
+    yield* Effect.forEach(names, (name) => narrowed(join(folder, name), "file"), {
+      discard: true,
+    })
+  })
+
+/** The most a failure line has, so one cannot flood a session's context. */
+const MAX_LINE = 200
+
+/**
+ * One short line from a failure's text: the home folder is shown as `~`, control and invisible
+ * characters (a terminal escape, a line separator) and runs of whitespace become one space, and
+ * what is left is cut to 200 characters. The line reaches the screen, `telemetry` and the context
+ * of the next session, so it never carries more than that, whatever the operating system or the
+ * crontab said.
+ */
+export const boundedLine = (text: string, home?: string): string => {
+  const shown = home === undefined || home.length < 2 ? text : text.replaceAll(home, "~")
+  const line = shown
+    .replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim()
+  const letters = Array.from(line)
+  return letters.length <= MAX_LINE ? line : `${letters.slice(0, MAX_LINE - 1).join("")}…`
 }
 
 /**
@@ -158,9 +244,13 @@ export const registeredMinutes = (folder: string): Effect.Effect<number | undefi
     Effect.orElseSucceed((): number | undefined => undefined),
   )
 
-/** The line a failed registration left (see {@link NOTICE_FILE}), or undefined when there is none. */
+/**
+ * The line a failed registration left (see {@link NOTICE_FILE}), or undefined when there is none.
+ * It is bounded again here (see {@link boundedLine}), because the file is plain text anything may
+ * have written.
+ */
 export const registrationFailure = (folder: string): Effect.Effect<string | undefined> =>
-  Effect.try(() => readFileSync(join(folder, NOTICE_FILE), "utf8").trim()).pipe(
+  Effect.try(() => boundedLine(readFileSync(join(folder, NOTICE_FILE), "utf8"))).pipe(
     Effect.map((line) => (line === "" ? undefined : line)),
     Effect.orElseSucceed((): string | undefined => undefined),
   )

@@ -3,9 +3,10 @@ import { existsSync } from "node:fs"
 import { Effect } from "effect"
 
 import { HARNESSES, type Harness, telemetryFolder } from "./folder.ts"
+import { optedOut } from "./record.ts"
 import { sync, TelemetryFailed } from "./repository.ts"
 import { reconcileSchedule, type ScheduleOutcome } from "./schedule.ts"
-import { telemetryAutosync } from "./setting.ts"
+import { telemetryAutosync, telemetryEnabled } from "./setting.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -28,10 +29,13 @@ export interface ScheduledRun {
  * harness that has `telemetry.autosync` on and a telemetry folder on this machine, so one job
  * serves Claude Code, Pi and Codex, then keeps the job as the settings say (see
  * `reconcileSchedule`, which re-registers it for a changed `telemetry.syncInterval` and takes it
- * away when no harness wants it any more). A repository whose sync fails does not stop the others;
- * the run fails with {@link TelemetryFailed} after the last one, naming each, and the outcome of
- * each stays in its folder for `telemetry` to show. `script` is the CLI bundle that runs, which
- * places the Claude Code folder (see `telemetryFolder`).
+ * away when no harness wants it any more). A harness whose `telemetry.enable` is false in the user
+ * config, like one whose environment opts out, is left out whatever its `telemetry.autosync` says:
+ * the job's own environment is the scheduler's bare one and carries no opt-out, so the config is
+ * where a person turns telemetry off for it. A repository whose sync fails does not stop the
+ * others; the run fails with {@link TelemetryFailed} after the last one, naming each, and the
+ * outcome of each stays in its folder for `telemetry` to show. `script` is the CLI bundle that
+ * runs, which places the Claude Code folder (see `telemetryFolder`).
  */
 export const scheduledRun = (
   env: Env,
@@ -42,7 +46,13 @@ export const scheduledRun = (
     for (const harness of HARNESSES) {
       const scoped = { ...env, HOLYAGENT_HOST: harness }
       const folder = telemetryFolder(harness, scoped, script)
-      if (!existsSync(folder) || !(yield* telemetryAutosync(scoped, harness))) continue
+      if (
+        optedOut(scoped) ||
+        !existsSync(folder) ||
+        !(yield* telemetryEnabled(scoped, harness)) ||
+        !(yield* telemetryAutosync(scoped, harness))
+      )
+        continue
       const done = yield* Effect.result(sync(folder, scoped))
       synced.push(
         done._tag === "Success"

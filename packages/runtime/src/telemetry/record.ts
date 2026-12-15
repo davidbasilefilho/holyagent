@@ -13,10 +13,11 @@ import { basename, dirname, join } from "node:path"
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
+import { definedEnv } from "../setup/environment.ts"
 import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { errorName } from "./errors.ts"
 import { DEFAULT_CLAUDE_DATA, EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
-import { cronFor, registeredMinutes } from "./job.ts"
+import { cronFor, HARNESS_FOLDERS, registeredMinutes, secureFolder } from "./job.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryAutosyncAny, telemetryFlags, telemetrySyncInterval } from "./setting.ts"
 import { adoptableRemote, hasRemote } from "./shared-remote.ts"
@@ -186,7 +187,7 @@ const claimStart = (marker: string, intervalMs: number): Effect.Effect<boolean> 
       else rmSync(stale, { force: true })
       if (fresh) return false
     }
-    writeFileSync(marker, "", { flag: "wx" })
+    writeFileSync(marker, "", { flag: "wx", mode: 0o600 })
     return true
   }).pipe(Effect.orElseSucceed(() => false))
 
@@ -325,7 +326,8 @@ const adoptSoon = (folder: string, context: RunContext, script: string) =>
  * for the account). Then `telemetry register` runs in a process of its own, as {@link syncSoon}
  * starts the sync, so the session never waits for the scheduler; one start per period is claimed
  * with {@link claimStart}. That process leaves a failure as one line (see `NOTICE_FILE`) and exits
- * quietly.
+ * quietly. It never has the harness folders of the session's environment (see `HARNESS_FOLDERS`),
+ * so it saves none: only a setup run, or a `telemetry register` the person runs, does.
  */
 const registerSoon = (context: RunContext, script: string) =>
   Effect.gen(function* () {
@@ -336,12 +338,18 @@ const registerSoon = (context: RunContext, script: string) =>
     if ((yield* registeredMinutes(user)) === minutes) return
     if ("refused" in (yield* cronFor(context.env))) return
     const marker = join(user, REGISTERING_FILE)
-    yield* Effect.try(() => mkdirSync(user, { recursive: true }))
+    yield* secureFolder(user)
     if (!(yield* claimStart(marker, minutes * 60 * 1000))) return
+    // The session's environment is not the person's choice of where the job looks for a CLI (a
+    // project can set these for the session), so the registration it starts is not given them.
+    const env = definedEnv(
+      { ...context.env, HOLYAGENT_HOST: context.harness },
+      new Set(HARNESS_FOLDERS),
+    )
     yield* Effect.try(() =>
       Bun.spawn({
         cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
-        env: { ...context.env, HOLYAGENT_HOST: context.harness },
+        env,
         stdin: "ignore",
         stdout: "ignore",
         stderr: "ignore",

@@ -481,6 +481,24 @@ describe("hook session-start with the setup check", () => {
       expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
     })
 
+    test("a file the background sync job refused adds one line that says so, until the job takes it away", async () => {
+      await unanswered()
+      const config = join(home, ".holyagent", "config.json")
+      await mkdir(join(home, ".holyagent", "telemetry"), { recursive: true })
+      await writeFile(config, JSON.stringify({ telemetry: { enable: true, autosync: true } }))
+      await writeFile(
+        join(home, ".holyagent", "telemetry", "schedule-failed"),
+        "launcher refused: the saved CLI (writable by its group)\n",
+      )
+      const text = context((await sessionStart({})).stdout)
+      expect(text.split("\n")).toHaveLength(1)
+      expect(text).toContain("the background telemetry sync job refused something")
+      expect(text).toContain("the saved CLI (writable by its group)")
+      expect(text).not.toContain("could not be registered")
+      await rm(join(home, ".holyagent", "telemetry", "schedule-failed"))
+      expect(await sessionStart({})).toEqual({ stdout: "", stderr: "", code: 0 })
+    })
+
     test("joins the setup line, one line naming everything open, when both are due", async () => {
       const text = context((await sessionStart({})).stdout)
       expect(text.split("\n")).toHaveLength(1)

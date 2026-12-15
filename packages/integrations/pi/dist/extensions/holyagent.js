@@ -10959,7 +10959,8 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join3(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var holyagentHome = (env) => firstNonEmpty(env[HOME_VARIABLE]?.trim());
+var userConfigFile = (env) => join3(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
 
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var readText2 = (path) => fileSystem.pipe(flatMap2((fs) => io(path, () => fs.readFile(path, "utf8"))), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(undefined)));

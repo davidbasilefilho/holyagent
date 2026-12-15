@@ -25,10 +25,10 @@ import {
 } from "./chunks/npgnavxq.js";
 import {
   stateDirectory
-} from "./chunks/d1fr0p8t.js";
+} from "./chunks/mnc3v6dx.js";
 import {
   StateMode
-} from "./chunks/1nxfqw4r.js";
+} from "./chunks/zhg90ap3.js";
 import"./chunks/rmnb21s6.js";
 import"./chunks/qyx90ddz.js";
 import {
@@ -124,16 +124,16 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/r6mg0wz0.js";
+} from "./chunks/mvbbs45k.js";
 import"./chunks/t6rrq7h5.js";
 import {
   providerEnv,
   detectForm
-} from "./chunks/9bdzpevv.js";
+} from "./chunks/zm775jyz.js";
 import {
   Usage
 } from "./chunks/q15ep68z.js";
-import"./chunks/aej49w84.js";
+import"./chunks/ccsm46p1.js";
 import"./chunks/1ef5k2ht.js";
 import"./chunks/cg8z1nxb.js";
 import"./chunks/2fx3z090.js";
@@ -142,9 +142,9 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/hd56hbjc.js";
-import"./chunks/93zymzby.js";
-import"./chunks/137vrey6.js";
+} from "./chunks/ajsk9v5p.js";
+import"./chunks/h6aynerc.js";
+import"./chunks/7q40kebc.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
@@ -1710,7 +1710,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/6zw3ymdh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/fp5vy0kw.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2109,7 +2109,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/7cmb523k.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/pzsjrt9q.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -2327,12 +2327,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/hkdpywfm.js"));
-var scheduler = () => promise(() => import("./chunks/rrjktqy5.js"));
+var repository = () => promise(() => import("./chunks/94c68krw.js"));
+var scheduler = () => promise(() => import("./chunks/ypjh5fgq.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/6qy8nbm5.js")),
-  promise(() => import("./chunks/pbgx6mz8.js"))
+  promise(() => import("./chunks/1s3hvzsp.js")),
+  promise(() => import("./chunks/nasxax59.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -2394,8 +2394,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/0bkwwtvs.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/qchd1kvd.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/hq5ecs50.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/hdsaxnjb.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -2497,6 +2497,7 @@ var TELEMETRY_SUBCOMMANDS = [
     notes: [
       "the first session start or command after an upgrade starts it in the background when the job is missing or has another period, at most once per period, so no setup run is needed; it registers nothing in a cloud container, where setup starts a loop, or when this runtime has no Bun.cron or the home is not the account's own",
       "never fails the caller: a failure is kept as one line, which `telemetry` and the next session start show, and the command exits 0",
+      "it is a run that sets the job up, so it saves the folders of the harnesses it sees (CLAUDE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, BUN_INSTALL) and its own CLI for the job to use, each only when it is an absolute path inside your home that you own and others cannot write; the registration a session starts in the background is given none of these folders, so run this in a shell that has them when your harness folders are not the standard ones",
       "its own run is never recorded"
     ],
     flags: {},
@@ -2514,14 +2515,15 @@ var TELEMETRY_SUBCOMMANDS = [
     summary: "Sync the telemetry repository of every harness that has telemetry.autosync on, as the job `holyagent setup` registered does every telemetry.syncInterval minutes, then keep that job as the settings say. Needs no flags; the job runs it through the newest installed HolyAgent CLI",
     notes: [
       "each repository is synced as `telemetry sync` does, so a harness with no remote keeps its runs local; a failing repository does not stop the others, and the command exits 4 when any failed",
-      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true",
+      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true; it keeps the folders and the CLI the job saved as they are, whatever its own environment says",
+      "leaves out a harness whose telemetry.enable is false in the user config, whatever its telemetry.autosync says: the job's environment is the scheduler's bare one, so the config, not HOLYAGENT_TELEMETRY, is how recording is turned off for it",
       "its own run is never recorded, so a machine with no other HolyAgent run gains no telemetry folder from it"
     ],
     flags: {},
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/p2jjxr6c.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/ycdh07d9.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, Bun.main);
       return {
@@ -2552,7 +2554,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname3, join } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/a87456kz.js")),
+  promise(() => import("./chunks/2yh8bv85.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/vxtzzbc8.js"));

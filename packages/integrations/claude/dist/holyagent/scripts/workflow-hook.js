@@ -6966,37 +6966,22 @@ var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
   existsSync as existsSync4,
-  mkdirSync as mkdirSync2,
-  readdirSync as readdirSync3,
+  mkdirSync as mkdirSync3,
+  readdirSync as readdirSync4,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync,
+  statSync as statSync2,
   writeFileSync as writeFileSync2
 } from "fs";
 import { basename, dirname as dirname4, join as join7 } from "path";
 var version = "0.5.1";
 
-import { existsSync as existsSync3 } from "fs";
-import { dirname as dirname2, join as join4 } from "path";
-
-import {
-  appendFileSync,
-  existsSync as existsSync2,
-  linkSync,
-  mkdirSync,
-  readdirSync as readdirSync2,
-  readFileSync,
-  renameSync,
-  rmdirSync,
-  rmSync,
-  writeFileSync
-} from "fs";
-import { homedir as homedir3 } from "os";
-import { dirname, join as join3 } from "path";
-
 import { homedir } from "os";
 var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
+var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
+import { existsSync as existsSync3 } from "fs";
+import { dirname as dirname2, isAbsolute as isAbsolute2, join as join4 } from "path";
 
 import { join } from "path";
 
@@ -7130,11 +7115,31 @@ var TRACKED_STATE_PATHSPEC = [
   `:(exclude)${STATE_DIRECTORY}/${CONFIG_FILE}`
 ];
 
+import { homedir as homedir2 } from "os";
+var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
+var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
+
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var userConfigFile = (env) => join(firstNonEmpty(env[HOME_VARIABLE]) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var holyagentHome = (env) => firstNonEmpty2(env[HOME_VARIABLE]?.trim());
+var userConfigFile = (env) => join(holyagentHome(env) ?? homeDirectory2(env), STATE_DIRECTORY, CONFIG_FILE);
+
+import {
+  appendFileSync,
+  existsSync as existsSync2,
+  linkSync,
+  mkdirSync,
+  readdirSync as readdirSync2,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync
+} from "fs";
+import { homedir as homedir4 } from "os";
+import { dirname, join as join3 } from "path";
 
 import { existsSync, readdirSync } from "fs";
-import { homedir as homedir2 } from "os";
+import { homedir as homedir3 } from "os";
 import { isAbsolute, join as join2, resolve as resolve3 } from "path";
 var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
@@ -7160,7 +7165,7 @@ var claudeData = (env, script, search = true) => {
   const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
   if (cached?.claude !== undefined)
     return join2(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
-  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join2(set(env.HOME) ?? homedir2(), ".claude");
+  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join2(set(env.HOME) ?? homedir3(), ".claude");
   return (search ? hooksData(claude) : undefined) ?? join2(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
 };
 var telemetryFolder = (harness, env, script) => {
@@ -7170,7 +7175,7 @@ var telemetryFolder = (harness, env, script) => {
 };
 var claudeDefaultFolder = (env) => join2(claudeData(env, "", false), "telemetry");
 var otherFolder = (harness, env) => {
-  const home = set(env.HOME) ?? homedir2();
+  const home = set(env.HOME) ?? homedir3();
   const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
   const folder = given !== undefined ? resolve3(given) : harness === "codex" ? join2(home, ".codex") : join2(home, ".pi", "agent");
   return join2(folder, "holyagent", "telemetry");
@@ -7194,7 +7199,7 @@ var MachineFile = Struct({
 var decodeFile = decodeUnknownOption2(fromJsonString2(MachineFile), {
   onExcessProperty: "error"
 });
-var sharedMachineFile = (env) => firstNonEmpty(env["HOLYAGENT_HOME"], env["HOME"], env["USERPROFILE"]) === undefined ? undefined : join3(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE);
+var sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join3(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE);
 var readIdFile = (file) => try_2(() => readFileSync(file, "utf8")).pipe(map4((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
@@ -7271,7 +7276,7 @@ var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   return stands;
 });
 var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed5(undefined) : gen2(function* () {
-  const plugins = join3(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join3(firstNonEmpty(env["HOME"]) ?? homedir3(), ".claude"), "plugins", "data");
+  const plugins = join3(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join3(firstNonEmpty2(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
   const named = try_2(() => readdirSync2(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name, "telemetry"))));
   const folders = [claudeDefaultFolder(env), ...yield* named];
   const found = [];
@@ -7288,6 +7293,9 @@ var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed5(undefined)
 var MACHINE_META_FILE = "meta.json";
 
 var userTelemetryFolder = (env) => {
+  const given = holyagentHome(env);
+  if (given !== undefined && !isAbsolute2(given))
+    return;
   const machine = sharedMachineFile(env);
   return machine === undefined ? undefined : dirname2(machine);
 };
@@ -7399,13 +7407,17 @@ var UNLISTED_ERROR = "Other";
 var NAMES = new Set(ERROR_NAMES);
 var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 
-import { readFileSync as readFileSync2, realpathSync } from "fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync as mkdirSync2,
+  readdirSync as readdirSync3,
+  readFileSync as readFileSync2,
+  realpathSync,
+  statSync
+} from "fs";
 import { userInfo } from "os";
 import { join as join5, resolve as resolve4 } from "path";
-
-import { homedir as homedir4 } from "os";
-var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
-var homeDirectory2 = (env, fallback = homedir4) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
 var SCHEDULE_FILE = "schedule.json";
 class Cron extends Service()("holyagent/Cron") {
 }
@@ -7437,11 +7449,36 @@ var accountHome = () => {
   return flatMap2(process.platform === "darwin" ? succeed5(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed5(found));
 };
 var ownsHome = (env) => {
-  if ((env["HOLYAGENT_HOME"] ?? "").trim() !== "")
+  if (holyagentHome(env) !== undefined)
     return succeed5(false);
   const canonical = (folder) => try_2(() => realpathSync(folder)).pipe(orElseSucceed2(() => resolve4(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
-  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed5(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
+  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed5(false) : all2([canonical(homeDirectory(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
 };
+var HARNESS_FOLDERS = [
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "PI_CODING_AGENT_DIR",
+  "BUN_INSTALL"
+];
+var narrowed = (path, kind) => try_2(() => {
+  const stat = kind === "file" ? lstatSync(path) : statSync(path);
+  if (kind === "file" ? !stat.isFile() : !stat.isDirectory())
+    return;
+  if ((stat.mode & 63) !== 0)
+    chmodSync(path, stat.mode & 448 | (kind === "file" ? 384 : 448));
+}).pipe(ignore2);
+var secureFolder = (folder) => gen2(function* () {
+  yield* try_2(() => {
+    mkdirSync2(folder, { recursive: true, mode: 448 });
+  }).pipe(ignore2);
+  if (process.platform === "win32")
+    return;
+  yield* narrowed(folder, "folder");
+  const names = yield* try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => []));
+  yield* forEach2(names, (name) => narrowed(join5(folder, name), "file"), {
+    discard: true
+  });
+});
 var cronFor = (env) => gen2(function* () {
   const injected = yield* serviceOption2(Cron);
   if (isSome2(injected))
@@ -7595,11 +7632,11 @@ var startsBackground = ({ harness, command }, folder) => harness === "claude" ? 
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
   if (existsSync4(marker)) {
-    if (Date.now() - statSync(marker).mtimeMs < intervalMs)
+    if (Date.now() - statSync2(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
+    const fresh = Date.now() - statSync2(stale).mtimeMs < intervalMs;
     if (fresh && !existsSync4(marker))
       renameSync2(stale, marker);
     else
@@ -7607,7 +7644,7 @@ var claimStart = (marker, intervalMs) => try_2(() => {
     if (fresh)
       return false;
   }
-  writeFileSync2(marker, "", { flag: "wx" });
+  writeFileSync2(marker, "", { flag: "wx", mode: 384 });
   return true;
 }).pipe(orElseSucceed2(() => false));
 var syncSoon = (folder, context, script) => claimStart(join7(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
@@ -7655,12 +7692,13 @@ var registerSoon = (context, script) => gen2(function* () {
   if ("refused" in (yield* cronFor(context.env)))
     return;
   const marker = join7(user, REGISTERING_FILE);
-  yield* try_2(() => mkdirSync2(user, { recursive: true }));
+  yield* secureFolder(user);
   if (!(yield* claimStart(marker, minutes * 60 * 1000)))
     return;
+  const env = definedEnv({ ...context.env, HOLYAGENT_HOST: context.harness }, new Set(HARNESS_FOLDERS));
   yield* try_2(() => Bun.spawn({
     cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
+    env,
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
@@ -7685,7 +7723,7 @@ var append = (context, folder, script, autosync) => ensureMachineId(folder, shar
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
-    mkdirSync2(directory, { recursive: true });
+    mkdirSync3(directory, { recursive: true });
     appendFileSync2(file, line);
   })), as2({ directory, at }));
 }), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_3), ignore2);
@@ -7693,11 +7731,11 @@ var Sent = Struct({ at: String5, command: String5 });
 var decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen2(function* () {
-  const sent = yield* try_2(() => statSync(join7(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
-  const files = yield* try_2(() => readdirSync3(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join7(directory, name))).pipe(orElseSucceed2(() => []));
+  const sent = yield* try_2(() => statSync2(join7(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
+  const files = yield* try_2(() => readdirSync4(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join7(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
     const size = yield* try_2(() => {
-      const { mtimeMs, size } = statSync(file);
+      const { mtimeMs, size } = statSync2(file);
       return mtimeMs > sent ? size : 0;
     }).pipe(orElseSucceed2(() => 0));
     if (size === 0)

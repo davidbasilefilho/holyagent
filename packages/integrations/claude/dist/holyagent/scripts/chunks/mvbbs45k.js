@@ -120,7 +120,7 @@ import {
   legacyPullFile,
   localFile,
   userConfigFile
-} from "./d1fr0p8t.js";
+} from "./mnc3v6dx.js";
 import {
   ROLE_DOMAIN,
   providersFor,
@@ -152,7 +152,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./1nxfqw4r.js";
+} from "./zhg90ap3.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -210,7 +210,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./9bdzpevv.js";
+} from "./zm775jyz.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -225,7 +225,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./aej49w84.js";
+} from "./ccsm46p1.js";
 import {
   SetupFailure,
   errorMessage
@@ -9874,7 +9874,7 @@ class Streamed {
 
 import { join as join26 } from "path";
 
-var loadSettings = () => promise(() => import("./h0qkw7p1.js"));
+var loadSettings = () => promise(() => import("./bv7ckaek.js"));
 
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
@@ -10113,7 +10113,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./6zw3ymdh.js"));
+var setupCommands = () => promise(() => import("./fp5vy0kw.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

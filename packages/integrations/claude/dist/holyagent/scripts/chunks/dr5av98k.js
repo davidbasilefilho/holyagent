@@ -17,7 +17,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./93zymzby.js";
+} from "./h6aynerc.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -36,13 +36,13 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./hd56hbjc.js";
+} from "./ajsk9v5p.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./137vrey6.js";
+} from "./7q40kebc.js";
 import {
   spawn
 } from "./nv9q6gpf.js";
@@ -71,7 +71,8 @@ import {
   ignore,
   orElseSucceed,
   timeoutOrElse,
-  sleep
+  sleep,
+  ensuring
 } from "./ev4bk6tc.js";
 
 import {
@@ -348,11 +349,15 @@ var readOutcome = (folder) => try_(() => readFileSync(join(folder, PUSH_FILE), "
   return;
 }));
 var saveOutcome = (folder, outcome) => try_(() => writeFileSync(join(folder, PUSH_FILE), JSON.stringify(outcome))).pipe(ignore);
-var markSent = (folder, startedAt) => try_(() => {
+var markSent2 = (folder, startedAt) => {
   const file = join(folder, SENT_FILE);
-  writeFileSync(file, "");
-  utimesSync(file, startedAt / 1000, startedAt / 1000);
-}).pipe(ignore);
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
+  return try_(() => {
+    writeFileSync(temporary, "", { flag: "wx", mode: 384 });
+    utimesSync(temporary, startedAt / 1000, startedAt / 1000);
+    renameSync(temporary, file);
+  }).pipe(ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)), ignore);
+};
 var countLines = (path) => {
   let count = 0;
   let last = "";
@@ -930,8 +935,8 @@ var sync2 = (folder, env) => gen(function* () {
   const note = [skipped, published.note].filter((part) => part !== undefined).join("; ");
   const reported = note === "" ? published : { ...published, note };
   yield* saveOutcome(folder, { at: new Date().toISOString(), ...reported });
-  yield* markSent(folder, startedAt);
+  yield* markSent2(folder, startedAt);
   return { committed: changed, pushed: true, ...reported };
 });
 
-export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, adoptRemoteInBackground2, clearRemote2, configuredRemotes2, remoteOf2, statusOf2, sync2 };
+export { TelemetryFailed2, branchOf2, neutralFolder2, nullDevice2, recordingAllowed2, setRemote2, adoptRemote2, adoptRemoteInBackground2, clearRemote2, configuredRemotes2, remoteOf2, markSent2, statusOf2, sync2 };

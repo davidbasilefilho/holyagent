@@ -7,15 +7,18 @@ import {
   fromJsonString
 } from "./npgnavxq.js";
 import {
+  holyagentHome
+} from "./mnc3v6dx.js";
+import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./93zymzby.js";
+} from "./h6aynerc.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./137vrey6.js";
+} from "./7q40kebc.js";
 import {
   EVENTS_FOLDER,
   DEFAULT_CLAUDE_DATA,
@@ -25,6 +28,7 @@ import {
   version
 } from "./k3ax2fb9.js";
 import {
+  definedEnv,
   homeDirectory
 } from "./yz5bjbzf.js";
 import {
@@ -32,6 +36,7 @@ import {
   Service,
   TaggedError,
   all,
+  forEach,
   tryPromise,
   succeed3,
   void_,
@@ -111,7 +116,7 @@ class AtomicWriteFailed extends TaggedError("AtomicWriteFailed") {
     return `cannot write ${this.path}: ${this.detail}`;
   }
 }
-var writeFileAtomic = (file, text) => {
+var writeFileAtomic = (file, text, options = {}) => {
   const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`;
   const step = (run) => try_({
     try: run,
@@ -121,8 +126,14 @@ var writeFileAtomic = (file, text) => {
     })
   });
   return step(() => {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(temporary, text);
+    mkdirSync(dirname(file), {
+      recursive: true,
+      ...options.folderMode === undefined ? {} : { mode: options.folderMode }
+    });
+    writeFileSync(temporary, text, {
+      flag: "wx",
+      ...options.mode === undefined ? {} : { mode: options.mode }
+    });
   }).pipe(andThen(step(() => renameSync(temporary, file))), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)));
 };
 
@@ -174,18 +185,21 @@ var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap((url) 
 import {
   appendFileSync,
   existsSync as existsSync2,
-  mkdirSync as mkdirSync2,
-  readdirSync,
+  mkdirSync as mkdirSync3,
+  readdirSync as readdirSync2,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync,
+  statSync as statSync2,
   writeFileSync as writeFileSync2
 } from "fs";
 import { basename, dirname as dirname4, join as join4 } from "path";
 
 import { existsSync } from "fs";
-import { dirname as dirname3, join as join2 } from "path";
+import { dirname as dirname3, isAbsolute, join as join2 } from "path";
 var userTelemetryFolder = (env) => {
+  const given = holyagentHome(env);
+  if (given !== undefined && !isAbsolute(given))
+    return;
   const machine = sharedMachineFile2(env);
   return machine === undefined ? undefined : dirname3(machine);
 };
@@ -297,12 +311,21 @@ var UNLISTED_ERROR = "Other";
 var NAMES = new Set(ERROR_NAMES);
 var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 
-import { readFileSync as readFileSync2, realpathSync } from "fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync as mkdirSync2,
+  readdirSync,
+  readFileSync as readFileSync2,
+  realpathSync,
+  statSync
+} from "fs";
 import { userInfo } from "os";
 import { join as join3, resolve } from "path";
 var SCHEDULE_TITLE2 = "holyagent-telemetry-sync";
 var SCHEDULE_FILE2 = "schedule.json";
 var NOTICE_FILE = "schedule-failed";
+var LAUNCHER_REFUSED = "launcher refused: ";
 
 class Cron2 extends Service()("holyagent/Cron") {
 }
@@ -334,10 +357,43 @@ var accountHome = () => {
   return flatMap(process.platform === "darwin" ? succeed3(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed3(found));
 };
 var ownsHome = (env) => {
-  if ((env["HOLYAGENT_HOME"] ?? "").trim() !== "")
+  if (holyagentHome(env) !== undefined)
     return succeed3(false);
   const canonical = (folder) => try_(() => realpathSync(folder)).pipe(orElseSucceed(() => resolve(folder)), map3((real) => process.platform === "win32" ? real.toLowerCase() : real));
   return accountHome().pipe(flatMap((account) => account === undefined || account === "" ? succeed3(false) : all([canonical(homeDirectory(env)), canonical(account)]).pipe(map3(([own, theirs]) => own === theirs))));
+};
+var HARNESS_FOLDERS = [
+  "CLAUDE_CONFIG_DIR",
+  "CODEX_HOME",
+  "PI_CODING_AGENT_DIR",
+  "BUN_INSTALL"
+];
+var OWNER_ONLY = { mode: 384, folderMode: 448 };
+var narrowed = (path, kind) => try_(() => {
+  const stat = kind === "file" ? lstatSync(path) : statSync(path);
+  if (kind === "file" ? !stat.isFile() : !stat.isDirectory())
+    return;
+  if ((stat.mode & 63) !== 0)
+    chmodSync(path, stat.mode & 448 | (kind === "file" ? 384 : 448));
+}).pipe(ignore);
+var secureFolder = (folder) => gen(function* () {
+  yield* try_(() => {
+    mkdirSync2(folder, { recursive: true, mode: 448 });
+  }).pipe(ignore);
+  if (process.platform === "win32")
+    return;
+  yield* narrowed(folder, "folder");
+  const names = yield* try_(() => readdirSync(folder)).pipe(orElseSucceed(() => []));
+  yield* forEach(names, (name) => narrowed(join3(folder, name), "file"), {
+    discard: true
+  });
+});
+var MAX_LINE = 200;
+var boundedLine = (text, home) => {
+  const shown = home === undefined || home.length < 2 ? text : text.replaceAll(home, "~");
+  const line = shown.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replaceAll(/\s+/g, " ").trim();
+  const letters = Array.from(line);
+  return letters.length <= MAX_LINE ? line : `${letters.slice(0, MAX_LINE - 1).join("")}\u2026`;
 };
 var cronFor = (env) => gen(function* () {
   const injected = yield* serviceOption(Cron2);
@@ -355,7 +411,7 @@ var registeredMinutes = (folder) => try_(() => JSON.parse(readFileSync2(join3(fo
 }), orElseSucceed(() => {
   return;
 }));
-var registrationFailure = (folder) => try_(() => readFileSync2(join3(folder, NOTICE_FILE), "utf8").trim()).pipe(map3((line) => line === "" ? undefined : line), orElseSucceed(() => {
+var registrationFailure = (folder) => try_(() => boundedLine(readFileSync2(join3(folder, NOTICE_FILE), "utf8"))).pipe(map3((line) => line === "" ? undefined : line), orElseSucceed(() => {
   return;
 }));
 
@@ -386,11 +442,11 @@ var commandName = (argv, commands) => {
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_(() => {
   if (existsSync2(marker)) {
-    if (Date.now() - statSync(marker).mtimeMs < intervalMs)
+    if (Date.now() - statSync2(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
+    const fresh = Date.now() - statSync2(stale).mtimeMs < intervalMs;
     if (fresh && !existsSync2(marker))
       renameSync2(stale, marker);
     else
@@ -398,7 +454,7 @@ var claimStart = (marker, intervalMs) => try_(() => {
     if (fresh)
       return false;
   }
-  writeFileSync2(marker, "", { flag: "wx" });
+  writeFileSync2(marker, "", { flag: "wx", mode: 384 });
   return true;
 }).pipe(orElseSucceed(() => false));
 var syncSoon = (folder, context, script) => claimStart(join4(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap((claimed) => claimed ? try_(() => Bun.spawn({
@@ -446,12 +502,13 @@ var registerSoon = (context, script) => gen(function* () {
   if ("refused" in (yield* cronFor(context.env)))
     return;
   const marker = join4(user, REGISTERING_FILE);
-  yield* try_(() => mkdirSync2(user, { recursive: true }));
+  yield* secureFolder(user);
   if (!(yield* claimStart(marker, minutes * 60 * 1000)))
     return;
+  const env = definedEnv({ ...context.env, HOLYAGENT_HOST: context.harness }, new Set(HARNESS_FOLDERS));
   yield* try_(() => Bun.spawn({
     cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
-    env: { ...context.env, HOLYAGENT_HOST: context.harness },
+    env,
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
@@ -476,7 +533,7 @@ var append = (context, folder, script, autosync) => ensureMachineId2(folder, sha
   const line = `${JSON.stringify(record)}
 `;
   return try_(() => appendFileSync(file, line)).pipe(catch_(() => try_(() => {
-    mkdirSync2(directory, { recursive: true });
+    mkdirSync3(directory, { recursive: true });
     appendFileSync(file, line);
   })), as({ directory, at }));
 }), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_), ignore);
@@ -484,11 +541,11 @@ var Sent = Struct({ at: String2, command: String2 });
 var decodeLine = decodeUnknownOption(fromJsonString(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen(function* () {
-  const sent = yield* try_(() => statSync(join4(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed(() => 0));
-  const files = yield* try_(() => readdirSync(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join4(directory, name))).pipe(orElseSucceed(() => []));
+  const sent = yield* try_(() => statSync2(join4(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed(() => 0));
+  const files = yield* try_(() => readdirSync2(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join4(directory, name))).pipe(orElseSucceed(() => []));
   for (const file of files) {
     const size = yield* try_(() => {
-      const { mtimeMs, size } = statSync(file);
+      const { mtimeMs, size } = statSync2(file);
       return mtimeMs > sent ? size : 0;
     }).pipe(orElseSucceed(() => 0));
     if (size === 0)
@@ -507,4 +564,4 @@ var hasUnsent = (folder, directory, own) => gen(function* () {
 var endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND;
 var cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed3(false)), flatMap((unsent) => unsent ? syncSoon(folder, context, script) : void_)) : void_;
 
-export { writeFileAtomic, remoteProblem, savedRemoteProblem, githubRepository, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, Cron2, FOREIGN_HOME, ownsHome, cronFor, registrationFailure, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };
+export { writeFileAtomic, remoteProblem, savedRemoteProblem, githubRepository, userTelemetryFolder, CLOUD_FILE, inCloud, SCHEDULE_TITLE2, SCHEDULE_FILE2, NOTICE_FILE, LAUNCHER_REFUSED, Cron2, FOREIGN_HOME, ownsHome, HARNESS_FOLDERS, OWNER_ONLY, secureFolder, boundedLine, cronFor, registrationFailure, readSharedRemote, writeSharedRemote, clearSharedRemote, hasOrigin, adoptableRemote, optedOut, SYNCED_FILE, SENT_FILE, commandName, recordRun };

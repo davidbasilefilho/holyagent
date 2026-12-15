@@ -10,9 +10,9 @@ import {
   telemetryConfigured2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./137vrey6.js";
+} from "./7q40kebc.js";
 import"./qyx90ddz.js";
-import"./d1fr0p8t.js";
+import"./mnc3v6dx.js";
 import"./npgnavxq.js";
 export {
   telemetryAutosync2 as telemetryAutosync,

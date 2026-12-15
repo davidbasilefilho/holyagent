@@ -633,15 +633,23 @@ const saveOutcome = (folder: string, outcome: SyncOutcome) =>
 /**
  * Notes in {@link SENT_FILE} that a sync which began at `startedAt` (epoch milliseconds) reached
  * the remote: the file's modification time is the start, not the end, so a record written while the
- * sync ran still counts as unsent. The end of a cloud turn reads it (see `hasUnsent`). A failure is
- * ignored, because the next sync marks again.
+ * sync ran still counts as unsent. The end of a cloud turn reads it (see `hasUnsent`). The file is
+ * replaced, never written through a link. A failure is ignored, because the next sync marks again.
  */
-const markSent = (folder: string, startedAt: number) =>
-  Effect.try(() => {
-    const file = join(folder, SENT_FILE)
-    writeFileSync(file, "")
-    utimesSync(file, startedAt / 1000, startedAt / 1000)
-  }).pipe(Effect.ignore)
+export const markSent = (folder: string, startedAt: number) => {
+  const file = join(folder, SENT_FILE)
+  const temporary = `${file}.${process.pid}.${crypto.randomUUID().slice(0, 8)}`
+  // Made new under another name and put in place in one step, so a link at `sent` is replaced and
+  // the file it points to is neither written nor given a time.
+  return Effect.try(() => {
+    writeFileSync(temporary, "", { flag: "wx", mode: 0o600 })
+    utimesSync(temporary, startedAt / 1000, startedAt / 1000)
+    renameSync(temporary, file)
+  }).pipe(
+    Effect.ensuring(Effect.try(() => rmSync(temporary, { force: true })).pipe(Effect.ignore)),
+    Effect.ignore,
+  )
+}
 
 /** What `telemetry` shows: the state of recording and of the repository. */
 export interface TelemetryStatus {

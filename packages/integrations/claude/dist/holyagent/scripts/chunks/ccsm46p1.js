@@ -25,7 +25,7 @@ import {
   CONFIG_FILE,
   stateDirectory,
   userConfigFile
-} from "./d1fr0p8t.js";
+} from "./mnc3v6dx.js";
 import {
   INTEGRATIONS2,
   projectRoots

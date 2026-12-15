@@ -250,6 +250,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
     notes: [
       "the first session start or command after an upgrade starts it in the background when the job is missing or has another period, at most once per period, so no setup run is needed; it registers nothing in a cloud container, where setup starts a loop, or when this runtime has no Bun.cron or the home is not the account's own",
       "never fails the caller: a failure is kept as one line, which `telemetry` and the next session start show, and the command exits 0",
+      "it is a run that sets the job up, so it saves the folders of the harnesses it sees (CLAUDE_CONFIG_DIR, CODEX_HOME, PI_CODING_AGENT_DIR, BUN_INSTALL) and its own CLI for the job to use, each only when it is an absolute path inside your home that you own and others cannot write; the registration a session starts in the background is given none of these folders, so run this in a shell that has them when your harness folders are not the standard ones",
       "its own run is never recorded",
     ],
     flags: {},
@@ -269,7 +270,8 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       "Sync the telemetry repository of every harness that has telemetry.autosync on, as the job `holyagent setup` registered does every telemetry.syncInterval minutes, then keep that job as the settings say. Needs no flags; the job runs it through the newest installed HolyAgent CLI",
     notes: [
       "each repository is synced as `telemetry sync` does, so a harness with no remote keeps its runs local; a failing repository does not stop the others, and the command exits 4 when any failed",
-      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true",
+      "never registers a job that is not there (`holyagent setup` and `telemetry register` do): it re-registers the job for a changed telemetry.syncInterval and removes it when no integration has telemetry.autosync true; it keeps the folders and the CLI the job saved as they are, whatever its own environment says",
+      "leaves out a harness whose telemetry.enable is false in the user config, whatever its telemetry.autosync says: the job's environment is the scheduler's bare one, so the config, not HOLYAGENT_TELEMETRY, is how recording is turned off for it",
       "its own run is never recorded, so a machine with no other HolyAgent run gains no telemetry folder from it",
     ],
     flags: {},

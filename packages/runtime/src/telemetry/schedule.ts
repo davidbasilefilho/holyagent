@@ -4,23 +4,32 @@ import { dirname, join } from "node:path"
 import { syncCron } from "@holyagent/core/config/sync-interval.ts"
 import { Context, Data, Effect, Option, Schema } from "effect"
 
+import { version } from "../../../../package.json" with { type: "json" }
 import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
+import { homeDirectory } from "../setup/environment.ts"
 import { errorDetail, errorMessage } from "../setup/errors.ts"
 import { CLOUD_FILE, inCloud, userTelemetryFolder } from "./cloud.ts"
 import {
+  boundedLine,
   cronFor,
   FOREIGN_HOME,
+  HARNESS_FOLDERS,
+  LAUNCHER_REFUSED,
   NOTICE_FILE,
+  OWNER_ONLY,
   ownsHome,
   registrationFailure,
   SCHEDULE_FILE,
   SCHEDULE_TITLE,
+  secureFolder,
 } from "./job.ts"
 import launcherSource from "./launcher.txt" with { type: "text" }
 import { optedOut } from "./record.ts"
 import { telemetryAutosyncAny, telemetrySyncInterval } from "./setting.ts"
+import { privateGroup, trustedPath } from "./trust.ts"
 
 export { Cron, type CronApi, SCHEDULE_FILE, SCHEDULE_TITLE } from "./job.ts"
+export { PrivateGroup } from "./trust.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -51,21 +60,41 @@ export interface LoopApi {
 /** Puts the start of the cloud loop in place of the real one, for tests. */
 export class CloudLoop extends Context.Service<CloudLoop, LoopApi>()("holyagent/CloudLoop") {}
 
+/**
+ * What the cloud loop is started as: the launcher run by this Bun without the working directory's
+ * `.env` file and with the CLI's own empty `bunfig.toml` (the file beside the CLI bundle `cli`), so
+ * the repository a setup run happens to start in cannot add a preload or a script of its own to the
+ * container's long-lived process, and with the home as its working directory.
+ */
+export const loopCommand = (
+  launcher: string,
+  minutes: number,
+  cli: string | undefined,
+  env: Env,
+) => {
+  const config = cli === undefined ? undefined : join(dirname(cli), "empty-bunfig.toml")
+  return {
+    cmd: [
+      process.execPath,
+      "--no-env-file",
+      ...(config !== undefined && existsSync(config) ? [`--config=${config}`] : []),
+      launcher,
+      "--every",
+      String(minutes),
+      ...(cli === undefined ? [] : ["--cli", cli]),
+    ],
+    cwd: homeDirectory(env),
+  }
+}
+
 const liveLoop: LoopApi = {
   start: (launcher, minutes, cli, env) =>
     Effect.try({
       try: () => {
-        const config = join(dirname(launcher), "empty-bunfig.toml")
+        const { cmd, cwd } = loopCommand(launcher, minutes, cli, env)
         Bun.spawn({
-          cmd: [
-            process.execPath,
-            "--no-env-file",
-            ...(existsSync(config) ? [`--config=${config}`] : []),
-            launcher,
-            "--every",
-            String(minutes),
-            ...(cli === undefined ? [] : ["--cli", cli]),
-          ],
+          cmd,
+          cwd,
           env: { ...env },
           stdin: "ignore",
           stdout: "ignore",
@@ -76,9 +105,6 @@ const liveLoop: LoopApi = {
       catch: (cause) => new ScheduleFailed({ detail: errorMessage(cause) }),
     }),
 }
-
-/** The folders of the harnesses that a scheduler's bare environment does not carry. */
-const CAPTURED = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "PI_CODING_AGENT_DIR", "BUN_INSTALL"] as const
 
 const Registered = Schema.Struct({
   minutes: Schema.Number,
@@ -108,11 +134,20 @@ const readRegistered = (folder: string): Effect.Effect<Registered | undefined> =
     Effect.orElseSucceed((): Registered | undefined => undefined),
   )
 
-const captured = (env: Env): Record<string, string> =>
+/**
+ * The harness folders (see {@link HARNESS_FOLDERS}) a run that sets the job up saves for it: the
+ * ones its environment names that pass {@link trustedPath} (absolute, inside the account's home,
+ * owned by it and closed to others, the account's private group aside). A folder that fails is left
+ * out, so a variable a project sets for one run cannot point the job at files it wrote or at a
+ * folder outside the home.
+ */
+const captured = (env: Env, home: string, privateGid: number | undefined): Record<string, string> =>
   Object.fromEntries(
-    CAPTURED.flatMap((name) => {
+    HARNESS_FOLDERS.flatMap((name) => {
       const value = env[name]
-      return value === undefined || value.trim() === "" ? [] : [[name, value] as const]
+      return value !== undefined && trustedPath(value, home, privateGid)
+        ? [[name, value] as const]
+        : []
     }),
   )
 
@@ -127,15 +162,48 @@ const launcherText = (folder: string) =>
     Effect.orElseSucceed((): string | undefined => undefined),
   )
 
-/** Writes the launcher when the file differs from this version's: a new version replaces it. */
+/** The first line of the launcher file, which names the HolyAgent that wrote it. */
+const launcherHeader = (by: string) => `// HolyAgent ${by} launcher\n`
+
+/**
+ * The launcher this version writes: the shipped text under a first line that names this version, so
+ * an older HolyAgent can tell that the file is a newer one's (see {@link launcherState}).
+ */
+export const LAUNCHER_TEXT = `${launcherHeader(version)}${launcherSource}`
+
+const HEADER = /^\/\/ HolyAgent (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) launcher\n/
+
+/**
+ * Whether the launcher on disk is this version's (`current`), a newer HolyAgent's (`newer`: an
+ * older one that runs later leaves it alone, since replacing it would be a downgrade), or none or
+ * an older or unknown one (`stale`: the file is written).
+ */
+const launcherState = (folder: string) =>
+  Effect.map(launcherText(folder), (text): "current" | "newer" | "stale" => {
+    if (text === LAUNCHER_TEXT) return "current"
+    const by = text === undefined ? undefined : HEADER.exec(text)?.[1]
+    return by !== undefined && Bun.semver.order(by, version) > 0 ? "newer" : "stale"
+  })
+
+/**
+ * Writes `text` to `name` in the user-level telemetry folder, owner only: the folder is made
+ * `0o700` and tightened when it was not (see {@link secureFolder}), and the file is written whole
+ * with `0o600`, replacing a link at its name and never following one.
+ */
+const put = (folder: string, name: string, text: string): Effect.Effect<void, ScheduleFailed> =>
+  secureFolder(folder).pipe(
+    Effect.andThen(writeFileAtomic(join(folder, name), text, OWNER_ONLY)),
+    Effect.mapError((error) => new ScheduleFailed({ detail: error.message })),
+  )
+
+/**
+ * Writes the launcher when the file is not this version's or a newer one's: a new version replaces
+ * it.
+ */
 const writeLauncher = (folder: string): Effect.Effect<string, ScheduleFailed> =>
-  launcherText(folder).pipe(
-    Effect.flatMap((text) =>
-      text === launcherSource
-        ? Effect.void
-        : writeFileAtomic(join(folder, LAUNCHER_FILE), launcherSource).pipe(
-            Effect.mapError((error) => new ScheduleFailed({ detail: error.message })),
-          ),
+  launcherState(folder).pipe(
+    Effect.flatMap((state) =>
+      state === "stale" ? put(folder, LAUNCHER_FILE, LAUNCHER_TEXT) : Effect.void,
     ),
     Effect.as(join(folder, LAUNCHER_FILE)),
   )
@@ -177,9 +245,17 @@ export interface ReconcileOptions {
   readonly cloud?: boolean
   /** Decide and report without registering, removing or starting anything. */
   readonly dryRun?: boolean
+  /**
+   * The CLI script that runs this reconcile, which a run that sets the job up (`bootstrap`) saves
+   * as the one the launcher falls back on, when it passes {@link trustedPath}. `Bun.main`, the
+   * running script, unless a test gives one.
+   */
+  readonly cli?: string
 }
 
-const failed = (detail: string) => ({ kind: "failed", detail }) as const
+/** A failure for the report: one short line, whatever the scheduler or the system said. */
+const failed = (env: Env, detail: string) =>
+  ({ kind: "failed", detail: boundedLine(detail, homeDirectory(env)) }) as const
 
 /**
  * The cloud container's part, for a sync that is wanted: the home is marked as a cloud one when the
@@ -196,37 +272,43 @@ const cloudLoop = (env: Env, folder: string, options: ReconcileOptions, wanted: 
     const injected = yield* Effect.serviceOption(CloudLoop)
     if (Option.isNone(injected) && !(yield* ownsHome(env)))
       return { kind: "refused", reason: FOREIGN_HOME } as const
-    if (options.cloud === true)
-      yield* writeFileAtomic(join(folder, CLOUD_FILE), JSON.stringify({ cloud: true })).pipe(
-        Effect.mapError((error) => new ScheduleFailed({ detail: error.message })),
-      )
+    if (options.cloud === true) yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }))
     const launcher = yield* writeLauncher(folder)
-    const cli = existsSync(Bun.main) ? Bun.main : undefined
+    const own = options.cli ?? Bun.main
+    const cli = trustedPath(own, homeDirectory(env), yield* privateGroup) ? own : undefined
     yield* (Option.isSome(injected) ? injected.value : liveLoop).start(launcher, minutes, cli, env)
     return { kind: "loop", minutes } as const
   })
 
-/** Takes the job, its record and the launcher away. */
-const removeJob = (env: Env, folder: string) =>
+/**
+ * Takes the job, its record and the launcher away. `recorded` is whether a record or a launcher was
+ * there: with none (an entry whose files were deleted, which would otherwise run and fail every
+ * period) the scheduler is still asked to remove the entry, which it does when there is none, and a
+ * refusal or a failure of that is not reported, since the run had nothing to say about it.
+ */
+const removeJob = (env: Env, folder: string, recorded: boolean) =>
   Effect.gen(function* () {
     const scheduler = yield* cronFor(env)
-    if ("refused" in scheduler) return { kind: "refused", reason: scheduler.refused } as const
-    yield* Effect.tryPromise({
+    if ("refused" in scheduler)
+      return recorded
+        ? ({ kind: "refused", reason: scheduler.refused } as const)
+        : ({ kind: "idle" } as const)
+    const removal = Effect.tryPromise({
       try: () => scheduler.cron.remove(SCHEDULE_TITLE),
       catch: (cause) => new ScheduleFailed({ detail: errorMessage(cause) }),
     })
+    if (recorded) yield* removal
+    else yield* removal.pipe(Effect.ignore)
     yield* Effect.try(() => {
       rmSync(join(folder, SCHEDULE_FILE), { force: true })
       rmSync(join(folder, LAUNCHER_FILE), { force: true })
       rmSync(join(folder, NOTICE_FILE), { force: true })
     }).pipe(Effect.ignore)
-    return { kind: "removed" } as const
+    return recorded ? ({ kind: "removed" } as const) : ({ kind: "idle" } as const)
   })
 
 const saveRegistered = (folder: string, registered: Registered) =>
-  writeFileAtomic(join(folder, SCHEDULE_FILE), JSON.stringify(registered)).pipe(
-    Effect.mapError((error) => new ScheduleFailed({ detail: error.message })),
-  )
+  put(folder, SCHEDULE_FILE, JSON.stringify(registered))
 
 const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleOutcome> =>
   Effect.gen(function* () {
@@ -237,33 +319,42 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
       return yield* cloudLoop(env, folder, options, wanted)
     const registered = yield* readRegistered(folder)
     if (!wanted) {
-      if (registered === undefined && (yield* launcherText(folder)) === undefined)
-        return { kind: "idle" } as const
-      return options.dryRun === true
-        ? ({ kind: "removed" } as const)
-        : yield* removeJob(env, folder)
+      const recorded = registered !== undefined || (yield* launcherText(folder)) !== undefined
+      // An undo asks the scheduler even when nothing is recorded: the entry may outlive its files.
+      if (!recorded && options.undo !== true) return { kind: "idle" } as const
+      if (options.dryRun === true)
+        return recorded ? ({ kind: "removed" } as const) : ({ kind: "idle" } as const)
+      return yield* removeJob(env, folder, recorded)
     }
     const minutes = yield* telemetrySyncInterval(env)
     const pattern = syncCron(minutes)
     if (pattern === undefined)
       return yield* new ScheduleFailed({ detail: `${minutes} minutes has no cron pattern` })
-    // The CLI that runs a registration is the one the launcher falls back on; a run that only keeps
-    // the job current leaves the saved one.
-    const cli = options.bootstrap && existsSync(Bun.main) ? Bun.main : registered?.cli
+    // Only a run that sets the job up (setup, `telemetry register`) decides which harness folders
+    // and which CLI the record holds, and only from what passes `trustedPath`; every other run
+    // (`telemetry sync`, `telemetry scheduled`, whatever environment it has) keeps both as they
+    // are, so a stray run cannot point the job elsewhere or churn the scheduler's entry.
+    const home = homeDirectory(env)
+    const own = options.cli ?? Bun.main
+    const privateGid = yield* privateGroup
+    const cli = options.bootstrap && trustedPath(own, home, privateGid) ? own : registered?.cli
     const next: Registered = {
       minutes,
       cron: pattern,
-      env: captured(env),
+      env: options.bootstrap ? captured(env, home, privateGid) : (registered?.env ?? {}),
       ...(cli === undefined ? {} : { cli }),
     }
     if (
       registered !== undefined &&
       sameRegistration(registered, next) &&
-      (yield* launcherText(folder)) === launcherSource
+      (yield* launcherState(folder)) !== "stale"
     ) {
-      // The scheduler's entry does not hold the CLI, so a different one only changes the record.
-      if (registered.cli !== next.cli && options.dryRun !== true)
-        yield* saveRegistered(folder, next)
+      if (options.dryRun !== true) {
+        // The scheduler's entry does not hold the CLI, so a different one only changes the record.
+        // A job that is current still has its folder and files tightened if they were left open.
+        if (registered.cli !== next.cli) yield* saveRegistered(folder, next)
+        else yield* secureFolder(folder)
+      }
       return { kind: "current", minutes } as const
     }
     if (registered === undefined && !options.bootstrap) return { kind: "unscheduled" } as const
@@ -279,22 +370,27 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
     })
     yield* saveRegistered(folder, next)
     return { kind: "registered", minutes, pattern, ...changed } as const
-  }).pipe(Effect.catch((cause) => Effect.succeed(failed(errorDetail(cause)))))
+  }).pipe(Effect.catch((cause) => Effect.succeed(failed(env, errorDetail(cause)))))
 
 /**
  * Keeps the one line a failed registration leaves (see {@link NOTICE_FILE}): a failure writes it,
- * and any outcome that is not a refusal (this run could not have tried) takes it away again.
+ * and any outcome that is not a refusal (this run could not have tried) takes it away again, unless
+ * the launcher wrote it (see {@link LAUNCHER_REFUSED}): that line is about the files the job found
+ * at its last run, which a registration says nothing of, and the launcher removes it itself when a
+ * sync refuses nothing.
  */
 const keepNotice = (env: Env, outcome: ScheduleOutcome): Effect.Effect<void> => {
   const folder = userTelemetryFolder(env)
   if (folder === undefined || outcome.kind === "refused" || outcome.kind === "unscheduled")
     return Effect.void
   return outcome.kind === "failed"
-    ? writeFileAtomic(
-        join(folder, NOTICE_FILE),
-        `${outcome.detail.replaceAll(/\s+/g, " ").trim()}\n`,
-      ).pipe(Effect.ignore)
-    : Effect.try(() => rmSync(join(folder, NOTICE_FILE), { force: true })).pipe(Effect.ignore)
+    ? put(folder, NOTICE_FILE, `${boundedLine(outcome.detail, homeDirectory(env))}\n`).pipe(
+        Effect.ignore,
+      )
+    : Effect.try(() => {
+        const file = join(folder, NOTICE_FILE)
+        if (!readFileSync(file, "utf8").startsWith(LAUNCHER_REFUSED)) rmSync(file, { force: true })
+      }).pipe(Effect.ignore)
 }
 
 /**
@@ -333,8 +429,8 @@ export const describeSchedule = (env: Env): Effect.Effect<string> =>
       return `cloud: at the end of a turn and every ${minutes} minutes while the container lives`
     const folder = userTelemetryFolder(env)
     const registered = folder === undefined ? undefined : yield* readRegistered(folder)
+    const failure = folder === undefined ? undefined : yield* registrationFailure(folder)
     if (registered === undefined) {
-      const failure = folder === undefined ? undefined : yield* registrationFailure(folder)
       if (failure !== undefined) return `on, but registering the job failed: ${failure}`
       const scheduler = yield* cronFor(env)
       return "refused" in scheduler
@@ -345,5 +441,11 @@ export const describeSchedule = (env: Env): Effect.Effect<string> =>
       registered.minutes === minutes
         ? ""
         : `; the setting says every ${minutes}, applied at the next setup or scheduled sync`
-    return `job ${SCHEDULE_TITLE} every ${registered.minutes} minutes (${registered.cron})${stale}`
+    const refused =
+      failure === undefined
+        ? ""
+        : failure.startsWith(LAUNCHER_REFUSED)
+          ? `; ${failure}`
+          : `; the last registration failed: ${failure}`
+    return `job ${SCHEDULE_TITLE} every ${registered.minutes} minutes (${registered.cron})${stale}${refused}`
   })

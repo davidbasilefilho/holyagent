@@ -9,7 +9,6 @@ import { Effect } from "effect"
 import { run } from "../src/cli/program.ts"
 import { inCloud, userTelemetryFolder } from "../src/telemetry/cloud.ts"
 import { NOTICE_FILE } from "../src/telemetry/job.ts"
-import launcher from "../src/telemetry/launcher.txt" with { type: "text" }
 import { scheduleNotice } from "../src/telemetry/notice.ts"
 import {
   CloudLoop,
@@ -17,6 +16,7 @@ import {
   type CronApi,
   describeSchedule,
   LAUNCHER_FILE,
+  LAUNCHER_TEXT,
   type LoopApi,
   reconcileSchedule,
   type ReconcileOptions,
@@ -32,8 +32,19 @@ beforeEach(async () => {
   const made = await scratch("holyagent-schedule-")
   home = made.directory
   remove = made.remove
+  // The CLI that runs a setup, and the Claude Code folder its environment names: both inside the
+  // home and closed to other accounts, as the job requires of what it saves.
+  await mkdir(join(home, "claude"), { recursive: true, mode: 0o755 })
+  await mkdir(join(home, "cli"), { recursive: true, mode: 0o755 })
+  await writeFile(cli(), "", { mode: 0o644 })
 })
 afterEach(() => remove())
+
+/**
+ * The CLI script that runs the reconcile in these tests (`Bun.main` is a test file outside the
+ * home).
+ */
+const cli = () => join(home, "cli", "holyagent-cli.js")
 
 /** The environment of a machine whose home is a scratch folder, so it is not the account's own. */
 const environment = (extra: Record<string, string> = {}) => ({
@@ -97,7 +108,7 @@ const reconcile = (
   services: { cron?: CronApi | undefined; loop?: LoopApi; env?: Record<string, string> } = {},
 ) =>
   Effect.runPromise(
-    reconcileSchedule(services.env ?? environment(), options).pipe(
+    reconcileSchedule(services.env ?? environment(), { cli: cli(), ...options }).pipe(
       Effect.provideService(Cron, "cron" in services ? services.cron : fakeCron().cron),
       Effect.provideService(CloudLoop, services.loop ?? fakeLoop().loop),
     ),
@@ -119,12 +130,12 @@ describe("the machine's background sync job", () => {
     ])
     // The launcher is the TypeScript this version ships, and the folder holds nothing else of a
     // scheduler: no plist, task XML, systemd unit or crontab line was written by hand.
-    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(launcher)
+    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(LAUNCHER_TEXT)
     expect(JSON.parse(await readFile(join(folder(), SCHEDULE_FILE), "utf8"))).toEqual({
       minutes: 30,
       cron: "*/30 * * * *",
       env: { CLAUDE_CONFIG_DIR: join(home, "claude") },
-      cli: Bun.main,
+      cli: cli(),
     })
     expect(userTelemetryFolder(environment())).toBe(folder())
   })
@@ -186,7 +197,7 @@ describe("the machine's background sync job", () => {
     await reconcile({ bootstrap: true }, { cron })
     await writeFile(join(folder(), LAUNCHER_FILE), "// an older launcher\n")
     expect(await reconcile({ bootstrap: false }, { cron })).toMatchObject({ kind: "registered" })
-    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(launcher)
+    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(LAUNCHER_TEXT)
     expect(calls).toHaveLength(2)
   })
 
@@ -370,9 +381,21 @@ describe("the CLI the job falls back on", () => {
 
   test("is the CLI that ran the registration, saved beside the launcher", async () => {
     await configure({ autosync: true })
-    expect(existsSync(Bun.main)).toBe(true)
     await reconcile({ bootstrap: true })
-    expect(await record()).toMatchObject({ cli: Bun.main })
+    expect(await record()).toMatchObject({ cli: cli() })
+  })
+
+  test("is not saved when it lies outside the account's home, where the launcher would refuse it", async () => {
+    await configure({ autosync: true })
+    // The running script of these tests is a file of the repository, outside the scratch home.
+    expect(existsSync(Bun.main)).toBe(true)
+    await Effect.runPromise(
+      reconcileSchedule(environment(), { bootstrap: true }).pipe(
+        Effect.provideService(Cron, fakeCron().cron),
+        Effect.provideService(CloudLoop, fakeLoop().loop),
+      ),
+    )
+    expect(await record()).not.toHaveProperty("cli")
   })
 
   test("is replaced by the next setup run, which registers nothing again for it", async () => {
@@ -385,11 +408,11 @@ describe("the CLI the job falls back on", () => {
       JSON.stringify({ ...(await record()), cli: "/gone/cli.js" }),
     )
     expect(await reconcile({ bootstrap: true }, { cron })).toEqual({ kind: "current", minutes: 30 })
-    expect((await record()).cli).toBe(Bun.main)
+    expect((await record()).cli).toBe(cli())
     const { cli: _saved, ...older } = await record()
     await writeFile(join(folder(), SCHEDULE_FILE), JSON.stringify(older))
     expect(await reconcile({ bootstrap: true }, { cron })).toEqual({ kind: "current", minutes: 30 })
-    expect((await record()).cli).toBe(Bun.main)
+    expect((await record()).cli).toBe(cli())
     expect(calls).toHaveLength(1)
   })
 
@@ -471,7 +494,7 @@ describe("the sync of a cloud container", () => {
     })
     expect(calls).toEqual([])
     expect(starts).toMatchObject([{ launcher: join(folder(), LAUNCHER_FILE), minutes: 20 }])
-    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(launcher)
+    expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(LAUNCHER_TEXT)
   })
 
   test("starts nothing when the sync is off, in a dry run, or for a run that is not setup", async () => {
