@@ -9,7 +9,7 @@
   },
   "slug": "make-holyagent-s-record-keeping-use-tool",
   "objective": "Make HolyAgent's record keeping use tool calls well. The user's words: \"dá pra encadear a chamada no shell, cara ... não tem por que fazer tanto de chamada. Tem que dar uma utilizada nisso também, né? Não é só cortar tudo. Tem que usar certo.\" / \"Otimizado, não utilizado ... isso deve ser uma regra generalizada ... não pode causar preocupação [no agente], mas deve levar ao caminho certo sem causar essa preocupação\" / \"se está tendo chamada desnecessária, é porque as instruções ou não estão levando [o agente] a fazer isso ... nem toda chamada de registro vai poder ser feita em uma tool call só. Então, depende da situação, é adaptativo e contextual.\" Measured on a long session: 239 of 812 root calls were holyagent-cli record calls, each rereading about 250k tokens of context.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "1) A general, contextual habit in the root text and the specialist method text of every model family: steps where the next only needs the previous step's result run in one shell call, passing ids or values through variables (record then dispatch; close, intent update and state sync; build then the gates); a step whose result needs judgment before the next ends the call. Written as a habit with its reason, no counts, limits or warnings. 2) Rewrite the instruction text that drives separate record calls (R-RECORDS and its neighbours in packages/runtime/src/instructions/requirements and every family translation, via the repository requirements skill): records change at the transitions another session needs (a merge, a blocker, a decision, the end of a turn), carried in the same call as the step that caused them where they only need its result. 3) CLI only where chaining cannot do the job: assignment create prints a bare id when asked (for example a --quiet or --id-only flag, pick the name that fits the CLI's existing flags), so id=$(... create ...) works; and assignment close/accept match a report evidence line keyed by the criterion's number as the brief lists it (for example C1:), alongside today's text and label matching, with the specialist brief showing those numbers and asking for that key. Update docs, the agent CLI output docs and tests."
   ],
@@ -57,9 +57,54 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a2e1bc0f24092bbe0",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-15T22:03:27.219Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T22:03:27.219Z",
+    "finishedAt": "2026-12-15T22:36:47.117Z"
+  },
+  "result": "result: Record keeping now chains its calls and changes records at transitions in every family; `assignment create --id-only` prints a bare id. Numbered evidence keys were already in dev, and the brief now asks for them. All gates pass.\nchanged: packages/core/src/api/report.ts; packages/runtime/src/cli/{types,engine,core,assignment,agent-input}.ts; packages/runtime/src/instructions/requirements/{root/context.md,root/version-control.md,session-reminder.md,specialist/working.md,skills/orchestration/SKILL.md,skills/state-mode/SKILL.md}; packages/runtime/src/instructions/<each of 6 families>/{root/context.md,root/version-control.md,session-reminder.md,specialist/working.md,skills/orchestration/SKILL.md,skills/state-mode/SKILL.md}; gpt-6 and gpt-6.2 root/delegating.md; packages/runtime/src/instructions/coverage.ts; tests agent-input, cli, delivery-skills, sessioncontext; docs/agent-cli-output.md, docs/decisions.md; generated output from `mise run build` (claude dist, pi dist, codex instructions, catalog.generated.json).\nchecks: build twice -> second run changed nothing; check 0; lint 0; fmt:check 0; `bun test --timeout 30000 --parallel packages` -> exit 0, 5962 pass, 16 skip, 0 fail; focused cli.test.ts + agent-input.test.ts 134 pass.\nblockers: none\nquestions: none\nnotes:\n- Numbered evidence keys (`1`, `#1`, `criterion 1`) and the numbered brief already existed on dev (PR 315) with tests. I did not add `C1`: goal criteria own `c1`, so a letter key would collide. The brief now asks for the number key (\"keying each criterion by its number (`1: <support>`)\", text still works). I added a test mixing numbers with text keys and a wrong number.\n- The core text is size-budgeted (session context 9400 characters, Codex AGENTS.md 32768 bytes), so the habit is not in shared/writing.md (that is in the root core and the budget tests failed). It lives in root/context.md (R-CTX-CHAIN) and specialist/working.md (R-S-CHAIN), which reach every root and specialist. The gpt-6.2 text is terser to stay under the Codex byte budget (18 bytes spare); Claude has 2 characters spare. A future addition to these files needs a cut elsewhere.\n- gpt-6 and gpt-6.2 said \"run each shell command alone\", which contradicts chaining; now \"no echo separators\" (the O19 source says only that).\n- The session reminder lost \"changed\" (\"push before the final message\"); tests asserting the old wording were updated (delivery-skills, sessioncontext).\n- Dist churn is large (about 24k deleted lines) because build rehashes the claude chunk files; five new untracked chunk files are part of the build output.\n- I ran `git stash` and `git stash pop` once in this work tree to measure a baseline before knowing the rule; the tree was restored (same status list). Nothing else touched git or .holyagent state.\nevidence:\nevery family's root text and specialist method text carries the contextual chaining habit with its reason and no counts or warnings: R-CTX-CHAIN in <family>~/context.md and R-S-CHAIN in <family>/specialist/working.md for all six families (claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4, glm-5.4); reason sentence \"Each call rereads the whole context, so fewer calls save time and tokens\"; includes dropping steps that add nothing and keeping decision, approval-gate and evidence steps; coverage table entries added; instructions tests pass in the full suite.\nno distributed text asks for a record update after every step; records change at the transitions another session needs, in the same call as their step where possible: R-RECORDS rewritten in all families (root/version-control.md: \"current at the transitions another session needs ... Write each change in the call of the step that caused it\"), R-REMINDER (session-reminder.md), R-RECORDS-LIFECYCLE (skills/orchestration/SKILL.md, create --id-only and close, Intent update and state sync in one call), R-STATE-DURABILITY (skills/state-mode/SKILL.md). `rg \"after every push|before the next action\"` finds none in the instructions.\nassignment create can print a bare id, and close and accept accept evidence keyed by criterion number, with the brief listing the numbers: `assignment create --id-only` (types.ts Bare, engine.ts, core.ts, assignment.ts, agent-input.ts); checked by hand against the built agent CLI (`id=$(holyagent-cli assignment create ... --id-only)` gave only the id, and `assignment show \"$id\"` found it). Numbers already matched in packages/core/src/api/report.ts; the brief (renderPrompt) lists \"1. [blocking] ...\" and now asks for \"`1: <support>`\".\ntests cover the bare-id output, the numbered evidence keys (match, wrong number, mixed with text keys) and the brief's numbering: packages/runtime/tests/cli.test.ts (\"create --id-only prints the bare id\", \"numbers and texts mix in one evidence block, and a wrong number leaves its criterion uncovered\", plus the existing number-form, no-such-number and brief-numbering tests, the last now asserting the new closing line); packages/runtime/tests/agent-input.test.ts (\"create passes --id-only on as a switch and dispatch refuses it\").\nmise run build leaves no diff; check, lint and fmt:check pass; the full suite passes once before the report; the requirements coverage table stays complete: `mise run build` twice, second run changed no file; check 0, lint 0, fmt:check 0; full suite exit 0 (5962 pass, 0 fail) which includes the requirements mirror and id-coverage tests; R-CTX-CHAIN and R-S-CHAIN added to REQUIREMENT_COVERAGE for all six families.\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxp9069l-5qpi.diff (git diff origin/dev plus the untracked build chunks)\ntest-run: `bun test --timeout 30000 --parallel packages` -> exit 0, 5962 pass, 16 skip, 0 fail, 5978 tests in 240 files (log kept outside the repository, not needed to read)\ngate-run: `bunx --no-install mise run build` (twice, stable), `check` 0, `lint` 0, `fmt:check` 0\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Read the built Claude root and specialist habit text and the rewritten R-RECORDS; full suite and gates reported green; PR #345 opened",
+    "criteria": [
+      {
+        "criterion": "every family's root text and specialist method text carries the contextual chaining habit with its reason and no counts or warnings",
+        "support": "R-CTX-CHAIN in <family>~/context.md and R-S-CHAIN in <family>/specialist/working.md for all six families (claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4, glm-5.4); reason sentence \"Each call rereads the whole context, so fewer calls save time and tokens\"; includes dropping steps that add nothing and keeping decision, approval-gate and evidence steps; coverage table entries added; instructions tests pass in the full suite."
+      },
+      {
+        "criterion": "no distributed text asks for a record update after every step; records change at the transitions another session needs, in the same call as their step where possible",
+        "support": "R-RECORDS rewritten in all families (root/version-control.md: \"current at the transitions another session needs ... Write each change in the call of the step that caused it\"), R-REMINDER (session-reminder.md), R-RECORDS-LIFECYCLE (skills/orchestration/SKILL.md, create --id-only and close, Intent update and state sync in one call), R-STATE-DURABILITY (skills/state-mode/SKILL.md). `rg \"after every push|before the next action\"` finds none in the instructions."
+      },
+      {
+        "criterion": "assignment create can print a bare id, and close and accept accept evidence keyed by criterion number, with the brief listing the numbers",
+        "support": "`assignment create --id-only` (types.ts Bare, engine.ts, core.ts, assignment.ts, agent-input.ts); checked by hand against the built agent CLI (`id=$(holyagent-cli assignment create ... --id-only)` gave only the id, and `assignment show \"$id\"` found it). Numbers already matched in packages/core/src/api/report.ts; the brief (renderPrompt) lists \"1. [blocking] ...\" and now asks for \"`1: <support>`\"."
+      },
+      {
+        "criterion": "tests cover the bare-id output, the numbered evidence keys (match, wrong number, mixed with text keys) and the brief's numbering",
+        "support": "packages/runtime/tests/cli.test.ts (\"create --id-only prints the bare id\", \"numbers and texts mix in one evidence block, and a wrong number leaves its criterion uncovered\", plus the existing number-form, no-such-number and brief-numbering tests, the last now asserting the new closing line); packages/runtime/tests/agent-input.test.ts (\"create passes --id-only on as a switch and dispatch refuses it\")."
+      },
+      {
+        "criterion": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite passes once before the report; the requirements coverage table stays complete",
+        "support": "`mise run build` twice, second run changed no file; check 0, lint 0, fmt:check 0; full suite exit 0 (5962 pass, 0 fail) which includes the requirements mirror and id-coverage tests; R-CTX-CHAIN and R-S-CHAIN added to REQUIREMENT_COVERAGE for all six families."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxp9069l-5qpi.diff (git diff origin/dev plus the untracked build chunks)"
+      },
+      {
+        "label": "test-run",
+        "support": "`bun test --timeout 30000 --parallel packages` -> exit 0, 5962 pass, 16 skip, 0 fail, 5978 tests in 240 files (log kept outside the repository, not needed to read)"
+      },
+      {
+        "label": "gate-run",
+        "support": "`bunx --no-install mise run build` (twice, stable), `check` 0, `lint` 0, `fmt:check` 0"
+      }
+    ]
   },
   "createdAt": "2026-12-15T22:03:26.265Z"
 }
