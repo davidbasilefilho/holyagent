@@ -22,16 +22,20 @@ import { PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
 import { codexSpecialistInstructions } from "../../../runtime/src/setup/codex/instructions.ts"
 import { HILLCLIMB_REFERENCES } from "../../../runtime/tests/fixtures.ts"
 import { agentFiles } from "../../pi/src/agents.ts"
+import { codexFamily } from "../../pi/src/families.ts"
 import {
   CODEX_MARKETPLACE,
   CODEX_PLUGIN,
   CODEX_PROJECT_DOC_BYTES,
+  CODEX_ROOT_ONLY_EFFORT,
+  CODEX_ROOT_ONLY_MODEL,
   CODEX_ROOT_TEXT,
   CODEX_SETUP_SKILL,
   codexMarketplaceFiles,
   codexRoleFiles,
 } from "../src/assets.ts"
 import {
+  CODEX_FAMILY,
   CODEX_SPECIALIST_LEAD,
   checkEditKeys,
   codexInstructionFiles,
@@ -244,8 +248,8 @@ test("the native role files carry the specialist text the Pi specialist of the s
   }
   const profile = (name: string) => parsed.find((config) => config.name === `holyagent-${name}`)
   expect(profile("explorer-lookup")?.model_reasoning_effort).toBe("medium")
-  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("medium")
-  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("medium")
+  expect(profile("worker-implementation")?.model_reasoning_effort).toBe("xhigh")
+  expect(profile("reviewer-security")?.model_reasoning_effort).toBe("xhigh")
   expect(profile("worker-visual")?.model_reasoning_effort).toBe("xhigh")
   expect(profile("worker-implementation")?.developer_instructions).toContain(
     "Name failed, skipped and unknown checks and why",
@@ -295,6 +299,73 @@ test("Codex roles keep their shell, and the method references they reach make no
   expect(instructions("worker-implementation")).toContain(
     "Search through the shell with `rg` and `fd`",
   )
+})
+
+test("the root and the heavy tier run GPT-6.3 Astra, the light and default tiers keep their models, and the root reads the family that fits Astra", () => {
+  // The heavy tier is the root and the eight engineering and review roles; the light tier is the six
+  // light roles, which stay on Sol; the default tier is the two visual roles on Sol and the two
+  // writing roles on Terra.
+  const heavy = [
+    "Explorer.trace",
+    "Worker.implementation",
+    "Worker.integration",
+    "Worker.debugging",
+    "Reviewer.code",
+    "Reviewer.testing",
+    "Reviewer.audit",
+    "Reviewer.security",
+  ] as const
+  const light = [
+    "Explorer.map",
+    "Explorer.lookup",
+    "Librarian.lookup",
+    "Worker.mechanical",
+    "Worker.operations",
+    "Worker.validation",
+  ] as const
+  const visual = ["Worker.visual", "Reviewer.visual"] as const
+  const writing = ["Librarian.research", "Reviewer.artifact"] as const
+  const profile = new Map(
+    codexRoleFiles().map(({ path, content }) => [
+      path,
+      Bun.TOML.parse(content) as Record<string, string>,
+    ]),
+  )
+  const role = (roleTask: (typeof ROUTES)[number]["roleTask"]) => {
+    const { agent } = ROUTES.find((route) => route.roleTask === roleTask)!
+    return profile.get(`agents/holyagent-${agent}.toml`)
+  }
+  // The root-only V1 mode is the one profile that writes a root model: Sol, which its verified
+  // catalog lists, while the root route is Astra.
+  expect(CODEX_ROOT_ONLY_MODEL).toBe("gpt-6.2-sol")
+  expect(CODEX_ROOT_ONLY_EFFORT).toBe("xhigh")
+  expect(CODEX_ROUTES.root).toEqual({ model: "gpt-6.3-astra", thinking: "xhigh" })
+  for (const key of heavy) {
+    expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.3-astra", thinking: "xhigh" })
+    expect(role(key)).toMatchObject({ model: "gpt-6.3-astra", model_reasoning_effort: "xhigh" })
+  }
+  for (const key of light) {
+    expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.2-sol", thinking: "medium" })
+    expect(role(key)).toMatchObject({ model: "gpt-6.2-sol", model_reasoning_effort: "medium" })
+  }
+  for (const key of visual) {
+    expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.2-sol", thinking: "xhigh" })
+    expect(role(key)).toMatchObject({ model: "gpt-6.2-sol", model_reasoning_effort: "xhigh" })
+  }
+  for (const key of writing) {
+    expect(CODEX_ROUTES[key], key).toEqual({ model: "gpt-6.1-terra", thinking: "xhigh" })
+    expect(role(key)).toMatchObject({ model: "gpt-6.1-terra", model_reasoning_effort: "xhigh" })
+  }
+  // Every role is in one tier, so none runs a model by accident.
+  expect([...heavy, ...light, ...visual, ...writing].toSorted()).toEqual(
+    ROUTES.map(({ roleTask }) => roleTask).toSorted(),
+  )
+  // The family the Codex root reads is the one Pi gives the model the root runs on.
+  expect(codexFamily(CODEX_ROOT_ONLY_MODEL)).toBe(CODEX_FAMILY)
+  expect(codexFamily(CODEX_ROUTES.root.model)).toBe(CODEX_FAMILY)
+  for (const { roleTask } of ROUTES)
+    if (CODEX_ROUTES[roleTask].model !== "gpt-6.1-terra")
+      expect(codexFamily(CODEX_ROUTES[roleTask].model), roleTask).toBe(CODEX_FAMILY)
 })
 
 test("every read-only role's developer_instructions says it inspects and reports without editing project files", () => {
@@ -379,6 +450,32 @@ test("the optional V1 profile exposes the root namespace and withholds V2 native
     },
   })
 })
+
+// The 0.172.0 catalog is 650 KB and is not in the repository; point this variable at it to run the test.
+const rootOnlyCatalog = Bun.env.HOLYAGENT_TEST_CODEX_ROOT_ONLY_CATALOG
+
+test.skipIf(rootOnlyCatalog === undefined)(
+  "the V1 profile's model is listed by the verified Codex 0.172.0 catalog it stages, which GPT-6.3 Astra is not",
+  async () => {
+    if (rootOnlyCatalog === undefined) throw new Error("Expected the Codex 0.172.0 catalog")
+    const scratch = await mkdtemp(join(tmpdir(), "holyagent-codex-v1-model-"))
+    try {
+      const profile = await Effect.runPromise(stageCodexStartup(scratch, rootOnlyCatalog))
+      const config = Bun.TOML.parse(await Bun.file(join(profile, "config.toml")).text()) as {
+        model: string
+      }
+      const staged = JSON.parse(await Bun.file(join(profile, "root-only-models.json")).text()) as {
+        models: ReadonlyArray<{ slug: string }>
+      }
+      const listed = staged.models.map(({ slug }) => slug)
+      expect(listed).toContain(config.model)
+      expect(config.model).toBe(CODEX_ROOT_ONLY_MODEL)
+      expect(listed).not.toContain(CODEX_ROUTES.root.model)
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+  },
+)
 
 test.skipIf(codex === undefined)(
   "native Codex loads the packaged skills without forcing delegation in a staged profile",

@@ -1,0 +1,8 @@
+- R-WEB-BRIEF-FEATURES: Every feature the brief names, motion included, is present in every variant or vision of the page; a placeholder or a missing feature is a defect, and it is checked on each variant.
+- R-WEB-PHONE-CHROME: On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it; a screen scrolled partway shows it with all that chrome in place.
+- R-WEB-SUMMARY-AGREES: A summary count or total agrees with what the view shows; a header that counts items the view does not list is wrong.
+- R-WEB-DIALOG-FIT: Controls inside a dialog or popover fit inside it at every width, with none clipped or hanging past its edge.
+- R-WEB-MARKER-CLEAR: A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it.
+- R-WEB-KEYBOARD-DRAG: A keyboard alternative to drag shows its preview, keeps the preview scrolled into view, and says so when a drop collides with other content.
+- R-WEB-TARGET-SIZE: Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials; the hit area grows, not the drawing.
+- R-WEB-CAPTURE-FRAMES: The capture checklist asks for a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing.

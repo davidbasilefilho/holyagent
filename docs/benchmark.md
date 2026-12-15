@@ -106,3 +106,7 @@ bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
 ```
 
 The viewer lists every run grouped by cell, with its exit status, turns, cost, time and gate count. Choosing two runs shows them side by side: both cells and numbers, the gates in one table with their findings, each vision's three screenshots, and the two videos. Only runs of the same type compare. It listens on `127.0.0.1` and serves only the `captures/` and `logs/` folders of the runs.
+
+## Recorded rounds
+
+Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condition (`baseline` or `holyagent`), so later versions can be compared with earlier ones. A run folder holds its manifest, prompt, session settings, capture report and captures, the generated source and its static export; workspaces' `node_modules`, install caches and raw session transcripts are left out for size and because transcripts can carry machine details. A judged round has `judge/report.md`. A round that did not produce valid results keeps a `round.json` with an `invalid` field giving the reason: `2026-12-web-1` lost its visions when print mode stopped background agents ten minutes after the main turn (fixed in #329). Lint and format skip `benchmark/rounds/**`, since the folders hold generated sites.

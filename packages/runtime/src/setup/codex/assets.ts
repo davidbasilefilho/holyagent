@@ -1,6 +1,7 @@
 import { version } from "../../../../../package.json" with { type: "json" }
+import type { Thinking } from "../../../../core/src/config/schema.ts"
 import { type RoleTask, ROUTES } from "../../../../core/src/domain/route.ts"
-import { CODEX_ROUTES } from "../../../../core/src/pi/codex/routes.ts"
+import { CODEX_ROUTES, SOL } from "../../../../core/src/pi/codex/routes.ts"
 import { SKILL_CATEGORIES } from "../../instructions/skills.ts"
 import catalog from "./catalog.generated.json" with { type: "json" }
 import { codexSpecialistInstructions } from "./instructions.ts"
@@ -18,11 +19,16 @@ export const CODEX_MARKETPLACE = "holyagent-local"
 /** The selector accepted by `codex plugin add`. */
 export const CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`
 
-/** The default model of the native Codex integration: the root's row of the Codex route table. */
-export const CODEX_MODEL = CODEX_ROUTES.root.model
+/**
+ * The model of the audited root-only V1 mode, the only profile that writes a root model. It is
+ * GPT-6.2 Sol, which the verified Codex 0.172.0 catalog lists; the root route is GPT-6.3 Astra
+ * (`CODEX_ROUTES.root`), which that catalog lacks, so the mode stays on Sol until its catalog is
+ * re-audited on Codex 0.177.0 or later.
+ */
+export const CODEX_ROOT_ONLY_MODEL = SOL
 
-/** The root reasoning effort for native Codex: the root's row of the Codex route table. */
-export const CODEX_DEFAULT_EFFORT = CODEX_ROUTES.root.thinking
+/** The root reasoning effort of the audited root-only V1 mode. */
+export const CODEX_ROOT_ONLY_EFFORT: Thinking = "xhigh"
 
 /** One UTF-8 file to stage under the marketplace root or Codex home. */
 export interface CodexAsset {

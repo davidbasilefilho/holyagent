@@ -1,0 +1,236 @@
+/* The queue: unscheduled tasks as a dense table you drag onto the track. */
+
+.panel {
+  composes: panel from "./ui.module.css";
+}
+
+.head {
+  composes: panelHead from "./ui.module.css";
+}
+
+.add {
+  composes: btn from "./ui.module.css";
+  min-height: 32px;
+  margin-left: auto;
+  font-size: 12px;
+  --line: var(--paper);
+  --shade: var(--paper);
+  --focus: var(--acid);
+  color: var(--paper);
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .add:hover:not(:disabled) {
+    color: #000;
+    background: var(--acid);
+  }
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  background: var(--zebra);
+  border-bottom: 2px solid var(--ink);
+}
+
+.table td {
+  height: 44px;
+  padding: 0 8px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--rule);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.colGrip {
+  width: 32px;
+}
+
+.colDone {
+  width: 40px;
+}
+
+.colTag {
+  width: 104px;
+}
+
+.colLen {
+  width: 64px;
+}
+
+.colAct {
+  width: 52px;
+}
+
+.row {
+  cursor: grab;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--zebra);
+  }
+}
+
+.row[data-selected] {
+  background: var(--acid);
+}
+
+.row[data-selected] td:first-child {
+  box-shadow: inset 6px 0 0 var(--ink);
+}
+
+.row[data-dragging] {
+  opacity: 0.35;
+}
+
+.grip {
+  padding-right: 0;
+  padding-left: 12px;
+  color: var(--mute);
+  touch-action: none;
+}
+
+.row[data-selected] .grip {
+  color: var(--ink);
+}
+
+.grip svg {
+  display: block;
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  color: var(--acid);
+  cursor: pointer;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+
+.check[data-checked] {
+  background: var(--ink);
+}
+
+.check:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.checkMark {
+  display: grid;
+  place-items: center;
+}
+
+.checkMark[data-unchecked] {
+  display: none;
+}
+
+.titleCell {
+  overflow: hidden;
+}
+
+.titleButton {
+  display: block;
+  width: 100%;
+  padding: 8px 4px;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.titleButton:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+  background: var(--acid);
+}
+
+.titleButton[data-done] {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.sub {
+  display: none;
+  padding: 0 4px 6px;
+  font-size: 12px;
+  color: var(--mute);
+}
+
+.row[data-selected] .sub {
+  color: var(--ink);
+}
+
+.tagCell {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tagCell > span:first-child {
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+.len {
+  font-variant-numeric: tabular-nums;
+}
+
+.play {
+  composes: btn from "./ui.module.css";
+  width: 36px;
+  min-height: 32px;
+  padding: 0;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.empty {
+  padding: 16px 12px;
+  color: var(--mute);
+}
+
+@media (max-width: 559px) {
+  .wide {
+    display: none;
+  }
+
+  .sub {
+    display: block;
+  }
+
+  .table td {
+    height: 56px;
+  }
+
+  .titleButton {
+    padding-bottom: 0;
+  }
+}

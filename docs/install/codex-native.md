@@ -4,7 +4,7 @@ Use this route only for a native Codex process you can start with the selected p
 
 In a terminal, use `holyagent setup` and select Codex, or open `holyagent setup codex`. The review uses the same selected profile for preview and apply. An explicit absolute `--codex-home` takes precedence over the inherited `CODEX_HOME`; when neither is set, setup uses the native user profile `~/.codex` (under the Windows user profile on Windows). It never selects `~/.holyagent/codex` by default.
 
-Follow the [native startup guide](../../packages/integrations/codex/README.md) for compatible CLI prerequisites, absolute `--codex-home` paths and platform-specific launch details. If the user has not named a profile, preview the native choice (`CODEX_HOME` if set, otherwise `~/.codex`):
+Follow the [native startup guide](../../packages/integrations/codex/README.md) for compatible CLI prerequisites, absolute `--codex-home` paths and platform-specific launch details. The role files setup writes run the engineering and review specialists on GPT-6.3 Astra, which needs Codex CLI 0.177.0 or later ([models](../../packages/integrations/codex/README.md)). If the user has not named a profile, preview the native choice (`CODEX_HOME` if set, otherwise `~/.codex`):
 
 ```sh
 holyagent setup codex --non-interactive --dry-run

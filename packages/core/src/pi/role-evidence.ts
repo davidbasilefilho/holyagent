@@ -210,6 +210,7 @@ export interface DatasetModel {
  * they are here for the root's effort (`ROOT_EFFORTS`).
  */
 export const DATASET: Readonly<Record<string, DatasetModel>> = {
+  "GPT-6.3 Astra": { model: "GPT-6.3 Astra", harness: "Codex" },
   "GPT-6.2 Sol": { model: "GPT-6.2 Sol", harness: "Codex" },
   "GPT-6.1 Sol": { model: "GPT-6.1 Sol", harness: "Codex" },
   "GPT-6.1 Terra": { model: "GPT-6.1 Terra", harness: "Codex" },
@@ -258,6 +259,7 @@ export const costAt = (model: string, effort: string): number | undefined => {
 
 /** The route model ids and aliases, as the rows name the model. `undefined` models have no row. */
 export const MODEL_NAME: Readonly<Record<string, string>> = {
+  "gpt-6.3-astra": "GPT-6.3 Astra",
   "gpt-6.2-sol": "GPT-6.2 Sol",
   "gpt-6.1-terra": "GPT-6.1 Terra",
   "gpt-6-luna": "GPT-6 Luna",

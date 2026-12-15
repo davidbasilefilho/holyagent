@@ -13,6 +13,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 
 - Name the mode in the plan. An expressive page (marketing, editorial) is judged on point of view and composition; a task-oriented product UI is judged on familiarity and speed of use. (preference)
 - A product UI earns familiarity: one type family, motion of about 150 to 250 ms only as feedback to an action, no page-load choreography, and a modal only as a last resort. (default)
+- Every feature the brief names, motion included, is present in every variant or vision; a placeholder or a missing feature is a defect. (behavior check)
 
 ### Hero and typography
 
@@ -43,10 +44,16 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 - Focus is visible on every interactive element in a keyboard traversal. An outline is never removed without a visible replacement.
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
+- A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
+- Pointer targets are at least 24 by 24 px, including shapes on charts and dials; grow the hit area, not the drawing. (behavior check)
 
 ### Content edge cases
 
 - Truncation, long words, an empty state and very long content render without overflow, overlap or a broken layout.
+- On a phone, fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it. Symptom: a title or control under a bar or tray mid-scroll.
+- A summary count or total agrees with what the view shows. Symptom: a header counting items the view does not list.
+- Controls inside a dialog or popover fit inside it at every width. Symptom: a button or stepper clipped at the dialog edge.
+- A marker or badge never covers the label beneath it. Symptom: a badge sitting over a numeral or title.
 - State that should survive a reload or a share lives in the URL: reload and open the copied URL fresh, and the same view returns. (behavior check)
 
 ### Motion
@@ -75,4 +82,4 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
-For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit.
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing.

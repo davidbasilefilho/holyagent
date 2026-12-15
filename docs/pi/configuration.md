@@ -120,11 +120,12 @@ The defaults under `minimax`, `zai` and `opencode-go` (`MINIMAX_ROUTES`, `ZAI_RO
 
 The defaults under `pi.provider` `"openai-codex"` (`CODEX_ROUTES`):
 
-| Row                                                                                                                                                                                                         | `model`         | `thinking` |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------- |
-| `Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.validation`, `Worker.mechanical`, `Worker.operations`                                                                                        | `gpt-6.2-sol`   | `medium`   |
-| `root`, `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Worker.visual`, `Reviewer.visual`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit`, `Reviewer.security` | `gpt-6.2-sol`   | `xhigh`    |
-| `Librarian.research`, `Reviewer.artifact`                                                                                                                                                                   | `gpt-6.1-terra` | `xhigh`    |
+| Row                                                                                                                                                                     | `model`         | `thinking` |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ---------- |
+| `Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.validation`, `Worker.mechanical`, `Worker.operations`                                                    | `gpt-6.2-sol`   | `medium`   |
+| `Worker.visual`, `Reviewer.visual`                                                                                                                                      | `gpt-6.2-sol`   | `xhigh`    |
+| `root`, `Explorer.trace`, `Worker.implementation`, `Worker.integration`, `Worker.debugging`, `Reviewer.code`, `Reviewer.testing`, `Reviewer.audit`, `Reviewer.security` | `gpt-6.3-astra` | `xhigh`    |
+| `Librarian.research`, `Reviewer.artifact`                                                                                                                               | `gpt-6.1-terra` | `xhigh`    |
 
 An example that turns computer use off (in the user file this would also bind every project), moves the root to `max` and keeps the route table's other rows:
 
