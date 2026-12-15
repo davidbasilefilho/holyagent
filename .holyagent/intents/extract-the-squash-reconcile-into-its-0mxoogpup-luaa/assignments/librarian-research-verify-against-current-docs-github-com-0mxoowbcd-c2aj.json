@@ -1,0 +1,35 @@
+{
+  "id": "assignment-0mxoowbcd-c2aj",
+  "intentId": "intent-0mxoogpup-luaa",
+  "intentRevision": 1,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "GitHub documentation researcher",
+    "kind": "reader",
+    "focus": "organization use of a GitHub App and a composite action"
+  },
+  "slug": "verify-against-current-docs-github-com",
+  "objective": "Verify against current docs.github.com pages (primary source only, cite each URL) these claims, each as true, false or partly true with the exact rule: (1) An organization can own a GitHub App, created in the organization's settings, and install it on its repositories. (2) Organization-level Actions secrets can be shared with selected repositories; state whether an organization secret is restricted by branch or environment the way an environment secret with deployment branch policies is, i.e. whether any workflow on any branch of a selected repository can read it. (3) Organization rulesets can target branches across repositories and can list a GitHub App as a bypass actor with Always allow; state which GitHub plans offer organization rulesets for private and for public repositories. (4) A workflow in another account can use an action only if the action's repository is public; and the exact rules for sharing an action from a private repository with other private repositories of the same user account or organization (the Actions 'Access' setting). (5) Whether environment secrets and deployment branch policies are available for private repositories on the Free plan, and on which plans. Write the findings to /home/user/squash-reconcile-research.md is NOT allowed (you cannot edit); return them in your report.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read-only research; use only docs.github.com or github.blog/changelog as sources."
+  ],
+  "criteria": [
+    {
+      "text": "Each of the five claims is answered true, false or partly true with the exact rule and a docs.github.com URL that states it; anything no page states is marked unverified",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:40:33.901Z"
+  },
+  "createdAt": "2026-12-15T12:40:33.901Z"
+}
