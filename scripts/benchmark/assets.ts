@@ -19,13 +19,21 @@ export const PROMPT_VERSION = "tide-v1"
 export const STARTER_VERSION = "web-v1"
 
 /**
- * What the prompt and the starter hashed to when their version was set. A change to either file set
- * without a new version would silently compare runs of different inputs; the assets test fails on
- * it.
+ * The versioned prompt of the blind judge. It embeds the rubric of the same version
+ * (`rubrics/web-v1.ts`), so the rubric is frozen with it. Change the file and its version
+ * together.
+ */
+export const JUDGE_PROMPT_VERSION = "judge-web-v1"
+
+/**
+ * What the prompts and the starter hashed to when their version was set. A change to any of them
+ * made without a new version would silently compare runs or scores of different inputs; the assets
+ * test fails on it.
  */
 export const PINNED_HASHES: Readonly<Record<string, string>> = {
   [PROMPT_VERSION]: "89b7be16c5b82e325fdf414307a7dff20ab19fdd0a6fd6bc2856d81fade52674",
   [STARTER_VERSION]: "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e",
+  [JUDGE_PROMPT_VERSION]: "ab85efd62dab40ffdc922b8425f5068da7bf5d86b8fe31b593ab8941cc646509",
 }
 
 /** The file of a prompt version. */
