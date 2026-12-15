@@ -9,7 +9,7 @@
   },
   "slug": "publish-benchmark-results-to-a",
   "objective": "Publish benchmark results to a Cloudflare Worker (static viewer pages and captures in R2, run index in D1) with a one-command deploy from scripts/benchmark, so each round's report carries a stable URL",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Approved hosting: a Cloudflare Worker with R2 and D1 on the maintainer's personal workers.dev account; no other platform or account",
@@ -66,5 +66,13 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "agentId": "aea4679a19808221d",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T12:32:28.730Z"
+  },
   "createdAt": "2026-12-15T12:09:46.657Z"
 }
