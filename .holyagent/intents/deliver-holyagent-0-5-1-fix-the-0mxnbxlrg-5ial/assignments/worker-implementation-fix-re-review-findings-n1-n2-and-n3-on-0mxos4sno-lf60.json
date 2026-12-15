@@ -9,7 +9,7 @@
   },
   "slug": "fix-re-review-findings-n1-n2-and-n3-on",
   "objective": "Fix re-review findings N1, N2 and N3 on feat/telemetry-scheduled-sync (worktree /home/user/holyagent-telemetry-schedule, head 1a64b0121) so no environment variable of any run, including setup, can choose the CLI the scheduled job runs, and no file the job loads or folder above it can be altered by another account or group",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "N1: stop taking harness folders from the environment, setup and telemetry register included. The job searches only the account's standard locations plus folders written in the user config (or passed as explicit setup flags, saved in the user config), and the CLAUDE_CONFIG_DIR, BUN_INSTALL, PI_CODING_AGENT_DIR and CODEX_HOME of a run are never saved. Reword docs/telemetry.md to say exactly that, and replace the test that asserts the old behaviour (telemetry-security.test.ts:188-190) with one that reproduces R-B and fails on 1a64b0121",
     "N2: apply the launcher's flaw check (and trustedPath at registration) to every folder from the search root down to the script and to the files it loads (the scripts/ tree including chunks/, empty-bunfig.toml, package.json); test with a 0777 chunks folder (R-C)",
@@ -60,5 +60,13 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxop1hsg-5qga",
+  "specialist": {
+    "agentId": "a7bf6458c0d0572fc",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T14:11:15.830Z"
+  },
   "createdAt": "2026-12-15T14:11:08.436Z"
 }
