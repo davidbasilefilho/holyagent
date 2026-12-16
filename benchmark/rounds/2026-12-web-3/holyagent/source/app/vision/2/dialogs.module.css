@@ -1,0 +1,143 @@
+/* The add, edit and remove dialogs: a card that rises a little and fades, 280 ms each way. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
+  transition: opacity 280ms ease-in-out;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+}
+
+.popup {
+  display: grid;
+  gap: 18px;
+  width: min(34rem, 100%);
+  max-height: 100%;
+  padding: 24px;
+  overflow: auto;
+  border: 1.5px solid var(--edge);
+  border-radius: 32px;
+  background: var(--surface);
+  color: var(--ink);
+  transition:
+    transform 280ms ease-in-out,
+    opacity 280ms ease-in-out;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: translateY(18px) scale(0.97);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: -8px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+/* A fieldset's default min-inline-size is its content, which pushed the form wider than the dialog at 200% zoom. */
+.group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 16px;
+  border: 1.5px solid var(--control);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.choice:hover {
+  background: var(--water);
+}
+
+.choice[data-checked] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* The strong styling of a destructive action sits inside its confirmation, in ink, not coral. */
+.footer .danger {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.footer .danger:hover {
+  background: #062a2f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup[data-starting-style],
+  .popup[data-ending-style] {
+    transform: none;
+  }
+}

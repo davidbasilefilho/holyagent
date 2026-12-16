@@ -1,0 +1,464 @@
+/* The card: one row per hour, four 15-minute cells per row. */
+
+.card {
+  --row-h: 44px;
+  --label-w: 56px;
+
+  min-width: 0;
+  border: solid var(--ink);
+  border-width: 0 2px 2px;
+  background: var(--paper);
+}
+
+/* The black band carries the clipped corner of a punch card. */
+.band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  height: 48px;
+  margin: 0 -2px;
+  padding: 0 var(--s4) 0 var(--s6);
+  background: var(--ink);
+  color: var(--paper);
+  clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%, 0 24px);
+}
+
+.bandTitle {
+  margin: 0;
+  font-size: 19px;
+  font-stretch: 125%;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.clock {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.clockLabel {
+  font-family: var(--display);
+  font-stretch: 75%;
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--grid);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-stretch: 75%;
+  font-weight: 600;
+}
+
+.hold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s4);
+  padding: var(--s3) var(--s4);
+  border-bottom: 2px solid var(--ink);
+}
+
+.holdText {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-size: 15px;
+  font-stretch: 85%;
+  line-height: 1.3;
+}
+
+.holdKeys {
+  color: var(--ink-soft);
+}
+
+.holdActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.holdButton {
+  min-height: 40px;
+}
+
+.body {
+  position: relative;
+}
+
+/* A real table (so it reads as a grid), laid out as one CSS grid row per hour. */
+.grid {
+  display: block;
+  width: 100%;
+  border-collapse: collapse;
+  outline: 0;
+}
+
+.grid tbody {
+  display: block;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--label-w) repeat(4, minmax(0, 1fr));
+  height: var(--row-h);
+  border-bottom: 1px solid var(--grid);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.hour {
+  display: block;
+  padding: var(--s1) 0 0 var(--s3);
+  border-right: 2px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.cell {
+  position: relative;
+  display: block;
+  padding: 0;
+  border-left: 1px solid var(--grid-soft);
+  cursor: pointer;
+  scroll-margin: 96px 0 128px;
+}
+
+.hour + .cell {
+  border-left: 0;
+}
+
+/* The empty slot of a punch card. */
+.cell[data-free]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 6px;
+  margin: -3px 0 0 -7px;
+  border: 1px solid var(--grid);
+  border-radius: 2px;
+}
+
+@media (hover: hover) {
+  .cell[data-free]:hover {
+    background: var(--wash);
+  }
+}
+
+/* The cursor ring in the overlay stands in for the focus outline. */
+.grid .cell:focus-visible,
+.grid .cell:focus {
+  outline: 0;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--label-w) repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(17, var(--row-h));
+  pointer-events: none;
+}
+
+.cellsArea {
+  grid-column: 2 / -1;
+  grid-row: 1 / -1;
+}
+
+.segment {
+  position: relative;
+  z-index: 2;
+  display: block;
+  min-width: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: punch var(--step) both;
+}
+
+.segment[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.segment[data-over] {
+  border-color: var(--over);
+  box-shadow: inset 0 0 0 2px var(--over);
+}
+
+.segment[data-ghost] {
+  border-style: dashed;
+  opacity: 0.4;
+}
+
+.slots {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.slot {
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid var(--grid);
+}
+
+.slot:first-child {
+  border-left: 0;
+}
+
+/* A punched cell: the yellow punches in with a quick scale, then fills in whole steps. */
+.fill {
+  position: absolute;
+  inset: 0;
+  animation: punch var(--step) both;
+}
+
+.fillBar {
+  position: absolute;
+  inset: 0;
+  background: var(--punch);
+  transform: scaleX(var(--f, 1));
+  transform-origin: left center;
+  transition: transform var(--step-slow);
+}
+
+.label {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 16px 2px var(--s2);
+  pointer-events: none;
+}
+
+.title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-width: 0;
+  font-size: 15px;
+  font-stretch: 68%;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.titleText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.segment[data-done] .titleText {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+
+.tick {
+  flex: none;
+  margin-top: -1px;
+}
+
+.meta {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glyph {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  z-index: 1;
+  display: flex;
+}
+
+.preview {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 var(--s2);
+  border: 3px dashed var(--ink);
+  background: rgb(255 255 255 / 0.9);
+}
+
+/* Blocked: hatched, so the warning never depends on a color. */
+.preview[data-clash] {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--paper) 2px 8px);
+}
+
+.previewTitle {
+  max-width: 100%;
+  padding: 0 var(--s1);
+  overflow: hidden;
+  background: var(--paper);
+  font-size: 15px;
+  font-stretch: 68%;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -3px;
+  z-index: 7;
+  width: max-content;
+  max-width: 15rem;
+  padding: 3px var(--s2);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-stretch: 85%;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.preview[data-flip] .tag {
+  right: -3px;
+  left: auto;
+}
+
+.cursor {
+  z-index: 5;
+  opacity: 0;
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px var(--paper);
+}
+
+.cursor[data-visible] {
+  opacity: 1;
+}
+
+.now {
+  position: absolute;
+  top: calc(var(--hours) * var(--row-h));
+  right: 0;
+  left: var(--label-w);
+  z-index: 6;
+  height: 0;
+  border-top: 2px solid var(--ink);
+}
+
+.now::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+  transform: rotate(45deg);
+}
+
+@keyframes punch {
+  from {
+    transform: scale(0.82);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@container (max-width: 699px) {
+  .card {
+    --row-h: 56px;
+    --label-w: 50px;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .hour {
+    padding-left: var(--s2);
+    font-size: 11px;
+  }
+
+  .title {
+    font-size: 14px;
+  }
+
+  .band {
+    padding-left: var(--s5);
+  }
+}
+
+/* On a tablet the card grows to the height of the column beside it. */
+@container (min-width: 700px) and (max-width: 1079px) {
+  .card {
+    --row-h: 60px;
+  }
+}
+
+@container (max-width: 359px) {
+  .card {
+    --label-w: 46px;
+  }
+
+  .hour {
+    padding-left: var(--s1);
+  }
+
+  /* A single cell is about 30px wide here: it keeps its fill and glyph, and the title lives in the readout. */
+  .segment[data-cells="1"] .label {
+    display: none;
+  }
+
+  .band {
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+    height: auto;
+    min-height: 48px;
+    padding-block: var(--s2);
+  }
+
+  .bandTitle {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment,
+  .fill {
+    animation: none;
+  }
+
+  .fillBar {
+    transition: none;
+  }
+}

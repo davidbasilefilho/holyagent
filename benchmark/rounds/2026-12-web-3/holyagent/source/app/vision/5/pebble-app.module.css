@@ -1,0 +1,217 @@
+/*
+ * Pebble: the tokens and the shell. The ground is periwinkle-lilac, the ink is plum, and the
+ * pebble colors live in tones.module.css. One column with a tab bar on a phone; from 720 px the
+ * same panes sit side by side (two, then three) and fill the page.
+ *
+ * Type: Bricolage Grotesque Variable for everything, at a heavy weight for headings, numerals
+ * and labels and at its regular weight for reading. Three weights, not two: the middle one keeps
+ * small titles legible on the pastel pebbles.
+ */
+
+.root {
+  --ground: #cfc9f9;
+  --groove: #e9e6fd;
+  --paper: #f6f4ff;
+  --sand: #c3bcf2;
+  --ink: #2b1241;
+  --ink2: #4b3571;
+  --danger: #a1123f;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --w-semi: 650;
+  --w-heavy: 800;
+
+  /* The layout follows the width of this box, not of the window, so it also holds when the page
+     itself is scaled (browser zoom, or a scaled capture) and the window query would not move. */
+  container: pebble / inline-size;
+  position: relative;
+  display: block;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--ink);
+  color-scheme: light;
+  caret-color: var(--ink);
+  font-family: "Bricolage Grotesque Variable", var(--font-sans), system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  scrollbar-color: var(--ink2) transparent;
+  scrollbar-width: thin;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  & ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* On a phone only the chosen pane shows; from 720 px all of them do. */
+.pane:not([data-active]) {
+  display: none;
+}
+
+.rail {
+  display: contents;
+}
+
+/* The bottom tab bar of the phone layout. */
+
+.tabbar {
+  position: relative;
+  display: grid;
+  grid-column: 1;
+  grid-row: 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+  border-top: 3px solid var(--ink);
+  border-radius: 28px 32px 0 0;
+  background: var(--paper);
+}
+
+.indicator {
+  position: absolute;
+  top: var(--active-tab-top);
+  left: 0;
+  z-index: 0;
+  width: var(--active-tab-width);
+  height: var(--active-tab-height);
+  border-radius: 24px 20px 26px 22px;
+  background: var(--ink);
+  transform: translateX(var(--active-tab-left));
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 320ms var(--spring);
+  }
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 60px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: var(--w-heavy);
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-active] {
+    color: var(--paper);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 220ms var(--spring);
+
+    &:active {
+      transform: scale(0.94);
+    }
+  }
+}
+
+.tabText {
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+}
+
+.tabClock {
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
+@container pebble (min-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .pane:not([data-active]) {
+    display: flex;
+  }
+
+  .tabbar {
+    display: none;
+  }
+
+  .today {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    grid-row: 1;
+    gap: 16px;
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .focus,
+  .week {
+    flex: none;
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@container pebble (min-width: 1100px) {
+  .shell {
+    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.9fr) minmax(320px, 1fr);
+  }
+
+  .rail {
+    display: contents;
+  }
+
+  .focus {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .week {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "models": {
+    "claude-opus-5-5": {
+      "input": 162,
+      "output": 77406,
+      "cacheCreation": 170392,
+      "cacheRead": 8480856,
+      "costUsd": 4.608075200000001
+    },
+    "claude-sonnet-5-5": {
+      "input": 14080,
+      "output": 1433386,
+      "cacheCreation": 2292260,
+      "cacheRead": 123404304,
+      "costUsd": 35.87149040000003
+    }
+  },
+  "tokens": {
+    "input": 14242,
+    "output": 1510792,
+    "cacheCreation": 2462652,
+    "cacheRead": 131885160
+  },
+  "costUsd": 40.479565600000036,
+  "turns": 17,
+  "wakes": 4,
+  "durationMs": 169922,
+  "apiMs": 11060011,
+  "subagents": {
+    "spawned": 5,
+    "completed": 5,
+    "failed": 0,
+    "stopped": 0,
+    "unfinished": 0,
+    "byType": {
+      "holyagent:default-visual": 5
+    }
+  },
+  "permissionDenials": {
+    "total": 0,
+    "byTool": {}
+  },
+  "idle": {
+    "thresholdMs": 60000,
+    "gaps": 3,
+    "totalMs": 425419,
+    "longestMs": 235231
+  }
+}

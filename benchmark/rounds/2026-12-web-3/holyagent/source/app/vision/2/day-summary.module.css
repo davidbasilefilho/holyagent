@@ -1,0 +1,43 @@
+/* The day's tide in the header: a word for the level, a gauge and the figures. */
+
+.tide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-width: 0;
+}
+
+.phase {
+  flex: none;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.gauge {
+  --kelp-soft: var(--kelp);
+  position: relative;
+  flex: 1 1 10rem;
+  max-width: 34rem;
+  height: 16px;
+  overflow: hidden;
+  border: 1.5px solid var(--control);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.figures {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.figures strong {
+  color: var(--ink);
+  font-weight: 600;
+}

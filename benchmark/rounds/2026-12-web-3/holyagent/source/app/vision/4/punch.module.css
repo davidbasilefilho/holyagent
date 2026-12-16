@@ -1,0 +1,413 @@
+/* Punch: the page, its three columns and how they fold down to a phone. */
+
+.root {
+  --bar-h: 64px;
+
+  container-type: inline-size;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.root[data-dragging],
+.root[data-dragging] * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---- the date and the view switch ---- */
+
+.dateRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s3) var(--s5);
+  /* The top gap leaves room for the command message that hangs off the bar. */
+  padding: 40px var(--s5) var(--s4);
+}
+
+.date {
+  margin: 0;
+  font-size: clamp(2.75rem, 7cqi, 5.5rem);
+  font-stretch: 125%;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+}
+
+.summary {
+  display: flex;
+  gap: var(--s5);
+  margin: 0 auto 0 var(--s2);
+}
+
+.summary div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary dt {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.summary dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  margin-left: auto;
+  border: 2px solid var(--ink);
+}
+
+.tab {
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-stretch: 75%;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab + .tab {
+  border-left: 2px solid var(--ink);
+}
+
+@media (hover: hover) {
+  .tab:hover:not([data-active]) {
+    background: var(--wash);
+  }
+}
+
+.tab[data-active] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* A white ring would disappear against the page; inset it on the chosen tab. */
+.tab:focus-visible {
+  outline-offset: -6px;
+}
+
+.tab[data-active]:focus-visible {
+  outline-color: var(--paper);
+}
+
+/* ---- today: queue | card | focus ---- */
+
+.today,
+.weekPanel {
+  display: grid;
+  align-items: start;
+  gap: var(--s5);
+  padding: 0 var(--s5) var(--s7);
+  outline: 0;
+}
+
+.today {
+  grid-template-columns: 18.5rem minmax(0, 1fr) 21rem;
+}
+
+.weekPanel {
+  grid-template-columns: minmax(0, 1fr) 21rem;
+}
+
+.left,
+.readoutSlot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+/* The side columns stay in view while the card scrolls, with room inside for focus rings. */
+.left,
+.readoutSlot {
+  position: sticky;
+  top: calc(var(--bar-h) + var(--s4));
+  max-height: calc(100dvh - var(--bar-h) - var(--s5));
+  margin: -8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.weekSlot {
+  min-width: 0;
+}
+
+.matrixSlot {
+  min-width: 0;
+}
+
+.queueSlot,
+.commandSlot {
+  min-width: 0;
+}
+
+/* ---- the phone bar ---- */
+
+.bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 25;
+  display: none;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.bottom .bottomButton {
+  width: 48px;
+  height: 48px;
+}
+
+.mini {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.miniTitle {
+  overflow: hidden;
+  font-size: 15px;
+  font-stretch: 75%;
+  font-weight: 800;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.miniState {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.miniDigits {
+  margin: 0;
+  font-size: 30px;
+  font-stretch: 125%;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.miniDigits[data-over] {
+  color: var(--over);
+}
+
+/* ---- the drag ghost, portaled to the body ---- */
+
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: min(18rem, calc(100vw - var(--s5)));
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 4px 4px 0 var(--ink);
+  pointer-events: none;
+}
+
+.ghostTitle {
+  overflow: hidden;
+  font-size: 16px;
+  font-stretch: 70%;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ghostLength {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- tablet: card beside one column of focus and queue ---- */
+
+@container (min-width: 700px) and (max-width: 1079px) {
+  .today {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .left {
+    display: contents;
+  }
+
+  .matrixSlot {
+    grid-row: 1 / span 3;
+    grid-column: 1;
+  }
+
+  .readoutSlot {
+    position: static;
+    grid-row: 1;
+    grid-column: 2;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .queueSlot {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .commandSlot {
+    grid-row: 4;
+    grid-column: 1 / -1;
+  }
+
+  .weekPanel {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+
+  .weekPanel .readoutSlot {
+    grid-column: 2;
+    position: sticky;
+    top: calc(var(--bar-h) + var(--s4));
+    max-height: calc(100dvh - var(--bar-h) - var(--s5));
+    margin: -8px;
+    padding: 8px;
+    overflow-y: auto;
+  }
+}
+
+/* ---- phone: one column, card first, the bar at the bottom ---- */
+
+@container (max-width: 699px) {
+  .root {
+    --bar-h: 60px;
+  }
+
+  .dateRow {
+    padding: 40px var(--s3) var(--s3);
+  }
+
+  .summary {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .today,
+  .weekPanel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+    padding: 0 var(--s3) var(--s5);
+  }
+
+  .left {
+    display: contents;
+  }
+
+  .matrixSlot {
+    order: 1;
+  }
+
+  .readoutSlot {
+    position: static;
+    order: 2;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .queueSlot {
+    order: 3;
+  }
+
+  .commandSlot {
+    order: 4;
+  }
+
+  .weekSlot {
+    order: 1;
+  }
+
+  .bottom {
+    display: flex;
+  }
+
+  .tab {
+    padding: 0 var(--s3);
+  }
+}
+
+/* Far narrower than a phone (a phone at 200% zoom): drop what cannot fit, keep every action. */
+@container (max-width: 359px) {
+  .date {
+    font-size: 2.25rem;
+  }
+
+  .summary {
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s4);
+  }
+
+  .tab {
+    padding: 0 var(--s2);
+    font-size: 15px;
+  }
+
+  .mini {
+    display: none;
+  }
+
+  .miniDigits {
+    margin-left: auto;
+    font-size: 16px;
+    font-stretch: 100%;
+  }
+
+  .bottom {
+    padding: var(--s2);
+  }
+
+  .bottom .bottomButton {
+    width: 44px;
+    height: 44px;
+  }
+}

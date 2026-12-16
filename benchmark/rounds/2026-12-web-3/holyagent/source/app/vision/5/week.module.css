@@ -1,0 +1,364 @@
+/*
+ * The weekly review: each day a stack of pebbles (focused time by category) inside a dashed
+ * outline (the planned time), a few written highlights and the same numbers as a table.
+ */
+
+.week {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+  margin: 12px 12px 0;
+  padding: 20px 14px 32px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-radius: 36px 40px 0 0;
+  background: var(--paper);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) transparent;
+}
+
+.header {
+  display: grid;
+  gap: 10px;
+  padding-inline: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: var(--w-heavy);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: var(--w-heavy);
+  line-height: 1.2;
+  text-align: left;
+}
+
+.lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.lead strong,
+.highlightList strong {
+  font-weight: var(--w-heavy);
+}
+
+/* The chart. */
+
+.chart {
+  position: relative;
+  padding-left: 32px;
+}
+
+.grid {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 32px;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 2px dotted rgb(75 53 113 / 0.34);
+}
+
+.markLabel {
+  position: absolute;
+  top: -10px;
+  right: 100%;
+  margin-right: 6px;
+  color: var(--ink2);
+  font-size: 0.75rem;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.columns {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 1px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 1px 8px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-pressed] {
+    background: var(--groove);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  @media (hover: hover) {
+    &:hover:not([data-pressed]) {
+      background: rgb(207 201 249 / 0.45);
+    }
+  }
+}
+
+.plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+}
+
+.planned {
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  left: 6%;
+  border: 2px dashed var(--ink2);
+  border-radius: 14px;
+}
+
+.stack {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 78%;
+}
+
+.segment {
+  border: 2px solid var(--edge);
+  border-radius: 11px 13px 10px 12px;
+  background: var(--fill);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.55);
+}
+
+.dayLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.dayName {
+  font-weight: var(--w-semi);
+}
+
+.dayDate {
+  color: var(--ink2);
+}
+
+.column[data-today] .dayName {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.75rem;
+}
+
+/* Legend and day detail. */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 0.8125rem;
+  list-style: none;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  border: 2px solid var(--edge);
+  border-radius: 55% 45% 52% 48% / 50% 55% 45% 50%;
+  background: var(--fill);
+}
+
+.swatchPlanned {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  border: 2px dashed var(--ink2);
+  border-radius: 5px;
+}
+
+.detail {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  border-radius: 30px 26px 32px 26px;
+  background: var(--groove);
+}
+
+.detailLine {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.breakdown {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.breakItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breakName {
+  flex: 1;
+}
+
+.note {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+/* Highlights. */
+
+.highlights {
+  display: grid;
+  gap: 12px;
+  padding-inline: 6px;
+}
+
+.highlightList {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  list-style: none;
+}
+
+/* The numbers. */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table caption {
+  padding: 0 6px 8px;
+}
+
+.table th,
+.table td {
+  padding: 10px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  color: var(--ink2);
+  font-weight: var(--w-semi);
+}
+
+.table tbody tr {
+  border-top: 2px dotted rgb(75 53 113 / 0.28);
+}
+
+.table tbody th,
+.table tfoot th {
+  font-weight: var(--w-semi);
+}
+
+.table tr[data-selected] > * {
+  background: var(--groove);
+}
+
+.table tfoot tr {
+  border-top: 2.5px solid var(--ink);
+  font-weight: var(--w-heavy);
+}
+
+.table tfoot th {
+  font-weight: var(--w-heavy);
+}
+
+.of {
+  color: var(--ink2);
+  font-weight: 400;
+}
+
+.tag {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: var(--w-semi);
+  white-space: nowrap;
+}
+
+/* Below 300 px the table gives up whole words before it gives up the page width. */
+@container pebble (max-width: 299px) {
+  .week {
+    margin-inline: 8px;
+    padding-inline: 8px;
+  }
+
+  .table {
+    font-size: 0.75rem;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: 2px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container pebble (min-width: 720px) {
+  .week {
+    margin: 0;
+    padding: 24px 20px 32px;
+    border-radius: 36px 40px 32px 32px;
+  }
+}

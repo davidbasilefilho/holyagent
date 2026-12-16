@@ -1,0 +1,142 @@
+
+== desktop 1280 ==
+PASS  example tasks on the timeline
+PASS  unscheduled list shows four tasks
+PASS  mid-drag slot preview shows the snapped time  (3:30–4:30 PM / Free)
+PASS  drop schedules the task at 3:30 PM
+PASS  drop is announced  (Read the caching paper scheduled for 3:30 PM to 4:30 PM.)
+PASS  inbox lost the scheduled task
+PASS  overlap is called out in the preview  (2:30–3:30 PM / Overlaps Design review with Mara)
+PASS  a move to 2:30 PM is applied
+PASS  drop on the inbox unschedules
+PASS  Escape cancels a pointer drag
+PASS  keyboard preview is visible and moves by 15 minutes  (10:15–10:30 AM / Overlaps Write the onboarding guide)
+PASS  each keyboard step is announced  (10:15 AM to 10:30 AM. Overlaps Write the onboarding guide.)
+PASS  keyboard preview stays in view
+PASS  Enter places the task  (Book the dentist scheduled for 10:15 AM to 10:30 AM. Overlaps Write the onboarding guide )
+PASS  focus follows the task to its block  (t-dentist)
+PASS  Escape cancels a keyboard move  (Move cancelled. Book the dentist was not moved.)
+PASS  completing sets the checkbox
+PASS  completing can be undone
+PASS  empty submit shows an inline error and focuses the title
+PASS  a new task lands in the inbox  (Added Prepare the quarterly report to the inbox. )
+PASS  editing renames the task
+PASS  Keep task leaves the task
+PASS  confirming removes the task
+PASS  start counts down live  (70:00 -> 69:58)
+PASS  progress fill shows on the task's block
+PASS  start is announced  (Focus started on Write the onboarding guide. 1 h 10 min left of 1 h 30 min.)
+PASS  pause freezes the countdown
+PASS  resume continues
+PASS  stop returns to ready  (Focus stopped. 20 min focused on Write the onboarding guide. )
+PASS  week table shows seven days and a footer
+PASS  desktop 1280: no horizontal scroll
+PASS  desktop 1280: console clean, no remote requests
+
+== desktop 1280 reduced ==
+PASS  example tasks on the timeline
+PASS  unscheduled list shows four tasks
+PASS  mid-drag slot preview shows the snapped time  (3:30–4:30 PM / Free)
+PASS  drop schedules the task at 3:30 PM
+PASS  drop is announced  (Read the caching paper scheduled for 3:30 PM to 4:30 PM.)
+PASS  inbox lost the scheduled task
+PASS  overlap is called out in the preview  (2:30–3:30 PM / Overlaps Design review with Mara)
+PASS  a move to 2:30 PM is applied
+PASS  drop on the inbox unschedules
+PASS  Escape cancels a pointer drag
+PASS  keyboard preview is visible and moves by 15 minutes  (10:15–10:30 AM / Overlaps Write the onboarding guide)
+PASS  each keyboard step is announced  (10:15 AM to 10:30 AM. Overlaps Write the onboarding guide.)
+PASS  keyboard preview stays in view
+PASS  Enter places the task  (Book the dentist scheduled for 10:15 AM to 10:30 AM. Overlaps Write the onboarding guide )
+PASS  focus follows the task to its block  (t-dentist)
+PASS  Escape cancels a keyboard move  (Move cancelled. Book the dentist was not moved.)
+PASS  completing sets the checkbox
+PASS  completing can be undone
+PASS  empty submit shows an inline error and focuses the title
+PASS  a new task lands in the inbox  (Added Prepare the quarterly report to the inbox. )
+PASS  editing renames the task
+PASS  Keep task leaves the task
+PASS  confirming removes the task
+PASS  start counts down live  (70:00 -> 69:58)
+PASS  progress fill shows on the task's block
+PASS  start is announced  (Focus started on Write the onboarding guide. 1 h 10 min left of 1 h 30 min.)
+PASS  pause freezes the countdown
+PASS  resume continues
+PASS  stop returns to ready  (Focus stopped. 20 min focused on Write the onboarding guide. )
+PASS  week table shows seven days and a footer
+PASS  reduced motion removes the block slide  (0s)
+PASS  desktop 1280 reduced: no horizontal scroll
+PASS  desktop 1280 reduced: console clean, no remote requests
+
+== overtime 1280 ==
+PASS  overtime shows a plus and counts past the plan  (+01:00)
+PASS  the end of the planned time is announced  (Planned time is up for Write the onboarding guide. The timer keeps counting as overtime. )
+PASS  the week view keeps a running timer in sight
+PASS  overtime 1280: no horizontal scroll
+PASS  overtime 1280: console clean, no remote requests
+
+== keyboard traversal 1280 ==
+PASS  every tab stop shows a focus outline
+PASS  every tab stop has a name  (44 stops)
+   tab        Plan
+   button     Add task
+   checkbox   Mark Send November invoices as done
+   button     Move Send November invoices
+   button     Start focus on Send November invoices
+   button     More actions for Send November invoices
+   checkbox   Mark Read the caching paper as done
+   button     Move Read the caching paper
+   button     Start focus on Read the caching paper
+   button     More actions for Read the caching paper
+   checkbox   Mark Book the dentist as done
+   button     Move Book the dentist
+   button     Start focus on Book the dentist
+   button     More actions for Book the dentist
+   checkbox   Mark Clear the inbox as done
+   button     Move Clear the inbox
+   button     Start focus on Clear the inbox
+   button     More actions for Clear the inbox
+   button     Jump to now
+   checkbox   Mark Team stand-up as done
+   button     Move Team stand-up, 9:00 AM to 9:15 AM, Meeting
+   button     More actions for Team stand-up
+   checkbox   Mark Write the onboarding guide as done
+   button     Move Write the onboarding guide, 9:30 AM to 11:00 AM, Deep work
+   button     Start focus on Write the onboarding guide
+   button     More actions for Write the onboarding guide
+   checkbox   Mark Run along the river as done
+   button     Move Run along the river, 12:30 PM to 1:15 PM, Health
+   button     Start focus on Run along the river
+   button     More actions for Run along the river
+   checkbox   Mark Design review with Mara as done
+   button     Move Design review with Mara, 2:00 PM to 3:00 PM, Meeting
+   button     Start focus on Design review with Mara
+   button     More actions for Design review with Mara
+   combobox   Task to focus on
+   button     Start focus
+   tab        Plan
+   button     Add task
+   checkbox   Mark Send November invoices as done
+   button     Move Send November invoices
+   button     Start focus on Send November invoices
+   button     More actions for Send November invoices
+   checkbox   Mark Read the caching paper as done
+   button     Move Read the caching paper
+PASS  keyboard traversal 1280: no horizontal scroll
+PASS  keyboard traversal 1280: console clean, no remote requests
+
+== tablet 768 ==
+PASS  focus panel stays in view while the timeline scrolls
+PASS  tablet 768: no horizontal scroll
+PASS  tablet 768: console clean, no remote requests
+
+== phone 375 ==
+PASS  phone shows three tabs
+PASS  sticky segmented control stays in view mid-scroll
+PASS  inbox collapses on a phone
+PASS  dragging near the bottom edge scrolls the page  (scrollY 718)
+PASS  phone drop schedules the task  (Book the dentist scheduled for 12:45 PM to 1:00 PM. Overlaps Run along the river )
+PASS  phone 375: no horizontal scroll
+PASS  phone 375: console clean, no remote requests
+
+all checks passed

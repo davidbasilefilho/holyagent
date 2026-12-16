@@ -1,0 +1,157 @@
+/* The selected task, its focus controls and its actions: the one lifted surface of the page. */
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s5);
+  border-radius: var(--r-lg);
+  background: var(--face);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--cat, var(--ink-soft));
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.kindIcon {
+  display: inline-flex;
+}
+
+.doneLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: 0;
+}
+
+.facts > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+
+.focus {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hairline);
+}
+
+.subhead {
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.over {
+  margin: 0;
+  color: var(--amber);
+  font-size: var(--t-xs);
+}
+
+.over:empty {
+  display: none;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.buttons > button {
+  flex: 1 1 8rem;
+}
+
+.switch {
+  justify-self: start;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--hairline);
+}
+
+.actions > :last-child {
+  grid-column: 1 / -1;
+}
+
+@container stage (max-width: 300px) {
+  .panel {
+    padding: var(--s4) var(--s3);
+  }
+
+  .top {
+    flex-wrap: wrap;
+  }
+
+  .actions,
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.title:focus-visible {
+  border-radius: var(--r-sm);
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}

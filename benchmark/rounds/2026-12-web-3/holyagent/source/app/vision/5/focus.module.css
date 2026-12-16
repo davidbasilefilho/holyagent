@@ -1,0 +1,359 @@
+/*
+ * Focus: a jar on a shelf, big numerals under it and the controls. The jar is the focal point.
+ * The water level is --rise (set from focused over planned time); the drift and sway run only
+ * while the timer runs and only without reduced motion.
+ */
+
+.focus {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 16px 28px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) transparent;
+}
+
+.title {
+  align-self: flex-start;
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: var(--w-heavy);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  width: min(100%, 360px);
+}
+
+.pickLabel {
+  color: var(--ink2);
+  font-size: 0.875rem;
+  font-weight: var(--w-semi);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 28px 24px 28px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--w-semi);
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  &[data-disabled] {
+    cursor: default;
+    background: var(--groove);
+  }
+}
+
+.pickSwatch {
+  flex: none;
+  width: 24px;
+  height: 22px;
+  border: 2px solid var(--edge);
+  border-radius: 55% 45% 52% 48% / 50% 55% 45% 50%;
+  background: var(--fill);
+}
+
+.pickValue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.positioner {
+  z-index: 70;
+}
+
+.selectPopup {
+  min-width: var(--anchor-width);
+  max-height: min(var(--available-height), 360px);
+  padding: 6px;
+  overflow-y: auto;
+  border: 2px solid var(--ink);
+  border-radius: 28px 24px 28px 24px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 0 rgb(43 18 65 / 0.2);
+  transform-origin: var(--transform-origin);
+  transition: opacity 140ms ease;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 140ms ease,
+      transform 260ms var(--spring);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      transform: scale(0.9);
+    }
+  }
+}
+
+.selectList {
+  outline: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &[data-highlighted] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+
+.optionText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--w-semi);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionLength {
+  flex: none;
+  font-size: 0.8125rem;
+}
+
+.optionCheck {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+}
+
+/* The jar. */
+
+.stage {
+  width: min(100%, 250px);
+}
+
+.jar {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.glass {
+  fill: var(--paper);
+}
+
+.rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.lid {
+  fill: var(--ink);
+}
+
+.shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.ticks path {
+  fill: none;
+  stroke: var(--ink2);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.rise {
+  transform: translateY(var(--rise, 228px));
+}
+
+.jar[data-empty] .rise {
+  opacity: 0;
+}
+
+.slosh {
+  transform-origin: 120px 60px;
+}
+
+.waterBody {
+  fill: var(--deep);
+}
+
+.waveFront {
+  fill: var(--deep);
+  stroke: var(--edge);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.waveBack {
+  fill: var(--fill);
+  stroke: var(--edge);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transform: translateY(-7px);
+}
+
+.stones ellipse {
+  fill: var(--fill);
+  stroke: var(--edge);
+  stroke-width: 4;
+}
+
+.shelf {
+  width: 88%;
+  height: 16px;
+  margin: -8px auto 0;
+  border-radius: 999px;
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    transition: transform 420ms linear;
+  }
+
+  .jar[data-running] .slosh {
+    animation: slosh 4.8s ease-in-out infinite alternate;
+  }
+
+  .jar[data-running] .waveFront {
+    animation: driftForward 2.8s linear infinite;
+  }
+
+  .jar[data-running] .waveBack {
+    animation: driftBack 4.2s linear infinite;
+  }
+}
+
+@keyframes slosh {
+  from {
+    transform: rotate(-1.4deg);
+  }
+
+  to {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes driftForward {
+  to {
+    transform: translateX(80px);
+  }
+}
+
+@keyframes driftBack {
+  from {
+    transform: translate(80px, -7px);
+  }
+
+  to {
+    transform: translate(0, -7px);
+  }
+}
+
+/* The numerals. */
+
+.readout {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  text-align: center;
+}
+
+.time {
+  margin: 0;
+  font-size: clamp(2.75rem, 25cqi, 6.5rem);
+  font-weight: var(--w-heavy);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.digit,
+.mark {
+  display: inline-block;
+  text-align: center;
+}
+
+.digit {
+  width: 0.62em;
+}
+
+.mark {
+  width: 0.34em;
+}
+
+.status {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(100%, 360px);
+}
+
+.emptyText {
+  margin: 0;
+  font-size: 1.125rem;
+}

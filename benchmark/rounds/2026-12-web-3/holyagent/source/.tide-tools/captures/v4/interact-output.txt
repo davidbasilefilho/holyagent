@@ -1,0 +1,128 @@
+grid aria snapshot (first lines):
+- grid "Today's timeline in 15-minute slots":
+  - rowgroup:
+    - row "6 AM 6:00 AM, free 6:15 AM, free 6:30 AM, free 6:45 AM, free":
+      - rowheader "6 AM"
+      - gridcell "6:00 AM, free"
+      - gridcell "6:15 AM, free"
+      - gridcell "6:30 AM, free"
+      - gridcell "6:45 AM, free"
+PASS desktop: four example tasks start on the card
+PASS desktop: four tasks wait in the queue | Send November invoicesAdmin30 min / Read the caching paperDeep work1 h / Book the dentistPersonal15 min / Clear the inboxAdmin30 min
+PASS desktop: slot preview follows the pointer
+PASS desktop: ghost follows the pointer
+PASS desktop: pointer drop from queue schedules at the snapped slot | start=930
+PASS desktop: queue shrank
+PASS desktop: preview says it would overlap | Overlaps Write the onboarding guide
+PASS desktop: a clashing drop is refused
+PASS desktop: Enter on the grip picks up and moves focus to the card
+  live region after pick up: Picked up Clear the inbox, 30 min. 4:00 PM to 4:30 PM. Free. Arrow keys move it by 15 minutes, up and down by an hour. Enter places it. Escape cancels.
+  live region at clash: 2:00 PM to 2:30 PM. Overlaps Design review with Mara.
+PASS desktop: live region reports the overlap
+PASS desktop: Enter on a clash does not place
+  live region at free slot: 7:15 PM to 7:45 PM. Free. 
+PASS desktop: Enter places the held task | start=1155
+  live region after place: Placed Clear the inbox from 7:15 PM to 7:45 PM.
+PASS desktop: dragging a scheduled task moves it | start=960
+PASS desktop: dropping on the queue unschedules | Design review with MaraMeeting1 h / Read the caching paperDeep work1 h / Book the dentistPersonal15 min
+PASS desktop: Escape cancels and focus returns to the grip | Pick up Book the dentist, 15 min, to place it on the card
+PASS desktop: card cursor Enter picks up a scheduled task and moves it | start=960
+PASS desktop: empty title shows an inline error and focuses the field
+PASS desktop: adding puts the task in the queue | Design review with MaraMeeting1 h / Read the caching paperDeep work1 h / Book the dentistPersonal15 min / Prep sprint notesMeeting45 min
+PASS desktop: dialog closed after adding
+PASS desktop: editing the length checks for overlap inline | 1 h 30 min from 9:00 AM overlaps Write the onboarding guide. Pick a shorter length, or move that task first.
+PASS desktop: saving an edit updates the card
+PASS desktop: queue check box completes a task
+PASS desktop: readout check box toggles done | was done: true
+PASS desktop: keep task leaves it in place
+PASS desktop: confirmed removal deletes the task
+PASS desktop: timer counts down live | 29:59 -> 29:58
+PASS desktop: pause holds the time | 29:58 / 29:58
+PASS desktop: stop ends the session
+PASS desktop: overtime shows +time in red | +1:01
+PASS desktop: console clean, no remote request, no horizontal scroll
+PASS commands: slash focuses the command bar
+PASS commands: add Call Sam 30m admin | Send November invoicesAdmin30 min / Read the caching paperDeep work1 h / Book the dentistPersonal15 min / Clear the inboxAdmin30 min / Call SamAdmin30 min
+PASS commands: start invoices runs the timer and places the task | state=Running
+PASS commands: pause
+PASS commands: resume
+PASS commands: stop
+PASS commands: done invoices
+PASS commands: add with a time places it | start=1140
+PASS commands: unknown command explains itself | "foo" is not a command. Try add, start, pause, resume, stop, done or week.
+PASS commands: schedule onto a taken slot is refused | 9:00 AM is taken by Team stand-up and Write the onboarding guide.
+PASS commands: remove opens the confirmation
+PASS commands: week opens the review and the address says so
+PASS commands: today returns
+PASS commands: row menu places in the next free slot | start=1200
+PASS commands: console clean, no remote request, no horizontal scroll
+  45 tab stops: button:Focus the command bar > input:punch-command > button:Run command > button:Actions > button:New task > button:Today > span:Send November invoices, done > button:Pick up Send November invoices, 30 min, to place it on the card > button:Send November invoicesAdmin3 > button:Actions for Send November invoices > span:Read the caching paper, done > button:Pick up Read the caching paper, 1 h, to place it on the card > button:Read the caching paperDeep w > button:Actions for Read the caching paper > span:Book the dentist, done > button:Pick up Book the dentist, 15 min, to place it on the card > button:Book the dentistPersonal15 m > button:Actions for Book the dentist > span:Clear the inbox, done > button:Pick up Clear the inbox, 30 min, to place it on the card > button:Clear the inboxAdmin30 min > button:Actions for Clear the inbox > button:add > button:start > button:pause > button:resume > button:stop > button:done > button:schedule > button:unschedule > button:edit > button:remove > button:week > td:9:00 AM, Team stand-up, starts here, 15 min, done > button:Start focus > span:Write the onboarding guide, done > button:Edit > button:Back to queue > button:Remove > button:Focus the command bar > input:punch-command > button:Run command > button:Actions > button:New task > button:Today
+PASS keys: every tab stop shows a focus ring
+PASS keys: console clean, no remote request, no horizontal scroll
+PASS week-desktop: tab opens the review, address has #week
+PASS week-desktop: heatmap hours add up to each day's focused minutes | {"out":[295,210,340,250,185,75,40],"count":119,"filled":64}
+PASS week-desktop: table has a row per past day | rows=7
+PASS week-desktop: reload at #week keeps the review
+PASS week-desktop: console clean, no remote request, no horizontal scroll
+PASS week-phone: tab opens the review, address has #week
+PASS week-phone: heatmap hours add up to each day's focused minutes | {"out":[295,210,340,250,185,75,40],"count":119,"filled":64}
+PASS week-phone: table has a row per past day | rows=7
+PASS week-phone: reload at #week keeps the review
+PASS week-phone: console clean, no remote request, no horizontal scroll
+PASS phone: the drag ghost stays inside the viewport | {"x":8,"y":288.09375,"width":244.546875,"height":37}
+PASS phone: pointer drag with edge scrolling places the task | start=930
+PASS phone: bottom bar shows the running timer
+PASS phone: console clean, no remote request, no horizontal scroll
+PASS tablet: tablet pointer drag places the task | start=930
+PASS tablet: console clean, no remote request, no horizontal scroll
+grid aria snapshot (first lines):
+- grid "Today's timeline in 15-minute slots":
+  - rowgroup:
+    - row "6 AM 6:00 AM, free 6:15 AM, free 6:30 AM, free 6:45 AM, free":
+      - rowheader "6 AM"
+      - gridcell "6:00 AM, free"
+      - gridcell "6:15 AM, free"
+      - gridcell "6:30 AM, free"
+      - gridcell "6:45 AM, free"
+PASS reduced-desktop: four example tasks start on the card
+PASS reduced-desktop: four tasks wait in the queue | Send November invoicesAdmin30 min / Read the caching paperDeep work1 h / Book the dentistPersonal15 min / Clear the inboxAdmin30 min
+PASS reduced-desktop: slot preview follows the pointer
+PASS reduced-desktop: ghost follows the pointer
+PASS reduced-desktop: pointer drop from queue schedules at the snapped slot | start=930
+PASS reduced-desktop: queue shrank
+PASS reduced-desktop: preview says it would overlap | Overlaps Write the onboarding guide
+PASS reduced-desktop: a clashing drop is refused
+PASS reduced-desktop: Enter on the grip picks up and moves focus to the card
+  live region after pick up: Picked up Clear the inbox, 30 min. 4:00 PM to 4:30 PM. Free. Arrow keys move it by 15 minutes, up and down by an hour. Enter places it. Escape cancels.
+  live region at clash: 2:00 PM to 2:30 PM. Overlaps Design review with Mara.
+PASS reduced-desktop: live region reports the overlap
+PASS reduced-desktop: Enter on a clash does not place
+  live region at free slot: 7:15 PM to 7:45 PM. Free. 
+PASS reduced-desktop: Enter places the held task | start=1155
+  live region after place: Placed Clear the inbox from 7:15 PM to 7:45 PM.
+PASS reduced-desktop: dragging a scheduled task moves it | start=960
+PASS reduced-desktop: dropping on the queue unschedules | Design review with MaraMeeting1 h / Read the caching paperDeep work1 h / Book the dentistPersonal15 min
+PASS reduced-desktop: Escape cancels and focus returns to the grip | Pick up Book the dentist, 15 min, to place it on the card
+PASS reduced-desktop: card cursor Enter picks up a scheduled task and moves it | start=960
+PASS reduced-desktop: empty title shows an inline error and focuses the field
+PASS reduced-desktop: adding puts the task in the queue | Design review with MaraMeeting1 h / Read the caching paperDeep work1 h / Book the dentistPersonal15 min / Prep sprint notesMeeting45 min
+PASS reduced-desktop: dialog closed after adding
+PASS reduced-desktop: editing the length checks for overlap inline | 1 h 30 min from 9:00 AM overlaps Write the onboarding guide. Pick a shorter length, or move that task first.
+PASS reduced-desktop: saving an edit updates the card
+PASS reduced-desktop: queue check box completes a task
+PASS reduced-desktop: readout check box toggles done | was done: true
+PASS reduced-desktop: keep task leaves it in place
+PASS reduced-desktop: confirmed removal deletes the task
+PASS reduced-desktop: timer counts down live | 29:59 -> 29:58
+PASS reduced-desktop: pause holds the time | 29:58 / 29:58
+PASS reduced-desktop: stop ends the session
+PASS reduced-desktop: overtime shows +time in red | +1:01
+PASS reduced-desktop: console clean, no remote request, no horizontal scroll
+PASS reduced-week: tab opens the review, address has #week
+PASS reduced-week: heatmap hours add up to each day's focused minutes | {"out":[295,210,340,250,185,75,40],"count":119,"filled":64}
+PASS reduced-week: table has a row per past day | rows=7
+PASS reduced-week: reload at #week keeps the review
+PASS reduced-week: console clean, no remote request, no horizontal scroll
+PASS reduced: card animations and fills are instant | {"animation":"none","transition":"0s"}
+PASS reduced-probe: console clean, no remote request, no horizontal scroll
+ALL CLEAN
