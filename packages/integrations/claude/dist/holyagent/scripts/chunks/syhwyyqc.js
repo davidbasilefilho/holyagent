@@ -65,7 +65,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./k42hz0te.js";
+} from "./x2aa512s.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,
@@ -129,7 +129,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./r99m2d7c.js";
+} from "./0p64mnm3.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -142,11 +142,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
 } from "./6022gsxm.js";
-import"./03gzax3r.js";
+import"./m0v545pc.js";
 import"./baen604p.js";
 import {
   reconcileSchedule2
-} from "./r5t2t0h6.js";
+} from "./6bzgmvfe.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -156,7 +156,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./5sg7wx7g.js";
+} from "./984z9pyc.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -5193,7 +5193,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./s3xx7mc5.js"));
+var repository = () => promise(() => import("./jy7chee6.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

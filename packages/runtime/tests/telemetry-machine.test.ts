@@ -194,6 +194,20 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(await runs(claude, NEW)).toBe("kept\n")
   })
 
+  test("a shared id another run makes while this one decides to make it stands, and this run takes it", async () => {
+    const { claude, pi } = folders()
+    // The run between its read of the shared file (none) and its write of it: the preferred id is
+    // looked for there, and another run that started at the same moment makes the file meanwhile.
+    const other = Effect.promise(async () => {
+      await writeId(sharedFile(), OLD)
+      return undefined
+    })
+    expect(await Effect.runPromise(ensureMachineId(pi, sharedFile(), other))).toBe(OLD)
+    expect(await idIn(sharedFile())).toBe(OLD)
+    expect(await idIn(join(pi, MACHINE_FILE))).toBe(OLD)
+    expect(await ensure(claude)).toBe(OLD)
+  })
+
   test("is not used without a home, and a shared file that cannot be written leaves each folder its own id", async () => {
     const { claude, pi } = folders()
     await writeId(join(claude, MACHINE_FILE), OLD)

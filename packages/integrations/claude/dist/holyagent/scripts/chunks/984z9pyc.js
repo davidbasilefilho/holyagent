@@ -7,14 +7,14 @@ import {
   isMachineId2,
   sharedMachineFile2,
   readMachineId2
-} from "./03gzax3r.js";
+} from "./m0v545pc.js";
 import {
   telemetryConfigured2
 } from "./baen604p.js";
 import {
   readSharedRemote,
   hasOrigin
-} from "./r99m2d7c.js";
+} from "./0p64mnm3.js";
 import {
   HARNESSES,
   telemetryFolder,

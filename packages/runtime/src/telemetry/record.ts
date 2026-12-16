@@ -376,13 +376,13 @@ const registerSoon = (context: RunContext, script: string) =>
 
 /**
  * Appends the record of a run to the run file of `machine` in `folder` (the folders are made the
- * first time), and gives the folder of the machine and the record's time.
+ * first time), and gives the folder of the machine and the record's line without its newline.
  */
 const write = (
   context: RunContext,
   folder: string,
   machine: string,
-): Effect.Effect<{ readonly directory: string; readonly at: string }, unknown> => {
+): Effect.Effect<{ readonly directory: string; readonly line: string }, unknown> => {
   const at = new Date().toISOString()
   const record: RunRecord = {
     at,
@@ -405,7 +405,7 @@ const write = (
         appendFileSync(file, line)
       }),
     ),
-    Effect.as({ directory, at }),
+    Effect.as({ directory, line: line.trimEnd() }),
   )
 }
 
@@ -422,8 +422,8 @@ const append = (
         ? adoptSoon(folder, context, script).pipe(Effect.andThen(registerSoon(context, script)))
         : Effect.void,
     ),
-    Effect.flatMap(({ directory, at }) =>
-      autosync ? cloudSync(context, folder, script, directory, at) : Effect.void,
+    Effect.flatMap(({ directory, line }) =>
+      autosync ? cloudSync(context, folder, script, directory, line) : Effect.void,
     ),
     Effect.ignore,
   )
@@ -438,14 +438,17 @@ const TAIL_BYTES = 64 * 1024
 
 /**
  * Whether a record that no sync has taken is in `directory` besides the one `own` run has just
- * written: a record of another run (the sync's own are not counted, since a sync records itself
- * after it has sent) written after the start of the last successful sync (see {@link SENT_FILE}; a
- * folder that never synced has none, so every record counts). The newest two run files are looked
- * at, so the first turn after UTC midnight still sees the last ones of the day before, and only the
- * end of each, so the check reads at most {@link TAIL_BYTES} of a file and starts no process.
+ * written, given as its line of the file and not by its time, since another run can record in the
+ * same millisecond: one occurrence of that line is this run's own. A record of another run (the
+ * sync's own are not counted, since a sync records itself after it has sent) written after the
+ * start of the last successful sync (see {@link SENT_FILE}; a folder that never synced has none, so
+ * every record counts). The newest two run files are looked at, so the first turn after UTC
+ * midnight still sees the last ones of the day before, and only the end of each, so the check reads
+ * at most {@link TAIL_BYTES} of a file and starts no process.
  */
 const hasUnsent = (folder: string, directory: string, own: string): Effect.Effect<boolean> =>
   Effect.gen(function* () {
+    let ownSeen = false
     const sent = yield* Effect.try(() => statSync(join(folder, SENT_FILE)).mtimeMs).pipe(
       Effect.orElseSucceed(() => 0),
     )
@@ -468,11 +471,14 @@ const hasUnsent = (folder: string, directory: string, own: string): Effect.Effec
           .text(),
       ).pipe(Effect.orElseSucceed(() => ""))
       const found = tail.split("\n").some((text) => {
+        if (text === own && !ownSeen) {
+          ownSeen = true
+          return false
+        }
         const decoded = decodeLine(text)
         return (
           decoded._tag === "Some" &&
           decoded.value.command !== SYNC_COMMAND &&
-          decoded.value.at !== own &&
           Date.parse(decoded.value.at) > sent
         )
       })

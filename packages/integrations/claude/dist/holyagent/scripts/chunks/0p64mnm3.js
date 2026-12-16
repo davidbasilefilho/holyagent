@@ -7,7 +7,7 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./03gzax3r.js";
+} from "./m0v545pc.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
@@ -544,13 +544,14 @@ var write = (context, folder, machine) => {
   return try_(() => appendFileSync(file, line)).pipe(catch_(() => try_(() => {
     mkdirSync3(directory, { recursive: true });
     appendFileSync(file, line);
-  })), as({ directory, at }));
+  })), as({ directory, line: line.trimEnd() }));
 };
-var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => write(context, folder, machine)), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_), ignore);
+var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => write(context, folder, machine)), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_), ignore);
 var Sent = Struct({ at: String2, command: String2 });
 var decodeLine = decodeUnknownOption(fromJsonString(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen(function* () {
+  let ownSeen = false;
   const sent = yield* try_(() => statSync(join4(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed(() => 0));
   const files = yield* try_(() => readdirSync2(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join4(directory, name))).pipe(orElseSucceed(() => []));
   for (const file of files) {
@@ -563,8 +564,12 @@ var hasUnsent = (folder, directory, own) => gen(function* () {
     const tail = yield* tryPromise(() => Bun.file(file).slice(Math.max(0, size - TAIL_BYTES), size).text()).pipe(orElseSucceed(() => ""));
     const found = tail.split(`
 `).some((text) => {
+      if (text === own && !ownSeen) {
+        ownSeen = true;
+        return false;
+      }
       const decoded = decodeLine(text);
-      return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && decoded.value.at !== own && Date.parse(decoded.value.at) > sent;
+      return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && Date.parse(decoded.value.at) > sent;
     });
     if (found)
       return true;
