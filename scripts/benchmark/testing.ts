@@ -1,3 +1,4 @@
+import type { SessionMetrics } from "./metrics.ts"
 import type { CaptureReport, Condition, Gate, Manifest } from "./schema.ts"
 import { GATES, VISION_COUNT, WIDTHS } from "./schema.ts"
 
@@ -59,4 +60,20 @@ export const aCapture = (runId: string, status: Gate["status"]): CaptureReport =
     })),
   ).flat(),
   video: "captures/interaction.webm",
+})
+
+/** The measurements of a finished session: one model, no subagents, no denial. */
+export const aMetrics = (overrides: Partial<SessionMetrics> = {}): SessionMetrics => ({
+  models: {
+    "claude-opus": { input: 1, output: 2, cacheCreation: 3, cacheRead: 4, costUsd: 3.2 },
+  },
+  tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
+  costUsd: 3.2,
+  turns: 30,
+  wakes: 0,
+  durationMs: 1000,
+  apiMs: 800,
+  subagents: { spawned: 0, completed: 0, failed: 0, stopped: 0, unfinished: 0, byType: {} },
+  permissionDenials: { total: 0, byTool: {} },
+  ...overrides,
 })

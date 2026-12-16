@@ -56,6 +56,19 @@ describe("manifest decoding", () => {
     expect(older.timeoutMs).toBeUndefined()
   })
 
+  test("a reused run names the run it came from, and only a baseline from another round can", async () => {
+    const reused = aManifest("baseline", {
+      round: "r2",
+      reusedFrom: { round: "r1", runId: "baseline-web-r1" },
+    })
+    const decoded = await Effect.runPromise(decodeManifest("m", text(reused)))
+    expect(decoded.reusedFrom).toEqual({ round: "r1", runId: "baseline-web-r1" })
+    const own = { ...reused, reusedFrom: { round: "r2", runId: "baseline-web-r1" } }
+    const holy = { ...aManifest("holyagent"), reusedFrom: reused.reusedFrom }
+    for (const bad of [own, holy, { ...reused, reusedFrom: { round: "r1" } }])
+      expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
+  })
+
   test("an unknown field is refused at the top level and inside the cell", async () => {
     const top = await failure(decodeManifest("m", text({ ...aManifest("holyagent"), extra: 1 })))
     expect(top._tag).toBe("RecordInvalid")

@@ -71,7 +71,7 @@ const fixFor = (scope: Scope, cloud: boolean, channel: string | undefined) =>
     : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``
 
 const checkSettings = (file: string, scope: Scope, cloud: boolean, channel: string | undefined) =>
-  missingSettingKeys(file, cloud, scope === "project").pipe(
+  missingSettingKeys(file, cloud, scope === "project", channel).pipe(
     Effect.map((missing) =>
       missing.length === 0
         ? pass("settings", file)
@@ -86,19 +86,17 @@ interface ClaudeTarget {
   readonly scope: Scope
 }
 
-const checks = (env: Env, target: ClaudeTarget | undefined) =>
-  Effect.flatMap(savedChannel(env), (channel) =>
-    Effect.all([
-      checkBun,
-      checkCtx7(
-        env,
-        inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX,
-      ),
-      ...(target === undefined
-        ? []
-        : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
-    ]),
-  )
+const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | undefined) =>
+  Effect.all([
+    checkBun,
+    checkCtx7(
+      env,
+      inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX,
+    ),
+    ...(target === undefined
+      ? []
+      : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
+  ])
 
 /**
  * Checks the environment HolyAgent needs, one line per check: `bun` on PATH, Context7 availability
@@ -114,12 +112,13 @@ const checks = (env: Env, target: ClaudeTarget | undefined) =>
  * behind a failing check run first, their lines come before the checks, and the checks then run
  * again; Bun, Pi, Node and the Pi packages are never installed, so the Pi lines are read once and
  * name the command that fixes them. The report is ok when no check fails. In a claude.ai cloud
- * session the plugin entries are not required, and a failing user settings or ctx7 line names the
- * environment setup script that fixes it from the next new session ({@link cloudFix}); `--fix`
- * still repairs the files, which a running session does not reread. An integration that is off
- * (`claude.enable`, `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included
- * (Claude Code's settings check and repair, or every Pi check), and one `~` line at the end says it
- * is off; `bun` and `ctx7`, which every integration shares, are still checked.
+ * session the plugin entries are required only for a saved `dev` or exact-version channel (see
+ * `cloudPluginDefaults`), and a failing user settings or ctx7 line names the environment setup
+ * script that fixes it from the next new session ({@link cloudFix}); `--fix` still repairs the
+ * files, which a running session does not reread. An integration that is off (`claude.enable`,
+ * `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included (Claude Code's
+ * settings check and repair, or every Pi check), and one `~` line at the end says it is off; `bun`
+ * and `ctx7`, which every integration shares, are still checked.
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -139,6 +138,7 @@ export const doctor = Effect.fn("doctor")(function* (
   const cwd = options.cwd ?? process.cwd()
   const form = options.form ?? DEFAULT_FORM_CHOICE
   const cloud = inCloudSession(env)
+  const channel = yield* savedChannel(env)
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface)
   const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined
   // An integration that is off is skipped whole and named once, last (see integrationOffLine).
@@ -219,7 +219,7 @@ export const doctor = Effect.fn("doctor")(function* (
   // Like setup, name a git top-level that was refused; the settings check names the file used.
   const noted = (lines: ReadonlyArray<string>) =>
     located?.notice === undefined ? lines : [hint(`${scope} settings: ${located.notice}`), ...lines]
-  const before = yield* checks(env, target)
+  const before = yield* checks(env, target, channel)
   const failing = (name: string) => before.some((line) => line.startsWith(`FAIL ${name}:`))
   const fixes =
     options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : []
@@ -236,6 +236,7 @@ export const doctor = Effect.fn("doctor")(function* (
             recommend: false,
             reapplyEffort: false,
             cloud,
+            ...(channel === undefined ? {} : { channel }),
             shared: scope === "project",
             dryRun: false,
           }),
@@ -243,7 +244,7 @@ export const doctor = Effect.fn("doctor")(function* (
       : []
   const ran = [...fixes, ...settingsFixes]
   const lines = noted([
-    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target))]),
+    ...(ran.length === 0 ? before : [...ran, ...(yield* checks(env, target, channel))]),
     ...pi,
     ...offLines,
   ])

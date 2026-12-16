@@ -20612,7 +20612,7 @@ var decodeConfig, savedChannel = (env) => try_2(() => readFileSync2(userConfigFi
   return value !== undefined && isReleaseChannel(value) ? value : undefined;
 }), orElseSucceed2(() => {
   return;
-}));
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
 var init_channel = __esm(() => {
   init_dist();
   init_release_channel();
@@ -21186,14 +21186,27 @@ var init_record2 = __esm(() => {
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? [] : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo, ref } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    { path: ["enabledPlugins", SYNCED_PLUGIN_ID], value: false }
+  ];
+}, cloudPluginNote = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
+}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
       return true;
     return isJsonObject(models) && models[path[1] ?? ""] === undefined;
   });
-}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
+}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
@@ -21202,7 +21215,7 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
-  ...cloud ? [] : [
+  ...cloud ? cloudPluginDefaults(channel) : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
       value: { source: { source: "github", repo: MARKETPLACE.repo } }
@@ -21220,7 +21233,35 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
     case "replaced":
       return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
-}, RETIRED_WINDOW, retireWindow, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
+}, RETIRED_WINDOW, ownedPluginEntry = (entry, settings, record) => {
+  const name = entry.path.join(".");
+  const current = valueAt2(settings, entry.path);
+  return CLOUD_PLUGIN_PATHS.has(name) && current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+}, retireWindow = (existing, record) => {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = record.some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
+  const [settings] = take3(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
+    removed: true,
+    forget: true
+  };
+}, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
   let current = node;
   for (const key of path) {
     if (!isJsonObject(current))
@@ -21280,10 +21321,17 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
 var init_settings4 = __esm(() => {
   init_dist();
   init_release_channel();
+  init_channel();
   init_json_file();
   init_record2();
   MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
   PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
+  SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`;
+  CLOUD_PLUGIN_PATHS = new Set([
+    `extraKnownMarketplaces.${MARKETPLACE.name}`,
+    `enabledPlugins.${PLUGIN_ID}`,
+    `enabledPlugins.${SYNCED_PLUGIN_ID}`
+  ]);
   CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
   CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
   CACHE_TTLS = ["1h", "5m"];
@@ -21315,48 +21363,24 @@ var init_settings4 = __esm(() => {
     path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
     value: 450000
   };
-  retireWindow = fn2("retireWindow")(function* (env, file, existing) {
-    const { path, value } = RETIRED_WINDOW;
-    const name = path.join(".");
-    const current = valueAt2(existing, path);
-    const stays = (line, forget = false) => ({
-      settings: existing,
-      line,
-      removed: false,
-      forget
-    });
-    const recorded = (yield* readRecorded(env, file)).some((item) => item.path.join(".") === name && equals(item.value, value));
-    if (!recorded)
-      return stays();
-    if (current === undefined)
-      return stays(undefined, true);
-    if (!equals(current, value))
-      return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
-    const [settings] = take3(existing, path, 0, value);
-    return {
-      settings,
-      line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
-      removed: true,
-      forget: true
-    };
-  });
   mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     const { file, env } = options;
     const read = yield* readJsonObject(file);
-    const retirement = yield* retireWindow(env, file, read);
+    const record = yield* readRecorded(env, file);
+    const retirement = retireWindow(read, record);
     const choice = options.choices?.gitInstructions;
     const shared = options.shared === true;
     const answer = options.choices?.compaction;
     const compaction = shared || answer === "keep" ? answer : undefined;
-    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
-    const defaults = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
+    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
+    const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
+    const defaults = required.map((entry) => ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
     const added = entries.filter((entry) => entry.status === "added").length;
     const replaced = names.size - added;
     const removed = retirement.removed ? 1 : 0;
     if (added + replaced + removed > 0 && !options.dryRun) {
-      yield* readRecorded(env, file);
       yield* writeJsonObject(file, merged);
       yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
     }
@@ -21416,9 +21440,9 @@ var init_settings4 = __esm(() => {
     const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
     return [file, ...removals.map(describeRemoval), summary];
   });
-  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
+  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -25290,6 +25314,7 @@ var init_steps = __esm(() => {
   init_identity();
   init_browser_use();
   init_capabilities2();
+  init_channel();
   init_context7();
   init_ctx7_anonymous();
   init_device_toolchains();
@@ -25412,6 +25437,7 @@ var init_steps = __esm(() => {
     }
     const cloud = inCloudSession(env);
     const cloudSettings = cloud || options.cloud === true;
+    const channel = cloudSettings ? yield* savedChannel(env) : undefined;
     const piLauncher = {
       cwd: piOptions.cwd,
       ...piOnly ? { t3Settings: t3SettingsFile(env) } : {},
@@ -25548,14 +25574,11 @@ var init_steps = __esm(() => {
           subagentCacheTtl: options.subagentCacheTtl,
           ...options.claude === undefined ? {} : { choices: options.claude },
           cloud: cloudSettings,
+          ...channel === undefined ? {} : { channel },
           shared: scope === "project",
           reapplyEffort: options.keepEffort !== true,
           dryRun: options.dryRun
-        }).pipe(map5((lines) => cloudSettings ? [
-          ...lines.slice(0, 1),
-          hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
-          ...lines.slice(1)
-        ] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
+        }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
       ]
     ];
     const total = plan.filter((step) => ("run" in step)).length;
@@ -25591,11 +25614,11 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`", checkBun, checkCt
     case "missing":
       return fail8("ctx7", `not found on PATH, in Bun's bin directory, or installed by mise; ${fix}`);
   }
-}), fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project").pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message)))), checks = (env, target) => flatMap2(savedChannel(env), (channel) => all2([
+}), fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``, checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message)))), checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-])), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
+]), doctor, doctorLineOk = (line) => !line.startsWith("FAIL ") && !line.startsWith("! ");
 var init_doctor = __esm(() => {
   init_dist();
   init_identity();
@@ -25622,6 +25645,7 @@ var init_doctor = __esm(() => {
     const cwd = options.cwd ?? process.cwd();
     const form = options.form ?? DEFAULT_FORM_CHOICE;
     const cloud = inCloudSession(env);
+    const channel = yield* savedChannel(env);
     const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface);
     const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined;
     const claudeOn = yield* integrationEnabled(env, "claude");
@@ -25674,7 +25698,7 @@ var init_doctor = __esm(() => {
     }
     const target = located === undefined ? undefined : { file: located.file, scope };
     const noted = (lines) => located?.notice === undefined ? lines : [hint(`${scope} settings: ${located.notice}`), ...lines];
-    const before = yield* checks(env, target);
+    const before = yield* checks(env, target, channel);
     const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
     const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
     const settingsFixes = target !== undefined && options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
@@ -25684,12 +25708,13 @@ var init_doctor = __esm(() => {
       recommend: false,
       reapplyEffort: false,
       cloud,
+      ...channel === undefined ? {} : { channel },
       shared: scope === "project",
       dryRun: false
     })) : [];
     const ran = [...fixes, ...settingsFixes];
     const lines = noted([
-      ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target)],
+      ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target, channel)],
       ...pi,
       ...offLines
     ]);
@@ -28920,18 +28945,19 @@ import { basename as basename10 } from "path";
 var setupLacks = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
-  const gaps = fn2("gaps")(function* (file) {
+  const gaps = fn2("gaps")(function* (file, channel) {
     const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
-    return (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
+    return (yield* missingSettingKeys(file, cloud, false, channel)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
   });
-  const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
+  const lacking = (file, channel) => gaps(file, channel).pipe(map5((found) => found), orElseSucceed2(() => {
     return;
   }));
   const missing = gen2(function* () {
-    const user = yield* gaps(userFiles(env).settings);
+    const channel = cloud ? yield* savedChannel(env) : undefined;
+    const user = yield* gaps(userFiles(env).settings, channel);
     if (cwd === undefined || user.length === 0)
       return user;
-    const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
+    const others = yield* all2((yield* projectSettingsFiles(cwd)).map((file) => lacking(file, channel)));
     return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
   });
   return missing.pipe(orElseSucceed2(() => []), map5((keys) => [
@@ -29028,7 +29054,32 @@ var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => 
   return writeFileAtomic(cloudRunFile(env), JSON.stringify(run));
 }), ignore2), readCloudRun = (env) => try_2(() => readFileSync3(cloudRunFile(env), "utf8")).pipe(map5((text) => getOrUndefined(decodeRun(text))), orElseSucceed2(() => {
   return;
-})), cloudRunNotice = (env, setup) => gen2(function* () {
+})), decodeManifest, loadedPluginVersion = (env) => {
+  const root = env.CLAUDE_PLUGIN_ROOT;
+  return root === undefined || root === "" ? succeed6(undefined) : try_2(() => readFileSync3(join45(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(map5((text) => getOrUndefined(decodeManifest(text))?.version), orElseSucceed2(() => {
+    return;
+  }));
+}, cloudPluginCheck = (env, running) => inCloudSession(env) ? gen2(function* () {
+  const loaded = (yield* loadedPluginVersion(env)) ?? running;
+  return loaded === undefined ? undefined : comparePlugin(yield* readCloudRun(env), loaded);
+}) : succeed6(undefined), comparePlugin = (run, loaded) => {
+  const channel = run?.channel ?? undefined;
+  if (run === undefined || channel === undefined || pluginRef(channel) === undefined)
+    return;
+  const have = releaseCore(loaded);
+  const want = releaseCore(run.version);
+  if (have === undefined || want === undefined)
+    return;
+  if (have === want)
+    return {
+      ok: true,
+      text: `the loaded plugin ${loaded} is the one channel ${channel} runs (${run.version})`
+    };
+  return {
+    ok: false,
+    text: `this session loaded the HolyAgent plugin ${loaded}, but channel ${channel} runs ${run.version}; ${cloudFix(channel)}, which writes the settings that load that plugin; if that line is already the setup script, turn off the HolyAgent plugin that claude.ai syncs from the account (it follows main) and start a new session`
+  };
+}, cloudRunNotice = (env, setup) => gen2(function* () {
   if (!inCloudSession(env) || !(yield* integrationEnabled(env, "claude")))
     return;
   const skill = "Load the holyagent:setup skill before the user's task.";
@@ -29037,7 +29088,9 @@ var MAX_LINES = 3, MAX_LINE = 200, CloudRun, decodeRun, cloudRunFile = (env) => 
     return setup !== undefined && namesCloudSetupLine(setup) ? undefined : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`;
   if (run.failed.length > 0)
     return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`;
-  return;
+  const loaded = yield* loadedPluginVersion(env);
+  const plugin = loaded === undefined ? undefined : comparePlugin(run, loaded);
+  return plugin === undefined || plugin.ok ? undefined : `holyagent: ${plugin.text}. Tell the user once.`;
 });
 var init_cloud_run = __esm(() => {
   init_dist();
@@ -29056,6 +29109,7 @@ var init_cloud_run = __esm(() => {
   decodeRun = decodeUnknownOption2(fromJsonString2(CloudRun), {
     onExcessProperty: "error"
   });
+  decodeManifest = decodeUnknownOption2(fromJsonString2(Struct({ version: String6 })));
 });
 
 var init_cloud_run2 = __esm(() => {
@@ -33241,6 +33295,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -34013,6 +34070,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -34299,6 +34359,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -34558,6 +34621,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -34623,7 +34689,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 ### Motion
 
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
-- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
 
 ### Themed browser surfaces
@@ -37751,6 +37817,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -38196,6 +38265,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -38355,6 +38427,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -38553,6 +38628,9 @@ Models tend to ship cramped or misaligned spacing that a glance at the whole pag
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -38618,7 +38696,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 ### Motion
 
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
-- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
 
 ### Themed browser surfaces
@@ -43272,7 +43350,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       fingerprint = "fingerprint" in plan ? plan.fingerprint : undefined;
     return plan;
   });
-}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, telemetryChoices, channelChoice, withChannel, SUMMARY, beforeSummary = (lines, extra) => {
+}, codexCommand, CAPABILITY_NAMES, switchFlag, CLAUDE_CHOICE_FLAGS, GitFlag, CompactionFlag, claudeChoices, capabilitySwitches, telemetryChoices, channelChoice, withChannel, withChannelStep = (report, step) => step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok }, SUMMARY, beforeSummary = (lines, extra) => {
   const last = lines.at(-1);
   return last !== undefined && SUMMARY.test(last) ? [...lines.slice(0, -1), ...extra, last] : [...lines, ...extra];
 }, withTelemetry, withTelemetryChoices, formOf, DOCTOR_USAGE = "doctor [--scope user|project|local] [--form headless|normal] [--fix]", setupCommand = (target, usage = INTERNAL_USAGE) => {
@@ -43292,7 +43370,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
+      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins on the latest channel or none, because claude.ai syncs the plugin itself from main (so does --cloud outside one), and with them on the dev channel or an exact version, so the session loads that release's plugin; a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -43353,6 +43431,18 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
           hint: `Usage: holyagent ${usage}`
         });
       const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf2(env);
+      const channelOptions = {
+        env,
+        choice: channel,
+        dryRun: booleanFlag(args, "dry-run"),
+        remind: cloudRun,
+        ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
+      };
+      let channelApplied;
+      const channelOnce = fn2("channelOnce")(function* () {
+        channelApplied ??= yield* channelStep(channelOptions);
+        return channelApplied;
+      });
       const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
         env,
         harness: telemetryHarness,
@@ -43362,13 +43452,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
         undo: booleanFlag(args, "undo") && resolved.scope === "user",
         cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
-      }).pipe(flatMap2((applied) => booleanFlag(args, "undo") ? succeed6(applied) : withChannel(applied, {
-        env,
-        choice: channel,
-        dryRun: booleanFlag(args, "dry-run"),
-        remind: cloudRun,
-        ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
-      })));
+      }).pipe(flatMap2((applied) => booleanFlag(args, "undo") ? succeed6(applied) : map5(channelOnce(), (step) => withChannelStep(applied, step))));
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -43420,6 +43504,12 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
       let piReviewGeneration = 0;
       const apply = (choices, chosen, notes = [], selected) => gen2(function* () {
         const selectedTarget = selected?.target ?? target;
+        const cloudApply = selected === undefined && cloudRun && !booleanFlag(args, "undo");
+        if (cloudApply)
+          yield* channelOnce();
+        const preview = cloudApply && booleanFlag(args, "dry-run") && channel !== undefined && channel !== (yield* savedChannel(env)) ? [
+          hint(`cloud: this preview shows the plugin entries of the saved channel, not of --channel ${channel}; a run without --dry-run saves it first`)
+        ] : [];
         const capture = selected?.reviewPiProfile === "capture";
         const generation = capture ? ++piReviewGeneration : piReviewGeneration;
         if (capture)
@@ -43459,6 +43549,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, coreContext2 = (cwd, env) => ({
             hint(`scope: ${describeScope(resolved)}`),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...notes,
+            ...preview,
             ...report.lines
           ]
         };
@@ -43697,6 +43788,7 @@ var init_setup3 = __esm(() => {
   init_capabilities3();
   init_directive2();
   init_browse_handoff();
+  init_channel2();
   init_cloud_run2();
   init_setup2();
   init_errors9();
@@ -43745,7 +43837,7 @@ var init_setup3 = __esm(() => {
   TELEMETRY_NOTES = [
     "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-    "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
+    "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
   SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
   INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
@@ -43902,8 +43994,7 @@ var init_setup3 = __esm(() => {
     })));
   });
   withChannel = fn2("withChannel")(function* (report, options) {
-    const step = yield* channelStep(options);
-    return step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok };
+    return withChannelStep(report, yield* channelStep(options));
   });
   SUMMARY = /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/;
   withTelemetry = fn2("withTelemetry")(function* (report, options) {
@@ -43959,7 +44050,7 @@ var init_setup3 = __esm(() => {
       flags: { scope: "string", fix: "boolean", form: "string" },
       stateless: true,
       positionals: 0,
-      run: ({ args, env, cwd, t3Workflow }) => gen2(function* () {
+      run: ({ args, env, cwd, t3Workflow, surface }) => gen2(function* () {
         const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
         if (resolved instanceof SetupFailure) {
           return printed2({ lines: [fail8("scope", resolved.message)], ok: false });
@@ -43971,12 +44062,16 @@ var init_setup3 = __esm(() => {
           scope: resolved.scope,
           form
         });
+        const plugin = !t3Workflow && (yield* integrationEnabled(env, "claude")) ? yield* cloudPluginCheck(env, surface === "public" ? undefined : version) : undefined;
+        const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail8)("plugin", plugin.text)];
         return printed2({
           ...report,
+          ok: report.ok && plugin?.ok !== false,
           lines: [
             pass("scope", describeScope(resolved)),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-            ...report.lines
+            ...report.lines,
+            ...pluginLine
           ]
         });
       }).pipe(provide4(shellLive(env)))
@@ -44004,7 +44099,7 @@ var init_setup3 = __esm(() => {
         "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
         "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
         "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
+        `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
         "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
         "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
         "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",

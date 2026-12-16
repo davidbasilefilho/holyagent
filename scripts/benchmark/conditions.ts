@@ -29,9 +29,12 @@ export const baselineSetup = (frontendDesignDir: string): ConditionSetup => ({
 /** How a session is started, apart from its condition. */
 export interface SessionOptions {
   readonly model: string
-  readonly effort: string
+  /** The effort level; undefined leaves `--effort` out. */
+  readonly effort: string | undefined
   /** The run's own settings file ({@link sandboxSettings}), kept outside the workspace. */
   readonly settingsFile: string
+  /** Ends the session after this many turns (`--max-turns`); undefined sets no limit. */
+  readonly maxTurns?: number | undefined
 }
 
 /**
@@ -58,8 +61,8 @@ export const claudeArguments = (setup: ConditionSetup, options: SessionOptions) 
   "--verbose",
   "--model",
   options.model,
-  "--effort",
-  options.effort,
+  ...(options.effort === undefined ? [] : ["--effort", options.effort]),
+  ...(options.maxTurns === undefined ? [] : ["--max-turns", String(options.maxTurns)]),
   "--permission-mode",
   "dontAsk",
   "--setting-sources",
@@ -143,6 +146,17 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
     blockWritesOutsideWorkingDirectories: true,
   },
 })
+
+/**
+ * The text of a session's settings file: {@link sandboxSettings} for the run's install cache and the
+ * folders its commands may read (the toolchain's and the condition's own plugin folders).
+ */
+export const sessionSettingsText = (
+  cacheDirectory: string,
+  toolchainDirs: ReadonlyArray<string>,
+  setup: ConditionSetup,
+) =>
+  `${JSON.stringify(sandboxSettings(cacheDirectory, [...toolchainDirs, ...setup.pluginDirs]), undefined, 2)}\n`
 
 /**
  * What a session's environment adds to the maintainer's own: the install cache moves into the run

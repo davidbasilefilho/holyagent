@@ -1272,6 +1272,18 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "by pointer alone where the platform has one, and with a screen reader",
   },
+  "R-DESIGN-MOTION-ORIGIN": {
+    section: "design-core/core.md",
+    phrase: "Transitions are origin-aware",
+  },
+  "R-DESIGN-MOTION-EXIT": {
+    section: "design-core/core.md",
+    phrase: "Every enter has a matching exit",
+  },
+  "R-DESIGN-MOTION-RESIZE": {
+    section: "design-core/core.md",
+    phrase: "lay the content out once at its final size, and reveal it as the element grows",
+  },
   "R-HILLCLIMB-QUALITIES": {
     section: HILLCLIMB,
     phrase: "each named quality is a user criterion with its own check",

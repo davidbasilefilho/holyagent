@@ -149,6 +149,9 @@ const facts = (manifest: Manifest) => {
     ],
     ["Cost", manifest.costUsd === null ? "not reported" : `$${manifest.costUsd.toFixed(2)}`],
     ["Tries", String(manifest.attempts.length)],
+    ...(manifest.reusedFrom === undefined
+      ? []
+      : [["Reused from", `${manifest.reusedFrom.round}/${manifest.reusedFrom.runId}`] as const]),
   ]
   return `<table>${rows.map(([name, value]) => `<tr><th>${esc(name)}</th><td>${esc(value)}</td></tr>`).join("")}</table>`
 }

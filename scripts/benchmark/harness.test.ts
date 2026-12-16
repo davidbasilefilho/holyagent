@@ -147,7 +147,7 @@ if (mode === "plan") {
   console.log(JSON.stringify({ type: "result", subtype: "success", is_error: true, result: "You've hit your weekly limit · resets Mon 12:00am" }))
   process.exit(1)
 }
-console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "ok", num_turns: 3, total_cost_usd: 0.5, usage: { input_tokens: 1, output_tokens: 2 } }))
+console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "ok", num_turns: 3, total_cost_usd: 0.5, usage: { input_tokens: 1, output_tokens: 2 }, modelUsage: { "claude-opus": { inputTokens: 1, outputTokens: 2, costUSD: 0.4 }, "claude-haiku": { inputTokens: 5, outputTokens: 6, costUSD: 0.1 } } }))
 `
 
 describe("the Claude Code harness", () => {
@@ -197,6 +197,41 @@ describe("the Claude Code harness", () => {
       expect(seen.args).toContain("--plugin-dir")
       expect(seen.args).not.toContain("--bare")
       expect(await readFile(join(dir, "session.jsonl"), "utf8")).toContain('"subtype":"init"')
+    })
+  })
+
+  test("the outcome carries the session's metrics, with the tokens of every model", async () => {
+    await withFake(async (dir) => {
+      await writeFile(join(dir, "prompt.md"), "x")
+      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
+      const outcome = await Effect.runPromise(harness.run(input(dir)))
+      expect(outcome).toMatchObject({
+        _tag: "Finished",
+        tokens: { input: 6, output: 8 },
+        metrics: {
+          models: { "claude-opus": { output: 2, costUsd: 0.4 }, "claude-haiku": { output: 6 } },
+          idle: { gaps: 0 },
+        },
+      })
+    })
+  })
+
+  test("an effort and a turn limit are passed only when given", async () => {
+    await withFake(async (dir) => {
+      await writeFile(join(dir, "prompt.md"), "x")
+      const harness = claudeHarness(join(dir, "claude"), { PATH: process.env["PATH"] })
+      const seen = async () =>
+        (JSON.parse(await readFile(join(dir, "seen.json"), "utf8")) as { args: Array<string> }).args
+      await Effect.runPromise(harness.run(input(dir)))
+      expect(await seen()).toContain("--effort")
+      expect(await seen()).not.toContain("--max-turns")
+      await Effect.runPromise(harness.run({ ...input(dir), effort: undefined, maxTurns: 6 }))
+      const args = await seen()
+      expect(args).not.toContain("--effort")
+      expect(args.slice(args.indexOf("--max-turns"), args.indexOf("--max-turns") + 2)).toEqual([
+        "--max-turns",
+        "6",
+      ])
     })
   })
 
