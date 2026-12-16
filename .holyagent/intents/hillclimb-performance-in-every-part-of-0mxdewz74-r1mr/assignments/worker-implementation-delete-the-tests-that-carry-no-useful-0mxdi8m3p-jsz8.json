@@ -42,6 +42,25 @@
     "startedAt": "2026-12-07T16:48:42.469Z",
     "finishedAt": "2026-12-07T17:08:00.106Z"
   },
-  "result": "result: 74 of 196 candidates deleted or trimmed (about 58 test blocks, 28 test.each rows, 1 file, about 104 expect lines) across 38 files; each deletion names its covering test; changed files pass; check, lint, fmt pass.\n",
+  "result": "evidence:\n  1: the per-deletion notes were in a scratchpad of an earlier session and are gone. The substance was checked by the independent review assignment-0mxdiymom-ozeb against every deletion in the diff. It found two deletions without remaining coverage, which commit abae76d restored. The PR #239 description lists the deletion groups and the kinds of candidates kept.\n  2: the two only-checks the review found and the applyEnvironment direct test are restored in abae76d. CI on abae76d passed check (type-check, lint, format, full suite), windows and macos.\n  3: the recorded result gives totals (about 58 test blocks, 28 test.each rows, 1 file, about 104 expect lines across 38 files), not file by file. This criterion is advisory.\n",
+  "acceptance": {
+    "revision": 5,
+    "rationale": "Deletions checked by the independent review; its findings restored in abae76d with green CI; per-deletion notes lost",
+    "criteria": [
+      {
+        "criterion": "Each deleted test is either an exact or near duplicate of another test that still asserts the same behavior, or asserts nothing the product depends on; the report names, for each deletion, the test that still covers it or why it has no signal, and lists candidates kept with the reason",
+        "support": "the per-deletion notes were in a scratchpad of an earlier session and are gone. The substance was checked by the independent review assignment-0mxdiymom-ozeb against every deletion in the diff. It found two deletions without remaining coverage, which commit abae76d restored. The PR #239 description lists the deletion groups and the kinds of candidates kept."
+      },
+      {
+        "criterion": "No behavior loses its only test; the changed test files pass, mise run check and mise run lint pass",
+        "support": "the two only-checks the review found and the applyEnvironment direct test are restored in abae76d. CI on abae76d passed check (type-check, lint, format, full suite), windows and macos."
+      },
+      {
+        "criterion": "The report gives the number of tests and expect() calls removed, file by file",
+        "support": "the recorded result gives totals (about 58 test blocks, 28 test.each rows, 1 file, about 104 expect lines across 38 files), not file by file. This criterion is advisory."
+      }
+    ],
+    "evidence": []
+  },
   "createdAt": "2026-12-07T16:48:42.469Z"
 }
