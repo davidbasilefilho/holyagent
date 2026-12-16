@@ -16,7 +16,8 @@
   "constraints": [
     "Maintainer's words (2026-12-15): \"e antes de voltar com o benchmark, se ela puder melhorar a eficiência do uso do meu plano no fluxo\" and \"ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"; no new round runs as part of this work",
     "Never suggest spending more money; keep the approved design (HolyAgent vs Anthropic's frontend-design skill, 5 visions per run, blind heavy judge) and the sandbox rules (dontAsk inside the Claude Code sandbox, no bypassPermissions, credential files denied); the frozen parts of benchmark/hillclimb.md stay frozen",
-    "Add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; no version-control writes and nothing under .git or .holyagent; report changed paths"
+    "Add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; no version-control writes and nothing under .git or .holyagent; report changed paths",
+    "Maintainer's words (2026-12-16): 'daí quanto ao hillclimb do benchmark, tem que deixar eficiente com o que achou de problemas também': apply the 2026-12-15 efficiency findings to the round flow as well (they are #342-#348 in dev: specialist tool allowlists, lean CLI output, no resume decisions, chained record keeping, quiet wakes, short session start, per-agent spend); the HolyAgent condition already gets them by running a dev commit, so check that the runner and judge steps do not reintroduce what they removed (idle polling, long contexts, extra agents, xhigh where high does)"
   ],
   "criteria": [
     {
@@ -48,6 +49,11 @@
       "text": "mise run check, lint, fmt:check and the scripts/benchmark tests pass",
       "blocking": true,
       "dimension": "regressions"
+    },
+    {
+      "text": "The usage breakdown says, for each 2026-12-15 efficiency finding, whether it applies to the round flow (runner, HolyAgent condition, judge) and the change makes the ones that apply hold",
+      "blocking": true,
+      "dimension": "behavior"
     }
   ],
   "evidence": [
