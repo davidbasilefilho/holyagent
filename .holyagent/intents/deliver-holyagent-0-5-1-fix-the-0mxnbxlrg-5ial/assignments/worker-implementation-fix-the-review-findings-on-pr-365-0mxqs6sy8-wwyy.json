@@ -9,7 +9,7 @@
   },
   "slug": "fix-the-review-findings-on-pr-365",
   "objective": "Fix the review findings on PR #365 (telemetry v2 data model) in packages/runtime/src/telemetry/v2: L1 model ids from an allowlist of known provider model families (the ids the price table and routing data know, plus families such as claude-, gpt-, o-series, gemini-, kimi-, glm-, minimax-), every other id recorded as other; L2 version suffixes pinned to the shapes real hosts emit; L3 machine id validated against MACHINE_ID before rendering; D1 own-property checks or null-prototype records in addPartial (aggregate.ts) and fold (build.ts) so a model named constructor or toString cannot corrupt a sum; D2 the cost histogram counts only prompts with no unpriced and no partial calls, matching its label; D3 a repeated agentStart id is ignored so a session is not dropped; D4 IsoTime rejects a timestamp Date.parse cannot read; README sorting by code point instead of localeCompare",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Records hold no prompt text, file paths, repository or branch names, server or custom agent names, account ids or personal data.",
@@ -41,5 +41,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T23:48:15.288Z"
+  },
   "createdAt": "2026-12-16T23:48:14.480Z"
 }
