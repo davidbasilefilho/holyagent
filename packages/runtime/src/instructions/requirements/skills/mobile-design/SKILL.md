@@ -1,0 +1,1 @@
+- R-MOBILE-TARGET-SIZE: Touch targets meet the OS figure, 44 by 44 pt on iOS and iPadOS and 48 by 48 dp on Android, with the hit area grown around the drawing rather than the drawing enlarged. Rationale: Apple's Human Interface Guidelines and Material Design set these figures for a fingertip.
