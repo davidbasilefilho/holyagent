@@ -10,7 +10,7 @@
   },
   "slug": "the-preflight-of-round-2026-12-web-3-run",
   "objective": "The preflight of round 2026-12-web-3 (run from this claude.ai cloud container at dev 11a5c7c) failed: the HolyAgent session's SessionStart said 'holyagent: setup is incomplete (missing user settings keys). In this claude.ai cloud session, ... Load the holyagent:setup skill before the user's task.', the model called Skill holyagent:setup and the call was denied because the session settings (permissions.defaultMode dontAsk, allow only Edit(*) and Write(*)) do not allow Skill. Evidence: /root/holyagent-benchmark/2026-12-web-3/preflight/holyagent/{session.jsonl,session-settings.json}. Round 2's committed session-settings.json has the same permissions, so round 2's sessions could not load any skill either. Make both conditions' sessions represent a local user who installed and set up their condition: (1) the Skill tool is allowed in both conditions (HolyAgent's skills and the baseline's frontend-design skill are part of the conditions); (2) a session does not inherit the claude.ai cloud markers of the machine running the benchmark (CLAUDE_CODE_REMOTE and the other CLAUDE_CODE_REMOTE_* / CCR_* variables), while it keeps what the login and the network proxy need; (3) the HolyAgent condition's SessionStart adds no setup-incomplete or open-question line, without writing the maintainer's real user settings or loading HolyAgent into the baseline. Then run the preflight in this container and show it passing for both conditions.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark and docs/benchmark.md; packages/core or packages/runtime only if the setup notice needs a documented, test-covered way to be satisfied for an isolated session"
   ],
@@ -63,7 +63,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T15:35:49.586Z"
+    "startedAt": "2026-12-16T15:35:49.586Z",
+    "finishedAt": "2026-12-16T15:59:52.945Z"
+  },
+  "result": "result: The preflight passes for both conditions with the pinned 11a5c7c plugin. The change is limited to the benchmark scripts and their docs, and is committed on fix/benchmark-session-posture as PR #360.\n\nevidence:\n  1: `main.ts run --round 2026-12-web-3-preflight --holyagent 11a5c7c... --claude <preflight-only wrapper>` logged \"preflight holyagent: passed, 6 turns\" and \"preflight baseline: passed, 6 turns\". The wrapper stopped the round before the first real session. Log: scratchpad/preflight-run.txt.\n  2: Both session-settings.json files allow Edit(*), Write(*) and Skill. The sessions launched holyagent:web-design and frontend-design:frontend-design with no permission denials. The HolyAgent SessionStart output was empty. sessionEnvironment drops CLAUDE_CODE_REMOTE*, CCR_* and keeps the login, proxy and CA variables (test \"drops the claude.ai cloud markers and keeps the login and proxy variables\").\n  3: `sha256sum -c` reported OK for ~/.claude/settings.json, ~/.holyagent/config.json, setup-records.json and cloud-setup.json. The isolation check passed in both preflights. The baseline's workspaceSettings is undefined, and a test asserts it holds nothing matching /holyagent/.\n  4: Each change has a test that fails with the change reverted. tsrs exit 0. oxlint: 0 warnings and 0 errors. oxfmt --check: clean. bun test scripts/benchmark: 183 pass, 0 fail.\n  5: docs/benchmark.md has a new section, \"What a session is given\" (Skill allowed, cloud markers dropped, set-up posture). It states that 2026-12-web-1 and -2 ran with the Skill tool denied in both conditions.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/benchmark-session-posture.diff (7 files, +462 −26), committed as PR #360.\n  preflight output: /tmp/claude-0/s/580751953578/scratchpad/preflight-run.txt and ~/holyagent-benchmark/2026-12-web-3-preflight/preflight/{holyagent,baseline}/session.jsonl with passed.txt.\n  targeted test run: `bun test scripts/benchmark/conditions.test.ts scripts/benchmark/runner.test.ts`: 22 and 61 pass, 0 fail.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Preflight passes for both conditions; reviewed diff; PR #360",
+    "criteria": [
+      {
+        "criterion": "The preflight passes for both conditions in this container: bun scripts/benchmark/main.ts run --round 2026-12-web-3-preflight --holyagent 11a5c7c4082e853419f1ab07c54651d2472028f7 --model opus --effort high --repeats 1 gets past preflight (stop it before the first real run or use a preflight-only path)",
+        "support": "`main.ts run --round 2026-12-web-3-preflight --holyagent 11a5c7c... --claude <preflight-only wrapper>` logged \"preflight holyagent: passed, 6 turns\" and \"preflight baseline: passed, 6 turns\". The wrapper stopped the round before the first real session. Log: scratchpad/preflight-run.txt."
+      },
+      {
+        "criterion": "Both conditions' session settings allow the Skill tool, the session environment drops the claude.ai cloud markers and keeps the login and proxy variables, and the HolyAgent session start carries no setup or open-question line",
+        "support": "Both session-settings.json files allow Edit(*), Write(*) and Skill. The sessions launched holyagent:web-design and frontend-design:frontend-design with no permission denials. The HolyAgent SessionStart output was empty. sessionEnvironment drops CLAUDE_CODE_REMOTE*, CCR_* and keeps the login, proxy and CA variables (test \"drops the claude.ai cloud markers and keeps the login and proxy variables\")."
+      },
+      {
+        "criterion": "The maintainer's real ~/.claude settings and HolyAgent user config are unchanged by a run, and the isolation check still holds (the baseline loads nothing of HolyAgent, the HolyAgent run no frontend-design)",
+        "support": "`sha256sum -c` reported OK for ~/.claude/settings.json, ~/.holyagent/config.json, setup-records.json and cloud-setup.json. The isolation check passed in both preflights. The baseline's workspaceSettings is undefined, and a test asserts it holds nothing matching /holyagent/."
+      },
+      {
+        "criterion": "Each change has a test that fails without it; tsrs, oxlint, oxfmt --check and bun test scripts/benchmark pass",
+        "support": "Each change has a test that fails with the change reverted. tsrs exit 0. oxlint: 0 warnings and 0 errors. oxfmt --check: clean. bun test scripts/benchmark: 183 pass, 0 fail."
+      },
+      {
+        "criterion": "docs/benchmark.md says what a session is given (Skill allowed, cloud markers dropped, set-up posture) and notes that rounds 1 and 2 ran with Skill denied",
+        "support": "docs/benchmark.md has a new section, \"What a session is given\" (Skill allowed, cloud markers dropped, set-up posture). It states that 2026-12-web-1 and -2 ran with the Skill tool denied in both conditions."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/benchmark-session-posture.diff (7 files, +462 −26), committed as PR #360."
+      },
+      {
+        "label": "preflight output",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/preflight-run.txt and ~/holyagent-benchmark/2026-12-web-3-preflight/preflight/{holyagent,baseline}/session.jsonl with passed.txt."
+      },
+      {
+        "label": "targeted test run",
+        "support": "`bun test scripts/benchmark/conditions.test.ts scripts/benchmark/runner.test.ts`: 22 and 61 pass, 0 fail."
+      }
+    ]
+  },
+  "usage": {
+    "input": 134,
+    "cacheRead": 11399216,
+    "cacheWrite": 189922,
+    "output": 71645,
+    "calls": 67,
+    "apiEquivalentUsd": 5.232655
   },
   "createdAt": "2026-12-16T15:35:49.586Z"
 }
