@@ -9,7 +9,7 @@
   },
   "slug": "fix-the-review-findings-on-pr-365",
   "objective": "Fix the review findings on PR #365 (telemetry v2 data model) in packages/runtime/src/telemetry/v2: L1 model ids from an allowlist of known provider model families (the ids the price table and routing data know, plus families such as claude-, gpt-, o-series, gemini-, kimi-, glm-, minimax-), every other id recorded as other; L2 version suffixes pinned to the shapes real hosts emit; L3 machine id validated against MACHINE_ID before rendering; D1 own-property checks or null-prototype records in addPartial (aggregate.ts) and fold (build.ts) so a model named constructor or toString cannot corrupt a sum; D2 the cost histogram counts only prompts with no unpriced and no partial calls, matching its label; D3 a repeated agentStart id is ignored so a session is not dropped; D4 IsoTime rejects a timestamp Date.parse cannot read; README sorting by code point instead of localeCompare",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Records hold no prompt text, file paths, repository or branch names, server or custom agent names, account ids or personal data.",
@@ -42,9 +42,41 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "af7774ae024a00b2d",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-16T23:48:15.288Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-16T23:48:15.288Z",
+    "finishedAt": "2026-12-16T23:52:29.670Z"
+  },
+  "result": "result: review findings L1-L3 and D1-D4 fixed, each with a test; 52 telemetry-v2 tests pass; check and lint pass.\nchanged paths: packages/runtime/src/telemetry/v2/{session,build,aggregate,render}.ts, packages/runtime/tests/telemetry-v2-{schema,aggregate,readme}.test.ts\nevidence:\n  1: the modelId and buildSession tests give other for the fine-tune id with an org name, users/alice/x and a custom name, keep claude-opus-4-5 and gpt-5.2, and the encoded file holds none of acme, alice, AbCd12 or ft:. A test keeps every price-table model on the KNOWN_MODEL allowlist. Residual: a custom name built from a known family prefix and digit-bearing parts (gpt-4o-acme-bot) keeps its id; an exact list would reject new models.\n  2: tests cover constructor, toString and hasOwnProperty models building and merging with exact sums, a partially priced prompt left out of promptCostMicros, a duplicated agentStart yielding a valid session, the refusal of 2026-13-45T99:99:99.999Z and of the version 1.2.3-bob-secret-project-x, and invalid printed in place of a bad machine id.\n  3: the writer reverted each fix in turn and its test failed. The root reran bun test tests/telemetry-v2 on the merged head: 52 pass, 0 fail. The writer ran mise run check and lint, both exit 0.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Fixes verified by targeted tests rerun by the root; residual allowlist breadth recorded",
+    "criteria": [
+      {
+        "criterion": "A fine-tune id carrying an org name (ft:gpt-4o-mini-2024-07-18:acme-corp:support:AbCd12), users/alice/x and an arbitrary custom name encode as other in models, byModel and the READMEs, while known ids such as claude-opus-4-5 and gpt-5.2 keep their id",
+        "support": "the modelId and buildSession tests give other for the fine-tune id with an org name, users/alice/x and a custom name, keep claude-opus-4-5 and gpt-5.2, and the encoded file holds none of acme, alice, AbCd12 or ft:. A test keeps every price-table model on the KNOWN_MODEL allowlist. Residual: a custom name built from a known family prefix and digit-bearing parts (gpt-4o-acme-bot) keeps its id; an exact list would reject new models."
+      },
+      {
+        "criterion": "A model named constructor or toString builds and merges with exact sums; a partially priced prompt is not in promptCostMicros; a duplicated agentStart id still yields a valid session; 2026-13-45T99:99:99.999Z is refused; a version suffix like 1.2.3-bob-secret-project-x is refused; a non-MACHINE_ID id is not printed in a README",
+        "support": "tests cover constructor, toString and hasOwnProperty models building and merging with exact sums, a partially priced prompt left out of promptCostMicros, a duplicated agentStart yielding a valid session, the refusal of 2026-13-45T99:99:99.999Z and of the version 1.2.3-bob-secret-project-x, and invalid printed in place of a bad machine id."
+      },
+      {
+        "criterion": "Each fix has a test in packages/runtime/tests/telemetry-v2-*.test.ts that fails without the fix and passes with it; mise run check and lint pass",
+        "support": "the writer reverted each fix in turn and its test failed. The root reran bun test tests/telemetry-v2 on the merged head: 52 pass, 0 fail. The writer ran mise run check and lint, both exit 0."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 68,
+    "cacheRead": 2636260,
+    "cacheWrite": 97203,
+    "output": 27092,
+    "calls": 34,
+    "apiEquivalentUsd": 0.923494
   },
   "createdAt": "2026-12-16T23:48:14.480Z"
 }
