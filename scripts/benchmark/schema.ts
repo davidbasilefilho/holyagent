@@ -118,6 +118,11 @@ export const Manifest = Schema.Struct({
   costUsd: Schema.NullOr(Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))),
   loaded: Schema.optionalKey(Loaded),
   attempts: Schema.Array(Attempt),
+  /**
+   * Set when the round did not run this session: the run is a stored run of another round whose
+   * cell is the same, and this names it. Its times, tokens and cost are that session's.
+   */
+  reusedFrom: Schema.optionalKey(Schema.Struct({ round: Name, runId: Name })),
 }).check(
   Schema.makeFilter((manifest) => {
     if ((manifest.condition === "baseline") !== (manifest.cell.holyagent === "none"))
@@ -128,6 +133,12 @@ export const Manifest = Schema.Struct({
       return "a HolyAgent run loads no frontend-design skill, so it records no hash for one"
     if (Date.parse(manifest.endedAt) < Date.parse(manifest.startedAt))
       return "a run cannot end before it starts"
+    if (manifest.reusedFrom !== undefined) {
+      if (manifest.condition !== "baseline")
+        return "only a baseline run is reused from another round"
+      if (manifest.reusedFrom.round === manifest.round)
+        return "a run is reused from another round, not from its own"
+    }
     return undefined
   }),
 )

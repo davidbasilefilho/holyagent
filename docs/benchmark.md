@@ -4,7 +4,7 @@ The benchmark compares how well an agent designs a front end with HolyAgent load
 
 ## A round
 
-A round runs serially, one run for each condition, and repeats that pair as often as asked:
+A round runs serially, one run for each condition, and repeats that pair as often as asked (a baseline run whose cell an earlier round ran unchanged is reused, see [Reusing a baseline run](#reusing-a-baseline-run)):
 
 | Condition   | What the session loads                                                                  |
 | ----------- | --------------------------------------------------------------------------------------- |
@@ -52,8 +52,45 @@ Sources (read 2026-12-14): `https://code.claude.com/docs/en/sandboxing.md`, `htt
 
 - the cell: HolyAgent version and commit (or `none`), harness and its version, model, effort, type, prompt version, starter version and repeat
 - the hashes of the prompt, the starter and, for the baseline, the `frontend-design` skill (the branch it is downloaded from moves)
-- start and end times, the time limit the session ran under, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported
+- start and end times, the time limit the session ran under, the exit status (`completed`, `failed`, `timed-out` or `isolation-violation`) and code, turns, tokens and the cost the session reported; the tokens are those of every model of the session, subagents included (the earlier rounds recorded the main thread's only, so their token columns are not comparable with a later round's)
 - what the session loaded, and one entry for each try
+- `reusedFrom` (round and run id), only on a run taken from an earlier round instead of run
+
+A run folder also holds `metrics.json`, written once just before the manifest. It is read from the session's stream into numbers, model ids, tool names and enums, never text (no prompt, answer, command, path or tool input):
+
+- the spend of each model (input, output, cache write and cache read tokens, and the cost the session reported for it), subagents' models included, and their sum
+- the session's cost, turns, wall time and API time, and `wakes`, the results the session wrote after its first (each wakes the main agent)
+- subagents: spawned, completed, failed, stopped and unfinished (started and never seen to end), and how many of each type
+- permission denials, in total and by tool
+- idle gaps: stretches of a minute or more in which the stream carried nothing, their number, total and the longest, from the stream file's size sampled every five seconds (so a gap is known to within a few seconds)
+
+A session that wrote no result (one stopped by its time limit) is summed from its assistant messages instead, with no cost. After each run the runner logs a warning when a completed session left subagents unfinished (the first round lost its visions that way) or when the sandbox denied tool calls; HolyAgent runs first, so the warning comes before the baseline spends anything.
+
+## Reusing a baseline run
+
+The baseline condition loads nothing of HolyAgent, so a round that changes only HolyAgent's commit would run an identical baseline again. The runner reuses a stored baseline run instead, when every one of these holds:
+
+- it is a baseline run of another round, of the same repeat, and its round has no `round.json` with an `invalid` reason
+- the same model, effort, harness and harness version, prompt version and hash, starter version and hash, and the same hash of the `frontend-design` skill
+- it completed (not `timed-out`, `failed` or an isolation violation), it has its `capture.json`, and its last try took no longer than this round's `--timeout-minutes`, so both conditions had the same time
+
+The newest such run is copied into the new round (its manifest, prompt, settings, workspace without `node_modules`, captures and metrics; the install cache stays behind), and its manifest is written again under the new round's name with `reusedFrom`. No session runs for it. When no stored run qualifies, the round log says why for the newest stored run of the same repeat, for example `harness version 2.1.347 -> 2.1.350` after a Claude Code update, and the baseline runs as before. `--no-reuse` runs every baseline again. A HolyAgent run is never reused, since its commit is what a round changes; a repeat that is not stored runs, and a stored run only matches the repeat it was.
+
+The judge still scores both conditions of the round in one blind pass, a reused baseline included, so the comparison does not mix two judging sessions. The runs are looked for under `--out`, where a run's folder is whole; the copies in `benchmark/rounds/` keep no workspace or session stream, so they do not serve.
+
+## Preflight
+
+A round that cannot be valid should cost nothing. Before the first run of each condition that has a run to make, the runner starts one short session of that condition in the same sandbox and with the same settings file a run gets (written the same way, with a cache of its own), on a small model (`--preflight-model`, default `haiku`; no effort flag), for at most six turns and five minutes, in an empty workspace with no starter install. It asks for three small steps: `bun --version`, a listing of the condition's plugin folder, and a file written with the Write tool. A condition whose runs are all done or reused is not probed, and a passed probe leaves `<out>/<round>/preflight/<condition>/passed.txt`, so calling the round again after a stop does not repeat it.
+
+The round stops before any run, with exit code 1 and one line for each cause, when:
+
+- the machine lacks the sandbox (native Windows; `bwrap` or `socat` on Linux) or `bun` is not on the PATH, which is found without a session
+- the session does not complete, which is what `failIfUnavailable` gives on a machine that cannot sandbox
+- it loaded the wrong condition (the same isolation check a run gets) or a tool call was denied
+- `bun` did not run, the plugin folder was not readable or the Write tool did not write, each checked from the file the step left in the workspace
+- the plan's usage limit is reached or the service is rate limited
+
+This is the failure class of the first real session (Edit and Write denied, `bun` not found, the HolyAgent CLI unreadable from its plugin folder). It cannot show what only a long run shows: round 1 was invalid because print mode ended the background agents ten minutes after the main turn, which a short session does not reach. That is covered by `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` and, after each run, by the unfinished-subagent warning above. `--skip-preflight` starts the round without the probe.
 
 ## Capture
 
@@ -80,9 +117,9 @@ bun scripts/benchmark/main.ts run \
   --round 2026-12-web-1 --holyagent <commit-or-ref> --model opus --effort high --repeats 3
 ```
 
-`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
+`mise run benchmark -- run ...` is the same command. `--holyagent` names a commit of this repository that commits the built plugin (`packages/integrations/claude/dist/holyagent`); the plugin is extracted with `git archive`, so the working tree is never read. The first run downloads the `frontend-design` skill from `anthropics/skills` into the output folder; `--frontend-design <plugin folder>` uses a folder you give instead. Other options: `--out` (default `~/holyagent-benchmark`), `--timeout-minutes` (default 90), `--max-wait-minutes` (default 330), `--no-reuse`, `--skip-preflight`, `--preflight-model`, `--claude` (the executable) and `--repo`. If Playwright's own Chromium is not installed, capture uses an installed Chrome, or the executable named by `BENCHMARK_BROWSER`.
 
-The command prints each step and writes `<out>/<round>/round.log`. Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
+The command prints each step and writes `<out>/<round>/round.log`. Exit code 1 with a preflight message means the round was not started (see [Preflight](#preflight)). Exit code 2 means the round stopped (a plan limit that cannot be waited out, a lasting rate limit or an isolation violation); run the same command again after the limit resets. `bun scripts/benchmark/main.ts capture <run folder>` captures a run whose capture could not run (no browser, say).
 
 Layout of the output folder:
 
@@ -90,8 +127,10 @@ Layout of the output folder:
 <out>/assets/                       the downloaded skill and one extracted plugin per commit
 <out>/<round>/round.log
 <out>/<round>/cache/                the install cache the runner's installs share; no session writes it
+<out>/<round>/preflight/<condition>/  the preflight session's files and, once passed, passed.txt
 <out>/<round>/<condition>-web-r<n>/
   manifest.json  capture.json       written once
+  metrics.json                      the session's measurements, from its stream (not on runs of the first two rounds)
   prompt.md  session.jsonl          the prompt given and the session's raw stream
   session-settings.json             the session's sandbox and permission settings, passed with --settings
   workspace/                        the agent's project, with its git history
@@ -106,6 +145,55 @@ bun scripts/benchmark/main.ts view [--out <folder>] [--port 4173]
 ```
 
 The viewer lists every run grouped by cell, with its exit status, turns, cost, time and gate count. Choosing two runs shows them side by side: both cells and numbers, the gates in one table with their findings, each vision's three screenshots, and the two videos. Only runs of the same type compare. It listens on `127.0.0.1` and serves only the `captures/` and `logs/` folders of the runs.
+
+## Plan usage of a round
+
+A round runs on the maintainer's plan, so what it uses matters as much as what it finds. Every figure below is read from the manifests and the judge report committed in `benchmark/rounds/`; the dollar figures are the cost the sessions reported, not a bill.
+
+### Where round 2 spent it
+
+| Round 2 (`2026-12-web-2`) | Cost         | Turns | Output tokens | Cache reads | Session time                                                  |
+| ------------------------- | ------------ | ----- | ------------- | ----------- | ------------------------------------------------------------- |
+| HolyAgent                 | $29.95       | 81    | 72,888        | 5.08 M      | 50 min, timed out                                             |
+| Baseline                  | $23.93       | 37    | 11,494        | 2.81 M      | 38 min                                                        |
+| Judge                     | not recorded | -     | -             | -           | 9 built visions used by hand at three widths, one placeholder |
+| Round                     | $53.88       |       |               |             |                                                               |
+
+The token columns cannot rank the cost: the baseline has a sixth of HolyAgent's output tokens and four fifths of its cost, because the manifest counted only the main thread. `metrics.json` now counts every model, which is the first thing the next round reads. The largest avoidable costs, in the order the records show them:
+
+1. **A baseline run that repeats an unchanged cell: $23.93, 44% of the round.** Nothing about it changes when only HolyAgent's commit does. Reuse removes it (see [Reusing a baseline run](#reusing-a-baseline-run)), as long as Claude Code is the same version as when it ran (2.1.347) and the stored run folder is still under `--out`; otherwise it runs again and the log names the difference.
+2. **A round that is invalid: round 1 spent $30.41 (HolyAgent $14.08, baseline $16.34) and produced nothing to judge, 36% of all the benchmark has used so far.** The preflight covers the failure class that makes a run unable to start or to write, for the cost of one short small-model session per condition. It does not cover round 1's own cause, which only a long run shows; the unfinished-subagent warning after the first run does, so a maintainer watching the log can stop before the second condition spends.
+3. **A HolyAgent run that takes the whole time limit and still leaves a vision unbuilt: $29.95 for four of five visions, the fifth the starter placeholder and so 0 in the judge's mean.** The records say how much it spent, not where. The 2026-12-15 efficiency findings (below) are aimed at its overhead, and `metrics.json` will say where the next one went: spend per model, subagents by type, wakes and idle gaps. No figure is claimed for the saving.
+4. **A try that a plan limit throws away.** The runner waits for the reset and runs the session again from a fresh copy, so what the cut-off try spent is lost; the committed records show no such try in round 2, so it is not counted here, and it is not changed.
+5. **The judge.** Its spend is not in any committed record, so it is not counted. It is one judge pass over every vision of every run, at three widths, with real use of each, and a vision that is the starter placeholder scores 0 by the prompt's own rule, so it needs no use. The judge prompt, rubric and blindness are frozen, so the change here is to measure it: the judge is an Assignment of the root, and `assignment close` records what the agent spent on the Claude host (#348).
+
+### The 2026-12-15 efficiency findings and the round flow
+
+| Finding                              | Applies to the round flow?                                                                                                                                                          | What holds                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #342 tool allowlists for specialists | HolyAgent condition and judge: yes. The runner: no.                                                                                                                                 | The condition runs the plugin of a dev commit, whose agent files carry the allowlists. A round's sessions start with `--strict-mcp-config` and `--setting-sources project,local`, so no connector exists for a specialist to inherit, which is how the context of a specialist stays small in a round. The judge is an inspector, which has an allowlist.                               |
+| #343 lean CLI output                 | HolyAgent condition: yes (it calls its own CLI). Runner and baseline: no.                                                                                                           | By the dev commit. The runner calls no HolyAgent CLI.                                                                                                                                                                                                                                                                                                                                   |
+| #344 no resume decisions             | HolyAgent condition: yes. Runner: no.                                                                                                                                               | By the dev commit. A try always starts a new session (`--no-session-persistence`) in a fresh folder; the runner never resumes a session, and a plan-limit wait reruns the run whole, never as a resume. The judge is one session.                                                                                                                                                       |
+| #345 chained record keeping          | HolyAgent condition and the root that runs the judge: yes. Runner: no.                                                                                                              | By the dev commit. The runner keeps its records in files it writes itself, one manifest and one metrics file, written once.                                                                                                                                                                                                                                                             |
+| #346 quiet wakes                     | HolyAgent condition: yes, since a round's print mode wakes the main agent for each background agent that ends (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). Runner: it must not poll. | By the dev commit for the session. The runner waits on one process, one timeout and, for a limit, one sleep, and wakes no model; the new sampler is a file size read every five seconds, with no model call. `metrics.json` records `wakes` and the idle gaps, so a condition that wakes often or waits long shows. The root waits for the judge's completion notice and does not poll. |
+| #347 short session start             | HolyAgent condition: yes. Preflight: it starts the plugin too.                                                                                                                      | A session starts in a fresh workspace with no Intent, so the start is short by construction; the preflight is capped at six turns on a small model.                                                                                                                                                                                                                                     |
+| #348 per-agent spend                 | Judge: yes. Runs: they have their own measurement.                                                                                                                                  | The judge's Assignment records its spend on close. A run's spend is in `metrics.json`, for the baseline too, which has no HolyAgent to record it.                                                                                                                                                                                                                                       |
+
+What the round flow could reintroduce, and does not: idle polling (the runner has none, and the preflight is one session, not a loop), long contexts (no connector, no user settings, the preflight in an empty workspace with a six-turn cap), extra agents (the preflight is one session, with no starter and no capture; the judge is one pass, with `repeat: 1`), and a higher effort than the work needs (both conditions run the cell's effort, high; the preflight sets none; the judge is dispatched at the effort `assignment dispatch` names from the routing evidence, which this change does not alter, since the records cannot say whether a lower one would score the same).
+
+### Expected usage of round 3
+
+From the same records, for a round 3 with a new HolyAgent commit, the same model, effort, prompt, starter and skill, and the harness still at 2.1.347:
+
+| Round 3                    | Round 2      | Round 3, expected                                                                                                      | Why                                                                                                                                                                                                                                                     |
+| -------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HolyAgent run              | $29.95       | at most $29.95 at the same session time                                                                                | The cap is 90 minutes and round 2's run was stopped at 50, so a session that uses more of the cap spends more; the #342-#348 changes lower what each call rereads, but no committed record measures that on this prompt, so no lower figure is claimed. |
+| Baseline run               | $23.93       | $0                                                                                                                     | Reused from round 2. If Claude Code has been updated, or the stored folder is gone, it runs again at about $23.93.                                                                                                                                      |
+| Preflight                  | none         | a few cents (estimate, not measured)                                                                                   | One session per condition that runs, here only HolyAgent: a small model, six turns at most, no install. The first use logs its real cost.                                                                                                               |
+| Judge                      | not recorded | the same pass as round 2, plus the fifth HolyAgent vision if it is built (9 built visions to use in round 2, up to 10) | Both conditions are scored in one blind pass, a reused baseline included. Measured through the judge Assignment's recorded spend.                                                                                                                       |
+| Round (runs and preflight) | $53.88       | about $29.95, 44% less                                                                                                 | The saving is the baseline run.                                                                                                                                                                                                                         |
+
+Round 3's own `metrics.json` files give the next round something measured to compare with, which round 2 could not.
 
 ## Recorded rounds
 

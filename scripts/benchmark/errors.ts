@@ -73,3 +73,17 @@ export class CaptureFailed extends Data.TaggedError("CaptureFailed")<{ readonly 
     return this.detail
   }
 }
+
+/**
+ * The preflight found that a round would be invalid, so the round was not started. `problems` names
+ * each cause and what to change.
+ */
+export class PreflightFailed extends Data.TaggedError("PreflightFailed")<{
+  readonly condition: string
+  readonly problems: ReadonlyArray<string>
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `preflight failed for the ${this.condition} condition, so the round was not started:\n${this.problems.map((problem) => `- ${problem}`).join("\n")}\nFix this and run the same command again; --skip-preflight starts the round anyway.`
+  }
+}
