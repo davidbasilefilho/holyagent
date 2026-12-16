@@ -103,6 +103,22 @@ test("every root ends a wake that brings nothing new with a short status and fol
   }
 })
 
+test("every root keeps the Intent status replaceable, assumptions real, and offers a fresh session once at a natural break", async () => {
+  const prompts = [
+    await Bun.file(claude).text(),
+    ...Object.values(PI_ROOT_PROMPTS),
+    CODEX_ROOT_TEXT,
+  ]
+  for (const text of prompts) {
+    expect(text).toContain("`intent update --status`")
+    expect(text).toContain("next action, open PRs")
+    expect(text).toMatch(/assumptions (are|for) (for )?real ones/)
+    expect(text).toContain("say once in the final message that")
+    expect(text).toMatch(/new session[^.]*from the state/)
+    expect(text).toMatch(/not a question, with no counts|no question or counts/)
+  }
+})
+
 test("parallel orchestration, briefs, the final report and open Intents reach every root", async () => {
   for (const [surface, text] of await rootsWithSkills()) {
     expect(text).toContain("each writer in its own git worktree")

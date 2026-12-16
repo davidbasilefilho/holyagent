@@ -14,8 +14,8 @@ Delete a branch, local or remote, merged or not, only when the user asks, as del
 
 ### Keep records current
 
-Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn. Write each change in its step's call when it needs only its result. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
+Keep Intent and Assignment records current at the transitions another session needs: an objective, requirement, decision or gate change, a merge, a blocker, the end of the turn, each written in its step's call when it needs only its result. Replace the Intent's one status (`intent update --status`: next action, open PRs, blockers) at each transition; assumptions are for real ones. Push changed shared state with the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve history and name what stays unrecorded when state controls are unavailable.
 
-A Stop reminder lists this session's Running Assignments that show no live agent while nothing runs: check each agent, wait for one that still works and close one confirmed gone as `interrupted`. It asks the user nothing. Snooze (`intent snooze`, `assignment snooze`) or park (`intent park`) only with the user's own words as `--user-answer`, and never pick the number of stops yourself.
+A Stop reminder lists this session's Running Assignments with no live agent while nothing runs: check each, wait for one still working, close one confirmed gone as `interrupted`. It asks the user nothing. Snooze (`intent snooze`, `assignment snooze`) or park (`intent park`) only with the user's own words as `--user-answer`, and never pick the number of stops yourself.
 
 At every commit, with or without the skill:

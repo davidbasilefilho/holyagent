@@ -264,15 +264,19 @@ describe("intent flags on the agent surface", () => {
     expect(result.stdout).toContain("NoGoalCriteria")
   })
 
-  test("status and show display the goal; an Intent without one shows none", async () => {
+  test("status shows the criteria and the assumption count; show prints the assumptions", async () => {
     await createGoal()
     const status = data(await agent("status"))
     expect(status).toMatchObject({
+      intents: [{ assumptions: 1 }],
       goal: {
         criteria: [{ id: "c1" }, { id: "c2" }, { id: "c3", source: "addition: guardrail" }],
-        assumptions: ["the benchmark box is quiet"],
         baseline: "no baseline yet",
       },
+    })
+    expect(status["goal"]).not.toHaveProperty("assumptions")
+    expect(data(await agent("intent", "show"))).toMatchObject({
+      goal: { assumptions: ["the benchmark box is quiet"] },
     })
   })
 

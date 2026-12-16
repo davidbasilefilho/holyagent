@@ -29,6 +29,8 @@ A root changes a record through the CLI, never by writing or reading its file. `
 
 Over JSON a list takes `{"add": [item], "remove": [position or text], "replace": [{"at": n, "with": item}]}` (`editRequirements`, `editAssumptions` on an Intent; the list's own name on an Assignment). `requirements` still replaces the whole list and `[]` clears it; combining it with item edits is refused as ambiguous, and so is an edit that names an item twice, a position outside the list, a text that matches none or several items, or a change that leaves the list as it was.
 
+An Intent's `status` is one value, not a list: `--status` (`status` over JSON) replaces it whole and is not material.
+
 What never changes is refused with the reason:
 
 - Intent: `slug` (names the folder), `revision` (moves only with a material update or a reopen), `state` and `closeReason` (`intent close`, `intent reopen`), `createdAt`, `snooze`, `parked`, `goal` (its criteria and assumptions have their own flags) and `baseline` (`intent baseline`); the id only names the record.

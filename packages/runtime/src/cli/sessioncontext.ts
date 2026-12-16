@@ -47,6 +47,9 @@ const LADDER: ReadonlyArray<{ readonly rows: number; readonly chars: number }> =
   { rows: 0, chars: 0 },
 ]
 
+/** An Intent's status runs longer than its objective: it holds the next action and open work. */
+const STATUS_FACTOR = 2
+
 /** Longest agent id shown; a host or a person chose it, so it can be anything. */
 const AGENT_CHARS = 80
 
@@ -74,7 +77,14 @@ const render = (
           : Object.fromEntries(
               Object.entries(row).map(([field, text]) => [
                 field,
-                shorten(text, field === "objective" ? chars : AGENT_CHARS),
+                shorten(
+                  text,
+                  field === "objective"
+                    ? chars
+                    : field === "status"
+                      ? chars * STATUS_FACTOR
+                      : AGENT_CHARS,
+                ),
               ]),
             ),
       )

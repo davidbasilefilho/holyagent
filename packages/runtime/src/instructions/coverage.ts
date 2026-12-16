@@ -1493,6 +1493,14 @@ const ORCHESTRATION_COVERAGE = {
     section: "root/context.md",
     phrase: "Run steps in one shell call",
   },
+  "R-CTX-FRESH": {
+    section: "root/context.md",
+    phrase: "say once in the final message",
+  },
+  "R-INTENT-STATUS": {
+    section: "root/version-control.md",
+    phrase: "intent update --status",
+  },
   "R-S-CHAIN": {
     section: "specialist/working.md",
     phrase: "Run steps in one shell call",

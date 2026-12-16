@@ -47,6 +47,7 @@ export const intentView = (intent: Intent, links?: Links) =>
     revision: intent.revision,
     state: intent.state,
     objective: intent.objective,
+    status: intent.status,
     requirements: intent.requirements,
     goal: intent.goal === undefined ? undefined : goalView(intent.goal),
     closeReason: intent.closeReason,

@@ -12,12 +12,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { decode } from "@toon-format/toon"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import { adaptAgentInput } from "../src/cli/agent-input.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { IMMUTABLE_INTENT_FIELDS, updateIntent } from "../src/domain/intent.ts"
+import { CONTEXT_BUDGET, sessionContext } from "../src/cli/sessioncontext.ts"
+import { Intent, IMMUTABLE_INTENT_FIELDS, updateIntent } from "../src/domain/intent.ts"
 import { assignment, intent, ok, project, refused } from "./fixtures.ts"
 
 setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
@@ -100,6 +101,82 @@ describe("intent update output", () => {
 
     const full = data(await agent("intent", "update", "--full", id, "--add-requirement=fifth"))
     expect(full["requirements"]).toEqual(["first", "second", "third", "fourth", "fifth"])
+  })
+})
+
+describe("the Intent status", () => {
+  test("--status sets it, a second --status replaces it, and show and status print it", async () => {
+    const id = await create()
+    expect((await shown(id))["status"]).toBeUndefined()
+
+    const first = data(await agent("intent", "update", id, "--status=next: write the parser"))
+    expect(first).toMatchObject({ revision: 1, changed: ["status"] })
+    expect((await shown(id))["status"]).toBe("next: write the parser")
+
+    await agent("intent", "update", id, "--status=PR 12 open; next: merge it")
+    expect((await shown(id))["status"]).toBe("PR 12 open; next: merge it")
+    expect(data(await agent("status"))).toMatchObject({
+      intents: [{ id, status: "PR 12 open; next: merge it", requirements: 3 }],
+    })
+  })
+
+  test("is not material, and the host protocol takes it as JSON", async () => {
+    const id = await create()
+    await viaHost(["intent", "update", id], { status: "blocked on review" })
+    expect(await shown(id)).toMatchObject({ revision: 1, status: "blocked on review" })
+  })
+
+  test("a blank status is refused, and closing the Intent drops it", async () => {
+    const id = await create()
+    expect((await agent("intent", "update", id, "--status=  ")).code).not.toBe(0)
+    await agent("intent", "update", id, "--status=next: close")
+    await agent("intent", "close", "--reason=done")
+    expect((await shown(id))["status"]).toBeUndefined()
+  })
+
+  test("a record written before the field decodes without it", () => {
+    const old = {
+      id: "intent-a",
+      slug: "ship-it",
+      objective: "Ship it",
+      requirements: ["first"],
+      revision: 1,
+      state: "Open",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }
+    const decode = Schema.decodeUnknownSync(Intent, { onExcessProperty: "error" })
+    expect(decode(old).status).toBeUndefined()
+    expect(decode({ ...old, status: "next: ship" }).status).toBe("next: ship")
+  })
+
+  test("status and the session-start context stay small however many assumptions the work logged", async () => {
+    const id = await create("--criterion=tests pass")
+    const logged = Array.from(
+      { length: 150 },
+      (_, at) => `assumption ${at}: ${"detail ".repeat(30)}`,
+    )
+    await agent(
+      "intent",
+      "update",
+      id,
+      "--status=next: merge PR 7",
+      ...logged.map((a) => `--assumption=${a}`),
+    )
+
+    const status = await agent("status")
+    const whole = await agent("intent", "show", id)
+    expect(whole.stdout.length).toBeGreaterThan(30_000)
+    expect(status.stdout.length).toBeLessThan(1500)
+    expect(status.stdout).not.toContain("assumption 0:")
+    expect(data(status)).toMatchObject({
+      intents: [{ id, status: "next: merge PR 7", requirements: 3, assumptions: 150 }],
+      goal: { criteria: [{ id: "c1" }] },
+    })
+
+    const context = sessionContext(data(status))
+    expect(context.length).toBeLessThan(CONTEXT_BUDGET / 2)
+    expect(context).toContain("next: merge PR 7")
+    expect(context).not.toContain("assumption 0:")
   })
 })
 

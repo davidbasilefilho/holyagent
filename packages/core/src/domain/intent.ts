@@ -28,7 +28,9 @@ export type IntentState = typeof IntentState.Type
  * The user's accepted task. The revision starts at 1 and moves only on a material change or a
  * reopen, so every Assignment can tell whether it was written against what is still wanted. A
  * closed Intent carries the reason it was closed. The optional goal locks what "better" means for
- * the work; an Intent without one behaves as it always did.
+ * the work; an Intent without one behaves as it always did. The optional status is the one line a
+ * resumed session reads first (next action, open pull requests, blockers); each update replaces it
+ * whole, so it stays the size of one status however long the work runs.
  */
 export const Intent = Schema.Struct({
   id: IntentId,
@@ -38,6 +40,7 @@ export const Intent = Schema.Struct({
   revision: Revision,
   state: IntentState,
   closeReason: Schema.optionalKey(Text),
+  status: Schema.optionalKey(Text),
   goal: Schema.optionalKey(Goal),
   /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
   snooze: Schema.optionalKey(Snooze),
@@ -107,13 +110,15 @@ export const IMMUTABLE_INTENT_FIELDS = {
 } as const
 
 /**
- * A change to an open Intent. Only a `material` one moves the revision. Requirements are replaced
- * as a whole by `requirements` or edited item by item by `editRequirements`, never both;
- * assumptions are appended by `assumptions` and edited item by item by `editAssumptions`. The
- * fields in {@link IMMUTABLE_INTENT_FIELDS} are accepted only to be refused with their reason.
+ * A change to an open Intent. Only a `material` one moves the revision. `status` replaces the
+ * Intent's status and is not material. Requirements are replaced as a whole by `requirements` or
+ * edited item by item by `editRequirements`, never both; assumptions are appended by `assumptions`
+ * and edited item by item by `editAssumptions`. The fields in {@link IMMUTABLE_INTENT_FIELDS} are
+ * accepted only to be refused with their reason.
  */
 export const IntentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
+  status: Schema.optionalKey(Text),
   requirements: Schema.optionalKey(TextList),
   editRequirements: Schema.optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
@@ -184,6 +189,7 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
     const intent: Intent = {
       ...rest,
       objective: update.objective ?? current.objective,
+      ...(update.status === undefined ? {} : { status: update.status }),
       requirements,
       revision: update.material ? current.revision + 1 : current.revision,
       ...(goal === undefined ? {} : { goal }),
@@ -261,8 +267,9 @@ export const closeIntent = (
         : own
             .filter((row) => row.state === "Ready" || row.state === "Running")
             .map((row) => settle(row, "Cancelled", closing.drop ?? "", now))
-    // A closed Intent needs no reminder, so what the user approved for it goes with it.
-    const { snooze: _snooze, parked: _parked, ...kept } = current
+    // A closed Intent needs no reminder, so what the user approved for it goes with it, and its
+    // status (a next action) describes work that no longer continues.
+    const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current
     const intent: Intent = { ...kept, state: "Closed", closeReason: closing.reason }
     return {
       intent,
