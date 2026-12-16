@@ -6,13 +6,14 @@
  * --effort <level> [options] bun scripts/benchmark/main.ts capture <run folder> bun
  * scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun scripts/benchmark/main.ts
  * export --round <id> [--out <folder>] [--to <folder>] bun scripts/benchmark/main.ts view [--out
- * <folder>] [--port <port>]
+ * <folder>] [--port <port>] bun scripts/benchmark/main.ts status --round <id> [--out <folder>]
  */
-import { appendFile } from "node:fs/promises"
+import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
+import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
 import {
@@ -77,7 +78,71 @@ export const RUN_OPTIONS = {
   "skip-preflight": { type: "boolean", default: false },
   "preflight-model": { type: "string", default: DEFAULT_PREFLIGHT_MODEL },
   repo: { type: "string", default: REPOSITORY_ROOT },
+  detach: { type: "boolean", default: false },
 } as const
+
+/** The file a detached round writes its runner's process id to, in the round's folder. */
+export const RUNNER_PID_FILE = "runner.pid"
+
+/** The file a detached round's runner writes its own output to, in the round's folder. */
+export const RUNNER_OUTPUT_FILE = "runner.out"
+
+/**
+ * The arguments of the round a detached `run` starts: the same ones, without `--detach`, so the
+ * child runs the round in the foreground of its own process group.
+ */
+export const detachedArguments = (argv: ReadonlyArray<string>) =>
+  argv.filter((argument) => argument !== "--detach" && argument !== "--detach=true")
+
+/**
+ * Starts the same `run` in a process group of its own and returns at once, so the round outlives
+ * the shell or tool call that started it (a cloud container's command limit stops a background
+ * command after two hours, which a round passes). The child writes `round.log` as usual, its own
+ * output to `runner.out` and its process id to `runner.pid`; `status --round <id>` reads them. A
+ * round that dies anyway is resumed by running the same command again: finished runs are skipped.
+ */
+const detach = (argv: ReadonlyArray<string>, out: string, round: string) =>
+  Effect.gen(function* () {
+    const folder = join(out, round)
+    yield* ensureDirectory(folder)
+    const child = yield* Effect.try({
+      try: () =>
+        Bun.spawn({
+          cmd: [process.execPath, Bun.main, "run", ...detachedArguments(argv)],
+          cwd: process.cwd(),
+          stdin: "ignore",
+          stdout: Bun.file(join(folder, RUNNER_OUTPUT_FILE)),
+          stderr: Bun.file(join(folder, RUNNER_OUTPUT_FILE)),
+          detached: process.platform !== "win32",
+        }),
+      catch: (cause) => usage(`cannot start the detached round: ${String(cause)}`),
+    })
+    child.unref()
+    yield* Effect.promise(() => writeFile(join(folder, RUNNER_PID_FILE), `${child.pid}\n`))
+    yield* Console.log(
+      `round ${round} runs detached as process ${child.pid}; log ${join(folder, "round.log")}; check it with: bun scripts/benchmark/main.ts status --round ${round}${out === DEFAULT_OUT ? "" : ` --out ${out}`}`,
+    )
+    return 0
+  })
+
+/**
+ * Makes sure Playwright's video encoder for the installed Playwright is present, since capture
+ * records a video of every run and a machine can have the browser without it (a cloud image built
+ * for another Playwright version). `playwright install ffmpeg` downloads it once and does nothing
+ * when it is there; a failure is logged and capture then reports the missing encoder itself.
+ */
+export const ensureVideoEncoder = (cwd: string = REPOSITORY_ROOT) =>
+  Effect.promise(() =>
+    $`bunx --no-install playwright install ffmpeg`.cwd(cwd).quiet().nothrow(),
+  ).pipe(
+    Effect.flatMap((result) =>
+      result.exitCode === 0
+        ? Effect.void
+        : Console.error(
+            `warning: could not install Playwright's ffmpeg (exit ${result.exitCode}); capture records no video without it: ${result.stderr.toString().trim()}`,
+          ),
+    ),
+  )
 
 const run = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -97,6 +162,7 @@ const run = (argv: ReadonlyArray<string>) =>
     const minutes = yield* integer("timeout-minutes", values["timeout-minutes"], 1)
     const maxWaitMinutes = yield* integer("max-wait-minutes", values["max-wait-minutes"], 0)
     const out = resolve(values.out)
+    if (values.detach) return yield* detach(argv, out, round)
     const assets = join(out, "assets")
 
     const prompt = yield* loadPrompt(PROMPT_VERSION)
@@ -152,6 +218,7 @@ const run = (argv: ReadonlyArray<string>) =>
         yield* Effect.promise(() => appendFile(logFile, `${text}\n`)).pipe(Effect.ignore)
       })
     yield* ensureDirectory(join(out, round))
+    yield* ensureVideoEncoder()
     const outcome = yield* runRound(config, {
       harness,
       prepare: prepareWorkspace,
@@ -178,6 +245,7 @@ const capture = (argv: ReadonlyArray<string>) =>
     if (directory === undefined) return yield* usage("capture needs a run folder")
     const dir = resolve(directory)
     const manifest = yield* readManifest(dir)
+    yield* ensureVideoEncoder()
     const report = yield* captureRun({
       runId: manifest.runId,
       runDirectory: dir,
@@ -230,6 +298,50 @@ const telemetry = (argv: ReadonlyArray<string>) =>
     return 0
   })
 
+/** Whether a process id names a live process (signal 0 checks without sending anything). */
+const alive = (pid: number) =>
+  Effect.try(() => process.kill(pid, 0)).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  )
+
+/** The text of a file, or "" when it cannot be read. */
+const textOrEmpty = (path: string) =>
+  Effect.tryPromise(() => readFile(path, "utf8")).pipe(Effect.orElseSucceed(() => ""))
+
+const status = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: {
+            round: { type: "string" },
+            out: { type: "string", default: DEFAULT_OUT },
+            lines: { type: "string", default: "15" },
+          },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    const lines = yield* integer("lines", values.lines, 0)
+    const folder = join(resolve(values.out), round)
+    const pidText = (yield* textOrEmpty(join(folder, RUNNER_PID_FILE))).trim()
+    const pid = Number(pidText)
+    const running = Number.isInteger(pid) && pid > 0 && (yield* alive(pid))
+    const state =
+      pidText === ""
+        ? "no detached runner recorded"
+        : running
+          ? `running (process ${pid})`
+          : `not running (process ${pidText} ended)`
+    const log = yield* textOrEmpty(join(folder, "round.log"))
+    yield* Console.log(`${round}: ${state}`)
+    if (lines > 0) yield* Console.log(log.trimEnd().split("\n").slice(-lines).join("\n"))
+    return 0
+  })
+
 const view = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const { values } = yield* Effect.try({
@@ -265,9 +377,11 @@ const main = Effect.gen(function* () {
       return yield* exportCommand(rest)
     case "view":
       return yield* view(rest)
+    case "status":
+      return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run | capture <run folder> | telemetry | export | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | capture <run folder> | telemetry | export | view (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

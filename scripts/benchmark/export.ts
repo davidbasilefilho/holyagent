@@ -1,9 +1,11 @@
-import { cp } from "node:fs/promises"
-import { basename, dirname, join } from "node:path"
+import { cp, readFile, rename, writeFile } from "node:fs/promises"
+import { basename, dirname, extname, join, relative, sep } from "node:path"
 
 import { Effect } from "effect"
 
-import { BenchmarkFile } from "./errors.ts"
+import { MAX_PATH_LENGTH } from "../repo-paths.ts"
+import { REPOSITORY_ROOT } from "./assets.ts"
+import { BenchmarkFile, BenchmarkUsage } from "./errors.ts"
 import {
   CAPTURE_FILE,
   CAPTURES_DIR,
@@ -34,16 +36,41 @@ const RUN_FILES = [
 /** The folders of a run folder that the committed copy keeps whole. */
 const RUN_FOLDERS = [CAPTURES_DIR, TELEMETRY_DIR]
 
+/** The session's HolyAgent state folder, which no tracked path of the repository may sit under. */
+const HOLYAGENT_STATE_DIR = ".holyagent"
+
+/** The file that carries a workspace's HolyAgent state in the committed copy. */
+export const HOLYAGENT_STATE_FILE = "holyagent-state.json"
+
 /** What a workspace's committed `source` leaves out anywhere: what an install or a build made. */
 const NOT_SOURCE = new Set(["node_modules", ".next", ".git"])
 
-/** What it leaves out at the top: the static export (kept as `site`) and the session's records. */
-const NOT_SOURCE_AT_TOP = new Set(["out", WORKSPACE_TELEMETRY])
+/**
+ * What it leaves out at the top: the static export (kept as `site`), the session's records and the
+ * session's HolyAgent state (bundled into `source/holyagent-state.json` instead).
+ */
+const NOT_SOURCE_AT_TOP = new Set(["out", WORKSPACE_TELEMETRY, HOLYAGENT_STATE_DIR])
+
+/**
+ * Tool configurations the repository's own tools would pick up from inside a committed round: a
+ * nested Oxfmt config changes how `oxfmt` treats the folder it sits in, whatever the ignore list
+ * says.
+ */
+const NESTED_CONFIGS = new Set([".oxfmtrc.json", ".oxfmtrc.jsonc"])
+
+/** Raster images; outside the app's own folders they are an agent's scratch screenshots. */
+const RASTER = /\.(?:png|jpe?g|webp|gif|bmp)$/i
+
+/** The top folders of a workspace where an image is part of the app rather than scratch. */
+const APP_FOLDERS = new Set(["app", "public", "src", "assets", "components"])
+
+/** Files whose text may name another file of the copy, so a renamed file is renamed in them too. */
+const REFERENCING = /\.(?:html?|css|[cm]?[jt]sx?|json|map|svg|txt|webmanifest|xml)$/i
 
 /** What a round's committed folder keeps of the round itself, besides its runs. */
 const ROUND_FILES = ["round.json", ROUND_TELEMETRY_FILE]
 
-const io = (path: string, run: () => Promise<unknown>) =>
+const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
 const copyIfThere = (from: string, to: string, filter?: (source: string) => boolean) =>
@@ -88,16 +115,110 @@ export const exportRound = (out: string, round: string, to: string) =>
       for (const name of RUN_FILES) yield* copyIfThere(join(run.dir, name), join(folder, name))
       for (const name of RUN_FOLDERS) yield* copyIfThere(join(run.dir, name), join(folder, name))
       const workspace = join(run.dir, WORKSPACE_DIR)
-      yield* copyIfThere(workspace, join(folder, "source"), (source) => {
-        const name = basename(source)
-        return (
-          !NOT_SOURCE.has(name) && !(dirname(source) === workspace && NOT_SOURCE_AT_TOP.has(name))
-        )
-      })
+      yield* copyIfThere(workspace, join(folder, "source"), (source) =>
+        keepInSource(workspace, source),
+      )
+      yield* bundleState(join(workspace, HOLYAGENT_STATE_DIR), join(folder, "source"))
       yield* copyIfThere(join(workspace, "out"), join(folder, "site"))
+      yield* shortenLongPaths(folder, repositoryPath(to))
       written.push(folder)
     }
     for (const name of ROUND_FILES) yield* copyIfThere(join(out, round, name), join(target, name))
     yield* copyIfThere(join(out, round, "judge"), join(target, "judge"))
     return written
+  })
+
+/**
+ * Whether a workspace path belongs in the committed `source`: not what an install or a build made,
+ * not the static export or the session's records, no nested tool config the repository's tools
+ * would read, and no raster image outside the app's own folders (an agent's scratch screenshots).
+ */
+export const keepInSource = (workspace: string, source: string): boolean => {
+  const name = basename(source)
+  if (NOT_SOURCE.has(name) || NESTED_CONFIGS.has(name)) return false
+  const inside = relative(workspace, source)
+  if (inside === "") return true
+  const [top = ""] = inside.split(sep)
+  if (inside === top && NOT_SOURCE_AT_TOP.has(top)) return false
+  return !RASTER.test(name) || APP_FOLDERS.has(top)
+}
+
+/**
+ * Writes a workspace's HolyAgent state folder, when it has one, into
+ * `<source>/holyagent-state.json` as `{ files: { <path inside .holyagent>: <text> } }`, unchanged:
+ * the repository tracks nothing under `.holyagent/` (scripts/repo-paths.ts), yet the state is part
+ * of what the session did.
+ */
+export const bundleState = (stateDir: string, source: string) =>
+  Effect.gen(function* () {
+    if (!(yield* pathExists(stateDir))) return
+    const paths = yield* io(stateDir, () =>
+      Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: stateDir, dot: true })),
+    )
+    const files: Record<string, string> = {}
+    for (const path of paths.toSorted())
+      files[path.split(sep).join("/")] = yield* io(join(stateDir, path), () =>
+        readFile(join(stateDir, path), "utf8"),
+      )
+    yield* ensureDirectory(source)
+    yield* io(join(source, HOLYAGENT_STATE_FILE), () =>
+      writeFile(join(source, HOLYAGENT_STATE_FILE), `${JSON.stringify({ files }, null, 2)}\n`),
+    )
+  })
+
+/**
+ * The path, inside this repository, that a folder under `to` will be committed at: relative to the
+ * repository when `to` is inside it, else as if `to` were `benchmark/rounds`.
+ */
+const repositoryPath = (to: string) => (path: string) => {
+  const inside = relative(REPOSITORY_ROOT, path)
+  const relativePath =
+    inside.startsWith("..") || inside === path
+      ? join("benchmark", "rounds", relative(to, path))
+      : inside
+  return relativePath.split(sep).join("/")
+}
+
+/**
+ * Renames every file of a run's copy whose committed path would pass the repository's limit
+ * (`MAX_PATH_LENGTH`) to a short name made from a hash of its old one, keeping the extension, and
+ * replaces the old name in every text file of the copy that names it, so a static site still loads
+ * its fonts and chunks. Fails, naming the paths, when a folder alone is too long to fix this way.
+ */
+export const shortenLongPaths = (folder: string, committedAt: (path: string) => string) =>
+  Effect.gen(function* () {
+    const files = yield* io(folder, () =>
+      Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: folder, dot: true })),
+    )
+    const renames = new Map<string, string>()
+    const unfixable: Array<string> = []
+    for (const file of files) {
+      const path = join(folder, file)
+      if (committedAt(path).length <= MAX_PATH_LENGTH) continue
+      const name = basename(path)
+      const short = `${Bun.hash(name).toString(36)}${extname(name)}`
+      const target = join(dirname(path), short)
+      if (committedAt(target).length > MAX_PATH_LENGTH) {
+        unfixable.push(committedAt(path))
+        continue
+      }
+      yield* io(path, () => rename(path, target))
+      renames.set(name, short)
+    }
+    if (unfixable.length > 0)
+      return yield* new BenchmarkUsage({
+        detail: `these paths pass ${MAX_PATH_LENGTH} characters even with a short file name: ${unfixable.join(", ")}`,
+      })
+    if (renames.size === 0) return
+    const texts = yield* io(folder, () =>
+      Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: folder, dot: true })),
+    )
+    for (const file of texts) {
+      if (!REFERENCING.test(file)) continue
+      const path = join(folder, file)
+      const text = yield* io(path, () => readFile(path, "utf8"))
+      let next = text
+      for (const [from, to] of renames) next = next.replaceAll(from, to)
+      if (next !== text) yield* io(path, () => writeFile(path, next))
+    }
   })
