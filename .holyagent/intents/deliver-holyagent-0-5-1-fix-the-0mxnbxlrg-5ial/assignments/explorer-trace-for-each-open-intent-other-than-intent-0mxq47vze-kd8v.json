@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mxq47vze-kd8v",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "auditor of stale open Intents",
+    "kind": "reader"
+  },
+  "slug": "for-each-open-intent-other-than-intent",
+  "objective": "For each open Intent other than intent-0mxnbxlrg-5ial (the 0.5.1 Intent in use) and intent-0mxoogpup-luaa (reconcile extraction, active in another session), decide from evidence whether its work landed, was superseded by later work, or is still owed: intent-0mx36yiac-nmod, intent-0mx7wgtof-lxa2, intent-0mx975yx2-gcic, intent-0mxdewz74-r1mr, intent-0mxdhjgpv-w5re, intent-0mxgeqrdd-g791, intent-0mxj3oslp-069y, intent-0mxknz6l2-3xqc. Read each with the CLI's intent show (read only), then check the repository history of origin/dev and origin/main, merged PRs (gh api repos/davidbasilefilho/holyagent/pulls?state=closed) and later Intents.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [
+    "Read only: no edits, no version-control writes, no state commands other than intent show, assignment show and status"
+  ],
+  "criteria": [
+    {
+      "text": "Each of the eight Intents gets one verdict (landed, superseded or owed) with the deciding evidence: merged PR numbers and commits, or the later Intent or release that replaced it, or what is still missing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "For an owed Intent, the report states the concrete remaining work in one or two sentences, so it can join the 0.5.1 queue",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "verdicts"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T12:37:14.282Z"
+  },
+  "createdAt": "2026-12-16T12:37:14.282Z"
+}
