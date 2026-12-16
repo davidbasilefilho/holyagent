@@ -1,4 +1,4 @@
-import { type FSWatcher, readFileSync, unlinkSync, watch } from "node:fs"
+import { type FSWatcher, readdirSync, readFileSync, unlinkSync, watch } from "node:fs"
 import {
   link,
   mkdir,
@@ -393,16 +393,25 @@ export const releaseLease = (lease: Lease) =>
   )
 
 /**
- * Removes the lease file when this process still holds it, for a signal handler that must finish
- * before the process exits. A file that is gone or taken by another process is left alone, and no
- * failure escapes.
+ * Removes every lease file in `directory` that names this process, for a signal handler that must
+ * finish before the process exits. It needs no record of the lease, so it also covers one taken a
+ * moment ago whose acquisition has not returned yet. A file that names another process, or that is
+ * gone, is left alone, and no failure escapes.
  */
-export const releaseLeaseSync = (lease: Lease): void => {
+export const releaseOwnLeasesSync = (directory: string): void => {
+  let names: ReadonlyArray<string> = []
   try {
-    if (Number.parseInt(readFileSync(lease.path, "utf8"), 10) === process.pid)
-      unlinkSync(lease.path)
+    names = readdirSync(directory)
   } catch {
-    // Gone already, or not ours to remove: the next contender clears a dead file.
+    // No lease folder, so no lease to release.
+  }
+  for (const name of names.filter((name) => FILE.test(name))) {
+    const path = join(directory, name)
+    try {
+      if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid) unlinkSync(path)
+    } catch {
+      // Gone already, or not ours to remove: the next contender clears a dead file.
+    }
   }
 }
 
