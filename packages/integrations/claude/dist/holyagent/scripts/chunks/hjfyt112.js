@@ -6,7 +6,7 @@ import {
   stripCitations,
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./6022gsxm.js";
+} from "./gfmc6nfc.js";
 import"./256sfbhc.js";
 import {
   fillPackageRoot

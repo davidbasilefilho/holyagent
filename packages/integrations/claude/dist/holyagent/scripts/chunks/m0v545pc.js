@@ -9,7 +9,7 @@ import {
   EVENTS_FOLDER,
   harnessOf,
   claudeDefaultFolder
-} from "./18k49rb4.js";
+} from "./s68ac94e.js";
 import {
   decodeUnknownOption,
   String2,

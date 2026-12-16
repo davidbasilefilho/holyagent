@@ -7,6 +7,7 @@ import { Effect } from "effect"
 
 import {
   BENCHMARK_DIRECTORY,
+  buildIdentity,
   ensureFrontendDesign,
   ensureHolyAgent,
   hashDirectory,
@@ -119,8 +120,32 @@ describe("HolyAgent at a named commit", () => {
       ) as { name: string }
       expect(plugin.name).toBe("holyagent")
       const again = await Effect.runPromise(ensureHolyAgent(REPOSITORY_ROOT, first.commit, assets))
-      expect(again).toEqual(first)
+      // The plugin as extracted hashes the same again; only the ref asked for differs.
+      expect(again).toEqual({ ...first, ref: first.commit })
+      expect(first.ref).toBe("HEAD")
+      expect(first.pluginHash).toMatch(/^[0-9a-f]{64}$/)
     })
+  })
+
+  test("is identified by its version, commit, ref, channel, source and plugin hash", () => {
+    const build = {
+      pluginDir: "/x",
+      version: "0.5.1",
+      commit: "a".repeat(40),
+      ref: "dev",
+      pluginHash: "b".repeat(64),
+    }
+    expect(buildIdentity(build)).toEqual({
+      version: "0.5.1",
+      commit: "a".repeat(40),
+      ref: "dev",
+      channel: "release",
+      source: "packages/integrations/claude/dist/holyagent",
+      pluginHash: "b".repeat(64),
+    })
+    expect(buildIdentity({ ...build, version: "0.5.1-dev.20261215.1200.gabcdef1" }).channel).toBe(
+      "development",
+    )
   })
 
   test("a ref that is not a commit is refused", async () => {

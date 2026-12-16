@@ -5,6 +5,7 @@ import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
 import { AssetFailed } from "./errors.ts"
+import type { BuildIdentity } from "./schema.ts"
 
 /** The folder of the benchmark's own inputs: `prompts/`, `starters/` and `fixtures/`. */
 export const BENCHMARK_DIRECTORY = import.meta.dir
@@ -184,7 +185,25 @@ export interface HolyAgentBuild {
   readonly pluginDir: string
   readonly version: string
   readonly commit: string
+  /** The git ref the round was asked to run. */
+  readonly ref: string
+  /** The hash of the extracted plugin folder. */
+  readonly pluginHash: string
 }
+
+/**
+ * What identifies the HolyAgent build of a run in its telemetry: the version, the commit, the ref
+ * asked for, the channel (a prerelease version is a development build), where the plugin was taken
+ * from and the hash of the plugin as extracted.
+ */
+export const buildIdentity = (build: HolyAgentBuild): BuildIdentity => ({
+  version: build.version,
+  commit: build.commit,
+  ref: build.ref,
+  channel: /-dev\./.test(build.version) ? "development" : "release",
+  source: HOLYAGENT_PLUGIN_PATH,
+  pluginHash: build.pluginHash,
+})
 
 const PluginManifest = Schema.Struct({ version: Schema.String })
 
@@ -232,7 +251,8 @@ export const ensureHolyAgent = (repository: string, ref: string, assets: string)
     const { version } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(PluginManifest))(
       text,
     ).pipe(Effect.mapError((error) => new AssetFailed({ detail: error.message })))
-    return { pluginDir, version, commit: resolved } satisfies HolyAgentBuild
+    const pluginHash = yield* hashDirectory(pluginDir)
+    return { pluginDir, version, commit: resolved, ref, pluginHash } satisfies HolyAgentBuild
   })
 
 /** Copies a starter into a new folder, leaving out what an install or a build made. */

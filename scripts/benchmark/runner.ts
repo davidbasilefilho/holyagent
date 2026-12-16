@@ -17,7 +17,7 @@ import type { Harness } from "./harness.ts"
 import type { SessionMetrics } from "./metrics.ts"
 import { preflightCondition, type PreflightOptions } from "./preflight.ts"
 import { findReusable, type Reusable, type Wanted } from "./reuse.ts"
-import type { Attempt, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
+import type { Attempt, BuildIdentity, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
 import {
   CACHE_DIR,
   copyRunFolder,
@@ -35,8 +35,17 @@ import {
   writeCapture,
   writeManifest,
   writeMetrics,
+  writeRunTelemetry,
   writeText,
 } from "./store.ts"
+import {
+  buildRunTelemetry,
+  collectRecords,
+  readRunRecords,
+  WORKSPACE_TELEMETRY,
+  writeRound,
+} from "./telemetry.ts"
+import { clearSetupPosture, writeSetupPosture } from "./workspace.ts"
 
 /** One condition of a round: what its sessions load and how its cell names HolyAgent. */
 export interface ConditionPlan {
@@ -45,6 +54,8 @@ export interface ConditionPlan {
   readonly setup: ConditionSetup
   /** The hash of the frontend-design skill the baseline loads; absent for the HolyAgent run. */
   readonly frontendDesignHash: string | undefined
+  /** What identifies the HolyAgent build the run loads, for its telemetry; absent for the baseline. */
+  readonly build?: BuildIdentity
 }
 
 /** How long one session may run by default: five visions with background agents take most of it. */
@@ -258,6 +269,13 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       yield* ensureDirectory(cache)
       const settingsFile = join(dir, SETTINGS_FILE)
       yield* writeText(settingsFile, sessionSettingsText(cache, config.toolchainDirs, plan.setup))
+      // A HolyAgent run records its own hook and CLI telemetry: this folder opts the workspace in,
+      // so the runtime records into it and not into the account's telemetry (the agent and the
+      // person running the round take no step). The baseline has no HolyAgent to record.
+      if (plan.condition === "holyagent")
+        yield* ensureDirectory(join(workspace, WORKSPACE_TELEMETRY))
+      // The session starts set up the way a person who installed the condition has it.
+      yield* writeSetupPosture(workspace, plan.setup)
       const attemptStarted = deps.now()
       yield* deps.log(`${runId}: starting try ${attempt}`)
       const outcome = yield* deps.harness.run({
@@ -271,6 +289,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         settingsFile,
         env: sessionExtras(cache),
       })
+      yield* clearSetupPosture(workspace, plan.setup)
       const attemptEnded = deps.now()
       if (outcome._tag === "PlanLimit") {
         // Wait out a reset the session stated, unless it is too far away or already waited for
@@ -357,6 +376,35 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
           BenchmarkFile: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
           RecordExists: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
           RecordInvalid: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
+        }),
+      )
+      // Then the telemetry: the stream's measurements beside the run's own HolyAgent records. Like
+      // the metrics, a record that cannot be written is logged and never fails the run.
+      yield* Effect.gen(function* () {
+        const collected =
+          plan.condition === "holyagent" ? yield* collectRecords(dir, workspace) : false
+        const records = collected ? yield* readRunRecords(dir) : []
+        yield* writeRunTelemetry(
+          dir,
+          buildRunTelemetry({
+            runId,
+            condition: plan.condition,
+            build: plan.build,
+            startedAtMs: outcome.startedAtMs ?? attemptStarted.getTime(),
+            metrics: outcome.metrics,
+            phases: outcome.phases,
+            records,
+          }),
+        )
+        if (plan.condition === "holyagent" && status === "completed" && records.length === 0)
+          yield* deps.log(
+            `${runId}: warning: no HolyAgent telemetry was recorded, so the run's hooks and CLI left no records`,
+          )
+      }).pipe(
+        Effect.catchTags({
+          BenchmarkFile: (error) => deps.log(`${runId}: telemetry not written (${error.message})`),
+          RecordExists: (error) => deps.log(`${runId}: telemetry not written (${error.message})`),
+          RecordInvalid: (error) => deps.log(`${runId}: telemetry not written (${error.message})`),
         }),
       )
       yield* writeManifest(dir, manifest)
@@ -478,5 +526,10 @@ export const runRound = (
       if (result.recorded) finished.push(runId)
       if (result.stop !== undefined) return { finished, skipped, reused, stopped: result.stop }
     }
+    // The round's telemetry is derived from its runs' own records, so it is written again each time
+    // the round completes, and a failure to write it never fails the round.
+    yield* writeRound(config.out, config.round).pipe(
+      Effect.catch((error) => deps.log(`telemetry summary not written (${error.message})`)),
+    )
     return { finished, skipped, reused, stopped: undefined }
   })

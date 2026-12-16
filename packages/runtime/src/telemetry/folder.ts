@@ -1,6 +1,6 @@
-import { existsSync, readdirSync } from "node:fs"
+import { existsSync, lstatSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"
-import { isAbsolute, join, resolve } from "node:path"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 
 import { Effect } from "effect"
 
@@ -15,6 +15,14 @@ export const EVENTS_FOLDER = "events"
 
 /** The name of Claude Code's default data folder, which no installed plugin's hooks record to. */
 export const DEFAULT_CLAUDE_DATA = "holyagent"
+
+/**
+ * The name of the folder that makes a directory keep its own telemetry: a directory that holds a
+ * folder of this name (not a link) has the runs whose working directory is inside it recorded
+ * there, in the same layout as the account's repository (`events/<machine id>/<UTC day>.jsonl`),
+ * and nowhere else (see {@link localTelemetryFolder}).
+ */
+export const LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry"
 
 /** The environment a folder is resolved from. */
 type Env = Readonly<Record<string, string | undefined>>
@@ -31,6 +39,34 @@ const set = (value: string | undefined): string | undefined => {
 export const harnessOf = (env: Env): Harness => {
   const host = set(env.HOLYAGENT_HOST)
   return host === "pi" || host === "codex" ? host : "claude"
+}
+
+const isFolder = (path: string): boolean =>
+  Effect.runSync(
+    Effect.try(() => lstatSync(path)).pipe(
+      Effect.map((stat) => stat.isDirectory() && !stat.isSymbolicLink()),
+      Effect.orElseSucceed(() => false),
+    ),
+  )
+
+/**
+ * The directory-scoped telemetry folder of a run, or undefined when no directory opted in. A
+ * directory opts in by holding a {@link LOCAL_TELEMETRY_FOLDER}; the nearest one at or above the
+ * working directory `cwd` wins, and so does the one above `CLAUDE_PROJECT_DIR` when `cwd` has none
+ * (a hook runs where the agent has gone, and the project folder is where it started). It is the
+ * folder that stands for the telemetry folder of {@link telemetryFolder}: the account's folders are
+ * never looked for, written or synced. The walk is a few `lstat` calls per run and reads no file.
+ */
+export const localTelemetryFolder = (cwd: string, env: Env): string | undefined => {
+  const project = set(env.CLAUDE_PROJECT_DIR)
+  for (const start of [cwd, ...(project !== undefined && isAbsolute(project) ? [project] : [])]) {
+    for (let directory = resolve(start); ; directory = dirname(directory)) {
+      const folder = join(directory, LOCAL_TELEMETRY_FOLDER)
+      if (isFolder(folder)) return folder
+      if (dirname(directory) === directory) break
+    }
+  }
+  return undefined
 }
 
 /**

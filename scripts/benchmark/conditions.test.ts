@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test"
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
+import { Effect } from "effect"
+
+import { setupLacks } from "../../packages/core/src/setup/check.ts"
+import { PLUGIN_ID } from "../../packages/core/src/setup/settings.ts"
 import {
   baselineSetup,
   claudeArguments,
@@ -9,6 +16,7 @@ import {
   sessionEnvironment,
   sessionExtras,
   toolchainDirectories,
+  WORKSPACE_SETTINGS,
 } from "./conditions.ts"
 import type { Loaded } from "./schema.ts"
 
@@ -72,6 +80,29 @@ describe("condition isolation", () => {
       UNSET: undefined,
     })
     expect(env).toEqual({ HOME: "/home/m", PATH: "/bin", CLAUDE_CONFIG_DIR: "/home/m/.claude-alt" })
+  })
+
+  test("the environment drops the claude.ai cloud markers and keeps the login and proxy variables", () => {
+    const kept = {
+      HOME: "/root",
+      ANTHROPIC_BASE_URL: "https://api.example.invalid",
+      HTTPS_PROXY: "http://127.0.0.1:3128",
+      NO_PROXY: "localhost",
+      NODE_EXTRA_CA_CERTS: "/root/.ccr/ca-bundle.crt",
+      SSL_CERT_FILE: "/root/.ccr/ca-bundle.crt",
+      CLAUDE_CODE_OAUTH_TOKEN: "token",
+      CLAUDE_CONFIG_DIR: "/root/.claude",
+      CLAUDE_CODE_REMOTENESS: "kept, as no marker is a prefix without its underscore",
+    }
+    const env = sessionEnvironment({
+      ...kept,
+      CLAUDE_CODE_REMOTE: "true",
+      CLAUDE_CODE_REMOTE_SESSION_ID: "session_1",
+      CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE: "cloud",
+      CCR_AGENT_PROXY_ENABLED: "1",
+      CCR_SESSION_PROFILE: "default",
+    })
+    expect(env).toEqual(kept)
   })
 
   const loaded = (overrides: Partial<Loaded>): Loaded => ({
@@ -145,6 +176,11 @@ describe("condition isolation", () => {
 describe("session confinement", () => {
   const settings = sandboxSettings("/out/r1/run/cache", ["/home/me/.bun/bin"])
 
+  test("the Skill tool is allowed, as both conditions' skills are part of what is compared", () => {
+    expect(settings.permissions.allow).toEqual(["Edit(*)", "Write(*)", "Skill"])
+    expect(settings.permissions.deny).not.toContain("Skill")
+  })
+
   test("sandboxed commands cannot read the npm, gh, git, ssh or Claude credentials", () => {
     const denied = settings.sandbox.credentials.files
     expect(denied.every((entry) => entry.mode === "deny")).toBe(true)
@@ -200,5 +236,41 @@ describe("toolchain directories", () => {
       "/home/me/.bun/bin",
       "/opt/node/bin",
     ])
+  })
+})
+
+describe("the set-up posture of a condition", () => {
+  test("a HolyAgent session's project settings satisfy HolyAgent's own setup check, with empty user settings", async () => {
+    const root = await mkdtemp(join(tmpdir(), "benchmark-posture-"))
+    try {
+      // A home whose Claude Code user settings are empty, and ctx7 on the PATH: only the workspace's
+      // settings can supply the required keys.
+      const home = join(root, "home")
+      const bin = join(root, "bin")
+      const workspace = join(root, "workspace")
+      await mkdir(join(home, ".claude"), { recursive: true })
+      await writeFile(join(home, ".claude", "settings.json"), "{}\n")
+      await mkdir(bin, { recursive: true })
+      await writeFile(join(bin, "ctx7"), "#!/bin/sh\n")
+      await chmod(join(bin, "ctx7"), 0o755)
+      await mkdir(workspace, { recursive: true })
+      const env = { HOME: home, PATH: bin }
+      const lacks = () => Effect.runPromise(setupLacks(env, workspace))
+      expect(await lacks()).toEqual(["user settings keys"])
+      const settings = holyagentSetup("/assets/holyagent").workspaceSettings
+      await mkdir(join(workspace, ".claude"), { recursive: true })
+      await writeFile(join(workspace, WORKSPACE_SETTINGS), JSON.stringify(settings))
+      expect(await lacks()).toEqual([])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test("the marketplace copy of HolyAgent stays off, and the baseline is given no settings", () => {
+    const settings = holyagentSetup("/assets/holyagent").workspaceSettings
+    expect(settings?.["enabledPlugins"]).toEqual({ [PLUGIN_ID]: false })
+    expect(settings?.["agent"]).toBe("holyagent:holyagent")
+    expect(baselineSetup("/assets/frontend-design").workspaceSettings).toBeUndefined()
+    expect(JSON.stringify(baselineSetup("/assets/frontend-design"))).not.toMatch(/holyagent/i)
   })
 })

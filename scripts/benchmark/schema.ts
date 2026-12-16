@@ -203,6 +203,219 @@ export const CaptureReport = Schema.Struct({
 /** What capture stored for a run. */
 export type CaptureReport = typeof CaptureReport.Type
 
+const Amount = Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))
+const Names = <S extends Schema.Top>(value: S) => Schema.Record(Schema.String, value)
+
+/**
+ * The HolyAgent build a HolyAgent run loaded: what the cell names (version and commit) and what
+ * else identifies the plugin, so a score is tied to the exact build that produced it.
+ */
+export const BuildIdentity = Schema.Struct({
+  version: Text,
+  commit: GitSha,
+  /** The git ref the round was asked to run (a branch, a tag or a commit). */
+  ref: Text,
+  /** `development` for a prerelease version (`-dev.`), else `release`. */
+  channel: Schema.Literals(["release", "development"]),
+  /** Where in the repository the plugin was taken from at that commit. */
+  source: Text,
+  /** The hash of the plugin folder as extracted, so a rebuilt plugin of one commit would show. */
+  pluginHash: Sha256,
+})
+/** The HolyAgent build a run loaded. */
+export type BuildIdentity = typeof BuildIdentity.Type
+
+/** How many runs of one command or hook, how many failed and how long they took. */
+export const DurationStats = Schema.Struct({
+  count: Count,
+  failures: Count,
+  totalMs: Amount,
+  p50Ms: Amount,
+  p95Ms: Amount,
+})
+/** How many runs of one command or hook, how many failed and how long they took. */
+export type DurationStats = typeof DurationStats.Type
+
+/**
+ * What the HolyAgent telemetry records of a set of runs say: the counts and durations of every
+ * command and hook, and the failures by error tag. Metadata only: names, numbers and error tags.
+ */
+export const RecordSummary = Schema.Struct({
+  records: Count,
+  total: DurationStats,
+  /** The CLI commands, by name (`intent show`). */
+  commands: Names(DurationStats),
+  /** The hooks, by name (`hook session-start`). */
+  hooks: Names(DurationStats),
+  /** Failed runs by error tag; `none` is a failure that carried no tagged error. */
+  failuresByError: Names(Count),
+})
+/** What the HolyAgent telemetry records of a set of runs say. */
+export type RecordSummary = typeof RecordSummary.Type
+
+/** What the session's stream spent in one stretch of it (one iteration). */
+export const StreamSlice = Schema.Struct({
+  /** The tokens of the assistant messages that began in the stretch. */
+  tokens: Tokens,
+  messages: Count,
+  subagentsSpawned: Count,
+  denials: Count,
+  /** Silences of a minute or more that ended in the stretch, and their time. */
+  idleGaps: Count,
+  idleMs: Amount,
+})
+/** What the session's stream spent in one stretch of it. */
+export type StreamSlice = typeof StreamSlice.Type
+
+/** What `metrics.json` says of a whole session, as telemetry carries it beside the records. */
+export const StreamTotals = Schema.Struct({
+  costUsd: Schema.NullOr(Amount),
+  tokens: Tokens,
+  /** Spend by model id, subagents' models included. */
+  models: Names(
+    Schema.Struct({
+      input: Amount,
+      output: Amount,
+      cacheCreation: Amount,
+      cacheRead: Amount,
+      costUsd: Schema.NullOr(Amount),
+    }),
+  ),
+  turns: Amount,
+  wakes: Amount,
+  durationMs: Schema.NullOr(Amount),
+  apiMs: Schema.NullOr(Amount),
+  subagents: Schema.Struct({
+    spawned: Amount,
+    completed: Amount,
+    failed: Amount,
+    stopped: Amount,
+    unfinished: Amount,
+  }),
+  permissionDenials: Amount,
+  /** Absent when the stream could not be timed. */
+  idle: Schema.optionalKey(Schema.Struct({ gaps: Amount, totalMs: Amount, longestMs: Amount })),
+})
+/** What `metrics.json` says of a whole session. */
+export type StreamTotals = typeof StreamTotals.Type
+
+const Vision = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
+)
+
+/**
+ * One iteration of a run: the stretch of the session from the first sign of a vision (a file
+ * written or a command run on its route folder) to the first sign of the next, with the stream and
+ * the HolyAgent records that fall in it. `vision` is null for the stretch before the first one.
+ * Visions built in parallel by agents blur: the stretch follows the order they first showed in, so
+ * work on an earlier vision after a later one began counts for the later one.
+ */
+export const Iteration = Schema.Struct({
+  vision: Schema.NullOr(Vision),
+  /** Milliseconds from the session's start, known to within the stream's sampling (seconds). */
+  startMs: Amount,
+  endMs: Amount,
+  stream: StreamSlice,
+  /** The records in the stretch; null for the baseline, which has no HolyAgent telemetry. */
+  holyagent: Schema.NullOr(RecordSummary),
+})
+/** One iteration of a run. */
+export type Iteration = typeof Iteration.Type
+
+/**
+ * The telemetry of one run, `telemetry.json` in its folder, written once beside `metrics.json`: the
+ * HolyAgent build it loaded, the session's stream totals, the summary of the HolyAgent hook and CLI
+ * records the run made (kept in the run's `telemetry/` folder, apart from the account's own
+ * telemetry) and the same split into iterations. A baseline run has no HolyAgent, so it carries the
+ * stream part only and says so (`holyagent.status` is `none`).
+ */
+export const RunTelemetry = Schema.Struct({
+  schemaVersion: Schema.Literal(1),
+  runId: Name,
+  condition: Schema.Literals(CONDITIONS),
+  /** The build the run loaded; null for the baseline. */
+  build: Schema.NullOr(BuildIdentity),
+  /** When the session started, which places the iterations' times on the clock. */
+  sessionStartedAt: Timestamp,
+  stream: StreamTotals,
+  holyagent: Schema.Union([
+    Schema.Struct({ status: Schema.Literal("recorded"), ...RecordSummary.fields }),
+    Schema.Struct({ status: Schema.Literal("none"), reason: Text }),
+  ]),
+  iterations: Schema.Array(Iteration),
+})
+/** The telemetry of one run. */
+export type RunTelemetry = typeof RunTelemetry.Type
+
+/** The numbers of a set of runs: what their streams spent and what their records say. */
+export const Aggregate = Schema.Struct({
+  runs: Count,
+  /** Runs of the set with a `telemetry.json`; the others are `missing` and counted in no sum. */
+  withTelemetry: Count,
+  missing: Count,
+  /** Runs whose HolyAgent records are summed in `holyagent`. */
+  recordedRuns: Count,
+  stream: Schema.Struct({
+    /** Null when a run's session reported none (the cost of the others is not summed then). */
+    costUsd: Schema.NullOr(Amount),
+    tokens: Tokens,
+    turns: Amount,
+    wakes: Amount,
+    subagentsSpawned: Amount,
+    permissionDenials: Amount,
+    durationMs: Amount,
+    idleMs: Amount,
+  }),
+  /** The records of the runs together; durations are over all of their records. */
+  holyagent: RecordSummary,
+  /** The same by iteration, the vision's number (null before the first), over the runs. */
+  iterations: Schema.Array(
+    Schema.Struct({
+      vision: Schema.NullOr(Vision),
+      runs: Count,
+      stream: StreamSlice,
+      holyagent: Schema.NullOr(RecordSummary),
+    }),
+  ),
+})
+/** The numbers of a set of runs. */
+export type Aggregate = typeof Aggregate.Type
+
+/**
+ * The telemetry of a round, derived from its runs' records and written as `telemetry-summary.json`
+ * in the round's folder: each run's status and build, and the aggregates per category (the kind of
+ * artifact) and condition, per condition and for the round. A run recorded before telemetry existed
+ * is `missing`, never estimated.
+ */
+export const RoundTelemetry = Schema.Struct({
+  schemaVersion: Schema.Literal(1),
+  round: Name,
+  runs: Schema.Array(
+    Schema.Struct({
+      runId: Name,
+      condition: Schema.Literals(CONDITIONS),
+      category: Schema.Literals(TYPES),
+      repeat: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+      status: Schema.Literals(["recorded", "none", "missing"]),
+      build: Schema.NullOr(BuildIdentity),
+    }),
+  ),
+  categories: Schema.Array(
+    Schema.Struct({
+      category: Schema.Literals(TYPES),
+      condition: Schema.Literals(CONDITIONS),
+      ...Aggregate.fields,
+    }),
+  ),
+  conditions: Schema.Array(
+    Schema.Struct({ condition: Schema.Literals(CONDITIONS), ...Aggregate.fields }),
+  ),
+  total: Aggregate,
+})
+/** The telemetry of a round. */
+export type RoundTelemetry = typeof RoundTelemetry.Type
+
 const options = { onExcessProperty: "error" } as const
 
 /**
@@ -234,4 +447,32 @@ export const encodeCapture = (report: CaptureReport) =>
   Schema.encodeUnknownEffect(Schema.fromJsonString(CaptureReport))(report, options).pipe(
     Effect.map((text) => `${JSON.stringify(JSON.parse(text), null, 2)}\n`),
     Effect.mapError((error) => new RecordInvalid({ path: report.runId, detail: error.message })),
+  )
+
+/** Decodes a run's `telemetry.json` from JSON text, refusing an unknown field. */
+export const decodeRunTelemetry = (path: string, text: string) =>
+  Schema.decodeUnknownEffect(
+    Schema.fromJsonString(RunTelemetry),
+    options,
+  )(text).pipe(Effect.mapError((error) => new RecordInvalid({ path, detail: error.message })))
+
+/** Decodes a round's `telemetry-summary.json` from JSON text, refusing an unknown field. */
+export const decodeRoundTelemetry = (path: string, text: string) =>
+  Schema.decodeUnknownEffect(
+    Schema.fromJsonString(RoundTelemetry),
+    options,
+  )(text).pipe(Effect.mapError((error) => new RecordInvalid({ path, detail: error.message })))
+
+/** Encodes a run's telemetry as the JSON text the store writes. */
+export const encodeRunTelemetry = (telemetry: RunTelemetry) =>
+  Schema.encodeUnknownEffect(Schema.fromJsonString(RunTelemetry))(telemetry, options).pipe(
+    Effect.map((text) => `${JSON.stringify(JSON.parse(text), null, 2)}\n`),
+    Effect.mapError((error) => new RecordInvalid({ path: telemetry.runId, detail: error.message })),
+  )
+
+/** Encodes a round's telemetry as the JSON text the store writes. */
+export const encodeRoundTelemetry = (telemetry: RoundTelemetry) =>
+  Schema.encodeUnknownEffect(Schema.fromJsonString(RoundTelemetry))(telemetry, options).pipe(
+    Effect.map((text) => `${JSON.stringify(JSON.parse(text), null, 2)}\n`),
+    Effect.mapError((error) => new RecordInvalid({ path: telemetry.round, detail: error.message })),
   )

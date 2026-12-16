@@ -15,7 +15,13 @@ import { Effect, Schema } from "effect"
 import { version } from "../../../../package.json" with { type: "json" }
 import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { errorName } from "./errors.ts"
-import { DEFAULT_CLAUDE_DATA, EVENTS_FOLDER, type Harness, telemetryFolder } from "./folder.ts"
+import {
+  DEFAULT_CLAUDE_DATA,
+  EVENTS_FOLDER,
+  type Harness,
+  localTelemetryFolder,
+  telemetryFolder,
+} from "./folder.ts"
 import { cronFor, registeredMinutes, secureFolder } from "./job.ts"
 import { claudeMachineId, ensureMachineId, sharedMachineFile } from "./machine.ts"
 import { telemetryAutosyncAny, telemetryFlags, telemetrySyncInterval } from "./setting.ts"
@@ -161,6 +167,11 @@ export interface RunContext {
   readonly env: Readonly<Record<string, string | undefined>>
   /** The running bundle, which locates the plugin's data folder when the host gave none. */
   readonly script?: string
+  /**
+   * The working directory of the run, which decides whether a directory keeps the run's telemetry
+   * (see `localTelemetryFolder`); the process's own when absent.
+   */
+  readonly cwd?: string
 }
 
 const day = (at: string) => at.slice(0, 10)
@@ -244,6 +255,16 @@ export const recordRun = (context: RunContext): Effect.Effect<void> => {
     context.command === REGISTER_COMMAND
   )
     return Effect.void
+  // A directory that opted in (see `localTelemetryFolder`) keeps its runs to itself: no account
+  // folder, user setting, remote, sync or background job is looked at, so the run can neither mix
+  // into the account's records nor start anything that sends them. Only the environment's `off`
+  // above still stops it.
+  const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env)
+  if (local !== undefined)
+    return ensureMachineId(local).pipe(
+      Effect.flatMap((machine) => write(context, local, machine)),
+      Effect.ignore,
+    )
   const script = context.script ?? Bun.main
   const folder = telemetryFolder(context.harness, context.env, script)
   if (existsSync(join(folder, OFF_FILE))) return Effect.void
@@ -353,6 +374,41 @@ const registerSoon = (context: RunContext, script: string) =>
     )
   }).pipe(Effect.ignore)
 
+/**
+ * Appends the record of a run to the run file of `machine` in `folder` (the folders are made the
+ * first time), and gives the folder of the machine and the record's line without its newline.
+ */
+const write = (
+  context: RunContext,
+  folder: string,
+  machine: string,
+): Effect.Effect<{ readonly directory: string; readonly line: string }, unknown> => {
+  const at = new Date().toISOString()
+  const record: RunRecord = {
+    at,
+    command: context.command,
+    ms: Math.round(context.durationMs * 10) / 10,
+    exit: context.exitCode,
+    version,
+    harness: context.harness,
+    os: process.platform,
+    machine,
+    ...(context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }),
+  }
+  const directory = join(folder, EVENTS_FOLDER, machine)
+  const file = join(directory, `${day(at)}.jsonl`)
+  const line = `${JSON.stringify(record)}\n`
+  return Effect.try(() => appendFileSync(file, line)).pipe(
+    Effect.catch(() =>
+      Effect.try(() => {
+        mkdirSync(directory, { recursive: true })
+        appendFileSync(file, line)
+      }),
+    ),
+    Effect.as({ directory, line: line.trimEnd() }),
+  )
+}
+
 const append = (
   context: RunContext,
   folder: string,
@@ -360,32 +416,7 @@ const append = (
   autosync: boolean,
 ): Effect.Effect<void> =>
   ensureMachineId(folder, sharedMachineFile(context.env), claudeMachineId(context.env)).pipe(
-    Effect.flatMap((machine) => {
-      const at = new Date().toISOString()
-      const record: RunRecord = {
-        at,
-        command: context.command,
-        ms: Math.round(context.durationMs * 10) / 10,
-        exit: context.exitCode,
-        version,
-        harness: context.harness,
-        os: process.platform,
-        machine,
-        ...(context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }),
-      }
-      const directory = join(folder, EVENTS_FOLDER, machine)
-      const file = join(directory, `${day(at)}.jsonl`)
-      const line = `${JSON.stringify(record)}\n`
-      return Effect.try(() => appendFileSync(file, line)).pipe(
-        Effect.catch(() =>
-          Effect.try(() => {
-            mkdirSync(directory, { recursive: true })
-            appendFileSync(file, line)
-          }),
-        ),
-        Effect.as({ directory, line: line.trimEnd() }),
-      )
-    }),
+    Effect.flatMap((machine) => write(context, folder, machine)),
     Effect.tap(() =>
       startsBackground(context, folder) && context.command !== ADOPT_COMMAND
         ? adoptSoon(folder, context, script).pipe(Effect.andThen(registerSoon(context, script)))

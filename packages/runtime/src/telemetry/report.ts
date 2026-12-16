@@ -35,6 +35,8 @@ const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(RecordFields
  */
 export type ReportRecord = Pick<RunRecord, "at" | "command" | "ms" | "exit" | "version"> & {
   readonly machine?: string
+  /** The error tag of a failed run, as recorded (a name of `ERROR_NAMES` or the placeholder). */
+  readonly error?: string
 }
 
 /** A machine that wrote records: its id and the name it is shown by (the id when it has none). */
@@ -95,7 +97,7 @@ export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
       skipped += 1
       continue
     }
-    const { at, command, ms, exit, version } = decoded.value
+    const { at, command, ms, exit, version, error } = decoded.value
     const time = Date.parse(at)
     if (Number.isNaN(time)) {
       skipped += 1
@@ -107,6 +109,7 @@ export const decodeRecords = (lines: ReadonlyArray<string>): DecodedRecords => {
       ms,
       exit,
       version: labelOf(version),
+      ...(error === undefined ? {} : { error: labelOf(error) }),
     })
   }
   return { records, skipped }
