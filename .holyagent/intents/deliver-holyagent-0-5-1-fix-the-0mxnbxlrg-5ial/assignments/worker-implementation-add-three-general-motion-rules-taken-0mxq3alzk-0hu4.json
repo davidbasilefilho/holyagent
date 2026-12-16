@@ -10,7 +10,7 @@
   },
   "slug": "add-three-general-motion-rules-taken",
   "objective": "Add three general motion rules, taken from the maintainer's words, to HolyAgent's design skills (web-design, mobile-design, desktop-design, and tui-design only where a rule applies to a terminal) in every model family, through the requirements tree, so any interface an agent builds or reviews gets them: (1) origin-aware transitions and animations, pivoting at the element or point that triggered them; (2) every enter transition or animation has a matching exit, for every overlay or transient element (dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), each with motion that suits that element; (3) when an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), the resize is animated and the content is laid out at its final size from the start and revealed as the element grows, so text never re-wraps, shifts or pops in mid-animation. Work tree ../holyagent-motion-rules (branch feat/motion-origin-exit-resize from dev).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Requirements tree under packages/runtime/src/instructions/requirements (design-core or the design skills' requirement file), each family's skills/{web,mobile,desktop,tui}-design/SKILL.md under packages/runtime/src/instructions/<family>/, the coverage table, and the generated plugins rebuilt by mise run build. Follow the repository skills .claude/skills/requirements/SKILL.md and .claude/skills/write-skills/SKILL.md and each family's guide."
   ],
@@ -56,5 +56,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T12:11:25.683Z"
+  },
   "createdAt": "2026-12-16T12:11:21.680Z"
 }
