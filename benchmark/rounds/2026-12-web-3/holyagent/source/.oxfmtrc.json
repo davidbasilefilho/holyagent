@@ -1,6 +1,0 @@
-{
-  "semi": false,
-  "printWidth": 100,
-  "sortImports": true,
-  "ignorePatterns": [".next", "out", "bun.lock", "next-env.d.ts", "tsconfig.json"]
-}
