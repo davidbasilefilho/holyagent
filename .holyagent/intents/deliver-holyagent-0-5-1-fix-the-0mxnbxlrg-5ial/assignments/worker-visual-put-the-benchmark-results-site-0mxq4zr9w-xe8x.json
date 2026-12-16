@@ -9,7 +9,7 @@
   },
   "slug": "put-the-benchmark-results-site",
   "objective": "Put the benchmark results site (designbench) live at designbench.holyagent.workers.dev, deployed by CI from dev, on the stack the maintainer set, in packages/designbench: the recorded rounds in benchmark/rounds can be browsed and compared by anyone, and only the maintainer can evaluate them",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "New private workspace packages/designbench: TanStack Start on Vite 8 with Nitro (cloudflare_module preset), React 19 with React Compiler, Base UI, Tabler Icons, Tailwind 4 + cn, TanStack DB with persisted collections over Query collections, TanStack Table/Form/Pacer/Hotkeys where they help, Elysia 2 RC API with Drizzle 1.0 RC on Cloudflare D1, Better Auth with GitHub sign-in",
     "Export-data script that turns benchmark/rounds into static JSON and capture files served as static assets (the built per-vision site/ folders excluded)",
@@ -97,7 +97,61 @@
     "effort": "high",
     "tier": "default",
     "kind": "visual",
-    "startedAt": "2026-12-16T13:03:29.806Z"
+    "startedAt": "2026-12-16T13:03:29.806Z",
+    "finishedAt": "2026-12-16T14:11:16.232Z"
+  },
+  "result": "result: The designbench site is built in packages/designbench with its deploy workflow and docs; gates pass; not yet deployed (the workflow runs on the merge into dev).\n\nevidence:\n  The site builds from the committed rounds and shows the rounds list (verdict, judge scores, gate summary), each round (structured judge report, per-run gates, captures at 375/768/1280, video) and a version-over-version comparison with a before/after capture compare.: vite build exit 0 (export 2 rounds, 4 runs, 48 capture files); tour under wrangler dev of rounds, round summary/judge/gates/captures, compare and evaluate at 375/768/1280; video plays.\n  Data is local-first: TanStack DB collections persist in the browser and later visits render from the restored rows with no loading state; evaluator writes update optimistically and roll back on a refused write.: tests/local-first.test.ts 5 pass; live second visit with data and API held 6 s rendered rows after 505 ms with no skeleton; a refused star click (401) rolled back with a toast.\n  Writes go through one server-side check that allows only the configured GitHub login signed in through Better Auth, refuses every write while the GitHub credentials are missing, and reads need no login; the auth secret is generated and kept in D1 with no environment secret.: src/server/guard.ts is the single check (cross-origin, credentials missing, signed out, not maintainer); only five Better Auth routes are reachable; githubLogin set server-side from the GitHub profile (root set input:false so no client value is accepted); secret created by INSERT OR IGNORE of 32 random bytes into auth_config; tests/api.test.ts 11 and auth.test.ts 7 pass.\n  The human evaluator scores one criterion at a time with up to 5 stars stored as 0-1000, attaches a note to a selected element of a capture or a selected point of the judge critique, and takes an optional pattern tag, matching the dev schema in scripts/benchmark/scores.ts.: tests/deploy.test.ts asserts the stars conversion equals scripts/benchmark/scores.ts; live: 4 stars stored as 800, hotkeys to 1000, a region note with pattern badge-collision stored in D1, reload restored the score.\n  The publish workflow deploys only from protected dev with the holyagent-designbench environment, creates or reuses the D1 database, runs its migrations and wrangler deploy; pull requests that touch the app build without deploying.: .github/workflows/designbench.yml deploy job gated on dev, this repository and github.ref_protected with environment holyagent-designbench; scripts/deploy.ts find-or-create D1, migrations and secrets covered by tests/deploy.test.ts; 5 workflow tests in scripts/workflows.test.ts (117 pass). Not run for real yet.\n  The site meets the benchmark prompt's bar and the maintainer's motion rules (origin-aware enter and exit transitions, resize without text reflow, reduced motion, keyboard and screen reader accessible, responsive 375-1280 px, no remote fonts or scripts at run time, clean console), checked with captures at 375, 768 and 1280 and an axe run.: axe found no violations on 7 pages at 375, 768 and 1280, no horizontal overflow, clean console; capture dialog grows from its trigger and has an exit, focus returns; select pivots at its trigger; reduced motion is a short fade; no remote fonts or scripts.\n  Tests cover export-data, the API (auth refusal, allowed login, evaluator writes, secret bootstrap) and the cached-first reload; the build, type-check, lint, format check and the repository tests touched (dependency ranges, workflows, repo paths, bump-version) pass.: bun test packages/designbench 42 pass (export, api, auth, local-first, deploy, react-compiler); tsrs, oxlint, oxfmt clean; dependency-ranges 44, workflows 117, repo-paths and bump-version 61 pass; only the four mise.lock tests fail because mise is absent.\n  Only the paths needed for the site, its workflow, docs/benchmark.md and their test exceptions change.: changed paths: packages/designbench, .github/workflows/designbench.yml, docs/benchmark.md, bun.lock, .oxfmtrc.json, .oxlintrc.json, scripts/dependency-ranges.test.ts, scripts/workflows.test.ts, plus one line in scripts/update-dependencies.test.ts that the new workspace manifest needs.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/designbench.diff\n  captures at 375/768/1280: shots/ folder in the scratchpad, taken against local wrangler dev\n  gate runs: tsrs 0; oxlint 0; oxfmt clean; designbench tests 42/0; repo tests 271 pass, 4 mise.lock fail (environmental); vite build 0\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Gates and evidence hold; root closed the client-writable githubLogin field; deploy proves out on merge",
+    "criteria": [
+      {
+        "criterion": "The site builds from the committed rounds and shows the rounds list (verdict, judge scores, gate summary), each round (structured judge report, per-run gates, captures at 375/768/1280, video) and a version-over-version comparison with a before/after capture compare.",
+        "support": "vite build exit 0 (export 2 rounds, 4 runs, 48 capture files); tour under wrangler dev of rounds, round summary/judge/gates/captures, compare and evaluate at 375/768/1280; video plays."
+      },
+      {
+        "criterion": "Data is local-first: TanStack DB collections persist in the browser and later visits render from the restored rows with no loading state; evaluator writes update optimistically and roll back on a refused write.",
+        "support": "tests/local-first.test.ts 5 pass; live second visit with data and API held 6 s rendered rows after 505 ms with no skeleton; a refused star click (401) rolled back with a toast."
+      },
+      {
+        "criterion": "Writes go through one server-side check that allows only the configured GitHub login signed in through Better Auth, refuses every write while the GitHub credentials are missing, and reads need no login; the auth secret is generated and kept in D1 with no environment secret.",
+        "support": "src/server/guard.ts is the single check (cross-origin, credentials missing, signed out, not maintainer); only five Better Auth routes are reachable; githubLogin set server-side from the GitHub profile (root set input:false so no client value is accepted); secret created by INSERT OR IGNORE of 32 random bytes into auth_config; tests/api.test.ts 11 and auth.test.ts 7 pass."
+      },
+      {
+        "criterion": "The human evaluator scores one criterion at a time with up to 5 stars stored as 0-1000, attaches a note to a selected element of a capture or a selected point of the judge critique, and takes an optional pattern tag, matching the dev schema in scripts/benchmark/scores.ts.",
+        "support": "tests/deploy.test.ts asserts the stars conversion equals scripts/benchmark/scores.ts; live: 4 stars stored as 800, hotkeys to 1000, a region note with pattern badge-collision stored in D1, reload restored the score."
+      },
+      {
+        "criterion": "The publish workflow deploys only from protected dev with the holyagent-designbench environment, creates or reuses the D1 database, runs its migrations and wrangler deploy; pull requests that touch the app build without deploying.",
+        "support": ".github/workflows/designbench.yml deploy job gated on dev, this repository and github.ref_protected with environment holyagent-designbench; scripts/deploy.ts find-or-create D1, migrations and secrets covered by tests/deploy.test.ts; 5 workflow tests in scripts/workflows.test.ts (117 pass). Not run for real yet."
+      },
+      {
+        "criterion": "The site meets the benchmark prompt's bar and the maintainer's motion rules (origin-aware enter and exit transitions, resize without text reflow, reduced motion, keyboard and screen reader accessible, responsive 375-1280 px, no remote fonts or scripts at run time, clean console), checked with captures at 375, 768 and 1280 and an axe run.",
+        "support": "axe found no violations on 7 pages at 375, 768 and 1280, no horizontal overflow, clean console; capture dialog grows from its trigger and has an exit, focus returns; select pivots at its trigger; reduced motion is a short fade; no remote fonts or scripts."
+      },
+      {
+        "criterion": "Tests cover export-data, the API (auth refusal, allowed login, evaluator writes, secret bootstrap) and the cached-first reload; the build, type-check, lint, format check and the repository tests touched (dependency ranges, workflows, repo paths, bump-version) pass.",
+        "support": "bun test packages/designbench 42 pass (export, api, auth, local-first, deploy, react-compiler); tsrs, oxlint, oxfmt clean; dependency-ranges 44, workflows 117, repo-paths and bump-version 61 pass; only the four mise.lock tests fail because mise is absent."
+      },
+      {
+        "criterion": "Only the paths needed for the site, its workflow, docs/benchmark.md and their test exceptions change.",
+        "support": "changed paths: packages/designbench, .github/workflows/designbench.yml, docs/benchmark.md, bun.lock, .oxfmtrc.json, .oxlintrc.json, scripts/dependency-ranges.test.ts, scripts/workflows.test.ts, plus one line in scripts/update-dependencies.test.ts that the new workspace manifest needs."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/designbench.diff"
+      },
+      {
+        "label": "captures at 375/768/1280",
+        "support": "shots/ folder in the scratchpad, taken against local wrangler dev"
+      },
+      {
+        "label": "gate runs",
+        "support": "tsrs 0; oxlint 0; oxfmt clean; designbench tests 42/0; repo tests 271 pass, 4 mise.lock fail (environmental); vite build 0"
+      }
+    ]
   },
   "createdAt": "2026-12-16T12:58:54.548Z"
 }
