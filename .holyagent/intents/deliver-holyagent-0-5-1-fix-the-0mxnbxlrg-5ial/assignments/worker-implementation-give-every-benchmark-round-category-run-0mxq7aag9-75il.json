@@ -1,0 +1,70 @@
+{
+  "id": "assignment-0mxq7aag9-75il",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of per-run benchmark telemetry",
+    "kind": "writer"
+  },
+  "slug": "give-every-benchmark-round-category-run",
+  "objective": "Give every benchmark round, category, run and iteration (vision) telemetry data drawn only from that round's runs, recorded apart from the maintainer's everyday HolyAgent telemetry, so rounds can be compared on efficiency as well as score",
+  "state": "Ready",
+  "scope": [
+    "Each run of the HolyAgent condition records HolyAgent telemetry (hook and CLI runs: command, duration, exit code, error tag, as docs/telemetry.md defines) into a telemetry folder of its own inside the run folder, with no remote, no sync and no background job, and never into the account telemetry repository; check how the plugin finds its data folder under the benchmark sandbox (CLAUDE_PLUGIN_DATA, HOME, HOLYAGENT_HOME) and whether recording works there today",
+    "After a run, its records are summarised into a telemetry block in the run record (metrics.json or a sibling telemetry.json): per command and hook counts, failures by error tag, p50/p95/total durations, plus the stream metrics #351 already writes (spend, tokens per model, turns, agents, idle gaps, denials); the baseline condition, which has no HolyAgent, has the stream part only and says so",
+    "Per iteration: the run is split into its visions by the stream (the time each vision folder is first written or the vision is announced) and the telemetry and stream metrics are attributed to each vision; aggregates per run, per category and per round are derived from the same records, with a schema in scripts/benchmark/schema.ts the results site can read"
+  ],
+  "constraints": [
+    "Maintainer's words, binding: 'todo round e iteração, categoria, etc do benchmark tem que ter dados usando a telemetria mas como dados somente dessas runs' / 'por isso a telemetria tem que ser bem feita'. Only the round's own runs feed these numbers; nothing of the account's telemetry is read or written, and no record leaves the machine except inside the committed round.",
+    "Privacy contract of docs/telemetry.md unchanged for the everyday telemetry; the per-run copy holds only the same metadata fields (no prompts, paths, stream text). Effect and Effect Schema at data boundaries (decode with onExcessProperty error), Bun APIs, JSDoc on exports, as AGENTS.md says. Reuse the telemetry readers in packages/runtime/src/telemetry where they fit rather than a second parser; if the runtime needs a folder override for a sandboxed run, add the smallest one with tests and document it.",
+    "The judge prompt, rubric and blindness stay frozen. Round 2 records stay as committed; a round recorded before this change shows its telemetry as missing, never estimated. No version-control writes; no edits under .git or .holyagent; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "A HolyAgent-condition run records its hook and CLI telemetry into a folder inside its own run folder and never into the account telemetry repository or a remote, shown by a test that runs the recorder under the benchmark environment",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each run record carries a telemetry summary (per command and hook counts, failures by error tag, p50/p95/total durations) beside the stream metrics, and the baseline run says it has no HolyAgent telemetry",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Telemetry and stream metrics are attributed to each iteration (vision) and aggregated per run, category and round from the same records, with a schema the results site can decode",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each new behavior has a test that fails without it; tsrs, oxlint, oxfmt --check and the scripts/benchmark and telemetry tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md and, if the runtime changes, docs/telemetry.md say where per-run telemetry lives, what it holds and that it never mixes with the account telemetry",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "sample run telemetry"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests",
+    "docs/telemetry.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-bench-telemetry"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-16T14:03:05.193Z"
+}
