@@ -33,6 +33,21 @@
     "startedAt": "2026-12-07T17:08:56.278Z",
     "finishedAt": "2026-12-07T17:11:44.845Z"
   },
-  "result": "result: two deletions removed the only check (public-help-columns, built default export); weaker coverage flagged for bash overlap race, applyEnvironment and others. Root restored the two plus applyEnvironment in a follow-up commit.\n",
+  "result": "evidence:\n  1: the recorded review result lists two deletions that removed the only check (the help-columns test and the built default export test). Commit abae76d on PR #239 restores both in packages/runtime/tests/public-help-columns.test.ts and packages/integrations/pi/tests/extension.test.ts (\"the built default export does the same\"). CI on abae76d passed check, windows, macos, installers and branch-model, and the PR merged as 4cb9ced.\n  2: the recorded review result flags weaker coverage for the bash overlap race and applyEnvironment. abae76d adds the direct test \"applyEnvironment replaces, or with keep leaves what is set\".\n",
+  "acceptance": {
+    "revision": 5,
+    "rationale": "Review result verified against the restore commit abae76d and its green CI",
+    "criteria": [
+      {
+        "criterion": "For each deleted test or removed row in git diff origin/dev...HEAD (merge-base d5f5f289), the covering test the commit relies on exists on the branch and asserts the same behavior, or the deleted test asserted nothing the product depends on; list any deletion that removed the only check of a behavior, with file and line",
+        "support": "the recorded review result lists two deletions that removed the only check (the help-columns test and the built default export test). Commit abae76d on PR #239 restores both in packages/runtime/tests/public-help-columns.test.ts and packages/integrations/pi/tests/extension.test.ts (\"the built default export does the same\"). CI on abae76d passed check, windows, macos, installers and branch-model, and the PR merged as 4cb9ced."
+      },
+      {
+        "criterion": "Flag deletions whose covering test is weaker (for example the pi/bash overlapping-calls end-to-end race and the applyEnvironment direct test)",
+        "support": "the recorded review result flags weaker coverage for the bash overlap race and applyEnvironment. abae76d adds the direct test \"applyEnvironment replaces, or with keep leaves what is set\"."
+      }
+    ],
+    "evidence": []
+  },
   "createdAt": "2026-12-07T17:08:56.278Z"
 }
