@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0mxq7dwz0-gzql",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugger",
+    "kind": "writer",
+    "focus": "the telemetry machine id and sync marker races"
+  },
+  "slug": "make-claude-code-pi-and-codex-starting",
+  "objective": "Make Claude Code, Pi and Codex starting at the same moment on one machine always settle on one telemetry machine id with every record carrying it, and make the background-sync marker claim deterministic under test, so neither race shows as a CI failure again",
+  "state": "Ready",
+  "scope": [
+    "Race 1: CI run 49543837268 (PR #333) failed packages/runtime/tests/telemetry-machine.test.ts:257 \"record under one machine id, also when they start at the same moment\": codex records carried 21ebae6d9a1d while the shared id was f3c237fc86a7. Root trace: readdir(events) already equals [shared id], so the codex run files moved into events/<shared>/ but their lines still carry the first id; the first concurrent codex run apparently settled on its own id (place on the shared file fell back to alone()), and moveRuns renames files without rewriting the machine field. Find why the first run went alone, and decide whether moved lines must be rewritten. Code: packages/runtime/src/telemetry/machine.ts.",
+    "Race 2: CI run 49801857697 (PR #349) failed packages/runtime/tests/telemetry.test.ts:844 \"a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing\": raced was false, so claimStart (packages/runtime/src/telemetry/record.ts:175) never renamed the 61 s old marker; it passes locally alone and in the full file. Find what keeps the run from reaching claimStart on CI (the setup run, the machine id, the unsent record, timing) and fix the cause, in the code or the test setup.",
+    "Worktree /home/user/holyagent-machine-id (branch fix/telemetry-machine-id-race from current dev), bun install done."
+  ],
+  "constraints": [
+    "Fix causes, never by raising timeouts, retrying, skipping or loosening assertions. Effect and tagged errors, Bun APIs, no try/catch or Promise statics in runtime source (AGENTS.md); privacy contract in docs/telemetry.md unchanged. No version-control writes; no edits under .git or .holyagent; report changed paths. mise is not installed: run tsrs, oxlint, oxfmt --check and bun test directly."
+  ],
+  "criteria": [
+    {
+      "text": "Concurrent first starts of the three harnesses produce exactly one machine id, and every record carries it.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The stale-marker race test reaches claimStart deterministically and its cause on CI is explained and removed.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test that reproduces each race deterministically (or loops it enough to fail on the current code) fails before the fix and passes after it.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The telemetry tests pass, run repeatedly under load; tsrs, oxlint and oxfmt --check pass.",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "reproduction before the fix",
+    "targeted test run",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/telemetry",
+    "packages/runtime/tests"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-machine-id"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxopnun2-uh3r",
+  "createdAt": "2026-12-16T14:05:54.348Z"
+}
