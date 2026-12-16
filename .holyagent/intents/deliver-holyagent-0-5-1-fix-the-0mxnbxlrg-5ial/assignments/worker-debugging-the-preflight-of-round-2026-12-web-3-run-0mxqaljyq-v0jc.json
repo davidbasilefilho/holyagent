@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxqaljyq-v0jc",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "benchmark writer",
+    "kind": "writer",
+    "focus": "the session posture of both conditions"
+  },
+  "slug": "the-preflight-of-round-2026-12-web-3-run",
+  "objective": "The preflight of round 2026-12-web-3 (run from this claude.ai cloud container at dev 11a5c7c) failed: the HolyAgent session's SessionStart said 'holyagent: setup is incomplete (missing user settings keys). In this claude.ai cloud session, ... Load the holyagent:setup skill before the user's task.', the model called Skill holyagent:setup and the call was denied because the session settings (permissions.defaultMode dontAsk, allow only Edit(*) and Write(*)) do not allow Skill. Evidence: /root/holyagent-benchmark/2026-12-web-3/preflight/holyagent/{session.jsonl,session-settings.json}. Round 2's committed session-settings.json has the same permissions, so round 2's sessions could not load any skill either. Make both conditions' sessions represent a local user who installed and set up their condition: (1) the Skill tool is allowed in both conditions (HolyAgent's skills and the baseline's frontend-design skill are part of the conditions); (2) a session does not inherit the claude.ai cloud markers of the machine running the benchmark (CLAUDE_CODE_REMOTE and the other CLAUDE_CODE_REMOTE_* / CCR_* variables), while it keeps what the login and the network proxy need; (3) the HolyAgent condition's SessionStart adds no setup-incomplete or open-question line, without writing the maintainer's real user settings or loading HolyAgent into the baseline. Then run the preflight in this container and show it passing for both conditions.",
+  "state": "Running",
+  "scope": [
+    "scripts/benchmark and docs/benchmark.md; packages/core or packages/runtime only if the setup notice needs a documented, test-covered way to be satisfied for an isolated session"
+  ],
+  "constraints": [
+    "No version-control writes; no edits under .git or .holyagent; report changed paths. mise is absent: run the gates directly. Do not run a real round beyond preflight; preflight sessions use haiku and cost cents."
+  ],
+  "criteria": [
+    {
+      "text": "The preflight passes for both conditions in this container: bun scripts/benchmark/main.ts run --round 2026-12-web-3-preflight --holyagent 11a5c7c4082e853419f1ab07c54651d2472028f7 --model opus --effort high --repeats 1 gets past preflight (stop it before the first real run or use a preflight-only path)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Both conditions' session settings allow the Skill tool, the session environment drops the claude.ai cloud markers and keeps the login and proxy variables, and the HolyAgent session start carries no setup or open-question line",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The maintainer's real ~/.claude settings and HolyAgent user config are unchanged by a run, and the isolation check still holds (the baseline loads nothing of HolyAgent, the HolyAgent run no frontend-design)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each change has a test that fails without it; tsrs, oxlint, oxfmt --check and bun test scripts/benchmark pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md says what a session is given (Skill allowed, cloud markers dropped, set-up posture) and notes that rounds 1 and 2 ran with Skill denied",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "preflight output",
+    "targeted test run"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "packages/core/src/setup",
+    "packages/runtime/src"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T15:35:49.586Z"
+  },
+  "createdAt": "2026-12-16T15:35:49.586Z"
+}
