@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,6 +7,7 @@ import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect, Layer } from "effect"
 
+import { removeTemporary } from "../../integrations/pi/tests/temp-folder.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { GitHubFailed } from "../src/vcs/errors.ts"
@@ -46,9 +47,13 @@ export const scratch = async (prefix = "holyagent-vcs-") => {
   return dir
 }
 
-/** Removes every scratch directory. */
+/**
+ * Removes every scratch directory. Windows reports a folder busy or locked while a git process that
+ * just ended still holds a handle in it, so each goes through `removeTemporary`, which retries
+ * that.
+ */
 export const cleanup = async () => {
-  await Promise.all(made.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+  await Promise.all(made.splice(0).map((dir) => removeTemporary(dir)))
 }
 
 const initIn = async (dir: string, identity: { name: string; email: string }) => {
@@ -106,7 +111,7 @@ export const seededRepos = (
     },
     dispose: async () => {
       await template?.catch(() => undefined)
-      if (root !== undefined) await rm(root, { recursive: true, force: true })
+      if (root !== undefined) await removeTemporary(root)
       template = undefined
       root = undefined
     },
