@@ -3,7 +3,7 @@
 import {
   MAX_LINE_CHARS,
   LEGACY_MACHINE2
-} from "./e87r502p.js";
+} from "./m0v545pc.js";
 import {
   looksLikeCredential
 } from "./42jvhvf6.js";
@@ -48,7 +48,7 @@ var decodeRecords2 = (lines) => {
       skipped += 1;
       continue;
     }
-    const { at, command, ms, exit, version } = decoded.value;
+    const { at, command, ms, exit, version, error } = decoded.value;
     const time = Date.parse(at);
     if (Number.isNaN(time)) {
       skipped += 1;
@@ -59,7 +59,8 @@ var decodeRecords2 = (lines) => {
       command: labelOf(command),
       ms,
       exit,
-      version: labelOf(version)
+      version: labelOf(version),
+      ...error === undefined ? {} : { error: labelOf(error) }
     });
   }
   return { records, skipped };

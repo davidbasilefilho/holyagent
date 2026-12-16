@@ -7,17 +7,18 @@ import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./e87r502p.js";
+} from "./m0v545pc.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./775bxagr.js";
+} from "./baen604p.js";
 import {
   EVENTS_FOLDER,
   DEFAULT_CLAUDE_DATA,
+  localTelemetryFolder,
   telemetryFolder
-} from "./18k49rb4.js";
+} from "./s68ac94e.js";
 import {
   version
 } from "./k3ax2fb9.js";
@@ -474,6 +475,9 @@ var syncSoon = (folder, context, script) => claimStart(join4(folder, SYNCED_FILE
 var recordRun = (context) => {
   if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_;
+  const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
+  if (local !== undefined)
+    return ensureMachineId2(local).pipe(flatMap((machine) => write(context, local, machine)), ignore);
   const script = context.script ?? Bun.main;
   const folder = telemetryFolder(context.harness, context.env, script);
   if (existsSync2(join4(folder, OFF_FILE)))
@@ -520,7 +524,7 @@ var registerSoon = (context, script) => gen(function* () {
     detached: true
   }).unref()).pipe(tapError(() => try_(() => rmSync3(marker, { force: true })).pipe(ignore)));
 }).pipe(ignore);
-var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => {
+var write = (context, folder, machine) => {
   const at = new Date().toISOString();
   const record = {
     at,
@@ -541,7 +545,8 @@ var append = (context, folder, script, autosync) => ensureMachineId2(folder, sha
     mkdirSync3(directory, { recursive: true });
     appendFileSync(file, line);
   })), as({ directory, line: line.trimEnd() }));
-}), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_), ignore);
+};
+var append = (context, folder, script, autosync) => ensureMachineId2(folder, sharedMachineFile2(context.env), claudeMachineId2(context.env)).pipe(flatMap((machine) => write(context, folder, machine)), tap(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen(registerSoon(context, script))) : void_), flatMap(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_), ignore);
 var Sent = Struct({ at: String2, command: String2 });
 var decodeLine = decodeUnknownOption(fromJsonString(Sent));
 var TAIL_BYTES = 64 * 1024;

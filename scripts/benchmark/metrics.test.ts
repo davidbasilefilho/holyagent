@@ -232,6 +232,98 @@ describe("permission denials and idle gaps", () => {
   })
 })
 
+const writing = (id: string, name: string, input: Record<string, unknown>) =>
+  line({
+    type: "assistant",
+    message: {
+      id,
+      model: "claude-opus",
+      content: [{ type: "tool_use", id: `t-${id}`, name, input }],
+      usage,
+    },
+  })
+
+/** The stream of five visions, with the second one started before the first one's agent ends. */
+const visionStream = () => {
+  const parts = [
+    assistant("m0", "claude-opus"),
+    // Reads of a vision's route, and a write elsewhere, are no sign of the vision.
+    writing("m1", "Read", { file_path: "/w/src/app/vision/3/page.tsx" }),
+    writing("m2", "Write", { file_path: "/w/src/app/globals.css" }),
+    writing("m3", "Write", { file_path: "/w/src/app/vision/1/page.tsx" }),
+    line({ type: "system", subtype: "task_started", task_id: "a", subagent_type: "x" }),
+    writing("m4", "Bash", { command: "mkdir -p src/app/vision/2 && echo done" }),
+    line({ type: "system", subtype: "permission_denied", tool_name: "Bash" }),
+    writing("m5", "Edit", { file_path: "/w/src/app/vision/1/page.tsx" }),
+    writing("m6", "Write", { file_path: "/w/src/app/vision/9/page.tsx" }),
+  ]
+  const sizes = parts.map((part) => Buffer.byteLength(part))
+  let total = 0
+  const samples = sizes.map((size, index) => {
+    total += size
+    return { atMs: (index + 1) * 10_000, bytes: total }
+  })
+  return { text: parts.join(""), timing: { samples, endMs: 100_000, beganAtMs: 1_000_000 } }
+}
+
+describe("a session split into its visions", () => {
+  test("a vision starts where a tool call first writes or runs on its route folder", () => {
+    const { text, timing } = visionStream()
+    const summary = parseSession(text, timing)
+    expect(summary.startedAtMs).toBe(1_000_000)
+    expect(
+      summary.phases.map(({ vision, startMs, endMs }) => ({ vision, startMs, endMs })),
+    ).toEqual([
+      { vision: null, startMs: 0, endMs: 40_000 },
+      { vision: 1, startMs: 40_000, endMs: 60_000 },
+      { vision: 2, startMs: 60_000, endMs: 100_000 },
+    ])
+  })
+
+  test("the tokens, messages, agents, denials and gaps of each stretch are its own", () => {
+    const { text, timing } = visionStream()
+    const [before, first, second] = parseSession(text, timing).phases
+    expect(before?.stream).toMatchObject({ messages: 3, subagentsSpawned: 0, denials: 0 })
+    expect(first?.stream).toMatchObject({ messages: 1, subagentsSpawned: 1, denials: 0 })
+    // The denial and the later edit of vision 1 fall in vision 2's stretch: the order they first
+    // showed in decides, and vision 9 is no vision of the run.
+    expect(second?.stream).toMatchObject({ messages: 3, subagentsSpawned: 0, denials: 1 })
+    expect(second?.stream.tokens.output).toBe(60)
+    const all = parseSession(text, timing).phases
+    expect(all.reduce((sum, phase) => sum + phase.stream.messages, 0)).toBe(7)
+  })
+
+  test("a silence is counted in the stretch it ends in", () => {
+    const { text, timing } = visionStream()
+    const slow = {
+      ...timing,
+      samples: timing.samples.map((sample, index) =>
+        index >= 3 ? { ...sample, atMs: sample.atMs + 200_000 } : sample,
+      ),
+      endMs: 400_000,
+    }
+    const [before, first] = parseSession(text, slow).phases
+    expect(before?.stream.idleGaps).toBe(0)
+    expect(first?.stream).toMatchObject({ idleGaps: 1, idleMs: 210_000 })
+  })
+
+  test("a stream with no vision is one stretch before the first, and none without timing", () => {
+    const text = assistant("m1", "claude-opus") + result()
+    const timing = { samples: [{ atMs: 1000, bytes: Buffer.byteLength(text) }], endMs: 5000 }
+    expect(parseSession(text, timing).phases).toMatchObject([
+      { vision: null, startMs: 0, endMs: 5000, stream: { messages: 1 } },
+    ])
+    expect(parseSession(text).phases).toEqual([])
+  })
+
+  test("no text of a call reaches the stretches", () => {
+    const { text, timing } = visionStream()
+    const json = JSON.stringify(parseSession(text, timing).phases)
+    expect(json).not.toContain("mkdir")
+    expect(json).not.toContain("page.tsx")
+  })
+})
+
 describe("metrics.json", () => {
   test("it holds numbers, model ids and tool names, and none of the stream's text", async () => {
     const text =
