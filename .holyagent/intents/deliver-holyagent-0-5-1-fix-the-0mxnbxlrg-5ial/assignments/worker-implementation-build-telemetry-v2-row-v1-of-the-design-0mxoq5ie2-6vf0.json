@@ -9,7 +9,7 @@
   },
   "slug": "build-telemetry-v2-row-v1-of-the-design",
   "objective": "Build telemetry v2 row V1 of the design: the v2 schema (session file, prompt kinds, normalized tokens, tool, hook and subagent stats, histograms, harness, machine and root summaries), layout path functions, aggregation and README rendering, as new files.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "Work tree /home/user/holyagent-telemetry-v2-schema (branch feat/telemetry-v2-schema from dev)."
   ],
@@ -65,5 +65,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped",
   "createdAt": "2026-12-15T13:15:42.554Z"
 }
