@@ -11,6 +11,20 @@ describe("the run command's defaults", () => {
     expect(Number(values["max-wait-minutes"])).toBeGreaterThanOrEqual(5 * 60)
   })
 
+  test("a round reuses a stored baseline and runs a preflight unless told not to", () => {
+    expect(values["no-reuse"]).toBe(false)
+    expect(values["skip-preflight"]).toBe(false)
+    expect(values["preflight-model"]).toBe("haiku")
+    const given = parseArgs({
+      args: ["--no-reuse", "--skip-preflight", "--preflight-model", "sonnet"],
+      options: RUN_OPTIONS,
+      strict: true,
+    }).values
+    expect(given["no-reuse"]).toBe(true)
+    expect(given["skip-preflight"]).toBe(true)
+    expect(given["preflight-model"]).toBe("sonnet")
+  })
+
   test("--timeout-minutes and --max-wait-minutes set both limits", () => {
     const given = parseArgs({
       args: ["--timeout-minutes", "120", "--max-wait-minutes", "0"],

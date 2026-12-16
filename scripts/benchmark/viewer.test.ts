@@ -55,6 +55,11 @@ beforeAll(async () => {
       exit: { status: "failed", code: 1, detail: "<script>alert(1)</script>" },
     }),
   )
+  await store(
+    "r2",
+    "baseline-web-r1",
+    aManifest("baseline", { reusedFrom: { round: "r1", runId: "baseline-web-r1" } }),
+  )
   await writeFile(join(out, "secret.txt"), "not served")
   await mkdir(join(out, "r1", "holyagent-web-r1", "workspace"), { recursive: true })
   await writeFile(join(out, "r1", "holyagent-web-r1", "workspace", "key.txt"), "not served")
@@ -105,6 +110,15 @@ describe("the results viewer", () => {
     expect(text.match(/<video /g)).toHaveLength(2)
     expect(text).toContain("holyagent-web-r1")
     expect(text).toContain("baseline-web-r1")
+  })
+
+  test("a reused run says which run it is", async () => {
+    const { text } = await get(
+      `/compare?a=${encodeURIComponent("r2/baseline-web-r1")}&b=${encodeURIComponent("r1/baseline-web-r1")}`,
+    )
+    expect(text).toContain("Reused from")
+    expect(text).toContain("r1/baseline-web-r1")
+    expect(text.match(/Reused from/g)).toHaveLength(1)
   })
 
   test("serves a capture file, and nothing else under the output folder", async () => {
