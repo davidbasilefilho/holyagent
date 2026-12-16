@@ -1,9 +1,10 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { basename, join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import { BenchmarkFile, RecordExists, type RecordInvalid } from "./errors.ts"
+import { encodeMetrics, type SessionMetrics } from "./metrics.ts"
 import {
   type CaptureReport,
   decodeCapture,
@@ -17,6 +18,8 @@ import {
 export const MANIFEST_FILE = "manifest.json"
 /** The capture report of a run, written once after capture ran. */
 export const CAPTURE_FILE = "capture.json"
+/** The measurements of a run's session, read from its stream. */
+export const METRICS_FILE = "metrics.json"
 /** The folder a run's agent works in. */
 export const WORKSPACE_DIR = "workspace"
 /** The folder capture stores screenshots and the video in. */
@@ -78,6 +81,14 @@ export const writeManifest = (dir: string, manifest: Manifest) =>
     const text = yield* encodeManifest(manifest)
     yield* ensureDirectory(dir)
     yield* writeOnce(join(dir, MANIFEST_FILE), text)
+  })
+
+/** Writes the metrics of a run once; a second write fails and changes nothing. */
+export const writeMetrics = (dir: string, runId: string, metrics: SessionMetrics) =>
+  Effect.gen(function* () {
+    const text = yield* encodeMetrics(runId, metrics)
+    yield* ensureDirectory(dir)
+    yield* writeOnce(join(dir, METRICS_FILE), text)
   })
 
 /** Writes the capture report of a run once; a second write fails and changes nothing. */
@@ -154,6 +165,52 @@ export const listRuns = (out: string) =>
     }
     return found
   })
+
+/**
+ * Why a round's results are not valid, when its `round.json` says so (a round that lost its
+ * visions, say); undefined for a round with no such file or no reason in it.
+ */
+export const roundInvalidReason = (out: string, round: string) => {
+  const path = join(out, round, "round.json")
+  return Effect.tryPromise({
+    try: () => readFile(path, "utf8"),
+    catch: (cause) => (isMissing(cause) ? undefined : new BenchmarkFile({ path, cause })),
+  }).pipe(
+    Effect.map((text) =>
+      Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ invalid: Schema.String })))(
+        text,
+      ),
+    ),
+    Effect.map((decoded) => (decoded._tag === "Some" ? decoded.value.invalid : undefined)),
+    Effect.catch((error) => (error === undefined ? Effect.succeed(undefined) : Effect.fail(error))),
+  )
+}
+
+/**
+ * Copies the folder of a finished run into another round, for a run that is reused: everything but
+ * the manifest (which the new round writes itself), the session's install cache and the installed
+ * packages, which are large and which nothing reads again.
+ */
+export const copyRunFolder = (from: string, to: string) =>
+  io(to, () =>
+    cp(from, to, {
+      recursive: true,
+      errorOnExist: true,
+      filter: (source) =>
+        basename(source) !== "node_modules" &&
+        source !== join(from, CACHE_DIR) &&
+        source !== join(from, MANIFEST_FILE),
+    }),
+  )
+
+/** Reads a text file; undefined when it is not there. */
+export const readTextIfExists = (path: string) =>
+  Effect.tryPromise({
+    try: () => readFile(path, "utf8"),
+    catch: (cause) => (isMissing(cause) ? undefined : new BenchmarkFile({ path, cause })),
+  }).pipe(
+    Effect.catch((error) => (error === undefined ? Effect.succeed(undefined) : Effect.fail(error))),
+  )
 
 /** Writes a text file, replacing one that is there (used for the prompt copy of an unfinished run). */
 export const writeText = (path: string, text: string) =>

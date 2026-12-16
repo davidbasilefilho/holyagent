@@ -27,6 +27,7 @@ import { captureRun } from "./capture.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { claudeHarness } from "./harness.ts"
+import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
 import { EFFORTS } from "./schema.ts"
@@ -61,6 +62,9 @@ export const RUN_OPTIONS = {
   "timeout-minutes": { type: "string", default: String(DEFAULT_TIMEOUT_MINUTES) },
   "max-wait-minutes": { type: "string", default: String(DEFAULT_MAX_WAIT_MINUTES) },
   claude: { type: "string", default: "claude" },
+  "no-reuse": { type: "boolean", default: false },
+  "skip-preflight": { type: "boolean", default: false },
+  "preflight-model": { type: "string", default: DEFAULT_PREFLIGHT_MODEL },
   repo: { type: "string", default: REPOSITORY_ROOT },
 } as const
 
@@ -123,6 +127,10 @@ const run = (argv: ReadonlyArray<string>) =>
       toolchainDirs: toolchainDirectories(),
       backoff: { maxAttempts: 6, baseMs: 60_000, maxMs: 30 * 60_000 },
       maxWaitMs: maxWaitMinutes * 60_000,
+      reuse: !values["no-reuse"],
+      preflight: values["skip-preflight"]
+        ? undefined
+        : { model: values["preflight-model"], platform: process.platform, which: Bun.which },
     }
     const logFile = join(out, round, "round.log")
     const log = (line: string) =>
@@ -141,7 +149,7 @@ const run = (argv: ReadonlyArray<string>) =>
       log,
     })
     yield* Console.log(
-      `finished: ${outcome.finished.join(", ") || "none"}; already done: ${outcome.skipped.join(", ") || "none"}`,
+      `finished: ${outcome.finished.join(", ") || "none"}; reused: ${outcome.reused.map((run) => `${run.runId} from ${run.from}`).join(", ") || "none"}; already done: ${outcome.skipped.join(", ") || "none"}`,
     )
     if (outcome.stopped !== undefined) {
       yield* Console.error(

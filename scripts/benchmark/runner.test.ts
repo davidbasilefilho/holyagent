@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises"
+import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
 import { baselineSetup, holyagentSetup } from "./conditions.ts"
-import { CaptureFailed, HarnessFailed } from "./errors.ts"
+import { CaptureFailed, HarnessFailed, type PreflightFailed } from "./errors.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
+import { decodeMetrics } from "./metrics.ts"
 import {
   backoffDelay,
   type ConditionPlan,
@@ -19,14 +21,17 @@ import {
   type RoundConfig,
   type RunnerDeps,
 } from "./runner.ts"
+import type { Manifest } from "./schema.ts"
 import {
+  METRICS_FILE,
   readCapture,
   readManifest,
   roundCacheDirectory,
   runDirectory,
+  writeCapture,
   writeManifest,
 } from "./store.ts"
-import { aCapture, aManifest } from "./testing.ts"
+import { aCapture, aManifest, aMetrics } from "./testing.ts"
 
 const HOLYAGENT_LOADED = { skills: ["holyagent:web-design"], plugins: ["holyagent"], agents: [] }
 const BASELINE_LOADED = {
@@ -43,6 +48,7 @@ const finished = (overrides: Partial<Finished> = {}): Finished => ({
   tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
   costUsd: 3.2,
   loaded: undefined,
+  metrics: aMetrics(),
   detail: undefined,
   ...overrides,
 })
@@ -144,6 +150,8 @@ const withRig = async (
     toolchainDirs: ["/toolchain/bun/bin"],
     backoff: options.backoff ?? { maxAttempts: 4, baseMs: 100, maxMs: 1000 },
     maxWaitMs: DEFAULT_MAX_WAIT_MINUTES * 60_000,
+    reuse: true,
+    preflight: undefined,
   }
   try {
     await use({ out, config, deps, sessions, sleeps, logs, captured, prepared })
@@ -166,6 +174,7 @@ describe("a round", () => {
         expect(outcome).toEqual({
           finished: ["holyagent-web-r1", "baseline-web-r1"],
           skipped: [],
+          reused: [],
           stopped: undefined,
         })
         expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent", "baseline"])
@@ -231,6 +240,7 @@ describe("a round", () => {
         expect(again).toEqual({
           finished: [],
           skipped: ["holyagent-web-r1", "baseline-web-r1"],
+          reused: [],
           stopped: undefined,
         })
         expect(rig.sessions).toHaveLength(sessionsBefore)
@@ -349,6 +359,7 @@ describe("a plan limit", () => {
         expect(outcome).toEqual({
           finished: ["holyagent-web-r1", "baseline-web-r1"],
           skipped: [],
+          reused: [],
           stopped: undefined,
         })
         // One wait, until the reset and a margin past it; the next try starts from a fresh copy.
@@ -631,5 +642,502 @@ describe("harness failures", () => {
         ).toBe(false)
       },
     )
+  })
+})
+
+describe("metrics of a run", () => {
+  test("each finished run gets its metrics.json, with its run id, before its manifest", async () => {
+    await withRig(
+      (input) =>
+        finished({
+          loaded: loadedFor(input),
+          metrics: aMetrics({
+            models: {
+              "claude-opus": { input: 1, output: 2, cacheCreation: 3, cacheRead: 4, costUsd: 2.5 },
+              "claude-haiku": { input: 5, output: 6, cacheCreation: 7, cacheRead: 8, costUsd: 0.7 },
+            },
+            tokens: { input: 6, output: 8, cacheCreation: 10, cacheRead: 12 },
+          }),
+          tokens: { input: 6, output: 8, cacheCreation: 10, cacheRead: 12 },
+        }),
+      async (rig) => {
+        await run(rig)
+        for (const runId of ["holyagent-web-r1", "baseline-web-r1"]) {
+          const dir = runDirectory(rig.out, "r1", runId)
+          const metrics = await Effect.runPromise(
+            decodeMetrics("m", await readFile(join(dir, METRICS_FILE), "utf8")),
+          )
+          expect(metrics.runId).toBe(runId)
+          expect(Object.keys(metrics.models).toSorted()).toEqual(["claude-haiku", "claude-opus"])
+          const manifest = await Effect.runPromise(readManifest(dir))
+          // The manifest counts every model, as the metrics do.
+          expect(manifest.tokens).toEqual(metrics.tokens)
+        }
+      },
+    )
+  })
+
+  test("a run whose session lost agents or was denied tools is flagged in the round's log", async () => {
+    await withRig(
+      (input) =>
+        finished({
+          loaded: loadedFor(input),
+          metrics: aMetrics({
+            subagents: {
+              spawned: 3,
+              completed: 1,
+              failed: 0,
+              stopped: 0,
+              unfinished: 2,
+              byType: {},
+            },
+            permissionDenials: { total: 2, byTool: { Write: 2 } },
+          }),
+        }),
+      async (rig) => {
+        await run(rig)
+        expect(
+          rig.logs.filter((line) => line.includes("2 of 3 subagents never reported an end")),
+        ).toHaveLength(2)
+        expect(rig.logs.some((line) => line.includes("2 tool calls were denied (Write)"))).toBe(
+          true,
+        )
+      },
+    )
+  })
+
+  test("a run whose metrics cannot be written is still recorded", async () => {
+    await withRig(
+      (input) =>
+        finished({
+          loaded: loadedFor(input),
+          metrics: aMetrics({ costUsd: Number.NaN }),
+        }),
+      async (rig) => {
+        const outcome = await run(rig)
+        expect(outcome.finished).toHaveLength(2)
+        expect(rig.logs.some((line) => line.includes("metrics not written"))).toBe(true)
+        expect(
+          await exists(join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "manifest.json")),
+        ).toBe(true)
+      },
+    )
+  })
+})
+
+/**
+ * Stores a finished baseline run of an earlier round (`r0`) the way a round would have: the cell
+ * and hashes of the rig, a capture, and a workspace with a file, an install and a cache in it.
+ */
+const storeBaseline = async (
+  rig: Rig,
+  overrides: Partial<Manifest> = {},
+  options: { readonly capture?: boolean; readonly round?: string } = {},
+) => {
+  const round = options.round ?? "r0"
+  const dir = runDirectory(rig.out, round, "baseline-web-r1")
+  const manifest = aManifest("baseline", { round, runId: "baseline-web-r1", ...overrides })
+  await mkdir(join(dir, "workspace", "node_modules", "pkg"), { recursive: true })
+  await mkdir(join(dir, "workspace", "out"), { recursive: true })
+  await mkdir(join(dir, "cache"), { recursive: true })
+  await writeFile(join(dir, "workspace", "out", "index.html"), "<p>stored</p>")
+  await writeFile(join(dir, "workspace", "node_modules", "pkg", "index.js"), "big")
+  await writeFile(join(dir, "cache", "blob"), "cache")
+  await Effect.runPromise(writeManifest(dir, manifest))
+  if (options.capture !== false)
+    await Effect.runPromise(writeCapture(dir, aCapture("baseline-web-r1", "pass")))
+  return { dir, manifest }
+}
+
+const LONG = 30 * 60_000
+
+describe("reusing a stored baseline run", () => {
+  test("a baseline whose cell is unchanged is taken from the earlier round and no session runs for it", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const stored = await storeBaseline(rig)
+        const outcome = await run(rig, { timeoutMs: LONG })
+        expect(outcome).toEqual({
+          finished: ["holyagent-web-r1"],
+          skipped: [],
+          reused: [{ runId: "baseline-web-r1", from: "r0" }],
+          stopped: undefined,
+        })
+        expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent"])
+        const dir = runDirectory(rig.out, "r1", "baseline-web-r1")
+        const manifest = await Effect.runPromise(readManifest(dir))
+        expect(manifest).toMatchObject({
+          round: "r1",
+          runId: "baseline-web-r1",
+          reusedFrom: { round: "r0", runId: "baseline-web-r1" },
+          costUsd: stored.manifest.costUsd,
+          startedAt: stored.manifest.startedAt,
+        })
+        expect(await readFile(join(dir, "workspace", "out", "index.html"), "utf8")).toBe(
+          "<p>stored</p>",
+        )
+        expect(await Effect.runPromise(readCapture(dir))).toBeDefined()
+        expect(await exists(join(dir, "workspace", "node_modules"))).toBe(false)
+        expect(await exists(join(dir, "cache"))).toBe(false)
+        // The new run is a new session's, never marked as reused.
+        const fresh = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "holyagent-web-r1")),
+        )
+        expect(fresh.reusedFrom).toBeUndefined()
+        // The stored run stays as it was.
+        expect(await Effect.runPromise(readManifest(stored.dir))).toEqual(stored.manifest)
+      },
+    )
+  })
+
+  test("a reused run is left alone when the round is called again", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await storeBaseline(rig)
+        await run(rig, { timeoutMs: LONG })
+        const again = await run(rig, { timeoutMs: LONG })
+        expect(again).toEqual({
+          finished: [],
+          skipped: ["holyagent-web-r1", "baseline-web-r1"],
+          reused: [],
+          stopped: undefined,
+        })
+      },
+    )
+  })
+
+  test("--no-reuse runs the baseline again", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await storeBaseline(rig)
+        const outcome = await run(rig, { timeoutMs: LONG, reuse: false })
+        expect(outcome.reused).toEqual([])
+        expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent", "baseline"])
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "baseline-web-r1")),
+        )
+        expect(manifest.reusedFrom).toBeUndefined()
+      },
+    )
+  })
+
+  const changes: ReadonlyArray<readonly [string, Partial<RoundConfig>, string]> = [
+    ["harness version", { harnessVersion: "2.1.347" }, "harness version 2.1.346 -> 2.1.347"],
+    ["model", { model: "sonnet" }, "model opus -> sonnet"],
+    ["effort", { effort: "xhigh" }, "effort high -> xhigh"],
+    [
+      "prompt",
+      { prompt: { version: "tide-v2", text: "x", hash: "e".repeat(64) } },
+      "prompt version tide-v1 -> tide-v2",
+    ],
+    [
+      "starter",
+      { starter: { version: "web-v2", dir: "/starter", hash: "f".repeat(64) } },
+      "starter version web-v1 -> web-v2",
+    ],
+    [
+      "skill",
+      {
+        plans: [
+          plans[0] as ConditionPlan,
+          { ...(plans[1] as ConditionPlan), frontendDesignHash: "9".repeat(64) },
+        ],
+      },
+      "skill hash",
+    ],
+  ]
+  for (const [name, change, reason] of changes)
+    test(`a changed ${name} runs the baseline again and says why`, async () => {
+      await withRig(
+        (input) => ok(input),
+        async (rig) => {
+          await storeBaseline(rig)
+          const outcome = await run(rig, { timeoutMs: LONG, ...change })
+          expect(outcome.reused).toEqual([])
+          expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent", "baseline"])
+          expect(
+            rig.logs.some(
+              (line) => line.startsWith("baseline-web-r1: runs again") && line.includes(reason),
+            ),
+          ).toBe(true)
+        },
+      )
+    })
+
+  const unusable: ReadonlyArray<
+    readonly [string, Partial<Manifest>, { capture?: boolean }, string]
+  > = [
+    ["timed out", { exit: { status: "timed-out", code: null } }, {}, "it timed-out"],
+    ["failed", { exit: { status: "failed", code: 1 } }, {}, "it failed"],
+    ["was never captured", {}, { capture: false }, "it was not captured"],
+    [
+      "ran longer than the new limit",
+      {
+        attempts: [
+          {
+            startedAt: "2026-12-14T10:00:00Z",
+            endedAt: "2026-12-14T12:00:00Z",
+            outcome: "finished",
+          },
+        ],
+      },
+      {},
+      "it ran longer than the new time limit",
+    ],
+  ]
+  for (const [name, overrides, options, reason] of unusable)
+    test(`a stored baseline that ${name} is not reused`, async () => {
+      await withRig(
+        (input) => ok(input),
+        async (rig) => {
+          await storeBaseline(rig, overrides, options)
+          const outcome = await run(rig, { timeoutMs: LONG })
+          expect(outcome.reused).toEqual([])
+          expect(rig.sessions.map((s) => s.setup.condition)).toEqual(["holyagent", "baseline"])
+          expect(rig.logs.some((line) => line.includes(reason))).toBe(true)
+        },
+      )
+    })
+
+  test("a baseline of a round marked invalid is not reused", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await storeBaseline(rig)
+        await writeFile(
+          join(rig.out, "r0", "round.json"),
+          JSON.stringify({ invalid: "the visions were lost" }),
+        )
+        const outcome = await run(rig, { timeoutMs: LONG })
+        expect(outcome.reused).toEqual([])
+        expect(rig.logs.some((line) => line.includes("round is marked invalid: the visions"))).toBe(
+          true,
+        )
+      },
+    )
+  })
+
+  test("the newest of several matching runs is the one reused, and each repeat is matched on its own", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await storeBaseline(rig, { endedAt: "2026-12-14T10:20:00Z" }, { round: "r0" })
+        await storeBaseline(
+          rig,
+          { endedAt: "2026-12-14T11:20:00Z", startedAt: "2026-12-14T11:00:00Z", costUsd: 9 },
+          { round: "r00" },
+        )
+        const outcome = await run(rig, { timeoutMs: LONG, repeats: 2 })
+        expect(outcome.reused).toEqual([{ runId: "baseline-web-r1", from: "r00" }])
+        // Repeat 2 has nothing stored, so it runs.
+        expect(outcome.finished).toEqual([
+          "holyagent-web-r1",
+          "holyagent-web-r2",
+          "baseline-web-r2",
+        ])
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "baseline-web-r1")),
+        )
+        expect(manifest.costUsd).toBe(9)
+      },
+    )
+  })
+
+  test("a HolyAgent run is never reused, even from the same commit", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        const dir = runDirectory(rig.out, "r0", "holyagent-web-r1")
+        await Effect.runPromise(
+          writeManifest(dir, aManifest("holyagent", { round: "r0", runId: "holyagent-web-r1" })),
+        )
+        await run(rig, { timeoutMs: LONG })
+        expect(rig.sessions.map((s) => s.setup.condition)).toContain("holyagent")
+      },
+    )
+  })
+})
+
+const writeFiles = (cwd: string, files: Record<string, string>) => {
+  mkdirSync(cwd, { recursive: true })
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text)
+}
+
+/** What a healthy preflight session leaves in its workspace. */
+const HEALTHY = {
+  "bun-version.txt": "1.4.4\n",
+  "plugin-listing.txt": ".claude-plugin\nskills\n",
+  "preflight.txt": "ok",
+}
+
+const linux = { model: "haiku", platform: "linux", which: (name: string) => `/usr/bin/${name}` }
+
+/** A session script that answers the preflight session with `files` and every run as `ok`. */
+const withPreflight =
+  (files: Record<string, string>, overrides: Partial<Finished> = {}) =>
+  (input: HarnessInput) => {
+    if (input.maxTurns === undefined) return ok(input)
+    writeFiles(input.cwd, files)
+    return finished({ loaded: loadedFor(input), turns: 2, costUsd: 0.04, ...overrides })
+  }
+
+const failure = async (rig: Rig, config: Partial<RoundConfig> = {}) => {
+  const error = await Effect.runPromise(
+    Effect.flip(runRound({ ...rig.config, ...config }, rig.deps)),
+  )
+  expect(error._tag).toBe("PreflightFailed")
+  return error as PreflightFailed
+}
+
+describe("the preflight", () => {
+  test("one short session per condition runs before any run, in the run's own sandbox settings", async () => {
+    await withRig(withPreflight(HEALTHY), async (rig) => {
+      const outcome = await run(rig, { preflight: linux })
+      expect(outcome.finished).toEqual(["holyagent-web-r1", "baseline-web-r1"])
+      expect(rig.sessions.map((s) => s.maxTurns !== undefined)).toEqual([true, true, false, false])
+      const [probe] = rig.sessions
+      expect(probe).toMatchObject({ model: "haiku", effort: undefined, maxTurns: 6 })
+      expect(rig.logs.some((line) => line.includes("preflight holyagent: passed"))).toBe(true)
+      // The same settings as the run's, apart from the cache the session may write.
+      const settings = async (path: string) =>
+        JSON.parse(await readFile(path, "utf8")) as {
+          sandbox: { filesystem: { allowWrite: Array<string> } }
+        }
+      const probeSettings = await settings(rig.sessions[0]?.settingsFile ?? "")
+      const runSettings = await settings(rig.sessions[2]?.settingsFile ?? "")
+      probeSettings.sandbox.filesystem.allowWrite = []
+      runSettings.sandbox.filesystem.allowWrite = []
+      expect(probeSettings).toEqual(runSettings)
+      expect(rig.sessions[0]?.setup).toEqual(rig.sessions[2]?.setup)
+    })
+  })
+
+  test("a run is not started when bun did not run inside the sandbox, and the error says what to fix", async () => {
+    await withRig(withPreflight({ ...HEALTHY, "bun-version.txt": "" }), async (rig) => {
+      const error = await failure(rig, { preflight: linux })
+      expect(error.message).toContain("preflight failed for the holyagent condition")
+      expect(error.message).toContain("bun did not run inside the sandbox")
+      expect(rig.sessions.every((s) => s.maxTurns !== undefined)).toBe(true)
+      expect(
+        await exists(join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "manifest.json")),
+      ).toBe(false)
+    })
+  })
+
+  test("denied tool calls, an unreadable plugin folder and a refused write each stop the round", async () => {
+    await withRig(
+      withPreflight(
+        { "bun-version.txt": "1.4.4" },
+        { metrics: aMetrics({ permissionDenials: { total: 1, byTool: { Write: 1 } } }) },
+      ),
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(
+          problems.some((problem) => problem.includes("tool calls were denied (Write x1)")),
+        ).toBe(true)
+        expect(problems.some((problem) => problem.includes("plugin folder cannot be read"))).toBe(
+          true,
+        )
+        expect(problems.some((problem) => problem.includes("Write tool did not create"))).toBe(true)
+      },
+    )
+  })
+
+  test("a session that loaded the wrong condition or did not complete stops the round", async () => {
+    await withRig(
+      (input) => {
+        if (input.maxTurns === undefined) return ok(input)
+        writeFiles(input.cwd, HEALTHY)
+        return finished({
+          loaded: BASELINE_LOADED,
+          status: "failed",
+          exitCode: 1,
+          detail: "no sandbox",
+        })
+      },
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(
+          problems.some((problem) => problem.includes("did not complete (failed: no sandbox)")),
+        ).toBe(true)
+        expect(
+          problems.some((problem) => problem.includes("the HolyAgent run loaded frontend-design")),
+        ).toBe(true)
+      },
+    )
+  })
+
+  test("a plan limit in the preflight stops the round with its reset time", async () => {
+    await withRig(
+      (input) =>
+        input.maxTurns === undefined
+          ? ok(input)
+          : { _tag: "PlanLimit", resetsAt: "2026-12-14T15:00:00Z", detail: "session limit" },
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(problems[0]).toContain("usage limit is reached (resets 2026-12-14T15:00:00Z)")
+      },
+    )
+  })
+
+  test("a machine without the sandbox's tools fails before any session starts", async () => {
+    await withRig(withPreflight(HEALTHY), async (rig) => {
+      const missing = await failure(rig, {
+        preflight: { ...linux, which: (name) => (name === "socat" ? null : `/usr/bin/${name}`) },
+      })
+      expect(missing.problems).toEqual([
+        "socat is not installed; the sandbox on Linux and WSL2 needs bubblewrap and socat",
+      ])
+      const windows = await failure(rig, { preflight: { ...linux, platform: "win32" } })
+      expect(windows.problems[0]).toContain("native Windows has no sandbox")
+      const nobun = await failure(rig, {
+        preflight: { ...linux, which: (name) => (name === "bun" ? null : "/x") },
+      })
+      expect(nobun.problems[0]).toContain("bun is not on the PATH")
+      expect(rig.sessions).toHaveLength(0)
+    })
+  })
+
+  test("only a condition with something to run is probed, and a passed probe is not repeated", async () => {
+    await withRig(
+      (input, call) =>
+        input.maxTurns === undefined && input.setup.condition === "holyagent" && call === 1
+          ? { _tag: "PlanLimit", resetsAt: undefined, detail: "weekly limit" }
+          : withPreflight(HEALTHY)(input),
+      async (rig) => {
+        await storeBaseline(rig)
+        const first = await run(rig, { preflight: linux, timeoutMs: LONG })
+        expect(first.stopped?.reason).toBe("plan-limit")
+        // The baseline is reused, so only HolyAgent was probed, and then run.
+        expect(
+          rig.sessions.map(
+            (s) => `${s.setup.condition}:${s.maxTurns === undefined ? "run" : "probe"}`,
+          ),
+        ).toEqual(["holyagent:probe", "holyagent:run"])
+        const again = await run(rig, { preflight: linux, timeoutMs: LONG })
+        expect(again.finished).toContain("holyagent-web-r1")
+        expect(rig.sessions.filter((s) => s.maxTurns !== undefined)).toHaveLength(1)
+        expect(rig.logs.some((line) => line.includes("passed earlier in this round"))).toBe(true)
+      },
+    )
+  })
+
+  test("a finished round is not probed again", async () => {
+    await withRig(withPreflight(HEALTHY), async (rig) => {
+      await run(rig)
+      const before = rig.sessions.length
+      await run(rig, { preflight: linux })
+      expect(rig.sessions).toHaveLength(before)
+    })
+  })
+
+  test("--skip-preflight starts the runs with no probe", async () => {
+    await withRig(withPreflight({}), async (rig) => {
+      await run(rig, { preflight: undefined })
+      expect(rig.sessions.every((s) => s.maxTurns === undefined)).toBe(true)
+    })
   })
 })
