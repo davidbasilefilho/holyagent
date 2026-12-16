@@ -9,7 +9,7 @@
   },
   "slug": "build-telemetry-v2-row-v1-of-the-design",
   "objective": "Build telemetry v2 row V1 of the design: the v2 schema (session file, prompt kinds, normalized closed lists), histograms and latencies, buildSession, aggregation and merge, the layout paths and README rendering, as pure modules nothing calls yet",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Records hold no prompt text, file paths, repository or branch names, server or custom agent names, account ids or personal data."
@@ -51,5 +51,11 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "direct": true,
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T23:43:59.905Z"
+  },
   "createdAt": "2026-12-16T23:43:59.188Z"
 }
