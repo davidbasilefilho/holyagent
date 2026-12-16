@@ -9,7 +9,7 @@
   },
   "slug": "give-every-benchmark-round-category-run",
   "objective": "Give every benchmark round, category, run and iteration (vision) telemetry data drawn only from that round's runs, recorded apart from the maintainer's everyday HolyAgent telemetry, so rounds can be compared on efficiency as well as score",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Each run of the HolyAgent condition records HolyAgent telemetry (hook and CLI runs: command, duration, exit code, error tag, as docs/telemetry.md defines) into a telemetry folder of its own inside the run folder, with no remote, no sync and no background job, and never into the account telemetry repository; check how the plugin finds its data folder under the benchmark sandbox (CLAUDE_PLUGIN_DATA, HOME, HOLYAGENT_HOME) and whether recording works there today",
     "After a run, its records are summarised into a telemetry block in the run record (metrics.json or a sibling telemetry.json): per command and hook counts, failures by error tag, p50/p95/total durations, plus the stream metrics #351 already writes (spend, tokens per model, turns, agents, idle gaps, denials); the baseline condition, which has no HolyAgent, has the stream part only and says so",
@@ -72,7 +72,45 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T14:03:09.955Z"
+    "startedAt": "2026-12-16T14:03:09.955Z",
+    "finishedAt": "2026-12-16T14:35:21.076Z"
+  },
+  "result": "result: Each HolyAgent benchmark run records its own hook and CLI telemetry automatically into a directory-scoped `.holyagent-telemetry` folder, moved into `<run>/telemetry/` after the session; `telemetry.json` per run, `telemetry-summary.json` per round, and an `export` command for the committed round copy.\n\nevidence:\n  A HolyAgent-condition run records its hook and CLI telemetry into a folder inside its own run folder and never into the account telemetry repository or a remote, shown by a test that runs the recorder under the benchmark environment: packages/runtime/tests/telemetry-directory.test.ts runs the recorder and a real CLI with the session's HOME, CLAUDE_PLUGIN_DATA and CLAUDE_PROJECT_DIR and asserts the account repository, home and config stay unchanged with a remote and autosync set; runner.test.ts \"a HolyAgent run records into a folder of its own run and never into the account's\".\n  Each run record carries a telemetry summary (per command and hook counts, failures by error tag, p50/p95/total durations) beside the stream metrics, and the baseline run says it has no HolyAgent telemetry: runner.test.ts \"each run record carries its telemetry beside its metrics\" and \"the baseline run has the stream part only and says it has no HolyAgent telemetry\"; telemetry.test.ts summarizeRecords.\n  Telemetry and stream metrics are attributed to each iteration (vision) and aggregated per run, category and round from the same records, with a schema the results site can decode: metrics.test.ts \"a session split into its visions\"; telemetry.test.ts attribute, aggregateRuns and schema decode with excess-property refusal; runner.test.ts \"a finished round derives its summary from the runs\".\n  Each new behavior has a test that fails without it; tsrs, oxlint, oxfmt --check and the scripts/benchmark and telemetry tests pass: tsrs exit 0, oxlint clean, oxfmt clean, 183 benchmark + directory tests pass, 312 telemetry/hook tests pass, rerun by the root before commit.\n  docs/benchmark.md and, if the runtime changes, docs/telemetry.md say where per-run telemetry lives, what it holds and that it never mixes with the account telemetry: docs/benchmark.md \"Telemetry of a run\" and \"Recorded rounds\"; docs/telemetry.md \"A directory that keeps its own\".\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/bench-telemetry.diff\n  sample run telemetry: /tmp/claude-0/s/580751953578/scratchpad/sample-run-telemetry.json\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Per-run telemetry is automatic and isolated from the account; 442 tests pass and gates are clean on the root rerun; PR #357 opened.",
+    "criteria": [
+      {
+        "criterion": "A HolyAgent-condition run records its hook and CLI telemetry into a folder inside its own run folder and never into the account telemetry repository or a remote, shown by a test that runs the recorder under the benchmark environment",
+        "support": "packages/runtime/tests/telemetry-directory.test.ts runs the recorder and a real CLI with the session's HOME, CLAUDE_PLUGIN_DATA and CLAUDE_PROJECT_DIR and asserts the account repository, home and config stay unchanged with a remote and autosync set; runner.test.ts \"a HolyAgent run records into a folder of its own run and never into the account's\"."
+      },
+      {
+        "criterion": "Each run record carries a telemetry summary (per command and hook counts, failures by error tag, p50/p95/total durations) beside the stream metrics, and the baseline run says it has no HolyAgent telemetry",
+        "support": "runner.test.ts \"each run record carries its telemetry beside its metrics\" and \"the baseline run has the stream part only and says it has no HolyAgent telemetry\"; telemetry.test.ts summarizeRecords."
+      },
+      {
+        "criterion": "Telemetry and stream metrics are attributed to each iteration (vision) and aggregated per run, category and round from the same records, with a schema the results site can decode",
+        "support": "metrics.test.ts \"a session split into its visions\"; telemetry.test.ts attribute, aggregateRuns and schema decode with excess-property refusal; runner.test.ts \"a finished round derives its summary from the runs\"."
+      },
+      {
+        "criterion": "Each new behavior has a test that fails without it; tsrs, oxlint, oxfmt --check and the scripts/benchmark and telemetry tests pass",
+        "support": "tsrs exit 0, oxlint clean, oxfmt clean, 183 benchmark + directory tests pass, 312 telemetry/hook tests pass, rerun by the root before commit."
+      },
+      {
+        "criterion": "docs/benchmark.md and, if the runtime changes, docs/telemetry.md say where per-run telemetry lives, what it holds and that it never mixes with the account telemetry",
+        "support": "docs/benchmark.md \"Telemetry of a run\" and \"Recorded rounds\"; docs/telemetry.md \"A directory that keeps its own\"."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/bench-telemetry.diff"
+      },
+      {
+        "label": "sample run telemetry",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/sample-run-telemetry.json"
+      }
+    ]
   },
   "createdAt": "2026-12-16T14:03:05.193Z"
 }
