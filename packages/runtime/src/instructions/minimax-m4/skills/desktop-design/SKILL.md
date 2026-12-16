@@ -66,4 +66,4 @@ Capture narrow, default and wide window widths. At each width capture:
 - light, dark and high contrast;
 - 150% or 200% text scale, where the platform has a text scale.
 
-Also capture a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture. <!-- H6 -->
+Also capture a keyboard-only focus traversal, each menu, popover, sheet and dialog open, the main view with each side pane scrolled to its end, and an inactive window. Show the native window chrome in every capture. <!-- H6 -->

@@ -66,4 +66,4 @@ Capture each size class the brief targets (at least compact and one wider class)
 - the largest standard text size and an accessibility text size;
 - reduced motion on.
 
-Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, and the keyboard open. Capture both OSes when the app ships on both. <!-- K7 -->
+Also capture, on iOS, increased contrast; on both, a refresh in progress, a sheet or back transition, each sheet, menu and dialog open, a wider class's side pane scrolled to its end, and the keyboard open. Capture both OSes when the app ships on both. <!-- K7 -->
