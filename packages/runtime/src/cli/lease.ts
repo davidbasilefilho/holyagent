@@ -5,7 +5,7 @@ import {
   isLiveLease,
   type Lease,
   leaseDirectory,
-  releaseLeaseSync,
+  releaseOwnLeasesSync,
   signalGroup,
   withLease,
 } from "@holyagent/core/lease/lease.ts"
@@ -26,6 +26,45 @@ const SIGNALS = [
   ["SIGHUP", 129],
 ] as const
 
+/** What a signal stops along with this process: the command's process group, once there is one. */
+interface Group {
+  stop: (() => void) | undefined
+}
+
+/**
+ * Runs `use` with the signals of {@link SIGNALS} handled from before the lease is taken until after
+ * it is released, so that no signal finds a lease file without a handler to remove it: the handler
+ * stops the command's group when `use` has started one, removes this process's lease files in
+ * `directory` and exits with the signal's code. A handler put in place only once the command runs
+ * leaves the gap between creating the lease file and starting the command, where the signal's
+ * default action ends the process with the lease file still there.
+ */
+const endingOnSignals = <A, E, R>(
+  directory: string,
+  use: (group: Group) => Effect.Effect<A, E, R>,
+) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const group: Group = { stop: undefined }
+      const handlers = SIGNALS.map(([signal, code]) => {
+        const handler = () => {
+          // None of these steps throws, so the exit below always comes, even for a lease already gone.
+          group.stop?.()
+          releaseOwnLeasesSync(directory)
+          process.exit(code)
+        }
+        process.once(signal, handler)
+        return [signal, handler] as const
+      })
+      return { group, handlers }
+    }),
+    ({ group }) => use(group),
+    ({ handlers }) =>
+      Effect.sync(() => {
+        for (const [signal, handler] of handlers) process.removeListener(signal, handler)
+      }),
+  )
+
 /**
  * Set for the command a `lease run` starts, to the path of the lease it holds. A `lease run` that
  * finds it in its environment runs inside that lease: the gates a repository wires through `lease
@@ -39,12 +78,12 @@ export const HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD"
 /**
  * Runs the command with this process's terminal; the exit code is the command's. Where the system
  * has process groups the command leads its own, so that a signal reaches what it started too and
- * not the command alone.
+ * not the command alone. The command's group is handed to `group`, which stops it on a signal.
  */
 const inherited = (
   argv: ReadonlyArray<string>,
   call: { cwd: string; env: Record<string, string> },
-  lease: Lease | undefined,
+  group: Group,
 ) =>
   Effect.callback<number>((resume) => {
     const grouped = process.platform !== "win32"
@@ -58,19 +97,10 @@ const inherited = (
     })
     // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
     const stop = () => (grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM"))
-    const handlers = SIGNALS.map(([signal, code]) => {
-      const handler = () => {
-        // Neither step throws, so the exit below always comes, even for a lease already gone.
-        stop()
-        if (lease !== undefined) releaseLeaseSync(lease)
-        process.exit(code)
-      }
-      process.once(signal, handler)
-      return [signal, handler] as const
-    })
+    group.stop = stop
     void child.exited.then((code) => resume(Effect.succeed(code)))
     return Effect.sync(() => {
-      for (const [signal, handler] of handlers) process.removeListener(signal, handler)
+      group.stop = undefined
       // A command that already ended has nothing to stop, and its group id may be another's by now.
       if (child.exitCode === null) stop()
     })
@@ -116,7 +146,7 @@ const leaseRun: Command = {
           if (call.surface === "agent") waited.push(`${text}\n`)
           process.stderr.write(`holyagent: ${text}\n`)
         })
-      const run = (lease: Lease | undefined) => {
+      const run = (lease: Lease | undefined, group: Group) => {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
@@ -136,7 +166,7 @@ const leaseRun: Command = {
                 ),
               ),
             )
-          : inherited(argv, { cwd: call.cwd, env }, lease).pipe(
+          : inherited(argv, { cwd: call.cwd, env }, group).pipe(
               Effect.map((code) => new Verbatim("", "", code)),
             )
       }
@@ -146,13 +176,16 @@ const leaseRun: Command = {
       // lease folder counts, so a file merely named like one elsewhere cannot skip the queue.
       const directory = leaseDirectory(call.env, tmpdir())
       const held = call.env[HELD_LEASE_ENV] ?? ""
-      if (
-        held !== "" &&
-        dirname(resolve(held)) === resolve(directory) &&
-        (yield* isLiveLease(held))
-      )
-        return yield* run(undefined)
-      return yield* withLease(directory, run, { onWait })
+      const inside =
+        held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held))
+      const starting = (group: Group) =>
+        inside
+          ? run(undefined, group)
+          : withLease(directory, (lease) => run(lease, group), { onWait })
+      // The agent CLI returns the command's output and has no group of its own to stop.
+      return yield* call.surface === "agent"
+        ? starting({ stop: undefined })
+        : endingOnSignals(directory, starting)
     }),
 }
 

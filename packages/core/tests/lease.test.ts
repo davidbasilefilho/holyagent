@@ -14,6 +14,7 @@ import {
   liveLeases,
   readMachine,
   releaseLease,
+  releaseOwnLeasesSync,
   STALE_MS,
   withLease,
 } from "../src/lease/lease.ts"
@@ -151,6 +152,31 @@ describe("heavy-check lease", () => {
     await writeFile(lease.path, "1\n")
     await run(releaseLease(lease))
     expect(await readFile(lease.path, "utf8")).toBe("1\n")
+  })
+})
+
+describe("releasing every lease of this process at once", () => {
+  test("removes the lease files that name this process, taken or not yet returned, and no other", async () => {
+    await mkdir(directory, { recursive: true })
+    const own = `${process.pid}\n`
+    await Promise.all([
+      writeFile(join(directory, "heavy-0.lease"), own),
+      writeFile(join(directory, "heavy-1.lease"), own),
+      // Another process's lease, a file that is no lease and a cleanup lock are not this process's.
+      writeFile(join(directory, "heavy-2.lease"), "1\n"),
+      writeFile(join(directory, "notes.lease"), own),
+      writeFile(join(directory, "heavy-0.lease.cleanup"), own),
+    ])
+    releaseOwnLeasesSync(directory)
+    expect((await files()).sort()).toEqual([
+      "heavy-0.lease.cleanup",
+      "heavy-2.lease",
+      "notes.lease",
+    ])
+  })
+
+  test("a lease folder that is gone is nothing to release, and nothing fails", () => {
+    expect(() => releaseOwnLeasesSync(join(directory, "missing"))).not.toThrow()
   })
 })
 
