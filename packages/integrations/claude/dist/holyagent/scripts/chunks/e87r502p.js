@@ -28,6 +28,7 @@ import {
   flatMap,
   andThen,
   map3,
+  as,
   catch_,
   tapError,
   ignore,
@@ -114,26 +115,27 @@ var readIdFile = (file) => try_(() => readFileSync(file, "utf8")).pipe(map3((tex
 }));
 var readMachineId2 = (folder, shared) => (shared === undefined ? succeed3(undefined) : readIdFile(shared)).pipe(flatMap((common) => common === undefined ? readIdFile(join(folder, MACHINE_FILE2)) : succeed3(common)));
 var newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-var place = (file, id, replace) => {
+var place = (file, id, replace = false) => {
   const temporary = `${file}.${process.pid}.${newId()}`;
   const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
-  const put = replace ? try_({
-    try: () => renameSync(temporary, file),
-    catch: (cause) => new MachineFailed2({ detail: String(cause) })
-  }) : try_({
+  const put = try_({
     try: () => linkSync(temporary, file),
     catch: (cause) => cause
   }).pipe(catch_((error) => error.code === "EEXIST" ? fail3(new MachineFailed2({ detail: String(error) })) : try_({
     try: () => writeFileSync(file, body, { flag: "wx" }),
     catch: (cause) => new MachineFailed2({ detail: String(cause) })
   })));
+  const overwrite = try_({
+    try: () => renameSync(temporary, file),
+    catch: (cause) => new MachineFailed2({ detail: String(cause) })
+  });
   return try_({
     try: () => {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed2({ detail: String(cause) })
-  }).pipe(andThen(put), map3(() => id), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)), catch_((failure) => readIdFile(file).pipe(flatMap((known) => known === undefined ? fail3(failure) : succeed3(known)))));
+  }).pipe(andThen(replace ? overwrite : put), map3(() => id), catch_((failure) => readIdFile(file).pipe(flatMap((known) => known !== undefined ? succeed3(known) : existsSync(file) ? as(overwrite, id) : fail3(failure)))), ensuring(try_(() => rmSync(temporary, { force: true })).pipe(ignore)));
 };
 var moveRuns = (folder, from, to) => try_(() => {
   const source = join(folder, EVENTS_FOLDER, from);
@@ -164,21 +166,21 @@ var moveRun = (folder, from, to, name) => {
 var ensureMachineId2 = (folder, shared, preferred) => gen(function* () {
   const local = join(folder, MACHINE_FILE2);
   const own = yield* readIdFile(local);
-  const alone = () => own === undefined ? place(local, newId(), existsSync(local)) : succeed3(own);
+  const alone = () => own === undefined ? place(local, newId()) : succeed3(own);
   if (shared === undefined)
     return yield* alone();
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
   const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
-  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync(shared)).pipe(orElseSucceed(() => {
+  const stands = common ?? (yield* place(shared, seed ?? own ?? newId()).pipe(orElseSucceed(() => {
     return;
   })));
   if (stands === undefined)
     return yield* alone();
   if (stands !== own) {
     const moved = own === undefined ? void_ : moveRuns(folder, own, stands);
-    yield* moved.pipe(andThen(place(local, stands, existsSync(local))), ignore);
+    yield* moved.pipe(andThen(place(local, stands, true)), ignore);
   }
   return stands;
 });

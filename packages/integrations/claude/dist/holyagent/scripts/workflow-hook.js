@@ -6888,26 +6888,27 @@ var readIdFile = (file) => try_2(() => readFileSync(file, "utf8")).pipe(map4((te
   return;
 }));
 var newId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-var place = (file, id, replace) => {
+var place = (file, id, replace = false) => {
   const temporary = `${file}.${process.pid}.${newId()}`;
   const body = JSON.stringify({ id, createdAt: new Date().toISOString() });
-  const put = replace ? try_2({
-    try: () => renameSync(temporary, file),
-    catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }) : try_2({
+  const put = try_2({
     try: () => linkSync(temporary, file),
     catch: (cause) => cause
   }).pipe(catch_2((error) => error.code === "EEXIST" ? fail5(new MachineFailed({ detail: String(error) })) : try_2({
     try: () => writeFileSync(file, body, { flag: "wx" }),
     catch: (cause) => new MachineFailed({ detail: String(cause) })
   })));
+  const overwrite = try_2({
+    try: () => renameSync(temporary, file),
+    catch: (cause) => new MachineFailed({ detail: String(cause) })
+  });
   return try_2({
     try: () => {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }).pipe(andThen2(put), map4(() => id), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known === undefined ? fail5(failure) : succeed5(known)))));
+  }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed5(known) : existsSync2(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
 var moveRuns = (folder, from, to) => try_2(() => {
   const source = join3(folder, EVENTS_FOLDER, from);
@@ -6938,21 +6939,21 @@ var moveRun = (folder, from, to, name) => {
 var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   const local = join3(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
-  const alone = () => own === undefined ? place(local, newId(), existsSync2(local)) : succeed5(own);
+  const alone = () => own === undefined ? place(local, newId()) : succeed5(own);
   if (shared === undefined)
     return yield* alone();
   const common = yield* readIdFile(shared);
   if (own !== undefined && own === common)
     return own;
   const seed = common === undefined && preferred !== undefined ? yield* preferred : undefined;
-  const stands = common ?? (yield* place(shared, seed ?? own ?? newId(), existsSync2(shared)).pipe(orElseSucceed2(() => {
+  const stands = common ?? (yield* place(shared, seed ?? own ?? newId()).pipe(orElseSucceed2(() => {
     return;
   })));
   if (stands === undefined)
     return yield* alone();
   if (stands !== own) {
     const moved = own === undefined ? void_3 : moveRuns(folder, own, stands);
-    yield* moved.pipe(andThen2(place(local, stands, existsSync2(local))), ignore2);
+    yield* moved.pipe(andThen2(place(local, stands, true)), ignore2);
   }
   return stands;
 });
@@ -7415,12 +7416,13 @@ var append = (context, folder, script, autosync) => ensureMachineId(folder, shar
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
     mkdirSync3(directory, { recursive: true });
     appendFileSync2(file, line);
-  })), as2({ directory, at }));
-}), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_3), ignore2);
+  })), as2({ directory, line: line.trimEnd() }));
+}), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, line }) => autosync ? cloudSync(context, folder, script, directory, line) : void_3), ignore2);
 var Sent = Struct({ at: String5, command: String5 });
 var decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen2(function* () {
+  let ownSeen = false;
   const sent = yield* try_2(() => statSync(join7(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
   const files = yield* try_2(() => readdirSync4(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join7(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
@@ -7433,8 +7435,12 @@ var hasUnsent = (folder, directory, own) => gen2(function* () {
     const tail = yield* tryPromise2(() => Bun.file(file).slice(Math.max(0, size - TAIL_BYTES), size).text()).pipe(orElseSucceed2(() => ""));
     const found = tail.split(`
 `).some((text) => {
+      if (text === own && !ownSeen) {
+        ownSeen = true;
+        return false;
+      }
       const decoded = decodeLine(text);
-      return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && decoded.value.at !== own && Date.parse(decoded.value.at) > sent;
+      return decoded._tag === "Some" && decoded.value.command !== SYNC_COMMAND && Date.parse(decoded.value.at) > sent;
     });
     if (found)
       return true;
