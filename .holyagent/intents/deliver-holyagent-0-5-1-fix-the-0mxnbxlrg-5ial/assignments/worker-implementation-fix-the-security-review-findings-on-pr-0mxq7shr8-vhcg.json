@@ -9,7 +9,7 @@
   },
   "slug": "fix-the-security-review-findings-on-pr",
   "objective": "Fix the security review findings on PR #354 so the maintainer can actually evaluate after a real GitHub sign-in, the write check binds to his immutable GitHub id, and strangers and anonymous callers leave no rows in D1",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "H1: a real OAuth callback never stores githubLogin because auth.ts:42 sets input:false and Better Auth (parseAdditionalUserInputFromProviderProfile, better-auth/dist/db/schema.mjs:120-131) drops profile keys of input:false fields. Restore input:true (safe: update-user, sign-up and link-social are not routed; sign-in/social has no user-field channel; GitHub has no id token). Add a test that drives the real sign-in start and callback with GitHub fetch mocked (token, /user, /user/emails) and asserts the stored login and canEvaluate.",
     "M1: bind writes to the immutable GitHub account id, not only the login name: store profile.id beside the login (or read account.account_id for provider github) and compare it with a Worker var DESIGNBENCH_ALLOWED_GITHUB_ID whose default in code is 39467981 (the maintainer's public GitHub id), keeping the login check as well; no new manual step for the maintainer.",
@@ -57,5 +57,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxq4zr9w-xe8x",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T14:33:22.619Z"
+  },
   "createdAt": "2026-12-16T14:17:14.468Z"
 }
