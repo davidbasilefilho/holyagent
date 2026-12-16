@@ -9,7 +9,7 @@
   },
   "slug": "keep-what-a-session-rereads-small-the",
   "objective": "Keep what a session rereads small: the Intent carries one replaceable status instead of a growing log, the session-start status is short, and the root offers a fresh session at a natural break. Measured on a long session: the Intent held 50 dated 'assumptions' that were really status lines, the SessionStart status ran to 25 KB, and the root woke at 225k to 290k tokens of context; a fresh session that resumes from the durable state starts near 60k. The user's direction: \"eliminação de etapas desnecessárias\", without destroying HolyAgent's essence (the root owns the user relationship, specialists do bounded work, acceptance is by evidence, state is durable), with habits that are \"adaptativo e contextual\".",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "1) Intent status: an optional single status field on the Intent (schema, decode with the existing excess-property rules, a CLI flag on intent update that replaces it, shown by intent show and status); the root text says to keep the next action, open PRs and blockers there, replacing it at each transition, and to keep assumptions for real assumptions. 2) Session-start and status output: print the Intent's objective, status, counts of requirements and assumptions, open Assignments and PRs, not the full requirement and assumption lists; the full record stays one intent show away. Find where the SessionStart context and the status view are built (packages/runtime/src/cli, the hooks, packages/core/src/api views). 3) A contextual root habit: when a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state, since the state makes resuming cheap; no question, no counts. Requirements via the repository requirements skill, every family, Codex generated text, docs and tests."
   ],
@@ -52,9 +52,50 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "afe2695b8d02e4b81",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-15T23:33:52.592Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-15T23:33:52.592Z",
+    "finishedAt": "2026-12-16T00:15:23.404Z"
+  },
+  "result": "result: Done and verified. The Intent carries one replaceable `status`, `status` and the session-start context print counts instead of assumption lists, and every family's root text (plus the Codex root) keeps the status replaceable, assumptions real, and offers a fresh session once at a natural break.\nchanged: see /home/user/holyagent-work/reports/assignment-0mxpc8fe0-ctg0.diff\nchecks: mise run build x3 identical; check, lint, fmt:check exit 0; bun test --timeout 30000 --parallel packages -> 5969 pass, 16 skip, 0 fail; bun test scripts -> 1076 pass, 0 fail; Claude core 8398/8400, Codex 32763/32768.\nblockers: none\nevidence:\nintent update can set and replace a single status, intent show and status display it, and old records without it still decode: packages/runtime/tests/intent-cli.test.ts, describe \"the Intent status\" (--status set, replace and show; status row shows it; host JSON takes it; blank refused; close drops it; a pre-field record decodes with onExcessProperty error). bun test packages/runtime/tests/intent-cli.test.ts packages/runtime/tests/goal-cli.test.ts -> 63 pass, 0 fail.\nthe session-start context and the status view show objective, status, counts and open work instead of the full requirement and assumption lists, and a test pins a size bound on a record with many assumptions: packages/core/src/api/status-views.ts (statusFrom, goalSummary); test \"status and the session-start context stay small however many assumptions the work logged\" in intent-cli.test.ts pins the bound with 150 assumptions; goal-cli.test.ts checks the status goal has no assumptions and show does; full suite 0 fail.\nevery family's root text keeps the status replaceable and assumptions real, and offers a fresh session once at a natural break, as a contextual habit with its reason: R-INTENT-STATUS and R-CTX-FRESH translated in all six families plus Codex; test \"every root keeps the Intent status replaceable, assumptions real, and offers a fresh session once at a natural break\" in instruction-behavior.test.ts covers the Claude root, every Pi root prompt and CODEX_ROOT_TEXT; coverage entries in coverage.ts; requirements test passes.\nmise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; size budgets and the requirements coverage table hold: build x3 identical; check, lint, fmt:check exit 0; packages 5969 pass, 0 fail; scripts 1076 pass, 0 fail; Claude core 8398/8400, Codex 32763/32768; requirements.test.ts, instructions.test.ts and context-meter.test.ts pass.\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxpc8fe0-ctg0.diff\ntest-run: bun test --timeout 30000 --parallel packages -> 5969 pass, 16 skip, 0 fail, exit 0; bun test scripts -> 1076 pass, 0 fail, exit 0\ngate-run: bunx --no-install mise run build (three runs, identical diff), check, lint and fmt:check, exit 0 each\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Read the built Claude fresh-session text; kept the capped requirements in the compaction context; suites and gates reported green; PR #347 opened",
+    "criteria": [
+      {
+        "criterion": "intent update can set and replace a single status, intent show and status display it, and old records without it still decode",
+        "support": "packages/runtime/tests/intent-cli.test.ts, describe \"the Intent status\" (--status set, replace and show; status row shows it; host JSON takes it; blank refused; close drops it; a pre-field record decodes with onExcessProperty error). bun test packages/runtime/tests/intent-cli.test.ts packages/runtime/tests/goal-cli.test.ts -> 63 pass, 0 fail."
+      },
+      {
+        "criterion": "the session-start context and the status view show objective, status, counts and open work instead of the full requirement and assumption lists, and a test pins a size bound on a record with many assumptions",
+        "support": "packages/core/src/api/status-views.ts (statusFrom, goalSummary); test \"status and the session-start context stay small however many assumptions the work logged\" in intent-cli.test.ts pins the bound with 150 assumptions; goal-cli.test.ts checks the status goal has no assumptions and show does; full suite 0 fail."
+      },
+      {
+        "criterion": "every family's root text keeps the status replaceable and assumptions real, and offers a fresh session once at a natural break, as a contextual habit with its reason",
+        "support": "R-INTENT-STATUS and R-CTX-FRESH translated in all six families plus Codex; test \"every root keeps the Intent status replaceable, assumptions real, and offers a fresh session once at a natural break\" in instruction-behavior.test.ts covers the Claude root, every Pi root prompt and CODEX_ROOT_TEXT; coverage entries in coverage.ts; requirements test passes."
+      },
+      {
+        "criterion": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; size budgets and the requirements coverage table hold",
+        "support": "build x3 identical; check, lint, fmt:check exit 0; packages 5969 pass, 0 fail; scripts 1076 pass, 0 fail; Claude core 8398/8400, Codex 32763/32768; requirements.test.ts, instructions.test.ts and context-meter.test.ts pass."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxpc8fe0-ctg0.diff"
+      },
+      {
+        "label": "test-run",
+        "support": "bun test --timeout 30000 --parallel packages -> 5969 pass, 16 skip, 0 fail, exit 0; bun test scripts -> 1076 pass, 0 fail, exit 0"
+      },
+      {
+        "label": "gate-run",
+        "support": "bunx --no-install mise run build (three runs, identical diff), check, lint and fmt:check, exit 0 each"
+      }
+    ]
   },
   "createdAt": "2026-12-15T23:33:50.184Z"
 }
