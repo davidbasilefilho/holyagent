@@ -81,6 +81,7 @@ describe("requirements tree", () => {
       "R-WEB-PHONE-CHROME",
       "R-WEB-SUMMARY-AGREES",
       "R-WEB-TARGET-SIZE",
+      "R-WEB-TOUCH-TARGET",
     ])
     const text = await Bun.file(
       join(folderOf(REQUIREMENTS_FOLDER), "skills/web-design/SKILL.md"),
@@ -89,11 +90,13 @@ describe("requirements tree", () => {
       "fixed and sticky chrome (bars, trays, floating buttons) together leave most of the viewport to content and never hide it",
       "A keyboard alternative to drag shows its preview, keeps the preview scrolled into view, and says so when a drop collides with other content",
       "Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials",
+      "Where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
       "A summary count or total agrees with what the view shows",
       "Controls inside a dialog or popover fit inside it at every width",
       "A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it",
       "Every feature the brief names, motion included, is present in every variant or vision of the page",
       "a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing",
+      "an automated accessibility scan (axe) at every width",
     ])
       expect({ rule, stated: text.includes(rule) }).toEqual({ rule, stated: true })
   })
