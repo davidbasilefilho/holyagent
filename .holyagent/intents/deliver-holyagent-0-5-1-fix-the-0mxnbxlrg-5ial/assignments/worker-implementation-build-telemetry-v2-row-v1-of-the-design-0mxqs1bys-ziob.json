@@ -9,7 +9,7 @@
   },
   "slug": "build-telemetry-v2-row-v1-of-the-design",
   "objective": "Build telemetry v2 row V1 of the design: the v2 schema (session file, prompt kinds, normalized closed lists), histograms and latencies, buildSession, aggregation and merge, the layout paths and README rendering, as pure modules nothing calls yet",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Records hold no prompt text, file paths, repository or branch names, server or custom agent names, account ids or personal data."
@@ -55,7 +55,36 @@
     "direct": true,
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-16T23:43:59.905Z"
+    "startedAt": "2026-12-16T23:43:59.905Z",
+    "finishedAt": "2026-12-16T23:44:17.797Z"
+  },
+  "result": "result: telemetry v2 row V1 built as pure modules under packages/runtime/src/telemetry/v2 (schema, histograms, buildSession, aggregate and merge, layout, README rendering); nothing calls them yet. The root moved the files from packages/runtime/src/telemetry into v2/ and renamed the tests to the owned names.\nchanged paths: packages/runtime/src/telemetry/v2/{histogram,session,build,aggregate,layout,render}.ts, packages/runtime/src/telemetry/errors.ts, packages/runtime/tests/telemetry-v2-{schema,aggregate,readme}.test.ts\nevidence:\n  1: telemetry-v2-schema.test.ts refuses an extra prompt-text key at the top level and in a prompt row, refuses free-text tool, MCP server and unlisted agent keys, maps mcp__x__y to mcp and an unknown agent type to other; a sentinel scan over every free-text input finds none in the encoded file.\n  2: telemetry-v2-aggregate.test.ts checks merge(A, B) equals the summary of all sessions byte for byte in both orders, exact sums and histogram counts, the mean tokens per prompt without steering, and one count for a session two machines hold.\n  3: telemetry-v2-readme.test.ts checks the root README links <id>/README.md, the machine README links sessions/<YYYY-MM>/<harness>-<key>.md, every link is relative, and the token distribution, cost and latency tables render.\n  4: the writer broke each behavior in turn (mcp mapping, agent type, excess keys, steering, overlap refusal, histogram sums, links, token and latency sections) and each break failed its test.\n  5: after the move, the root ran bun test on the three v2 test files plus the error-names test (50 pass, 0 fail), mise run check (exit 0), mise run lint (exit 0) and oxfmt --check (clean). No plugin source the build bundles changed; CI runs the full build and suite.\n  targeted test run: bun test packages/runtime/tests/telemetry-v2-*.test.ts packages/runtime/tests/telemetry-error*.test.ts, 50 pass.\n  diff-file: the untracked v2 modules and tests listed above, plus two lines in errors.ts.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Criteria met by the targeted tests and gates rerun by the root after moving the files into the owned v2 folder",
+    "criteria": [
+      {
+        "criterion": "Decoding refuses an extra key such as prompt text and a free-text tool name; mcp__x__y encodes as mcp and an unknown agent type as other.",
+        "support": "telemetry-v2-schema.test.ts refuses an extra prompt-text key at the top level and in a prompt row, refuses free-text tool, MCP server and unlisted agent keys, maps mcp__x__y to mcp and an unknown agent type to other; a sentinel scan over every free-text input finds none in the encoded file."
+      },
+      {
+        "criterion": "merge(A, B) equals the summary of all sessions, with exact sums and histogram counts, and the mean tokens per prompt leaves steering out.",
+        "support": "telemetry-v2-aggregate.test.ts checks merge(A, B) equals the summary of all sessions byte for byte in both orders, exact sums and histogram counts, the mean tokens per prompt without steering, and one count for a session two machines hold."
+      },
+      {
+        "criterion": "The root README links <id>/README.md and the machine README links sessions/<YYYY-MM>/<harness>-<key>.md, and the READMEs show the per-type token distribution, cost and latency summaries readably.",
+        "support": "telemetry-v2-readme.test.ts checks the root README links <id>/README.md, the machine README links sessions/<YYYY-MM>/<harness>-<key>.md, every link is relative, and the token distribution, cost and latency tables render."
+      },
+      {
+        "criterion": "Each behavior above has a test in the new test files that fails without the code.",
+        "support": "the writer broke each behavior in turn (mcp mapping, agent type, excess keys, steering, overlap refusal, histogram sums, links, token and latency sections) and each break failed its test."
+      },
+      {
+        "criterion": "mise run build, check, lint and fmt:check pass.",
+        "support": "after the move, the root ran bun test on the three v2 test files plus the error-names test (50 pass, 0 fail), mise run check (exit 0), mise run lint (exit 0) and oxfmt --check (clean). No plugin source the build bundles changed; CI runs the full build and suite."
+      }
+    ],
+    "evidence": []
   },
   "createdAt": "2026-12-16T23:43:59.188Z"
 }
