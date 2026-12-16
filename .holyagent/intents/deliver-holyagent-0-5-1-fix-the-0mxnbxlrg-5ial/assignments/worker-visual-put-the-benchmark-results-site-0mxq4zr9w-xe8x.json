@@ -9,7 +9,7 @@
   },
   "slug": "put-the-benchmark-results-site",
   "objective": "Put the benchmark results site (designbench) live at designbench.holyagent.workers.dev, deployed by CI from dev, on the stack the maintainer set, in packages/designbench: the recorded rounds in benchmark/rounds can be browsed and compared by anyone, and only the maintainer can evaluate them",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "New private workspace packages/designbench: TanStack Start on Vite 8 with Nitro (cloudflare_module preset), React 19 with React Compiler, Base UI, Tabler Icons, Tailwind 4 + cn, TanStack DB with persisted collections over Query collections, TanStack Table/Form/Pacer/Hotkeys where they help, Elysia 2 RC API with Drizzle 1.0 RC on Cloudflare D1, Better Auth with GitHub sign-in",
     "Export-data script that turns benchmark/rounds into static JSON and capture files served as static assets (the built per-vision site/ folders excluded)",
@@ -91,5 +91,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxordfvw-gldi",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T13:03:29.806Z"
+  },
   "createdAt": "2026-12-16T12:58:54.548Z"
 }
