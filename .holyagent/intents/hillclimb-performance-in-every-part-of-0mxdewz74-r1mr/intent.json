@@ -4,7 +4,8 @@
   "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
   "requirements": [],
   "revision": 5,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Delivered: the performance work landed on dev through its PRs (test purge #239 merged as 4cb9ced with its review findings restored); all Assignments accepted.",
   "goal": {
     "criteria": [
       {
