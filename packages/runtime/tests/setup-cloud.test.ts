@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { mkdir } from "node:fs/promises"
+import { mkdir, rm } from "node:fs/promises"
 import { dirname, join } from "node:path"
 
 import { Effect } from "effect"
@@ -183,6 +183,245 @@ describe("holyagent setup claude --cloud", () => {
     const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
     expect(undone.code, undone.stdout + undone.stderr).toBe(0)
     expect(await readSettings()).toEqual({})
+  })
+})
+
+const DEV_PLUGIN = {
+  extraKnownMarketplaces: {
+    holyagent: { source: { source: "github", repo: "davidbasilefilho/holyagent", ref: "dev" } },
+  },
+  enabledPlugins: { "holyagent@holyagent": true, "holyagent@synced": false },
+}
+
+describe("holyagent setup claude --cloud on a release channel", () => {
+  // claude.ai syncs the plugin from main, so a session on another channel would run that copy
+  // beside the channel's CLI. The channel's own plugin is loaded from its git ref instead.
+  test("dev writes the marketplace at ref dev, enables its plugin and switches the synced copy off", async () => {
+    const result = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION, ...DEV_PLUGIN })
+    expect(result.stdout).toContain(
+      "~ cloud: channel dev: the session loads the plugin from davidbasilefilho/holyagent at dev, and holyagent@synced (the copy claude.ai syncs from main) is switched off",
+    )
+    expect(result.stdout).toContain("+ extraKnownMarketplaces.holyagent: added")
+    expect(result.stdout).toContain("+ enabledPlugins.holyagent@synced: added false")
+  })
+
+  test("an exact version pins the release tag of that version", async () => {
+    const result = await publicCli([...CLOUD_ARGS, "--channel", "0.5.0"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toMatchObject({
+      extraKnownMarketplaces: {
+        holyagent: {
+          source: { source: "github", repo: "davidbasilefilho/holyagent", ref: "holyagent-0.5.0" },
+        },
+      },
+      enabledPlugins: { "holyagent@holyagent": true, "holyagent@synced": false },
+    })
+  })
+
+  test("latest keeps today's behavior: no marketplace and no plugin entry, claude.ai syncs the plugin", async () => {
+    const result = await publicCli([...CLOUD_ARGS, "--channel", "latest"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toEqual({ ...BASE, ...COMPACTION })
+    expect(result.stdout).toContain(
+      "~ cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
+    )
+  })
+
+  test("the saved channel decides when the line gives no --channel, as a later run of the script does", async () => {
+    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
+    await Bun.write(settingsFile(), "{}")
+    const again = await publicCli(CLOUD_ARGS)
+    expect(again.code, again.stdout + again.stderr).toBe(0)
+    expect(await readSettings()).toMatchObject(DEV_PLUGIN)
+  })
+
+  test("a value the person set stays, the synced copy they left on included", async () => {
+    await Bun.write(
+      settingsFile(),
+      JSON.stringify({
+        extraKnownMarketplaces: { holyagent: { source: { source: "github", repo: "me/fork" } } },
+        enabledPlugins: { "holyagent@synced": true, "other@market": true },
+      }),
+    )
+    const result = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(result.stdout).toContain(
+      "~ enabledPlugins.holyagent@synced: kept true (recommended false)",
+    )
+    expect(await readSettings()).toMatchObject({
+      extraKnownMarketplaces: { holyagent: { source: { source: "github", repo: "me/fork" } } },
+      enabledPlugins: {
+        "holyagent@synced": true,
+        "other@market": true,
+        "holyagent@holyagent": true,
+      },
+    })
+  })
+
+  test("is repeatable and leaves the file alone the second time", async () => {
+    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
+    const first = await Bun.file(settingsFile()).text()
+    const again = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
+    expect(again.stdout).toEndWith("no changes\n")
+    expect(await Bun.file(settingsFile()).text()).toBe(first)
+  })
+
+  test("a changed channel replaces the entries setup wrote, and keeps ones the person edited since", async () => {
+    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
+    const pinned = await publicCli([...CLOUD_ARGS, "--channel", "0.5.0"])
+    expect(pinned.code, pinned.stdout + pinned.stderr).toBe(0)
+    expect(pinned.stdout).toContain("~ extraKnownMarketplaces.holyagent: replaced")
+    expect(await readSettings()).toHaveProperty(
+      "extraKnownMarketplaces.holyagent.source.ref",
+      "holyagent-0.5.0",
+    )
+    const edited = { source: { source: "github", repo: "me/fork", ref: "mine" } }
+    await Bun.write(
+      settingsFile(),
+      JSON.stringify({
+        ...(await readSettings()),
+        extraKnownMarketplaces: { holyagent: edited },
+      }),
+    )
+    const back = await publicCli([...CLOUD_ARGS, "--channel", "dev"])
+    expect(back.stdout).toContain("~ extraKnownMarketplaces.holyagent: kept")
+    expect(await readSettings()).toHaveProperty("extraKnownMarketplaces.holyagent", edited)
+  })
+
+  test("--dry-run writes nothing and says its preview is the saved channel's", async () => {
+    const result = await publicCli([...CLOUD_ARGS, "--channel", "dev", "--dry-run"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await Bun.file(settingsFile()).exists()).toBe(false)
+    expect(result.stdout).toContain("~ channel: would save dev")
+    expect(result.stdout).toContain("this preview shows the plugin entries of the saved channel")
+  })
+
+  test("--undo removes what the run recorded writing and nothing else", async () => {
+    // The synced copy was already off before setup, so setup recorded nothing for it.
+    await Bun.write(
+      settingsFile(),
+      JSON.stringify({ enabledPlugins: { "holyagent@synced": false, "other@market": true } }),
+    )
+    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
+    expect(await readSettings()).toMatchObject(DEV_PLUGIN)
+    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
+    expect(undone.code, undone.stdout + undone.stderr).toBe(0)
+    expect(undone.stdout).toContain("- extraKnownMarketplaces.holyagent: removed")
+    expect(undone.stdout).toContain("- enabledPlugins.holyagent@holyagent: removed true")
+    expect(await readSettings()).toEqual({
+      enabledPlugins: { "holyagent@synced": false, "other@market": true },
+    })
+  })
+
+  test("--undo takes back every entry on an empty settings file", async () => {
+    expect((await publicCli([...CLOUD_ARGS, "--channel", "dev"])).code).toBe(0)
+    const undone = await publicCli(["setup", "claude", "--undo", "--non-interactive"])
+    expect(undone.stdout).toContain("- enabledPlugins.holyagent@synced: removed false")
+    expect(await readSettings()).toEqual({})
+  })
+
+  test("the plugin's own /holyagent:setup --cloud writes them too", async () => {
+    await Bun.write(
+      join(home, ".holyagent", "config.json"),
+      JSON.stringify({ releaseChannel: "dev" }),
+    )
+    const result = await internalCli(["setup", "--cloud", "--skip-ctx7"])
+    expect(result.code, result.stdout + result.stderr).toBe(0)
+    expect(await readSettings()).toMatchObject(DEV_PLUGIN)
+  })
+})
+
+describe("holyagent doctor in a cloud session on a release channel", () => {
+  const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
+  const saveChannel = (channel: string) =>
+    Bun.write(join(home, ".holyagent", "config.json"), JSON.stringify({ releaseChannel: channel }))
+
+  test("fails for plugin entries the channel's setup line has not written, and --fix writes them", async () => {
+    await installPrograms(home)
+    expect((await publicCli(CLOUD_ARGS)).code).toBe(0)
+    await saveChannel("dev")
+    const result = await internalCli(["doctor"], CLOUD)
+    expect(result.code, result.stdout).toBe(1)
+    expect(result.stdout).toContain("enabledPlugins.holyagent@synced")
+    expect(result.stdout).toContain(`add the line \`${cloudSetupLine("claude", "dev")}\``)
+    const fixed = await internalCli(["doctor", "--fix"], CLOUD)
+    expect(fixed.code, fixed.stdout).toBe(0)
+    expect(await readSettings()).toMatchObject(DEV_PLUGIN)
+  })
+
+  describe("the plugin check", () => {
+    const plugin = async (version: string) => {
+      const folder = join(home, "plugin", version)
+      await mkdir(join(folder, ".claude-plugin"), { recursive: true })
+      await Bun.write(
+        join(folder, ".claude-plugin", "plugin.json"),
+        JSON.stringify({ name: "holyagent", version }),
+      )
+      return folder
+    }
+    const ranOn = async (channel: string, version: string) => {
+      await installPrograms(home)
+      expect((await publicCli([...CLOUD_ARGS, "--channel", channel])).code).toBe(0)
+      await Bun.write(
+        join(home, ".holyagent", "cloud-setup.json"),
+        JSON.stringify({ at: "2026-12-12T00:00:00.000Z", version, channel, failed: [] }),
+      )
+    }
+
+    test("fails when the loaded plugin is not the dev channel's release, naming the setup line and the synced copy", async () => {
+      await ranOn("dev", "0.5.1-dev.20261212.ab12cd3")
+      const result = await internalCli(["doctor"], {
+        ...CLOUD,
+        CLAUDE_PLUGIN_ROOT: await plugin("0.5.0"),
+      })
+      expect(result.code, result.stdout).toBe(1)
+      expect(result.stdout).toContain(
+        "FAIL plugin: this session loaded the HolyAgent plugin 0.5.0, but channel dev runs 0.5.1-dev.20261212.ab12cd3",
+      )
+      expect(result.stdout).toContain(cloudSetupLine("claude", "dev"))
+      expect(result.stdout).toContain("turn off the HolyAgent plugin that claude.ai syncs")
+    })
+
+    test("passes when it is, comparing a dev build with its plugin's release", async () => {
+      await ranOn("dev", "0.5.1-dev.20261212.ab12cd3")
+      const result = await internalCli(["doctor"], {
+        ...CLOUD,
+        CLAUDE_PLUGIN_ROOT: await plugin("0.5.1"),
+      })
+      expect(result.code, result.stdout).toBe(0)
+      expect(result.stdout).toContain(
+        "ok   plugin: the loaded plugin 0.5.1 is the one channel dev runs",
+      )
+    })
+
+    test("a pinned version fails for any other plugin", async () => {
+      await ranOn("0.5.0", "0.5.0")
+      const result = await internalCli(["doctor"], {
+        ...CLOUD,
+        CLAUDE_PLUGIN_ROOT: await plugin("0.5.1"),
+      })
+      expect(result.code).toBe(1)
+      expect(result.stdout).toContain("FAIL plugin: this session loaded the HolyAgent plugin 0.5.1")
+    })
+
+    test("has no line on latest, outside a cloud session or with no run on record", async () => {
+      await installPrograms(home)
+      expect((await publicCli([...CLOUD_ARGS, "--channel", "latest"])).code).toBe(0)
+      const folder = await plugin("0.4.0")
+      expect(
+        (await internalCli(["doctor"], { ...CLOUD, CLAUDE_PLUGIN_ROOT: folder })).stdout,
+      ).not.toContain("plugin:")
+      await ranOn("dev", "0.5.1-dev.20261212.ab12cd3")
+      expect((await internalCli(["doctor"], { CLAUDE_PLUGIN_ROOT: folder })).stdout).not.toContain(
+        " plugin:",
+      )
+      await rm(join(home, ".holyagent", "cloud-setup.json"))
+      expect(
+        (await internalCli(["doctor"], { ...CLOUD, CLAUDE_PLUGIN_ROOT: folder })).stdout,
+      ).not.toContain(" plugin:")
+    })
   })
 })
 

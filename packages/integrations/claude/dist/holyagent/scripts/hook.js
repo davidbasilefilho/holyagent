@@ -13442,6 +13442,20 @@ var init_prices = __esm(() => {
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
 });
 
+import { readFileSync } from "fs";
+var decodeConfig, savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map5((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "dev" ? "dev" : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+var init_channel = __esm(() => {
+  init_dist();
+  init_release_channel();
+  init_user_file();
+  decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
+});
+
 var UNQUOTABLE, BARE_SYNTAX, cmdExeArguments = (command, args) => {
   for (const word of [command, ...args]) {
     if (UNQUOTABLE.test(word))
@@ -13887,14 +13901,27 @@ var init_record = __esm(() => {
   });
 });
 
-var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? [] : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo, ref } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    { path: ["enabledPlugins", SYNCED_PLUGIN_ID], value: false }
+  ];
+}, cloudPluginNote = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
+}, CLOUD_PLUGIN_PATHS, cloudSetupCommand = (harness) => `setup ${harness} --cloud --non-interactive`, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} ${cloudSetupCommand(harness)}${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, namesCloudSetupLine = (notice) => notice.includes(cloudSetupCommand("claude")), CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORTS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
   const models = settings["modelSettings"];
   return defaults.filter(({ path }) => {
     if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
       return true;
     return isJsonObject2(models) && models[path[1] ?? ""] === undefined;
   });
-}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false) => [
+}, COMPACTION_DEFAULTS, userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
   { path: ["attribution", "commit"], value: "" },
   { path: ["attribution", "pr"], value: "" },
   { path: ["attribution", "sessionUrl"], value: false },
@@ -13903,7 +13930,7 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
   { path: ["subagentPromptCacheTtl"], value: subagentCacheTtl },
   ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
   ...shared ? [] : ROOT_EFFORT_DEFAULTS,
-  ...cloud ? [] : [
+  ...cloud ? cloudPluginDefaults(channel) : [
     {
       path: ["extraKnownMarketplaces", MARKETPLACE.name],
       value: { source: { source: "github", repo: MARKETPLACE.repo } }
@@ -13921,7 +13948,35 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
     case "replaced":
       return `~ ${path}: replaced ${show3(previous)} with ${show3(value)}`;
   }
-}, RETIRED_WINDOW, retireWindow, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
+}, RETIRED_WINDOW, ownedPluginEntry = (entry, settings, record) => {
+  const name = entry.path.join(".");
+  const current = valueAt2(settings, entry.path);
+  return CLOUD_PLUGIN_PATHS.has(name) && current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+}, retireWindow = (existing, record) => {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = record.some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
+  const [settings] = take3(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
+    removed: true,
+    forget: true
+  };
+}, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
   let current = node;
   for (const key of path) {
     if (!isJsonObject2(current))
@@ -13981,10 +14036,17 @@ var MARKETPLACE, PLUGIN_ID, cloudSetupCommand = (harness) => `setup ${harness} -
 var init_settings2 = __esm(() => {
   init_dist();
   init_release_channel();
+  init_channel();
   init_json_file();
   init_record();
   MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
   PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
+  SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`;
+  CLOUD_PLUGIN_PATHS = new Set([
+    `extraKnownMarketplaces.${MARKETPLACE.name}`,
+    `enabledPlugins.${PLUGIN_ID}`,
+    `enabledPlugins.${SYNCED_PLUGIN_ID}`
+  ]);
   CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
   CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
   CACHE_TTLS = ["1h", "5m"];
@@ -14016,48 +14078,24 @@ var init_settings2 = __esm(() => {
     path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
     value: 450000
   };
-  retireWindow = fn2("retireWindow")(function* (env, file, existing) {
-    const { path, value } = RETIRED_WINDOW;
-    const name = path.join(".");
-    const current = valueAt2(existing, path);
-    const stays = (line, forget = false) => ({
-      settings: existing,
-      line,
-      removed: false,
-      forget
-    });
-    const recorded = (yield* readRecorded(env, file)).some((item) => item.path.join(".") === name && equals(item.value, value));
-    if (!recorded)
-      return stays();
-    if (current === undefined)
-      return stays(undefined, true);
-    if (!equals(current, value))
-      return stays(`~ ${name}: kept ${show3(current)} (setup added ${show3(value)} earlier and no longer writes it)`, true);
-    const [settings] = take3(existing, path, 0, value);
-    return {
-      settings,
-      line: `- ${name}: removed ${show3(current)} (the top-level autoCompactWindow applies)`,
-      removed: true,
-      forget: true
-    };
-  });
   mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
     const { file, env } = options;
     const read = yield* readJsonObject(file);
-    const retirement = yield* retireWindow(env, file, read);
+    const record = yield* readRecorded(env, file);
+    const retirement = retireWindow(read, record);
     const choice = options.choices?.gitInstructions;
     const shared = options.shared === true;
     const answer = options.choices?.compaction;
     const compaction = shared || answer === "keep" ? answer : undefined;
-    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared);
-    const defaults = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
+    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
+    const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
+    const defaults = required.map((entry) => ownedPluginEntry(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
     const { merged, entries } = applyDefaults(retirement.settings, defaults);
     const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
     const added = entries.filter((entry) => entry.status === "added").length;
     const replaced = names.size - added;
     const removed = retirement.removed ? 1 : 0;
     if (added + replaced + removed > 0 && !options.dryRun) {
-      yield* readRecorded(env, file);
       yield* writeJsonObject(file, merged);
       yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
     }
@@ -14117,9 +14155,9 @@ var init_settings2 = __esm(() => {
     const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
     return [file, ...removals.map(describeRemoval), summary];
   });
-  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false) {
+  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
     const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults("1h", {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path);
   });
   compactionOverride = fn2("compactionOverride")(function* (file) {
     const settings = yield* readJsonObject(file);
@@ -26082,18 +26120,7 @@ init_dist();
 init_schema();
 
 init_dist();
-
-init_dist();
-init_release_channel();
-init_user_file();
-import { readFileSync } from "fs";
-var decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
-var savedChannel = (env) => try_2(() => readFileSync(userConfigFile(env), "utf8")).pipe(map5((text) => {
-  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
-  return value !== undefined && isReleaseChannel(value) ? value : undefined;
-}), orElseSucceed2(() => {
-  return;
-}));
+init_channel();
 
 init_dist();
 init_environment2();
@@ -29199,6 +29226,8 @@ var applyCapabilityChoices = fn2("applyCapabilityChoices")(function* (env, optio
   ];
 });
 
+init_channel();
+
 init_dist();
 init_cmd();
 import { execFile as execFile2 } from "child_process";
@@ -30054,6 +30083,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
   }
   const cloud = inCloudSession(env);
   const cloudSettings = cloud || options.cloud === true;
+  const channel = cloudSettings ? yield* savedChannel(env) : undefined;
   const piLauncher = {
     cwd: piOptions.cwd,
     ...piOnly ? { t3Settings: t3SettingsFile(env) } : {},
@@ -30190,14 +30220,11 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
         subagentCacheTtl: options.subagentCacheTtl,
         ...options.claude === undefined ? {} : { choices: options.claude },
         cloud: cloudSettings,
+        ...channel === undefined ? {} : { channel },
         shared: scope === "project",
         reapplyEffort: options.keepEffort !== true,
         dryRun: options.dryRun
-      }).pipe(map5((lines) => cloudSettings ? [
-        ...lines.slice(0, 1),
-        hint("cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin"),
-        ...lines.slice(1)
-      ] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
+      }).pipe(map5((lines) => cloudSettings ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)] : lines), flatMap2((lines) => compactionOverride(userFiles(env).settings).pipe(map5((note) => note === undefined ? lines : [...lines, hint(note)]), orElseSucceed2(() => lines))))))
     ]
   ];
   const total = plan.filter((step) => ("run" in step)).length;
@@ -30240,17 +30267,18 @@ var checkCtx7 = (env, fix = FIX) => gen2(function* () {
   }
 });
 var fixFor2 = (scope, cloud, channel) => scope === "user" ? cloud ? cloudFix(channel) : FIX : `run /holyagent:setup --scope ${scope}, or \`holyagent doctor --fix --scope ${scope}\``;
-var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project").pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
-var checks = (env, target) => flatMap2(savedChannel(env), (channel) => all2([
+var checkSettings = (file, scope, cloud, channel) => missingSettingKeys(file, cloud, scope === "project", channel).pipe(map5((missing) => missing.length === 0 ? pass("settings", file) : fail8("settings", `${file} lacks ${missing.join(", ")}; ${fixFor2(scope, cloud, channel)}`)), catchTag2("SetupFailure", (error) => succeed6(fail8("settings", error.message))));
+var checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
   ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
-]));
+]);
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
   const cwd = options.cwd ?? process.cwd();
   const form = options.form ?? DEFAULT_FORM_CHOICE;
   const cloud = inCloudSession(env);
+  const channel = yield* savedChannel(env);
   const surface = piExecutionSurface(env, options.t3Workflow === true ? "t3" : options.piSurface);
   const t3Settings = surface === "t3" ? t3SettingsFile(env) : undefined;
   const claudeOn = yield* integrationEnabled(env, "claude");
@@ -30303,7 +30331,7 @@ var doctor = fn2("doctor")(function* (env, options) {
   }
   const target = located === undefined ? undefined : { file: located.file, scope };
   const noted = (lines) => located?.notice === undefined ? lines : [hint(`${scope} settings: ${located.notice}`), ...lines];
-  const before = yield* checks(env, target);
+  const before = yield* checks(env, target, channel);
   const failing = (name) => before.some((line) => line.startsWith(`FAIL ${name}:`));
   const fixes = options.fix && failing("ctx7") ? yield* asStep("ctx7", installCtx7(env, false, true, cwd)) : [];
   const settingsFixes = target !== undefined && options.fix && failing("settings") ? yield* asStep(`${scope} settings`, mergeUserSettings({
@@ -30313,12 +30341,13 @@ var doctor = fn2("doctor")(function* (env, options) {
     recommend: false,
     reapplyEffort: false,
     cloud,
+    ...channel === undefined ? {} : { channel },
     shared: scope === "project",
     dryRun: false
   })) : [];
   const ran = [...fixes, ...settingsFixes];
   const lines = noted([
-    ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target)],
+    ...ran.length === 0 ? before : [...ran, ...yield* checks(env, target, channel)],
     ...pi,
     ...offLines
   ]);
@@ -31890,6 +31919,7 @@ var createStateModeNotice = (context) => gen2(function* () {
 
 init_dist();
 import { basename as basename10 } from "path";
+init_channel();
 init_environment2();
 init_scope();
 init_settings2();
@@ -31897,18 +31927,19 @@ init_shell();
 var setupLacks = (env, cwd) => {
   const cloud = inCloudSession(env);
   const ctx7 = orElse(findCommand(env, "ctx7", { includeBunBin: true }), () => findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }));
-  const gaps = fn2("gaps")(function* (file) {
+  const gaps = fn2("gaps")(function* (file, channel) {
     const answered = yield* compactionAnswered(env, file).pipe(orElseSucceed2(() => false));
-    return (yield* missingSettingKeys(file, cloud)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
+    return (yield* missingSettingKeys(file, cloud, false, channel)).filter((key) => !answered || !COMPACTION_KEYS.includes(key));
   });
-  const lacking = (file) => gaps(file).pipe(map5((found) => found), orElseSucceed2(() => {
+  const lacking = (file, channel) => gaps(file, channel).pipe(map5((found) => found), orElseSucceed2(() => {
     return;
   }));
   const missing = gen2(function* () {
-    const user = yield* gaps(userFiles(env).settings);
+    const channel = cloud ? yield* savedChannel(env) : undefined;
+    const user = yield* gaps(userFiles(env).settings, channel);
     if (cwd === undefined || user.length === 0)
       return user;
-    const others = yield* all2((yield* projectSettingsFiles(cwd)).map(lacking));
+    const others = yield* all2((yield* projectSettingsFiles(cwd)).map((file) => lacking(file, channel)));
     return user.filter((key) => others.every((found) => found === undefined || found.includes(key)));
   });
   return missing.pipe(orElseSucceed2(() => []), map5((keys) => [
@@ -31949,6 +31980,7 @@ init_user_file();
 import { readFileSync as readFileSync6 } from "fs";
 import { dirname as dirname19, join as join46 } from "path";
 init_atomic_file();
+init_channel();
 init_settings2();
 var MAX_LINE2 = 200;
 var CloudRun = Struct({
@@ -31968,6 +32000,31 @@ var tidy = (line) => {
 var readCloudRun = (env) => try_2(() => readFileSync6(cloudRunFile(env), "utf8")).pipe(map5((text) => getOrUndefined(decodeRun(text))), orElseSucceed2(() => {
   return;
 }));
+var decodeManifest = decodeUnknownOption2(fromJsonString2(Struct({ version: String6 })));
+var loadedPluginVersion = (env) => {
+  const root = env.CLAUDE_PLUGIN_ROOT;
+  return root === undefined || root === "" ? succeed6(undefined) : try_2(() => readFileSync6(join46(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(map5((text) => getOrUndefined(decodeManifest(text))?.version), orElseSucceed2(() => {
+    return;
+  }));
+};
+var comparePlugin = (run, loaded) => {
+  const channel = run?.channel ?? undefined;
+  if (run === undefined || channel === undefined || pluginRef(channel) === undefined)
+    return;
+  const have = releaseCore(loaded);
+  const want = releaseCore(run.version);
+  if (have === undefined || want === undefined)
+    return;
+  if (have === want)
+    return {
+      ok: true,
+      text: `the loaded plugin ${loaded} is the one channel ${channel} runs (${run.version})`
+    };
+  return {
+    ok: false,
+    text: `this session loaded the HolyAgent plugin ${loaded}, but channel ${channel} runs ${run.version}; ${cloudFix(channel)}, which writes the settings that load that plugin; if that line is already the setup script, turn off the HolyAgent plugin that claude.ai syncs from the account (it follows main) and start a new session`
+  };
+};
 var cloudRunNotice = (env, setup) => gen2(function* () {
   if (!inCloudSession(env) || !(yield* integrationEnabled(env, "claude")))
     return;
@@ -31977,7 +32034,9 @@ var cloudRunNotice = (env, setup) => gen2(function* () {
     return setup !== undefined && namesCloudSetupLine(setup) ? undefined : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`;
   if (run.failed.length > 0)
     return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`;
-  return;
+  const loaded = yield* loadedPluginVersion(env);
+  const plugin = loaded === undefined ? undefined : comparePlugin(run, loaded);
+  return plugin === undefined || plugin.ok ? undefined : `holyagent: ${plugin.text}. Tell the user once.`;
 });
 init_dist();
 
@@ -31997,6 +32056,7 @@ var telemetryDecided = (env) => gen2(function* () {
 });
 
 init_record2();
+init_channel();
 var TELEMETRY_QUESTION = "telemetry";
 var CHANNEL_QUESTION = "release channel";
 var setupGaps = (env, cwd) => gen2(function* () {
