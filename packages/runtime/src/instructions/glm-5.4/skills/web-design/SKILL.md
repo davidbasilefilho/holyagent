@@ -59,7 +59,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 ### Motion
 
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
-- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
 
 ### Themed browser surfaces
