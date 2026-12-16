@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxq39625-m732",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.debugging",
+  "role": {
+    "name": "debugger of the intermittent lease SIGTERM failure and the Windows state-test cleanup",
+    "kind": "writer"
+  },
+  "slug": "find-and-fix-why-lease-run-when-a-signal",
+  "objective": "Find and fix why 'lease run when a signal ends it > SIGTERM stops the command's whole process group, releases the lease and exits 143' (packages/runtime/tests/lease-cli.test.ts) sometimes ends with exit 143 but heavy-0.lease still present (CI on PR #314 2026-12-14 and PR #338 run 49567954598 job 152625280988; not reproduced locally in 45 runs), and make the temporary-folder cleanup in packages/runtime/tests/state-branch.test.ts tolerate Windows EBUSY like the existing removeTemporary helper. Work tree ../holyagent-lease-flake (branch fix/lease-sigterm-release from dev).",
+  "state": "Ready",
+  "scope": [
+    "packages/runtime/src/cli/lease.ts (inherited(), the SIGTERM handler), releaseLeaseSync in packages/core/src/lease/lease.ts, and lease-cli.test.ts; read the CI log with: gh api repos/davidbasilefilho/holyagent/actions/jobs/152625280988/logs",
+    "Windows cleanup in packages/runtime/tests/state-branch.test.ts: find each place it removes temporary folders and route it through removeTemporary (which retries EBUSY, EPERM and ENOTEMPTY) or the same retry"
+  ],
+  "constraints": [
+    "A diagnosis needs a reproduction that shows the cause (for example forcing the suspected window); a timing tweak in the test alone is not a fix",
+    "Never skip, weaken or retry the test to get green",
+    "No version-control writes and nothing under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "The cause is shown by a reproduction and the fix makes a signal that reaches lease run always release the lease before the exit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A test fails without the fix (deterministically or by forcing the window) and passes with it; the existing test stays as strict",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "state-branch.test.ts removes its temporary folders through a retry that tolerates EBUSY, EPERM and ENOTEMPTY",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run build, check, lint, fmt:check and the lease and state-branch tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "reproduction",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/lease.ts",
+    "packages/runtime/tests/lease-cli.test.ts",
+    "packages/core/src/lease",
+    "packages/core/tests",
+    "packages/runtime/tests/state-branch.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxotv965-hyhz",
+  "createdAt": "2026-12-16T12:10:14.381Z"
+}
