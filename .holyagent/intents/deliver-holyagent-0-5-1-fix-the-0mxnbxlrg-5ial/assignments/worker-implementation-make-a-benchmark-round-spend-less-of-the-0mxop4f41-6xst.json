@@ -9,7 +9,7 @@
   },
   "slug": "make-a-benchmark-round-spend-less-of-the",
   "objective": "Make a benchmark round spend less of the maintainer's Claude plan without weakening the comparison, and measure each run from its session stream (telemetry audit B1), using rounds 2026-12-web-1 and 2026-12-web-2",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Maintainer's words: \"e antes de voltar com o benchmark, se ela puder melhorar a eficiência do uso do meu plano no fluxo\" and \"ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"; no new round runs as part of this work",
@@ -76,5 +76,6 @@
     "assignment-0mxonsq00-3rqx"
   ],
   "independentFrom": [],
+  "result": "stopped",
   "createdAt": "2026-12-15T12:46:52.034Z"
 }
