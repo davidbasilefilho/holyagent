@@ -948,6 +948,7 @@ describe("workspace-only lock refresh", () => {
       "package.json",
       "bun.lock",
       "packages/core/package.json",
+      "packages/designbench/package.json",
       "packages/runtime/package.json",
       "packages/integrations/claude/package.json",
       "packages/integrations/pi/package.json",

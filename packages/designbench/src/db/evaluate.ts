@@ -1,0 +1,103 @@
+import { useState } from "react"
+
+import { useToasts } from "../components/ui/toast.tsx"
+import { noteKey, scoreKey, starsToScore } from "../shared/evaluation.ts"
+import type { NoteRow, ScoreRow } from "../shared/evaluation.ts"
+import { WriteFailed } from "./api.ts"
+import { useHuman } from "./hooks.ts"
+
+/** Which criterion of which vision of which run a write is about. */
+export interface Target {
+  readonly evaluator: string
+  readonly round: string
+  readonly condition: string
+  readonly runId: string
+  readonly vision: number
+  readonly criterion: string
+}
+
+/** What a refusal means for the person, in the words of the interface. */
+const explain = (error: unknown): string => {
+  if (error instanceof WriteFailed) {
+    if (error.reason === "signed-out")
+      return "Sign in with GitHub to evaluate. The change was undone."
+    if (error.reason === "not-maintainer")
+      return "This account may read but not evaluate. The change was undone."
+    if (error.reason === "auth-not-configured")
+      return "GitHub sign-in is not set up on this deployment yet. The change was undone."
+    if (error.reason === "cross-origin")
+      return "The request did not come from this site. The change was undone."
+    return `${error.message} The change was undone.`
+  }
+  return "The server could not be reached. The change was undone; try again when you are back online."
+}
+
+/**
+ * The evaluator's writes. Each shows at once in the collections and is sent to the API; a refusal
+ * rolls it back and says why in a toast, and `pending` counts the writes the server has not
+ * answered yet so the page can say it is saving.
+ */
+export const useEvaluator = () => {
+  const { collections } = useHuman()
+  const toasts = useToasts()
+  const [pending, setPending] = useState(0)
+
+  const track = (settled: Promise<unknown>): void => {
+    setPending((count) => count + 1)
+    settled
+      .catch((error: unknown) => toasts.add({ title: "Not saved", description: explain(error) }))
+      .finally(() => setPending((count) => count - 1))
+  }
+
+  const setStars = (target: Target, stars: number): void => {
+    const score = starsToScore(stars)
+    if (score === undefined) return
+    const id = scoreKey(
+      target.evaluator,
+      target.round,
+      target.condition,
+      target.vision,
+      target.criterion,
+    )
+    const existing = collections.humanScores.get(id)
+    if (existing !== undefined && existing.score === score) return
+    const row: ScoreRow = { ...target, id, score, updatedAt: Date.now() }
+    const transaction =
+      existing === undefined
+        ? collections.humanScores.insert(row)
+        : collections.humanScores.update(id, (draft) => {
+            draft.score = score
+            draft.updatedAt = row.updatedAt
+          })
+    track(transaction.when("settled"))
+  }
+
+  const clearStars = (id: string): void => {
+    if (collections.humanScores.get(id) === undefined) return
+    track(collections.humanScores.delete(id).when("settled"))
+  }
+
+  const addNote = (
+    target: Target,
+    noteId: string,
+    fields: Omit<NoteRow, keyof Target | "id" | "noteId" | "createdAt" | "updatedAt">,
+  ): void => {
+    const now = Date.now()
+    const row: NoteRow = {
+      ...target,
+      ...fields,
+      noteId,
+      id: noteKey(target.evaluator, target.round, target.condition, target.vision, noteId),
+      createdAt: now,
+      updatedAt: now,
+    }
+    track(collections.humanNotes.insert(row).when("settled"))
+  }
+
+  const removeNote = (id: string): void => {
+    if (collections.humanNotes.get(id) === undefined) return
+    track(collections.humanNotes.delete(id).when("settled"))
+  }
+
+  return { setStars, clearStars, addNote, removeNote, pending }
+}

@@ -585,10 +585,11 @@ describe("the publishing workflows", () => {
     jobs: Record<string, { permissions?: Record<string, string> }>
   }
 
-  test("there are exactly three top-level publishing workflows and the reconcile workflow, and only validation is reusable", () => {
+  test("there are exactly three top-level publishing workflows, the reconcile workflow and the results site's, and only validation is reusable", () => {
     expect(existsSync(join(repoRoot, ".github/workflows/publish.yml"))).toBe(false)
     expect(existsSync(join(repoRoot, ".github/workflows/npm-preview.yml"))).toBe(false)
     expect(readdirSync(join(githubDir, "workflows")).sort()).toEqual([
+      "designbench.yml",
       "dev.yml",
       "pr.yml",
       "reconcile.yml",
@@ -1083,5 +1084,91 @@ describe("validation.yml", () => {
     expect(validation.concurrency["cancel-in-progress"]).toBe(
       "${{ github.event_name == 'pull_request' }}",
     )
+  })
+})
+
+describe("designbench.yml", () => {
+  const file = ".github/workflows/designbench.yml"
+  type Step = {
+    name?: string
+    uses?: string
+    run?: string
+    env?: Record<string, string>
+    with?: Record<string, unknown>
+  }
+  type Job = {
+    if?: string
+    environment?: string
+    permissions?: Record<string, string>
+    env?: Record<string, string>
+    steps: Array<Step>
+  }
+  const workflow = parse(file) as {
+    on: {
+      push: { branches: string[]; paths: string[] }
+      pull_request: { paths: string[] }
+      workflow_dispatch: unknown
+    }
+    jobs: Record<string, Job>
+  }
+  const text = read(file)
+
+  test("builds for pull requests and deploys only from protected dev of this repository", () => {
+    expect(workflow.on.push.branches).toEqual(["dev"])
+    expect(workflow.on.pull_request.paths).toEqual(workflow.on.push.paths)
+    expect(Object.keys(workflow.jobs).sort()).toEqual(["build", "deploy"])
+    expect(workflow.jobs["build"]?.if).toBe("github.event_name == 'pull_request'")
+    const condition = (workflow.jobs["deploy"]?.if ?? "").replaceAll(/\s+/g, " ")
+    expect(condition).toContain("github.event_name != 'pull_request'")
+    expect(condition).toContain("github.repository == 'davidbasilefilho/holyagent'")
+    expect(condition).toContain("github.ref == 'refs/heads/dev'")
+    expect(condition).toContain("github.ref_protected")
+  })
+
+  test("the pull request build holds no environment, no secret and no deploy", () => {
+    const build = workflow.jobs["build"]
+    expect(build?.environment).toBeUndefined()
+    expect(build?.permissions).toEqual({ contents: "read" })
+    const section = JSON.stringify(build)
+    expect(section).not.toMatch(/secrets\.|vars\.|CLOUDFLARE|deploy\.ts deploy|wrangler deploy/)
+    expect(build?.steps.some((step) => step.run?.includes("scripts/deploy.ts migrate-local"))).toBe(
+      true,
+    )
+  })
+
+  test("the deploy job uses the holyagent-designbench environment and reads only", () => {
+    const deploy = workflow.jobs["deploy"]
+    expect(deploy?.environment).toBe("holyagent-designbench")
+    expect(deploy?.permissions).toEqual({ contents: "read" })
+    for (const step of deploy?.steps.filter((entry) =>
+      entry.uses?.startsWith("actions/checkout@"),
+    ) ?? [])
+      expect(step.with?.["persist-credentials"]).toBe(false)
+  })
+
+  test("only the deploy step sees the credentials, and the auth secret is not one of them", () => {
+    const deploy = workflow.jobs["deploy"]
+    expect(deploy?.env).toBeUndefined()
+    const holders = (deploy?.steps ?? []).filter((step) => step.env !== undefined)
+    expect(holders).toHaveLength(1)
+    expect(holders[0]?.run).toBe("bun packages/designbench/scripts/deploy.ts deploy")
+    expect(holders[0]?.env).toEqual({
+      CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
+      CLOUDFLARE_ACCOUNT_ID: "c65d5b9670acafde5a297e144909ce82",
+      DESIGNBENCH_GITHUB_CLIENT_ID: "${{ vars.DESIGNBENCH_GITHUB_CLIENT_ID }}",
+      DESIGNBENCH_GITHUB_CLIENT_SECRET: "${{ secrets.DESIGNBENCH_GITHUB_CLIENT_SECRET }}",
+    })
+    expect(text).not.toMatch(/BETTER_AUTH_SECRET/)
+    expect(
+      [...text.matchAll(/\$\{\{\s*secrets\.([A-Z_]+)/g)].flatMap(([, name]) => name ?? []).sort(),
+    ).toEqual(["CLOUDFLARE_API_TOKEN", "DESIGNBENCH_GITHUB_CLIENT_SECRET"])
+  })
+
+  test("a deploy queues behind a running one and never cancels it", () => {
+    const concurrency = (
+      workflow as unknown as { concurrency: { group: string; "cancel-in-progress": string } }
+    ).concurrency
+    expect(concurrency.group).toContain("${{ github.ref }}")
+    expect(concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}")
   })
 })

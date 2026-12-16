@@ -1,0 +1,146 @@
+import { persistedCollectionOptions } from "@tanstack/browser-db-sqlite-persistence"
+import { queryCollectionOptions } from "@tanstack/query-db-collection"
+import { createCollection } from "@tanstack/react-db"
+import type { QueryClient } from "@tanstack/react-query"
+
+import { DATA_FILES } from "../shared/data.ts"
+import type { JudgeNoteRow, JudgeScoreRow, RoundRow, RunRow } from "../shared/data.ts"
+import type { NoteRow, ScoreRow } from "../shared/evaluation.ts"
+import type { ApiClient } from "./api.ts"
+
+/**
+ * What a persisted collection needs from the browser's SQLite persistence; `undefined` keeps rows
+ * in memory only.
+ */
+export type Persistence = Parameters<typeof persistedCollectionOptions>[0]["persistence"]
+
+/**
+ * The version of the persisted rows' shape. A bump drops the cache and refetches it from the
+ * server.
+ */
+export const SCHEMA_VERSION = 1
+
+/**
+ * How long the browser waits for the network before it renders restored rows. Zero renders them as
+ * soon as the restore finishes, and the network answer is applied over them when it arrives.
+ */
+const RESTORED_FIRST = { strategy: "network-first", networkTimeoutMs: 0 } as const
+
+/** The options of the static, read-only collections: JSON the exporter wrote beside the site. */
+const staticOptions = <T extends { readonly id: string }>(
+  queryClient: QueryClient,
+  id: string,
+  url: string,
+) =>
+  queryCollectionOptions<T>({
+    id,
+    queryKey: ["designbench", id],
+    queryClient,
+    queryFn: async () => {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+      return (await response.json()) as Array<T>
+    },
+    getKey: (row) => row.id,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  })
+
+/** Wraps a collection's sync options in SQLite persistence when the browser offers it. */
+const withPersistence = <O extends object>(options: O, persistence: Persistence | undefined) =>
+  persistence === undefined
+    ? options
+    : persistedCollectionOptions({
+        ...(options as Parameters<typeof persistedCollectionOptions>[0]),
+        persistence,
+        schemaVersion: SCHEMA_VERSION,
+        initialRender: RESTORED_FIRST,
+      })
+
+/**
+ * The collections of the site: the benchmark's rounds, runs and the judge's critique, which are
+ * static files, and the maintainer's scores and notes, which are read from the API and written
+ * through it with optimistic mutations. Each is a Query collection, persisted in the browser, so a
+ * later visit renders from the restored rows and the network only confirms them.
+ */
+export const createCollections = (
+  queryClient: QueryClient,
+  api: ApiClient,
+  persistence: Persistence | undefined,
+) => {
+  const rounds = createCollection(
+    withPersistence(
+      staticOptions<RoundRow>(queryClient, "rounds", DATA_FILES.rounds),
+      persistence,
+    ) as ReturnType<typeof staticOptions<RoundRow>>,
+  )
+  const runs = createCollection(
+    withPersistence(
+      staticOptions<RunRow>(queryClient, "runs", DATA_FILES.runs),
+      persistence,
+    ) as ReturnType<typeof staticOptions<RunRow>>,
+  )
+  const judgeScores = createCollection(
+    withPersistence(
+      staticOptions<JudgeScoreRow>(queryClient, "judge-scores", DATA_FILES.judgeScores),
+      persistence,
+    ) as ReturnType<typeof staticOptions<JudgeScoreRow>>,
+  )
+  const judgeNotes = createCollection(
+    withPersistence(
+      staticOptions<JudgeNoteRow>(queryClient, "judge-notes", DATA_FILES.judgeNotes),
+      persistence,
+    ) as ReturnType<typeof staticOptions<JudgeNoteRow>>,
+  )
+
+  const humanScoreOptions = queryCollectionOptions<ScoreRow>({
+    id: "human-scores",
+    queryKey: ["designbench", "human-scores"],
+    queryClient,
+    queryFn: api.scores,
+    getKey: (row) => row.id,
+    refetchOnWindowFocus: false,
+    onInsert: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onUpdate: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onDelete: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.deleteScore(String(mutation.key))
+      await collection.utils.refetch()
+    },
+  })
+  const humanNoteOptions = queryCollectionOptions<NoteRow>({
+    id: "human-notes",
+    queryKey: ["designbench", "human-notes"],
+    queryClient,
+    queryFn: api.notes,
+    getKey: (row) => row.id,
+    refetchOnWindowFocus: false,
+    onInsert: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putNote(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onUpdate: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putNote(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onDelete: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.deleteNote(String(mutation.key))
+      await collection.utils.refetch()
+    },
+  })
+  const humanScores = createCollection(
+    withPersistence(humanScoreOptions, persistence) as typeof humanScoreOptions,
+  )
+  const humanNotes = createCollection(
+    withPersistence(humanNoteOptions, persistence) as typeof humanNoteOptions,
+  )
+  return { rounds, runs, judgeScores, judgeNotes, humanScores, humanNotes }
+}
+
+/** The collections of the site. */
+export type Collections = ReturnType<typeof createCollections>

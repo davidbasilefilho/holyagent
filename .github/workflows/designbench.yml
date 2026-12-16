@@ -1,0 +1,96 @@
+name: Designbench
+
+# The benchmark results site (packages/designbench), served at designbench.holyagent.workers.dev.
+# A pull request that touches the site or the rounds it shows builds it and applies its migrations
+# to a scratch database; nothing is deployed. A push to protected dev builds it again, then deploys
+# it: the deploy creates or reuses the D1 database, applies the migrations and deploys the Worker.
+# The environment holds the Cloudflare token and the GitHub OAuth pair; the site's auth secret is
+# not among them, because the Worker creates it in D1 on its first start.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - packages/designbench/**
+      - benchmark/rounds/**
+      - scripts/benchmark/**
+      - bun.lock
+      - .github/workflows/designbench.yml
+  pull_request:
+    paths:
+      - packages/designbench/**
+      - benchmark/rounds/**
+      - scripts/benchmark/**
+      - bun.lock
+      - .github/workflows/designbench.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push queues behind a running deploy instead of cancelling it half done; a newer commit on
+# a pull request replaces the build of the older one.
+concurrency:
+  group: designbench-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Test the site
+        run: bun test packages/designbench
+      - name: Build the site from the committed rounds
+        run: bun run --cwd packages/designbench build
+      - name: Apply the migrations to a scratch database
+        run: bun packages/designbench/scripts/deploy.ts migrate-local
+
+  deploy:
+    name: Deploy
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.repository == 'davidbasilefilho/holyagent' &&
+      github.ref == 'refs/heads/dev' &&
+      github.ref_protected
+    environment: holyagent-designbench
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          # The action's README says deploy jobs should not use its cache.
+          cache: false
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Test the site
+        run: bun test packages/designbench
+      - name: Build the site from the committed rounds
+        run: bun run --cwd packages/designbench build
+      - name: Deploy
+        # Only this step sees the credentials. The GitHub pair is optional: while either half is
+        # missing the Worker deploys without it, sign-in stays off and every write is refused.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c65d5b9670acafde5a297e144909ce82
+          DESIGNBENCH_GITHUB_CLIENT_ID: ${{ vars.DESIGNBENCH_GITHUB_CLIENT_ID }}
+          DESIGNBENCH_GITHUB_CLIENT_SECRET: ${{ secrets.DESIGNBENCH_GITHUB_CLIENT_SECRET }}
+        run: bun packages/designbench/scripts/deploy.ts deploy
