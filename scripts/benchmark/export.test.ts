@@ -1,0 +1,115 @@
+import { describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+
+import { Effect } from "effect"
+
+import { MAX_PATH_LENGTH } from "../repo-paths.ts"
+import { bundleState, HOLYAGENT_STATE_FILE, keepInSource, shortenLongPaths } from "./export.ts"
+import { detachedArguments } from "./main.ts"
+
+const withFolder = async (body: (dir: string) => Promise<void>) => {
+  const dir = await mkdtemp(join(tmpdir(), "benchmark-export-"))
+  try {
+    await body(dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+const put = async (path: string, text: string) => {
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, text)
+}
+
+describe("keepInSource", () => {
+  const workspace = "/w"
+  test("drops build output, the session's state and records, and nested Oxfmt configs", () => {
+    expect(keepInSource(workspace, "/w/node_modules")).toBe(false)
+    expect(keepInSource(workspace, "/w/app/.next")).toBe(false)
+    expect(keepInSource(workspace, "/w/out")).toBe(false)
+    expect(keepInSource(workspace, "/w/.holyagent")).toBe(false)
+    expect(keepInSource(workspace, "/w/.oxfmtrc.json")).toBe(false)
+    expect(keepInSource(workspace, "/w/tools/.oxfmtrc.jsonc")).toBe(false)
+  })
+
+  test("drops scratch screenshots and keeps images in the app's own folders", () => {
+    expect(keepInSource(workspace, "/w/vision-1-desktop.png")).toBe(false)
+    expect(keepInSource(workspace, "/w/.shots/a.jpeg")).toBe(false)
+    expect(keepInSource(workspace, "/w/public/hero.png")).toBe(true)
+    expect(keepInSource(workspace, "/w/app/icon.png")).toBe(true)
+  })
+
+  test("keeps source files, a top folder named like a dropped one deeper down included", () => {
+    expect(keepInSource(workspace, "/w")).toBe(true)
+    expect(keepInSource(workspace, "/w/app/page.tsx")).toBe(true)
+    expect(keepInSource(workspace, "/w/app/out")).toBe(true)
+    expect(keepInSource(workspace, "/w/oxlint.json")).toBe(true)
+  })
+})
+
+describe("bundleState", () => {
+  test("writes every state file, by its path inside .holyagent, into one JSON file", async () => {
+    await withFolder(async (dir) => {
+      const state = join(dir, "workspace", ".holyagent")
+      await put(join(state, "config.json"), '{"a":1}')
+      await put(join(state, "intents", "x", "intent.json"), "{}")
+      await Effect.runPromise(bundleState(state, join(dir, "source")))
+      const bundled = JSON.parse(await readFile(join(dir, "source", HOLYAGENT_STATE_FILE), "utf8"))
+      expect(bundled).toEqual({
+        files: { "config.json": '{"a":1}', "intents/x/intent.json": "{}" },
+      })
+    })
+  })
+
+  test("writes nothing for a workspace without state", async () => {
+    await withFolder(async (dir) => {
+      await Effect.runPromise(bundleState(join(dir, ".holyagent"), join(dir, "source")))
+      expect(await Bun.file(join(dir, "source", HOLYAGENT_STATE_FILE)).exists()).toBe(false)
+    })
+  })
+})
+
+describe("shortenLongPaths", () => {
+  test("renames a file past the limit and the references to it, and leaves short ones", async () => {
+    await withFolder(async (dir) => {
+      const longName = `${"f".repeat(80)}.p.abc.woff2`
+      const media = join(dir, "site", "_next", "static", "media")
+      await put(join(media, longName), "font")
+      await put(join(dir, "site", "_next", "static", "css", "a.css"), `url(../media/${longName})`)
+      await put(join(dir, "site", "index.html"), "<p>short</p>")
+      const committedAt = (path: string) =>
+        `benchmark/rounds/r/holyagent/${path.slice(dir.length + 1)}`
+      await Effect.runPromise(shortenLongPaths(dir, committedAt))
+      const names = await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: dir }))
+      for (const name of names)
+        expect(committedAt(join(dir, name)).length).toBeLessThanOrEqual(MAX_PATH_LENGTH)
+      const fonts = names.filter((name) => name.endsWith(".woff2"))
+      expect(fonts).toHaveLength(1)
+      const css = await readFile(join(dir, "site", "_next", "static", "css", "a.css"), "utf8")
+      expect(css).toBe(`url(../media/${fonts[0]?.split("/").at(-1)})`)
+      expect(await readFile(join(dir, "site", "index.html"), "utf8")).toBe("<p>short</p>")
+    })
+  })
+
+  test("fails, naming the path, when the folder alone is past the limit", async () => {
+    await withFolder(async (dir) => {
+      await put(join(dir, "d".repeat(130), "a.txt"), "x")
+      const committedAt = (path: string) => path.slice(dir.length + 1)
+      const error = await Effect.runPromise(Effect.flip(shortenLongPaths(dir, committedAt)))
+      expect(error.message).toContain("d".repeat(130))
+    })
+  })
+})
+
+describe("detachedArguments", () => {
+  test("passes every argument on but --detach", () => {
+    expect(detachedArguments(["--round", "r", "--detach", "--repeats", "1"])).toEqual([
+      "--round",
+      "r",
+      "--repeats",
+      "1",
+    ])
+  })
+})

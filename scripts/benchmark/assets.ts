@@ -189,18 +189,24 @@ export interface HolyAgentBuild {
   readonly ref: string
   /** The hash of the extracted plugin folder. */
   readonly pluginHash: string
+  /**
+   * Whether the commit is the one the release tag of its version (`holyagent-<version>`) names. A
+   * dev commit carries the version it is heading for, so the version alone cannot tell.
+   */
+  readonly released: boolean
 }
 
 /**
  * What identifies the HolyAgent build of a run in its telemetry: the version, the commit, the ref
- * asked for, the channel (a prerelease version is a development build), where the plugin was taken
- * from and the hash of the plugin as extracted.
+ * asked for, the channel (a release only when the commit is the one its version's release tag
+ * names, so a dev commit carrying the next version and a `-dev.` prerelease are development
+ * builds), where the plugin was taken from and the hash of the plugin as extracted.
  */
 export const buildIdentity = (build: HolyAgentBuild): BuildIdentity => ({
   version: build.version,
   commit: build.commit,
   ref: build.ref,
-  channel: /-dev\./.test(build.version) ? "development" : "release",
+  channel: build.released && !/-dev\./.test(build.version) ? "release" : "development",
   source: HOLYAGENT_PLUGIN_PATH,
   pluginHash: build.pluginHash,
 })
@@ -252,7 +258,21 @@ export const ensureHolyAgent = (repository: string, ref: string, assets: string)
       text,
     ).pipe(Effect.mapError((error) => new AssetFailed({ detail: error.message })))
     const pluginHash = yield* hashDirectory(pluginDir)
-    return { pluginDir, version, commit: resolved, ref, pluginHash } satisfies HolyAgentBuild
+    const tagged = yield* Effect.promise(() =>
+      $`git -C ${repository} rev-parse --verify --quiet ${`refs/tags/holyagent-${version}^{commit}`}`
+        .quiet()
+        .nothrow()
+        .text(),
+    )
+    const released = tagged.trim() === resolved
+    return {
+      pluginDir,
+      version,
+      commit: resolved,
+      ref,
+      pluginHash,
+      released,
+    } satisfies HolyAgentBuild
   })
 
 /** Copies a starter into a new folder, leaving out what an install or a build made. */
