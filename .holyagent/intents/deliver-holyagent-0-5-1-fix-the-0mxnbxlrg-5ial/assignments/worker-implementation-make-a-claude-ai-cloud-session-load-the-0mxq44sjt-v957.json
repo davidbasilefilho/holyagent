@@ -16,7 +16,8 @@
   "constraints": [
     "Maintainer's words (2026-12-16): 'tá, então como fazemos utilizar o dev então?' after learning the session ran the synced 0.5.0 plugin although the environment is on the dev channel",
     "Verified in a scratch CLAUDE_CONFIG_DIR on Claude Code 2.1.348: 'claude plugin marketplace add davidbasilefilho/holyagent#dev' then 'claude plugin install holyagent@holyagent' installs the dev build (0.5.1) and writes exactly the extraKnownMarketplaces/enabledPlugins shape above. Not verified: that 'holyagent@synced': false turns the synced copy off in a cloud session; the report says how the change handles both copies being on",
-    "Setup never overwrites a value the person set and records what it wrote, as it does for its other keys; add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; no version-control writes and nothing under .git or .holyagent"
+    "Setup never overwrites a value the person set and records what it wrote, as it does for its other keys; add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; no version-control writes and nothing under .git or .holyagent",
+    "The claude.ai plugin settings page rejects 'davidbasilefilho/holyagent#dev' ('O formato da fonte do marketplace é inválido. Insira um owner/repo do GitHub ou uma URL Git completa.'), so the account route cannot pin a branch; the setup route is the way. The maintainer may turn the synced HolyAgent off in his account once this lands, so the change must also work with no synced copy at all"
   ],
   "criteria": [
     {
