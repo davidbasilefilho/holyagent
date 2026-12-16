@@ -1,6 +1,8 @@
 import { realpathSync } from "node:fs"
 import { dirname } from "node:path"
 
+import { applyDefaults, type JsonObject } from "../../packages/core/src/setup/json-file.ts"
+import { PLUGIN_ID, userSettingsDefaults } from "../../packages/core/src/setup/settings.ts"
 import type { Condition, Loaded } from "./schema.ts"
 
 /**
@@ -12,18 +14,49 @@ import type { Condition, Loaded } from "./schema.ts"
 export interface ConditionSetup {
   readonly condition: Condition
   readonly pluginDirs: ReadonlyArray<string>
+  /** A skill of the condition, by the name the session lists it under; the preflight loads it. */
+  readonly skill: string
+  /**
+   * The settings a person who set the condition up has in the project, written into the workspace
+   * as {@link WORKSPACE_SETTINGS} for the session and removed after it; undefined writes nothing.
+   */
+  readonly workspaceSettings: JsonObject | undefined
 }
+
+/**
+ * Where a condition's {@link ConditionSetup.workspaceSettings} go in the workspace: the local
+ * project settings, which `holyagent setup claude --scope local` writes and the session's
+ * `--setting-sources project,local` loads.
+ */
+export const WORKSPACE_SETTINGS = ".claude/settings.local.json"
+
+/**
+ * The project settings of a person who set HolyAgent up at the local scope: every key `holyagent
+ * setup` makes sure exists (the root agent, attribution, the subagent cache TTL, the compaction
+ * window and the root's per-model effort, and the marketplace and plugin entries), read from
+ * HolyAgent's own setup code so the two cannot drift. HolyAgent's SessionStart check counts the
+ * session folder's local settings towards its required keys, so the session starts set up without
+ * the maintainer's user settings being read or written. The plugin entry is `false`: the session
+ * loads the commit's plugin with `--plugin-dir`, and a marketplace copy the maintainer installed
+ * must not load beside it (the check counts a key that is set, whatever its value).
+ */
+export const holyagentWorkspaceSettings = (): JsonObject =>
+  applyDefaults({ enabledPlugins: { [PLUGIN_ID]: false } }, userSettingsDefaults("1h")).merged
 
 /** The setup of the HolyAgent condition: the plugin built at the named commit, and nothing else. */
 export const holyagentSetup = (pluginDir: string): ConditionSetup => ({
   condition: "holyagent",
   pluginDirs: [pluginDir],
+  skill: "holyagent:web-design",
+  workspaceSettings: holyagentWorkspaceSettings(),
 })
 
 /** The setup of the baseline condition: Anthropic's frontend-design skill, and no HolyAgent. */
 export const baselineSetup = (frontendDesignDir: string): ConditionSetup => ({
   condition: "baseline",
   pluginDirs: [frontendDesignDir],
+  skill: "frontend-design:frontend-design",
+  workspaceSettings: undefined,
 })
 
 /** How a session is started, apart from its condition. */
@@ -125,6 +158,8 @@ export const toolchainDirectories = (
  * - The file tools (Edit and Write) sit outside the sandbox, so permission rules confine them: they
  *   are allowed in the working directory only, refused outside it, and refused on `.claude`. Reads
  *   outside the working directory are refused as well, and the web tools are denied.
+ * - The Skill tool is allowed: the condition's skills (HolyAgent's, or the baseline's
+ *   frontend-design) are part of what is compared, and `dontAsk` denies a tool no rule allows.
  * - `dontAsk` with `autoAllowBashIfSandboxed` lets the session run unattended with no prompt.
  */
 export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyArray<string>) => ({
@@ -140,7 +175,7 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
   },
   permissions: {
     defaultMode: "dontAsk",
-    allow: ["Edit(*)", "Write(*)"],
+    allow: ["Edit(*)", "Write(*)", "Skill"],
     deny: ["WebFetch", "WebSearch", "Edit(/.claude/**)"],
     blockReadsOutsideWorkingDirectories: true,
     blockWritesOutsideWorkingDirectories: true,
@@ -180,13 +215,23 @@ const DROPPED = [
 ]
 
 /**
+ * The markers of a claude.ai cloud session: `CLAUDE_CODE_REMOTE`, the `CLAUDE_CODE_REMOTE_*`
+ * variables and the `CCR_*` variables of the cloud container. A session stands for a person who
+ * runs the condition on their own computer, so a round run from a cloud container must not start
+ * its sessions as cloud sessions (with HolyAgent's cloud setup checks and the cloud's own tools).
+ */
+const CLOUD_MARKER = /^(?:CLAUDE_CODE_REMOTE(?:_.*)?|CCR_.*)$/
+
+/**
  * The environment of a session: the maintainer's own, so the session finds the login where Claude
- * Code keeps it, without the variables of {@link DROPPED}. The token itself is never read here.
+ * Code keeps it and goes through the same network proxy, without the variables of {@link DROPPED}
+ * and the cloud markers of {@link CLOUD_MARKER}. The token itself is never read here.
  */
 export const sessionEnvironment = (env: Readonly<Record<string, string | undefined>>) =>
   Object.fromEntries(
     Object.entries(env).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined && !DROPPED.includes(entry[0]),
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !DROPPED.includes(entry[0]) && !CLOUD_MARKER.test(entry[0]),
     ),
   )
 

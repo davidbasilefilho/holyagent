@@ -1,6 +1,6 @@
 import { join } from "node:path"
 
-import { Effect } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 import { isolationViolations, sessionExtras, sessionSettingsText } from "./conditions.ts"
 import { PreflightFailed } from "./errors.ts"
@@ -16,6 +16,7 @@ import {
   WORKSPACE_DIR,
   writeText,
 } from "./store.ts"
+import { clearSetupPosture, writeSetupPosture } from "./workspace.ts"
 
 /** What the preflight needs besides the round: the small model it runs on and the machine it checks. */
 export interface PreflightOptions {
@@ -30,8 +31,8 @@ export interface PreflightOptions {
 /** The model of the preflight session by default: the smallest, since nothing in it is design work. */
 export const DEFAULT_PREFLIGHT_MODEL = "haiku"
 
-/** The most turns the preflight session may take, and how long it may run. */
-export const PREFLIGHT_MAX_TURNS = 6
+/** The most turns the preflight session may take: its four steps and the reply, with room to spare. */
+export const PREFLIGHT_MAX_TURNS = 8
 /** How long the preflight session may run before it is stopped. */
 export const PREFLIGHT_TIMEOUT_MS = 5 * 60_000
 
@@ -43,16 +44,108 @@ export const preflightDirectory = (config: RoundConfig, plan: ConditionPlan) =>
 export const PREFLIGHT_PASSED = "passed.txt"
 
 /**
- * The prompt of the preflight session: three small steps that use what a round's sessions use, the
- * toolchain, the condition's plugin folder and the file tools, each leaving a file to check.
+ * The prompt of the preflight session: four small steps that use what a round's sessions use, the
+ * toolchain, the condition's plugin folder, the file tools and the Skill tool. The first three
+ * leave a file to check; the stream shows the fourth.
  */
 export const preflightPrompt = (plan: ConditionPlan) =>
   [
-    "This is a setup check, not a design task. Do only these three steps, then reply with the word done.",
+    "This is a setup check, not a design task. Do only these four steps, then reply with the word done.",
     "1. With the Bash tool, run: bun --version > bun-version.txt",
     `2. With the Bash tool, run: ls ${plan.setup.pluginDirs.join(" ")} > plugin-listing.txt`,
     "3. With the Write tool, create the file preflight.txt containing exactly: ok",
+    `4. With the Skill tool, load the skill ${plan.setup.skill}. Only load it; do not follow it.`,
   ].join("\n")
+
+/** What the preflight reads in the session's stream, besides what the harness reports. */
+export interface PreflightStream {
+  /** HolyAgent's setup lines the session start added: setup incomplete, or questions still open. */
+  readonly setupLines: ReadonlyArray<string>
+  /** Each Skill call: the skill named, and the error it ended with, if it failed. */
+  readonly skillCalls: ReadonlyArray<{ readonly skill: string; readonly error: string | undefined }>
+}
+
+const parseJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+
+const HookResponse = Schema.decodeUnknownOption(
+  Schema.Struct({
+    type: Schema.Literal("system"),
+    subtype: Schema.Literal("hook_response"),
+    hook_event: Schema.Literal("SessionStart"),
+    output: Schema.String,
+  }),
+)
+
+const Message = Schema.decodeUnknownOption(
+  Schema.Struct({
+    type: Schema.Literals(["assistant", "user"]),
+    message: Schema.Struct({ content: Schema.Array(Schema.Unknown) }),
+  }),
+)
+
+const SkillUse = Schema.decodeUnknownOption(
+  Schema.Struct({
+    type: Schema.Literal("tool_use"),
+    id: Schema.String,
+    name: Schema.Literal("Skill"),
+    input: Schema.Struct({ skill: Schema.String }),
+  }),
+)
+
+const ToolResult = Schema.decodeUnknownOption(
+  Schema.Struct({
+    type: Schema.Literal("tool_result"),
+    tool_use_id: Schema.String,
+    is_error: Schema.optionalKey(Schema.Boolean),
+    content: Schema.optionalKey(Schema.Unknown),
+  }),
+)
+
+/** The line HolyAgent's SessionStart hook adds while setup is not done, as far as its brackets. */
+const SETUP_LINE = /holyagent: setup (?:is incomplete|has open questions) \([^)]*\)/g
+
+/**
+ * Reads the stream-json output of the preflight session for what only the stream shows: the setup
+ * lines HolyAgent's SessionStart hook added (a set-up session has none), and the Skill calls with
+ * how each ended. Lines that are not JSON or not one of these events are skipped, as the stream is
+ * Claude Code's format.
+ */
+export const readPreflightStream = (text: string): PreflightStream => {
+  const setupLines: Array<string> = []
+  const uses = new Map<string, string>()
+  const errors = new Map<string, string | undefined>()
+  for (const line of text.split("\n")) {
+    const event = Option.getOrUndefined(parseJson(line))
+    if (event === undefined) continue
+    const hook = Option.getOrUndefined(HookResponse(event))
+    if (hook !== undefined) {
+      setupLines.push(...(hook.output.match(SETUP_LINE) ?? []))
+      continue
+    }
+    const message = Option.getOrUndefined(Message(event))
+    for (const block of message?.message.content ?? []) {
+      const use = Option.getOrUndefined(SkillUse(block))
+      if (use !== undefined) uses.set(use.id, use.input.skill)
+      const result = Option.getOrUndefined(ToolResult(block))
+      if (result !== undefined)
+        errors.set(
+          result.tool_use_id,
+          result.is_error === true
+            ? typeof result.content === "string"
+              ? result.content.slice(0, 200)
+              : "failed"
+            : undefined,
+        )
+    }
+  }
+  return {
+    setupLines: [...new Set(setupLines)],
+    skillCalls: [...uses].map(([id, skill]) => ({
+      skill,
+      error: errors.has(id) ? errors.get(id) : "it had no result",
+    })),
+  }
+}
 
 /** Problems of the machine that no session is needed to find. */
 const machineProblems = (options: PreflightOptions) => [
@@ -73,11 +166,12 @@ const machineProblems = (options: PreflightOptions) => [
 
 /**
  * Runs one short session of a condition in the same sandbox and with the same settings file as a
- * round's runs, and checks that what a run needs works: the session starts and loads its condition
- * alone, no tool call is denied, `bun` runs, the condition's plugin folder reads and the file tools
- * write. It fails with {@link PreflightFailed} naming each cause, before any run spends its
- * allowance on a round that could not be valid. A passed preflight leaves a marker, so a round
- * called again does not repeat it.
+ * round's runs, and checks that what a run needs works: the session starts set up (no HolyAgent
+ * setup line) and loads its condition alone, no tool call is denied, `bun` runs, the condition's
+ * plugin folder reads, the file tools write and the Skill tool loads the condition's skill. It
+ * fails with {@link PreflightFailed} naming each cause, before any run spends its allowance on a
+ * round that could not be valid. A passed preflight leaves a marker, so a round called again does
+ * not repeat it.
  */
 export const preflightCondition = (
   config: RoundConfig,
@@ -104,6 +198,7 @@ export const preflightCondition = (
     const settingsFile = join(dir, SETTINGS_FILE)
     yield* writeText(promptFile, preflightPrompt(plan))
     yield* writeText(settingsFile, sessionSettingsText(cache, config.toolchainDirs, plan.setup))
+    yield* writeSetupPosture(workspace, plan.setup)
     yield* deps.log(`preflight ${plan.condition}: one short session on ${options.model}`)
     const outcome = yield* deps.harness
       .run({
@@ -119,6 +214,7 @@ export const preflightCondition = (
         maxTurns: PREFLIGHT_MAX_TURNS,
       })
       .pipe(Effect.mapError((error) => fail([`the session could not start: ${error.message}`])))
+    yield* clearSetupPosture(workspace, plan.setup)
     if (outcome._tag !== "Finished")
       return yield* fail([
         outcome._tag === "PlanLimit"
@@ -147,6 +243,18 @@ export const preflightCondition = (
     const written = yield* readTextIfExists(join(workspace, "preflight.txt"))
     if (written?.trim() !== "ok")
       problems.push("the Write tool did not create a file in the workspace")
+    const stream = readPreflightStream((yield* readTextIfExists(join(dir, SESSION_FILE))) ?? "")
+    if (stream.setupLines.length > 0)
+      problems.push(
+        `the session started with HolyAgent's setup not done (${stream.setupLines.join("; ")}): a session must start set up, as a person who installed the condition has it`,
+      )
+    const calls = stream.skillCalls.filter((call) => call.skill === plan.setup.skill)
+    if (!calls.some((call) => call.error === undefined))
+      problems.push(
+        calls.length === 0
+          ? `the Skill tool did not load ${plan.setup.skill}: the session made no such call`
+          : `the Skill tool did not load ${plan.setup.skill}: ${calls.map((call) => call.error).join("; ")}`,
+      )
     if (problems.length > 0) return yield* fail(problems)
     yield* writeText(join(dir, PREFLIGHT_PASSED), "passed\n")
     yield* deps.log(

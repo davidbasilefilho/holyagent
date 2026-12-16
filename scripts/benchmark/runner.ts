@@ -45,6 +45,7 @@ import {
   WORKSPACE_TELEMETRY,
   writeRound,
 } from "./telemetry.ts"
+import { clearSetupPosture, writeSetupPosture } from "./workspace.ts"
 
 /** One condition of a round: what its sessions load and how its cell names HolyAgent. */
 export interface ConditionPlan {
@@ -273,6 +274,8 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       // person running the round take no step). The baseline has no HolyAgent to record.
       if (plan.condition === "holyagent")
         yield* ensureDirectory(join(workspace, WORKSPACE_TELEMETRY))
+      // The session starts set up the way a person who installed the condition has it.
+      yield* writeSetupPosture(workspace, plan.setup)
       const attemptStarted = deps.now()
       yield* deps.log(`${runId}: starting try ${attempt}`)
       const outcome = yield* deps.harness.run({
@@ -286,6 +289,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         settingsFile,
         env: sessionExtras(cache),
       })
+      yield* clearSetupPosture(workspace, plan.setup)
       const attemptEnded = deps.now()
       if (outcome._tag === "PlanLimit") {
         // Wait out a reset the session stated, unless it is too far away or already waited for
