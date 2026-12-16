@@ -1,0 +1,10 @@
+{
+  "id": "pull-0mxqbfn25-7hnx",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "number": 360,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/360",
+  "branch": "fix/benchmark-session-posture",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-16T15:59:13.278Z"
+}
