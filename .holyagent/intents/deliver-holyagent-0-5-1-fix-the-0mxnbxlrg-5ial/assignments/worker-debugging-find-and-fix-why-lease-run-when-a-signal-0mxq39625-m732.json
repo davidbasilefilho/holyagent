@@ -56,8 +56,11 @@
   "independentFrom": [],
   "followUpOf": "assignment-0mxotv965-hyhz",
   "specialist": {
+    "agentId": "ab45b70190f96c3a7",
     "model": "sonnet",
     "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
     "startedAt": "2026-12-16T12:10:23.121Z"
   },
   "createdAt": "2026-12-16T12:10:14.381Z"
