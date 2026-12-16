@@ -9,7 +9,7 @@
   },
   "slug": "redo-the-accepted-telemetry-v2-design",
   "objective": "Redo the accepted telemetry v2 design, whose report was lost with an earlier container, as a design document the repository keeps (docs/telemetry-v2.md), from the maintainer's words, the recorded decisions and the current telemetry code on dev, so its rows can be built in order",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Inputs: the maintainer words and recorded decisions in /tmp/claude-0/s/580751953578/scratchpad/tv2-words.txt; docs/telemetry.md and packages/runtime/src/telemetry on origin/dev (the API price table from #337, the scheduled sync from #331, the per-assignment spend from #348, the benchmark metrics.json from #351); the harness transcript and hook formats of Claude Code, Codex and Pi from their primary docs.",
     "Output: the full text of docs/telemetry-v2.md in the report: v2 schema (session file, prompt kinds first/steering/follow-up, autonomousTurns, per-type tokens and per-prompt means without steering, API-equivalent cost, latencies of prompt, tool calls and hooks, agent counts, histograms), layout without the events/ level and per-machine paths that cannot conflict, aggregation per session, machine and all machines, README rendering with machine and session links, collectors per harness, and the build order V1..V8 with what each row changes and its tests; plus how per-run benchmark telemetry and directory-scoped telemetry fit in."
@@ -53,7 +53,33 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-16T14:06:44.636Z"
+    "startedAt": "2026-12-16T14:06:44.636Z",
+    "finishedAt": "2026-12-16T14:19:16.570Z"
+  },
+  "result": "result: docs/telemetry-v2.md designed (334 lines); the root settled its five open points on the recommended defaults and opened it as PR #355.\n\nevidence:\n  The document covers every maintainer requirement in the inputs, each traceable to a section, and the recorded defaults: \"What the maintainer asked for\" maps each quoted requirement to Prompts, Cost, Latencies, Agents, Layout, Aggregation and README rendering; \"Defaults kept\" lists the recorded defaults and where dev differs (V2 shrinks after #337).\n  Each build row V1..V8 names the files it changes, its tests and its order constraint against the current dev code: the Build order table gives files, new tests and order constraints for V1 to V8.\n  Privacy rules hold throughout, and the document never names or links the private telemetry repository: Privacy section; grep for the telemetry repository name, home and temp paths finds nothing.\n  design text: docs/telemetry-v2.md on branch docs/telemetry-v2-design (PR #355)\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Design complete and traceable; open points settled on defaults; committed as PR #355",
+    "criteria": [
+      {
+        "criterion": "The document covers every maintainer requirement in the inputs, each traceable to a section, and the recorded defaults",
+        "support": "\"What the maintainer asked for\" maps each quoted requirement to Prompts, Cost, Latencies, Agents, Layout, Aggregation and README rendering; \"Defaults kept\" lists the recorded defaults and where dev differs (V2 shrinks after #337)."
+      },
+      {
+        "criterion": "Each build row V1..V8 names the files it changes, its tests and its order constraint against the current dev code",
+        "support": "the Build order table gives files, new tests and order constraints for V1 to V8."
+      },
+      {
+        "criterion": "Privacy rules hold throughout, and the document never names or links the private telemetry repository",
+        "support": "Privacy section; grep for the telemetry repository name, home and temp paths finds nothing."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "design text",
+        "support": "docs/telemetry-v2.md on branch docs/telemetry-v2-design (PR #355)"
+      }
+    ]
   },
   "createdAt": "2026-12-16T14:06:37.781Z"
 }
