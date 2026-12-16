@@ -71,6 +71,9 @@ Apply the skill's capture checklist on the final captures: the author before rep
 - The system's reduced-motion, larger-text and high-contrast settings, where the platform has them, change the render; under reduced motion, movement becomes a fade or nothing.
 - Every task completes by keyboard alone, by pointer alone where the platform has one, and with a screen reader: each control has a name and role, focus order follows the reading order, and a result that arrives later (a save, an error, new data) is announced. (behavior check)
 - Where the interface reads or changes remote data, a change the user makes shows at once (an optimistic update), stays marked as pending until the server confirms it and rolls back with an inline error and a way to retry when it fails; data changed elsewhere updates in place without a reload, keeping scroll position, focus and typed input; and a wait shows progress at the size of the content it will fill. (behavior check)
+- Transitions are origin-aware: an element that opens from a trigger (a menu from its button, a popover from its anchor, a sheet or dialog from the control that opened it, a toast from the edge it enters) grows from that element or point and returns to it, so the pivot sits at the trigger and not at the center of the element or the page. Symptom: a dropdown that scales from its own center.
+- Every enter has a matching exit, for each overlay or transient element (a dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), with motion that suits that element: a menu or tooltip fades and shifts a little, a sheet slides back out the way it came, a dialog fades and scales down. Symptom: an element that animates in and then vanishes in one frame, or the reverse.
+- When an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), animate the resize, lay the content out once at its final size, and reveal it as the element grows. Symptom: text that re-wraps on each frame of the resize, or that shows complete before the element has grown. Judge all three on frames from mid-transition (start, middle and end of the enter, the exit and the resize), because a still of the settled state cannot show them.
 
 ### Iteration quality
 
@@ -136,7 +139,7 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 ### Motion
 
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible.
-- Only transform and opacity animate, never a blanket "all properties" transition. (behavior check)
+- Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
 - Animations can be interrupted.
 
 ### Themed browser surfaces
