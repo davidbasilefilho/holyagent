@@ -9,7 +9,7 @@
   },
   "slug": "add-a-benchmark-compare-command-that",
   "objective": "Add a benchmark compare command that builds benchmark/comparison.md from every exported round folder: per round and condition the judge mean and margin outcome (a tie within the judge's margin), gate results, cost, tokens, turns, wall time, exit status, subagent use and telemetry aggregates where present, plus a cross-round table, so a new round only needs the command run again",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Where the repository has CI, leave the full test suite, builds and repo-wide validation to CI; run locally only the targeted tests of what you change, plus mise run check and lint (as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>). Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
@@ -51,7 +51,40 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T23:41:20.463Z"
+    "startedAt": "2026-12-16T23:41:20.463Z",
+    "finishedAt": "2026-12-16T23:47:04.660Z"
+  },
+  "result": "result: mise run benchmark -- compare writes benchmark/comparison.md for rounds web-1, web-2 and web-3 from their committed files.\nchanged paths: scripts/benchmark/compare.ts, scripts/benchmark/compare.test.ts, scripts/benchmark/main.ts, benchmark/comparison.md, docs/benchmark.md\nevidence:\n  1: after merging dev, the root ran mise run benchmark -- compare (exit 0, 3 rounds). The file marks \"## 2026-12-web-1 (INVALID)\" with the reason from round.json, states web-2's HolyAgent timeout after 50 min 2 s and \"4 of 5 visions built\", and gives web-3 as \"tie: gap 9.3 is within the judge's margin of 25\".\n  2: compare.ts reads manifest.json, capture.json, metrics.json, telemetry.json, judge/scores.json, round.json and judge/report.md through the strict decoders. Values a round lacks read \"not recorded\" (web-1 and web-2 subagents, wakes, telemetry). Tokens without metrics.json read \"main thread only\". The root checked web-1's identical wall times against both manifests (20 min 29 s each).\n  3: compare.test.ts covers the tie rule (within the margin, at it, beyond it, no margin, equal) and aggregation on four fixture rounds, plus a test that the committed file matches the command's output. The root ran bun test on compare, main and export tests after the merge: 24 pass, 0 fail. The writer ran mise run check and lint (exit 0).\n  4: docs/benchmark.md gains \"Comparing rounds\" with the command, sources, tie rule, margin source and token scope.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Criteria verified on the regenerated file and targeted tests after merging dev",
+    "criteria": [
+      {
+        "criterion": "mise run benchmark -- compare writes benchmark/comparison.md covering rounds 2026-12-web-1, web-2 and web-3, with web-1 marked invalid, web-2's HolyAgent timeout and missing vision stated, and web-3 shown as a tie within the judge's margin",
+        "support": "after merging dev, the root ran mise run benchmark -- compare (exit 0, 3 rounds). The file marks \"## 2026-12-web-1 (INVALID)\" with the reason from round.json, states web-2's HolyAgent timeout after 50 min 2 s and \"4 of 5 visions built\", and gives web-3 as \"tie: gap 9.3 is within the judge's margin of 25\"."
+      },
+      {
+        "criterion": "Every number in the generated file comes from a round's committed files (manifest.json, capture.json, metrics.json, telemetry files, judge/scores.json); a value a round does not record is shown as not recorded, never estimated; token counts note when they cover the main thread only",
+        "support": "compare.ts reads manifest.json, capture.json, metrics.json, telemetry.json, judge/scores.json, round.json and judge/report.md through the strict decoders. Values a round lacks read \"not recorded\" (web-1 and web-2 subagents, wakes, telemetry). Tokens without metrics.json read \"main thread only\". The root checked web-1's identical wall times against both manifests (20 min 29 s each)."
+      },
+      {
+        "criterion": "Targeted tests cover the aggregation and the tie rule on fixture rounds; they fail without the change and pass with it; mise run check and lint pass",
+        "support": "compare.test.ts covers the tie rule (within the margin, at it, beyond it, no margin, equal) and aggregation on four fixture rounds, plus a test that the committed file matches the command's output. The root ran bun test on compare, main and export tests after the merge: 24 pass, 0 fail. The writer ran mise run check and lint (exit 0)."
+      },
+      {
+        "criterion": "docs/benchmark.md documents the command and its sources",
+        "support": "docs/benchmark.md gains \"Comparing rounds\" with the command, sources, tie rule, margin source and token scope."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 64,
+    "cacheRead": 3189241,
+    "cacheWrite": 152857,
+    "output": 39876,
+    "calls": 32,
+    "apiEquivalentUsd": 1.32924
   },
   "createdAt": "2026-12-16T23:41:19.721Z"
 }
