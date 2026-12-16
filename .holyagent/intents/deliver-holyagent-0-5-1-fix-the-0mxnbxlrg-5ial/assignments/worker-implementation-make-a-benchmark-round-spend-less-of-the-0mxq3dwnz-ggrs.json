@@ -11,7 +11,8 @@
   "objective": "Make a benchmark round spend less of the maintainer's Claude plan without weakening the comparison, so round 2026-12-web-3 can run before the 0.5.1 release: reuse a stored baseline run when its cell is unchanged, preflight a round cheaply, and measure each run from its session stream, using rounds 2026-12-web-1 and 2026-12-web-2 in benchmark/rounds. Work tree ../holyagent-bench-cost (branch feat/benchmark-round-cost from dev).",
   "state": "Ready",
   "scope": [
-    "scripts/benchmark (runner, manifest, conditions), docs/benchmark.md, benchmark/hillclimb.md only if the check commands change"
+    "scripts/benchmark (runner, manifest, conditions), docs/benchmark.md, benchmark/hillclimb.md only if the check commands change",
+    "Run this as a hillclimb (load the hillclimb skill): the metric is the plan usage of one round (cost and tokens per condition and for the judge), the baseline is round 2026-12-web-2 from its committed records, each change is kept only if the estimate from the same records shows it lowers that usage without weakening the comparison"
   ],
   "constraints": [
     "Maintainer's words (2026-12-15): \"e antes de voltar com o benchmark, se ela puder melhorar a eficiência do uso do meu plano no fluxo\" and \"ah talvez a sessão possa usar os dados de telemetria para o que ela tá querendo medir nos rounds aí\"; no new round runs as part of this work",
@@ -52,6 +53,11 @@
     },
     {
       "text": "The usage breakdown says, for each 2026-12-15 efficiency finding, whether it applies to the round flow (runner, HolyAgent condition, judge) and the change makes the ones that apply hold",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report gives round 2's usage as the baseline and the expected usage of round 3 with the changes, per condition and for the judge, from the same records",
       "blocking": true,
       "dimension": "behavior"
     }
