@@ -142,7 +142,7 @@ const addPartial = <K extends string, V>(
   for (const key of Object.keys(b) as Array<K>) {
     const right = b[key]
     if (right === undefined) continue
-    const left = out[key]
+    const left = Object.hasOwn(out, key) ? out[key] : undefined
     out[key] = left === undefined ? right : add(left, right)
   }
   return out

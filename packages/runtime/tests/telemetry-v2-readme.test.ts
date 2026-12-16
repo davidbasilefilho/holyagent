@@ -144,6 +144,59 @@ describe("README rendering", () => {
     expect(root).toContain(`[${OTHER}](${OTHER}/README.md)`)
   })
 
+  test("a machine id that is not twelve hex digits is not printed", () => {
+    const hostile = "bob's-secret-project"
+    const readme = renderMachineReadme({
+      id: hostile,
+      summary: machineSummary,
+      sessions: [one],
+    })
+    const month = renderMonthReadme({ id: hostile, month: "2026-12", sessions: [one] })
+    const rootReadme = renderRootReadme({
+      summary: rootSummary,
+      machines: [{ id: hostile, label: undefined, summary: machineSummary }],
+    })
+    for (const text of [readme, month, rootReadme]) {
+      expect(text).not.toContain("secret")
+      expect(text).toContain("invalid")
+    }
+  })
+
+  test("tables sort by code point, not by the machine's locale", () => {
+    const models = Effect.runSync(
+      buildSession({
+        harness: "claude",
+        hostSessionId: "sorting",
+        machine: MACHINE,
+        environment: "local",
+        os: "darwin",
+        versions: { holyagent: "0.5.1" },
+        collectedAt: at(5000),
+        events: [
+          { at: at(0), kind: "input", delivery: "idle" },
+          ...["gemini-2@001", "gemini-25"].map((model, index) => ({
+            at: at(index + 1),
+            kind: "request" as const,
+            id: `r${index}`,
+            model,
+            tokens: { uncachedInput: 1, cacheRead: 0, cacheWrite: 0, output: 1 },
+            cacheWrite1h: 0,
+            agent: false,
+          })),
+          { at: at(5), kind: "stop" },
+        ],
+      }),
+    )
+    const text = renderMachineReadme({
+      id: MACHINE,
+      summary: aggregate([models], { scope: "machine" }),
+      sessions: [models],
+    })
+    // "5" (0x35) comes before "@" (0x40); a locale puts the punctuation first.
+    expect(text.indexOf("`gemini-25`")).toBeGreaterThan(-1)
+    expect(text.indexOf("`gemini-25`")).toBeLessThan(text.indexOf("`gemini-2@001`"))
+  })
+
   test("the machine README links sessions/<YYYY-MM>/<harness>-<key>.md and each month", () => {
     expect(machine).toContain(`](sessions/2026-12/claude-${one.key}.md)`)
     expect(machine).toContain(`](sessions/2026-12/pi-${two.key}.md)`)

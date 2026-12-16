@@ -2,7 +2,7 @@ import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { BASE_AGENTS, ROUTES } from "@holyagent/core/domain/route.ts"
 import { Data, Effect, Schema } from "effect"
 
-import { safeName } from "../../usage/event.ts"
+import { safeName, UNKNOWN } from "../../usage/event.ts"
 import { looksLikeCredential } from "../credential.ts"
 import { Count, Dist, emptyHistogram, HistogramOf } from "./histogram.ts"
 
@@ -250,8 +250,18 @@ export const agentType = (name: string): string => {
 /** The shape of an ISO UTC time as `Date.prototype.toISOString` writes it. */
 export const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
-/** An ISO UTC time rebuilt from a parsed date, so no host text is echoed. */
-export const IsoTime = Schema.String.check(Schema.isPattern(ISO_TIME))
+/**
+ * An ISO UTC time rebuilt from a parsed date, so no host text is echoed. It has the shape of
+ * {@link ISO_TIME} and is a real instant: `Date.parse` reads it and writes the same text back, so
+ * `2026-13-45T99:99:99.999Z` is refused.
+ */
+export const IsoTime = Schema.String.check(
+  Schema.isPattern(ISO_TIME),
+  Schema.makeFilter((value: string) => {
+    const time = Date.parse(value)
+    return (!Number.isNaN(time) && new Date(time).toISOString() === value) || "not a real time"
+  }),
+)
 
 /** The shape of a UTC day. */
 export const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -265,9 +275,16 @@ export const SESSION_KEY = /^[0-9a-f]{16}$/
 /** The shape of a machine id: twelve lowercase hex digits. */
 export const MACHINE_ID = /^[0-9a-f]{12}$/
 
-const VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,9}(?:[-+][0-9A-Za-z.-]{1,48})?$/
+/**
+ * The versions real hosts and HolyAgent write: `1.2.3`, then at most one pre-release of a known
+ * kind (`-beta.2`, `-rc.1`) or HolyAgent's development version
+ * (`-dev.2026-12-16.20-54-33.gabc1234`). Free text after the numbers (`1.2.3-bob-secret-project-x`)
+ * is not a version.
+ */
+const VERSION =
+  /^\d{1,6}\.\d{1,6}\.\d{1,9}(?:-(?:(?:alpha|beta|rc|dev|next|canary|nightly|preview)(?:\.\d{1,9})?|dev\.\d{4}-\d{2}-\d{2}\.\d{2}-\d{2}-\d{2}\.g[0-9a-f]{7,12}))?$/
 
-/** True when a value has the shape of a version (`1.2.3`, `0.5.1-dev.2026-12-16.gabc123`). */
+/** True when a value has the shape of a version (`1.2.3`, `0.5.1-dev.2026-12-16.20-54-33.gabc1234`). */
 export const isVersion = (value: string): boolean =>
   VERSION.test(value) && !looksLikeCredential(value)
 
@@ -276,9 +293,33 @@ export const Version = Schema.String.check(
   Schema.makeFilter((value: string) => isVersion(value) || "not a version"),
 )
 
-/** A model id that `safeName` keeps as it is (`unknown` included). */
+/** The model recorded when an id has the shape of one but is not a known model. */
+export const OTHER_MODEL = "other"
+
+/**
+ * The model ids that keep their name: a family of a known provider (`claude-`, `gpt-`, `gemini-`,
+ * `kimi-`, `glm-`, `minimax-` or an `o` series such as `o3-mini`), then short lower-case parts with
+ * at least one digit, and an optional Vertex version. Every id of the price table
+ * (`packages/core/src/pricing/data/api-prices.csv`) fits, and a test keeps it so. A fine-tune
+ * (`ft:gpt-4o-mini:acme:support:AbCd12`), a namespaced path (`users/alice/x`) and a custom name do
+ * not fit.
+ */
+const KNOWN_MODEL =
+  /^(?=[^\d]*\d)(?:(?:claude|gpt|gemini|kimi|glm|minimax)-|o(?=\d))[a-z0-9]{1,12}(?:[.-][a-z0-9]{1,12}){0,5}(?:@(?:\d{3,8}|latest|default))?$/
+
+/**
+ * The model a record shows for a host's model id: the id when it is a known model, `unknown` when
+ * there is none or it is not safe to print (see `safeName`), else `other`, so a name a person chose
+ * never reaches a record.
+ */
+export const modelId = (value: string | undefined | null): string => {
+  const name = safeName(value)
+  return name === UNKNOWN || KNOWN_MODEL.test(name) ? name : OTHER_MODEL
+}
+
+/** A model id that {@link modelId} keeps as it is (`unknown` and `other` included). */
 export const ModelId = Schema.String.check(
-  Schema.makeFilter((value: string) => safeName(value) === value || "not a model id"),
+  Schema.makeFilter((value: string) => modelId(value) === value || "not a model id"),
 )
 
 /** A machine label a README may show: a name `telemetry.machineName` accepts. */

@@ -1,6 +1,5 @@
 import { Effect, Schema } from "effect"
 
-import { safeName } from "../../usage/event.ts"
 import { addDists, type Dist, distOf, LatencySource, observe } from "./histogram.ts"
 import {
   addDays,
@@ -22,6 +21,7 @@ import {
   type Latency,
   type LatencyClass,
   MAX_PROMPT_ROWS,
+  modelId,
   NO_DAY,
   NO_KIND_TOTALS,
   NO_USAGE,
@@ -215,7 +215,7 @@ const cacheHit = (usage: Usage): number | undefined => {
  * the usage alone when there is none). A prompt's time is the sum of its active stretches: from the
  * message (or an autonomous start) to the last entry before the agent stops, or the exact duration
  * a `stop` event carries, so the time a person spends reading is in no latency. Every value written
- * is a count, a time, a model id that `safeName` keeps, or a name mapped to its closed list. Fails
+ * is a count, a time, a model id that `modelId` keeps, or a name mapped to its closed list. Fails
  * with `TelemetryRecordInvalid` when an event or the result breaks its schema.
  */
 export const buildSession = (input: BuildInput): Effect.Effect<Session, TelemetryRecordInvalid> =>
@@ -343,8 +343,11 @@ const fold = (input: BuildInput, unsorted: ReadonlyArray<SessionEvent>): unknown
         usage = addUsage(usage, one)
         if (event.agent) agentUsage = addUsage(agentUsage, one)
         else mainUsage = addUsage(mainUsage, one)
-        const model = safeName(event.model)
-        models[model] = addUsage(models[model] ?? NO_USAGE, one)
+        const model = modelId(event.model)
+        models[model] = addUsage(
+          Object.hasOwn(models, model) ? (models[model] ?? NO_USAGE) : NO_USAGE,
+          one,
+        )
         if (current === undefined) addDay(dayOf(event.at), { prompts: 0, usage: one })
         else {
           current.usage = addUsage(current.usage, one)
@@ -381,6 +384,7 @@ const fold = (input: BuildInput, unsorted: ReadonlyArray<SessionEvent>): unknown
         break
       }
       case "agentStart": {
+        if (openAgents.has(event.id)) break
         agents.spawned += 1
         const type = agentType(event.type)
         byType[type] = (byType[type] ?? 0) + 1
@@ -435,7 +439,7 @@ const fold = (input: BuildInput, unsorted: ReadonlyArray<SessionEvent>): unknown
     histograms = {
       promptTokens: observe(histograms.promptTokens, usageTokens(row.usage)),
       promptCostMicros:
-        row.usage.calls > 0 && row.usage.unpricedCalls === 0
+        row.usage.calls > 0 && row.usage.unpricedCalls === 0 && row.usage.partialCalls === 0
           ? observe(histograms.promptCostMicros, row.usage.costMicros)
           : histograms.promptCostMicros,
       promptMs: observe(histograms.promptMs, ms),

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import { PRICE_ROWS } from "@holyagent/core/pricing/prices.ts"
 import { Effect, Exit } from "effect"
 
 import { buildSession, type BuildInput, type Pricer } from "../src/telemetry/v2/build.ts"
@@ -8,6 +9,7 @@ import {
   addHistograms,
   distOf,
   emptyHistogram,
+  histogramTotal,
   observe,
   quantileBound,
 } from "../src/telemetry/v2/histogram.ts"
@@ -17,6 +19,7 @@ import {
   encodeSession,
   hookEvent,
   MAX_PROMPT_ROWS,
+  modelId,
   type Session,
   sessionKey,
   toolKind,
@@ -229,6 +232,139 @@ describe("closed vocabularies", () => {
   })
 })
 
+describe("model ids", () => {
+  const FINE_TUNE = "ft:gpt-4o-mini-2024-07-18:acme-corp:support:AbCd12"
+
+  test("a known family keeps its id; anything else is other", () => {
+    for (const known of [
+      "claude-opus-4-5",
+      "claude-sonnet-4-5-20250929",
+      "claude-sonnet-4@20250514",
+      "gpt-5.2",
+      "gpt-4o-mini-2024-07-18",
+      "o3-mini",
+      "gemini-2.5-pro",
+      "kimi-k2.5",
+      "glm-5.3-flashx-legal",
+      "minimax-m3.1-flash",
+    ])
+      expect(modelId(known)).toBe(known)
+    for (const custom of [
+      FINE_TUNE,
+      "users/alice/x",
+      "mystery-model",
+      "acme-support-bot-v2",
+      "claude-bob-secret-project",
+      "Claude-Opus-4-5",
+    ])
+      expect(modelId(custom)).toBe("other")
+    expect(modelId(undefined)).toBe("unknown")
+    expect(modelId("https://example.com/key?x=1")).toBe("unknown")
+  })
+
+  test("every model of the price table keeps its id", () => {
+    for (const row of PRICE_ROWS) expect(modelId(row.model)).toBe(row.model)
+  })
+
+  test("a fine-tune, a namespaced path and a custom name are other in models and the file", () => {
+    const session = build({
+      events: [
+        input(0, "idle"),
+        request(1, "a", tokens(1, 0, 0, 1), { model: FINE_TUNE }),
+        request(2, "b", tokens(1, 0, 0, 1), { model: "users/alice/x" }),
+        request(3, "c", tokens(1, 0, 0, 1), { model: "acme-support-bot" }),
+        request(4, "d", tokens(1, 0, 0, 1), { model: "claude-opus-4-5" }),
+        request(5, "e", tokens(1, 0, 0, 1), { model: "gpt-5.2" }),
+        stop(6),
+      ],
+    })
+    expect(Object.keys(session.models).toSorted()).toEqual(["claude-opus-4-5", "gpt-5.2", "other"])
+    expect(session.models.other?.calls).toBe(3)
+    const text = encoded(session)
+    for (const leak of ["acme", "alice", "AbCd12", "ft:"]) expect(text).not.toContain(leak)
+  })
+
+  test("a file with a custom model name is refused", () => {
+    const json = JSON.parse(encoded(build())) as Record<string, unknown>
+    const usage = (json.models as Record<string, unknown>)["claude-opus-5-5"]
+    expect(decodes(JSON.stringify({ ...json, models: { [FINE_TUNE]: usage } }))).toBe(false)
+  })
+
+  test("a model named like an Object property builds with exact sums", () => {
+    const session = build({
+      events: [
+        input(0, "idle"),
+        request(1, "a", tokens(1, 2, 3, 4), { model: "constructor" }),
+        request(2, "b", tokens(10, 20, 30, 40), { model: "toString" }),
+        request(3, "c", tokens(100, 200, 300, 400), { model: "__proto__" }),
+        stop(4),
+      ],
+    })
+    expect(session.models.other).toMatchObject({
+      calls: 2,
+      uncachedInput: 11,
+      cacheRead: 22,
+      cacheWrite: 33,
+      output: 44,
+      unpricedCalls: 2,
+    })
+    // `__proto__` is not shaped like a model id at all.
+    expect(session.models.unknown?.calls).toBe(1)
+    expect(Object.keys(session.models).toSorted()).toEqual(["other", "unknown"])
+  })
+})
+
+describe("times and versions", () => {
+  test("a timestamp Date.parse cannot read is refused", () => {
+    const events = [{ ...input(0, "idle"), at: "2026-13-45T99:99:99.999Z" }, stop(5)]
+    expect(Exit.isFailure(Effect.runSyncExit(buildSession(base({ events }))))).toBe(true)
+    const json = JSON.parse(encoded(build())) as Record<string, unknown>
+    expect(decodes(JSON.stringify({ ...json, startedAt: "2026-13-45T99:99:99.999Z" }))).toBe(false)
+    expect(decodes(JSON.stringify({ ...json, startedAt: "2026-02-30T10:00:00.000Z" }))).toBe(false)
+    expect(decodes(JSON.stringify(json))).toBe(true)
+  })
+
+  test("a version suffix of free text is refused; the shapes real hosts write are kept", () => {
+    const secret = "1.2.3-bob-secret-project-x"
+    expect(
+      Exit.isFailure(Effect.runSyncExit(buildSession(base({ versions: { holyagent: secret } })))),
+    ).toBe(true)
+    const hostile = build({ versions: { holyagent: "0.5.1", host: secret } })
+    expect(hostile.versions.host).toBeUndefined()
+    expect(encoded(hostile)).not.toContain("bob")
+    for (const version of [
+      "2.1.348",
+      "0.5.1-dev.2026-12-16.20-54-33.gabc1234",
+      "0.47.0-beta.2",
+      "1.0.0-rc.1",
+    ])
+      expect(build({ versions: { holyagent: "0.5.1", host: version } }).versions.host).toBe(version)
+  })
+})
+
+describe("agents", () => {
+  test("a repeated agentStart id is one agent and the session stays valid", () => {
+    const session = build({
+      events: [
+        input(0, "idle"),
+        { at: at(1), kind: "agentStart", id: "a1", type: "explore" },
+        { at: at(2), kind: "agentStart", id: "a1", type: "explore" },
+        { at: at(5), kind: "agentEnd", id: "a1", outcome: "completed" },
+        { at: at(6), kind: "agentStart", id: "a1", type: "explore" },
+        stop(8),
+      ],
+    })
+    expect(session.agents).toEqual({
+      spawned: 2,
+      completed: 1,
+      failed: 0,
+      stopped: 0,
+      unfinished: 1,
+      byType: { explore: 2 },
+    })
+  })
+})
+
 describe("privacy", () => {
   test("a sentinel in every free-text input never reaches the encoded file", () => {
     const S = "SENTINEL"
@@ -378,11 +514,32 @@ describe("usage and cost", () => {
       partialCalls: 0,
       unpricedCalls: 1,
     })
-    expect(session.models["mystery-model"]?.costMicros).toBe(0)
-    expect(session.models["mystery-model"]?.unpricedCalls).toBe(1)
+    expect(session.models.other?.costMicros).toBe(0)
+    expect(session.models.other?.unpricedCalls).toBe(1)
     expect(session.prices.retrieved).toBe("2026-12-10")
     // A prompt with an unpriced request stays out of the cost histogram.
     expect(session.histograms.promptCostMicros.counts.reduce((a, b) => a + b, 0)).toBe(0)
+  })
+
+  test("a prompt with a partially priced request stays out of the cost histogram", () => {
+    const partial: Pricer = (event) =>
+      event.id === "partial"
+        ? { status: "partial", costMicros: 5 }
+        : { status: "priced", costMicros: 7 }
+    const session = build({
+      price: partial,
+      events: [
+        input(0, "idle"),
+        request(1, "partial", tokens(1, 0, 0, 1)),
+        stop(2),
+        input(100, "idle"),
+        request(101, "full", tokens(1, 0, 0, 1)),
+        stop(102),
+      ],
+    })
+    expect(session.usage.partialCalls).toBe(1)
+    expect(histogramTotal(session.histograms.promptCostMicros)).toBe(1)
+    expect(histogramTotal(session.histograms.promptTokens)).toBe(2)
   })
 
   test("is final once idle for a day and open before", () => {

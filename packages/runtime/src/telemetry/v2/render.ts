@@ -2,7 +2,7 @@ import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 
 import { promptMeans, summaryOfSession, type Summary, tokenMix } from "./aggregate.ts"
 import { type Dist, type Histogram, meanMs, quantileBound, SCALES } from "./histogram.ts"
-import { links, monthOf, sessionBaseName } from "./layout.ts"
+import { links, machineFolder, monthOf, sessionBaseName } from "./layout.ts"
 import {
   LATENCY_CLASSES,
   type LatencyClass,
@@ -78,12 +78,22 @@ const boundLabel = (histogram: Histogram, bound: number): string => {
   }
 }
 
+/**
+ * Orders text by code unit, so a README is the same bytes on every machine; `localeCompare` follows
+ * the machine's locale and ICU version.
+ */
+const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
 /** Text safe inside a Markdown table cell or link text. */
 const cell = (text: string): string => text.replace(/[\\`*_|<>[\]]/g, (char) => `\\${char}`)
 
-/** The name a README shows for a machine: its label when it passes the name check, else its id. */
+/**
+ * The name a README shows for a machine: its label when it passes the name check, else its id when
+ * that is a machine id, else `invalid` (as in a path), so text that is neither never reaches a
+ * README.
+ */
 export const machineLabel = (id: string, label: string | undefined): string =>
-  label !== undefined && isMachineName(label) ? label : id
+  label !== undefined && isMachineName(label) ? label : machineFolder(id)
 
 const TOKEN_LABEL: Readonly<Record<TokenType, string>> = {
   uncachedInput: "Uncached input",
@@ -286,10 +296,10 @@ const promptSection = (summary: Summary): Array<string> => {
 
 const latencySection = (summary: Summary, absent: string): Array<string> => {
   const byKind = Object.entries(summary.latency.toolByKind).toSorted(([a], [b]) =>
-    a.localeCompare(b),
+    compareText(a, b),
   )
   const byEvent = Object.entries(summary.latency.hookByEvent).toSorted(([a], [b]) =>
-    a.localeCompare(b),
+    compareText(a, b),
   )
   return [
     "## Latency",
@@ -328,8 +338,8 @@ const latencySection = (summary: Summary, absent: string): Array<string> => {
 
 const agentsSection = (summary: Summary): Array<string> => {
   const { agents, counts } = summary
-  const types = Object.entries(agents.byType).toSorted(([a], [b]) => a.localeCompare(b))
-  const tools = Object.entries(counts.toolCalls).toSorted(([a], [b]) => a.localeCompare(b))
+  const types = Object.entries(agents.byType).toSorted(([a], [b]) => compareText(a, b))
+  const tools = Object.entries(counts.toolCalls).toSorted(([a], [b]) => compareText(a, b))
   return [
     "## Subagents and other counts",
     "",
@@ -383,7 +393,7 @@ const USAGE_HEADER = ["Requests", ...TOKEN_TYPES.map((type) => TOKEN_LABEL[type]
 const harnessSection = (summary: Summary): Array<string> => {
   const harnesses = Object.entries(summary.byHarness)
     .flatMap(([harness, totals]) => (totals === undefined ? [] : [[harness, totals] as const]))
-    .toSorted(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => compareText(a, b))
   return harnesses.length === 0
     ? []
     : [
@@ -404,7 +414,7 @@ const harnessSection = (summary: Summary): Array<string> => {
 }
 
 const modelSection = (summary: Summary): Array<string> => {
-  const models = Object.entries(summary.byModel).toSorted(([a], [b]) => a.localeCompare(b))
+  const models = Object.entries(summary.byModel).toSorted(([a], [b]) => compareText(a, b))
   return models.length === 0
     ? []
     : [
@@ -445,7 +455,7 @@ const histogramSection = (summary: Summary): Array<string> => [
 
 const daysSection = (summary: Summary): Array<string> => {
   const days = Object.entries(summary.byDay)
-    .toSorted(([a], [b]) => b.localeCompare(a))
+    .toSorted(([a], [b]) => compareText(b, a))
     .slice(0, SHOWN_DAYS)
   return days.length === 0
     ? []
@@ -494,7 +504,7 @@ export const renderRootReadme = (input: {
   readonly summary: Summary
   readonly machines: ReadonlyArray<MachineListing>
 }): string => {
-  const machines = input.machines.toSorted((a, b) => a.id.localeCompare(b.id))
+  const machines = input.machines.toSorted((a, b) => compareText(a.id, b.id))
   return finish([
     "# HolyAgent telemetry",
     "",
@@ -551,7 +561,7 @@ const SESSION_HEADER = [
 ]
 
 const newestFirst = (sessions: ReadonlyArray<Session>): Array<Session> =>
-  sessions.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt) || a.key.localeCompare(b.key))
+  sessions.toSorted((a, b) => compareText(b.startedAt, a.startedAt) || compareText(a.key, b.key))
 
 /**
  * A machine's README: its totals and tables, a link back to the root, the latest
@@ -566,12 +576,12 @@ export const renderMachineReadme = (input: {
 }): string => {
   const sessions = newestFirst(input.sessions.filter((session) => session.machine === input.id))
   const months = [...new Set(sessions.map((session) => monthOf(session.startedAt)))].toSorted(
-    (a, b) => b.localeCompare(a),
+    (a, b) => compareText(b, a),
   )
   return finish([
     `# Machine ${cell(machineLabel(input.id, input.label))}`,
     "",
-    `[All machines](${links.machineToRoot}) · machine id \`${input.id}\``,
+    `[All machines](${links.machineToRoot}) · machine id \`${machineFolder(input.id)}\``,
     "",
     periodLine(input.summary),
     "",

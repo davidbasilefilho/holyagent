@@ -217,6 +217,37 @@ describe("aggregate and merge", () => {
     expect(bytes(rebuilt)).toBe(bytes(whole))
   })
 
+  test("a model or key named like an Object property adds up exactly", () => {
+    const a = aggregate(onA, { scope: "machine" })
+    const b = aggregate(onB, { scope: "machine" })
+    const usage = onA[0]!.usage
+    const named = (summary: Summary, name: string): Summary => ({
+      ...summary,
+      byModel: { ...summary.byModel, [name]: usage },
+    })
+    for (const name of ["constructor", "toString", "hasOwnProperty"]) {
+      const left = named(a, name)
+      const right = { ...b, byModel: { ...b.byModel, [name]: usage } }
+      const merged = Effect.runSync(merge(left, right))
+      expect(Object.hasOwn(merged.byModel, name)).toBe(true)
+      expect(merged.byModel[name]).toEqual({
+        calls: usage.calls * 2,
+        uncachedInput: usage.uncachedInput * 2,
+        cacheRead: usage.cacheRead * 2,
+        cacheWrite: usage.cacheWrite * 2,
+        cacheWrite1h: usage.cacheWrite1h * 2,
+        output: usage.output * 2,
+        costMicros: usage.costMicros * 2,
+        pricedCalls: usage.pricedCalls * 2,
+        partialCalls: usage.partialCalls * 2,
+        unpricedCalls: usage.unpricedCalls * 2,
+      })
+      // Only on the right side, the sum is that side's own value.
+      const alone = Effect.runSync(merge(a, right))
+      expect(alone.byModel[name]).toEqual(usage)
+    }
+  })
+
   test("summary.json round-trips and refuses an extra key", () => {
     const whole = aggregate([...onA, ...onB], { scope: "all" })
     const text = bytes(whole)
