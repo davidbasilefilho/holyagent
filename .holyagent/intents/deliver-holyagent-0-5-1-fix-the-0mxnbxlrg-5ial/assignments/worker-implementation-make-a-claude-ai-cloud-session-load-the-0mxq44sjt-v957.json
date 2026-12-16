@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxq44sjt-v957",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer of the dev plugin in cloud sessions",
+    "kind": "writer"
+  },
+  "slug": "make-a-claude-ai-cloud-session-load-the",
+  "objective": "Make a claude.ai cloud session load the HolyAgent plugin of the release channel the person chose, not only the CLI: when holyagent setup claude --cloud runs with channel dev (or an exact version), it writes extraKnownMarketplaces.holyagent = {source: {source: 'github', repo: 'davidbasilefilho/holyagent', ref: <the channel's git ref: 'dev' for dev, the release tag for an exact version>}} and enabledPlugins {'holyagent@holyagent': true, 'holyagent@synced': false} into the user settings, so the next session runs that plugin instead of the claude.ai-synced copy, which follows main; with channel latest it keeps today's behavior (claude.ai syncs the plugin, no marketplace keys). Today a dev-channel environment runs the 0.5.1-dev CLI beside the synced 0.5.0 plugin, so none of the dev changes reach the session.",
+  "state": "Ready",
+  "scope": [
+    "packages/core/src/setup (settings.ts, channel.ts), packages/runtime/src/cli/setup.ts, the setup skill text packages/integrations/claude/src/setup-skill.md, docs/install/claude-code.md (the release channel section), docs/decisions.md (supersede the 'claude.ai syncs the plugin' entry for non-latest channels with this reason), --undo removing what it wrote"
+  ],
+  "constraints": [
+    "Maintainer's words (2026-12-16): 'tá, então como fazemos utilizar o dev então?' after learning the session ran the synced 0.5.0 plugin although the environment is on the dev channel",
+    "Verified in a scratch CLAUDE_CONFIG_DIR on Claude Code 2.1.348: 'claude plugin marketplace add davidbasilefilho/holyagent#dev' then 'claude plugin install holyagent@holyagent' installs the dev build (0.5.1) and writes exactly the extraKnownMarketplaces/enabledPlugins shape above. Not verified: that 'holyagent@synced': false turns the synced copy off in a cloud session; the report says how the change handles both copies being on",
+    "Setup never overwrites a value the person set and records what it wrote, as it does for its other keys; add no dependency; Effect, Effect Schema, Bun APIs and JSDoc as AGENTS.md requires; no version-control writes and nothing under .git or .holyagent"
+  ],
+  "criteria": [
+    {
+      "text": "setup claude --cloud with channel dev writes the marketplace with ref dev and the two enabledPlugins entries; with an exact version it pins the matching tag; with latest it writes neither; --undo removes only what setup recorded writing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "doctor and the SessionStart notice report when a cloud session's loaded plugin version differs from the chosen channel's, naming the fix",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each behavior has a test that fails without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "mise run build, check, lint, fmt:check and the setup tests pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/setup",
+    "packages/core/tests",
+    "packages/runtime/src/cli/setup.ts",
+    "packages/runtime/tests",
+    "packages/integrations/claude/src/setup-skill.md",
+    "docs/install/claude-code.md",
+    "docs/decisions.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-16T12:34:49.865Z"
+}
