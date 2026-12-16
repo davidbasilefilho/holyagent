@@ -9,7 +9,7 @@
   },
   "slug": "add-a-benchmark-compare-command-that",
   "objective": "Add a benchmark compare command that builds benchmark/comparison.md from every exported round folder: per round and condition the judge mean and margin outcome (a tie within the judge's margin), gate results, cost, tokens, turns, wall time, exit status, subagent use and telemetry aggregates where present, plus a cross-round table, so a new round only needs the command run again",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Where the repository has CI, leave the full test suite, builds and repo-wide validation to CI; run locally only the targeted tests of what you change, plus mise run check and lint (as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>). Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
@@ -45,5 +45,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T23:41:20.463Z"
+  },
   "createdAt": "2026-12-16T23:41:19.721Z"
 }
