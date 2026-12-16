@@ -61,7 +61,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./t7p3kvk3.js";
+} from "./teddc0am.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,

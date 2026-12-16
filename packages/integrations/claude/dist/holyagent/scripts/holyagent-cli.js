@@ -62,7 +62,7 @@ import {
   wordsFor,
   isLiveLease,
   leaseDirectory,
-  releaseLeaseSync,
+  releaseOwnLeasesSync,
   signalGroup,
   withLease,
   WorkTree,
@@ -141,7 +141,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/t7p3kvk3.js";
+} from "./chunks/teddc0am.js";
 import {
   pathProblem,
   toPosix
@@ -1815,7 +1815,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/kftsraj3.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/b13qwhv9.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2988,8 +2988,24 @@ var SIGNALS = [
   ["SIGTERM", 143],
   ["SIGHUP", 129]
 ];
+var endingOnSignals = (directory, use) => acquireUseRelease(sync3(() => {
+  const group = { stop: undefined };
+  const handlers = SIGNALS.map(([signal, code]) => {
+    const handler = () => {
+      group.stop?.();
+      releaseOwnLeasesSync(directory);
+      process.exit(code);
+    };
+    process.once(signal, handler);
+    return [signal, handler];
+  });
+  return { group, handlers };
+}), ({ group }) => use(group), ({ handlers }) => sync3(() => {
+  for (const [signal, handler] of handlers)
+    process.removeListener(signal, handler);
+}));
 var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
-var inherited = (argv, call, lease) => callback((resume) => {
+var inherited = (argv, call, group) => callback((resume) => {
   const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
     cwd: call.cwd,
@@ -3000,20 +3016,10 @@ var inherited = (argv, call, lease) => callback((resume) => {
     detached: grouped
   });
   const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
-  const handlers = SIGNALS.map(([signal, code]) => {
-    const handler = () => {
-      stop();
-      if (lease !== undefined)
-        releaseLeaseSync(lease);
-      process.exit(code);
-    };
-    process.once(signal, handler);
-    return [signal, handler];
-  });
+  group.stop = stop;
   child.exited.then((code) => resume(succeed3(code)));
   return sync3(() => {
-    for (const [signal, handler] of handlers)
-      process.removeListener(signal, handler);
+    group.stop = undefined;
     if (child.exitCode === null)
       stop();
   });
@@ -3052,16 +3058,16 @@ var leaseRun = {
       process.stderr.write(`holyagent: ${text}
 `);
     });
-    const run = (lease) => {
+    const run = (lease, group) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map3((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect((cause) => succeed3(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map3((code) => new Verbatim("", "", code)));
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, group).pipe(map3((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    if (held !== "" && dirname2(resolve(held)) === resolve(directory) && (yield* isLiveLease(held)))
-      return yield* run(undefined);
-    return yield* withLease(directory, run, { onWait });
+    const inside = held !== "" && dirname2(resolve(held)) === resolve(directory) && (yield* isLiveLease(held));
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
+    return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals(directory, starting);
   })
 };
 var LEASE_COMMANDS = [leaseRun];

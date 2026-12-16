@@ -13934,7 +13934,7 @@ var init_portable_text = __esm(() => {
   AFTER = String.raw`(?![\w-]|\.[\w-])`;
 });
 
-import { readFileSync, unlinkSync, watch } from "fs";
+import { readdirSync as readdirSync2, readFileSync, unlinkSync, watch } from "fs";
 import {
   link as link2,
   mkdir as mkdir3,
@@ -14083,11 +14083,18 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, io2
 }), releaseLease = (lease) => io2(lease.path, async () => {
   if (Number.parseInt(await readFile3(lease.path, "utf8"), 10) === process.pid)
     await unlink(lease.path);
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3), ignore2), releaseLeaseSync = (lease) => {
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => void_3), ignore2), releaseOwnLeasesSync = (directory) => {
+  let names = [];
   try {
-    if (Number.parseInt(readFileSync(lease.path, "utf8"), 10) === process.pid)
-      unlinkSync(lease.path);
+    names = readdirSync2(directory);
   } catch {}
+  for (const name of names.filter((name) => FILE.test(name))) {
+    const path = join4(directory, name);
+    try {
+      if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid)
+        unlinkSync(path);
+    } catch {}
+  }
 }, signalGroup = (pid, signal) => {
   try {
     process.kill(-pid, signal);
@@ -21907,7 +21914,7 @@ var init_browse = __esm(() => {
   }), [Open]));
 });
 
-import { existsSync as existsSync2, readdirSync as readdirSync2 } from "fs";
+import { existsSync as existsSync2, readdirSync as readdirSync3 } from "fs";
 import { posix as posix3, win32 as win324 } from "path";
 var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH", LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH", PREINSTALLED_BROWSERS = "/opt/pw-browsers", BUILD_EXECUTABLES, pathsOf = (platform) => platform === "win32" ? win324 : posix3, revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN), inFolder = (folder, platform, exists, list) => {
   const { join } = pathsOf(platform);
@@ -21922,7 +21929,7 @@ var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH", LEGACY_CHROMIUM_EX
         return path;
     }
   return;
-}, safeList = (folder) => runSync2(try_2(() => readdirSync2(folder)).pipe(orElseSucceed2(() => []))), configuredChromium = (env) => {
+}, safeList = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => []))), configuredChromium = (env) => {
   for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
     const path = firstNonEmpty2(env[variable]);
     if (path !== undefined)
@@ -29055,7 +29062,7 @@ var init_cloud_run2 = __esm(() => {
   init_cloud_run();
 });
 
-import { existsSync as existsSync3, readdirSync as readdirSync3 } from "fs";
+import { existsSync as existsSync3, readdirSync as readdirSync4 } from "fs";
 import { homedir as homedir3 } from "os";
 import { isAbsolute as isAbsolute15, join as join46, resolve as resolve14 } from "path";
 var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set = (value) => {
@@ -29067,7 +29074,7 @@ var HARNESSES, EVENTS_FOLDER = "events", DEFAULT_CLAUDE_DATA = "holyagent", set 
 }, hooksData = (claude) => {
   const plugins = join46(claude, "plugins", "data");
   const rank = (folder) => existsSync3(join46(folder, ".git")) || existsSync3(join46(folder, "push.json")) ? 2 : existsSync3(join46(folder, "machine.json")) ? 1 : 0;
-  const found = runSync2(try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join46(plugins, name)).map((data) => ({ data, rank: rank(join46(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
+  const found = runSync2(try_2(() => readdirSync4(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join46(plugins, name)).map((data) => ({ data, rank: rank(join46(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
   return found?.data;
 }, claudeData = (env, script, search = true) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
@@ -29196,7 +29203,7 @@ import {
   existsSync as existsSync4,
   linkSync,
   mkdirSync as mkdirSync2,
-  readdirSync as readdirSync4,
+  readdirSync as readdirSync5,
   readFileSync as readFileSync5,
   renameSync as renameSync2,
   rmdirSync,
@@ -29235,7 +29242,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   if (!existsSync4(source))
     return [];
   mkdirSync2(join47(folder, EVENTS_FOLDER, to), { recursive: true });
-  return readdirSync4(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+  return readdirSync5(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
 }).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join47(folder, EVENTS_FOLDER, from))).pipe(ignore2))), moveRun = (folder, from, to, name) => {
   const file = join47(folder, EVENTS_FOLDER, from, name);
   const into = join47(folder, EVENTS_FOLDER, to, name);
@@ -29276,7 +29283,7 @@ var MACHINE_FILE = "machine.json", LEGACY_MACHINE = "legacy", MACHINE_ID, isMach
   return stands;
 }), claudeMachineId = (env) => harnessOf2(env) === "claude" ? succeed6(undefined) : gen2(function* () {
   const plugins = join47(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join47(firstNonEmpty(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
-  const named = try_2(() => readdirSync4(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join47(plugins, name, "telemetry"))));
+  const named = try_2(() => readdirSync5(plugins)).pipe(orElseSucceed2(() => []), map5((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join47(plugins, name, "telemetry"))));
   const folders = [claudeDefaultFolder(env), ...yield* named];
   const found = [];
   for (const candidate of folders) {
@@ -29551,7 +29558,7 @@ import {
   lstatSync as lstatSync2,
   mkdirSync as mkdirSync3,
   openSync,
-  readdirSync as readdirSync5,
+  readdirSync as readdirSync6,
   readFileSync as readFileSync7,
   realpathSync as realpathSync3
 } from "fs";
@@ -29602,7 +29609,7 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
   if (process.platform === "win32" || !(yield* ownFolder(folder)))
     return;
   yield* narrowed(folder, "folder");
-  const names = yield* try_2(() => readdirSync5(folder)).pipe(orElseSucceed2(() => []));
+  const names = yield* try_2(() => readdirSync6(folder)).pipe(orElseSucceed2(() => []));
   yield* forEach2(names, (name) => narrowed(join50(folder, name), "file"), {
     discard: true
   });
@@ -29642,7 +29649,7 @@ import {
   appendFileSync as appendFileSync2,
   existsSync as existsSync6,
   mkdirSync as mkdirSync4,
-  readdirSync as readdirSync6,
+  readdirSync as readdirSync7,
   renameSync as renameSync3,
   rmSync as rmSync4,
   statSync as statSync2,
@@ -29747,7 +29754,7 @@ var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY", optedOut = (env) => env[TELEMETR
   })), as2({ directory, at }));
 }), tap2(() => startsBackground(context, folder) && context.command !== ADOPT_COMMAND ? adoptSoon(folder, context, script).pipe(andThen2(registerSoon(context, script))) : void_3), flatMap2(({ directory, at }) => autosync ? cloudSync(context, folder, script, directory, at) : void_3), ignore2), Sent, decodeLine2, TAIL_BYTES, hasUnsent = (folder, directory, own) => gen2(function* () {
   const sent = yield* try_2(() => statSync2(join51(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
-  const files = yield* try_2(() => readdirSync6(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join51(directory, name))).pipe(orElseSucceed2(() => []));
+  const files = yield* try_2(() => readdirSync7(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join51(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
     const size = yield* try_2(() => {
       const { mtimeMs, size } = statSync2(file);
@@ -41730,7 +41737,7 @@ if (import.meta.main) await main(process.argv.slice(2), account())
 `;
 var init_launcher = () => {};
 
-import { existsSync as existsSync8, readdirSync as readdirSync7, readFileSync as readFileSync8, realpathSync as realpathSync4, statSync as statSync3 } from "fs";
+import { existsSync as existsSync8, readdirSync as readdirSync8, readFileSync as readFileSync8, realpathSync as realpathSync4, statSync as statSync3 } from "fs";
 import { dirname as dirname28, isAbsolute as isAbsolute20, join as join62, relative as relative10, sep as sep9 } from "path";
 var below = (path, home) => {
   const windows = process.platform === "win32";
@@ -41790,7 +41797,7 @@ var below = (path, home) => {
     }
     let seen = 0;
     const look = (dir) => {
-      for (const entry of readdirSync7(dir, { withFileTypes: true })) {
+      for (const entry of readdirSync8(dir, { withFileTypes: true })) {
         seen += 1;
         if (seen > LOADED)
           return "holds too many files to check";
@@ -42068,7 +42075,7 @@ import {
   appendFileSync as appendFileSync3,
   existsSync as existsSync10,
   mkdirSync as mkdirSync6,
-  readdirSync as readdirSync8,
+  readdirSync as readdirSync9,
   readFileSync as readFileSync10,
   renameSync as renameSync4,
   rmSync as rmSync7,
@@ -42185,14 +42192,14 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   const events = join64(folder, EVENTS_FOLDER);
   if (!existsSync10(events))
     return { files: [], warnings: [] };
-  const entries = readdirSync8(events, { withFileTypes: true });
+  const entries = readdirSync9(events, { withFileTypes: true });
   const flat = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl")).map((entry) => ({
     machine: LEGACY_MACHINE,
     name: entry.name,
     path: join64(events, entry.name)
   }));
   const machines = entries.filter((entry) => entry.isDirectory() && isMachineId(entry.name)).toSorted((a, b) => a.name.localeCompare(b.name));
-  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync8(join64(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
+  const owned = machines.slice(0, MAX_MACHINES).flatMap((entry) => readdirSync9(join64(events, entry.name), { withFileTypes: true }).filter((file) => file.isFile() && file.name.endsWith(".jsonl")).map((file) => ({
     machine: entry.name,
     name: file.name,
     path: join64(events, entry.name, file.name)
@@ -42271,7 +42278,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
       const events = join64(folder, EVENTS_FOLDER);
       const own = join64(events, machine);
       if (!fetched && !existsSync10(join64(own, MACHINE_META_FILE)))
-        for (const entry of readdirSync8(events, { withFileTypes: true })) {
+        for (const entry of readdirSync9(events, { withFileTypes: true })) {
           if (!entry.isFile() || !DAY_FILE.test(entry.name))
             continue;
           const source = join64(events, entry.name);
@@ -42510,7 +42517,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }), STALE_LOCK_MS, lockFilesIn = (gitDir) => {
   const found = [];
   const visit = (dir, deep) => {
-    for (const entry of readdirSync8(dir, { withFileTypes: true })) {
+    for (const entry of readdirSync9(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (deep)
           visit(join64(dir, entry.name), true);
@@ -56986,8 +56993,24 @@ var SIGNALS2 = [
   ["SIGTERM", 143],
   ["SIGHUP", 129]
 ];
+var endingOnSignals = (directory, use) => acquireUseRelease2(sync2(() => {
+  const group = { stop: undefined };
+  const handlers = SIGNALS2.map(([signal, code]) => {
+    const handler = () => {
+      group.stop?.();
+      releaseOwnLeasesSync(directory);
+      process.exit(code);
+    };
+    process.once(signal, handler);
+    return [signal, handler];
+  });
+  return { group, handlers };
+}), ({ group }) => use(group), ({ handlers }) => sync2(() => {
+  for (const [signal, handler] of handlers)
+    process.removeListener(signal, handler);
+}));
 var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
-var inherited = (argv, call, lease) => callback2((resume) => {
+var inherited = (argv, call, group) => callback2((resume) => {
   const grouped = process.platform !== "win32";
   const child = Bun.spawn([...argv], {
     cwd: call.cwd,
@@ -56998,20 +57021,10 @@ var inherited = (argv, call, lease) => callback2((resume) => {
     detached: grouped
   });
   const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
-  const handlers = SIGNALS2.map(([signal, code]) => {
-    const handler = () => {
-      stop();
-      if (lease !== undefined)
-        releaseLeaseSync(lease);
-      process.exit(code);
-    };
-    process.once(signal, handler);
-    return [signal, handler];
-  });
+  group.stop = stop;
   child.exited.then((code) => resume(succeed6(code)));
   return sync2(() => {
-    for (const [signal, handler] of handlers)
-      process.removeListener(signal, handler);
+    group.stop = undefined;
     if (child.exitCode === null)
       stop();
   });
@@ -57050,16 +57063,16 @@ var leaseRun = {
       process.stderr.write(`holyagent: ${text}
 `);
     });
-    const run = (lease) => {
+    const run = (lease, group) => {
       const env = definedEnv2(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       return call.surface === "agent" ? spawn(argv[0] ?? "", argv.slice(1), { cwd: call.cwd, env }).pipe(map5((result) => new Verbatim(new TextDecoder().decode(result.stdout), `${waited.join("")}${result.stderr}`, result.code)), catchDefect2((cause) => succeed6(new Verbatim("", `holyagent: cannot run ${argv[0]}: ${String(cause)}
-`, 127)))) : inherited(argv, { cwd: call.cwd, env }, lease).pipe(map5((code) => new Verbatim("", "", code)));
+`, 127)))) : inherited(argv, { cwd: call.cwd, env }, group).pipe(map5((code) => new Verbatim("", "", code)));
     };
     const directory = leaseDirectory(call.env, tmpdir7());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    if (held !== "" && dirname22(resolve16(held)) === resolve16(directory) && (yield* isLiveLease(held)))
-      return yield* run(undefined);
-    return yield* withLease(directory, run, { onWait });
+    const inside = held !== "" && dirname22(resolve16(held)) === resolve16(directory) && (yield* isLiveLease(held));
+    const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => run(lease, group), { onWait });
+    return yield* call.surface === "agent" ? starting({ stop: undefined }) : endingOnSignals(directory, starting);
   })
 };
 var LEASE_COMMANDS = [leaseRun];
