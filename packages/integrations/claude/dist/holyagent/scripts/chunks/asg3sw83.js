@@ -65,7 +65,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./xcn0sgxx.js";
+} from "./nf68c7vg.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,
@@ -129,7 +129,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./pygx2tb2.js";
+} from "./r99m2d7c.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -142,11 +142,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
 } from "./6022gsxm.js";
-import"./5mmpqgz8.js";
-import"./775bxagr.js";
+import"./03gzax3r.js";
+import"./baen604p.js";
 import {
   reconcileSchedule2
-} from "./ap3ew2qn.js";
+} from "./r5t2t0h6.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -156,7 +156,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./a1t4g05f.js";
+} from "./5sg7wx7g.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -165,7 +165,7 @@ import {
   harnessOf,
   telemetryFolder,
   claudeDefaultFolder
-} from "./18k49rb4.js";
+} from "./s68ac94e.js";
 import {
   version
 } from "./k3ax2fb9.js";
@@ -5187,7 +5187,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./7d247g16.js"));
+var repository = () => promise(() => import("./s3xx7mc5.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

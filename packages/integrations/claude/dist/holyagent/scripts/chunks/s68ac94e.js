@@ -7,12 +7,13 @@ import {
   runSync
 } from "./ev4bk6tc.js";
 
-import { existsSync, readdirSync } from "fs";
+import { existsSync, lstatSync, readdirSync } from "fs";
 import { homedir } from "os";
-import { isAbsolute, join, resolve } from "path";
+import { dirname, isAbsolute, join, resolve } from "path";
 var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
+var LOCAL_TELEMETRY_FOLDER = ".holyagent-telemetry";
 var set = (value) => {
   const trimmed = value?.trim();
   return trimmed === undefined || trimmed === "" ? undefined : trimmed;
@@ -20,6 +21,20 @@ var set = (value) => {
 var harnessOf = (env) => {
   const host = set(env.HOLYAGENT_HOST);
   return host === "pi" || host === "codex" ? host : "claude";
+};
+var isFolder = (path) => runSync(try_(() => lstatSync(path)).pipe(map3((stat) => stat.isDirectory() && !stat.isSymbolicLink()), orElseSucceed(() => false)));
+var localTelemetryFolder = (cwd, env) => {
+  const project = set(env.CLAUDE_PROJECT_DIR);
+  for (const start of [cwd, ...project !== undefined && isAbsolute(project) ? [project] : []]) {
+    for (let directory = resolve(start);; directory = dirname(directory)) {
+      const folder = join(directory, LOCAL_TELEMETRY_FOLDER);
+      if (isFolder(folder))
+        return folder;
+      if (dirname(directory) === directory)
+        break;
+    }
+  }
+  return;
 };
 var hooksData = (claude) => {
   const plugins = join(claude, "plugins", "data");
@@ -50,4 +65,4 @@ var otherFolder = (harness, env) => {
   return join(folder, "holyagent", "telemetry");
 };
 
-export { HARNESSES, EVENTS_FOLDER, DEFAULT_CLAUDE_DATA, harnessOf, telemetryFolder, claudeDefaultFolder };
+export { HARNESSES, EVENTS_FOLDER, DEFAULT_CLAUDE_DATA, harnessOf, localTelemetryFolder, telemetryFolder, claudeDefaultFolder };

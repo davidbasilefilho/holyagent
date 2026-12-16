@@ -4,7 +4,9 @@
  *
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
  * --effort <level> [options] bun scripts/benchmark/main.ts capture <run folder> bun
- * scripts/benchmark/main.ts view [--out <folder>] [--port <port>]
+ * scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun scripts/benchmark/main.ts
+ * export --round <id> [--out <folder>] [--to <folder>] bun scripts/benchmark/main.ts view [--out
+ * <folder>] [--port <port>]
  */
 import { appendFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -14,6 +16,7 @@ import { parseArgs } from "node:util"
 import { Console, Effect, Schema } from "effect"
 
 import {
+  buildIdentity,
   ensureFrontendDesign,
   ensureHolyAgent,
   frontendDesignAt,
@@ -26,12 +29,20 @@ import {
 import { captureRun } from "./capture.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
+import { exportRound } from "./export.ts"
 import { claudeHarness } from "./harness.ts"
 import { DEFAULT_PREFLIGHT_MODEL } from "./preflight.ts"
 import { DEFAULT_MAX_WAIT_MINUTES, DEFAULT_TIMEOUT_MINUTES, runRound } from "./runner.ts"
 import type { ConditionPlan, RoundConfig } from "./runner.ts"
 import { EFFORTS } from "./schema.ts"
-import { ensureDirectory, readManifest, WORKSPACE_DIR, writeCapture } from "./store.ts"
+import {
+  ensureDirectory,
+  readManifest,
+  ROUND_TELEMETRY_FILE,
+  WORKSPACE_DIR,
+  writeCapture,
+} from "./store.ts"
+import { writeRound } from "./telemetry.ts"
 import { startViewer } from "./viewer.ts"
 import { prepareWorkspace } from "./workspace.ts"
 
@@ -103,6 +114,7 @@ const run = (argv: ReadonlyArray<string>) =>
         condition: "holyagent",
         holyagent: { version: holyagent.version, commit: holyagent.commit },
         setup: holyagentSetup(holyagent.pluginDir),
+        build: buildIdentity(holyagent),
         frontendDesignHash: undefined,
       },
       {
@@ -176,6 +188,48 @@ const capture = (argv: ReadonlyArray<string>) =>
     return 0
   })
 
+const exportCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: {
+            round: { type: "string" },
+            out: { type: "string", default: DEFAULT_OUT },
+            to: { type: "string", default: join(REPOSITORY_ROOT, "benchmark", "rounds") },
+          },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    const folders = yield* exportRound(resolve(values.out), round, resolve(values.to))
+    yield* Console.log(`exported ${folders.length} runs of ${round} to ${resolve(values.to)}`)
+    return 0
+  })
+
+const telemetry = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: { round: { type: "string" }, out: { type: "string", default: DEFAULT_OUT } },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const round = yield* flag("round", values.round)
+    const written = yield* writeRound(resolve(values.out), round)
+    yield* Console.log(
+      written === undefined
+        ? `${round} has no finished runs under ${resolve(values.out)}`
+        : `wrote ${join(resolve(values.out), round, ROUND_TELEMETRY_FILE)}`,
+    )
+    return 0
+  })
+
 const view = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const { values } = yield* Effect.try({
@@ -205,11 +259,15 @@ const main = Effect.gen(function* () {
       return yield* run(rest)
     case "capture":
       return yield* capture(rest)
+    case "telemetry":
+      return yield* telemetry(rest)
+    case "export":
+      return yield* exportCommand(rest)
     case "view":
       return yield* view(rest)
     default:
       return yield* usage(
-        "usage: main.ts run | capture <run folder> | view (see docs/benchmark.md)",
+        "usage: main.ts run | capture <run folder> | telemetry | export | view (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

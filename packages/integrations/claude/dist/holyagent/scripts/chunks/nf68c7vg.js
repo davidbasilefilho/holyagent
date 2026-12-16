@@ -223,7 +223,7 @@ import {
 import {
   harnessOf,
   telemetryFolder
-} from "./18k49rb4.js";
+} from "./s68ac94e.js";
 import {
   package_default
 } from "./k3ax2fb9.js";
@@ -10196,7 +10196,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./v6z2fhc4.js"));
+var setupCommands = () => promise(() => import("./asg3sw83.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

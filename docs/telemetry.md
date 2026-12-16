@@ -36,6 +36,17 @@ The repository is `telemetry/` inside the harness's persistent data folder, neve
 
 `holyagent-cli telemetry` shows the folder, whether recording is on, this machine's id and name, how many machines the folder holds, whether the background sync is on, how many runs it holds, how many are not committed yet, the remote and the outcome of the last sync.
 
+## A directory that keeps its own
+
+A directory can keep the telemetry of the runs inside it, apart from the account's. It opts in by holding a folder named `.holyagent-telemetry` (not a link; make it with `mkdir`). A hook or CLI run whose working directory is at or below that directory (the nearest such folder wins; for a hook, the project folder `CLAUDE_PROJECT_DIR` is looked at too, since the agent may have moved) records there, in the same layout as the repository above (`events/<machine id>/<UTC day>.jsonl`) and with the same metadata fields and error tags, and nowhere else:
+
+- The account's folders (the plugin data folder, Pi's and Codex's) are not looked for, written or read, and neither are the user-level machine id or the user config. The folder gets a machine id of its own (`machine.json`), so its records never mix with the account's machine.
+- It has no git repository, no remote, no sync and no background job: nothing is adopted, registered or started from a run there, and `telemetry sync` never sees it. It is plain files, and they belong to whatever holds the directory: when the directory is inside a repository, the repository holds the records, and committing them is the repository's own choice.
+- The directory's choice stands in for `telemetry.enable` of the user config, because it is made for this directory and nothing leaves it; `HOLYAGENT_TELEMETRY=off` still stops it. Only the folder opts a directory in, never a setting in a project file; a repository that commits such a folder opts its checkout in, and its runs then record into the checkout, where nothing but you can read them, rather than into the account's repository.
+- `holyagent-cli telemetry` and its report read the account's folder, not these; read a directory's records with the runtime's reader (`loadRecords` in `packages/runtime/src/telemetry/load.ts`) or as the plain JSON lines they are.
+
+The frontend benchmark uses it: each HolyAgent run has the folder in its workspace, so its hooks and CLI runs are recorded as that run's own and never as the maintainer's ([benchmark.md](benchmark.md#telemetry-of-a-run)).
+
 ## Machines
 
 Each machine makes a random id the first time it records: twelve hex digits from a random UUID, kept in `telemetry/machine.json` in your user-level HolyAgent folder (`.holyagent/telemetry/machine.json` in your home, or in `HOLYAGENT_HOME` when that is set), beside your user config, and never committed. Every harness on the machine uses it, and each telemetry folder keeps a copy in its own `machine.json`, as older versions did. It names no person, host or path, and it is stable. Records go to `events/<machine id>/<UTC day>.jsonl` and carry the id in their `machine` field. Because two machines never write the same path, their histories merge without conflicts, whatever each did and on whichever day; the data stays separated by machine, in the repository and in the report. Two cases make a path meet itself, and the sync settles both (see [Syncing](#syncing)): a machine's own branch coming back through a squash or rebase merge, and two harnesses of one machine (see below) that write the same day.

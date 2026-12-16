@@ -66,6 +66,23 @@ A run folder also holds `metrics.json`, written once just before the manifest. I
 
 A session that wrote no result (one stopped by its time limit) is summed from its assistant messages instead, with no cost. After each run the runner logs a warning when a completed session left subagents unfinished (the first round lost its visions that way) or when the sandbox denied tool calls; HolyAgent runs first, so the warning comes before the baseline spends anything.
 
+## Telemetry of a run
+
+Every round, run, iteration and category carries telemetry drawn from that round's own runs and recorded apart from the maintainer's everyday HolyAgent telemetry. Nothing of the account's telemetry is read or written, and the records leave only inside the committed round ([Recorded rounds](#recorded-rounds)). The runner does it all: the agent in the session and the person running the round take no step.
+
+**Recording.** Before a HolyAgent session starts, the runner makes a `.holyagent-telemetry` folder in the run's workspace. That opts the workspace in to directory-scoped telemetry ([telemetry.md](telemetry.md#a-directory-that-keeps-its-own)): the plugin's hooks and CLI, whose working directory is inside the workspace, record the command or hook name, duration, exit code and error tag (the metadata fields of the everyday telemetry, no prompt, path or stream text) into it, never into the account's repository, with no remote, sync or background job. The sandbox lets commands write the workspace, so the CLI records as well as the hooks. After the session the runner moves the folder out of the workspace, which the agent can change, to `telemetry/` in the run's folder. The baseline loads no HolyAgent, so it has no such folder. A completed HolyAgent run with no records is logged as a warning.
+
+**The run's record.** `telemetry.json` is written once beside `metrics.json`, before the manifest, and holds (schema `RunTelemetry` in `scripts/benchmark/schema.ts`):
+
+- `build`: the HolyAgent build the run loaded: version, commit, the ref asked for, the channel (`development` for a `-dev.` prerelease, else `release`), where the plugin was taken from in the repository and the hash of the plugin as extracted. The harness version and the model are in the manifest's cell, so the data says exactly which build produced each score. `null` for the baseline.
+- `stream`: the session's totals from `metrics.json`: spend and tokens by model, turns, wakes, subagents, denials and idle gaps.
+- `holyagent`: `status: "recorded"` with the summary of the run's records (their number, and for the total, each command and each hook: count, failures, total, p50 and p95 duration in milliseconds, and the failures by error tag, `none` for a failure with no tagged error), or `status: "none"` with the reason, for the baseline, which has the stream part only.
+- `iterations`: the same split by vision.
+
+**Iterations.** The session is split into stretches by the stream: a stretch starts when a vision first shows, which is a Write, Edit or Bash call whose path or command names `vision/<n>` (a read of it does not count), and ends when the next one shows; the stretch before the first is `vision: null`. Each stretch carries the stream's part (tokens of the messages that began in it, messages, agents spawned, denials, idle gaps) and the summary of the HolyAgent records written in it (by the time of the record, against the session's start). The times are known to within the stream's sampling, a few seconds, and visions that agents build in parallel blur: the stretches follow the order the visions first showed in, so work on an earlier vision after a later one began counts for the later one. The iterations' tokens come from the assistant messages, the run's totals from the result's per-model table, so they can differ slightly.
+
+**Aggregates.** `telemetry-summary.json` in the round's folder is derived from the runs' `telemetry.json` and `telemetry/` records, and written again whenever a round completes (`bun scripts/benchmark/main.ts telemetry --round <id>` does it for any round under `--out`). It lists each run with its status (`recorded`, `none` or `missing`) and build, and the aggregate (`Aggregate`, `RoundTelemetry` in `schema.ts`) per category (the kind of artifact, `web`) and condition, per condition and for the round: the streams' sums, the HolyAgent summary over all records of the runs together (so the percentiles are those of every record, not an average of runs) and the same split by iteration. A run recorded before telemetry existed, or reused from such a round, has no `telemetry.json`; it is counted `missing` and adds nothing, never an estimate. A round that must compare against a baseline with its telemetry runs it again (`--no-reuse`).
+
 ## Reusing a baseline run
 
 The baseline condition loads nothing of HolyAgent, so a round that changes only HolyAgent's commit would run an identical baseline again. The runner reuses a stored baseline run instead, when every one of these holds:
@@ -128,9 +145,12 @@ Layout of the output folder:
 <out>/<round>/round.log
 <out>/<round>/cache/                the install cache the runner's installs share; no session writes it
 <out>/<round>/preflight/<condition>/  the preflight session's files and, once passed, passed.txt
+<out>/<round>/telemetry-summary.json  the round's derived telemetry: per run, category, condition and round
 <out>/<round>/<condition>-web-r<n>/
   manifest.json  capture.json       written once
   metrics.json                      the session's measurements, from its stream (not on runs of the first two rounds)
+  telemetry.json                    the run's telemetry: build, stream totals, HolyAgent summary, iterations
+  telemetry/                        the HolyAgent hook and CLI records of the run (HolyAgent runs only), moved out of the workspace
   prompt.md  session.jsonl          the prompt given and the session's raw stream
   session-settings.json             the session's sandbox and permission settings, passed with --settings
   workspace/                        the agent's project, with its git history
@@ -197,4 +217,6 @@ Round 3's own `metrics.json` files give the next round something measured to com
 
 ## Recorded rounds
 
-Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condition (`baseline` or `holyagent`), so later versions can be compared with earlier ones. A run folder holds its manifest, prompt, session settings, capture report and captures, the generated source and its static export; workspaces' `node_modules`, install caches and raw session transcripts are left out for size and because transcripts can carry machine details. A judged round has `judge/report.md`. A round that did not produce valid results keeps a `round.json` with an `invalid` field giving the reason: `2026-12-web-1` lost its visions when print mode stopped background agents ten minutes after the main turn (fixed in #329). Lint and format skip `benchmark/rounds/**`, since the folders hold generated sites.
+Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condition (`baseline` or `holyagent`), so later versions can be compared with earlier ones. A run folder holds its manifest, prompt, session settings, capture report and captures, metrics, telemetry (`telemetry.json` and the run's own `telemetry/` records), the generated source and its static export; workspaces' `node_modules`, install caches and raw session transcripts are left out for size and because transcripts can carry machine details. The round folder also holds `telemetry-summary.json`, the aggregates per run, category, condition and round, so the telemetry is part of the repository the benchmark ran in and goes nowhere else. A judged round has `judge/report.md`. A round that did not produce valid results keeps a `round.json` with an `invalid` field giving the reason: `2026-12-web-1` lost its visions when print mode stopped background agents ten minutes after the main turn (fixed in #329). Lint and format skip `benchmark/rounds/**`, since the folders hold generated sites.
+
+`bun scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>]` writes that copy (`--to` defaults to `benchmark/rounds` of this repository): it derives the round's telemetry summary again from the runs first, then copies each run (named for its condition when the round has one run of it, else the run's id) with its manifest, prompt, settings, capture, metrics, telemetry and records, `source` and `site`, and the round's `telemetry-summary.json`, `round.json` and `judge/`. Rounds 1 and 2 were committed before telemetry existed and stay as they are: their runs are `missing` in any summary made over them.

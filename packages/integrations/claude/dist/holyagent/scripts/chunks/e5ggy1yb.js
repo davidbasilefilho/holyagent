@@ -10,7 +10,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./5mmpqgz8.js";
+} from "./03gzax3r.js";
 import"./g691q3n0.js";
 import"./fksjh60z.js";
 export {

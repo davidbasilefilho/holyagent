@@ -17,7 +17,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./5mmpqgz8.js";
+} from "./03gzax3r.js";
 import {
   markerSet2
 } from "./2fx3z090.js";
@@ -28,17 +28,17 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./pygx2tb2.js";
+} from "./r99m2d7c.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,
   telemetryMachineName2,
   telemetryConfigProblem2
-} from "./775bxagr.js";
+} from "./baen604p.js";
 import {
   EVENTS_FOLDER,
   harnessOf
-} from "./18k49rb4.js";
+} from "./s68ac94e.js";
 import {
   spawn
 } from "./nv9q6gpf.js";
