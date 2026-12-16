@@ -9,7 +9,7 @@
   },
   "slug": "judge-benchmark-round-2026-12-web-3",
   "objective": "Judge benchmark round 2026-12-web-3 blind, following scripts/benchmark/prompts/judge-web-v1.md exactly (rubric web-v1, 15 criteria, 0-1000 in steps of 50). The runs are labelled A and B under /root/holyagent-benchmark/2026-12-web-3-judge/{A,B} (site = static export, captures, capture.json); serve each site with a static server from that folder, never read anything outside it about the runs. Write judge/scores.json and judge/report.md into /root/holyagent-benchmark/2026-12-web-3-judge/judge. Scratch scripts and screenshots go in /tmp/judge3 only.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [],
   "criteria": [
@@ -39,7 +39,36 @@
     "effort": "high",
     "tier": "default",
     "kind": "inspector",
-    "startedAt": "2026-12-16T19:04:19.540Z"
+    "startedAt": "2026-12-16T19:04:19.540Z",
+    "finishedAt": "2026-12-16T20:03:55.897Z"
+  },
+  "result": "result: Blind judging of round 2026-12-web-3 (rubric web-v1) is complete. Verdict tie: Build A mean 775, Build B mean 766. A coverage follow-up closed the uneven 375/768 flows on B. The 25-point tie margin is the judge's own and is flagged in report.md, together with the raw gap of 9.3.\n\nevidence:\n  1: Met after the follow-up. All ten visions were opened at 375, 768 and 1280, with axe run at all 30 combinations. Every vision got the full flow set at every width: add (empty and valid), edit, complete, remove, pointer/touch and keyboard drag, timer start/pause/stop, weekly review and a tab walk. Gaps stated in report.md: the reduced-motion probe ran at 1280 only, and weekly reviews were read from viewport screenshots at 375 and 768.\n  2: Met. scores.json has runs A and B, five visions each, and 15 criteria per vision. Scores are integers in steps of 50, each with one evidence line. Element notes carry ids such as A2-1 and B3-14, with contiguous ranks. The file decodes with the repo's Evaluation schema (onExcessProperty error).\n  3: Met. report.md has the per-vision and per-run mean lines, Verdict tie, the judge-report line, what each vision is, what was and was not verified, and ranked defects (23 for A, 32 for B). The means are computed from scores.json.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Judge files validated; coverage gap closed on follow-up",
+    "criteria": [
+      {
+        "criterion": "Each of the 10 visions is opened at 375, 768 and 1280 px and actually used per step 1 of the judge prompt, and every evidence line names the size, interaction and visible result",
+        "support": "Met after the follow-up. All ten visions were opened at 375, 768 and 1280, with axe run at all 30 combinations. Every vision got the full flow set at every width: add (empty and valid), edit, complete, remove, pointer/touch and keyboard drag, timer start/pause/stop, weekly review and a tab walk. Gaps stated in report.md: the reduced-motion probe ran at 1280 only, and weekly reviews were read from viewport screenshots at 375 and 768."
+      },
+      {
+        "criterion": "judge/scores.json has runs A and B, five visions each, all 15 web-v1 criteria per vision, integer scores 0-1000 in steps of 50, one single-line evidence each, and ranked element notes with ids like A1-2",
+        "support": "Met. scores.json has runs A and B, five visions each, and 15 criteria per vision. Scores are integers in steps of 50, each with one evidence line. Element notes carry ids such as A2-1 and B3-14, with contiguous ranks. The file decodes with the repo's Evaluation schema (onExcessProperty error)."
+      },
+      {
+        "criterion": "judge/report.md has a line per vision and per run with means computed from scores.json, a Verdict line, a judge-report line, what each vision is, what was and was not verified, and the ranked defects per run",
+        "support": "Met. report.md has the per-vision and per-run mean lines, Verdict tie, the judge-report line, what each vision is, what was and was not verified, and ranked defects (23 for A, 32 for B). The means are computed from scores.json."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 626,
+    "cacheRead": 67118885,
+    "cacheWrite": 636683,
+    "output": 210132,
+    "calls": 311,
+    "apiEquivalentUsd": 11.361193
   },
   "createdAt": "2026-12-16T19:04:19.540Z"
 }
