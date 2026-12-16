@@ -17,8 +17,23 @@ const walk = async (dir: string): Promise<Array<string>> =>
 describe("the recorded rounds", () => {
   test("become a rounds list with each round's verdict, judge scores and gate summary", async () => {
     const bundle = await Effect.runPromise(buildBundle(rounds))
-    expect(bundle.rounds.map((round) => round.id)).toEqual(["2026-12-web-2", "2026-12-web-1"])
-    const [second, first] = bundle.rounds
+    expect(bundle.rounds.map((round) => round.id)).toEqual([
+      "2026-12-web-3",
+      "2026-12-web-2",
+      "2026-12-web-1",
+    ])
+    const [third, second, first] = bundle.rounds
+    expect(third).toMatchObject({
+      invalid: null,
+      verdict: "holyagent",
+      judge: { kind: "judge", id: "blinded-judge-2026-12-16" },
+      scores: { baseline: 766, holyagent: 775 },
+      gates: {
+        baseline: { passed: 5, total: 6, failed: ["axe"] },
+        holyagent: { passed: 5, total: 6, failed: ["axe"] },
+      },
+      holyagent: { version: "0.5.1", commit: "9d43f74599c5b3847f13014546a58dee65d342b0" },
+    })
     expect(second).toMatchObject({
       invalid: null,
       verdict: "baseline",
@@ -88,7 +103,11 @@ describe("the recorded rounds", () => {
       const list = (await Bun.file(join(publicDir, "data/rounds.json")).json()) as Array<{
         id: string
       }>
-      expect(list.map((round) => round.id)).toEqual(["2026-12-web-2", "2026-12-web-1"])
+      expect(list.map((round) => round.id)).toEqual([
+        "2026-12-web-3",
+        "2026-12-web-2",
+        "2026-12-web-1",
+      ])
     } finally {
       await rm(publicDir, { recursive: true, force: true })
     }
