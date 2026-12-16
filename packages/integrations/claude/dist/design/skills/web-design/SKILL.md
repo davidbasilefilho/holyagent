@@ -92,12 +92,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 ### Systems, not values
 
 - Space, type size, shadow and opacity come from small scales. For space, for example 4, 8, 12, 16, 24, 32, 48, 64 and 96, with no adjacent steps closer than about 25%. Symptom: near-identical gaps or one-off sizes in the capture. (default)
-- Two font weights. Hierarchy comes from weight and color before size, with at most three text colors. (default)
-- The layout holds its hierarchy in grayscale before color is added. (preference)
+- Two font weights. Hierarchy comes from weight and color before size, with at most three text colors, and holds in grayscale before color is added. (default)
 - Body text measure is 65 to 75 characters, and a line never spans a wide screen. A serif body face tolerates a somewhat longer measure but wants extra leading compared with a sans. (default)
 - Set section spacing in one place and keep selector specificity flat, so a class rule and an element rule never override each other's padding or margin. Symptom: uneven or doubled gaps between sections.
 - The layout holds from phone width to desktop with no horizontal scroll or clipped content.
-- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
 
 ### Actions and hierarchy
 
@@ -128,6 +126,10 @@ Adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd
 
 - Spend unprompted motion on one moment, such as a single load sequence or reveal, and do not scatter it: entrance animations on every section and hover effects on every card are the stock look. Feedback motion earns its place by making the change visible, and every animation can be interrupted.
 - Only transform and opacity animate, plus a clip or mask that reveals a resize, never a blanket "all properties" transition and never an animated width or height. (behavior check)
+
+### Themed browser surfaces
+
+- Selection color, caret, scrollbars and focus rings are styled as part of the design in both themes.
 
 ## Refuse list
 
