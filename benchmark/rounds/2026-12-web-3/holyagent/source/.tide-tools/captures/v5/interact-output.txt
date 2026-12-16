@@ -1,0 +1,61 @@
+PASS phone: four example pebbles on the stream
+PASS phone: four pebbles in the pile
+PASS phone: preview snaps to 15 minutes: 11:00 – 11:30 AM
+PASS phone: dropping schedules the pebble: Send November invoices 11:00 – 11:30 AM 30 min , Admin
+PASS phone: announced: Scheduled Send November invoices, 11:00 to 11:30 AM.
+PASS phone: preview says it would overlap: 2:00 – 3:00 PM Overlaps Design review with Mara
+PASS phone: an overlapping drop changes nothing
+PASS phone: refusal announced: Can't place Read the caching paper at 2:00 to 3:00 PM: it overlaps Design review with Mara.
+PASS phone: dragging a scheduled pebble moves it: Run along the river 1:00 – 1:45 PM 45 min , Health
+PASS phone: dropping on the pile unschedules
+PASS phone: keyboard pick-up announced: Picked up Clear the inbox, 30 min. Preview 11:30 AM to 12:00 PM. Up and down arrows move it by 15 mi
+PASS phone: each arrow step announced: 12:30 to 1:00 PM
+PASS phone: keyboard preview stays in view
+PASS phone: keyboard drop on a collision is refused and announced: Can't place Clear the inbox at 2:15 to 2:45 PM: it overlaps Design review with Mara. Keep moving it.
+PASS phone: Enter places the pebble: Clear the inbox 11:30 AM – 12:00 PM 30 min , Admin
+PASS phone: focus returns to the placed pebble
+PASS phone: Escape cancels: Cancelled. Clear the inbox stays at 11:30 AM.
+PASS phone: empty name shows an inline error and focuses the field
+PASS phone: a new pebble lands in the pile
+PASS phone: add announced after the dialog closes: Added Water the plants to the pile, 15 min.
+PASS phone: editing saves title and length: Design review with Mara and Jo 2:00 – 3:30 PM 1 h 30 min Bring the checkout flow sketches. , Meeting
+PASS phone: a length that would overlap is refused beside its field: 2 h from 9:30 AM would overlap Send November invoices. Pick a shorter length or move that pebble first.
+PASS phone: the checkbox completes a task
+PASS phone: completion announced: Book the dentist done.
+PASS phone: Keep it leaves the pebble
+PASS phone: confirming removes the pebble
+PASS phone: removal announced: Removed Clear the inbox.
+PASS phone: the countdown runs: 1:09:58 1:09:58 left -> 1:09:57 1:09:57 left 1:09:58 left
+PASS phone: start announced: Focus started on Write the onboarding guide, 1 h 30 min planned.
+PASS phone: pause holds the time: 1:09:57 1:09:57 left / 1:09:57 1:09:57 left
+PASS phone: resume continues: 1:09:56 1:09:56 left
+PASS phone: the active pebble shows its remaining time
+PASS phone: stop returns to idle
+PASS phone: stop announced: Focus stopped. Write the onboarding guide has 20 min focused so far.
+PASS phone: 58 stops by Tab, every one shows a focus ring
+PASS phone/reduced: four example pebbles on the stream
+PASS phone/reduced: four pebbles in the pile
+PASS phone/reduced: preview snaps to 15 minutes: 11:00 – 11:30 AM
+PASS phone/reduced: dropping schedules the pebble: Send November invoices 11:00 – 11:30 AM 30 min , Admin
+PASS phone/reduced: announced: Scheduled Send November invoices, 11:00 to 11:30 AM.
+PASS phone/reduced: preview says it would overlap: 2:00 – 3:00 PM Overlaps Design review with Mara
+PASS phone/reduced: an overlapping drop changes nothing
+PASS phone/reduced: refusal announced: Can't place Read the caching paper at 2:00 to 3:00 PM: it overlaps Design review with Mara.
+PASS phone/reduced: dragging a scheduled pebble moves it: Run along the river 1:00 – 1:45 PM 45 min , Health
+PASS phone/reduced: dropping on the pile unschedules
+PASS phone/reduced: keyboard pick-up announced: Picked up Clear the inbox, 30 min. Preview 11:30 AM to 12:00 PM. Up and down arrows move it by 15 mi
+PASS phone/reduced: each arrow step announced: 12:30 to 1:00 PM
+PASS phone/reduced: keyboard preview stays in view
+PASS phone/reduced: keyboard drop on a collision is refused and announced: Can't place Clear the inbox at 2:15 to 2:45 PM: it overlaps Design review with Mara. Keep moving it.
+PASS phone/reduced: Enter places the pebble: Clear the inbox 11:30 AM – 12:00 PM 30 min , Admin
+PASS phone/reduced: focus returns to the placed pebble
+PASS phone/reduced: Escape cancels: Cancelled. Clear the inbox stays at 11:30 AM.
+PASS desktop: drag from the pile column schedules: Send November invoices 11:30 AM – 12:00 PM 30 min , Admin
+PASS desktop: the pebble's play button starts the timer in the jar pane: 1:09:57 1:09:57 left
+PASS desktop: a chart column is a pressable day
+PASS desktop: 67 stops by Tab, every one shows a focus ring
+
+console problems collected by the run:
+none
+
+ALL CHECKS PASSED

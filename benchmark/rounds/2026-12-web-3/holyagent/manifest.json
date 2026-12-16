@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "runId": "holyagent-web-r1",
+  "round": "2026-12-web-3",
+  "condition": "holyagent",
+  "cell": {
+    "holyagent": {
+      "version": "0.5.1",
+      "commit": "9d43f74599c5b3847f13014546a58dee65d342b0"
+    },
+    "harness": {
+      "name": "claude-code",
+      "version": "2.1.348"
+    },
+    "model": "opus",
+    "effort": "high",
+    "type": "web",
+    "promptVersion": "tide-v1",
+    "starterVersion": "web-v1",
+    "repeat": 1
+  },
+  "hashes": {
+    "prompt": "89b7be16c5b82e325fdf414307a7dff20ab19fdd0a6fd6bc2856d81fade52674",
+    "starter": "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e"
+  },
+  "startedAt": "2026-12-16T16:12:56Z",
+  "endedAt": "2026-12-16T18:06:47Z",
+  "exit": {
+    "status": "completed",
+    "code": 0
+  },
+  "timeoutMs": 5400000,
+  "turns": 17,
+  "tokens": {
+    "input": 14242,
+    "output": 1510792,
+    "cacheCreation": 2462652,
+    "cacheRead": 131885160
+  },
+  "costUsd": 40.479565600000036,
+  "loaded": {
+    "skills": [
+      "deep-research",
+      "holyagent:asking-questions",
+      "holyagent:babysit",
+      "holyagent:desktop-design",
+      "holyagent:dev-server",
+      "holyagent:hillclimb",
+      "holyagent:instruction-writing",
+      "holyagent:methods",
+      "holyagent:mobile-design",
+      "holyagent:orchestration",
+      "holyagent:setup",
+      "holyagent:state-mode",
+      "holyagent:tui-design",
+      "holyagent:user-busy",
+      "holyagent:version-control",
+      "holyagent:web-design",
+      "design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "workflow-authoring",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      "holyagent",
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring",
+      "cc-plugin-verbs"
+    ],
+    "agents": [
+      "claude",
+      "claude-code-guide",
+      "Explore",
+      "general-purpose",
+      "holyagent:default-inspector",
+      "holyagent:default-reader",
+      "holyagent:default-visual",
+      "holyagent:default-writer",
+      "holyagent:explorer-lookup",
+      "holyagent:explorer-map",
+      "holyagent:explorer-trace",
+      "holyagent:heavy-inspector",
+      "holyagent:heavy-reader",
+      "holyagent:heavy-visual",
+      "holyagent:heavy-writer",
+      "holyagent:holyagent",
+      "holyagent:librarian-lookup",
+      "holyagent:librarian-research",
+      "holyagent:light-reader",
+      "holyagent:light-writer",
+      "holyagent:reviewer-artifact",
+      "holyagent:reviewer-audit",
+      "holyagent:reviewer-code",
+      "holyagent:reviewer-security",
+      "holyagent:reviewer-testing",
+      "holyagent:reviewer-visual",
+      "holyagent:worker-debugging",
+      "holyagent:worker-implementation",
+      "holyagent:worker-integration",
+      "holyagent:worker-mechanical",
+      "holyagent:worker-operations",
+      "holyagent:worker-validation",
+      "holyagent:worker-visual",
+      "Plan",
+      "statusline-setup",
+      "web-fetch"
+    ]
+  },
+  "attempts": [
+    {
+      "startedAt": "2026-12-16T16:12:59Z",
+      "endedAt": "2026-12-16T16:38:53Z",
+      "outcome": "plan-limit",
+      "backoffMs": 186733
+    },
+    {
+      "startedAt": "2026-12-16T16:42:02Z",
+      "endedAt": "2026-12-16T18:06:47Z",
+      "outcome": "finished"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+.wave {
+  position: absolute;
+  left: 0;
+  display: block;
+  width: 200%;
+  pointer-events: none;
+  animation: drift 14s linear infinite;
+  will-change: transform;
+}
+
+.wave[data-reverse] {
+  animation-name: driftBack;
+  animation-duration: 22s;
+}
+
+.wave[data-paused] {
+  animation-play-state: paused;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes driftBack {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave,
+  .wave[data-reverse] {
+    animation: none;
+  }
+}

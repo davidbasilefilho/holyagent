@@ -1,0 +1,267 @@
+/* The unscheduled list and the agenda: open rows on the night ground, no boxes. */
+
+.section {
+  display: grid;
+  align-content: start;
+  gap: var(--s3);
+  min-width: 0;
+  border-radius: var(--r-md);
+}
+
+.section[data-drop-target] {
+  outline: 2px dashed var(--edge);
+  outline-offset: 8px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 44px;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-md);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.count {
+  color: var(--ink-soft);
+  font-size: var(--t-sm);
+  font-weight: 400;
+}
+
+.add {
+  padding-inline: var(--s3);
+  white-space: nowrap;
+}
+
+.hint,
+.empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  line-height: 1.45;
+  max-width: 34ch;
+}
+
+.empty {
+  font-size: var(--t-sm);
+}
+
+.list {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 60px;
+  padding: var(--s2) var(--s3) var(--s2) var(--s1);
+  border-radius: var(--r-sm);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color var(--quick) ease,
+    opacity var(--fade) ease;
+}
+
+.row:hover {
+  background: var(--face);
+}
+
+.row[data-selected] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+
+.row[data-moving] {
+  opacity: 0.4;
+}
+
+.grip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 44px;
+  color: var(--ink-soft);
+  cursor: grab;
+  touch-action: none;
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: var(--s1);
+  border-radius: 50%;
+  background: var(--cat);
+  color: var(--ground);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--s1) var(--s1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+  align-content: center;
+}
+
+.main:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.title {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.title[data-done] {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s3);
+  color: var(--ink-soft);
+  font-size: var(--t-xs);
+  line-height: 1.4;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The done checkbox: a 24px box with a 44px hit area. */
+.check {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--edge);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ground);
+  cursor: pointer;
+  transition:
+    background-color var(--quick) ease,
+    border-color var(--quick) ease;
+}
+
+.check::before {
+  position: absolute;
+  inset: -12px;
+  content: "";
+}
+
+.check[data-checked] {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.check:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.checkMark {
+  display: grid;
+  place-items: center;
+}
+
+/* A phone at 200% zoom: the rows give the title the room, and the grip makes way. The panel's
+   "Place on the dial" button and the keyboard remain for moving a task. */
+@container stage (max-width: 260px) {
+  .row {
+    gap: var(--s1);
+    padding: var(--s1) var(--s3) var(--s1) 0;
+  }
+
+  .grip {
+    display: none;
+  }
+
+  .row:has(> .grip) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .number {
+    margin-left: 0;
+  }
+
+  .meta {
+    justify-content: flex-start;
+  }
+}
+
+.dropNote {
+  display: none;
+  margin: 0;
+  padding: var(--s3);
+  border-radius: var(--r-sm);
+  background: var(--raised);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.section[data-drop-target] .dropNote {
+  display: block;
+}
+
+.now {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
+  color: var(--ink);
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.nowRule {
+  flex: 1;
+  height: 1px;
+  background: var(--ink);
+  opacity: 0.45;
+}

@@ -1,0 +1,170 @@
+/* The shelf: chips waiting under the band, and the place a block is dropped to leave it. */
+
+.shelf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px 20px 18px;
+  border: 2px dashed var(--control);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  container-type: inline-size;
+}
+
+@container (max-width: 36rem) {
+  .shelf {
+    padding: 16px 16px 14px;
+  }
+}
+
+.shelf[data-receiving] {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--sand-soft);
+  box-shadow: 0 0 0 4px var(--sand);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.count {
+  flex: 1 1 auto;
+  margin: 0;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+/* One column where the shelf is narrow, two where it has room; every chip as wide as its column. */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  min-width: 0;
+}
+
+.chip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px 8px 14px;
+  border: 1.5px solid var(--control);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 150ms ease-in-out;
+}
+
+.chip:hover {
+  transform: translateY(-2px);
+}
+
+.chip[data-selected] {
+  border-color: var(--ink);
+  border-width: 2.5px;
+  padding: 7.5px 15.5px 7.5px 13.5px;
+  box-shadow: 0 0 0 4px var(--sand);
+}
+
+.chip[data-lifted] {
+  border-style: dashed;
+  opacity: 0.35;
+}
+
+.title {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.length {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+/* On a very narrow shelf the length drops under the title instead of squeezing it. */
+@container (max-width: 15rem) {
+  .chip {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 8px;
+    padding-inline: 10px;
+    font-size: 0.875rem;
+  }
+
+  .length {
+    grid-column: 2;
+  }
+}
+
+.check {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--kelp);
+  color: #fff;
+}
+
+.empty,
+.hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.empty {
+  padding: 8px 0;
+}
+
+.hint {
+  margin-top: auto;
+}
+
+.shelf[data-receiving] .hint {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:hover {
+    transform: none;
+  }
+}
