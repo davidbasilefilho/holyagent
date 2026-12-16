@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 
 import { Effect, Schema } from "effect"
@@ -9,9 +9,14 @@ import {
   type CaptureReport,
   decodeCapture,
   decodeManifest,
+  decodeRunTelemetry,
   encodeCapture,
   encodeManifest,
+  encodeRoundTelemetry,
+  encodeRunTelemetry,
   type Manifest,
+  type RoundTelemetry,
+  type RunTelemetry,
 } from "./schema.ts"
 
 /** The file names inside a run's folder. */
@@ -20,6 +25,17 @@ export const MANIFEST_FILE = "manifest.json"
 export const CAPTURE_FILE = "capture.json"
 /** The measurements of a run's session, read from its stream. */
 export const METRICS_FILE = "metrics.json"
+/** The telemetry of a run: the HolyAgent build, the stream and the records' summary and split. */
+export const TELEMETRY_FILE = "telemetry.json"
+/**
+ * The folder, inside a run's folder, that holds the HolyAgent hook and CLI records of the run (the
+ * layout of the account's telemetry folder, `events/<machine id>/<day>.jsonl`). Only the run's own
+ * records are in it: the session wrote them to a telemetry folder of its workspace's own, which the
+ * runner moves here after the session.
+ */
+export const TELEMETRY_DIR = "telemetry"
+/** The derived telemetry of a whole round, in the round's folder. */
+export const ROUND_TELEMETRY_FILE = "telemetry-summary.json"
 /** The folder a run's agent works in. */
 export const WORKSPACE_DIR = "workspace"
 /** The folder capture stores screenshots and the video in. */
@@ -62,6 +78,18 @@ export const removePath = (path: string) =>
 /** Whether a file exists. */
 export const fileExists = (path: string) => io(path, () => Bun.file(path).exists())
 
+/** Whether a file or a folder exists (`fileExists` is for files: Bun does not see a folder). */
+export const pathExists = (path: string) =>
+  io(path, () =>
+    access(path).then(
+      () => true,
+      (cause: unknown) => {
+        if (isMissing(cause)) return false
+        throw cause
+      },
+    ),
+  )
+
 /**
  * Writes `text` to a new file and fails with {@link RecordExists} when the file is already there:
  * the create flag is exclusive, so two writers cannot both succeed and a record is never replaced.
@@ -91,6 +119,24 @@ export const writeMetrics = (dir: string, runId: string, metrics: SessionMetrics
     yield* writeOnce(join(dir, METRICS_FILE), text)
   })
 
+/** Writes the telemetry of a run once; a second write fails and changes nothing. */
+export const writeRunTelemetry = (dir: string, telemetry: RunTelemetry) =>
+  Effect.gen(function* () {
+    const text = yield* encodeRunTelemetry(telemetry)
+    yield* ensureDirectory(dir)
+    yield* writeOnce(join(dir, TELEMETRY_FILE), text)
+  })
+
+/**
+ * Writes the telemetry summary of a round. It is derived from the runs' records, so a later call
+ * replaces it with what the runs now say.
+ */
+export const writeRoundTelemetry = (dir: string, telemetry: RoundTelemetry) =>
+  Effect.gen(function* () {
+    const text = yield* encodeRoundTelemetry(telemetry)
+    yield* writeText(join(dir, ROUND_TELEMETRY_FILE), text)
+  })
+
 /** Writes the capture report of a run once; a second write fails and changes nothing. */
 export const writeCapture = (dir: string, report: CaptureReport) =>
   Effect.gen(function* () {
@@ -103,6 +149,18 @@ export const readManifest = (dir: string) => {
   const path = join(dir, MANIFEST_FILE)
   return io(path, () => readFile(path, "utf8")).pipe(
     Effect.flatMap((text) => decodeManifest(path, text)),
+  )
+}
+
+/** Reads the telemetry of a run folder; undefined when the run has none (it ran before). */
+export const readRunTelemetry = (dir: string) => {
+  const path = join(dir, TELEMETRY_FILE)
+  return Effect.tryPromise({
+    try: () => readFile(path, "utf8"),
+    catch: (cause) => (isMissing(cause) ? undefined : new BenchmarkFile({ path, cause })),
+  }).pipe(
+    Effect.flatMap((text) => decodeRunTelemetry(path, text)),
+    Effect.catch((error) => (error === undefined ? Effect.succeed(undefined) : Effect.fail(error))),
   )
 }
 

@@ -4,7 +4,12 @@ import { Effect, Option, Schema } from "effect"
 import { stopGroup } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { claudeArguments, type ConditionSetup, sessionEnvironment } from "./conditions.ts"
 import { HarnessFailed } from "./errors.ts"
-import { createMetricsReader, type SessionMetrics, type StreamTiming } from "./metrics.ts"
+import {
+  createMetricsReader,
+  type Phase,
+  type SessionMetrics,
+  type StreamTiming,
+} from "./metrics.ts"
 import type { Loaded, Tokens } from "./schema.ts"
 
 /** What a harness is asked to run: one session in one folder. */
@@ -40,6 +45,13 @@ export interface Finished {
   readonly loaded: Loaded | undefined
   /** What the stream measured, for the run's `metrics.json`. */
   readonly metrics: SessionMetrics
+  /**
+   * The session split into the stretches of its visions (see `Phase`); empty when the stream could
+   * not be timed.
+   */
+  readonly phases: ReadonlyArray<Phase>
+  /** The wall clock (epoch milliseconds) at the session's start; undefined when not timed. */
+  readonly startedAtMs: number | undefined
   readonly detail: string | undefined
 }
 
@@ -113,6 +125,9 @@ export interface SessionSummary {
   readonly costUsd: number | null
   /** What the stream measured: spend per model, subagents, denials and idle gaps. */
   readonly metrics: SessionMetrics
+  /** The stretches of the session's visions, when the stream was timed. */
+  readonly phases: ReadonlyArray<Phase>
+  readonly startedAtMs: number | undefined
   /** The final result event, if the session wrote one. */
   readonly result:
     | { readonly isError: boolean; readonly text: string; readonly apiErrorStatus: number | null }
@@ -183,7 +198,17 @@ export const parseSession = (text: string, timing?: StreamTiming): SessionSummar
     }
   }
   const metrics = reader.finish(timing)
-  return { loaded, turns, tokens: metrics.tokens, costUsd, metrics, result, rejected }
+  return {
+    loaded,
+    turns,
+    tokens: metrics.tokens,
+    costUsd,
+    metrics,
+    phases: timing === undefined ? [] : reader.phases(timing),
+    startedAtMs: timing?.beganAtMs,
+    result,
+    rejected,
+  }
 }
 
 /** How often the stream file's size is sampled while a session runs (see {@link StreamTiming}). */
@@ -235,6 +260,8 @@ export const classifySession = (summary: SessionSummary, end: ProcessEnd): Harne
     costUsd: summary.costUsd,
     loaded: summary.loaded,
     metrics: summary.metrics,
+    phases: summary.phases,
+    startedAtMs: summary.startedAtMs,
     detail: end.timedOut
       ? "the session passed its time limit and was stopped"
       : completed
@@ -312,10 +339,13 @@ export const claudeHarness = (
               const text = await Bun.file(input.sessionLog).text()
               resume(
                 Effect.succeed(
-                  classifySession(parseSession(text, { samples, endMs: Date.now() - began }), {
-                    exitCode: timedOut ? null : exitCode,
-                    timedOut,
-                  }),
+                  classifySession(
+                    parseSession(text, { samples, endMs: Date.now() - began, beganAtMs: began }),
+                    {
+                      exitCode: timedOut ? null : exitCode,
+                      timedOut,
+                    },
+                  ),
                 ),
               )
             },

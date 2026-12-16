@@ -1,7 +1,7 @@
 import { Effect, Option, Schema } from "effect"
 
 import { RecordInvalid } from "./errors.ts"
-import { Tokens } from "./schema.ts"
+import { type StreamSlice, Tokens, VISION_COUNT } from "./schema.ts"
 
 /**
  * A silence in the session's stream at least this long counts as an idle gap: the session waits for
@@ -84,6 +84,22 @@ export type Metrics = typeof Metrics.Type
 export interface StreamTiming {
   readonly samples: ReadonlyArray<{ readonly atMs: number; readonly bytes: number }>
   readonly endMs: number
+  /** The wall clock (epoch milliseconds) at the session's start, which places the stream in time. */
+  readonly beganAtMs?: number
+}
+
+/**
+ * One stretch of the session, from the first sign of one vision to the first sign of the next: the
+ * stretch before any vision (`vision` null) and then one for each vision in the order it first
+ * showed in the stream. Its times are milliseconds from the session's start, known to within the
+ * sampling of the stream (a few seconds).
+ */
+export interface Phase {
+  /** The vision (1 to {@link VISION_COUNT}) the stretch begins with; null before the first. */
+  readonly vision: number | null
+  readonly startMs: number
+  readonly endMs: number
+  readonly stream: StreamSlice
 }
 
 const Usage = Schema.Struct({
@@ -120,8 +136,24 @@ const AssistantEvent = Schema.Struct({
     id: Schema.optionalKey(Schema.String),
     model: Schema.optionalKey(Schema.String),
     usage: Schema.optionalKey(Usage),
+    content: Schema.optionalKey(Schema.Unknown),
   }),
 })
+
+const ToolUseBlock = Schema.Struct({
+  type: Schema.Literal("tool_use"),
+  name: Schema.String,
+  input: Schema.Record(Schema.String, Schema.Unknown),
+})
+
+/** The tools whose calls make a vision's files or folder: a read of one is no sign of it. */
+const MAKING_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "Bash"])
+
+/** The inputs of a tool call that name a place: where a vision's files or folder show up. */
+const PLACE_INPUTS = ["file_path", "path", "notebook_path", "command"] as const
+
+/** A vision's route folder in a path or command: `vision/3`, `vision/3/page.tsx`. */
+const VISION_PLACE = /(?:^|[\\/\s"'])vision[\\/]([1-9]\d*)(?!\d)/g
 
 const TaskStarted = Schema.Struct({
   type: Schema.Literal("system"),
@@ -165,6 +197,29 @@ const taskNotification = Schema.decodeUnknownOption(TaskNotification)
 const permissionDenied = Schema.decodeUnknownOption(PermissionDenied)
 const toolResultEvent = Schema.decodeUnknownOption(ToolResultEvent)
 const toolResultBlock = Schema.decodeUnknownOption(ToolResultBlock)
+const toolUseBlock = Schema.decodeUnknownOption(ToolUseBlock)
+
+/**
+ * The visions a tool call's inputs name by path or command (the number only: no text of the call is
+ * kept), each at most once.
+ */
+const visionsNamed = (content: unknown): ReadonlyArray<number> => {
+  if (!Array.isArray(content)) return []
+  const found = new Set<number>()
+  for (const item of content) {
+    const block = toolUseBlock(item)
+    if (Option.isNone(block) || !MAKING_TOOLS.has(block.value.name)) continue
+    for (const key of PLACE_INPUTS) {
+      const value = block.value.input[key]
+      if (typeof value !== "string") continue
+      for (const match of value.matchAll(VISION_PLACE)) {
+        const vision = Number(match[1])
+        if (vision <= VISION_COUNT) found.add(vision)
+      }
+    }
+  }
+  return [...found]
+}
 
 const amount = (value: number | undefined) =>
   value === undefined || !Number.isFinite(value) || value < 0 ? 0 : value
@@ -184,6 +239,11 @@ export interface MetricsReader {
   readonly add: (event: unknown, endByte: number) => void
   /** The measurements of what was added, timed when `timing` is given. */
   readonly finish: (timing?: StreamTiming) => SessionMetrics
+  /**
+   * The session split into its {@link Phase}s by when each vision first showed in the stream (a file
+   * written or a command run on its route folder), each with what the stream spent in it.
+   */
+  readonly phases: (timing: StreamTiming) => ReadonlyArray<Phase>
 }
 
 const bump = (counts: Record<string, number>, key: string) => {
@@ -209,14 +269,19 @@ const add = (to: ModelSpend, from: ModelSpend): ModelSpend => ({
 export const createMetricsReader = (): MetricsReader => {
   let result: typeof ResultEvent.Type | undefined
   let results = 0
-  const messages = new Map<string, { model: string; spend: ModelSpend }>()
+  const messages = new Map<string, { model: string; spend: ModelSpend; event: number }>()
   const tasks: Array<Task> = []
+  // For the phases: the event each vision first showed in, and the events of each kind.
+  const firstSeen = new Map<number, number>()
+  const spawnEvents: Array<number> = []
+  const denialEventIndexes: Array<number> = []
   const types: Record<string, number> = {}
   const denials: Record<string, number> = {}
   let denialEvents = 0
   const ends: Array<number> = []
   return {
     add: (event, endByte) => {
+      const index = ends.length
       ends.push(endByte)
       const final = resultEvent(event)
       if (Option.isSome(final)) {
@@ -226,10 +291,14 @@ export const createMetricsReader = (): MetricsReader => {
       }
       const assistant = assistantEvent(event)
       if (Option.isSome(assistant)) {
-        const { id, model, usage } = assistant.value.message
+        const { id, model, usage, content } = assistant.value.message
+        for (const vision of visionsNamed(content))
+          if (!firstSeen.has(vision)) firstSeen.set(vision, index)
         if (id !== undefined && model !== undefined && usage !== undefined)
           messages.set(id, {
             model,
+            // A message is spent where it began; its later events carry the same usage again.
+            event: messages.get(id)?.event ?? index,
             spend: {
               input: amount(usage.input_tokens),
               output: amount(usage.output_tokens),
@@ -255,6 +324,7 @@ export const createMetricsReader = (): MetricsReader => {
             state: "running",
           })
           bump(types, task.subagent_type ?? "unknown")
+          spawnEvents.push(index)
         }
         return
       }
@@ -269,6 +339,7 @@ export const createMetricsReader = (): MetricsReader => {
       const denied = permissionDenied(event)
       if (Option.isSome(denied)) {
         denialEvents += 1
+        denialEventIndexes.push(index)
         bump(denials, denied.value.tool_name ?? "unknown")
         return
       }
@@ -350,15 +421,69 @@ export const createMetricsReader = (): MetricsReader => {
         ...(timing === undefined ? {} : { idle: idleGaps(ends, timing) }),
       }
     },
+    phases: (timing) => {
+      const arrivals = arrivalsOf(ends, timing)
+      // The first line of each phase, in the order the visions first showed; the stretch before the
+      // first of them always exists.
+      const starts: Array<{ vision: number | null; event: number }> = [
+        { vision: null, event: 0 },
+        ...[...firstSeen]
+          .map(([vision, event]) => ({ vision, event }))
+          .toSorted((a, b) => a.event - b.event || a.vision - b.vision),
+      ]
+      return starts.map(({ vision, event }, position): Phase => {
+        const next = starts[position + 1]?.event ?? Number.POSITIVE_INFINITY
+        const within = (at: number) => at >= event && at < next
+        const spent = { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 }
+        let count = 0
+        for (const message of messages.values()) {
+          if (!within(message.event)) continue
+          count += 1
+          spent.input += message.spend.input
+          spent.output += message.spend.output
+          spent.cacheCreation += message.spend.cacheCreation
+          spent.cacheRead += message.spend.cacheRead
+        }
+        let idleGapCount = 0
+        let idleMs = 0
+        // The last entry of the arrivals is the session's end, which belongs to the last phase.
+        for (let line = Math.max(1, event); line < Math.min(next, arrivals.length); line += 1) {
+          const gap = gapBefore(arrivals, line)
+          if (gap === 0) continue
+          idleGapCount += 1
+          idleMs += gap
+        }
+        return {
+          vision,
+          startMs: position === 0 ? 0 : (arrivals[event] ?? 0),
+          endMs:
+            position + 1 < starts.length
+              ? (arrivals[starts[position + 1]?.event ?? 0] ?? timing.endMs)
+              : timing.endMs,
+          stream: {
+            tokens: {
+              input: Math.round(spent.input),
+              output: Math.round(spent.output),
+              cacheCreation: Math.round(spent.cacheCreation),
+              cacheRead: Math.round(spent.cacheRead),
+            },
+            messages: count,
+            subagentsSpawned: spawnEvents.filter(within).length,
+            denials: denialEventIndexes.filter(within).length,
+            idleGaps: idleGapCount,
+            idleMs,
+          },
+        }
+      })
+    },
   }
 }
 
 /**
- * The silences of a stream: each line's arrival is the first sample whose size reaches the line's
- * end, and the last line is followed by the session's end. A silence of {@link IDLE_GAP_MS} or more
- * is a gap. The samples are coarse (a few seconds), which a gap of a minute tolerates.
+ * When each line of the stream arrived, in milliseconds from the session's start: the first sample
+ * whose size reaches the line's end, and the session's end as a last entry.
  */
-const idleGaps = (ends: ReadonlyArray<number>, timing: StreamTiming) => {
+const arrivalsOf = (ends: ReadonlyArray<number>, timing: StreamTiming) => {
   const arrivals: Array<number> = []
   let sample = 0
   for (const end of ends) {
@@ -366,12 +491,27 @@ const idleGaps = (ends: ReadonlyArray<number>, timing: StreamTiming) => {
     arrivals.push(timing.samples[sample]?.atMs ?? timing.endMs)
   }
   arrivals.push(timing.endMs)
+  return arrivals
+}
+
+/** The gap before the line at `index`, when it is long enough to count as one; else 0. */
+const gapBefore = (arrivals: ReadonlyArray<number>, index: number) => {
+  const gap = (arrivals[index] ?? 0) - (arrivals[index - 1] ?? 0)
+  return gap < IDLE_GAP_MS ? 0 : gap
+}
+
+/**
+ * The silences of a stream (see {@link arrivalsOf}); a silence of {@link IDLE_GAP_MS} or more is a
+ * gap. The samples are coarse (a few seconds), which a gap of a minute tolerates.
+ */
+const idleGaps = (ends: ReadonlyArray<number>, timing: StreamTiming) => {
+  const arrivals = arrivalsOf(ends, timing)
   let gaps = 0
   let totalMs = 0
   let longestMs = 0
   for (let index = 1; index < arrivals.length; index += 1) {
-    const gap = (arrivals[index] ?? 0) - (arrivals[index - 1] ?? 0)
-    if (gap < IDLE_GAP_MS) continue
+    const gap = gapBefore(arrivals, index)
+    if (gap === 0) continue
     gaps += 1
     totalMs += gap
     longestMs = Math.max(longestMs, gap)

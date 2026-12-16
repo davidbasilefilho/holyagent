@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { mkdirSync, writeFileSync } from "node:fs"
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { recordRun } from "../../packages/runtime/src/telemetry/record.ts"
 import { baselineSetup, holyagentSetup } from "./conditions.ts"
 import { CaptureFailed, HarnessFailed, type PreflightFailed } from "./errors.ts"
+import { exportRound } from "./export.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
 import { decodeMetrics } from "./metrics.ts"
 import {
@@ -21,16 +23,21 @@ import {
   type RoundConfig,
   type RunnerDeps,
 } from "./runner.ts"
-import type { Manifest } from "./schema.ts"
+import { decodeRoundTelemetry, type Manifest } from "./schema.ts"
 import {
   METRICS_FILE,
   readCapture,
+  readRunTelemetry,
+  ROUND_TELEMETRY_FILE,
+  SESSION_FILE,
+  TELEMETRY_DIR,
   readManifest,
   roundCacheDirectory,
   runDirectory,
   writeCapture,
   writeManifest,
 } from "./store.ts"
+import { readRunRecords, roundTelemetry } from "./telemetry.ts"
 import { aCapture, aManifest, aMetrics } from "./testing.ts"
 
 const HOLYAGENT_LOADED = { skills: ["holyagent:web-design"], plugins: ["holyagent"], agents: [] }
@@ -49,6 +56,8 @@ const finished = (overrides: Partial<Finished> = {}): Finished => ({
   costUsd: 3.2,
   loaded: undefined,
   metrics: aMetrics(),
+  phases: [],
+  startedAtMs: undefined,
   detail: undefined,
   ...overrides,
 })
@@ -1139,5 +1148,269 @@ describe("the preflight", () => {
       await run(rig, { preflight: undefined })
       expect(rig.sessions.every((s) => s.maxTurns === undefined)).toBe(true)
     })
+  })
+})
+
+describe("telemetry of a run", () => {
+  /**
+   * A HolyAgent session that runs hooks and CLI commands as the runtime would, from the working
+   * directory it was given and an environment that holds the maintainer's home and plugin data
+   * folder (`account`); a baseline session loads no HolyAgent, so it records nothing.
+   */
+  const recording = (account: string, seen: Array<string>) => (input: HarnessInput) => {
+    if (input.setup.condition === "holyagent") {
+      seen.push(...[".holyagent-telemetry"].filter((name) => existsSync(join(input.cwd, name))))
+      const env = { HOME: account, CLAUDE_PLUGIN_DATA: join(account, "data"), ...input.env }
+      for (const command of ["hook session-start", "hook session-start", "intent show"])
+        Effect.runSync(
+          recordRun({
+            command,
+            durationMs: command === "intent show" ? 40 : 10,
+            exitCode: command === "intent show" ? 2 : 0,
+            ...(command === "intent show" ? { errorTag: "InvalidDraft" } : {}),
+            harness: "claude",
+            env,
+            cwd: input.cwd,
+          }),
+        )
+    }
+    return finished({
+      loaded: loadedFor(input),
+      startedAtMs: Date.now() - 1000,
+      phases: [
+        {
+          vision: null,
+          startMs: 0,
+          endMs: 500,
+          stream: { ...NO_SLICE, messages: 2 },
+        },
+        { vision: 1, startMs: 500, endMs: 5000, stream: { ...NO_SLICE, messages: 3 } },
+      ],
+    })
+  }
+
+  const NO_SLICE = {
+    tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
+    messages: 0,
+    subagentsSpawned: 0,
+    denials: 0,
+    idleGaps: 0,
+    idleMs: 0,
+  }
+
+  const identified: ReadonlyArray<ConditionPlan> = plans.map((plan) =>
+    plan.condition === "holyagent"
+      ? {
+          ...plan,
+          build: {
+            version: "0.5.0",
+            commit: "a".repeat(40),
+            ref: "dev",
+            channel: "release",
+            source: "packages/integrations/claude/dist/holyagent",
+            pluginHash: "e".repeat(64),
+          },
+        }
+      : plan,
+  )
+
+  test("a HolyAgent run records into a folder of its own run and never into the account's", async () => {
+    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
+    await mkdir(join(account, "data", "telemetry", ".git"), { recursive: true })
+    const seen: Array<string> = []
+    try {
+      await withRig(recording(account, seen), async (rig) => {
+        await run(rig, { plans: identified })
+        // The folder that opts the workspace in was there when the session started.
+        expect(seen).toEqual([".holyagent-telemetry"])
+        const dir = runDirectory(rig.out, "r1", "holyagent-web-r1")
+        // After the session the records sit in the run's own folder, out of the workspace.
+        expect(await exists(join(dir, "workspace", ".holyagent-telemetry"))).toBe(false)
+        const records = await Effect.runPromise(readRunRecords(dir))
+        expect(records.map(({ command }) => command)).toEqual([
+          "hook session-start",
+          "hook session-start",
+          "intent show",
+        ])
+        expect((await readdir(join(dir, TELEMETRY_DIR))).toSorted()).toEqual([
+          "events",
+          "machine.json",
+        ])
+        // The account's telemetry repository and home were not written.
+        expect(await readdir(join(account, "data", "telemetry"))).toEqual([".git"])
+        expect(await readdir(account)).toEqual(["data"])
+      })
+    } finally {
+      await rm(account, { recursive: true, force: true })
+    }
+  })
+
+  test("each run record carries its telemetry beside its metrics: HolyAgent summary, build and iterations", async () => {
+    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
+    try {
+      await withRig(recording(account, []), async (rig) => {
+        await run(rig, { plans: identified })
+        const telemetry = await Effect.runPromise(
+          readRunTelemetry(runDirectory(rig.out, "r1", "holyagent-web-r1")),
+        )
+        expect(telemetry).toMatchObject({
+          runId: "holyagent-web-r1",
+          condition: "holyagent",
+          build: { version: "0.5.0", commit: "a".repeat(40), channel: "release", ref: "dev" },
+          stream: { turns: 30, tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 } },
+          holyagent: {
+            status: "recorded",
+            records: 3,
+            total: { count: 3, failures: 1, totalMs: 60 },
+            hooks: { "hook session-start": { count: 2, failures: 0, totalMs: 20 } },
+            commands: { "intent show": { count: 1, failures: 1, p50Ms: 40, p95Ms: 40 } },
+            failuresByError: { InvalidDraft: 1 },
+          },
+        })
+        // The records all came after the first stretch began, within the second's window.
+        expect(telemetry?.iterations.map(({ vision }) => vision)).toEqual([null, 1])
+        const [before, first] = telemetry?.iterations ?? []
+        expect(before?.holyagent?.records).toBe(0)
+        expect(first?.holyagent?.records).toBe(3)
+        expect(first?.stream.messages).toBe(3)
+      })
+    } finally {
+      await rm(account, { recursive: true, force: true })
+    }
+  })
+
+  test("the baseline run has the stream part only and says it has no HolyAgent telemetry", async () => {
+    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
+    try {
+      await withRig(recording(account, []), async (rig) => {
+        await run(rig, { plans: identified })
+        const dir = runDirectory(rig.out, "r1", "baseline-web-r1")
+        const telemetry = await Effect.runPromise(readRunTelemetry(dir))
+        expect(telemetry).toMatchObject({
+          condition: "baseline",
+          build: null,
+          stream: { turns: 30 },
+          holyagent: { status: "none" },
+        })
+        expect(telemetry?.holyagent).toHaveProperty("reason")
+        expect(telemetry?.iterations.every(({ holyagent }) => holyagent === null)).toBe(true)
+        // No folder opted the baseline workspace in, and nothing was collected for it.
+        expect(await exists(join(dir, TELEMETRY_DIR))).toBe(false)
+        expect(await exists(join(dir, "workspace", ".holyagent-telemetry"))).toBe(false)
+      })
+    } finally {
+      await rm(account, { recursive: true, force: true })
+    }
+  })
+
+  test("a finished round derives its summary from the runs: per category, condition and round", async () => {
+    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
+    try {
+      await withRig(recording(account, []), async (rig) => {
+        await run(rig, { plans: identified, repeats: 2 })
+        const summary = await Effect.runPromise(
+          decodeRoundTelemetry(
+            "t",
+            await readFile(join(rig.out, "r1", ROUND_TELEMETRY_FILE), "utf8"),
+          ),
+        )
+        expect(summary.runs.map(({ runId, status }) => `${runId}:${status}`)).toEqual([
+          "baseline-web-r1:none",
+          "baseline-web-r2:none",
+          "holyagent-web-r1:recorded",
+          "holyagent-web-r2:recorded",
+        ])
+        expect(
+          summary.categories.map(({ category, condition }) => `${category}/${condition}`),
+        ).toEqual(["web/baseline", "web/holyagent"])
+        const holyagent = summary.conditions.find(({ condition }) => condition === "holyagent")
+        expect(holyagent).toMatchObject({
+          runs: 2,
+          withTelemetry: 2,
+          missing: 0,
+          recordedRuns: 2,
+          holyagent: { records: 6, total: { failures: 2 }, failuresByError: { InvalidDraft: 2 } },
+        })
+        expect(holyagent?.iterations.map(({ vision, runs }) => ({ vision, runs }))).toEqual([
+          { vision: null, runs: 2 },
+          { vision: 1, runs: 2 },
+        ])
+        expect(summary.total).toMatchObject({ runs: 4, withTelemetry: 4, recordedRuns: 2 })
+        expect(summary.total.stream.turns).toBe(120)
+        // The baseline adds its stream and no HolyAgent records.
+        const baseline = summary.conditions.find(({ condition }) => condition === "baseline")
+        expect(baseline).toMatchObject({ recordedRuns: 0, holyagent: { records: 0 } })
+      })
+    } finally {
+      await rm(account, { recursive: true, force: true })
+    }
+  })
+
+  test("a run recorded before telemetry existed is missing, never estimated", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await run(rig)
+        const dir = runDirectory(rig.out, "r1", "baseline-web-r1")
+        await rm(join(dir, "telemetry.json"))
+        const summary = await Effect.runPromise(roundTelemetry(rig.out, "r1"))
+        expect(summary.runs.find(({ runId }) => runId === "baseline-web-r1")?.status).toBe(
+          "missing",
+        )
+        const baseline = summary.conditions.find(({ condition }) => condition === "baseline")
+        expect(baseline).toMatchObject({ runs: 1, withTelemetry: 0, missing: 1 })
+        expect(baseline?.stream).toMatchObject({ turns: 0, costUsd: null })
+        expect(baseline?.iterations).toEqual([])
+      },
+    )
+  })
+
+  test("a HolyAgent session that left no records is warned about in the log", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await run(rig)
+        expect(rig.logs.some((line) => line.includes("no HolyAgent telemetry was recorded"))).toBe(
+          true,
+        )
+      },
+    )
+  })
+
+  test("the export carries the telemetry, its summary and the aggregates into the committed copy", async () => {
+    const account = await mkdtemp(join(tmpdir(), "benchmark-account-"))
+    const to = await mkdtemp(join(tmpdir(), "benchmark-export-"))
+    try {
+      await withRig(recording(account, []), async (rig) => {
+        await run(rig, { plans: identified })
+        await writeFile(join(runDirectory(rig.out, "r1", "holyagent-web-r1"), SESSION_FILE), "{}")
+        const folders = await Effect.runPromise(exportRound(rig.out, "r1", to))
+        expect(folders.map((folder) => folder.slice(to.length + 1)).toSorted()).toEqual([
+          "r1/baseline",
+          "r1/holyagent",
+        ])
+        const holyagent = join(to, "r1", "holyagent")
+        for (const name of [
+          "manifest.json",
+          "metrics.json",
+          "telemetry.json",
+          join("telemetry", "machine.json"),
+        ])
+          expect(await exists(join(holyagent, name))).toBe(true)
+        // The raw records and both summaries are in the copy; the transcript is not.
+        expect((await readdir(join(holyagent, "telemetry", "events"))).length).toBe(1)
+        expect(await exists(join(holyagent, SESSION_FILE))).toBe(false)
+        const summary = await Effect.runPromise(
+          decodeRoundTelemetry("t", await readFile(join(to, "r1", ROUND_TELEMETRY_FILE), "utf8")),
+        )
+        expect(summary.total.recordedRuns).toBe(1)
+        const copied = await Effect.runPromise(readRunTelemetry(holyagent))
+        expect(copied?.holyagent).toMatchObject({ status: "recorded", records: 3 })
+        expect(await exists(join(to, "r1", "baseline", "telemetry"))).toBe(false)
+      })
+    } finally {
+      await rm(account, { recursive: true, force: true })
+      await rm(to, { recursive: true, force: true })
+    }
   })
 })

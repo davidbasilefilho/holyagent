@@ -21,7 +21,7 @@ import {
   cronFor,
   registrationFailure,
   optedOut
-} from "./b8x9japk.js";
+} from "./0p64mnm3.js";
 import {
   errorMessage,
   errorDetail
@@ -29,7 +29,7 @@ import {
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./775bxagr.js";
+} from "./baen604p.js";
 import {
   version
 } from "./k3ax2fb9.js";
