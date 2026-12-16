@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0mxpe1zt0-4rmn",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer who records what each agent spent",
+    "kind": "writer"
+  },
+  "slug": "measure-and-only-measure-what-each",
+  "objective": "Measure, and only measure, what each delegated agent spends: assignment close records the agent's token use, and status shows the spend per Intent. The user approved measurement only: the hillclimb takes no cost guard and picks no tier by price, because managing usage is the harness's role and API prices are not the subscription. The figures let later changes be judged on evidence (a long session spent 549M cache-read tokens in specialists and 204M in the root).",
+  "state": "Ready",
+  "scope": [
+    "1) On assignment close (and accept where it closes), when the Assignment has a recorded agent and the host is Claude Code, find that agent's transcript (the subagent JSONL of the current session under the Claude projects folder; look at how packages/runtime/src/usage/claude.ts and load.ts locate and parse transcripts) and record on the Assignment its totals: input, cache read, cache write, output tokens, API calls, and an API-equivalent cost from packages/core/src/pricing (labelled as API-equivalent, not a bill). Missing or unreadable transcripts record nothing and never fail the close. Pi and Codex: record when their usage source gives per-agent totals cheaply, otherwise leave it absent. 2) status and intent show sum the recorded spend per Intent (tokens and API-equivalent cost); assignment show prints the per-Assignment figures. 3) Schema: optional fields decoded with the existing excess-property rules; old records decode unchanged. Records hold numbers only, never paths, so they stay portable. Docs (state, agent CLI output) and tests with fixture transcripts."
+  ],
+  "constraints": [
+    "Measurement only: no cost guard, no tier choice by price, no budget or warning text anywhere, and nothing in the root or specialist instructions asks the model to manage usage",
+    "A close must never fail or slow noticeably because of the measurement",
+    "Make no git writes at all and no edits under .git or .holyagent; report changed paths"
+  ],
+  "criteria": [
+    {
+      "text": "closing an Assignment whose agent has a Claude transcript records its input, cache read, cache write and output tokens, calls and API-equivalent cost, and a missing transcript records nothing without failing",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "status and intent show report the summed spend per Intent and assignment show reports the Assignment's figures",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "no instruction, hillclimb or routing text or code uses the figures to limit, warn or choose",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; old records still decode",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "test-run",
+    "gate-run"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-16T00:24:49.284Z"
+}
