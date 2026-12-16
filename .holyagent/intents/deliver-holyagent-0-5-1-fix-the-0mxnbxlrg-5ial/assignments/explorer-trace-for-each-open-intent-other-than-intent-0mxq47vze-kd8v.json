@@ -9,7 +9,7 @@
   },
   "slug": "for-each-open-intent-other-than-intent",
   "objective": "For each open Intent other than intent-0mxnbxlrg-5ial (the 0.5.1 Intent in use) and intent-0mxoogpup-luaa (reconcile extraction, active in another session), decide from evidence whether its work landed, was superseded by later work, or is still owed: intent-0mx36yiac-nmod, intent-0mx7wgtof-lxa2, intent-0mx975yx2-gcic, intent-0mxdewz74-r1mr, intent-0mxdhjgpv-w5re, intent-0mxgeqrdd-g791, intent-0mxj3oslp-069y, intent-0mxknz6l2-3xqc. Read each with the CLI's intent show (read only), then check the repository history of origin/dev and origin/main, merged PRs (gh api repos/davidbasilefilho/holyagent/pulls?state=closed) and later Intents.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read only: no edits, no version-control writes, no state commands other than intent show, assignment show and status"
@@ -33,9 +33,34 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
-    "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-16T12:37:14.282Z"
+    "agentId": "a2281652eb8aa237c",
+    "model": "haiku",
+    "effort": "medium",
+    "tier": "light",
+    "kind": "reader",
+    "startedAt": "2026-12-16T12:37:14.282Z",
+    "finishedAt": "2026-12-16T12:39:58.560Z"
+  },
+  "result": "result: 8 open Intents judged. 3 landed (0mxdhjgpv, 0mxgeqrdd, 0mxj3oslp), 5 owed (0mx36yiac, 0mx7wgtof, 0mx975yx2, 0mxdewz74, 0mxknz6l2). None superseded outright.\nchanged: none (read only; git fetch origin only)\nevidence:\n- Each of the eight Intents gets one verdict (landed, superseded or owed) with the deciding evidence: merged PR numbers and commits, or the later Intent or release that replaced it, or what is still missing: see the verdict list below.\n- For an owed Intent, the report states the concrete remaining work in one or two sentences, so it can join the 0.5.1 queue: each owed verdict below ends with its remaining work.\nverdicts:\n- intent-0mx36yiac-nmod: owed. PR #197 (feat/shared-skill-catalog) closed unmerged 2026-12-03; dev still ships 14 skill folders and no Context7-verification gate. Remaining: re-land the shared 11-name catalog and the anonymous Context7 gate in every integration.\n- intent-0mx7wgtof-lxa2: owed. #188 merged (d06c5cd17); no stack handling in the preview workflows. Remaining: extend preview eligibility to a PR chain on dev per the Intent's rules, then the required security review.\n- intent-0mx975yx2-gcic: owed. Kind-prefix drop landed (#238); packages/core/src/state/tree.ts still starts a new state branch from baseStart. Remaining: empty-root state branches and a cleanup commit for state branches carrying project files.\n- intent-0mxdewz74-r1mr: owed. Landed #235, #239, #243, #221, #343-#347; metrics c2, c4, c6 have no baseline or after numbers. Remaining: record baseline and after numbers or close with them.\n- intent-0mxdhjgpv-w5re: landed. #240, #241, #244, #245, #246, #249, #250, #262, #331. c7 (continuation question) has no code path found; 22 Assignments unaccepted.\n- intent-0mxgeqrdd-g791: landed. #253 (b286070f), #256, #280, #254, #220, #255, #278; shipped in 0.5.0 (29c79de8). H1-H6 not mapped.\n- intent-0mxj3oslp-069y: landed. Released as 0.5.0 (#292, 29c79de8, 2026-12-13); c8 unmeasured.\n- intent-0mxknz6l2-3xqc: owed to the 0.5.1 queue. Astra routing landed (#313, #335), gpt-6.3 guide (#341); GPT-6.2 text not changed for N2 and N4. Remaining: apply N2 and N4 to the GPT family instructions.\ncriteria: each of the eight Intents has one verdict with its deciding evidence; each owed Intent names its remaining work.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verdicts carry PR numbers and commits checked against origin/dev and origin/main",
+    "criteria": [
+      {
+        "criterion": "Each of the eight Intents gets one verdict (landed, superseded or owed) with the deciding evidence: merged PR numbers and commits, or the later Intent or release that replaced it, or what is still missing",
+        "support": "see the verdict list below."
+      },
+      {
+        "criterion": "For an owed Intent, the report states the concrete remaining work in one or two sentences, so it can join the 0.5.1 queue",
+        "support": "each owed verdict below ends with its remaining work."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "verdicts",
+        "support": "intent-0mx36yiac-nmod: owed. PR #197 (feat/shared-skill-catalog) closed unmerged 2026-12-03; dev still ships 14 skill folders and no Context7-verification gate. Remaining: re-land the shared 11-name catalog and the anonymous Context7 gate in every integration.; intent-0mx7wgtof-lxa2: owed. #188 merged (d06c5cd17); no stack handling in the preview workflows. Remaining: extend preview eligibility to a PR chain on dev per the Intent's rules, then the required security review.; intent-0mx975yx2-gcic: owed. Kind-prefix drop landed (#238); packages/core/src/state/tree.ts still starts a new state branch from baseStart. Remaining: empty-root state branches and a cleanup commit for state branches carrying project files.; intent-0mxdewz74-r1mr: owed. Landed #235, #239, #243, #221, #343-#347; metrics c2, c4, c6 have no baseline or after numbers. Remaining: record baseline and after numbers or close with them.; intent-0mxdhjgpv-w5re: landed. #240, #241, #244, #245, #246, #249, #250, #262, #331. c7 (continuation question) has no code path found; 22 Assignments unaccepted.; intent-0mxgeqrdd-g791: landed. #253 (b286070f), #256, #280, #254, #220, #255, #278; shipped in 0.5.0 (29c79de8). H1-H6 not mapped.; intent-0mxj3oslp-069y: landed. Released as 0.5.0 (#292, 29c79de8, 2026-12-13); c8 unmeasured.; intent-0mxknz6l2-3xqc: owed to the 0.5.1 queue. Astra routing landed (#313, #335), gpt-6.3 guide (#341); GPT-6.2 text not changed for N2 and N4. Remaining: apply N2 and N4 to the GPT family instructions."
+      }
+    ]
   },
   "createdAt": "2026-12-16T12:37:14.282Z"
 }
