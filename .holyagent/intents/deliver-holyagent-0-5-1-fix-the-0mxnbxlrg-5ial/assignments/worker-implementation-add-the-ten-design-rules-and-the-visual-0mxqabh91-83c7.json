@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0mxqabh91-83c7",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "the design critique rules across every model family"
+  },
+  "slug": "add-the-ten-design-rules-and-the-visual",
+  "objective": "Add the ten design rules and the visual-critique process change in /tmp/claude-0/s/580751953578/scratchpad/design-rules-proposal.md to HolyAgent's requirements tree and translate them into every model family's design-core and the platform design skills (web, desktop, mobile, TUI) where they apply, following the repository's requirements and write-skills skills and the instruction-writing rules. The maintainer approved them for 0.5.1.",
+  "state": "Running",
+  "scope": [
+    "requirements tree, family instruction files, platform design skills, coverage table and generated integrations only"
+  ],
+  "constraints": [
+    "No version-control writes; no edits under .git or .holyagent; report changed paths. mise is absent: run the gates and build steps directly (bun packages/runtime/scripts/codex-repository-skills.ts, bun packages/integrations/claude/build.ts, bun packages/integrations/pi/build.ts)."
+  ],
+  "criteria": [
+    {
+      "text": "Each of the ten rules and the critique process exists once as a requirement with an id in packages/runtime/src/instructions/requirements, phrased for any interface and platform with its failing symptom, extending rather than duplicating R-DESIGN-COMPOSITION, R-DESIGN-QUALITY and the motion rules",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every family (claude-5.5, glm-5.4, gpt-6, gpt-6.2, kimi-k3.1, minimax-m4) carries each new id in its own design-core or skill text translated per that family's guide, and the coverage table names each id",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The platform design skills' checklists and named quality axes gain the checks that apply to them (typography hierarchy, affordance honesty, subject scale, column balance, inferred targets) without making the skills longer than needed",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The generated integrations are rebuilt with the three build steps and the instruction, coverage and integration tests pass; tsrs, oxlint and oxfmt --check pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The text follows the instruction-writing rules: no mandatory steps without gain, no word counting, general rather than designbench-specific, consistent across families",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "targeted test run",
+    "per-family id table"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/instructions",
+    "packages/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T15:27:59.509Z"
+  },
+  "createdAt": "2026-12-16T15:27:59.509Z"
+}
