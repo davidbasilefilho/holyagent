@@ -9,7 +9,7 @@
   },
   "slug": "give-every-benchmark-round-category-run",
   "objective": "Give every benchmark round, category, run and iteration (vision) telemetry data drawn only from that round's runs, recorded apart from the maintainer's everyday HolyAgent telemetry, so rounds can be compared on efficiency as well as score",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Each run of the HolyAgent condition records HolyAgent telemetry (hook and CLI runs: command, duration, exit code, error tag, as docs/telemetry.md defines) into a telemetry folder of its own inside the run folder, with no remote, no sync and no background job, and never into the account telemetry repository; check how the plugin finds its data folder under the benchmark sandbox (CLAUDE_PLUGIN_DATA, HOME, HOLYAGENT_HOME) and whether recording works there today",
     "After a run, its records are summarised into a telemetry block in the run record (metrics.json or a sibling telemetry.json): per command and hook counts, failures by error tag, p50/p95/total durations, plus the stream metrics #351 already writes (spend, tokens per model, turns, agents, idle gaps, denials); the baseline condition, which has no HolyAgent, has the stream part only and says so",
@@ -66,5 +66,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T14:03:09.955Z"
+  },
   "createdAt": "2026-12-16T14:03:05.193Z"
 }
