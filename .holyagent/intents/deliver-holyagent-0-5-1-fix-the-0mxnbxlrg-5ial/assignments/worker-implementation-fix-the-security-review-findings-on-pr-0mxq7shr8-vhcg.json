@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxq7shr8-vhcg",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "fixer of the designbench sign-in and write-access review findings",
+    "kind": "writer"
+  },
+  "slug": "fix-the-security-review-findings-on-pr",
+  "objective": "Fix the security review findings on PR #354 so the maintainer can actually evaluate after a real GitHub sign-in, the write check binds to his immutable GitHub id, and strangers and anonymous callers leave no rows in D1",
+  "state": "Ready",
+  "scope": [
+    "H1: a real OAuth callback never stores githubLogin because auth.ts:42 sets input:false and Better Auth (parseAdditionalUserInputFromProviderProfile, better-auth/dist/db/schema.mjs:120-131) drops profile keys of input:false fields. Restore input:true (safe: update-user, sign-up and link-social are not routed; sign-in/social has no user-field channel; GitHub has no id token). Add a test that drives the real sign-in start and callback with GitHub fetch mocked (token, /user, /user/emails) and asserts the stored login and canEvaluate.",
+    "M1: bind writes to the immutable GitHub account id, not only the login name: store profile.id beside the login (or read account.account_id for provider github) and compare it with a Worker var DESIGNBENCH_ALLOWED_GITHUB_ID whose default in code is 39467981 (the maintainer's public GitHub id), keeping the login check as well; no new manual step for the maintainer.",
+    "M3: account.storeStateStrategy \"cookie\" so sign-in start writes no D1 row; databaseHooks.user.create.before refuses any user that is not the allowed id, so other GitHub users get no user, account or session rows; account.encryptOAuthTokens true. L1: for non-GET requests require Origin to match or Sec-Fetch-Site same-origin or none. L2: ensureAuthSecret selects first and inserts only when missing. L3: one NODE_ENV=production test (bad callbackURL refused). L4: unknown routes and methods answer 404, not 500."
+  ],
+  "constraints": [
+    "Work in /home/user/holyagent-designbench (branch feat/designbench-site, PR #354), only under packages/designbench and docs/benchmark.md. Verify each Better Auth option against the installed 1.7.30 source in node_modules before relying on it. AGENTS.md rules. No version-control writes; no edits under .git or .holyagent; report changed paths. mise is absent: run tsrs, oxlint, oxfmt --check, bun test packages/designbench and the site build directly."
+  ],
+  "criteria": [
+    {
+      "text": "A real sign-in through the callback (GitHub mocked) stores the login and id, and the allowed account can write while another GitHub account cannot and leaves no rows",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Writes require the allowed immutable GitHub id as well as the login, with the id defaulting to the maintainer's and configurable by a Worker var",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Sign-in start writes no D1 row, OAuth tokens are stored encrypted, non-GET requests need a matching Origin or same-origin Sec-Fetch-Site, reads no longer insert the secret when it exists, and unknown routes answer 404",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fix has a test that fails without it, including one production-mode test; tsrs, oxlint, oxfmt --check, the designbench tests and the build pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "targeted test run"
+  ],
+  "ownershipPaths": [
+    "packages/designbench",
+    "docs/benchmark.md"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-designbench"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxq4zr9w-xe8x",
+  "createdAt": "2026-12-16T14:17:14.468Z"
+}
