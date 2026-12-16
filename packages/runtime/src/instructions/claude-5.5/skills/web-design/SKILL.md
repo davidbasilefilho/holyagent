@@ -31,8 +31,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 ### Actions and hierarchy
 
 - One primary action per view, visibly dominant over the rest.
-- A destructive action is not a big red button by default; the strong styling sits inside its confirmation. Capture the confirmation step.
-- Destructive actions are confirmed or undoable. (behavior check)
+- A destructive action is confirmed or undoable (behavior check), and it is not a big red button by default: the strong styling sits inside its confirmation, so capture the confirmation step.
 
 ### Semantics and input
 
@@ -42,7 +41,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
 - A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
-- Pointer targets are at least 24 by 24 px, including shapes on charts and dials; grow the hit area, not the drawing. (behavior check)
+- Pointer targets are at least 24 by 24 px, including shapes on charts and dials; where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px, the fingertip size that Apple's guidelines and WCAG 2.5.5 set. Grow the hit area, not the drawing. (behavior check)
 
 ### Content edge cases
 
@@ -78,4 +77,4 @@ The brief's own words win over this list. Unless the brief asks for it, and with
 
 ## Capture checklist
 
-For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing.
+For a new page or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture at phone, tablet and desktop widths. For each, capture light and dark, reduced motion on, and 200% text zoom; also a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action, a failed form submit, the main view at desktop width with each side panel scrolled to its end, each popover, menu, sheet and dialog open, a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing. Add, at phone width, the main task mid-gesture with the work object and its source both in view, and an automated accessibility scan (axe) at every width.

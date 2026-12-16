@@ -12,7 +12,7 @@ import"./vsmsncqb.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./gfmc6nfc.js";
+} from "./v1gf59t4.js";
 import"./0sncb949.js";
 import {
   firstNonEmpty2,

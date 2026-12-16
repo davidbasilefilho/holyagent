@@ -235,6 +235,17 @@ Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condi
 
 `bun scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>]` writes that copy (`--to` defaults to `benchmark/rounds` of this repository): it derives the round's telemetry summary again from the runs first, then copies each run (named for its condition when the round has one run of it, else the run's id) with its manifest, prompt, settings, capture, metrics, telemetry and records, `source` and `site`, and the round's `telemetry-summary.json`, `round.json` and `judge/`. The copy keeps to the repository's own rules, so it commits as it is: `source` leaves out raster images outside the app's folders (`app`, `public`, `src`, `assets`, `components`), which are an agent's scratch screenshots, and nested Oxfmt configs (`.oxfmtrc.json`), which would change how the repository's formatter reads the folder; the session's `.holyagent/` state, which no tracked path may sit under, is bundled unchanged into `source/holyagent-state.json`; and a file whose committed path passes 120 characters (`scripts/repo-paths.ts`), a hashed font name in the static export for example, is renamed to a short hash of its name, with the old name replaced in every text file of the run's copy that names it, so the site still loads it. A folder too long to fix that way stops the export with the paths named. Rounds 1 and 2 were committed before telemetry existed and stay as they are: their runs are `missing` in any summary made over them.
 
+### Requirements from judged rounds
+
+A judged round's ranked defects feed the design requirements in `packages/runtime/src/instructions/requirements/`, generalized so they hold for any brief and platform. The next round's report is checked against the defect ids each requirement answers.
+
+| Round           | Requirement                                                                                                                                                            | Defects it answers                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `2026-12-web-3` | R-DESIGN-STABLE: UI that appears on an action overlays, anchors or takes reserved space, so nothing in view or under a drag moves                                      | A2-1, A5-4 (and B5-29)                                      |
+| `2026-12-web-3` | R-WEB-TOUCH-TARGET and R-MOBILE-TARGET-SIZE: 44 by 44 px targets where touch is the input, the hit area grown and not the drawing                                      | A1-2, A4-12, A5-8 (and B5-19, B2-27)                        |
+| `2026-12-web-3` | R-DESIGN-LABEL-IN-NAME: the accessible name contains the visible label, checked by an automated accessibility scan at every width                                      | A1-11, A2-3, A5-8 (and B1-12, B4-11)                        |
+| `2026-12-web-3` | R-DESIGN-REACH: at the narrowest size, the work object and its source are both reachable during a gesture, live state stays in view and a time-based view opens at now | A3-6, A4-7, A2-9, A1-13 (and B3-5, B5-6, B5-8, B1-7, B4-17) |
+
 ## The results site
 
 `packages/designbench` is the results site, served at `https://designbench.holyagent.workers.dev`. It is built from the committed rounds, so a recorded round shows up after it lands on `dev`.
