@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-365-git-diff-origin-dev-head",
   "objective": "Review PR #365 (git diff origin/dev...HEAD in /home/user/holyagent-tv2): can any free text (prompt text, file paths, repository or branch names, MCP server or custom agent names, account ids, host names) reach an encoded session or summary through any field, normalizer, key, label or README; and are merge, mergeAll and the histogram math correct",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>). Make no version-control writes."
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T23:44:59.884Z"
+  },
   "createdAt": "2026-12-16T23:44:58.976Z"
 }
