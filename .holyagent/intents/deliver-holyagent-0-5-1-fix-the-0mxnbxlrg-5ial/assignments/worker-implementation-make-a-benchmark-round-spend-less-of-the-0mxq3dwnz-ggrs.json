@@ -9,7 +9,7 @@
   },
   "slug": "make-a-benchmark-round-spend-less-of-the",
   "objective": "Make a benchmark round spend less of the maintainer's Claude plan without weakening the comparison, so round 2026-12-web-3 can run before the 0.5.1 release: reuse a stored baseline run when its cell is unchanged, preflight a round cheaply, and measure each run from its session stream, using rounds 2026-12-web-1 and 2026-12-web-2 in benchmark/rounds. Work tree ../holyagent-bench-cost (branch feat/benchmark-round-cost from dev).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "scripts/benchmark (runner, manifest, conditions), docs/benchmark.md, benchmark/hillclimb.md only if the check commands change",
     "Run this as a hillclimb (load the hillclimb skill): the metric is the plan usage of one round (cost and tokens per condition and for the judge), the baseline is round 2026-12-web-2 from its committed records, each change is kept only if the estimate from the same records shows it lowers that usage without weakening the comparison"
@@ -74,5 +74,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxop4f41-6xst",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T12:46:58.436Z"
+  },
   "createdAt": "2026-12-16T12:13:55.487Z"
 }
