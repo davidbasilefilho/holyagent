@@ -10,7 +10,7 @@
   },
   "slug": "add-three-general-motion-rules-taken",
   "objective": "Add three general motion rules, taken from the maintainer's words, to HolyAgent's design skills (web-design, mobile-design, desktop-design, and tui-design only where a rule applies to a terminal) in every model family, through the requirements tree, so any interface an agent builds or reviews gets them: (1) origin-aware transitions and animations, pivoting at the element or point that triggered them; (2) every enter transition or animation has a matching exit, for every overlay or transient element (dropdown, popover, sheet, dialog, toast, tooltip, menu and the like), each with motion that suits that element; (3) when an element changes size to fit a new step or more content (an expanding sidebar, a growing popover, a dialog's next step), the resize is animated and the content is laid out at its final size from the start and revealed as the element grows, so text never re-wraps, shifts or pops in mid-animation. Work tree ../holyagent-motion-rules (branch feat/motion-origin-exit-resize from dev).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Requirements tree under packages/runtime/src/instructions/requirements (design-core or the design skills' requirement file), each family's skills/{web,mobile,desktop,tui}-design/SKILL.md under packages/runtime/src/instructions/<family>/, the coverage table, and the generated plugins rebuilt by mise run build. Follow the repository skills .claude/skills/requirements/SKILL.md and .claude/skills/write-skills/SKILL.md and each family's guide."
   ],
@@ -62,7 +62,41 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T12:11:25.683Z"
+    "startedAt": "2026-12-16T12:11:25.683Z",
+    "finishedAt": "2026-12-16T13:10:12.066Z"
+  },
+  "result": "result: Three motion rules added as requirements R-DESIGN-MOTION-ORIGIN, R-DESIGN-MOTION-EXIT and R-DESIGN-MOTION-RESIZE in the shared design core of all six families with text of their own (gpt-6.3 has none), inlined into every design skill; the web line on animated properties now allows a clip or mask that reveals a resize; plugins rebuilt.\n\nevidence:\n  Each of the three rules (origin-aware pivot, enter paired with exit with element-appropriate motion, animated resize with content laid out at final size and revealed without reflow) is a requirement in the requirements tree and appears in web-design, mobile-design and desktop-design of every family, worded for a model to check on a render: requirements/design-core/core.md holds R-DESIGN-MOTION-ORIGIN, -EXIT and -RESIZE; each family's design-core/core.md carries three bullets with a symptom each and a mid-transition frame check, inlined into web-, mobile- and desktop-design (generated pi and claude dist skills); design-skills and coverage tests assert the core text is inside each skill.\n  tui-design gets only the rules that apply to a terminal, or the report says why none does: all three reach tui-design through the shared core; the report explains rule 1 barely applies to a cell grid while rules 2 and 3 apply to any animated terminal panel or popup, and the rules apply only where the program animates.\n  The coverage table covers each new requirement id in every family and the requirements skill's build and verify steps pass: coverage.ts QUALITY_AXES_COVERAGE has the three ids with their phrases, spread into all six families; requirements, instructions, skills and integrations tests 1498 pass, 0 fail.\n  mise run build regenerates the plugins with no other drift, and mise run check, lint, fmt:check and the instruction tests pass: the three build steps run directly (mise absent), git status shows only instruction sources, generated skills, bundled scripts and the two codex generated JSON files; tsrs --noEmit, oxlint and oxfmt --check exit 0.\n  Each rule is one short sentence or two with its reason, in the skill's existing voice: each bullet is one or two sentences plus a symptom, in Quality floor.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/motion-rules.diff\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Rules read correct and general; coverage and skill tests pass; CI runs the full suite",
+    "criteria": [
+      {
+        "criterion": "Each of the three rules (origin-aware pivot, enter paired with exit with element-appropriate motion, animated resize with content laid out at final size and revealed without reflow) is a requirement in the requirements tree and appears in web-design, mobile-design and desktop-design of every family, worded for a model to check on a render",
+        "support": "requirements/design-core/core.md holds R-DESIGN-MOTION-ORIGIN, -EXIT and -RESIZE; each family's design-core/core.md carries three bullets with a symptom each and a mid-transition frame check, inlined into web-, mobile- and desktop-design (generated pi and claude dist skills); design-skills and coverage tests assert the core text is inside each skill."
+      },
+      {
+        "criterion": "tui-design gets only the rules that apply to a terminal, or the report says why none does",
+        "support": "all three reach tui-design through the shared core; the report explains rule 1 barely applies to a cell grid while rules 2 and 3 apply to any animated terminal panel or popup, and the rules apply only where the program animates."
+      },
+      {
+        "criterion": "The coverage table covers each new requirement id in every family and the requirements skill's build and verify steps pass",
+        "support": "coverage.ts QUALITY_AXES_COVERAGE has the three ids with their phrases, spread into all six families; requirements, instructions, skills and integrations tests 1498 pass, 0 fail."
+      },
+      {
+        "criterion": "mise run build regenerates the plugins with no other drift, and mise run check, lint, fmt:check and the instruction tests pass",
+        "support": "the three build steps run directly (mise absent), git status shows only instruction sources, generated skills, bundled scripts and the two codex generated JSON files; tsrs --noEmit, oxlint and oxfmt --check exit 0."
+      },
+      {
+        "criterion": "Each rule is one short sentence or two with its reason, in the skill's existing voice",
+        "support": "each bullet is one or two sentences plus a symptom, in Quality floor."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/motion-rules.diff"
+      }
+    ]
   },
   "createdAt": "2026-12-16T12:11:21.680Z"
 }
