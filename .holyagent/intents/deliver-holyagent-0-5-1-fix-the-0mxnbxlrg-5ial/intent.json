@@ -157,7 +157,8 @@
       "2026-12-16 13:25Z: motion rules accepted (assignment-0mxq3alzk-0hu4) and opened as PR #352 (R-DESIGN-MOTION-ORIGIN, -EXIT, -RESIZE in the shared design core of every family). Open and watched: #349, #351, #352. Running: designbench site (xe8x), cloud dev plugin (v957).",
       "2026-12-16 13:30Z: cloud dev plugin accepted (assignment-0mxq44sjt-v957) and opened as PR #353 (setup claude --cloud writes the channel ref marketplace and enables holyagent@holyagent; doctor and SessionStart report a plugin that differs from the channel). #352 merged dev and rebuilt dist after a conflict. Once #353 is in dev: the maintainer turns off the synced HolyAgent in claude.ai plugin settings, the new session runs setup claude --cloud --channel dev, and every later round runs there.",
       "2026-12-16 13:22Z: merged into dev: #349 state mode branch for every clone (a7cc5c4, green after one rerun of the telemetry marker test) and #351 benchmark round cost (d6966f7). Open: #352 motion rules, #353 cloud dev plugin. Running: designbench site (xe8x).",
-      "2026-12-16 13:31Z: #352 motion rules merged into dev (6466ce8). Open: #353 cloud dev plugin (check running). Running: designbench site (xe8x)."
+      "2026-12-16 13:31Z: #352 motion rules merged into dev (6466ce8). Open: #353 cloud dev plugin (check running). Running: designbench site (xe8x).",
+      "2026-12-16 13:46Z: #353 cloud dev plugin merged into dev (35f6e47). The Default environment setup script already runs bunx holyagent@dev setup claude --cloud --channel dev before Claude starts, so once the Dev workflow publishes 35f6e47 as holyagent@dev, a new cloud session writes the dev marketplace and enables holyagent@holyagent; the maintainer turns off the synced HolyAgent in claude.ai plugin settings. Per his order the fresh session starts at step 4 (new rounds), after the designbench site is live and one round has run from this session."
     ]
   },
   "createdAt": "2026-12-14T13:49:52.876Z"
