@@ -5,6 +5,7 @@ import type { PiProviderSelection } from "../config/schema.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { reportBrowserUse } from "./browser-use.ts"
 import { applyCapabilityChoices } from "./capabilities.ts"
+import { savedChannel } from "./channel.ts"
 import { CTX7_MISE_UNVERIFIED, findManagedCtx7, lookupCtx7 } from "./context7.ts"
 import { installCtx7Anonymously, verifyCtx7Anonymous } from "./ctx7-anonymous.ts"
 import { deviceToolchains } from "./device-toolchains.ts"
@@ -34,6 +35,7 @@ import { type Scope, settingsFile } from "./scope.ts"
 import {
   type CacheTtl,
   type ClaudeChoices,
+  cloudPluginNote,
   compactionOverride,
   mergeUserSettings,
   undoUserSettings,
@@ -208,12 +210,14 @@ export interface SetupOptions {
  * except that when the capability choices cannot be saved the Pi packages, tool settings and T3
  * steps are not run, so no package changes without the config that explains it. On a dry run
  * nothing is installed or written, and the lines say what would be. In a claude.ai cloud session
- * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged without the
- * marketplace and plugin entries, which claude.ai syncs itself; a `~` line says so. With `undo`
- * only settings change: the values setup recorded adding are removed from the chosen scope's file
- * and from the Pi tool settings files ({@link undoPiToolSettings}) and T3's
- * ({@link undoT3Settings}); ctx7 and the Pi packages stay installed. A `project` or `local` target
- * that is a symlink is refused with a `!` line and nothing is written to the settings.
+ * (or with `cloud`) ctx7 is installed like anywhere else and the settings are merged with the
+ * marketplace and plugin entries of the saved release channel: none for `latest` or no channel,
+ * which claude.ai syncs itself, the channel's plugin for `dev` or an exact version; a `~` line says
+ * which (see {@link cloudPluginNote}). With `undo` only settings change: the values setup recorded
+ * adding are removed from the chosen scope's file and from the Pi tool settings files
+ * ({@link undoPiToolSettings}) and T3's ({@link undoT3Settings}); ctx7 and the Pi packages stay
+ * installed. A `project` or `local` target that is a symlink is refused with a `!` line and nothing
+ * is written to the settings.
  */
 export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: SetupOptions) {
   const scope = options.scope ?? "user"
@@ -308,6 +312,8 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
   }
   const cloud = inCloudSession(env)
   const cloudSettings = cloud || options.cloud === true
+  // The channel the person chose picks the plugin a cloud session loads, so it is read only there.
+  const channel = cloudSettings ? yield* savedChannel(env) : undefined
   const piLauncher = {
     cwd: piOptions.cwd,
     ...(piOnly ? { t3Settings: t3SettingsFile(env) } : {}),
@@ -572,19 +578,14 @@ export const setup = Effect.fn("setup")(function* (sourceEnv: Env, options: Setu
                 subagentCacheTtl: options.subagentCacheTtl,
                 ...(options.claude === undefined ? {} : { choices: options.claude }),
                 cloud: cloudSettings,
+                ...(channel === undefined ? {} : { channel }),
                 shared: scope === "project",
                 reapplyEffort: options.keepEffort !== true,
                 dryRun: options.dryRun,
               }).pipe(
                 Effect.map((lines) =>
                   cloudSettings
-                    ? [
-                        ...lines.slice(0, 1),
-                        hint(
-                          "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin",
-                        ),
-                        ...lines.slice(1),
-                      ]
+                    ? [...lines.slice(0, 1), hint(cloudPluginNote(channel)), ...lines.slice(1)]
                     : lines,
                 ),
                 // The user settings decide the compaction of every session, whatever scope ran.

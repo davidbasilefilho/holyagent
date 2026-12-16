@@ -4,6 +4,9 @@ import {
   fileSystem,
   RELEASE_CHANNEL_RULE,
   ReleaseChannel,
+  savedChannel,
+  pluginRef,
+  releaseCore,
   cmdExeArguments,
   isBatchFile,
   pathWithBunBin,
@@ -24,8 +27,9 @@ import {
   COMPACTION_ANSWERS,
   CLOUD_SETUP_COMMAND,
   CODEX_CLOUD_SETUP_COMMAND,
+  cloudFix,
   CACHE_TTLS
-} from "./8bqny94z.js";
+} from "./6j82sraf.js";
 import"./s3mydcev.js";
 import"./fksjh60z.js";
 import {
@@ -37,7 +41,7 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./3vmkg8d2.js";
+} from "./e36d9kvp.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -61,7 +65,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./teddc0am.js";
+} from "./xcn0sgxx.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,
@@ -95,17 +99,16 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./nf80mpzy.js";
+} from "./0ds0cmgx.js";
 import {
   Usage
 } from "./q15ep68z.js";
 import {
-  savedChannel,
   INTEGRATION_LABELS,
   integrationSwitch,
   integrationEnabled,
   shellLive
-} from "./kgffe2d9.js";
+} from "./1a71a9b2.js";
 import {
   SetupFailure,
   errorMessage,
@@ -116,7 +119,7 @@ import {
   installedScope,
   scopeNotices,
   describeScope
-} from "./5ksw3az5.js";
+} from "./qgwb435d.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -153,7 +156,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./ctygehz8.js";
+} from "./a1t4g05f.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -2719,6 +2722,7 @@ var runTerminalBrowse = fn("runTerminalBrowse")(function* (env, cwd, packageRoot
   return report;
 });
 
+import { readFileSync } from "fs";
 import { dirname as dirname4, join as join5 } from "path";
 var MAX_LINES = 3;
 var MAX_LINE = 200;
@@ -2745,6 +2749,38 @@ var recordCloudRun = (env, version, lines) => savedChannel(env).pipe(flatMap((ch
   };
   return writeFileAtomic(cloudRunFile(env), JSON.stringify(run));
 }), ignore);
+var readCloudRun = (env) => try_(() => readFileSync(cloudRunFile(env), "utf8")).pipe(map3((text) => getOrUndefined(decodeRun(text))), orElseSucceed(() => {
+  return;
+}));
+var decodeManifest = decodeUnknownOption(fromJsonString(Struct({ version: String2 })));
+var loadedPluginVersion = (env) => {
+  const root = env.CLAUDE_PLUGIN_ROOT;
+  return root === undefined || root === "" ? succeed3(undefined) : try_(() => readFileSync(join5(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(map3((text) => getOrUndefined(decodeManifest(text))?.version), orElseSucceed(() => {
+    return;
+  }));
+};
+var cloudPluginCheck = (env, running) => inCloudSession(env) ? gen(function* () {
+  const loaded = (yield* loadedPluginVersion(env)) ?? running;
+  return loaded === undefined ? undefined : comparePlugin(yield* readCloudRun(env), loaded);
+}) : succeed3(undefined);
+var comparePlugin = (run, loaded) => {
+  const channel = run?.channel ?? undefined;
+  if (run === undefined || channel === undefined || pluginRef(channel) === undefined)
+    return;
+  const have = releaseCore(loaded);
+  const want = releaseCore(run.version);
+  if (have === undefined || want === undefined)
+    return;
+  if (have === want)
+    return {
+      ok: true,
+      text: `the loaded plugin ${loaded} is the one channel ${channel} runs (${run.version})`
+    };
+  return {
+    ok: false,
+    text: `this session loaded the HolyAgent plugin ${loaded}, but channel ${channel} runs ${run.version}; ${cloudFix(channel)}, which writes the settings that load that plugin; if that line is already the setup script, turn off the HolyAgent plugin that claude.ai syncs from the account (it follows main) and start a new session`
+  };
+};
 import { randomUUID } from "crypto";
 import {
   chmod,
@@ -5521,7 +5557,7 @@ var TELEMETRY_FLAGS = {
 var TELEMETRY_NOTES = [
   "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
-  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default. Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
+  "--channel latest|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
 ];
 var TELEMETRY_ASK_NOTE = "interactive setup in a terminal, once its screen has applied the setup, asks the three telemetry questions (record, where to share the records, background sync) with the recommended answer first, unless a telemetry flag is given or a telemetry choice is already made (telemetry.enable, telemetry.autosync or a remote); when gh is installed and signed in it first looks for the account's private holyagent-telemetry repository and for other machines recorded there, and then confirms them in one line and asks only what is missing; --no-tui, --non-interactive and --dry-run never ask";
 var SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE;
@@ -5746,9 +5782,9 @@ var channelChoice = fn("channelChoice")(function* (args, usage) {
   })));
 });
 var withChannel = fn("withChannel")(function* (report, options) {
-  const step = yield* channelStep(options);
-  return step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok };
+  return withChannelStep(report, yield* channelStep(options));
 });
+var withChannelStep = (report, step) => step.lines.length === 0 ? report : { ...report, lines: beforeSummary(report.lines, step.lines), ok: report.ok && step.ok };
 var SUMMARY = /^(?:no changes|dry run: would .*|(?:added|replaced|removed) \d+(?:, (?:added|replaced|removed) \d+)*)$/;
 var beforeSummary = (lines, extra) => {
   const last = lines.at(-1);
@@ -5808,7 +5844,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       "internal Claude entry only: without --scope the scope is user, for the Claude Code settings and the Pi packages alike, unless your own uncommitted .claude/settings.local.json sets holyagent@holyagent to true under enabledPlugins, in a git work tree where git does not track that file, which makes both local (a tracked file, or a folder that is not a trusted git work tree, keeps user and a `~ scope:` line names the file and says --scope local targets it); an explicit false there stops the search and keeps user; a committed .claude/settings.json that enables the plugin never changes the scope, and a `~ scope:` line names the file and says --scope project targets it; the output starts with a `~ scope:` line naming the scope and, when inferred, the file; a symlinked local or project file is not read (a `~ scope:` line says so for local); a local file that is not a JSON object fails with a `!` line naming it and nothing runs",
       "internal Claude settings: setup records their keys, per settings file, in holyagent/setup-records.json under CLAUDE_CONFIG_DIR (else ~/.claude), outside the project",
       "--undo removes from the --scope file only what that record says setup added, and only while the value still equals what setup wrote: a changed value, and a key with no record (set before setup or by an earlier version), is kept and reported with `~`, so remove it by hand; permissions.deny loses only the entries setup added (earlier versions recorded WebSearch and WebFetch there, which --undo still takes back), and parent objects left empty are dropped; removed keys print `-` lines (`= nothing to remove` when absent); the file's record is cleared; at user scope it also removes the machine's background telemetry sync job with Bun.cron.remove, together with its launcher (the telemetry settings stay as they are); ctx7 and the Pi packages stay installed; honors --dry-run",
-      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins, which claude.ai syncs itself (so does --cloud outside one); a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
+      "a failed step is reported and the rest still run, and setup exits 1; in a claude.ai cloud session (CLAUDE_CODE_REMOTE=true) ctx7 is installed like anywhere else, while the Pi steps are skipped and settings are merged without extraKnownMarketplaces and enabledPlugins on the latest channel or none, because claude.ai syncs the plugin itself from main (so does --cloud outside one), and with them on the dev channel or an exact version, so the session loads that release's plugin; a cloud run, with --cloud or in a cloud session, prints the `!` line of a failed step and a `~ cloud:` note but exits 0, because the claude.ai environment's setup script stops the session from starting on a non-zero exit, and holyagent doctor still fails for what is missing",
       `capabilities: ${CAPABILITY_NAMES}; each is one switch of pi.features with the packages, tool settings and doctor check that follow from it (docs/pi/configuration.md); \`--<capability> true|false\` turns one on or off by writing pi.features.<key> to the HolyAgent config of the scope (the user's config.json for user, the project's .holyagent/config.json for project and local), only for a value that differs from what the config decides, and the Pi step then installs or removes its packages in the same run; a capability flag applies directly, without the screen, and is refused with --undo`,
       "--form headless|normal picks the form every capability is applied in; without it setup detects the machine (CI set, a claude.ai cloud session, or no DISPLAY or WAYLAND_DISPLAY on Linux means headless, else normal) and prints a `~ form:` line; the headless form does not offer the desktop capability; the normal form uses the official Cua Driver on PATH and does not install a Pi desktop package",
       "the T3 Code part of setup (the Pi provider, device access, new threads in worktrees and the keys it always applies) has two choices, new threads in worktrees and agent device access; the Pi provider is always on while pi.enable is true; public local setup offers simulator preparation even when prerequisites are missing, without selecting it for you",
@@ -5869,6 +5905,18 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
           hint: `Usage: holyagent ${usage}`
         });
       const telemetryHarness = target === "claude" || target === "pi" ? target : harnessOf(env);
+      const channelOptions = {
+        env,
+        choice: channel,
+        dryRun: booleanFlag(args, "dry-run"),
+        remind: cloudRun,
+        ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
+      };
+      let channelApplied;
+      const channelOnce = fn("channelOnce")(function* () {
+        channelApplied ??= yield* channelStep(channelOptions);
+        return channelApplied;
+      });
       const withTelemetryStep = (report, ask = false) => withTelemetry(report, {
         env,
         harness: telemetryHarness,
@@ -5878,13 +5926,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
         undo: booleanFlag(args, "undo") && resolved.scope === "user",
         cloud: cloudRun,
         remind: telemetryHarness === "claude" && !t3Workflow && !cloudRun && !booleanFlag(args, "undo")
-      }).pipe(flatMap((applied) => booleanFlag(args, "undo") ? succeed3(applied) : withChannel(applied, {
-        env,
-        choice: channel,
-        dryRun: booleanFlag(args, "dry-run"),
-        remind: cloudRun,
-        ...installedPackageRoot === undefined ? {} : { installedPackageRoot }
-      })));
+      }).pipe(flatMap((applied) => booleanFlag(args, "undo") ? succeed3(applied) : map3(channelOnce(), (step) => withChannelStep(applied, step))));
       const flagged = {
         worktrees: yield* switchFlag(args, "worktrees", usage),
         deviceAccess: yield* switchFlag(args, "device-access", usage)
@@ -5936,6 +5978,12 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
       let piReviewGeneration = 0;
       const apply = (choices, chosen, notes = [], selected) => gen(function* () {
         const selectedTarget = selected?.target ?? target;
+        const cloudApply = selected === undefined && cloudRun && !booleanFlag(args, "undo");
+        if (cloudApply)
+          yield* channelOnce();
+        const preview = cloudApply && booleanFlag(args, "dry-run") && channel !== undefined && channel !== (yield* savedChannel(env)) ? [
+          hint(`cloud: this preview shows the plugin entries of the saved channel, not of --channel ${channel}; a run without --dry-run saves it first`)
+        ] : [];
         const capture = selected?.reviewPiProfile === "capture";
         const generation = capture ? ++piReviewGeneration : piReviewGeneration;
         if (capture)
@@ -5975,6 +6023,7 @@ var setupCommand = (target, usage = INTERNAL_USAGE) => {
             hint(`scope: ${describeScope(resolved)}`),
             ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
             ...notes,
+            ...preview,
             ...report.lines
           ]
         };
@@ -6140,7 +6189,7 @@ var SETUP_COMMANDS = [
     flags: { scope: "string", fix: "boolean", form: "string" },
     stateless: true,
     positionals: 0,
-    run: ({ args, env, cwd, t3Workflow }) => gen(function* () {
+    run: ({ args, env, cwd, t3Workflow, surface }) => gen(function* () {
       const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag("SetupFailure", (error) => succeed3(error)));
       if (resolved instanceof SetupFailure) {
         return printed({ lines: [fail("scope", resolved.message)], ok: false });
@@ -6152,12 +6201,16 @@ var SETUP_COMMANDS = [
         scope: resolved.scope,
         form
       });
+      const plugin = !t3Workflow && (yield* integrationEnabled(env, "claude")) ? yield* cloudPluginCheck(env, surface === "public" ? undefined : version) : undefined;
+      const pluginLine = plugin === undefined ? [] : [(plugin.ok ? pass : fail)("plugin", plugin.text)];
       return printed({
         ...report,
+        ok: report.ok && plugin?.ok !== false,
         lines: [
           pass("scope", describeScope(resolved)),
           ...scopeNotices(resolved).map((notice) => hint(`scope: ${notice}`)),
-          ...report.lines
+          ...report.lines,
+          ...pluginLine
         ]
       });
     }).pipe(provide(shellLive(env)))
@@ -6269,7 +6322,7 @@ var PUBLIC_SETUP_COMMANDS = [
       "Install the Claude Code plugin separately. Setup adds missing settings and keeps existing values, except the root's effort below.",
       "setup also writes the root agent, agent holyagent:holyagent, where unset, in every scope (a different agent you set stays), and HolyAgent's compaction default where unset: autoCompactWindow 400000 and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE 97, in the user and local scopes, and the root's effort, modelSettings effortLevel high for claude-opus-5-5 and claude-fable-5-2 and xhigh for claude-sonnet-5-5, in the same scopes. A value you set stays, except the root's effort, which each setup run sets again and reports with `~ ... replaced` (--keep-effort leaves a model's existing entry alone); between runs the model and the effort stay yours to change. --undo removes these only while they still hold what setup wrote, and cannot restore a replaced value.",
       "--scope project writes the compaction default to the shared .claude/settings.json only when you answer --compaction apply; --compaction keep records that you declined, and an unanswered question is a note, never a missing setting. When your user settings override the 400000 window (a larger modelSettings autoCompactWindow, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env), setup prints one note that suggests /autocompact auto all, or --compaction keep to hold the larger window and stop the session-start reminder; it prints nothing while the default holds.",
-      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session: no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
+      `--cloud (chosen automatically when CLAUDE_CODE_REMOTE=true) writes the settings for a claude.ai cloud session. On the latest channel, or with none chosen, that is no extraKnownMarketplaces and enabledPlugins, because claude.ai syncs the plugin itself from main. With --channel dev (or a saved dev channel) it writes extraKnownMarketplaces.holyagent as the GitHub repository at ref dev and enabledPlugins holyagent@holyagent true and holyagent@synced false, so the session loads the dev plugin and not the copy claude.ai syncs; with an exact version the ref is that release's tag, holyagent-<version>. A value you set stays, \`--undo\` removes only what setup recorded writing, and the cloud setup line carries \`--channel\`, so the run saves the channel first. \`holyagent doctor\` and the SessionStart line report a cloud session whose loaded plugin is not that channel's release; if the synced copy is still the one that loads, turn it off in the claude.ai plugin settings. Add \`${CLOUD_SETUP_COMMAND}\` as the claude.ai environment's setup script (it runs latest, or the release you chose with --channel, from the home directory; its \`|| true\` keeps a failed run from stopping the session, so the run records its outcome in ~/.holyagent/cloud-setup.json and the SessionStart line reports a failed or missing run); it runs before Claude Code starts, so every new session reads the settings. A session that is already running does not, and Claude Code reads the compaction window once at start, so a cloud session that sets none compacts at the model's default window until the script has run; its SessionStart line says so. A cloud run prints the \`!\` line of a failed step (ctx7 while Context7's public quota is spent, say) and a \`~ cloud:\` note but exits 0, because a setup script that exits non-zero stops the session from starting; \`holyagent doctor\` still fails for what is missing. Without --cloud, outside a cloud session, a failed step exits 1.`,
       "Claude Code's built-in git instructions stay in force, and setup never asks about them: HolyAgent's root follows them where they agree with its own rules and governs only where they differ. --git-instructions apply writes includeGitInstructions false where unset, for a user who wants them dropped; --git-instructions keep writes nothing. Either answer is recorded.",
       "--scope defaults to local when untracked local settings enable the plugin, and user otherwise. --subagent-cache-ttl defaults to 1h. Standard setup reuses or installs ctx7 and checks anonymous documentation. --skip-ctx7 leaves that check unverified.",
       "--undo removes only values recorded by setup that are still unchanged. --dry-run previews without writing. Both are off by default.",

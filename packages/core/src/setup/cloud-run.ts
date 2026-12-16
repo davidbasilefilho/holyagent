@@ -6,7 +6,7 @@ import { Effect, Option, Schema } from "effect"
 import { userConfigFile } from "../config/user-file.ts"
 import { inCloudSession } from "../vcs/identity.ts"
 import { writeFileAtomic } from "./atomic-file.ts"
-import { savedChannel } from "./channel.ts"
+import { pluginRef, releaseCore, savedChannel } from "./channel.ts"
 import { integrationEnabled } from "./integration.ts"
 import { cloudFix, namesCloudSetupLine } from "./settings.ts"
 
@@ -85,6 +85,79 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
     Effect.orElseSucceed((): CloudRun | undefined => undefined),
   )
 
+// Only the version is read; the manifest's other keys are the plugin loader's, so they stay out of
+// the decode instead of failing it.
+const decodeManifest = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
+)
+
+/**
+ * The version of the HolyAgent plugin whose hook is running, read from the manifest of the plugin
+ * folder Claude Code gives its hooks (`CLAUDE_PLUGIN_ROOT`), or undefined when there is no such
+ * folder or no version in it: a session reads it once, at its start, which is what it loaded.
+ */
+export const loadedPluginVersion = (env: Env): Effect.Effect<string | undefined> => {
+  const root = env.CLAUDE_PLUGIN_ROOT
+  return root === undefined || root === ""
+    ? Effect.succeed(undefined)
+    : Effect.try(() => readFileSync(join(root, ".claude-plugin", "plugin.json"), "utf8")).pipe(
+        Effect.map((text) => Option.getOrUndefined(decodeManifest(text))?.version),
+        Effect.orElseSucceed((): string | undefined => undefined),
+      )
+}
+
+/** What {@link cloudPluginCheck} found: whether the loaded plugin is the channel's, and the words. */
+export interface PluginCheck {
+  readonly ok: boolean
+  readonly text: string
+}
+
+/**
+ * Whether the HolyAgent plugin a claude.ai cloud session loaded is the release of the channel the
+ * person chose. The loaded version is the one {@link loadedPluginVersion} reads, else `running`,
+ * the version of the caller's own bundle when that bundle is the plugin's. Undefined when there is
+ * nothing to compare: not a cloud session, no loaded version, no run on record, a channel with no
+ * plugin of its own (`latest`, or none: claude.ai syncs the plugin from main, which need not be the
+ * release the CLI of that channel is), or a version that is not `major.minor.patch`. A dev build is
+ * published as `0.5.1-dev.<date>.<commit>` while its plugin says `0.5.1`, so only the numbers
+ * compare. The release compared is the one the environment's setup run recorded (the `bunx
+ * holyagent@<channel>` it ran), which is what the channel was when the session started.
+ *
+ * A mismatch names the fix: the setup line of the channel, whose run writes the settings that load
+ * its plugin, and, when that line is already the setup script, the copy claude.ai syncs from the
+ * account, which loads in place of the channel's (or beside it) until it is turned off there. Reads
+ * one small file and writes nothing.
+ */
+export const cloudPluginCheck = (
+  env: Env,
+  running?: string,
+): Effect.Effect<PluginCheck | undefined> =>
+  inCloudSession(env)
+    ? Effect.gen(function* () {
+        const loaded = (yield* loadedPluginVersion(env)) ?? running
+        return loaded === undefined ? undefined : comparePlugin(yield* readCloudRun(env), loaded)
+      })
+    : Effect.succeed(undefined)
+
+/** The comparison of {@link cloudPluginCheck} for a run already read. */
+const comparePlugin = (run: CloudRun | undefined, loaded: string): PluginCheck | undefined => {
+  const channel = run?.channel ?? undefined
+  if (run === undefined || channel === undefined || pluginRef(channel) === undefined)
+    return undefined
+  const have = releaseCore(loaded)
+  const want = releaseCore(run.version)
+  if (have === undefined || want === undefined) return undefined
+  if (have === want)
+    return {
+      ok: true,
+      text: `the loaded plugin ${loaded} is the one channel ${channel} runs (${run.version})`,
+    }
+  return {
+    ok: false,
+    text: `this session loaded the HolyAgent plugin ${loaded}, but channel ${channel} runs ${run.version}; ${cloudFix(channel)}, which writes the settings that load that plugin; if that line is already the setup script, turn off the HolyAgent plugin that claude.ai syncs from the account (it follows main) and start a new session`,
+  }
+}
+
 /**
  * The line the SessionStart hook adds in a claude.ai cloud session about the environment's setup
  * script, or undefined when there is nothing to say. The script ends in `|| true`, so a run that
@@ -96,10 +169,12 @@ export const readCloudRun = (env: Env): Effect.Effect<CloudRun | undefined> =>
  *   window leaves it out;
  * - A record with failed steps: the line names them (their own `!` text carries each fix) and tells
  *   the root to load the setup skill;
- * - A clean record: nothing. An unchosen release channel is no failure of the run; the setup gaps
- *   report it as a question (see `setupGaps`).
+ * - A clean record: nothing, unless the plugin this session loaded (see {@link loadedPluginVersion})
+ *   differs from the release of the channel the run was on (see {@link cloudPluginCheck}), when the
+ *   line names the fix. An unchosen release channel is no failure of the run; the setup gaps report
+ *   it as a question (see `setupGaps`).
  *
- * Reads two small files and writes nothing; with the Claude Code integration off it says nothing.
+ * Reads three small files and writes nothing; with the Claude Code integration off it says nothing.
  */
 export const cloudRunNotice = (
   env: Env,
@@ -115,5 +190,9 @@ export const cloudRunNotice = (
         : `holyagent: no record that the environment's setup script ran \`holyagent setup claude --cloud\` in this container (it did not run, or it ran a release that keeps none): ${cloudFix(yield* savedChannel(env))}.`
     if (run.failed.length > 0)
       return `holyagent: the environment's cloud setup run (release ${run.version}) failed: ${run.failed.map(tidy).join(" ")} Fix that and start a new session, which runs the script again. ${skill}`
-    return undefined
+    const loaded = yield* loadedPluginVersion(env)
+    const plugin = loaded === undefined ? undefined : comparePlugin(run, loaded)
+    return plugin === undefined || plugin.ok
+      ? undefined
+      : `holyagent: ${plugin.text}. Tell the user once.`
   })

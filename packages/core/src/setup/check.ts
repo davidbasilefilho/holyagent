@@ -33,21 +33,25 @@ export const setupLacks = (env: Env, cwd?: string): Effect.Effect<ReadonlyArray<
   const ctx7 = Option.orElse(findCommand(env, "ctx7", { includeBunBin: true }), () =>
     findCommand(env, "ctx7", { directory: managedCtx7Bin(env) }),
   )
-  const gaps = Effect.fn("gaps")(function* (file: string) {
+  const gaps = Effect.fn("gaps")(function* (file: string, channel: string | undefined) {
     const answered = yield* compactionAnswered(env, file).pipe(Effect.orElseSucceed(() => false))
-    return (yield* missingSettingKeys(file, cloud)).filter(
+    return (yield* missingSettingKeys(file, cloud, false, channel)).filter(
       (key) => !answered || !COMPACTION_KEYS.includes(key),
     )
   })
-  const lacking = (file: string) =>
-    gaps(file).pipe(
+  const lacking = (file: string, channel: string | undefined) =>
+    gaps(file, channel).pipe(
       Effect.map((found): ReadonlyArray<string> | undefined => found),
       Effect.orElseSucceed(() => undefined),
     )
   const missing = Effect.gen(function* () {
-    const user = yield* gaps(userFiles(env).settings)
+    // The plugin entries a cloud session needs depend on the channel, so it is read only there.
+    const channel = cloud ? yield* savedChannel(env) : undefined
+    const user = yield* gaps(userFiles(env).settings, channel)
     if (cwd === undefined || user.length === 0) return user
-    const others = yield* Effect.all((yield* projectSettingsFiles(cwd)).map(lacking))
+    const others = yield* Effect.all(
+      (yield* projectSettingsFiles(cwd)).map((file) => lacking(file, channel)),
+    )
     return user.filter((key) => others.every((found) => found === undefined || found.includes(key)))
   })
   return missing.pipe(
@@ -75,27 +79,27 @@ export interface FoundGaps {
  * of the session's folder (`cwd`) count towards the keys too, so the line stops once `setup --scope
  * project|local` has run there. The line tells the root to load the setup skill before the user's
  * task. It reads files and looks commands up and nothing more: no process is spawned, nothing is
- * installed and nothing is written. In a claude.ai cloud session the plugin entries are not
- * required (claude.ai installs the plugin); the line then also names the fix, adding
- * {@link cloudFix}'s environment setup script, which takes effect from the next new session. A file
- * that is not a JSON object, or a record that cannot be read, is not reported, since setup cannot
- * repair it. A project file whose compaction question was answered (the keys written, or kept out
- * of the shared settings) counts as holding the compaction keys. When the user settings override
- * HolyAgent's compaction window (a larger per-model `autoCompactWindow`, `autoCompactEnabled:
- * false` or a larger `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`, see
- * {@link compactionOverride}), one more sentence suggests `/autocompact auto all` and offers
- * `--compaction keep`, alone when setup is otherwise complete; a window that holds adds nothing,
- * and neither does an override once a `keep` answer is recorded for the user settings or the local
- * settings of the session folder. The root `agent` counts like every other key: a user settings
- * file without it is incomplete (a value the user set is never reported). In a cloud session whose
- * settings and process environment set no compaction window (see
- * {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the line; with a window set
- * the cloud check says nothing more than before. With the Claude Code integration off
- * (`claude.enable`, see {@link integrationEnabled}) none of this is looked up: the one line says
- * the integration is off and how to turn it on. `found`, the gaps the caller's detector already
- * found (see {@link FoundGaps}), replaces the lookup of the missing items and adds the questions
- * only the person can answer (telemetry, the cloud release channel) to the one line, which then
- * names every open item and nothing else.
+ * installed and nothing is written. In a claude.ai cloud session the plugin entries are required
+ * only for a saved `dev` or exact-version channel, whose plugin the settings load in place of the
+ * one claude.ai syncs; the line then also names the fix, adding {@link cloudFix}'s environment
+ * setup script, which takes effect from the next new session. A file that is not a JSON object, or
+ * a record that cannot be read, is not reported, since setup cannot repair it. A project file whose
+ * compaction question was answered (the keys written, or kept out of the shared settings) counts as
+ * holding the compaction keys. When the user settings override HolyAgent's compaction window (a
+ * larger per-model `autoCompactWindow`, `autoCompactEnabled: false` or a larger
+ * `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in the settings `env`, see {@link compactionOverride}), one
+ * more sentence suggests `/autocompact auto all` and offers `--compaction keep`, alone when setup
+ * is otherwise complete; a window that holds adds nothing, and neither does an override once a
+ * `keep` answer is recorded for the user settings or the local settings of the session folder. The
+ * root `agent` counts like every other key: a user settings file without it is incomplete (a value
+ * the user set is never reported). In a cloud session whose settings and process environment set no
+ * compaction window (see {@link compactionWindowDefaulted}), {@link CLOUD_WINDOW_NOTE} joins the
+ * line; with a window set the cloud check says nothing more than before. With the Claude Code
+ * integration off (`claude.enable`, see {@link integrationEnabled}) none of this is looked up: the
+ * one line says the integration is off and how to turn it on. `found`, the gaps the caller's
+ * detector already found (see {@link FoundGaps}), replaces the lookup of the missing items and adds
+ * the questions only the person can answer (telemetry, the cloud release channel) to the one line,
+ * which then names every open item and nothing else.
  */
 export const setupNotice = (
   env: Env,

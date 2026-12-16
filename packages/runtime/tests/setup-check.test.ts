@@ -604,6 +604,8 @@ describe("hook session-start with the setup check", () => {
 
     test("reports a missing run, naming the line of the saved channel, when setup is otherwise complete", async () => {
       await complete()
+      // The channel's own plugin entries are part of the keys, so the settings hold them too.
+      await writeCompleteSettings(join(home, ".claude"), { cloud: true, channel: "0.5.0" })
       await Bun.write(
         join(home, ".holyagent", "config.json"),
         JSON.stringify({ telemetry: { enable: true }, releaseChannel: "0.5.0" }),
@@ -611,6 +613,75 @@ describe("hook session-start with the setup check", () => {
       const text = await said()
       expect(text).toContain("no record that the environment's setup script ran")
       expect(text).toContain(cloudSetupLine("claude", "0.5.0"))
+    })
+
+    describe("the plugin the session loaded, on a channel that has one of its own", () => {
+      const DEV_RUN = "0.5.1-dev.20261212.ab12cd3"
+      /** A plugin folder of Claude Code's cache, as the hook's CLAUDE_PLUGIN_ROOT names it. */
+      const pluginFolder = async (version: string) => {
+        const folder = join(home, "plugin", version)
+        await mkdir(join(folder, ".claude-plugin"), { recursive: true })
+        await writeFile(
+          join(folder, ".claude-plugin", "plugin.json"),
+          JSON.stringify({ name: "holyagent", version }),
+        )
+        return folder
+      }
+      /** A cloud container that ran the dev channel's setup line: its settings, run and channel. */
+      const onDev = async (channel = "dev", version = DEV_RUN) => {
+        await installPrograms(home)
+        await writeCompleteSettings(join(home, ".claude"), { cloud: true, channel })
+        await answerTelemetry(home, true, { releaseChannel: channel })
+        await writeCloudRun(home, { channel, version })
+      }
+
+      test("says which plugin loaded and names the channel's setup line and the synced copy when they differ", async () => {
+        await onDev()
+        const text = context(
+          (await sessionStart({ ...CLOUD, CLAUDE_PLUGIN_ROOT: await pluginFolder("0.5.0") }))
+            .stdout,
+        )
+        expect(text.split("\n")).toHaveLength(1)
+        expect(text).toContain(`loaded the HolyAgent plugin 0.5.0, but channel dev runs ${DEV_RUN}`)
+        expect(text).toContain(cloudSetupLine("claude", "dev"))
+        expect(text).toContain("turn off the HolyAgent plugin that claude.ai syncs")
+      })
+
+      test("an exact version's plugin is compared the same way", async () => {
+        await onDev("0.5.0", "0.5.0")
+        const text = context(
+          (await sessionStart({ ...CLOUD, CLAUDE_PLUGIN_ROOT: await pluginFolder("0.5.1") }))
+            .stdout,
+        )
+        expect(text).toContain("loaded the HolyAgent plugin 0.5.1, but channel 0.5.0 runs 0.5.0")
+        expect(text).toContain(cloudSetupLine("claude", "0.5.0"))
+      })
+
+      test("says nothing when the loaded plugin is the channel's release, a dev build included", async () => {
+        await onDev()
+        expect(
+          await sessionStart({ ...CLOUD, CLAUDE_PLUGIN_ROOT: await pluginFolder("0.5.1") }),
+        ).toEqual({ stdout: "", stderr: "", code: 0 })
+      })
+
+      test("says nothing on latest, which the synced plugin follows, or when no plugin folder is named", async () => {
+        await complete()
+        await writeCloudRun(home, { channel: "latest", version: "0.5.1" })
+        expect(
+          await sessionStart({ ...CLOUD, CLAUDE_PLUGIN_ROOT: await pluginFolder("0.4.0") }),
+        ).toEqual({ stdout: "", stderr: "", code: 0 })
+        await onDev()
+        expect(await sessionStart(CLOUD)).toEqual({ stdout: "", stderr: "", code: 0 })
+      })
+
+      test("is for a cloud session only", async () => {
+        await onDev()
+        expect(await sessionStart({ CLAUDE_PLUGIN_ROOT: await pluginFolder("0.5.0") })).toEqual({
+          stdout: "",
+          stderr: "",
+          code: 0,
+        })
+      })
     })
 
     test("names the line once when setup is incomplete too, because the setup line already does", async () => {
