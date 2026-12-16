@@ -10,7 +10,7 @@
   },
   "slug": "make-claude-code-pi-and-codex-starting",
   "objective": "Make Claude Code, Pi and Codex starting at the same moment on one machine always settle on one telemetry machine id with every record carrying it, and make the background-sync marker claim deterministic under test, so neither race shows as a CI failure again",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Race 1: CI run 49543837268 (PR #333) failed packages/runtime/tests/telemetry-machine.test.ts:257 \"record under one machine id, also when they start at the same moment\": codex records carried 21ebae6d9a1d while the shared id was f3c237fc86a7. Root trace: readdir(events) already equals [shared id], so the codex run files moved into events/<shared>/ but their lines still carry the first id; the first concurrent codex run apparently settled on its own id (place on the shared file fell back to alone()), and moveRuns renames files without rewriting the machine field. Find why the first run went alone, and decide whether moved lines must be rewritten. Code: packages/runtime/src/telemetry/machine.ts.",
     "Race 2: CI run 49801857697 (PR #349) failed packages/runtime/tests/telemetry.test.ts:844 \"a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing\": raced was false, so claimStart (packages/runtime/src/telemetry/record.ts:175) never renamed the 61 s old marker; it passes locally alone and in the full file. Find what keeps the run from reaching claimStart on CI (the setup run, the machine id, the unsent record, timing) and fix the cause, in the code or the test setup.",
@@ -59,5 +59,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxopnun2-uh3r",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T14:05:59.672Z"
+  },
   "createdAt": "2026-12-16T14:05:54.348Z"
 }
