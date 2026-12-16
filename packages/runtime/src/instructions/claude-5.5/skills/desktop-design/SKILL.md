@@ -59,4 +59,4 @@ Unless the brief asks for it:
 
 ## Capture checklist
 
-For a new window or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture narrow, default and wide window widths, each in light, dark and high contrast, and, where the platform has a text scale, at 150% or 200%. Add a keyboard-only focus traversal, the open menus, an inactive window and a dialog or sheet. Show the native window chrome in every capture.
+For a new window or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture narrow, default and wide window widths, each in light, dark and high contrast, and, where the platform has a text scale, at 150% or 200%. Add a keyboard-only focus traversal, each menu, popover, sheet and dialog open, the main view with each side pane scrolled to its end, and an inactive window. Show the native window chrome in every capture.

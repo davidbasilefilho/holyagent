@@ -41,7 +41,7 @@ Rules for full-screen terminal apps and line-based tools, judged on text frames 
 
 - Measure and truncate by grapheme cells, never bytes or code points. Test real text with East Asian, emoji sequences and variation selectors; treat ambiguous width as narrow unless known.
 - Read the locale (LC_ALL, then LC_CTYPE, then LANG). When it is not UTF-8, the whole glyph set is ASCII, never a mix, and an ASCII override always exists. (behavior check)
-- Nerd Font glyphs are opt-in, and a private-use glyph is never the only carrier of meaning.
+- Nerd Font glyphs are opt-in, and a private-use glyph is never the only carrier of meaning, so in a terminal an icon joins its word instead of replacing it.
 
 ### Color
 
@@ -84,4 +84,4 @@ Capture text frames (with and without escapes) and image frames at 80×24 and a 
 - an ASCII locale;
 - piped output.
 
-Also capture a resize, the help view and the error view. <!-- H6 -->
+Also capture a resize, the help view, the error view and each menu or dialog open. <!-- H6 -->

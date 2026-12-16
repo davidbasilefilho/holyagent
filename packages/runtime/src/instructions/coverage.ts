@@ -1284,6 +1284,58 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "lay the content out once at its final size, and reveal it as the element grows",
   },
+  "R-DESIGN-WORK-OBJECT": {
+    section: "design-core/core.md",
+    phrase: "is the largest element at its real readable scale",
+  },
+  "R-DESIGN-COLUMNS": {
+    section: "design-core/core.md",
+    phrase: "stays in view while that area scrolls and shares its top edge",
+  },
+  "R-DESIGN-ONE-COMPONENT": {
+    section: "design-core/core.md",
+    phrase: "Tables, lists and controls of the same kind share one component and one style",
+  },
+  "R-DESIGN-OVERVIEW": {
+    section: "design-core/core.md",
+    phrase: "gives the count and the next item instead of a control for every item",
+  },
+  "R-DESIGN-TYPE-ROLES": {
+    section: "design-core/core.md",
+    phrase: "display, section heading, body and label differ clearly in size or weight",
+  },
+  "R-DESIGN-ICONS": {
+    section: "design-core/core.md",
+    phrase: "one icon per meaning, used the same way everywhere",
+  },
+  "R-DESIGN-AFFORDANCE": {
+    section: "design-core/core.md",
+    phrase: "only what acts looks like a button",
+  },
+  "R-DESIGN-ONE-SCALE": {
+    section: "design-core/core.md",
+    phrase: "one value shows on one scale, never two at once",
+  },
+  "R-DESIGN-ACCENT": {
+    section: "design-core/core.md",
+    phrase: "every accent comes from the palette and means one thing",
+  },
+  "R-DESIGN-INFER": {
+    section: "design-core/core.md",
+    phrase: "the gesture decides the target",
+  },
+  "R-DESIGN-SELF-EXPLAINING": {
+    section: "design-core/core.md",
+    phrase: "at most one short hint where a gesture starts",
+  },
+  "R-DESIGN-FOLLOWS-USE": {
+    section: "design-core/core.md",
+    phrase: "a required sequence cannot be skipped",
+  },
+  "R-DESIGN-CRITIQUE": {
+    section: "design-core/core.md",
+    phrase: "with each popover, menu, sheet and dialog open",
+  },
   "R-HILLCLIMB-QUALITIES": {
     section: HILLCLIMB,
     phrase: "each named quality is a user criterion with its own check",

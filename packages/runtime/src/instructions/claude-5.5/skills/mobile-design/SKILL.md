@@ -58,4 +58,4 @@ Unless the brief asks for it:
 
 ## Capture checklist
 
-For a new screen or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture each size class the brief targets (at least compact and one wider class). For each: light and dark, the largest standard and an accessibility text size, and reduced motion on. Add increased contrast on iOS, a refresh in progress, a sheet or back transition, and the keyboard open. Capture both OSes when the app ships on both.
+For a new screen or a redesign, capture the full set below; for a local change, capture the states and sizes it can affect. Capture each size class the brief targets (at least compact and one wider class). For each: light and dark, the largest standard and an accessibility text size, and reduced motion on. Add increased contrast on iOS, a refresh in progress, a sheet or back transition, each sheet, menu and dialog open, a wider class's side pane scrolled to its end, and the keyboard open. Capture both OSes when the app ships on both.
