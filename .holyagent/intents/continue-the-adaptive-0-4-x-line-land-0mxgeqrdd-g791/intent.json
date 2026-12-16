@@ -12,7 +12,8 @@
     "Revisores H1-H6 em PR separado; H3 sem teto de palavras."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed and released in 0.5.0 (29c79de8): #253 (b286070f), #254, #256, #280, #220, #255, #278; audited 2026-12-16 (assignment-0mxq47vze-kd8v).",
   "goal": {
     "criteria": [
       {
