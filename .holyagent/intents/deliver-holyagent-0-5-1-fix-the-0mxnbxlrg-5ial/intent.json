@@ -87,7 +87,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Steps 1-3 done. Open PRs: #359 designbench revamp (writer running), #362 benchmark long runs and export cleanup (CI running; merge when green), #364 design rules from web-3 findings (CI running; web round 4 after merge). Running: type registry + TUI type, Node fallback, telemetry v2 schema, round comparison command. Next: desktop/mobile/motion types, new rounds detached, comparison doc, hillclimb, then Ready Assignments vb8e, zge0, moxw, p338 and redo of qea7, hlgp, s5vg. Release dev->main waits for the maintainer.",
+  "status": "Merged into dev: #362 (benchmark long runs, export), #363 (status), #364 (design rules from web-3). Running: web round 4 (detached, HolyAgent at 71e2e6f, baseline rerun because Claude Code is 2.1.351); designbench revamp #359; TUI type and type registry; Node fallback. Open PRs: #365 telemetry v2 data model (review fixes pushed, CI running), #366 round comparison command (CI running). Next: export and judge web-4 blind, desktop/mobile/motion types and their rounds, hillclimb on results, then Ready Assignments vb8e, p338, moxw and redo of qea7, hlgp, s5vg (zge0 is stale and needs replanning). Release dev->main waits for the maintainer.",
   "goal": {
     "criteria": [],
     "issued": 0,
