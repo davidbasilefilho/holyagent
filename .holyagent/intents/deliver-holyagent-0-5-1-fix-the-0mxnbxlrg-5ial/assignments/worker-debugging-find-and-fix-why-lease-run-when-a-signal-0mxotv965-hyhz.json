@@ -9,7 +9,7 @@
   },
   "slug": "find-and-fix-why-lease-run-when-a-signal",
   "objective": "Find and fix why 'lease run when a signal ends it > SIGTERM stops the command's whole process group, releases the lease and exits 143' (packages/runtime/tests/lease-cli.test.ts:266) sometimes ends with exit 143 but heavy-0.lease still present; seen in CI on PR #314 (2026-12-14) and PR #338 run 49567954598 job 152625280988 (2026-12-15), not reproduced locally in 45 runs with and without CPU load",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "packages/runtime/src/cli/lease.ts (inherited(), the SIGTERM handler, releaseLeaseSync from packages/core/src/lease/lease.ts) and the test; the CI log is at /tmp/claude-0/s/171956625184/scratchpad/338-check.log"
   ],
@@ -47,5 +47,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped",
   "createdAt": "2026-12-15T14:59:42.509Z"
 }
