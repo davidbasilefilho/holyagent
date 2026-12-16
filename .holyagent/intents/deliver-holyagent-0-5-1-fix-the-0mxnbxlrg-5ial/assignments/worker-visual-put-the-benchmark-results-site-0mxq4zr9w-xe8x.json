@@ -92,8 +92,11 @@
   "independentFrom": [],
   "followUpOf": "assignment-0mxordfvw-gldi",
   "specialist": {
+    "agentId": "a1eaf860723dc67a6",
     "model": "sonnet",
-    "effort": "xhigh",
+    "effort": "high",
+    "tier": "default",
+    "kind": "visual",
     "startedAt": "2026-12-16T13:03:29.806Z"
   },
   "createdAt": "2026-12-16T12:58:54.548Z"
