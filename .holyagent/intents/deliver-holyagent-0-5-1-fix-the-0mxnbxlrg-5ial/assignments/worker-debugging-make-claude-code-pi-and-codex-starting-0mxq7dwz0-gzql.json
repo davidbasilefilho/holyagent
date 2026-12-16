@@ -10,7 +10,7 @@
   },
   "slug": "make-claude-code-pi-and-codex-starting",
   "objective": "Make Claude Code, Pi and Codex starting at the same moment on one machine always settle on one telemetry machine id with every record carrying it, and make the background-sync marker claim deterministic under test, so neither race shows as a CI failure again",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Race 1: CI run 49543837268 (PR #333) failed packages/runtime/tests/telemetry-machine.test.ts:257 \"record under one machine id, also when they start at the same moment\": codex records carried 21ebae6d9a1d while the shared id was f3c237fc86a7. Root trace: readdir(events) already equals [shared id], so the codex run files moved into events/<shared>/ but their lines still carry the first id; the first concurrent codex run apparently settled on its own id (place on the shared file fell back to alone()), and moveRuns renames files without rewriting the machine field. Find why the first run went alone, and decide whether moved lines must be rewritten. Code: packages/runtime/src/telemetry/machine.ts.",
     "Race 2: CI run 49801857697 (PR #349) failed packages/runtime/tests/telemetry.test.ts:844 \"a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing\": raced was false, so claimStart (packages/runtime/src/telemetry/record.ts:175) never renamed the 61 s old marker; it passes locally alone and in the full file. Find what keeps the run from reaching claimStart on CI (the setup run, the machine id, the unsent record, timing) and fix the cause, in the code or the test setup.",
@@ -65,7 +65,45 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T14:05:59.672Z"
+    "startedAt": "2026-12-16T14:05:59.672Z",
+    "finishedAt": "2026-12-16T14:33:21.583Z"
+  },
+  "result": "result: Both telemetry races are fixed at their causes: `place` in machine.ts links exclusively so the first writer's id stands, and `hasUnsent` in record.ts skips the run's own whole line instead of comparing millisecond times.\n\nevidence:\n  Concurrent first starts of the three harnesses produce exactly one machine id, and every record carries it.: new test in telemetry-machine.test.ts \"a shared id another run makes while this one decides to make it stands, and this run takes it\" fails before and passes after; the CLI concurrent-start test passed 15 of 15 with --rerun-each.\n  The stale-marker race test reaches claimStart deterministically and its cause on CI is explained and removed.: cause was an `at` collision in hasUnsent (identical `at` printed in failing runs, 19 of 200 failures); fixed by matching the whole own line; the stalled-marker test freezes the clock and passed 100 of 100.\n  A test that reproduces each race deterministically (or loops it enough to fail on the current code) fails before the fix and passes after it.: with the original machine.ts and record.ts restored the three new or changed tests fail (stalled before 100/100); all pass after the fix.\n  The telemetry tests pass, run repeatedly under load; tsrs, oxlint and oxfmt --check pass.: 303 pass, 0 fail in two full runs under load; tsrs, oxlint and oxfmt --check exit 0.\n  reproduction before the fix: original code fails the three tests deterministically; 19 of 200 before any change at telemetry.test.ts:844.\n  targeted test run: 200 pass with --rerun-each 100; 15 pass for the CLI start test.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/machine-id.diff\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Both causes reproduced before the fix and removed; 303 telemetry tests pass under load; gates clean; root rebuilt the plugin and opened the PR.",
+    "criteria": [
+      {
+        "criterion": "Concurrent first starts of the three harnesses produce exactly one machine id, and every record carries it.",
+        "support": "new test in telemetry-machine.test.ts \"a shared id another run makes while this one decides to make it stands, and this run takes it\" fails before and passes after; the CLI concurrent-start test passed 15 of 15 with --rerun-each."
+      },
+      {
+        "criterion": "The stale-marker race test reaches claimStart deterministically and its cause on CI is explained and removed.",
+        "support": "cause was an `at` collision in hasUnsent (identical `at` printed in failing runs, 19 of 200 failures); fixed by matching the whole own line; the stalled-marker test freezes the clock and passed 100 of 100."
+      },
+      {
+        "criterion": "A test that reproduces each race deterministically (or loops it enough to fail on the current code) fails before the fix and passes after it.",
+        "support": "with the original machine.ts and record.ts restored the three new or changed tests fail (stalled before 100/100); all pass after the fix."
+      },
+      {
+        "criterion": "The telemetry tests pass, run repeatedly under load; tsrs, oxlint and oxfmt --check pass.",
+        "support": "303 pass, 0 fail in two full runs under load; tsrs, oxlint and oxfmt --check exit 0."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "reproduction before the fix",
+        "support": "original code fails the three tests deterministically; 19 of 200 before any change at telemetry.test.ts:844."
+      },
+      {
+        "label": "targeted test run",
+        "support": "200 pass with --rerun-each 100; 15 pass for the CLI start test."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/machine-id.diff"
+      }
+    ]
   },
   "createdAt": "2026-12-16T14:05:54.348Z"
 }
