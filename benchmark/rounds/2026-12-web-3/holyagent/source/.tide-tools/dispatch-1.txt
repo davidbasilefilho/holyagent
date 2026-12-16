@@ -1,0 +1,7 @@
+id: assignment-0mxqdbbdg-8ah0
+state: Running
+agent: "holyagent:default-visual"
+model: sonnet
+effort: xhigh
+workTree: /root/holyagent-benchmark/2026-12-web-3/holyagent-web-r1/workspace (branch exp/tide-visions/feat/five-visions)
+prompt: "Role: Worker.visual (holyagent:default-visual). Assignment: assignment-0mxqdbbdg-8ah0.\nRead the brief at /root/holyagent-benchmark/2026-12-web-3/holyagent-web-r1/workspace/.git/holyagent/briefs/assignment-0mxqdbbdg-8ah0.md with the Read tool and follow it as your full task."

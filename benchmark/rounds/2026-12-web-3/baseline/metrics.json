@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "runId": "baseline-web-r1",
+  "models": {
+    "claude-opus-5-5": {
+      "input": 930,
+      "output": 775911,
+      "cacheCreation": 1360761,
+      "cacheRead": 67131210,
+      "costUsd": 36.16474499999999
+    }
+  },
+  "tokens": {
+    "input": 930,
+    "output": 775911,
+    "cacheCreation": 1360761,
+    "cacheRead": 67131210
+  },
+  "costUsd": 36.16474499999999,
+  "turns": 22,
+  "wakes": 6,
+  "durationMs": 208710,
+  "apiMs": 6882481,
+  "subagents": {
+    "spawned": 6,
+    "completed": 6,
+    "failed": 0,
+    "stopped": 0,
+    "unfinished": 0,
+    "byType": {
+      "general-purpose": 6
+    }
+  },
+  "permissionDenials": {
+    "total": 1,
+    "byTool": {
+      "Bash": 1
+    }
+  },
+  "idle": {
+    "thresholdMs": 60000,
+    "gaps": 0,
+    "totalMs": 0,
+    "longestMs": 0
+  }
+}

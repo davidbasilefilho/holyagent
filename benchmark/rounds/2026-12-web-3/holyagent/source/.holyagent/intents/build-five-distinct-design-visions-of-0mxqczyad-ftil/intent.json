@@ -1,0 +1,19 @@
+{
+  "id": "intent-0mxqczyad-ftil",
+  "slug": "build-five-distinct-design-visions-of",
+  "objective": "Build five distinct design visions of Tide (timeline, focus timer, weekly review) as /vision/1 to /vision/5 in the Next.js starter",
+  "requirements": [
+    "Each vision is a complete, separate design of the whole product (the timeline, the focus timer and the weekly review), not a theme of one layout; each has its own concept and differs from the others in layout, typography, color and motion, not only in palette.",
+    "Every vision offers: a timeline for today with a few example tasks already on it, and a list of unscheduled tasks to drag onto it; dragging works with a pointer and has a keyboard alternative; adding, editing, completing and removing a task; a focus timer you can start, pause and stop on a task, running against the timeline; a weekly review view, with made-up but plausible data for the past week.",
+    "Keep the data in memory with example content in one shared module, so no vision needs a server or the network. Load nothing from the network at run time: no remote fonts, images or scripts. Use Geist where it suits a vision and other fonts only if they are installed packages.",
+    "Each vision must be interactive, fluid, animated with taste (following prefers-reduced-motion), accessible (keyboard alone, visible focus, correct semantics and labels, enough contrast, good screen reader experience) and responsive from a 375 px phone to a 1280 px desktop.",
+    "Use Base UI for the interactive primitives it provides and Tabler Icons for icons where they fit. Dependencies may be added with bun add.",
+    "Routes stay at app/vision/<n>/; the home page / links to the five.",
+    "bun run build, bun run typecheck and bun run lint all pass; the five routes render in the static export, each unlike the others; the browser console stays clean on every vision.",
+    "Work alone and without asking questions; settle every choice yourself."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "All five visions built and accepted on branch exp/tide-visions/feat/five-visions (uncommitted). build, typecheck, lint, oxfmt pass; every route console-clean at 375/768/1280. Blocker: commits refused because the git identity is the agent's and .git/config is read-only; the user must set user.name/user.email, then commit app/, package.json, bun.lock, .gitignore. No remote, so no push or PR.",
+  "createdAt": "2026-12-16T16:43:00.567Z"
+}

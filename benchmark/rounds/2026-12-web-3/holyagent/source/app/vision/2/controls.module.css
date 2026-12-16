@@ -1,0 +1,116 @@
+/* Buttons and small controls shared by every part of vision 2. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 18px;
+  border: 1.5px solid var(--control);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 150ms ease-in-out;
+}
+
+.button:hover {
+  background: var(--water);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.primary {
+  border-color: var(--kelp);
+  background: var(--kelp);
+  color: #fff;
+}
+
+.primary:hover {
+  background: #14573a;
+}
+
+.large {
+  min-height: 56px;
+  padding: 6px 24px;
+  font-size: 1.0625rem;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--control);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  caret-color: var(--kelp);
+  font: inherit;
+  line-height: 1.35;
+}
+
+/* Lighter than typed text, so a placeholder never reads as a value; still above 4.5:1 on white. */
+.input::placeholder {
+  color: #4b7176;
+  opacity: 1;
+}
+
+/* Coral is kept for overtime, so an invalid field is marked with a thick ink border and a sand ring. */
+.input[data-invalid] {
+  border-color: var(--ink);
+  border-width: 2.5px;
+  box-shadow: 0 0 0 4px var(--sand);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

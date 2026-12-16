@@ -1,0 +1,34 @@
+/*
+ * The pebble colors. Each tone sets three custom properties for whatever wears it:
+ * --fill is the pebble itself, --deep is the water level inside it and --edge is the outline,
+ * dark enough to read as a shape on every surface (3:1 or more).
+ */
+.peach {
+  --fill: #ffc9a9;
+  --deep: #ff9f72;
+  --edge: #8f3a10;
+}
+
+.mint {
+  --fill: #b5ebd2;
+  --deep: #6fd3a5;
+  --edge: #16694a;
+}
+
+.butter {
+  --fill: #ffe98f;
+  --deep: #f5cb3c;
+  --edge: #6e5600;
+}
+
+.sky {
+  --fill: #b3def8;
+  --deep: #6db8ee;
+  --edge: #1e5e94;
+}
+
+.rose {
+  --fill: #f9bfdc;
+  --deep: #ee86ba;
+  --edge: #a12c67;
+}

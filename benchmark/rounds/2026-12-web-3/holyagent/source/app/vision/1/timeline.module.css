@@ -1,0 +1,448 @@
+/* The timeline column: a tall ruler with hour rules and quarter-hour ticks. */
+
+.column {
+  min-width: 0;
+  --label: 60px;
+  --ruler: 12px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp2) var(--sp3);
+  min-height: 52px;
+  padding-top: var(--sp3);
+  border-top: 2px solid var(--ink);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--t20);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp1) var(--sp5);
+  margin: var(--sp2) 0 0;
+  font-size: var(--t14);
+  line-height: 20px;
+}
+
+.summary > div {
+  display: flex;
+  gap: var(--sp2);
+}
+
+.summary dt {
+  color: var(--ink-2);
+}
+
+.summary dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  height: calc(var(--ppm) * 1020 + 16px);
+  margin-top: var(--sp4);
+}
+
+.plane {
+  position: absolute;
+  inset: 8px 0 auto 0;
+  height: calc(var(--ppm) * 1020);
+}
+
+/* Hour rules across the day, and ticks for the half hour and the quarter hour on the ruler. */
+.rules {
+  position: absolute;
+  inset: 0 0 0 var(--label);
+  border-bottom: 1px solid var(--hair);
+  background-image:
+    linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hair) 0 1px, transparent 1px);
+  background-size:
+    12px calc(var(--ppm) * 60),
+    8px calc(var(--ppm) * 30),
+    4px calc(var(--ppm) * 15),
+    100% calc(var(--ppm) * 60);
+  background-repeat: repeat-y;
+}
+
+.hour {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--label);
+  padding-right: var(--sp2);
+  color: var(--ink-2);
+  font-family: var(--mono);
+  font-size: var(--t12);
+  line-height: 16px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  translate: 0 calc(var(--i) * 60 * var(--ppm) - 8px);
+}
+
+.hour[data-covered] {
+  visibility: hidden;
+}
+
+.lanes {
+  position: absolute;
+  inset: 0 0 0 calc(var(--label) + var(--ruler));
+}
+
+.blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  position: absolute;
+  inset: 120px 0 auto 0;
+  margin: 0 auto;
+  max-width: 24ch;
+  color: var(--ink-2);
+  font-size: var(--t14);
+  text-align: center;
+}
+
+/* A scheduled task. Its position and size are set from its start and length. */
+.block {
+  --h: calc(var(--minutes) * var(--ppm));
+  container: block / size;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  width: calc(100% / var(--lanes));
+  height: var(--h);
+  translate: calc(var(--lane) * 100%) calc(var(--start) * var(--ppm));
+  overflow: hidden;
+  background: var(--paper);
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: translate 180ms var(--ease);
+}
+
+.block[data-done] {
+  background: var(--fill);
+  color: var(--ink-2);
+}
+
+.block[data-active] {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -2px;
+}
+
+.block[data-dragging] {
+  opacity: 0.4;
+  outline-style: dashed;
+}
+
+.block[data-enter] {
+  animation: settle 180ms var(--ease);
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Both stay inside the block's 2 px cobalt frame. */
+.fill,
+.edge {
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+}
+
+.fill {
+  background: var(--cobalt-tint);
+  transform-origin: top;
+  scale: 1 var(--f);
+  transition: scale 260ms linear;
+}
+
+.edge {
+  bottom: auto;
+  height: 2px;
+  background: var(--cobalt);
+  translate: 0 calc(var(--f) * (var(--h) - 6px));
+  transition: translate 260ms linear;
+}
+
+.edge[data-over] {
+  background: var(--over);
+}
+
+.handle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: 0;
+  padding: 3px var(--sp1) 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -2px;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp2);
+  min-width: 0;
+  font-size: var(--t14);
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.titleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.block[data-done] .titleText {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.time,
+.category {
+  display: none;
+  padding-left: calc(10px + var(--sp2));
+  color: var(--ink-2);
+  font-size: var(--t12);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.time {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.category {
+  align-items: center;
+  gap: var(--sp2);
+}
+
+.category > span:first-child {
+  display: none;
+}
+
+@container block (min-height: 44px) {
+  .time {
+    display: block;
+  }
+}
+
+@container block (min-height: 68px) {
+  .category {
+    display: flex;
+  }
+}
+
+.actions {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.play {
+  color: var(--ink);
+}
+
+@container block (max-width: 150px) {
+  .play {
+    display: none;
+  }
+}
+
+/* The slot a dragged task would land in. */
+.preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: calc(var(--minutes) * var(--ppm));
+  padding: 0 var(--sp3);
+  overflow: hidden;
+  border: 2px dashed var(--ink);
+  background: var(--fill);
+  font-size: var(--t12);
+  line-height: 16px;
+  pointer-events: none;
+  translate: 0 calc(var(--start) * var(--ppm));
+  transition: translate 120ms var(--ease);
+}
+
+.preview[data-conflict] {
+  border-style: solid;
+  background: repeating-linear-gradient(135deg, transparent 0 7px, #b5b5b5 7px 8px), var(--paper);
+}
+
+.previewTime {
+  flex: none;
+  font-family: var(--mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.previewNote {
+  display: flex;
+  align-items: center;
+  gap: var(--sp1);
+  min-width: 0;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.previewNote svg {
+  flex: none;
+}
+
+.preview[data-conflict] .previewNote {
+  color: var(--ink);
+}
+
+.previewText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.previewKeys {
+  display: none;
+  color: var(--ink-2);
+}
+
+.preview[data-size="tall"] .previewKeys {
+  display: block;
+}
+
+.preview[data-size="short"] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp3);
+}
+
+/* The now line: a 2 px rule across the day with the clock time on the ruler. */
+.now {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 2px;
+  background: var(--ink);
+  pointer-events: none;
+  translate: 0 calc(var(--now) * var(--ppm) - 1px);
+  transition: translate 400ms var(--ease);
+}
+
+.nowChip {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--label);
+  padding: 2px 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: var(--t12);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block,
+  .preview,
+  .now,
+  .fill,
+  .edge {
+    transition: none;
+  }
+
+  .block[data-enter] {
+    animation-duration: 120ms;
+  }
+}
+
+/* Narrow containers: tighten the ruler so the blocks keep room for their titles. */
+@container app (max-width: 299px) {
+  .column {
+    --label: 40px;
+    --ruler: 4px;
+  }
+
+  .hour {
+    padding-right: var(--sp1);
+  }
+
+  .nowChip {
+    width: max-content;
+    min-width: var(--label);
+    padding: 2px var(--sp1);
+  }
+
+  .time,
+  .category {
+    padding-left: 0;
+  }
+
+  /* No room for a time on one line: show it wrapped, and only on the taller blocks. */
+  .time {
+    display: none;
+    white-space: normal;
+  }
+
+  @container block (min-height: 68px) {
+    .time {
+      display: block;
+    }
+  }
+}

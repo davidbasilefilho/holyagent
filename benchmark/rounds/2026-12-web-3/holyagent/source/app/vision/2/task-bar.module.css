@@ -1,0 +1,157 @@
+/* The task bar under the band: the selected task, or the controls of a keyboard placement. */
+
+.bar,
+.placing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.bar {
+  min-width: 0;
+  margin: 0;
+  padding: 18px 24px 22px;
+  border: 0;
+}
+
+.placing {
+  width: 100%;
+}
+
+@container (max-width: 36rem) {
+  .bar {
+    padding: 16px 16px 20px;
+  }
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.details {
+  display: flex;
+  flex: 1 1 22rem;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.done {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+  padding-top: 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkbox {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--control);
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+  cursor: pointer;
+}
+
+.checkbox[data-checked] {
+  border-color: var(--kelp);
+  background: var(--kelp);
+}
+
+.indicator {
+  display: flex;
+}
+
+.indicator[data-unchecked] {
+  display: none;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.375rem;
+  font-weight: 450;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes {
+  margin: 6px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--kelp-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.status {
+  margin: 6px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.status[data-blocked] {
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: var(--sand);
+  width: fit-content;
+}
+
+.keys {
+  margin: 6px 0 0;
+  max-width: 44rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}

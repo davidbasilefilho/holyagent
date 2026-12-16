@@ -1,0 +1,170 @@
+/* The focus band: the active block's tide at full width, with large numerals counting down. */
+
+.focus {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 24px 24px;
+  border: 1.5px solid var(--edge);
+  border-radius: 40px 40px 28px 28px;
+  background: var(--surface);
+  container-type: inline-size;
+}
+
+@container (max-width: 36rem) {
+  .focus {
+    padding: 16px 16px 20px;
+  }
+}
+
+.focus[data-state="running"] {
+  border-color: var(--kelp);
+  box-shadow: 0 0 0 4px var(--kelp-soft);
+}
+
+.focus[data-over] {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 4px var(--coral-soft);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.focus[data-state="running"] .state {
+  color: var(--kelp);
+}
+
+.focus[data-over] .state {
+  color: var(--coral);
+}
+
+.name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.25rem;
+  font-weight: 450;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lane {
+  display: grid;
+  gap: 6px;
+}
+
+.block {
+  --tint: var(--tint-deep);
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  overflow: hidden;
+  border: 1.5px solid var(--control);
+  border-radius: 20px;
+  background: var(--tint);
+}
+
+.block[data-category="admin"] {
+  --tint: var(--tint-admin);
+}
+
+.block[data-category="meeting"] {
+  --tint: var(--tint-meeting);
+}
+
+.block[data-category="personal"] {
+  --tint: var(--tint-personal);
+}
+
+.block[data-category="health"] {
+  --tint: var(--tint-health);
+}
+
+.blockLabel {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.numerals {
+  font-family: var(--display);
+  font-size: clamp(2.25rem, 17cqi, 8rem);
+  font-weight: 300;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.focus[data-over] .numerals {
+  color: var(--coral);
+}
+
+.focus[data-state="idle"] .numerals {
+  color: var(--ink-soft);
+}
+
+/* Every digit takes the same width, so the numerals do not shake as they count. */
+.digit,
+.mark {
+  display: inline-block;
+  text-align: center;
+}
+
+.digit {
+  width: 0.6em;
+}
+
+.mark {
+  width: 0.34em;
+}
+
+.caption {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}

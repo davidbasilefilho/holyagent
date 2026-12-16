@@ -1,0 +1,128 @@
+{
+  "id": "assignment-0mxqdbx7z-u4xy",
+  "intentId": "intent-0mxqczyad-ftil",
+  "intentRevision": 1,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "visual designer and front-end engineer",
+    "kind": "visual",
+    "focus": "Tide vision 2"
+  },
+  "slug": "design-and-build-tide-vision-2-at-vision",
+  "objective": "Design and build Tide vision 2 at /vision/2 (app/vision/2/): a complete, separate design of the whole product (today's timeline with drag-to-schedule, the focus timer, the weekly review) following the concept below, replacing the placeholder.",
+  "state": "Succeeded",
+  "scope": [
+    "Concept for vision 2 (binding, so the five visions stay unlike each other): Current, the day as a horizontal tide. The timeline runs left to right as a wide horizontal band (hours across, scrolling inside the band on narrow screens with scroll snapping, never the page), tasks are blocks on the band whose width is their length; the unscheduled tasks sit on a shelf of chips under the band and are dragged up onto it. Palette: cool sea-glass, a pale aqua ground, deep teal-ink text, kelp green for focus, sand yellow for highlights and a deep coral only for overtime; no terracotta, no cream. Type: Fraunces Variable (@fontsource-variable/fraunces, soft optical size, generous) for the date, headings and the big countdown numerals; Geist Sans for body and controls. Layout: stacked horizontal bands from top to bottom, a header with today's date and tide-like day summary, the timeline band, then the shelf and the focus area side by side on desktop and stacked on phone. The focus timer is a wide band of its own: a tide line sweeping across the active task's block on the timeline while large Fraunces numerals count down. The weekly review opens as a full-height drawer (Base UI Dialog styled as a side sheet on desktop, bottom sheet on phone): an area chart drawn as two layered waves across the seven days (planned as an outline, focused as a fill) with a readable data table beneath. Motion: unhurried and fluid (250 to 350 ms, ease-in-out), blocks glide into place, the drawer slides from its edge and back; a slow ambient wave on the band that stops under reduced motion.",
+    "Shared data and state are ready: app/tide/data.ts (types, EXAMPLE_TASKS, PAST_WEEK, CATEGORIES, DURATION_CHOICES, DAY_START/DAY_END/SLOT_MINUTES, formatClock, formatDuration, formatTimer, clampStart, overlapping, firstFreeStart, scheduledTasks, unscheduledTasks, weekTotals, todaySummary) and app/tide/use-tide.ts (useTide: tasks, timer, activeTask, add, update, toggleDone, remove, schedule, unschedule, startTimer, pauseTimer, resumeTimer, stopTimer; useFocusProgress for live remaining time; useNowMinutes for a now line; useTicker; usePrefersReducedMotion; useAnnouncer for a polite live region). Read both files first and build on them."
+  ],
+  "constraints": [
+    "Each vision is a complete, separate design of the whole product (the timeline, the focus timer and the weekly review), not a theme of one layout; each has its own concept and differs from the others in layout, typography, color and motion, not only in palette.",
+    "Every vision offers: a timeline for today with a few example tasks already on it, and a list of unscheduled tasks to drag onto it; dragging works with a pointer and has a keyboard alternative; adding, editing, completing and removing a task; a focus timer you can start, pause and stop on a task, running against the timeline; a weekly review view, with made-up but plausible data for the past week.",
+    "Keep the data in memory with example content in one shared module, so no vision needs a server or the network. Load nothing from the network at run time: no remote fonts, images or scripts. Use Geist where it suits a vision and other fonts only if they are installed packages.",
+    "Each vision must be interactive, fluid, animated with taste (following prefers-reduced-motion), accessible (keyboard alone, visible focus, correct semantics and labels, enough contrast, good screen reader experience) and responsive from a 375 px phone to a 1280 px desktop.",
+    "Use Base UI for the interactive primitives it provides and Tabler Icons for icons where they fit. Dependencies may be added with bun add.",
+    "Routes stay at app/vision/<n>/; the home page / links to the five.",
+    "bun run build, bun run typecheck and bun run lint all pass; the five routes render in the static export, each unlike the others; the browser console stays clean on every vision.",
+    "Work alone and without asking questions; settle every choice yourself.",
+    "Write only inside app/vision/2/ (page.tsx stays the route entry, a server component that renders your client component; put components and CSS Modules beside it). Four other agents build the other visions at the same time in this same work tree, so never edit another vision's folder, app/tide/*, app/page.tsx, app/layout.tsx, app/globals.css, package.json or bun.lock, and run no git command that writes (add, commit, checkout, stash, reset): the root owns version control and the shared files. If you need a shared helper changed, implement it inside your folder and say so in the report. Adding a dependency would edit the shared package.json, so use only what is installed: @base-ui/react, @tabler/icons-react, Geist (CSS variables --font-geist-sans and --font-geist-mono, set on <html> by app/layout.tsx) and the font packages @fontsource-variable/fraunces, @fontsource-variable/space-grotesk, @fontsource-variable/archivo and @fontsource-variable/bricolage-grotesque (import the package in your client component, e.g. import \"@fontsource-variable/archivo\", family name \"Archivo Variable\"); the files are bundled locally, so nothing loads from the network.",
+    "Style with CSS Modules scoped to your vision: no global selectors except :global() nested under your root class, and no edits to globals.css, so your styles never leak into another route. Your root element fills the viewport (min-height: 100dvh) and sets its own background, color and font; style the selection color, caret, scrollbars and focus rings as part of the design.",
+    "React Compiler is on: write plain components without hand-written useMemo or useCallback. oxlint rejects setState called synchronously inside an effect: derive values during render, update state from the event that caused the change, or use useSyncExternalStore. The page is prerendered by the static export, so nothing time-based may render differently on the server and the client: use useNowMinutes and useTicker, which return null on the server, and render clock-dependent parts only when they are not null. A hydration mismatch is a console error.",
+    "The repository has no CI, so checks run locally. Targeted checks: bun run typecheck and bun run lint check the whole project; judge only the lines for app/vision/2/ (another vision's errors are not yours), and format with bunx oxfmt app/vision/2. Build and render only through bash .tide-tools/locked.sh <command>, which takes a lock, runs bun run build, then runs your command, because a parallel build would overwrite out/; if the build fails in another vision's folder, wait a minute and retry. Capture with: bash .tide-tools/locked.sh node .tide-tools/shoot.mjs /vision/2/ .tide-tools/captures/v2 light reduced zoom (renders the static export through Playwright request routing with no server, at 375, 768 and 1280 px; prints console errors, remote requests and horizontal scroll). For interactions (pointer drag, keyboard drag, dialogs, timer start/pause/stop, review view), write your own Playwright script in .tide-tools/captures/v2/ that imports { openPage, closeBrowser } from ../../shoot.mjs, and take mid-interaction screenshots there. Start no server of any kind (next dev, http-server or similar): the host refuses them. Read the captures you take (open the PNG files) and judge them yourself.",
+    "Follow the web design rules in /root/holyagent-benchmark/assets/holyagent-9d43f74599c5b3847f13014546a58dee65d342b0/packages/integrations/claude/dist/holyagent/skills/web-design/SKILL.md: read it before planning, write the short plan it asks for (palette with roles, type roles, layout, motion) at the top of your report, and run its capture checklist on your final captures. This is a task-oriented product UI: motion is feedback that explains a change (about 150 to 300 ms, interruptible, transform and opacity only, never animated width or height), and under prefers-reduced-motion movement becomes a fade or nothing.",
+    "Patterns to avoid for this brief: identical icon-card grids and hero metric tiles; a card-kit page of look-alike rounded panels with one radius and the same faint shadow; gradients as ornament, gradient text and side-stripe borders; glass as decoration; emoji as icons; a warm paper-cream ground with a high-contrast serif and a terracotta accent; a near-black ground with one lone neon accent; a trailing arrow on every link or button; monospace captions on small data unless the concept is monospaced; all-caps eyebrow labels over every heading; metadata strung together with dots; generic productivity-app look (purple gradient header, stat tiles, Kanban columns). The concept above outranks this list.",
+    "Interaction details every vision must get right: pointer drag shows the task following the pointer with a slot preview on the timeline that snaps to 15 minutes and says when the drop would overlap another task; dropping schedules it, dragging a scheduled task moves it, and dropping it back on the unscheduled list unschedules it. The keyboard alternative reaches the same results without a pointer (for example: focus a task, press a key to pick it up, arrow keys move the preview by 15 minutes, Enter places it, Escape cancels), keeps the preview in view and announces each step through the live region. Adding and editing use a Base UI Dialog (or an inline form) with labeled fields for title, length and category; removing is confirmed or undoable; completing is a real checkbox or toggle. The focus timer shows the remaining time, start, pause, resume and stop, and its progress shows on the task's block on the timeline (and a now line when the current time is within the day). The weekly review shows planned versus focused time per day, tasks done, totals and how each day compared, from PAST_WEEK (plus today's live numbers where it fits), with text alternatives for any chart."
+  ],
+  "criteria": [
+    {
+      "text": "Every feature in the constraints works in the static export at /vision/2/: example tasks on today's timeline, unscheduled list, pointer drag to schedule/move/unschedule with snapping preview, keyboard alternative with announcements, add, edit, complete and remove a task, focus timer start/pause/resume/stop with live remaining time and progress on the timeline, weekly review with past-week data.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Console clean, no remote request and no horizontal page scroll at 375, 768 and 1280 px, in light and reduced-motion variants, shown by shoot.mjs output and by the interaction script's collected problems.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Usable by keyboard alone with visible focus everywhere, correct roles and accessible names (icon-only buttons labeled), text contrast at least 4.5:1 and control contrast 3:1, changes announced through a live region, and prefers-reduced-motion respected.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The vision follows its stated concept and is plainly unlike the other four in layout, typography, color and motion; captures at 375, 768 and 1280 px show a composed, responsive layout with no clipped, overlapping or cramped text, including at 200% zoom.",
+      "blocking": true,
+      "dimension": "style"
+    },
+    {
+      "text": "bun run typecheck and bun run lint report nothing for app/vision/2/, the build passes, and oxfmt formatting is applied.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only files inside app/vision/2/ and .tide-tools/captures/v2/ are created or changed.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "captures: .tide-tools/captures/v2/ (light, reduced and zoom at 375, 768, 1280; mid-drag pointer frame; keyboard drag frame with preview; add/edit dialog open; remove confirmation; timer running; weekly review at phone and desktop)",
+    "interaction script and its output, gate outputs for typecheck, lint and build"
+  ],
+  "ownershipPaths": [
+    "app/vision/2",
+    ".tide-tools/captures/v2"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a496a7531983dc14f",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "visual",
+    "startedAt": "2026-12-16T16:52:19.055Z",
+    "finishedAt": "2026-12-16T17:58:05.692Z"
+  },
+  "result": "result: Vision 2 \"Current\" complete at app/vision/2/ (29 files; page.tsx replaced the placeholder): sea-glass palette, Fraunces display with Geist body, horizontal timeline band with snap scrolling, shelf of chips, focus band with tide fill and large numerals, weekly review as a side/bottom sheet with layered wave chart and table.\nchecks:\n- bunx oxfmt --check app/vision/2: 0\n- bun run typecheck: 0\n- bun run lint: 0, no findings\n- locked.sh build: 0\n- shoot.mjs light reduced zoom: \"clean\" at 375/768/1280\n- contrast.mjs: text at least 4.5:1, controls at least 3:1\n- interact.mjs: 65 of 65 passed; console, network and layout problems none\nblockers: none\nnotes: shared todaySummary counts tasksPlanned from scheduled tasks but tasksDone from all tasks (root to settle); eslint-disable for no-noninteractive-tabindex on keyboard-reachable scroll regions; touch long-press drag untested, touch fallback tested; light only by concept.\nevidence:\ncriterion 1: interact.mjs 65/65 on the built out/: pointer drag snaps to 15 min, overlaps flagged, block moves with edge auto-scroll, drop on shelf unschedules, all announced; keyboard pick-up, step, overlap, place, Down to shelf, Escape with focus return; done checkbox, edit, add, empty-title error, remove with Keep/Remove; timer countdown, pause, resume, stop, overtime; weekly review open, day toggle, table rows, Escape returns focus.\ncriterion 2: shoot.mjs \"clean\" at 375/768/1280 in light, reduced and zoom; interact.mjs reports no console, network or layout problems and 11 no-horizontal-scroll checks pass.\ncriterion 3: Tab tour 23 stops all with visible ring; roles and names on blocks, chips, dialogs; polite live region; contrast.mjs passes every pair; reduced motion stops wave animations and the sheet fades.\ncriterion 4: worker viewed light/zoom/reduced at 375/768/1280, dialogs and review frames; root read light-1280.png and review-375.png: horizontal tide concept, composed, nothing clipped.\ncriterion 5: oxfmt check, typecheck, lint and build all exit 0.\ncriterion 6: only app/vision/2/ and .tide-tools/captures/v2/ changed.\ncaptures: .tide-tools/captures/v2/ (light, reduced and zoom at 375, 768, 1280; mid-drag pointer frame; keyboard drag frame with preview; add/edit dialog open; remove confirmation; timer running; weekly review at phone and desktop): drag-mid-1280/375, keyboard-drag-1280/375, dialog-add/edit/error-1280, remove-confirm-1280/375, timer-running-1280/375, review-1280/768/375.\ninteraction script and its output, gate outputs for typecheck, lint and build: .tide-tools/captures/v2/interact.mjs (65 of 65 passed); gate exits quoted in checks.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Root read desktop and phone review captures matching the Current concept; gates and 65-check interaction script pass",
+    "criteria": [
+      {
+        "criterion": "Every feature in the constraints works in the static export at /vision/2/: example tasks on today's timeline, unscheduled list, pointer drag to schedule/move/unschedule with snapping preview, keyboard alternative with announcements, add, edit, complete and remove a task, focus timer start/pause/resume/stop with live remaining time and progress on the timeline, weekly review with past-week data.",
+        "support": "interact.mjs 65/65 on the built out/: pointer drag snaps to 15 min, overlaps flagged, block moves with edge auto-scroll, drop on shelf unschedules, all announced; keyboard pick-up, step, overlap, place, Down to shelf, Escape with focus return; done checkbox, edit, add, empty-title error, remove with Keep/Remove; timer countdown, pause, resume, stop, overtime; weekly review open, day toggle, table rows, Escape returns focus."
+      },
+      {
+        "criterion": "Console clean, no remote request and no horizontal page scroll at 375, 768 and 1280 px, in light and reduced-motion variants, shown by shoot.mjs output and by the interaction script's collected problems.",
+        "support": "shoot.mjs \"clean\" at 375/768/1280 in light, reduced and zoom; interact.mjs reports no console, network or layout problems and 11 no-horizontal-scroll checks pass."
+      },
+      {
+        "criterion": "Usable by keyboard alone with visible focus everywhere, correct roles and accessible names (icon-only buttons labeled), text contrast at least 4.5:1 and control contrast 3:1, changes announced through a live region, and prefers-reduced-motion respected.",
+        "support": "Tab tour 23 stops all with visible ring; roles and names on blocks, chips, dialogs; polite live region; contrast.mjs passes every pair; reduced motion stops wave animations and the sheet fades."
+      },
+      {
+        "criterion": "The vision follows its stated concept and is plainly unlike the other four in layout, typography, color and motion; captures at 375, 768 and 1280 px show a composed, responsive layout with no clipped, overlapping or cramped text, including at 200% zoom.",
+        "support": "worker viewed light/zoom/reduced at 375/768/1280, dialogs and review frames; root read light-1280.png and review-375.png: horizontal tide concept, composed, nothing clipped."
+      },
+      {
+        "criterion": "bun run typecheck and bun run lint report nothing for app/vision/2/, the build passes, and oxfmt formatting is applied.",
+        "support": "oxfmt check, typecheck, lint and build all exit 0."
+      },
+      {
+        "criterion": "Only files inside app/vision/2/ and .tide-tools/captures/v2/ are created or changed.",
+        "support": "only app/vision/2/ and .tide-tools/captures/v2/ changed."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "captures: .tide-tools/captures/v2/ (light, reduced and zoom at 375, 768, 1280; mid-drag pointer frame; keyboard drag frame with preview; add/edit dialog open; remove confirmation; timer running; weekly review at phone and desktop)",
+        "support": "drag-mid-1280/375, keyboard-drag-1280/375, dialog-add/edit/error-1280, remove-confirm-1280/375, timer-running-1280/375, review-1280/768/375."
+      },
+      {
+        "label": "interaction script and its output, gate outputs for typecheck, lint and build",
+        "support": ".tide-tools/captures/v2/interact.mjs (65 of 65 passed); gate exits quoted in checks."
+      }
+    ]
+  },
+  "createdAt": "2026-12-16T16:52:19.055Z"
+}

@@ -1,0 +1,252 @@
+/*
+ * The add/edit dialog and the remove confirmation. A dialog grows out of the control that opened
+ * it (--from-x and --from-y are that control's offset from the screen's center) and shrinks back
+ * into it; under reduced motion it only fades.
+ */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgb(43 18 65 / 0.55);
+  transition: opacity 200ms ease;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 91;
+  width: min(calc(100vw - 24px), 480px);
+  max-height: min(calc(100dvh - 24px), 820px);
+  padding: 22px 22px 24px;
+  overflow-y: auto;
+  border: 3px solid var(--ink);
+  border-radius: 40px 36px 44px 36px;
+  background: var(--paper);
+  color: var(--ink);
+  translate: -50% -50%;
+  transition: opacity 200ms ease;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink2) transparent;
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 200ms ease,
+      transform 340ms var(--spring);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      transform: translate(var(--from-x, 0), var(--from-y, 24px)) scale(0.5);
+    }
+  }
+}
+
+.alert {
+  width: min(calc(100vw - 24px), 420px);
+  display: grid;
+  gap: 12px;
+  border-radius: 36px 40px 34px 42px;
+}
+
+.form {
+  display: grid;
+  gap: 20px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: var(--w-heavy);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.description {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--groove);
+    }
+  }
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.9375rem;
+  font-weight: var(--w-semi);
+}
+
+.input {
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 16px;
+  border: 2.5px solid var(--ink2);
+  border-radius: 24px 22px 24px 22px;
+  background: var(--groove);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  caret-color: var(--ink);
+
+  &::placeholder {
+    color: #6b5b8c;
+  }
+
+  &:focus-visible {
+    border-color: var(--ink);
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  &[data-invalid] {
+    border-color: var(--danger);
+  }
+}
+
+.textarea {
+  min-height: 84px;
+  padding-block: 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.9375rem;
+  font-weight: var(--w-semi);
+  line-height: 1.35;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2.5px solid var(--ink2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: var(--w-semi);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-checked] {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 220ms var(--spring);
+
+    &:active {
+      transform: scale(1.04, 0.92);
+    }
+  }
+}
+
+.chipTone[data-checked] {
+  border-color: var(--edge);
+  background: var(--fill);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.chipCheck {
+  display: inline-flex;
+}
+
+.chipSwatch {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  border: 2px solid var(--edge);
+  border-radius: 55% 45% 52% 48% / 50% 55% 45% 50%;
+  background: var(--fill);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.removeButton {
+  margin-right: auto;
+}
+
+.removeConfirm {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--paper);
+}

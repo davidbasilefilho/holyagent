@@ -1,0 +1,209 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  height: var(--bar-h);
+  padding: 0 var(--s5);
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 var(--s3) 0 0;
+}
+
+.brandName {
+  font-size: 22px;
+  font-stretch: 125%;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 44rem;
+  height: 44px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+
+.field:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.slash {
+  flex: none;
+  width: 40px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.slash:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 3px;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  outline: 0;
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.bar .run {
+  width: 44px;
+  height: auto;
+  border: 0;
+  border-left: 2px solid var(--ink);
+}
+
+.bar .run:focus-visible {
+  outline-offset: -5px;
+}
+
+.add {
+  flex: none;
+}
+
+.bar .addText {
+  display: none;
+}
+
+.bar .addIcon {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+@media (hover: hover) {
+  .bar .addIcon:hover:not(:disabled) {
+    background: #2b2b2b;
+  }
+}
+
+/* The message hangs off the bar like a card tab. */
+.status {
+  position: absolute;
+  top: 100%;
+  left: var(--s5);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  max-width: min(calc(100% - var(--s5) * 2), 40rem);
+  padding: var(--s1) var(--s1) var(--s1) var(--s4);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.statusText {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 15px;
+  font-stretch: 85%;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.alert {
+  flex: none;
+  margin-top: 6px;
+}
+
+.dismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.status .dismiss:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -4px;
+}
+
+@container (min-width: 700px) {
+  .bar .addText {
+    display: inline-flex;
+  }
+
+  .bar .addIcon {
+    display: none;
+  }
+}
+
+@container (max-width: 699px) {
+  .bar {
+    padding: 0 var(--s3);
+  }
+
+  .brand {
+    margin-right: 0;
+  }
+
+  .brandName {
+    display: none;
+  }
+
+  .status {
+    left: var(--s3);
+    max-width: calc(100% - var(--s3) * 2);
+  }
+}
+
+/* A phone at 200% zoom: the menu still holds New task, and Enter still runs the command. */
+@container (max-width: 359px) {
+  .brand,
+  .bar .addIcon {
+    display: none;
+  }
+
+  .bar {
+    gap: var(--s1);
+    padding: 0 var(--s2);
+  }
+
+  .slash {
+    width: 32px;
+  }
+
+  .bar .run {
+    width: 36px;
+  }
+}

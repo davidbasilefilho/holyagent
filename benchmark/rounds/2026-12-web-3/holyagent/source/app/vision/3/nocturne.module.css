@@ -1,0 +1,326 @@
+/* Vision 3, Nocturne: the page root, header, view tabs and the layout of the Today view. */
+
+.root {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.45;
+  accent-color: var(--lavender);
+  caret-color: var(--lavender);
+  scrollbar-color: var(--edge) var(--ground);
+  scrollbar-width: thin;
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+}
+
+.root ::selection {
+  background: var(--lavender);
+  color: var(--ground);
+}
+
+.root[data-dragging] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  min-height: 72px;
+  padding: var(--s3) var(--s4);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  padding: 6px var(--s3);
+  border: 1.5px solid var(--amber);
+  border-radius: 999px;
+  color: var(--amber);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.chip[data-paused] {
+  border-style: dashed;
+}
+
+.chipTime {
+  font-variant-numeric: tabular-nums;
+}
+
+/* View tabs: along the bottom edge on a phone, in the header from tablet width up. */
+.tabs {
+  position: fixed;
+  z-index: 20;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--hairline);
+  background: var(--raised);
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 60px;
+  padding: 0 var(--s2);
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color var(--quick) ease;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[data-active] {
+  color: var(--ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+  border-radius: var(--r-sm);
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--active-tab-width);
+  height: 3px;
+  background: var(--ink);
+  translate: var(--active-tab-left) 0;
+  transition: translate var(--turn) var(--ease);
+}
+
+@media (min-width: 700px) {
+  .header {
+    padding: var(--s4) var(--s5);
+  }
+
+  .tabs {
+    position: relative;
+    z-index: auto;
+    inset: auto;
+    margin-left: auto;
+    padding: 4px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--face);
+  }
+
+  .tab {
+    min-width: 5.75rem;
+    min-height: 44px;
+    border-radius: 999px;
+  }
+
+  .tab[data-active] {
+    color: var(--ground);
+  }
+
+  .indicator {
+    top: 0;
+    height: var(--active-tab-height);
+    border-radius: 999px;
+    translate: var(--active-tab-left) var(--active-tab-top);
+    z-index: 0;
+  }
+}
+
+@media (min-width: 1100px) {
+  .header {
+    padding-inline: var(--s6);
+  }
+}
+
+@media (max-width: 699px) {
+  .chip {
+    margin-left: auto;
+  }
+}
+
+/* The views choose their layout from the width they are given, not from the window, so they
+   hold at any zoom. Phone is one column; tablet puts the dial over the details and the lists;
+   desktop sets the lists on the left, the dial in the middle and the details on the right. */
+.today,
+.weekPanel {
+  container: stage / inline-size;
+  min-width: 0;
+  animation: view-in var(--fade) ease both;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.todayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "dial"
+    "panel"
+    "unscheduled"
+    "agenda";
+  align-content: start;
+  gap: var(--s5);
+  min-width: 0;
+  padding: var(--s2) var(--s4) var(--s7);
+}
+
+.weekStage {
+  min-width: 0;
+  padding: var(--s3) var(--s4) var(--s7);
+}
+
+/* The tab bar sits along the bottom edge below tablet width, so leave room for it. */
+@media (max-width: 699px) {
+  .todayGrid,
+  .weekStage {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+
+.dialArea {
+  grid-area: dial;
+  min-width: 0;
+}
+
+.panelArea {
+  grid-area: panel;
+  min-width: 0;
+}
+
+.agendaArea {
+  grid-area: agenda;
+  min-width: 0;
+}
+
+.unscheduledArea {
+  grid-area: unscheduled;
+  min-width: 0;
+}
+
+@container stage (max-width: 260px) {
+  .todayGrid,
+  .weekStage {
+    padding-inline: var(--s2);
+  }
+}
+
+@container stage (min-width: 700px) {
+  .todayGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "dial dial"
+      "panel unscheduled"
+      "panel agenda";
+    align-items: start;
+    gap: var(--s6);
+    padding-inline: var(--s5);
+  }
+
+  .dialArea {
+    width: min(100%, 33rem);
+    margin-inline: auto;
+  }
+
+  .weekStage {
+    padding: var(--s5) var(--s5) var(--s7);
+  }
+}
+
+@container stage (min-width: 1100px) {
+  .todayGrid {
+    grid-template-columns: minmax(16rem, 17.5rem) minmax(0, 1fr) minmax(19rem, 20.5rem);
+    grid-template-areas:
+      "unscheduled dial panel"
+      "agenda dial panel";
+    gap: var(--s5) var(--s6);
+    padding-inline: var(--s6);
+  }
+
+  .dialArea {
+    position: sticky;
+    top: var(--s5);
+    width: min(100%, calc(100dvh - 7.5rem));
+  }
+
+  .weekStage {
+    padding-inline: var(--s6);
+  }
+}
+
+/* The task that follows the pointer during a drag. */
+.pill {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  max-width: 14rem;
+  margin: -3.5rem 0 0 -0.75rem;
+  padding: var(--s2) var(--s4);
+  border-radius: 999px;
+  background: var(--cat);
+  color: var(--ground);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgb(5 6 30 / 50%);
+}
+
+.pill[data-side="left"] {
+  margin-left: 0.75rem;
+  translate: -100% 0;
+}
+
+.pillText {
+  display: grid;
+}
+
+.pillMeta {
+  font-size: var(--t-xs);
+  font-weight: 400;
+}
