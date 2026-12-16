@@ -135,6 +135,31 @@ describe("the notice of a detached primary checkout in a cloud session", () => {
     expect(detached).not.toContain("`git switch main`")
   })
 
+  test("takes the assigned branch when the platform detaches again before checking it out", async () => {
+    const source = await initRepo()
+    const commit = await seed(source, { "a.txt": "a\n" })
+    const dir = join(await scratch("holyagent-clone-"), "repo")
+    await sh(source, ["git", "clone", "-q", source, dir])
+    await sh(dir, ["git", "config", "user.name", "Octo Cat"])
+    await sh(dir, ["git", "config", "user.email", "octo@example.com"])
+    await sh(dir, ["git", "update-ref", "--no-deref", "-m", "clone: detached", "HEAD", commit])
+    await sh(dir, ["git", "switch", "-q", "main"])
+    await sh(dir, ["git", "update-ref", "--no-deref", "-m", "reset: detached", "HEAD", commit])
+    await sh(dir, ["git", "checkout", "-q", "-b", "claude/y"])
+    expect(await sh(dir, ["git", "reflog", "show", "--format=%gs", "HEAD"])).toMatch(
+      /checkout: moving from [0-9a-f]{40} to claude\/y\nreset: detached\ncheckout: moving from [0-9a-f]{40} to main\n/,
+    )
+    const created = await vcs(dir, ["intent", "create"], fakeGitHub().layer, {
+      objective: "Ship it",
+    })
+    expect(created.code).toBe(0)
+    expect(await status(dir, CLOUD)).not.toHaveProperty("notice")
+    await detach(dir)
+    const notice = String((await status(dir, CLOUD)).notice)
+    expect(notice).toContain("`git switch claude/y`")
+    expect(notice).not.toContain("`git switch main`")
+  })
+
   test("is not shown for a checkout on the branch it started on", async () => {
     const dir = await session()
     await seed(dir, { "b.txt": "b\n" })
