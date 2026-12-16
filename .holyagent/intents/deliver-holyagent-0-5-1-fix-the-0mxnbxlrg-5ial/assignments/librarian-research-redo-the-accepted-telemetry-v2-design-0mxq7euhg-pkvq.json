@@ -9,7 +9,7 @@
   },
   "slug": "redo-the-accepted-telemetry-v2-design",
   "objective": "Redo the accepted telemetry v2 design, whose report was lost with an earlier container, as a design document the repository keeps (docs/telemetry-v2.md), from the maintainer's words, the recorded decisions and the current telemetry code on dev, so its rows can be built in order",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "Inputs: the maintainer words and recorded decisions in /tmp/claude-0/s/580751953578/scratchpad/tv2-words.txt; docs/telemetry.md and packages/runtime/src/telemetry on origin/dev (the API price table from #337, the scheduled sync from #331, the per-assignment spend from #348, the benchmark metrics.json from #351); the harness transcript and hook formats of Claude Code, Codex and Pi from their primary docs.",
     "Output: the full text of docs/telemetry-v2.md in the report: v2 schema (session file, prompt kinds first/steering/follow-up, autonomousTurns, per-type tokens and per-prompt means without steering, API-equivalent cost, latencies of prompt, tool calls and hooks, agent counts, histograms), layout without the events/ level and per-machine paths that cannot conflict, aggregation per session, machine and all machines, README rendering with machine and session links, collectors per harness, and the build order V1..V8 with what each row changes and its tests; plus how per-run benchmark telemetry and directory-scoped telemetry fit in."
@@ -47,5 +47,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxopaw0v-skkh",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T14:06:44.636Z"
+  },
   "createdAt": "2026-12-16T14:06:37.781Z"
 }
