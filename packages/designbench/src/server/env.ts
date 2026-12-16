@@ -1,0 +1,53 @@
+/**
+ * The subset of Cloudflare's D1 binding this app uses: Drizzle's D1 driver calls `prepare`, `bind`,
+ * `all`, `raw`, `first`, `run` and `batch`, and the auth secret bootstrap calls the same.
+ */
+export interface D1Binding {
+  prepare: (query: string) => D1Statement
+  batch: (statements: ReadonlyArray<D1Statement>) => Promise<ReadonlyArray<unknown>>
+  exec: (query: string) => Promise<unknown>
+}
+
+/** One prepared statement of a {@link D1Binding}. */
+export interface D1Statement {
+  bind: (...values: ReadonlyArray<unknown>) => D1Statement
+  all: () => Promise<{ results: Array<Record<string, unknown>> }>
+  raw: () => Promise<Array<Array<unknown>>>
+  first: <T = Record<string, unknown>>() => Promise<T | null>
+  run: () => Promise<unknown>
+}
+
+/** What the Worker is configured with: the D1 binding, a variable and the GitHub credentials. */
+export interface WorkerEnv {
+  readonly DB: D1Binding
+  /** The GitHub login that may evaluate; `davidbasilefilho` when unset or blank. */
+  readonly DESIGNBENCH_ALLOWED_LOGIN?: string | undefined
+  /** The public address of the site, used for sign-in redirects; the request's own origin if unset. */
+  readonly DESIGNBENCH_BASE_URL?: string | undefined
+  readonly DESIGNBENCH_GITHUB_CLIENT_ID?: string | undefined
+  readonly DESIGNBENCH_GITHUB_CLIENT_SECRET?: string | undefined
+}
+
+/** The login allowed to evaluate when the Worker names none. */
+export const DEFAULT_ALLOWED_LOGIN = "davidbasilefilho"
+
+/**
+ * The login that may write: the variable, or {@link DEFAULT_ALLOWED_LOGIN} when it is unset or
+ * blank.
+ */
+export const allowedLogin = (env: WorkerEnv): string =>
+  env.DESIGNBENCH_ALLOWED_LOGIN?.trim() || DEFAULT_ALLOWED_LOGIN
+
+/** Whether both GitHub credentials are present; while they are not, every write is refused. */
+export const githubConfigured = (env: WorkerEnv): boolean =>
+  Boolean(env.DESIGNBENCH_GITHUB_CLIENT_ID?.trim()) &&
+  Boolean(env.DESIGNBENCH_GITHUB_CLIENT_SECRET?.trim())
+
+/** A request that carries the runtime Nitro attaches on Cloudflare. */
+interface RuntimeRequest extends Request {
+  readonly runtime?: { readonly cloudflare?: { readonly env?: WorkerEnv } }
+}
+
+/** The Worker environment of a request: Nitro's Cloudflare runtime, or `undefined` outside Workers. */
+export const envOfRequest = (request: Request): WorkerEnv | undefined =>
+  (request as RuntimeRequest).runtime?.cloudflare?.env

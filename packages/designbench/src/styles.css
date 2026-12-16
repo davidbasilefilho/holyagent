@@ -1,0 +1,277 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "tailwindcss";
+
+/* The design tokens. Light is a cool neutral, dark a quiet graphite; the two series colors (the
+   baseline and HolyAgent) are the only saturated hues besides the accent. */
+:root {
+  color-scheme: light dark;
+  --bg: #f1f3f4;
+  --surface: #fbfcfc;
+  --surface-2: #e5eaec;
+  --ink: #14181b;
+  --ink-2: #4a4f55;
+  --line: #cfd6d9;
+  --accent: #0f5f4d;
+  --accent-ink: #ffffff;
+  --baseline: #3347b8;
+  --holyagent: #b4440e;
+  --pass: #1b6a3a;
+  --fail: #a3261f;
+  --skip: #5f656b;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(10 20 30 / 0.28);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur: 240ms;
+  --dur-slow: 380ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101214;
+    --surface: #171a1d;
+    --surface-2: #1f2328;
+    --ink: #eceae3;
+    --ink-2: #a9aca8;
+    --line: #2d3236;
+    --accent: #5ac8a8;
+    --accent-ink: #08201a;
+    --baseline: #93a5ff;
+    --holyagent: #ff9f70;
+    --pass: #6fd39a;
+    --fail: #ff8f87;
+    --skip: #9aa0a6;
+    --shadow: 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-baseline: var(--baseline);
+  --color-holyagent: var(--holyagent);
+  --color-pass: var(--pass);
+  --color-fail: var(--fail);
+  --color-skip: var(--skip);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100dvh;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-feature-settings: "ss01", "tnum";
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+/* ---- Pop-ups: every one enters and leaves, from where it was opened ---- */
+
+.popup {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+.backdrop {
+  background: rgb(10 12 14 / 0.52);
+  transition: opacity var(--dur) var(--ease);
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+/* A dialog grows out of the control that opened it and returns to it: --from-x/--from-y are the
+   offset of that control from the middle of the viewport. */
+.modal {
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
+}
+.modal[data-starting-style],
+.modal[data-ending-style] {
+  opacity: 0;
+  transform: translate(var(--from-x, 0px), var(--from-y, 12px)) scale(0.86);
+}
+
+/* A sheet slides in from the edge it is attached to: the bottom on a phone, the right edge on wider screens. */
+.sheet {
+  transition:
+    transform var(--dur-slow) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0.4;
+  transform: translateY(100%);
+}
+@media (min-width: 768px) {
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: translateX(100%);
+  }
+}
+
+/* Size changes reveal content that is already laid out at its final size: the wrapper's height
+   animates and the content inside never reflows. */
+.size-reveal {
+  overflow: hidden;
+  transition: height var(--dur) var(--ease);
+}
+
+.collapsible-panel {
+  height: var(--collapsible-panel-height);
+  overflow: hidden;
+  transition:
+    height var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.collapsible-panel[data-starting-style],
+.collapsible-panel[data-ending-style] {
+  height: 0;
+  opacity: 0;
+}
+
+.toast-item {
+  transition:
+    transform var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+.toast-item[data-starting-style],
+.toast-item[data-ending-style] {
+  opacity: 0;
+  transform: translateY(16px) scale(0.96);
+}
+
+.tab-indicator {
+  position: absolute;
+  left: var(--active-tab-left);
+  width: var(--active-tab-width);
+  bottom: 0;
+  height: 2px;
+  background: var(--ink);
+  transition:
+    left var(--dur) var(--ease),
+    width var(--dur) var(--ease);
+}
+
+.panel-in {
+  animation: panel-in var(--dur) var(--ease) both;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* ---- Page transitions pivot on the place that was pressed ---- */
+
+::view-transition-old(root) {
+  animation: vt-out var(--dur) var(--ease) both;
+}
+::view-transition-new(root) {
+  animation: vt-in var(--dur-slow) var(--ease) both;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0.6;
+    transform: scale(0.99);
+    transform-origin: var(--vt-x, 50%) var(--vt-y, 30%);
+  }
+}
+@keyframes vt-in {
+  from {
+    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 30%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 30%));
+  }
+}
+::view-transition-group(*) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease);
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    var(--surface) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Reduced motion: nothing moves or resizes; pop-ups and pages only fade, quickly. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 100ms;
+    --dur: 100ms;
+    --dur-slow: 100ms;
+  }
+  .popup[data-starting-style],
+  .popup[data-ending-style],
+  .modal[data-starting-style],
+  .modal[data-ending-style],
+  .sheet[data-starting-style],
+  .sheet[data-ending-style],
+  .toast-item[data-starting-style],
+  .toast-item[data-ending-style] {
+    transform: none;
+  }
+  .size-reveal,
+  .collapsible-panel,
+  .tab-indicator {
+    transition-property: opacity;
+  }
+  .panel-in,
+  .shimmer {
+    animation: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 1ms;
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+.output/
+.nitro/
+.wrangler/
+.tanstack/
+# Written by `bun scripts/export-data.ts` from benchmark/rounds on every build.
+/public/data/
+/public/captures/

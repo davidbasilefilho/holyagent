@@ -1,0 +1,138 @@
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
+
+/**
+ * The tables of the results site's D1 database: Better Auth's four tables, the key-value table that
+ * keeps the auth secret the Worker generates for itself, and the maintainer's evaluator data. The
+ * migration in `migrations/` is the SQL of exactly these definitions; a test applies it and writes
+ * through them.
+ */
+
+/** A signed-in GitHub user. `githubLogin` is the login the profile named at sign-in. */
+export const user = sqliteTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
+  image: text("image"),
+  githubLogin: text("github_login"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+})
+
+/** A browser session of a signed-in user. */
+export const session = sqliteTable(
+  "session",
+  {
+    id: text("id").primaryKey(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    token: text("token").notNull().unique(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("session_user_id_idx").on(table.userId)],
+)
+
+/** The link between a user and the GitHub account that signed in. */
+export const account = sqliteTable(
+  "account",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    providerId: text("provider_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accessToken: text("access_token"),
+    refreshToken: text("refresh_token"),
+    idToken: text("id_token"),
+    accessTokenExpiresAt: integer("access_token_expires_at", { mode: "timestamp_ms" }),
+    refreshTokenExpiresAt: integer("refresh_token_expires_at", { mode: "timestamp_ms" }),
+    scope: text("scope"),
+    password: text("password"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("account_user_id_idx").on(table.userId)],
+)
+
+/** A short-lived value Better Auth keeps while a sign-in is in progress. */
+export const verification = sqliteTable(
+  "verification",
+  {
+    id: text("id").primaryKey(),
+    identifier: text("identifier").notNull(),
+    value: text("value").notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("verification_identifier_idx").on(table.identifier)],
+)
+
+/** Settings the Worker keeps for itself; today only the auth secret it generates on first start. */
+export const authConfig = sqliteTable("auth_config", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+})
+
+/**
+ * One star rating of one criterion of one vision of one run, as the 0 to 1000 score of the dev
+ * schema. `id` is derived from the other columns so a rating is written once and then replaced.
+ */
+export const humanScores = sqliteTable(
+  "human_scores",
+  {
+    id: text("id").primaryKey(),
+    evaluator: text("evaluator").notNull(),
+    round: text("round").notNull(),
+    runId: text("run_id").notNull(),
+    condition: text("condition").notNull(),
+    vision: integer("vision").notNull(),
+    criterion: text("criterion").notNull(),
+    score: integer("score").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("human_scores_cell_idx").on(
+      table.evaluator,
+      table.round,
+      table.condition,
+      table.vision,
+      table.criterion,
+    ),
+  ],
+)
+
+/**
+ * A remark about one element of one vision: the dev schema's element note, with `widths`, `region`
+ * and `about` stored as JSON text. `noteId` is the note's stable name, unique in its vision, and
+ * `id` the key derived from it and the columns that locate it.
+ */
+export const humanNotes = sqliteTable(
+  "human_notes",
+  {
+    id: text("id").primaryKey(),
+    noteId: text("note_id").notNull(),
+    evaluator: text("evaluator").notNull(),
+    round: text("round").notNull(),
+    runId: text("run_id").notNull(),
+    condition: text("condition").notNull(),
+    vision: integer("vision").notNull(),
+    criterion: text("criterion").notNull(),
+    element: text("element").notNull(),
+    note: text("note").notNull(),
+    widths: text("widths"),
+    region: text("region"),
+    selector: text("selector"),
+    pattern: text("pattern"),
+    about: text("about"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("human_notes_run_idx").on(table.round, table.condition, table.vision)],
+)

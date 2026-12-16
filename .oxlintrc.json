@@ -64,6 +64,8 @@
     "/scripts/benchmark/starters/**",
     "/scripts/benchmark/fixtures/**",
     "/benchmark/rounds/**",
+    "/packages/designbench/src/routeTree.gen.ts",
+    "/packages/designbench/drizzle/**",
     "/.agents/skills/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",
