@@ -1,0 +1,42 @@
+{
+  "id": "assignment-0mxqi1opg-uatq",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.visual",
+  "role": {
+    "name": "blind judge of benchmark round 2026-12-web-3",
+    "kind": "inspector"
+  },
+  "slug": "judge-benchmark-round-2026-12-web-3",
+  "objective": "Judge benchmark round 2026-12-web-3 blind, following scripts/benchmark/prompts/judge-web-v1.md exactly (rubric web-v1, 15 criteria, 0-1000 in steps of 50). The runs are labelled A and B under /root/holyagent-benchmark/2026-12-web-3-judge/{A,B} (site = static export, captures, capture.json); serve each site with a static server from that folder, never read anything outside it about the runs. Write judge/scores.json and judge/report.md into /root/holyagent-benchmark/2026-12-web-3-judge/judge. Scratch scripts and screenshots go in /tmp/judge3 only.",
+  "state": "Running",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each of the 10 visions is opened at 375, 768 and 1280 px and actually used per step 1 of the judge prompt, and every evidence line names the size, interaction and visible result",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "judge/scores.json has runs A and B, five visions each, all 15 web-v1 criteria per vision, integer scores 0-1000 in steps of 50, one single-line evidence each, and ranked element notes with ids like A1-2",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "judge/report.md has a line per vision and per run with means computed from scores.json, a Verdict line, a judge-report line, what each vision is, what was and was not verified, and the ranked defects per run",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T19:04:19.540Z"
+  },
+  "createdAt": "2026-12-16T19:04:19.540Z"
+}
