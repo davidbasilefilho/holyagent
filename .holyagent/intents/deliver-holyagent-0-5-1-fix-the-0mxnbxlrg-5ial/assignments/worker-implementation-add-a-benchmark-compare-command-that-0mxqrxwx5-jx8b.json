@@ -1,0 +1,49 @@
+{
+  "id": "assignment-0mxqrxwx5-jx8b",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark comparison writer",
+    "kind": "writer"
+  },
+  "slug": "add-a-benchmark-compare-command-that",
+  "objective": "Add a benchmark compare command that builds benchmark/comparison.md from every exported round folder: per round and condition the judge mean and margin outcome (a tie within the judge's margin), gate results, cost, tokens, turns, wall time, exit status, subagent use and telemetry aggregates where present, plus a cross-round table, so a new round only needs the command run again",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Where the repository has CI, leave the full test suite, builds and repo-wide validation to CI; run locally only the targeted tests of what you change, plus mise run check and lint (as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>). Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths.",
+    "Records and the generated file hold no prompt text, home or scratchpad paths, or personal data. The public repository never names or links the maintainer's private telemetry repository."
+  ],
+  "criteria": [
+    {
+      "text": "mise run benchmark -- compare writes benchmark/comparison.md covering rounds 2026-12-web-1, web-2 and web-3, with web-1 marked invalid, web-2's HolyAgent timeout and missing vision stated, and web-3 shown as a tie within the judge's margin",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every number in the generated file comes from a round's committed files (manifest.json, capture.json, metrics.json, telemetry files, judge/scores.json); a value a round does not record is shown as not recorded, never estimated; token counts note when they cover the main thread only",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests cover the aggregation and the tie rule on fixture rounds; they fail without the change and pass with it; mise run check and lint pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md documents the command and its sources",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "benchmark/comparison.md",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-16T23:41:19.721Z"
+}
