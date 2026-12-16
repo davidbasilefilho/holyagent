@@ -6,6 +6,8 @@ Read a long instruction file, your own included, by sections with an offset and 
 
 Run steps in one shell call when the next needs only the previous result, passing ids through variables (an Assignment created and then dispatched by its id, a close with the Intent update and state sync, a build and the gates) and joining the steps with `&&`; end the call where a result needs your judgment. Drop steps that add nothing (a status reread that answers nothing new, a record update no other session needs yet, a check repeated on an unchanged head) and keep those that carry a decision, an approval gate or evidence. Each call rereads the whole context, so fewer calls save time and tokens.
 
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+
 ## Effort
 
 Leave every specialist's effort to its route: set no environment variable or flag that overrides it. Your own effort is fixed by the launch; do not ask yourself or a specialist to think more or less. <!-- G1, G2: thinking is always on and its effort is set by the route, never by prose. -->

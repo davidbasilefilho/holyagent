@@ -45,9 +45,9 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+      "intent update [id] [--objective <text>] [--status <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
-      "Names the Intent in use unless an id is given. Set at least one flag. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
+      "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
@@ -303,6 +303,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
         ...(create
           ? {}
           : {
+              status: one,
               material: toggle,
               full: toggle,
               "clear-requirements": toggle,
@@ -319,6 +320,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     else yield* refuseFixed(args, usage, IMMUTABLE_INTENT_FIELDS)
     const id = create ? undefined : yield* optionalIntentId(args, usage)
     const objective = value(args, "objective")
+    const status = value(args, "status")
     const requested = args.values["requirement"]
     const clear = args.switches.has("clear-requirements")
     const material = args.switches.has("material")
@@ -336,6 +338,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     const goal = yield* goalFields(args, usage)
     if (
       objective === undefined &&
+      status === undefined &&
       requirements === undefined &&
       requirementEdit === undefined &&
       assumptionEdit === undefined &&
@@ -344,10 +347,11 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     )
       return yield* invalid(
         usage,
-        "Supply --objective, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
+        "Supply --objective, --status, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
       )
     const fields = {
       ...(objective === undefined ? {} : { objective }),
+      ...(status === undefined ? {} : { status }),
       ...(requirements === undefined ? {} : { requirements }),
       ...(requirementEdit === undefined ? {} : { editRequirements: requirementEdit }),
       ...(assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit }),

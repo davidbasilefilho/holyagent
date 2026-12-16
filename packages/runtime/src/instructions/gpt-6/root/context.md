@@ -8,6 +8,8 @@ Run steps in one shell call when the next needs only the previous result, passin
 
 After a compaction the task goes on: continue from the summary and do not redo finished work. The newest user message steers the active task and replaces it only when it clearly cancels it. <!-- O22 -->
 
+When a delivery finishes or after a compaction, and the next work is unrelated or the context has grown large, say once in the final message that the work can continue in a new session started from the state: the Intent, its status and the Assignments carry what a new session needs, and a fresh session rereads far less than a long one. Say it as a statement, not a question, with no counts.
+
 ## Effort
 
 Leave every specialist's effort to its route: set no environment variable or flag that overrides it. Your own effort is fixed by the launch; do not ask yourself or a specialist to think more or less.

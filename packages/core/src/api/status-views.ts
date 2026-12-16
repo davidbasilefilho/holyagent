@@ -57,7 +57,22 @@ export const goalView = (goal: Goal) =>
           }),
   })
 
-/** Renders a core state snapshot as the CLI status view. */
+/**
+ * The goal as the status view and the session-start context print it: the criteria and baseline in
+ * full, since the work is judged against them, and no assumptions. Those grow with the work, so the
+ * Intent's row carries their count and `intent show` the list, which keeps the context a resumed
+ * session starts with small.
+ */
+export const goalSummary = (goal: Goal) => {
+  const { assumptions: _assumptions, ...rest } = goalView(goal)
+  return rest
+}
+
+/**
+ * Renders a core state snapshot as the CLI status view. The Intent in use shows its objective,
+ * status, the number of requirements and assumptions, its goal criteria and the open Assignments;
+ * the lists of requirements and assumptions stay in `intent show`.
+ */
 export const statusFrom = (snapshot: Snapshot) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
   const openIds = new Set(open.map((intent) => intent.id))
@@ -74,10 +89,20 @@ export const statusFrom = (snapshot: Snapshot) => {
   // the root sees that work waits there without reading it.
   const mine = live.filter((row) => row.intentId === inUse)
   return {
-    intents: open.map(({ id, revision, objective, parked }) => ({
+    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine(objective),
+      ...(id === inUse
+        ? present({
+            status: status === undefined ? undefined : oneLine(status),
+            requirements: requirements.length === 0 ? undefined : requirements.length,
+            assumptions:
+              goal === undefined || goal.assumptions.length === 0
+                ? undefined
+                : goal.assumptions.length,
+          })
+        : {}),
       // A parked Intent is open on purpose: the user left it unsolved, with this reason.
       ...(parked === undefined ? {} : { parked: oneLine(parked.reason) }),
       ...(id === inUse
@@ -89,7 +114,7 @@ export const statusFrom = (snapshot: Snapshot) => {
     })),
     ...present({
       inUse,
-      goal: active?.goal === undefined ? undefined : goalView(active.goal),
+      goal: active?.goal === undefined ? undefined : goalSummary(active.goal),
       running: mine
         .filter(isRunning)
         .map(assignmentRow)

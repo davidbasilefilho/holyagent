@@ -111,7 +111,7 @@ const QUESTION =
 
 /** What a Codex root does with its final message, which may end on that one plain-text question. */
 const FINAL_QUESTION =
-  "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each one a call of it first. Drop an offer of a step you can take yourself, and ask no question beyond the one the plain-text rule above allows."
+  "Before you write the final message, read it for a question or an offer to the user: where the session lists `request_user_input`, make each a call of it first, drop an offer of a step you can take yourself, and ask no question beyond the plain-text rule above."
 
 /**
  * What Codex words differently in the root's files, by file of the family's `root/` folder. Codex
@@ -124,7 +124,7 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
   "dispatch.md": [
     paragraph(
       "Use `holyagent-cli <command>` for Intents and Assignments, except where",
-      "Use `holyagent-cli <command>` for Intents and Assignments; `holyagent-cli help [command]` describes the typed flags. The CLI runs without prompts. Ask the user for decisions the user owns, as Task list and messages says.",
+      "Use `holyagent-cli <command>` for Intents and Assignments. The CLI runs without prompts.",
     ),
     // The orchestration skill is host-neutral, so the root carries how Codex launches and records a
     // specialist.

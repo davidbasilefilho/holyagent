@@ -4672,6 +4672,7 @@ var Intent = Struct({
   revision: Revision,
   state: IntentState,
   closeReason: optionalKey(Text),
+  status: optionalKey(Text),
   goal: optionalKey(Goal),
   snooze: optionalKey(Snooze),
   parked: optionalKey(Parked),
@@ -4714,6 +4715,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 };
 var IntentUpdate = Struct({
   objective: optionalKey(Text),
+  status: optionalKey(Text),
   requirements: optionalKey(TextList),
   editRequirements: optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
@@ -4744,6 +4746,7 @@ var updateIntent = (project, intentId, input) => gen(function* () {
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
+    ...update.status === undefined ? {} : { status: update.status },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
@@ -4784,7 +4787,7 @@ var closeIntent = (project, registry, intentId, input, now) => gen(function* () 
   if (closing.drop === undefined && (running.length > 0 || unaccepted.length > 0))
     return yield* new IntentHasOpenWork({ intentId, running, unaccepted });
   const dropped = closing.drop === undefined ? [] : own.filter((row) => row.state === "Ready" || row.state === "Running").map((row) => settle(row, "Cancelled", closing.drop ?? "", now));
-  const { snooze: _snooze, parked: _parked, ...kept } = current;
+  const { snooze: _snooze, parked: _parked, status: _status, ...kept } = current;
   const intent = { ...kept, state: "Closed", closeReason: closing.reason };
   return {
     intent,
@@ -9987,7 +9990,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./jmajbhr8.js"));
+var setupCommands = () => promise(() => import("./2fnag7p7.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
