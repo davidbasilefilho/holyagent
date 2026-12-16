@@ -1,8 +1,13 @@
+import { appendFile, rmdir } from "node:fs/promises"
+import { dirname, join } from "node:path"
+
 import { $ } from "bun"
 import { Effect } from "effect"
 
 import { copyStarter } from "./assets.ts"
-import { WorkspaceFailed } from "./errors.ts"
+import { type ConditionSetup, WORKSPACE_SETTINGS } from "./conditions.ts"
+import { BenchmarkFile, WorkspaceFailed } from "./errors.ts"
+import { pathExists, removePath, writeText } from "./store.ts"
 
 const GIT_IDENTITY = [
   "-c",
@@ -57,4 +62,40 @@ export const prepareWorkspace = (starter: string, workspace: string, cacheDirect
         .nothrow(),
     )
     return workspace
+  })
+
+/**
+ * Writes the condition's set-up project settings ({@link ConditionSetup.workspaceSettings}) into
+ * the workspace before its session, as {@link WORKSPACE_SETTINGS}. In a git workspace the file is
+ * also listed in `.git/info/exclude`, as local settings are kept out of a repository, so the
+ * agent's commits and diff never carry it. A condition with none writes nothing.
+ */
+export const writeSetupPosture = (workspace: string, setup: ConditionSetup) =>
+  Effect.gen(function* () {
+    if (setup.workspaceSettings === undefined) return
+    yield* writeText(
+      join(workspace, WORKSPACE_SETTINGS),
+      `${JSON.stringify(setup.workspaceSettings, undefined, 2)}\n`,
+    )
+    const info = join(workspace, ".git", "info")
+    if (!(yield* pathExists(info))) return
+    const exclude = join(info, "exclude")
+    yield* Effect.tryPromise({
+      try: () => appendFile(exclude, `/${WORKSPACE_SETTINGS}\n`),
+      catch: (cause) => new BenchmarkFile({ path: exclude, cause }),
+    })
+  })
+
+/**
+ * Removes what {@link writeSetupPosture} wrote once the session ended, so the captured and exported
+ * workspace holds only what the agent made: the settings file, and its folder when nothing else is
+ * in it.
+ */
+export const clearSetupPosture = (workspace: string, setup: ConditionSetup) =>
+  Effect.gen(function* () {
+    if (setup.workspaceSettings === undefined) return
+    const file = join(workspace, WORKSPACE_SETTINGS)
+    yield* removePath(file)
+    // A folder the agent put something in stays; rmdir refuses one that is not empty.
+    yield* Effect.promise(() => rmdir(dirname(file)).catch(() => undefined))
   })

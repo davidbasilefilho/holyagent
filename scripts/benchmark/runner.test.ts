@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import { recordRun } from "../../packages/runtime/src/telemetry/record.ts"
-import { baselineSetup, holyagentSetup } from "./conditions.ts"
+import { baselineSetup, holyagentSetup, WORKSPACE_SETTINGS } from "./conditions.ts"
 import { CaptureFailed, HarnessFailed, type PreflightFailed } from "./errors.ts"
 import { exportRound } from "./export.ts"
 import type { Finished, Harness, HarnessInput, HarnessOutcome } from "./harness.ts"
@@ -175,6 +175,47 @@ const run = (rig: Rig, config: Partial<RoundConfig> = {}) =>
 const exists = (path: string) => Bun.file(path).exists()
 
 describe("a round", () => {
+  test("a HolyAgent session starts in a set-up workspace, which is cleared after it; a baseline gets none", async () => {
+    const seen: Array<{ condition: string; settings: unknown; exclude: string | undefined }> = []
+    await withRig(
+      (input) => {
+        const file = join(input.cwd, ".claude", "settings.local.json")
+        const exclude = join(input.cwd, ".git", "info", "exclude")
+        seen.push({
+          condition: input.setup.condition,
+          settings: existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined,
+          exclude: existsSync(exclude) ? readFileSync(exclude, "utf8") : undefined,
+        })
+        return ok(input)
+      },
+      async (rig) => {
+        // A workspace that is a git repository, as the real prepare makes it.
+        const deps: RunnerDeps = {
+          ...rig.deps,
+          prepare: (starter, workspace, cache) =>
+            rig.deps
+              .prepare(starter, workspace, cache)
+              .pipe(
+                Effect.tap(() =>
+                  Effect.promise(() => mkdir(join(workspace, ".git", "info"), { recursive: true })),
+                ),
+              ),
+        }
+        await Effect.runPromise(runRound(rig.config, deps))
+        expect(seen).toEqual([
+          {
+            condition: "holyagent",
+            settings: holyagentSetup("/assets/holyagent").workspaceSettings,
+            exclude: "/.claude/settings.local.json\n",
+          },
+          { condition: "baseline", settings: undefined, exclude: undefined },
+        ])
+        const workspace = join(runDirectory(rig.out, "r1", "holyagent-web-r1"), "workspace")
+        expect(existsSync(join(workspace, ".claude"))).toBe(false)
+      },
+    )
+  })
+
   test("runs HolyAgent and the baseline once each, serially, and records each cell", async () => {
     await withRig(
       (input) => ok(input),
@@ -984,12 +1025,60 @@ const HEALTHY = {
 
 const linux = { model: "haiku", platform: "linux", which: (name: string) => `/usr/bin/${name}` }
 
-/** A session script that answers the preflight session with `files` and every run as `ok`. */
+/** The stream lines of a SessionStart hook that added `context`. */
+const sessionStart = (context: string) =>
+  JSON.stringify({
+    type: "system",
+    subtype: "hook_response",
+    hook_event: "SessionStart",
+    output: JSON.stringify({
+      hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context },
+    }),
+  })
+
+/** The stream lines of a Skill call of `skill` and its result, an error when `error` is given. */
+const skillCall = (skill: string, error?: string) => [
+  JSON.stringify({
+    type: "assistant",
+    message: {
+      content: [{ type: "tool_use", id: "toolu_1", name: "Skill", input: { skill } }],
+    },
+  }),
+  JSON.stringify({
+    type: "user",
+    message: {
+      content: [
+        {
+          type: "tool_result",
+          tool_use_id: "toolu_1",
+          content: error ?? `Launching skill: ${skill}`,
+          is_error: error !== undefined,
+        },
+      ],
+    },
+  }),
+]
+
+/**
+ * The stream of a healthy preflight session: a quiet session start and the condition's skill
+ * loaded.
+ */
+const healthyStream = (input: HarnessInput) => [sessionStart(""), ...skillCall(input.setup.skill)]
+
+/**
+ * A session script that answers the preflight session with `files` in its workspace and `stream` as
+ * its stream, and every run as `ok`.
+ */
 const withPreflight =
-  (files: Record<string, string>, overrides: Partial<Finished> = {}) =>
+  (
+    files: Record<string, string>,
+    overrides: Partial<Finished> = {},
+    stream: (input: HarnessInput) => ReadonlyArray<string> = healthyStream,
+  ) =>
   (input: HarnessInput) => {
     if (input.maxTurns === undefined) return ok(input)
     writeFiles(input.cwd, files)
+    writeFileSync(input.sessionLog, `${stream(input).join("\n")}\n`)
     return finished({ loaded: loadedFor(input), turns: 2, costUsd: 0.04, ...overrides })
   }
 
@@ -1008,7 +1097,7 @@ describe("the preflight", () => {
       expect(outcome.finished).toEqual(["holyagent-web-r1", "baseline-web-r1"])
       expect(rig.sessions.map((s) => s.maxTurns !== undefined)).toEqual([true, true, false, false])
       const [probe] = rig.sessions
-      expect(probe).toMatchObject({ model: "haiku", effort: undefined, maxTurns: 6 })
+      expect(probe).toMatchObject({ model: "haiku", effort: undefined, maxTurns: 8 })
       expect(rig.logs.some((line) => line.includes("preflight holyagent: passed"))).toBe(true)
       // The same settings as the run's, apart from the cache the session may write.
       const settings = async (path: string) =>
@@ -1075,6 +1164,73 @@ describe("the preflight", () => {
         expect(
           problems.some((problem) => problem.includes("the HolyAgent run loaded frontend-design")),
         ).toBe(true)
+      },
+    )
+  })
+
+  test("the probe starts set up as a run does, and its workspace is cleared after it", async () => {
+    const probed: Array<string> = []
+    await withRig(
+      (input) => {
+        if (input.maxTurns !== undefined && existsSync(join(input.cwd, WORKSPACE_SETTINGS)))
+          probed.push(input.setup.condition)
+        return withPreflight(HEALTHY)(input)
+      },
+      async (rig) => {
+        await run(rig, { preflight: linux })
+        expect(probed).toEqual(["holyagent"])
+        const workspace = join(rig.out, "r1", "preflight", "holyagent", "workspace")
+        expect(existsSync(join(workspace, ".claude"))).toBe(false)
+      },
+    )
+  })
+
+  test("a session start that says HolyAgent's setup is not done stops the round", async () => {
+    await withRig(
+      withPreflight(HEALTHY, {}, (input) => [
+        sessionStart(
+          "holyagent: setup is incomplete (missing user settings keys). Load the holyagent:setup skill before the user's task.",
+        ),
+        ...skillCall(input.setup.skill),
+      ]),
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(problems).toEqual([
+          "the session started with HolyAgent's setup not done (holyagent: setup is incomplete (missing user settings keys)): a session must start set up, as a person who installed the condition has it",
+        ])
+      },
+    )
+  })
+
+  test("a Skill call that failed, or none, stops the round, and the prompt names the condition's skill", async () => {
+    await withRig(
+      withPreflight(HEALTHY, {}, (input) =>
+        input.setup.condition === "holyagent"
+          ? [
+              sessionStart(""),
+              ...skillCall(input.setup.skill, "Permission to use Skill has been denied"),
+            ]
+          : [sessionStart("")],
+      ),
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(problems).toEqual([
+          "the Skill tool did not load holyagent:web-design: Permission to use Skill has been denied",
+        ])
+        const prompt = await readFile(
+          join(rig.out, "r1", "preflight", "holyagent", "prompt.md"),
+          "utf8",
+        )
+        expect(prompt).toContain("With the Skill tool, load the skill holyagent:web-design.")
+      },
+    )
+    await withRig(
+      withPreflight(HEALTHY, {}, () => [sessionStart("")]),
+      async (rig) => {
+        const { problems } = await failure(rig, { preflight: linux })
+        expect(problems).toEqual([
+          "the Skill tool did not load holyagent:web-design: the session made no such call",
+        ])
       },
     )
   })
