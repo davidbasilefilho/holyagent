@@ -9,7 +9,7 @@
   },
   "slug": "measure-and-only-measure-what-each",
   "objective": "Measure, and only measure, what each delegated agent spends: assignment close records the agent's token use, and status shows the spend per Intent. The user approved measurement only: the hillclimb takes no cost guard and picks no tier by price, because managing usage is the harness's role and API prices are not the subscription. The figures let later changes be judged on evidence (a long session spent 549M cache-read tokens in specialists and 204M in the root).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "1) On assignment close (and accept where it closes), when the Assignment has a recorded agent and the host is Claude Code, find that agent's transcript (the subagent JSONL of the current session under the Claude projects folder; look at how packages/runtime/src/usage/claude.ts and load.ts locate and parse transcripts) and record on the Assignment its totals: input, cache read, cache write, output tokens, API calls, and an API-equivalent cost from packages/core/src/pricing (labelled as API-equivalent, not a bill). Missing or unreadable transcripts record nothing and never fail the close. Pi and Codex: record when their usage source gives per-agent totals cheaply, otherwise leave it absent. 2) status and intent show sum the recorded spend per Intent (tokens and API-equivalent cost); assignment show prints the per-Assignment figures. 3) Schema: optional fields decoded with the existing excess-property rules; old records decode unchanged. Records hold numbers only, never paths, so they stay portable. Docs (state, agent CLI output) and tests with fixture transcripts."
   ],
@@ -52,9 +52,50 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "a95b121ffbfc42c8e",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-16T00:24:50.184Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-16T00:24:50.184Z",
+    "finishedAt": "2026-12-16T00:56:37.071Z"
+  },
+  "result": "result: assignment close (and assignment accept --report) now measures the agent's Claude transcript and records usage; status, intent show and assignment show print it. Measurement only.\nchanged:\n- packages/core/src/domain/usage.ts (new: AgentUsage schema, sumUsage, usageView)\n- packages/core/src/usage/claude-agent.ts (new: locate and measure a Claude subagent transcript)\n- packages/core/src/domain/assignment.ts (optional `usage` field, immutable-field entry, settle keeps it)\n- packages/core/src/domain/lifecycle.ts (Closing carries usage)\n- packages/core/src/api/assignment.ts (close and accept --report measure before closing)\n- packages/core/src/api/intent.ts (intent show adds the summed spend)\n- packages/core/src/api/status-views.ts (statusFrom option `spend`)\n- packages/runtime/src/domain/usage.ts (re-export), packages/runtime/src/cli/{core,views,assignment,intent,overview}.ts, packages/runtime/src/native/catalog.ts\n- packages/runtime/tests/agent-usage.test.ts (new), assignment-cli.test.ts, assignment-edit.test.ts\n- docs/state.md, docs/agent-cli-output.md\n- generated: packages/integrations/claude/dist/**, packages/integrations/pi/dist/** (from `mise run build`)\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxpe1zt0-4rmn.diff\nchecks:\n- mise run build -> 0; a second build leaves no further diff (git status and git diff hashes equal)\n- mise run check -> 0; mise run lint -> 0; mise run fmt:check -> 0\n- bun test --timeout 30000 --parallel packages -> 5986 pass, 1 fail (telemetry.test.ts \"background sync ... stale marker\", the known parallel-load timing test); `bun test packages/runtime/tests/telemetry.test.ts` alone -> 64 pass, 0 fail\n- bun test scripts -> 1076 pass, 0 fail\n- new tests: packages/runtime/tests/agent-usage.test.ts 15 pass\nblockers: none\nquestions: none\nnotes:\n- Design: usage = {input (uncached), cacheRead, cacheWrite, output, calls, apiEquivalentUsd?, unpricedCalls?}, numbers only. The transcript is `projects/<project>/<session>/subagents/agent-<id>.jsonl` under the Claude config folder; the session of `CLAUDE_CODE_SESSION_ID` is tried first, then other session folders (capped at 5000). A response written on several lines counts once (last line wins). Each call is priced with requestCost; calls with no list price count in unpricedCalls and are left out of the cost. Transcripts over 64 MiB, missing, unreadable or empty record nothing; any defect is caught, so the close never fails.\n- Host scope: Claude only. Pi and Codex records stay without usage (no cheap per-agent totals in their session sources; Pi agent ids do not map to a session file), and workflow agents (`workflow:<run>/<id>`) have no transcript of that name, so they stay absent. Documented in docs/state.md.\n- The price table is a CSV text import that Node cannot load, and the Node SDK tests (packages/core/tests, packages/integrations/pi/tests) run core under Node, so pricing is imported lazily; under Node without the table tokens are kept and every call counts as unpriced. Bundles price normally.\n- Measurement happens inside the state update (lock held), a bounded read and parse of one file; most transcripts are under a megabyte.\n- Output placement: `status` and the native `status` tool pass `spend: true`; the session-start context and overview do not print it, to keep that context unchanged. assignment list rows do not carry it; `assignment show` (row and --full) does.\n- `usage` joins IMMUTABLE_ASSIGNMENT_FIELDS (an edit that names it is refused) and a Ready or Running record with `usage` is incoherent; both tests updated.\n- No instruction, hillclimb, routing or prompt file changed; the new code has no budget, warning or tier choice.\n- I did not run `git add -N` (attempt was denied by the classifier and never executed); no git writes were made.\nevidence:\nclosing an Assignment whose agent has a Claude transcript records its input, cache read, cache write and output tokens, calls and API-equivalent cost, and a missing transcript records nothing without failing: packages/runtime/tests/agent-usage.test.ts \"records the tokens, calls and API-equivalent cost of the agent's transcript\" (hand-computed Sonnet 5.5 cost 0.192006, 1010/600000/30000/2508 tokens, 3 calls, 1 unpriced), \"a missing transcript records nothing and the close still succeeds\", \"an unreadable transcript ...\", \"another session's folder is searched ...\", \"another host records nothing\"; bun test of that file -> 15 pass\nstatus and intent show report the summed spend per Intent and assignment show reports the Assignment's figures: agent-usage.test.ts \"status and intent show sum what the measured Assignments spent\" (two measured plus one unmeasured Assignment sum to agents 2, calls 4, 0.192226 USD), \"an Intent with nothing measured shows no spend\", and the assignment show row and --full checks in the first close test\nno instruction, hillclimb or routing text or code uses the figures to limit, warn or choose: the diff touches no file under instructions, prompts, routing or hillclimb (checked with git diff --name-only); claude-agent.ts and usage.ts hold no budget, warning or tier code (grep for budget|warn|limit|guard empty); the figures are read only by the views\nmise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; old records still decode: build exit 0 and idempotent on a second run; check 0, lint 0, fmt:check 0; packages suite 5986 pass with only the known telemetry timing test failing under load and passing alone (64 pass); scripts 1076 pass; agent-usage.test.ts \"a record without usage decodes unchanged and one with usage decodes strictly\" decodes with onExcessProperty error and rejects extra and negative fields\ndiff-file: /home/user/holyagent-work/reports/assignment-0mxpe1zt0-4rmn.diff (git diff origin/dev, untracked files appended)\ntest-run: bun test --timeout 30000 --parallel packages (log /home/user/holyagent-work/reports/0mxpe1zt0-packages.log) 5986 pass 1 fail (telemetry timing, passes alone: /home/user/holyagent-work/reports/0mxpe1zt0-telemetry.log 64 pass); bun test scripts (/home/user/holyagent-work/reports/0mxpe1zt0-scripts.log) 1076 pass 0 fail\ngate-run: mise run build 0 (twice, second leaves no diff), check 0, lint 0, fmt:check 0 (logs 0mxpe1zt0-{build,check,lint,fmt:check}.log in /home/user/holyagent-work/reports)\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Read the scope check and design notes; suites and gates reported green with only the known telemetry timing test failing under load; PR opened",
+    "criteria": [
+      {
+        "criterion": "closing an Assignment whose agent has a Claude transcript records its input, cache read, cache write and output tokens, calls and API-equivalent cost, and a missing transcript records nothing without failing",
+        "support": "packages/runtime/tests/agent-usage.test.ts \"records the tokens, calls and API-equivalent cost of the agent's transcript\" (hand-computed Sonnet 5.5 cost 0.192006, 1010/600000/30000/2508 tokens, 3 calls, 1 unpriced), \"a missing transcript records nothing and the close still succeeds\", \"an unreadable transcript ...\", \"another session's folder is searched ...\", \"another host records nothing\"; bun test of that file -> 15 pass"
+      },
+      {
+        "criterion": "status and intent show report the summed spend per Intent and assignment show reports the Assignment's figures",
+        "support": "agent-usage.test.ts \"status and intent show sum what the measured Assignments spent\" (two measured plus one unmeasured Assignment sum to agents 2, calls 4, 0.192226 USD), \"an Intent with nothing measured shows no spend\", and the assignment show row and --full checks in the first close test"
+      },
+      {
+        "criterion": "no instruction, hillclimb or routing text or code uses the figures to limit, warn or choose",
+        "support": "the diff touches no file under instructions, prompts, routing or hillclimb (checked with git diff --name-only); claude-agent.ts and usage.ts hold no budget, warning or tier code (grep for budget|warn|limit|guard empty); the figures are read only by the views"
+      },
+      {
+        "criterion": "mise run build leaves no diff; check, lint and fmt:check pass; the full suite and scripts tests pass once before the report; old records still decode",
+        "support": "build exit 0 and idempotent on a second run; check 0, lint 0, fmt:check 0; packages suite 5986 pass with only the known telemetry timing test failing under load and passing alone (64 pass); scripts 1076 pass; agent-usage.test.ts \"a record without usage decodes unchanged and one with usage decodes strictly\" decodes with onExcessProperty error and rejects extra and negative fields"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/home/user/holyagent-work/reports/assignment-0mxpe1zt0-4rmn.diff (git diff origin/dev, untracked files appended)"
+      },
+      {
+        "label": "test-run",
+        "support": "bun test --timeout 30000 --parallel packages (log /home/user/holyagent-work/reports/0mxpe1zt0-packages.log) 5986 pass 1 fail (telemetry timing, passes alone: /home/user/holyagent-work/reports/0mxpe1zt0-telemetry.log 64 pass); bun test scripts (/home/user/holyagent-work/reports/0mxpe1zt0-scripts.log) 1076 pass 0 fail"
+      },
+      {
+        "label": "gate-run",
+        "support": "mise run build 0 (twice, second leaves no diff), check 0, lint 0, fmt:check 0 (logs 0mxpe1zt0-{build,check,lint,fmt:check}.log in /home/user/holyagent-work/reports)"
+      }
+    ]
   },
   "createdAt": "2026-12-16T00:24:49.284Z"
 }
