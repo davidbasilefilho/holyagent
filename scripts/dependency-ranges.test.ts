@@ -103,6 +103,17 @@ const tsrsPrerelease = (file: string, field: string, name: string, range: string
   name === "tsrs" &&
   /^\^\d+\.\d+\.\d+-beta\.tsrs\d+$/.test(range)
 
+/**
+ * Nitro 3 is published only as dated release candidates (3.0.261211-rc), and a prerelease is
+ * admitted only on the numeric version the range names, so zeroing it to ^3.0.0-rc would exclude
+ * every release. The results site builds its Worker with it as a development dependency.
+ */
+const nitroPrerelease = (file: string, field: string, name: string, range: string): boolean =>
+  file === "packages/designbench/package.json" &&
+  field === "devDependencies" &&
+  name === "nitro" &&
+  /^\^3\.0\.\d+-rc(?:\.\d+)?$/.test(range)
+
 /** Find range violations without rewriting workspace, Pi host or other protocol contracts. */
 const problems = (
   file: string,
@@ -118,7 +129,8 @@ const problems = (
         : boundary(range) ||
           PROTOCOL.test(range) ||
           peerNarrows(range, peers.get(name) ?? []) ||
-          tsrsPrerelease(file, field, name, range)) ||
+          tsrsPrerelease(file, field, name, range) ||
+          nitroPrerelease(file, field, name, range)) ||
         isPiHostPeer(field, name, range))
     return ok ? [] : [`${file} ${field} ${name}: ${JSON.stringify(range)}`]
   })
@@ -218,6 +230,22 @@ describe("the rule", () => {
       problems("packages/core/package.json", { devDependencies: { tsrs } }, workspaces),
     ).toHaveLength(1)
     expect(problems("package.json", { dependencies: { tsrs } }, workspaces)).toHaveLength(1)
+  })
+
+  test("admits the Nitro release candidate only as the results site's development dependency", () => {
+    const nitro = "^3.0.261211-rc"
+    expect(Bun.semver.satisfies("3.0.261211-rc", nitro)).toBe(true)
+    expect(Bun.semver.satisfies("3.0.261211-rc", "^3.0.0-rc")).toBe(false)
+    const site = "packages/designbench/package.json"
+    expect(problems(site, { devDependencies: { nitro } }, workspaces)).toEqual([])
+    expect(problems(site, { dependencies: { nitro } }, workspaces)).toHaveLength(1)
+    expect(
+      problems(site, { devDependencies: { nitro: "3.0.261211-rc" } }, workspaces),
+    ).toHaveLength(1)
+    expect(
+      problems("packages/core/package.json", { devDependencies: { nitro } }, workspaces),
+    ).toHaveLength(1)
+    expect(problems(site, { devDependencies: { other: nitro } }, workspaces)).toHaveLength(1)
   })
 
   test("allows a tilde only when an installed dependency narrows the peer range", () => {

@@ -198,3 +198,28 @@ Round 3's own `metrics.json` files give the next round something measured to com
 ## Recorded rounds
 
 Each round that ran is kept in `benchmark/rounds/<round>/`, one folder per condition (`baseline` or `holyagent`), so later versions can be compared with earlier ones. A run folder holds its manifest, prompt, session settings, capture report and captures, the generated source and its static export; workspaces' `node_modules`, install caches and raw session transcripts are left out for size and because transcripts can carry machine details. A judged round has `judge/report.md`. A round that did not produce valid results keeps a `round.json` with an `invalid` field giving the reason: `2026-12-web-1` lost its visions when print mode stopped background agents ten minutes after the main turn (fixed in #329). Lint and format skip `benchmark/rounds/**`, since the folders hold generated sites.
+
+## The results site
+
+`packages/designbench` is the results site, served at `https://designbench.holyagent.workers.dev`. It is built from the committed rounds, so a recorded round shows up after it lands on `dev`.
+
+- **Reading needs no login.** The rounds list shows each round's verdict, judge scores and gate summary. A round shows its judge report (a score and a line of evidence for each criterion, then the ranked critique), the gates of each run with their findings, the captures at 375, 768 and 1280 px and the recording. The compare page sets two rounds of one condition side by side: the run mean, each criterion, each gate, and a before and after slider over the same capture. A round with a `round.json` marker is shown as invalid, with its reason, and never as a verdict.
+- **Only the maintainer evaluates.** Every write (a score, a note) goes through one server-side check, `src/server/guard.ts`. It allows only the GitHub account whose login is `DESIGNBENCH_ALLOWED_LOGIN` (`davidbasilefilho`) and whose immutable numeric id is `DESIGNBENCH_ALLOWED_GITHUB_ID` (`39467981`, the maintainer's public id, the default in code); the sign-in stores both from the GitHub profile, so a renamed or re-registered login does not write. It signs in through Better Auth's GitHub provider with the callback `/api/auth/callback/github`. No other GitHub account leaves a row: the sign-in state rides an encrypted cookie, the user is created only for the allowed id, accounts are never linked by e-mail, and the OAuth tokens are stored encrypted. A write, and a sign-in start or sign-out, must come from the site itself (an `Origin` equal to the site's, or `Sec-Fetch-Site` of `same-origin` or `none`). Sessions live in D1. While the GitHub client id or secret is missing, sign-in is off and every write is refused, and the read site still works.
+- **The evaluator** scores one criterion at a time with up to five stars (stored as 0 to 1000, so one star is 200), attaches a note to a region of a capture or to a point or line of the judge's critique, and may tag a note with a pattern that is counted across visions and runs. What it stores is the schema of `scripts/benchmark/scores.ts`; `GET /api/export/<round>` returns a `human` evaluation of the signed-in evaluator, for `human/<id>.json`, once all 75 criteria of a run are scored.
+- **Local first.** The rounds, runs and judge rows are TanStack DB collections persisted in the browser's SQLite (OPFS), so a later visit renders from the stored rows and the network only confirms them. Scores and notes are optimistic: they show at once and roll back, with a message, when the server refuses them.
+
+The stack is TanStack Start on Vite with Nitro (`cloudflare_module`), Elysia for the API and Drizzle on D1 (the schema is `src/server/schema.ts`; `bunx drizzle-kit generate` in the package writes new migrations).
+
+### Deploying
+
+`.github/workflows/designbench.yml` builds the site for a pull request that touches it and applies the migrations to a scratch database, and deploys from protected `dev` only, in the GitHub environment `holyagent-designbench`. The deploy (`bun scripts/deploy.ts deploy` in the package) finds or creates the D1 database `designbench`, applies the migrations, deploys the Worker and sets the GitHub pair as Worker secrets. The environment holds only:
+
+| Name                               | Kind     | Use                                               |
+| ---------------------------------- | -------- | ------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`             | secret   | Edit Workers and D1 Edit on the HolyAgent account |
+| `DESIGNBENCH_GITHUB_CLIENT_SECRET` | secret   | the GitHub OAuth app's client secret              |
+| `DESIGNBENCH_GITHUB_CLIENT_ID`     | variable | the GitHub OAuth app's client id                  |
+
+The OAuth app's callback URL is `https://designbench.holyagent.workers.dev/api/auth/callback/github`. There is no Better Auth secret to set: the Worker creates it on its first start (32 random bytes, `INSERT OR IGNORE` into the `auth_config` table of D1) and reads it back, so every isolate signs with the same value (a start that finds it only reads it). A deploy without the GitHub pair is valid; the site then reads but never writes.
+
+To try the build offline, from `packages/designbench`: `bun run build`, `bun scripts/deploy.ts migrate-local`, then `bunx wrangler dev --local --config .output/server/wrangler.deploy.json --var DESIGNBENCH_GITHUB_CLIENT_ID:<id> --var DESIGNBENCH_GITHUB_CLIENT_SECRET:<secret> --var DESIGNBENCH_BASE_URL:http://localhost:8787`.

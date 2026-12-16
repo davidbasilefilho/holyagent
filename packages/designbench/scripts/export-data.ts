@@ -1,0 +1,359 @@
+import { copyFile, mkdir, readdir, rm } from "node:fs/promises"
+import { join, resolve } from "node:path"
+
+import { Console, Data, Effect, Schema } from "effect"
+
+import { decodeCapture, decodeManifest } from "../../../scripts/benchmark/schema.ts"
+import type { CaptureReport, Manifest } from "../../../scripts/benchmark/schema.ts"
+import {
+  criterionMean,
+  decodeEvaluation,
+  runMean,
+  visionMean,
+} from "../../../scripts/benchmark/scores.ts"
+import type { Evaluation } from "../../../scripts/benchmark/scores.ts"
+import { CONDITIONS, GATES } from "../src/shared/benchmark.ts"
+import type { Condition, GateName } from "../src/shared/benchmark.ts"
+import type {
+  CaptureFile,
+  GateResult,
+  JudgeNoteRow,
+  JudgeScoreRow,
+  RoundRow,
+  RunRow,
+  Verdict,
+} from "../src/shared/data.ts"
+import { CRITERION_IDS } from "../src/shared/rubric.ts"
+
+/** A file of a recorded round could not be read, decoded or written. */
+export class ExportFailed extends Data.TaggedError("ExportFailed")<{
+  readonly path: string
+  readonly detail: string
+}> {}
+
+/** Everything the site reads from the recorded rounds. */
+export interface Bundle {
+  readonly rounds: ReadonlyArray<RoundRow>
+  readonly runs: ReadonlyArray<RunRow>
+  readonly judgeScores: ReadonlyArray<JudgeScoreRow>
+  readonly judgeNotes: ReadonlyArray<JudgeNoteRow>
+  /**
+   * Capture files to copy, as `[from, to]` paths relative to the rounds folder and the capture
+   * folder.
+   */
+  readonly files: ReadonlyArray<readonly [from: string, to: string]>
+}
+
+const RoundMarker = Schema.Struct({ invalid: Schema.String })
+
+const read = (path: string) =>
+  Effect.tryPromise({
+    try: () => Bun.file(path).text(),
+    catch: () => new ExportFailed({ path, detail: "could not be read" }),
+  })
+
+const exists = (path: string) =>
+  Effect.tryPromise({
+    try: () => Bun.file(path).exists(),
+    catch: () => new ExportFailed({ path, detail: "could not be checked" }),
+  })
+
+const failed = (path: string) => (error: { readonly message?: string; readonly detail?: string }) =>
+  new ExportFailed({ path, detail: error.detail ?? error.message ?? "is not valid" })
+
+const seconds = (start: string, end: string) =>
+  Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 1000))
+
+const captureUrl = (round: string, condition: Condition, file: string) =>
+  `/captures/${round}/${condition}/${file.replace(/^captures\//, "")}`
+
+const hashOf = (value: unknown): string =>
+  new Bun.CryptoHasher("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 16)
+
+interface LoadedRun {
+  readonly manifest: Manifest
+  readonly capture: CaptureReport
+  readonly condition: Condition
+}
+
+const loadRun = (roundDir: string, condition: Condition) =>
+  Effect.gen(function* () {
+    const dir = join(roundDir, condition)
+    if (!(yield* exists(join(dir, "manifest.json")))) return undefined
+    const manifestPath = join(dir, "manifest.json")
+    const capturePath = join(dir, "capture.json")
+    const manifest = yield* decodeManifest(manifestPath, yield* read(manifestPath)).pipe(
+      Effect.mapError(failed(manifestPath)),
+    )
+    const capture = yield* decodeCapture(capturePath, yield* read(capturePath)).pipe(
+      Effect.mapError(failed(capturePath)),
+    )
+    return { manifest, capture, condition } satisfies LoadedRun
+  })
+
+const loadJudge = (roundDir: string) =>
+  Effect.gen(function* () {
+    const path = join(roundDir, "judge/scores.json")
+    if (!(yield* exists(path))) return undefined
+    return yield* decodeEvaluation(path, yield* read(path)).pipe(Effect.mapError(failed(path)))
+  })
+
+const gateOf = (capture: CaptureReport, name: GateName): GateResult => {
+  const gate = capture.gates[name]
+  return { status: gate.status, summary: gate.summary, findings: [...gate.findings] }
+}
+
+const gateResults = (capture: CaptureReport): RunRow["gates"] => ({
+  build: gateOf(capture, "build"),
+  typecheck: gateOf(capture, "typecheck"),
+  lint: gateOf(capture, "lint"),
+  console: gateOf(capture, "console"),
+  axe: gateOf(capture, "axe"),
+  visions: gateOf(capture, "visions"),
+})
+
+const exportRound = (rounds: string, round: string) =>
+  Effect.gen(function* () {
+    const roundDir = join(rounds, round)
+    const markerPath = join(roundDir, "round.json")
+    const marker = (yield* exists(markerPath))
+      ? yield* Schema.decodeUnknownEffect(Schema.fromJsonString(RoundMarker), {
+          onExcessProperty: "error",
+        })(yield* read(markerPath)).pipe(Effect.mapError(failed(markerPath)))
+      : undefined
+    const loaded = (yield* Effect.forEach(CONDITIONS, (condition) =>
+      loadRun(roundDir, condition),
+    )).filter((run): run is LoadedRun => run !== undefined)
+    const judge = yield* loadJudge(roundDir)
+    const meanOf = (evaluation: Evaluation | undefined, runId: string) => {
+      const run = evaluation?.runs.find((candidate) => candidate.runId === runId)
+      return run === undefined ? undefined : run
+    }
+
+    const files: Array<readonly [string, string]> = []
+    const runs: Array<RunRow> = loaded.map(({ manifest, capture, condition }) => {
+      const scored = meanOf(judge, manifest.runId)
+      const gates = gateResults(capture)
+      const captures: Array<CaptureFile> = capture.screenshots.map((shot) => {
+        files.push([
+          join(round, condition, shot.file),
+          `${round}/${condition}/${shot.file.replace(/^captures\//, "")}`,
+        ])
+        return {
+          vision: shot.vision,
+          width: shot.width,
+          url: captureUrl(round, condition, shot.file),
+        }
+      })
+      if (capture.video !== undefined)
+        files.push([
+          join(round, condition, capture.video),
+          `${round}/${condition}/${capture.video.replace(/^captures\//, "")}`,
+        ])
+      return {
+        id: `${round}/${condition}`,
+        round,
+        condition,
+        runId: manifest.runId,
+        holyagent: manifest.cell.holyagent,
+        model: manifest.cell.model,
+        effort: manifest.cell.effort,
+        exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
+        turns: manifest.turns,
+        costUsd: manifest.costUsd,
+        startedAt: manifest.startedAt,
+        endedAt: manifest.endedAt,
+        durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
+        gates,
+        gatesPassed: GATES.filter((name) => gates[name].status === "pass").length,
+        captures,
+        video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
+        judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
+        visionMeans:
+          scored === undefined
+            ? null
+            : scored.visions
+                .toSorted((a, b) => a.vision - b.vision)
+                .map((v) => Math.round(visionMean(v))),
+        criterionMeans:
+          scored === undefined
+            ? null
+            : (Object.fromEntries(
+                CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id))]),
+              ) as RunRow["criterionMeans"]),
+      }
+    })
+
+    const judgeScores: Array<JudgeScoreRow> = []
+    const judgeNotes: Array<JudgeNoteRow> = []
+    for (const { manifest, condition } of loaded) {
+      const scored = meanOf(judge, manifest.runId)
+      if (judge === undefined || scored === undefined) continue
+      for (const vision of scored.visions.toSorted((a, b) => a.vision - b.vision)) {
+        for (const criterion of CRITERION_IDS) {
+          const entry = vision.criteria[criterion]
+          judgeScores.push({
+            id: `${round}/${condition}/${vision.vision}/${criterion}`,
+            round,
+            condition,
+            runId: manifest.runId,
+            evaluator: judge.evaluator.id,
+            vision: vision.vision,
+            criterion,
+            score: entry.score,
+            note: entry.note,
+          })
+        }
+        vision.elementNotes.forEach((note, index) =>
+          judgeNotes.push({
+            id: `${round}/${condition}/${vision.vision}/${note.id ?? `point-${index + 1}`}`,
+            round,
+            condition,
+            runId: manifest.runId,
+            evaluator: judge.evaluator.id,
+            vision: vision.vision,
+            noteId: note.id ?? `point-${index + 1}`,
+            element: note.element,
+            criterion: note.criterion,
+            note: note.note,
+            widths: note.widths === undefined ? null : [...note.widths],
+            rank: note.rank ?? null,
+            optional: note.optional ?? false,
+            pattern: note.pattern ?? null,
+          }),
+        )
+      }
+    }
+
+    const scores = Object.fromEntries(
+      CONDITIONS.map((condition) => [
+        condition,
+        runs.find((run) => run.condition === condition)?.judgeMean ?? null,
+      ]),
+    ) as RoundRow["scores"]
+    const base = scores.baseline
+    const holy = scores.holyagent
+    const verdict: Verdict =
+      marker !== undefined
+        ? "invalid"
+        : judge === undefined || base === null || holy === null
+          ? "unjudged"
+          : base === holy
+            ? "tie"
+            : holy > base
+              ? "holyagent"
+              : "baseline"
+    const holyRun = loaded.find((run) => run.condition === "holyagent")
+    const summaryOf = (condition: Condition) => {
+      const run = runs.find((candidate) => candidate.condition === condition)
+      return run === undefined
+        ? null
+        : {
+            passed: run.gatesPassed,
+            total: GATES.length,
+            failed: GATES.filter((name) => run.gates[name].status !== "pass"),
+          }
+    }
+    const content = { runs, judgeScores, judgeNotes, marker }
+    const row: RoundRow = {
+      id: round,
+      invalid: marker?.invalid ?? null,
+      verdict,
+      judge: judge === undefined ? null : { kind: judge.evaluator.kind, id: judge.evaluator.id },
+      scores,
+      gates: { baseline: summaryOf("baseline"), holyagent: summaryOf("holyagent") },
+      holyagent:
+        holyRun === undefined || holyRun.manifest.cell.holyagent === "none"
+          ? null
+          : holyRun.manifest.cell.holyagent,
+      startedAt: loaded.map((run) => run.manifest.startedAt).toSorted()[0] ?? "",
+      contentHash: hashOf(content),
+    }
+    return { row, runs, judgeScores, judgeNotes, files }
+  })
+
+/**
+ * Reads every round under `rounds` (the folder `benchmark/rounds`) and returns what the site shows.
+ * Each file is decoded with the benchmark's own schemas, refusing unknown fields, so a round the
+ * benchmark could not read is not shown either. The built `site/` and `source/` folders of a run
+ * are never read, so they are never published.
+ */
+export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed> =>
+  Effect.gen(function* () {
+    const names = yield* Effect.tryPromise({
+      try: async () =>
+        (await readdir(rounds, { withFileTypes: true }))
+          .filter((entry) => entry.isDirectory())
+          .map((entry) => entry.name)
+          .toSorted(),
+      catch: () => new ExportFailed({ path: rounds, detail: "could not be listed" }),
+    })
+    const exported = yield* Effect.forEach(names, (name) => exportRound(rounds, name))
+    return {
+      rounds: exported.map((one) => one.row).toReversed(),
+      runs: exported.flatMap((one) => one.runs),
+      judgeScores: exported.flatMap((one) => one.judgeScores),
+      judgeNotes: exported.flatMap((one) => one.judgeNotes),
+      files: exported.flatMap((one) => one.files),
+    }
+  })
+
+/**
+ * Writes a bundle as static assets: the four JSON files under `<publicDir>/data` and the capture
+ * files under `<publicDir>/captures`, replacing what an earlier export left there.
+ */
+export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =>
+  Effect.gen(function* () {
+    yield* Effect.tryPromise({
+      try: async () => {
+        await rm(join(publicDir, "data"), { recursive: true, force: true })
+        await rm(join(publicDir, "captures"), { recursive: true, force: true })
+        await mkdir(join(publicDir, "data"), { recursive: true })
+      },
+      catch: () => new ExportFailed({ path: publicDir, detail: "could not be cleared" }),
+    })
+    const json: ReadonlyArray<readonly [string, unknown]> = [
+      ["rounds.json", bundle.rounds],
+      ["runs.json", bundle.runs],
+      ["judge-scores.json", bundle.judgeScores],
+      ["judge-notes.json", bundle.judgeNotes],
+    ]
+    yield* Effect.forEach(json, ([name, value]) =>
+      Effect.tryPromise({
+        try: () => Bun.write(join(publicDir, "data", name), JSON.stringify(value)),
+        catch: () => new ExportFailed({ path: name, detail: "could not be written" }),
+      }),
+    )
+    yield* Effect.forEach(bundle.files, ([from, to]) =>
+      Effect.tryPromise({
+        try: async () => {
+          const target = join(publicDir, "captures", to)
+          await mkdir(join(target, ".."), { recursive: true })
+          await copyFile(join(rounds, from), target)
+        },
+        catch: () => new ExportFailed({ path: from, detail: "could not be copied" }),
+      }),
+    )
+  })
+
+if (import.meta.main) {
+  const root = resolve(import.meta.dir, "..")
+  const rounds = resolve(root, "../../benchmark/rounds")
+  const program = Effect.gen(function* () {
+    const bundle = yield* buildBundle(rounds)
+    yield* writeBundle(bundle, rounds, join(root, "public"))
+    yield* Console.log(
+      `exported ${bundle.rounds.length} rounds, ${bundle.runs.length} runs and ${bundle.files.length} capture files`,
+    )
+  })
+  await Effect.runPromise(
+    program.pipe(
+      Effect.catchTag("ExportFailed", (error) =>
+        Effect.sync(() => {
+          console.error(`${error.path}: ${error.detail}`)
+          process.exitCode = 1
+        }),
+      ),
+    ),
+  )
+}
