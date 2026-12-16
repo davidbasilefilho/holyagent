@@ -17,6 +17,7 @@ import {
   type Registry,
   releaseSpecialist,
 } from "./specialists.ts"
+import { AgentUsage } from "./usage.ts"
 
 /** Where a dispatch happens: what it needs beyond the records, read by the caller at use time. */
 export interface DispatchSite {
@@ -193,6 +194,11 @@ export const Closing = Schema.Struct({
   result: Text,
   /** Accept the work in the same step; only a Succeeded Assignment can be accepted. */
   accept: Schema.optionalKey(AcceptanceInput),
+  /**
+   * What the agent spent, measured from its transcript by the caller; absent when it could not be
+   * measured. A measurement already on the record is kept.
+   */
+  usage: Schema.optionalKey(AgentUsage),
 })
 /** A decoded closing. */
 export type Closing = typeof Closing.Type
@@ -232,7 +238,13 @@ export const closeAssignment = (
         action: `close as ${closing.outcome}`,
       })
     if (corrects) {
-      const corrected: Assignment = { ...assignment, result: closing.result }
+      const corrected: Assignment = {
+        ...assignment,
+        result: closing.result,
+        ...(assignment.usage === undefined && closing.usage !== undefined
+          ? { usage: closing.usage }
+          : {}),
+      }
       const closed =
         closing.accept === undefined
           ? corrected
@@ -251,7 +263,7 @@ export const closeAssignment = (
     )
     if (closing.outcome === "Succeeded" && !listed && assignment.specialist?.direct !== true)
       return yield* new SpecialistNotRecorded({ id: assignment.id })
-    const settled = settle(assignment, closing.outcome, closing.result, now)
+    const settled = settle(assignment, closing.outcome, closing.result, now, closing.usage)
     const closed =
       closing.accept === undefined
         ? settled

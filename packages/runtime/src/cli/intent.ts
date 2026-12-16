@@ -123,6 +123,9 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["intent", "show"],
     usage: "intent show [id]",
     summary: "Show an Intent: the one named, else the one in use",
+    notes: [
+      "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)",
+    ],
     flags: {},
     positionals: 1,
     optional: true,

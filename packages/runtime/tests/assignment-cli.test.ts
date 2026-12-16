@@ -314,6 +314,7 @@ describe("assignment edit: fields that never change", () => {
     ["--specialist=agent-1", "specialist"],
     ["--result=done", "result"],
     ["--acceptance=ok", "acceptance"],
+    ["--usage=1", "usage"],
     ["--snooze=x", "snooze"],
     ["--created-at=2026-01-01T00:00:00.000Z", "createdAt"],
   ]

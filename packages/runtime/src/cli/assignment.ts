@@ -235,6 +235,9 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "assignment show <id> [--full]",
     summary:
       "Show one Assignment as a line, with its role and launch (unknown for a record made before they were kept); --full shows everything",
+    notes: [
+      "`spend` is what its agent used, measured from the agent's transcript when the Assignment closed under Claude Code: input, cache read, cache write and output tokens, calls and the API-equivalent cost (list prices, not a bill); absent when nothing was measured",
+    ],
     flags: { full: "boolean" },
     positionals: 1,
     core: true,

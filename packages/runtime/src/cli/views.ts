@@ -6,6 +6,7 @@ import {
 } from "../domain/assignment.ts"
 import type { Intent } from "../domain/intent.ts"
 import { branchesOf, type Links, pullsOf } from "../domain/links.ts"
+import { type AgentUsage, usageView } from "../domain/usage.ts"
 import { goalView } from "./status-views.ts"
 
 /** Drops absent values and empty lists, so a record prints only what it holds. */
@@ -39,9 +40,14 @@ export const intentChange = (intent: Intent, changed: ReadonlyArray<string>) =>
 
 /**
  * An Intent as the model reads it. With its links, the branches it committed on and the pull
- * requests it created or updated.
+ * requests it created or updated; with `spend`, what its agents spent, as measured when their
+ * Assignments closed.
  */
-export const intentView = (intent: Intent, links?: Links) =>
+export const intentView = (
+  intent: Intent,
+  links?: Links,
+  spend?: AgentUsage & { readonly agents: number },
+) =>
   present({
     id: intent.id,
     revision: intent.revision,
@@ -53,6 +59,7 @@ export const intentView = (intent: Intent, links?: Links) =>
     closeReason: intent.closeReason,
     snooze: intent.snooze,
     parked: intent.parked,
+    spend: spend === undefined ? undefined : usageView(spend),
     branches: links === undefined ? undefined : branchesOf(links, intent.id),
     pulls:
       links === undefined
@@ -120,6 +127,7 @@ export const assignmentView = (assignment: Assignment) =>
     startedAt: assignment.specialist?.startedAt,
     finishedAt: assignment.specialist?.finishedAt,
     result: assignment.result,
+    spend: assignment.usage === undefined ? undefined : usageView(assignment.usage),
     snooze: assignment.snooze,
     acceptance:
       assignment.acceptance === undefined
