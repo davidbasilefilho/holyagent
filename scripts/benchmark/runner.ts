@@ -3,23 +3,30 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import type { ConditionSetup } from "./conditions.ts"
-import { isolationViolations, sandboxSettings, sessionExtras } from "./conditions.ts"
+import { isolationViolations, sessionExtras, sessionSettingsText } from "./conditions.ts"
 import type {
   BenchmarkFile,
   CaptureFailed,
   HarnessFailed,
+  PreflightFailed,
   RecordExists,
   RecordInvalid,
   WorkspaceFailed,
 } from "./errors.ts"
 import type { Harness } from "./harness.ts"
+import type { SessionMetrics } from "./metrics.ts"
+import { preflightCondition, type PreflightOptions } from "./preflight.ts"
+import { findReusable, type Reusable, type Wanted } from "./reuse.ts"
 import type { Attempt, CaptureReport, Cell, Condition, Manifest } from "./schema.ts"
 import {
   CACHE_DIR,
+  copyRunFolder,
   roundCacheDirectory,
+  roundInvalidReason,
   SETTINGS_FILE,
   ensureDirectory,
   fileExists,
+  listRuns,
   MANIFEST_FILE,
   removePath,
   runDirectory,
@@ -27,6 +34,7 @@ import {
   WORKSPACE_DIR,
   writeCapture,
   writeManifest,
+  writeMetrics,
   writeText,
 } from "./store.ts"
 
@@ -82,6 +90,13 @@ export interface RoundConfig {
    * limit that resets later, or states no reset time, stops the round.
    */
   readonly maxWaitMs: number
+  /**
+   * Whether a baseline run of an earlier round whose cell is unchanged stands in for a new one (see
+   * {@link findReusable}); false runs every baseline again.
+   */
+  readonly reuse: boolean
+  /** The preflight each condition passes before its first run; undefined skips it. */
+  readonly preflight: PreflightOptions | undefined
 }
 
 /** The effects a round needs from its surroundings; tests replace them. */
@@ -122,6 +137,8 @@ export interface RoundOutcome {
   readonly finished: ReadonlyArray<string>
   /** The runs it left alone because they were finished already. */
   readonly skipped: ReadonlyArray<string>
+  /** The runs it took from an earlier round instead of running them, each with where from. */
+  readonly reused: ReadonlyArray<{ readonly runId: string; readonly from: string }>
   /** Set when the round stopped early; the runs not reached are run by calling again. */
   readonly stopped: Stop | undefined
 }
@@ -154,6 +171,49 @@ export const planLimitWait = (resetsAt: string | undefined, now: Date) => {
   return Number.isNaN(reset) ? undefined : Math.max(0, reset - now.getTime()) + PLAN_LIMIT_MARGIN_MS
 }
 
+/** The cell, the input hashes and the time limit of the run `repeat` of `plan` in this round. */
+const wantedRun = (
+  config: RoundConfig,
+  deps: RunnerDeps,
+  plan: ConditionPlan,
+  repeat: number,
+): Wanted => ({
+  cell: {
+    holyagent: plan.holyagent,
+    harness: { name: deps.harness.name, version: config.harnessVersion },
+    model: config.model,
+    effort: config.effort,
+    type: config.type,
+    promptVersion: config.prompt.version,
+    starterVersion: config.starter.version,
+    repeat,
+  },
+  hashes: {
+    prompt: config.prompt.hash,
+    starter: config.starter.hash,
+    ...(plan.frontendDesignHash === undefined ? {} : { frontendDesign: plan.frontendDesignHash }),
+  },
+  timeoutMs: config.timeoutMs,
+})
+
+/**
+ * What a finished session's measurements say the round's reader should look at before the next run
+ * spends anything: agents it started and never saw end (their work may be lost, as the first round
+ * lost its visions) and tool calls the sandbox refused.
+ */
+const metricsWarnings = (metrics: SessionMetrics, status: string) => [
+  ...(status === "completed" && metrics.subagents.unfinished > 0
+    ? [
+        `warning: ${metrics.subagents.unfinished} of ${metrics.subagents.spawned} subagents never reported an end, so the session may have lost their work`,
+      ]
+    : []),
+  ...(metrics.permissionDenials.total > 0
+    ? [
+        `warning: ${metrics.permissionDenials.total} tool calls were denied (${Object.keys(metrics.permissionDenials.byTool).join(", ")}); read session.jsonl`,
+      ]
+    : []),
+]
+
 /** A stop that left no record: the run is repeated when the round is called again. */
 const stopped = (stop: Stop): CellResult => ({ recorded: false, stop })
 
@@ -161,6 +221,7 @@ type RunnerError =
   | BenchmarkFile
   | CaptureFailed
   | HarnessFailed
+  | PreflightFailed
   | RecordExists
   | RecordInvalid
   | WorkspaceFailed
@@ -196,10 +257,7 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       const cache = join(dir, CACHE_DIR)
       yield* ensureDirectory(cache)
       const settingsFile = join(dir, SETTINGS_FILE)
-      yield* writeText(
-        settingsFile,
-        `${JSON.stringify(sandboxSettings(cache, [...config.toolchainDirs, ...plan.setup.pluginDirs]), undefined, 2)}\n`,
-      )
+      yield* writeText(settingsFile, sessionSettingsText(cache, config.toolchainDirs, plan.setup))
       const attemptStarted = deps.now()
       yield* deps.log(`${runId}: starting try ${attempt}`)
       const outcome = yield* deps.harness.run({
@@ -270,28 +328,14 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       const broken = isolationViolations(plan.condition, outcome.loaded)
       const status = broken.length > 0 ? "isolation-violation" : outcome.status
       const detail = broken.length > 0 ? broken.join("; ") : outcome.detail
+      const wanted = wantedRun(config, deps, plan, repeat)
       const manifest: Manifest = {
         schemaVersion: 1,
         runId,
         round: config.round,
         condition: plan.condition,
-        cell: {
-          holyagent: plan.holyagent,
-          harness: { name: deps.harness.name, version: config.harnessVersion },
-          model: config.model,
-          effort: config.effort,
-          type: config.type,
-          promptVersion: config.prompt.version,
-          starterVersion: config.starter.version,
-          repeat,
-        },
-        hashes: {
-          prompt: config.prompt.hash,
-          starter: config.starter.hash,
-          ...(plan.frontendDesignHash === undefined
-            ? {}
-            : { frontendDesign: plan.frontendDesignHash }),
-        },
+        cell: wanted.cell,
+        hashes: wanted.hashes,
         startedAt: timestamp(runStarted),
         endedAt: timestamp(attemptEnded),
         timeoutMs: config.timeoutMs,
@@ -306,8 +350,19 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
         ...(outcome.loaded === undefined ? {} : { loaded: outcome.loaded }),
         attempts,
       }
+      // The measurements go first: a run counts as finished once its manifest is there, and the
+      // spend is already paid, so a record that cannot be written is logged and never fails the run.
+      yield* writeMetrics(dir, runId, outcome.metrics).pipe(
+        Effect.catchTags({
+          BenchmarkFile: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
+          RecordExists: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
+          RecordInvalid: (error) => deps.log(`${runId}: metrics not written (${error.message})`),
+        }),
+      )
       yield* writeManifest(dir, manifest)
       yield* deps.log(`${runId}: ${status}`)
+      for (const line of metricsWarnings(outcome.metrics, status))
+        yield* deps.log(`${runId}: ${line}`)
       if (status === "isolation-violation")
         return {
           recorded: true,
@@ -331,11 +386,38 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
   })
 
 /**
+ * Takes a stored run of an earlier round as this round's run: its folder is copied, and the new
+ * manifest is the stored one with this round's name and `reusedFrom`, written last so a copy that
+ * was cut short leaves no record and is made again.
+ */
+const reuseCell = (config: RoundConfig, deps: RunnerDeps, found: Reusable) =>
+  Effect.gen(function* () {
+    const dir = runDirectory(config.out, config.round, found.runId)
+    yield* removePath(dir)
+    yield* copyRunFolder(found.dir, dir)
+    yield* writeManifest(dir, {
+      ...found.manifest,
+      round: config.round,
+      reusedFrom: { round: found.round, runId: found.runId },
+    })
+    yield* deps.log(`${found.runId}: reused from ${found.round}, no session run`)
+  })
+
+/** What a round does with one cell: nothing (it is finished), reuse a stored run, or run it. */
+type CellPlan =
+  | { readonly action: "skip" }
+  | { readonly action: "reuse"; readonly found: Reusable }
+  | { readonly action: "run" }
+
+/**
  * Runs a round serially, one run per condition for each repeat: HolyAgent at its commit, then the
  * baseline. A run that has a manifest already is left alone, so a stopped round continues where it
- * stopped and a finished run is never run or written again. A rate-limited session is retried with
- * a growing wait; a plan limit, a rate limit that outlasts the tries, or a broken isolation stops
- * the round, and the run in progress leaves no record, so calling again repeats it.
+ * stopped and a finished run is never run or written again. A baseline whose cell an earlier round
+ * ran unchanged is reused instead of run (`config.reuse`). Before the first run of a condition that
+ * has anything to run, a short preflight session checks the sandbox, settings, plugin and toolchain
+ * (`config.preflight`). A rate-limited session is retried with a growing wait; a plan limit, a rate
+ * limit that outlasts the tries, or a broken isolation stops the round, and the run in progress
+ * leaves no record, so calling again repeats it.
  */
 export const runRound = (
   config: RoundConfig,
@@ -344,18 +426,57 @@ export const runRound = (
   Effect.gen(function* () {
     const finished: Array<string> = []
     const skipped: Array<string> = []
+    const reused: Array<{ runId: string; from: string }> = []
+    const stored = config.reuse ? yield* listRuns(config.out) : []
+    const invalid = new Map<string, string>()
+    for (const round of new Set(stored.map((run) => run.round))) {
+      const reason = yield* roundInvalidReason(config.out, round)
+      if (reason !== undefined) invalid.set(round, reason)
+    }
+    const cells: Array<{ plan: ConditionPlan; repeat: number; todo: CellPlan }> = []
     for (let repeat = 1; repeat <= config.repeats; repeat += 1) {
       for (const plan of config.plans) {
         const runId = runIdOf(plan.condition, config.type, repeat)
-        const dir = runDirectory(config.out, config.round, runId)
-        if (yield* fileExists(join(dir, MANIFEST_FILE))) {
-          skipped.push(runId)
+        if (yield* fileExists(join(runDirectory(config.out, config.round, runId), MANIFEST_FILE))) {
+          cells.push({ plan, repeat, todo: { action: "skip" } })
           continue
         }
-        const result = yield* runCell(config, deps, plan, repeat)
-        if (result.recorded) finished.push(runId)
-        if (result.stop !== undefined) return { finished, skipped, stopped: result.stop }
+        const decision =
+          config.reuse && plan.condition === "baseline"
+            ? findReusable(
+                stored,
+                config.round,
+                plan.condition,
+                wantedRun(config, deps, plan, repeat),
+                invalid,
+              )
+            : undefined
+        if (decision?.reuse !== undefined) {
+          cells.push({ plan, repeat, todo: { action: "reuse", found: decision.reuse } })
+          continue
+        }
+        if (decision !== undefined) yield* deps.log(`${runId}: runs again, ${decision.reason}`)
+        cells.push({ plan, repeat, todo: { action: "run" } })
       }
     }
-    return { finished, skipped, stopped: undefined }
+    if (config.preflight !== undefined)
+      for (const plan of config.plans)
+        if (cells.some((cell) => cell.plan === plan && cell.todo.action === "run"))
+          yield* preflightCondition(config, deps, plan, config.preflight)
+    for (const { plan, repeat, todo } of cells) {
+      const runId = runIdOf(plan.condition, config.type, repeat)
+      if (todo.action === "skip") {
+        skipped.push(runId)
+        continue
+      }
+      if (todo.action === "reuse") {
+        yield* reuseCell(config, deps, todo.found)
+        reused.push({ runId, from: todo.found.round })
+        continue
+      }
+      const result = yield* runCell(config, deps, plan, repeat)
+      if (result.recorded) finished.push(runId)
+      if (result.stop !== undefined) return { finished, skipped, reused, stopped: result.stop }
+    }
+    return { finished, skipped, reused, stopped: undefined }
   })

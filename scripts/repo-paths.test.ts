@@ -43,8 +43,9 @@ describe("violations", () => {
     expect(violations(["a".repeat(MAX_PATH_LENGTH + 1)])).toHaveLength(1)
   })
 
-  test("rejects any path under .holyagent/ and accepts lookalikes", () => {
-    expect(violations([".holyagent/config.json"])).toHaveLength(1)
+  test("rejects any path under .holyagent/ but the project settings, and accepts lookalikes", () => {
+    expect(violations([".holyagent/config.json"])).toEqual([])
+    expect(violations([".holyagent/intents/a.json", ".holyagent/config.json.bak"])).toHaveLength(2)
     expect(violations([".holyagentx/config.json", "docs/.holyagent"])).toEqual([])
   })
 })
@@ -69,7 +70,7 @@ describe("a fixture repository", () => {
 })
 
 describe.skipIf(!(await isWorkTreeRoot()))("this repository", () => {
-  test("tracks no path over the limit and nothing under .holyagent/", async () => {
+  test("tracks no path over the limit and nothing under .holyagent/ but its settings", async () => {
     expect(violations(await trackedPaths(repoRoot))).toEqual([])
   })
 })

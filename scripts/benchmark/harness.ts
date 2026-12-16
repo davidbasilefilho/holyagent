@@ -4,6 +4,7 @@ import { Effect, Option, Schema } from "effect"
 import { stopGroup } from "../../packages/runtime/src/pi/browser-launch.ts"
 import { claudeArguments, type ConditionSetup, sessionEnvironment } from "./conditions.ts"
 import { HarnessFailed } from "./errors.ts"
+import { createMetricsReader, type SessionMetrics, type StreamTiming } from "./metrics.ts"
 import type { Loaded, Tokens } from "./schema.ts"
 
 /** What a harness is asked to run: one session in one folder. */
@@ -15,13 +16,16 @@ export interface HarnessInput {
   /** Where the session's raw output stream is written. */
   readonly sessionLog: string
   readonly model: string
-  readonly effort: string
+  /** The effort level; undefined leaves `--effort` out, for a short session on a small model. */
+  readonly effort: string | undefined
   readonly setup: ConditionSetup
   readonly timeoutMs: number
   /** The run's own settings file, passed with `--settings`. */
   readonly settingsFile: string
   /** Variables added to the session's environment, on top of the maintainer's own. */
   readonly env?: Readonly<Record<string, string>>
+  /** Ends the session after this many turns (`--max-turns`); a round's runs set no limit. */
+  readonly maxTurns?: number
 }
 
 /** A session that ran to its end, whatever the agent achieved. */
@@ -34,6 +38,8 @@ export interface Finished {
   readonly costUsd: number | null
   /** What the session reported loading at its start; undefined when it reported nothing. */
   readonly loaded: Loaded | undefined
+  /** What the stream measured, for the run's `metrics.json`. */
+  readonly metrics: SessionMetrics
   readonly detail: string | undefined
 }
 
@@ -85,14 +91,6 @@ const ResultEvent = Schema.Struct({
   num_turns: Count,
   total_cost_usd: Count,
   api_error_status: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-  usage: Schema.optionalKey(
-    Schema.Struct({
-      input_tokens: Count,
-      output_tokens: Count,
-      cache_creation_input_tokens: Count,
-      cache_read_input_tokens: Count,
-    }),
-  ),
 })
 
 const RateLimitEvent = Schema.Struct({
@@ -110,8 +108,11 @@ const RateLimitEvent = Schema.Struct({
 export interface SessionSummary {
   readonly loaded: Loaded | undefined
   readonly turns: number
+  /** The tokens of every model of the session (see {@link createMetricsReader}). */
   readonly tokens: Tokens
   readonly costUsd: number | null
+  /** What the stream measured: spend per model, subagents, denials and idle gaps. */
+  readonly metrics: SessionMetrics
   /** The final result event, if the session wrote one. */
   readonly result:
     | { readonly isError: boolean; readonly text: string; readonly apiErrorStatus: number | null }
@@ -130,18 +131,22 @@ const rateLimitEvent = Schema.decodeUnknownOption(RateLimitEvent)
 /**
  * Reads the stream-json output of a session, one event to a line. Lines that are not JSON or not an
  * event the benchmark reads are skipped: the stream carries many other events and its format is
- * Claude Code's, so unknown fields are expected and are not an error here.
+ * Claude Code's, so unknown fields are expected and are not an error here. `timing` says when the
+ * stream's bytes arrived, which gives the metrics their idle gaps.
  */
-export const parseSession = (text: string): SessionSummary => {
+export const parseSession = (text: string, timing?: StreamTiming): SessionSummary => {
   let loaded: Loaded | undefined
   let result: SessionSummary["result"]
   let rejected: SessionSummary["rejected"]
   let turns = 0
   let costUsd: number | null = null
-  let tokens: Tokens = { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 }
+  const reader = createMetricsReader()
+  let offset = 0
   for (const line of text.split("\n")) {
+    offset += Buffer.byteLength(line) + 1
     const parsed = parseLine(line)
     if (Option.isNone(parsed)) continue
+    reader.add(parsed.value, offset)
     const init = initEvent(parsed.value)
     if (Option.isSome(init)) {
       loaded = {
@@ -175,16 +180,14 @@ export const parseSession = (text: string): SessionSummary => {
       }
       turns = value.num_turns ?? 0
       costUsd = value.total_cost_usd ?? null
-      tokens = {
-        input: value.usage?.input_tokens ?? 0,
-        output: value.usage?.output_tokens ?? 0,
-        cacheCreation: value.usage?.cache_creation_input_tokens ?? 0,
-        cacheRead: value.usage?.cache_read_input_tokens ?? 0,
-      }
     }
   }
-  return { loaded, turns, tokens, costUsd, result, rejected }
+  const metrics = reader.finish(timing)
+  return { loaded, turns, tokens: metrics.tokens, costUsd, metrics, result, rejected }
 }
+
+/** How often the stream file's size is sampled while a session runs (see {@link StreamTiming}). */
+const SAMPLE_INTERVAL_MS = 5000
 
 /** The plan windows whose exhaustion ends a round; an `overage` rejection alone is not one. */
 const PLAN_WINDOWS = /^(five_hour|seven_day)/
@@ -231,6 +234,7 @@ export const classifySession = (summary: SessionSummary, end: ProcessEnd): Harne
     tokens: summary.tokens,
     costUsd: summary.costUsd,
     loaded: summary.loaded,
+    metrics: summary.metrics,
     detail: end.timedOut
       ? "the session passed its time limit and was stopped"
       : completed
@@ -271,6 +275,7 @@ export const claudeHarness = (
               model: input.model,
               effort: input.effort,
               settingsFile: input.settingsFile,
+              maxTurns: input.maxTurns,
             }),
           ],
           cwd: input.cwd,
@@ -290,13 +295,24 @@ export const claudeHarness = (
             timedOut = true
             void Effect.runPromise(stopGroup(child))
           }, input.timeoutMs)
+          // The stream goes straight to its file, so its timing is the file's size now and then: a
+          // local stat, no model call.
+          const began = Date.now()
+          const samples: Array<{ atMs: number; bytes: number }> = []
+          const sample = () => {
+            const bytes = Bun.file(input.sessionLog).size
+            if (bytes !== samples.at(-1)?.bytes) samples.push({ atMs: Date.now() - began, bytes })
+          }
+          const sampler = setInterval(sample, SAMPLE_INTERVAL_MS)
           void child.exited.then(
             async (exitCode) => {
               clearTimeout(timer)
+              clearInterval(sampler)
+              sample()
               const text = await Bun.file(input.sessionLog).text()
               resume(
                 Effect.succeed(
-                  classifySession(parseSession(text), {
+                  classifySession(parseSession(text, { samples, endMs: Date.now() - began }), {
                     exitCode: timedOut ? null : exitCode,
                     timedOut,
                   }),
@@ -305,11 +321,13 @@ export const claudeHarness = (
             },
             (cause: unknown) => {
               clearTimeout(timer)
+              clearInterval(sampler)
               resume(Effect.fail(new HarnessFailed({ detail: String(cause) })))
             },
           )
           return Effect.suspend(() => {
             clearTimeout(timer)
+            clearInterval(sampler)
             return child.exitCode === null ? stopGroup(child) : Effect.void
           })
         }),
