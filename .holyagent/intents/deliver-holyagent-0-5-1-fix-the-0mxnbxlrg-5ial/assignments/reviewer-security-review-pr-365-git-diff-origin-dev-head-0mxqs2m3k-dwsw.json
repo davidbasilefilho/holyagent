@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-365-git-diff-origin-dev-head",
   "objective": "Review PR #365 (git diff origin/dev...HEAD in /home/user/holyagent-tv2): can any free text (prompt text, file paths, repository or branch names, MCP server or custom agent names, account ids, host names) reach an encoded session or summary through any field, normalizer, key, label or README; and are merge, mergeAll and the histogram math correct",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>). Make no version-control writes."
@@ -36,7 +36,32 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-16T23:44:59.884Z"
+    "startedAt": "2026-12-16T23:44:59.884Z",
+    "finishedAt": "2026-12-16T23:48:02.443Z"
+  },
+  "result": "result: no prompt text, path, repository or branch name, MCP server or custom agent name, account id or host name reaches a session, summary or README, except free-form model ids (L1); version suffixes (L2) and an unvalidated machine id at render time (L3) are minor. Correctness defects: D1 prototype keys in addPartial and fold, D2 cost histogram counts partially priced prompts, D3 duplicate agent launch id drops the session, D4 impossible timestamps pass IsoTime.\nevidence:\n  1: L1 model ids such as fine-tune ids with an org name pass safeName into models, byModel and the README by-model table (build.ts:346, render.ts modelSection), shown by a probe; L2 and L3 traced in session.ts and render.ts; every other string field traced to a closed enum, pattern or hash, with excess-key encode probes failing as expected.\n  2: D1 at aggregate.ts:136-149 and build.ts:347 (constructor probe yields NaN and encode failure), D2 at build.ts:437-440 against the render label, D3 at build.ts:383-388 (duplicate agentStart probe), D4 at session.ts IsoTime (NaN date probe); merge, mergeAll and quantile arithmetic checked correct by probes and a brute-force sweep; targeted tests 40 pass.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings reproduced by the reviewer's probes with file:line; repairs dispatched",
+    "criteria": [
+      {
+        "criterion": "Every path by which a free-text input could reach an encoded session file, summary or rendered README is reported with file:line and a concrete input, or the report states each input traced and why it cannot leak",
+        "support": "L1 model ids such as fine-tune ids with an org name pass safeName into models, byModel and the README by-model table (build.ts:346, render.ts modelSection), shown by a probe; L2 and L3 traced in session.ts and render.ts; every other string field traced to a closed enum, pattern or hash, with excess-key encode probes failing as expected."
+      },
+      {
+        "criterion": "Every correctness defect in merge, mergeAll, percentile or histogram code is reported with file:line and a failing example",
+        "support": "D1 at aggregate.ts:136-149 and build.ts:347 (constructor probe yields NaN and encode failure), D2 at build.ts:437-440 against the render label, D3 at build.ts:383-388 (duplicate agentStart probe), D4 at session.ts IsoTime (NaN date probe); merge, mergeAll and quantile arithmetic checked correct by probes and a brute-force sweep; targeted tests 40 pass."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 30,
+    "cacheRead": 999651,
+    "cacheWrite": 107727,
+    "output": 20043,
+    "calls": 15,
+    "apiEquivalentUsd": 0.731363
   },
   "createdAt": "2026-12-16T23:44:58.976Z"
 }
