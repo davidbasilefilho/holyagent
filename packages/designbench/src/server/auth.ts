@@ -28,8 +28,11 @@ export const AUTH_ROUTES: ReadonlyArray<readonly [method: string, path: string]>
 /**
  * Builds Better Auth for one start of the Worker: GitHub is the only way in, the sessions are rows
  * of the D1 database through Drizzle, and nothing outside {@link AUTH_ROUTES} is reachable, so no
- * endpoint can change the `githubLogin` the sign-in stored. D1 has no interactive transactions, so
- * the adapter runs its statements one after another (`transaction: false`).
+ * endpoint can change the `githubLogin` the sign-in stored. The field keeps `input: true` because
+ * Better Auth drops a provider profile key whose field has `input: false`, which would leave the
+ * login unset and refuse every write; no routed endpoint lets a client set it. D1 has no
+ * interactive transactions, so the adapter runs its statements one after another (`transaction:
+ * false`).
  */
 export const createAuth = (settings: AuthSettings) =>
   betterAuth({
@@ -39,7 +42,7 @@ export const createAuth = (settings: AuthSettings) =>
     database: drizzleAdapter(settings.db, { provider: "sqlite", schema, transaction: false }),
     user: {
       additionalFields: {
-        githubLogin: { type: "string", required: false, input: false },
+        githubLogin: { type: "string", required: false, input: true },
       },
     },
     socialProviders: {
