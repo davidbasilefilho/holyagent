@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxq7euhg-pkvq",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "designer of telemetry v2, redone",
+    "kind": "reader"
+  },
+  "slug": "redo-the-accepted-telemetry-v2-design",
+  "objective": "Redo the accepted telemetry v2 design, whose report was lost with an earlier container, as a design document the repository keeps (docs/telemetry-v2.md), from the maintainer's words, the recorded decisions and the current telemetry code on dev, so its rows can be built in order",
+  "state": "Ready",
+  "scope": [
+    "Inputs: the maintainer words and recorded decisions in /tmp/claude-0/s/580751953578/scratchpad/tv2-words.txt; docs/telemetry.md and packages/runtime/src/telemetry on origin/dev (the API price table from #337, the scheduled sync from #331, the per-assignment spend from #348, the benchmark metrics.json from #351); the harness transcript and hook formats of Claude Code, Codex and Pi from their primary docs.",
+    "Output: the full text of docs/telemetry-v2.md in the report: v2 schema (session file, prompt kinds first/steering/follow-up, autonomousTurns, per-type tokens and per-prompt means without steering, API-equivalent cost, latencies of prompt, tool calls and hooks, agent counts, histograms), layout without the events/ level and per-machine paths that cannot conflict, aggregation per session, machine and all machines, README rendering with machine and session links, collectors per harness, and the build order V1..V8 with what each row changes and its tests; plus how per-run benchmark telemetry and directory-scoped telemetry fit in."
+  ],
+  "constraints": [
+    "Records hold no prompt text, file paths, repository or branch names, account ids or personal data: counts, durations, token numbers, model ids and closed enums only. The public repository never names or links the maintainer's private telemetry repository. Keep the recorded defaults (autonomousTurns, regeneration of derived files, machine git identity for sync commits, Codex cache-write partial, price table refresh rule, tool latency from transcript timestamps, hashed session keys) unless the code now contradicts one, and say so."
+  ],
+  "criteria": [
+    {
+      "text": "The document covers every maintainer requirement in the inputs, each traceable to a section, and the recorded defaults",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each build row V1..V8 names the files it changes, its tests and its order constraint against the current dev code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Privacy rules hold throughout, and the document never names or links the private telemetry repository",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "design text"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp/claude-0/s/580751953578/scratchpad/tv2-words.txt"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxopaw0v-skkh",
+  "createdAt": "2026-12-16T14:06:37.781Z"
+}
