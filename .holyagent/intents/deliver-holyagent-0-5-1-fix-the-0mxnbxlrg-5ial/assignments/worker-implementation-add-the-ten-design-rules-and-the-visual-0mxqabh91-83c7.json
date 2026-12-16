@@ -10,7 +10,7 @@
   },
   "slug": "add-the-ten-design-rules-and-the-visual",
   "objective": "Add the ten design rules and the visual-critique process change in /tmp/claude-0/s/580751953578/scratchpad/design-rules-proposal.md to HolyAgent's requirements tree and translate them into every model family's design-core and the platform design skills (web, desktop, mobile, TUI) where they apply, following the repository's requirements and write-skills skills and the instruction-writing rules. The maintainer approved them for 0.5.1.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "requirements tree, family instruction files, platform design skills, coverage table and generated integrations only"
   ],
@@ -61,7 +61,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T15:27:59.509Z"
+    "startedAt": "2026-12-16T15:27:59.509Z",
+    "finishedAt": "2026-12-16T15:37:45.531Z"
+  },
+  "result": "result: The twelve rules and the critique process are thirteen requirements (R-DESIGN-WORK-OBJECT, -COLUMNS, -ONE-COMPONENT, -OVERVIEW, -TYPE-ROLES, -ICONS, -AFFORDANCE, -ONE-SCALE, -ACCENT, -INFER, -SELF-EXPLAINING, -FOLLOWS-USE, -CRITIQUE), carried by every family and the platform skills; PR #358.\n\nevidence:\n  Each of the ten rules and the critique process exists once as a requirement with an id in packages/runtime/src/instructions/requirements, phrased for any interface and platform with its failing symptom, extending rather than duplicating R-DESIGN-COMPOSITION, R-DESIGN-QUALITY and the motion rules: requirements/design-core/core.md defines each of the 13 ids once with a symptom and references the existing ids; the requirements one-definition test passes; motion rules untouched.\n  Every family (claude-5.5, glm-5.4, gpt-6, gpt-6.2, kimi-k3.1, minimax-m4) carries each new id in its own design-core or skill text translated per that family's guide, and the coverage table names each id: QUALITY_AXES_COVERAGE lists the 13 ids; grep over six families and 14 phrases finds each once; coverage test passes.\n  The platform design skills' checklists and named quality axes gain the checks that apply to them (typography hierarchy, affordance honesty, subject scale, column balance, inferred targets) without making the skills longer than needed: capture checklists add overlays open and side panels scrolled; Claude web skill 148 of 150 lines.\n  The generated integrations are rebuilt with the three build steps and the instruction, coverage and integration tests pass; tsrs, oxlint and oxfmt --check pass: three builds rerun; 424 pass, 3 skip, 0 fail; gates clean.\n  The text follows the instruction-writing rules: no mandatory steps without gain, no word counting, general rather than designbench-specific, consistent across families: generic examples only, critique scaled per R-DESIGN-SCALE, same coverage phrases per family.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/design-critique-rules.diff\n  targeted test run: 424 pass, 3 skip, 0 fail across 17 files.\n  per-family id table: 13 ids by 6 families, all covered.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Rules land once each with symptoms, every family covered, skills within caps, builds and targeted tests pass; root reviewed the diff and opened #358.",
+    "criteria": [
+      {
+        "criterion": "Each of the ten rules and the critique process exists once as a requirement with an id in packages/runtime/src/instructions/requirements, phrased for any interface and platform with its failing symptom, extending rather than duplicating R-DESIGN-COMPOSITION, R-DESIGN-QUALITY and the motion rules",
+        "support": "requirements/design-core/core.md defines each of the 13 ids once with a symptom and references the existing ids; the requirements one-definition test passes; motion rules untouched."
+      },
+      {
+        "criterion": "Every family (claude-5.5, glm-5.4, gpt-6, gpt-6.2, kimi-k3.1, minimax-m4) carries each new id in its own design-core or skill text translated per that family's guide, and the coverage table names each id",
+        "support": "QUALITY_AXES_COVERAGE lists the 13 ids; grep over six families and 14 phrases finds each once; coverage test passes."
+      },
+      {
+        "criterion": "The platform design skills' checklists and named quality axes gain the checks that apply to them (typography hierarchy, affordance honesty, subject scale, column balance, inferred targets) without making the skills longer than needed",
+        "support": "capture checklists add overlays open and side panels scrolled; Claude web skill 148 of 150 lines."
+      },
+      {
+        "criterion": "The generated integrations are rebuilt with the three build steps and the instruction, coverage and integration tests pass; tsrs, oxlint and oxfmt --check pass",
+        "support": "three builds rerun; 424 pass, 3 skip, 0 fail; gates clean."
+      },
+      {
+        "criterion": "The text follows the instruction-writing rules: no mandatory steps without gain, no word counting, general rather than designbench-specific, consistent across families",
+        "support": "generic examples only, critique scaled per R-DESIGN-SCALE, same coverage phrases per family."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/design-critique-rules.diff"
+      },
+      {
+        "label": "targeted test run",
+        "support": "424 pass, 3 skip, 0 fail across 17 files."
+      },
+      {
+        "label": "per-family id table",
+        "support": "13 ids by 6 families, all covered."
+      }
+    ]
+  },
+  "usage": {
+    "input": 128,
+    "cacheRead": 9031555,
+    "cacheWrite": 156700,
+    "output": 46464,
+    "calls": 60,
+    "apiEquivalentUsd": 3.989703
   },
   "createdAt": "2026-12-16T15:27:59.509Z"
 }
