@@ -9,7 +9,7 @@
   },
   "slug": "fix-the-security-review-findings-on-pr",
   "objective": "Fix the security review findings on PR #354 so the maintainer can actually evaluate after a real GitHub sign-in, the write check binds to his immutable GitHub id, and strangers and anonymous callers leave no rows in D1",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "H1: a real OAuth callback never stores githubLogin because auth.ts:42 sets input:false and Better Auth (parseAdditionalUserInputFromProviderProfile, better-auth/dist/db/schema.mjs:120-131) drops profile keys of input:false fields. Restore input:true (safe: update-user, sign-up and link-social are not routed; sign-in/social has no user-field channel; GitHub has no id token). Add a test that drives the real sign-in start and callback with GitHub fetch mocked (token, /user, /user/emails) and asserts the stored login and canEvaluate.",
     "M1: bind writes to the immutable GitHub account id, not only the login name: store profile.id beside the login (or read account.account_id for provider github) and compare it with a Worker var DESIGNBENCH_ALLOWED_GITHUB_ID whose default in code is 39467981 (the maintainer's public GitHub id), keeping the login check as well; no new manual step for the maintainer.",
@@ -63,7 +63,41 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T14:33:22.619Z"
+    "startedAt": "2026-12-16T14:33:22.619Z",
+    "finishedAt": "2026-12-16T14:39:39.570Z"
+  },
+  "result": "result: The designbench review findings H1, M1, M3 and L1-L4 are fixed, plus account linking by e-mail turned off; committed into PR #354 before its first deploy.\n\nevidence:\n  A real sign-in through the callback (GitHub mocked) stores the login and id, and the allowed account can write while another GitHub account cannot and leaves no rows: tests/auth.test.ts \"a real sign-in through the callback stores the login and id, and the maintainer then writes\" and \"another GitHub account is turned away at the callback and leaves no row\" (user, account, session and verification counts 0); \"an account that shares the maintainer's e-mail is not linked to his user\".\n  Writes require the allowed immutable GitHub id as well as the login, with the id defaulting to the maintainer's and configurable by a Worker var: guard.ts isMaintainer checks login and id; env.ts allowedGithubId defaults to 39467981, var DESIGNBENCH_ALLOWED_GITHUB_ID; tests in api.test.ts and auth.test.ts.\n  Sign-in start writes no D1 row, OAuth tokens are stored encrypted, non-GET requests need a matching Origin or same-origin Sec-Fetch-Site, reads no longer insert the secret when it exists, and unknown routes answer 404: auth.test.ts sign-in start test, encrypted token asserted in the callback test, Origin tests in api.test.ts and auth.test.ts, secret read-only test, 404 test in api.test.ts.\n  Each fix has a test that fails without it, including one production-mode test; tsrs, oxlint, oxfmt --check, the designbench tests and the build pass: each fix reverted in turn made its test fail; auth-production.test.ts runs with NODE_ENV=production; 51 pass on the root rerun, oxlint and oxfmt clean.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/designbench-fixes.diff\n  targeted test run: bun test packages/designbench, 51 pass, 0 fail.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "All findings fixed with failing-without tests; root reran tests and lint; committed into #354 before deploy.",
+    "criteria": [
+      {
+        "criterion": "A real sign-in through the callback (GitHub mocked) stores the login and id, and the allowed account can write while another GitHub account cannot and leaves no rows",
+        "support": "tests/auth.test.ts \"a real sign-in through the callback stores the login and id, and the maintainer then writes\" and \"another GitHub account is turned away at the callback and leaves no row\" (user, account, session and verification counts 0); \"an account that shares the maintainer's e-mail is not linked to his user\"."
+      },
+      {
+        "criterion": "Writes require the allowed immutable GitHub id as well as the login, with the id defaulting to the maintainer's and configurable by a Worker var",
+        "support": "guard.ts isMaintainer checks login and id; env.ts allowedGithubId defaults to 39467981, var DESIGNBENCH_ALLOWED_GITHUB_ID; tests in api.test.ts and auth.test.ts."
+      },
+      {
+        "criterion": "Sign-in start writes no D1 row, OAuth tokens are stored encrypted, non-GET requests need a matching Origin or same-origin Sec-Fetch-Site, reads no longer insert the secret when it exists, and unknown routes answer 404",
+        "support": "auth.test.ts sign-in start test, encrypted token asserted in the callback test, Origin tests in api.test.ts and auth.test.ts, secret read-only test, 404 test in api.test.ts."
+      },
+      {
+        "criterion": "Each fix has a test that fails without it, including one production-mode test; tsrs, oxlint, oxfmt --check, the designbench tests and the build pass",
+        "support": "each fix reverted in turn made its test fail; auth-production.test.ts runs with NODE_ENV=production; 51 pass on the root rerun, oxlint and oxfmt clean."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/designbench-fixes.diff"
+      },
+      {
+        "label": "targeted test run",
+        "support": "bun test packages/designbench, 51 pass, 0 fail."
+      }
+    ]
   },
   "createdAt": "2026-12-16T14:17:14.468Z"
 }
