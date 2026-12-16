@@ -6,7 +6,8 @@
     "Maintainer (2026-12-12, verbatim): 'deixa pro 0.5.1 então' / 'porque o holyagent não foca em tiers como fable e astra'. Source: OpenAI 'Using GPT-6.3' (https://developers.openai.com/api/docs/guides/latest-model), GPT-6.3 Astra released 2026-12-11; its advice as relayed: trim broad instructions, define how results are verified, finish the unblocked parts of a task. Take only what applies to the family as generic guidance; HolyAgent does not center on top tiers. Not part of 0.5.0; change nothing before 0.5.1."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Carried into intent-0mxnbxlrg-5ial (0.5.1), which holds this backlog as a requirement; Astra routing landed in #313 and #335 and the gpt-6.3 guide in #341. The remaining GPT-family text changes N2 and N4 join the 0.5.1 queue.",
   "goal": {
     "criteria": [],
     "issued": 0,
