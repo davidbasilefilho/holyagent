@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mxqs2m3k-dwsw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "privacy and correctness reviewer of the telemetry v2 data model",
+    "kind": "reader"
+  },
+  "slug": "review-pr-365-git-diff-origin-dev-head",
+  "objective": "Review PR #365 (git diff origin/dev...HEAD in /home/user/holyagent-tv2): can any free text (prompt text, file paths, repository or branch names, MCP server or custom agent names, account ids, host names) reach an encoded session or summary through any field, normalizer, key, label or README; and are merge, mergeAll and the histogram math correct",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only. Run only targeted tests (bun test <files>). Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every path by which a free-text input could reach an encoded session file, summary or rendered README is reported with file:line and a concrete input, or the report states each input traced and why it cannot leak",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every correctness defect in merge, mergeAll, percentile or histogram code is reported with file:line and a failing example",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-16T23:44:58.976Z"
+}
