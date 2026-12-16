@@ -10,7 +10,7 @@
   },
   "slug": "make-claude-code-pi-and-codex-starting",
   "objective": "Make Claude Code, Pi and Codex starting at the same moment on one machine always settle on one telemetry machine id, so no record lands under a second id.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [
     "CI run 49543837268 (PR #333, head a6446c84) failed packages/runtime/tests/telemetry-machine.test.ts:257 \"record under one machine id, also when they start at the same moment\": the codex records carried 21ebae6d9a1d while the shared id was f3c237fc86a7. The code is packages/runtime/src/telemetry/machine.ts. Work in a git worktree from origin/dev that the root creates at /home/user/holyagent-machine-id (branch fix/telemetry-machine-id-race).",
     "Root trace so far: the failing assertion is the record loop (line 257), after readdir(events) already equals [shared id], so the codex run files were moved into events/<shared>/ but their lines still carry the first id. The first concurrent codex run apparently settled on its own id (place on the shared file fell back to alone()), and moveRuns renames files without rewriting the machine field. Find why the first run went alone, and decide whether moved lines must be rewritten."
@@ -52,5 +52,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped: result: stopped before dispatch: planned at revision 12 and stale; replanned as a follow-up that also covers the telemetry stale-marker test failure seen on PR #349.\n",
   "createdAt": "2026-12-15T13:01:58.622Z"
 }
