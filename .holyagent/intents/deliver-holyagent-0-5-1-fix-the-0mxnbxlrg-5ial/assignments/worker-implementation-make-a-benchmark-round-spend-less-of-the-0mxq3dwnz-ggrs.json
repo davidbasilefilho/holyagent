@@ -9,7 +9,7 @@
   },
   "slug": "make-a-benchmark-round-spend-less-of-the",
   "objective": "Make a benchmark round spend less of the maintainer's Claude plan without weakening the comparison, so round 2026-12-web-3 can run before the 0.5.1 release: reuse a stored baseline run when its cell is unchanged, preflight a round cheaply, and measure each run from its session stream, using rounds 2026-12-web-1 and 2026-12-web-2 in benchmark/rounds. Work tree ../holyagent-bench-cost (branch feat/benchmark-round-cost from dev).",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/benchmark (runner, manifest, conditions), docs/benchmark.md, benchmark/hillclimb.md only if the check commands change",
     "Run this as a hillclimb (load the hillclimb skill): the metric is the plan usage of one round (cost and tokens per condition and for the judge), the baseline is round 2026-12-web-2 from its committed records, each change is kept only if the estimate from the same records shows it lowers that usage without weakening the comparison"
@@ -80,7 +80,57 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T12:46:58.436Z"
+    "startedAt": "2026-12-16T12:46:58.436Z",
+    "finishedAt": "2026-12-16T13:03:24.401Z"
+  },
+  "result": "result: A round now reuses an unchanged baseline, probes each condition cheaply before spending, and writes a metrics.json per run; round 2's usage breakdown and the round 3 estimate are in docs/benchmark.md. No live Claude Code session was run: the stream parsing and the preflight rest on documented message shapes and fixtures.\n\nevidence:\n  The runner reuses a stored baseline run when its cell is unchanged (same model, effort, harness version, prompt, starter and skill version), opt-out by flag, and the manifest records which runs were reused: scripts/benchmark/reuse.ts (findReusable), runner.ts (reuseCell), --no-reuse in main.ts, reusedFrom in schema.ts; tests in the \"reusing a stored baseline run\" describe of runner.test.ts cover each cell field change, timed-out/failed/uncaptured/too-long runs, invalid rounds, newest-wins, per-repeat matching and HolyAgent runs never reused.\n  A cheap preflight (one short session in the same sandbox and settings) runs before a round and stops it with a clear error when settings, sandbox, plugin or toolchain would make the round invalid, as round 1 was: preflight.ts (preflightCondition) and PreflightFailed in errors.ts, one probe per condition with something to run (haiku, --max-turns 6); tests in \"the preflight\" describe cover pass, bun, plugin-folder and Write failures, denied tool, wrong condition, plan limit, missing bwrap/socat, marker preventing a repeat. Round 1's own cause (print mode ending background agents) is covered by CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 plus a log warning.\n  A metrics.json per run, parsed from the session stream into numbers, ids and enums only (no stream text): cost and tokens per model including subagents, turns, subagent spawned/completed/failed counts, idle gaps, permission denials; the manifest's tokens count every model: metrics.ts written before the manifest; metrics.test.ts and \"metrics of a run\" cover per-model spend with subagent models, tokens summed into the manifest, subagent counts, denials by tool, idle gaps, no stream text, and a failed write not failing the run.\n  A written breakdown of where round 2's plan usage went, from its committed records, names the largest avoidable costs and which of them this change removes: docs/benchmark.md \"Plan usage of a round\": round 2 $53.88 (HolyAgent $29.95, baseline $23.93); avoidable costs in order: repeated baseline (44%, removed by reuse), invalid round (round 1 $30.41, partly addressed by preflight and warning), time-limit-filling run, cut-off try, judge.\n  Each new behavior has a test that fails without it: mutation runs: reuse disabled 14 runner tests fail, preflight disabled 7 fail, metrics writing disabled 2 fail.\n  mise run check, lint, fmt:check and the scripts/benchmark tests pass: tsrs --noEmit, oxlint and oxfmt --check exit 0 run directly (mise absent in this container); bun test scripts/benchmark 151 pass, 3 skip, 0 fail; bun test scripts 1114 pass, 4 fail only in the mise.lock tests that need the mise binary.\n  The usage breakdown says, for each 2026-12-15 efficiency finding, whether it applies to the round flow (runner, HolyAgent condition, judge) and the change makes the ones that apply hold: docs/benchmark.md findings table #342-#348 with applicability per runner, HolyAgent condition and judge, plus \"What the round flow could reintroduce\".\n  The report gives round 2's usage as the baseline and the expected usage of round 3 with the changes, per condition and for the judge, from the same records: round 3 expected about $29.95 (44% less): HolyAgent at most $29.95, baseline $0 if reused, preflight a few cents (unmeasured), judge same pass as round 2 (round 2 judge spend not recorded).\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/bench-cost.diff\n  usage-breakdown: docs/benchmark.md, section \"Plan usage of a round\"\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Each criterion has concrete evidence with mutation-checked tests; root reruns gates before commit",
+    "criteria": [
+      {
+        "criterion": "The runner reuses a stored baseline run when its cell is unchanged (same model, effort, harness version, prompt, starter and skill version), opt-out by flag, and the manifest records which runs were reused",
+        "support": "scripts/benchmark/reuse.ts (findReusable), runner.ts (reuseCell), --no-reuse in main.ts, reusedFrom in schema.ts; tests in the \"reusing a stored baseline run\" describe of runner.test.ts cover each cell field change, timed-out/failed/uncaptured/too-long runs, invalid rounds, newest-wins, per-repeat matching and HolyAgent runs never reused."
+      },
+      {
+        "criterion": "A cheap preflight (one short session in the same sandbox and settings) runs before a round and stops it with a clear error when settings, sandbox, plugin or toolchain would make the round invalid, as round 1 was",
+        "support": "preflight.ts (preflightCondition) and PreflightFailed in errors.ts, one probe per condition with something to run (haiku, --max-turns 6); tests in \"the preflight\" describe cover pass, bun, plugin-folder and Write failures, denied tool, wrong condition, plan limit, missing bwrap/socat, marker preventing a repeat. Round 1's own cause (print mode ending background agents) is covered by CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 plus a log warning."
+      },
+      {
+        "criterion": "A metrics.json per run, parsed from the session stream into numbers, ids and enums only (no stream text): cost and tokens per model including subagents, turns, subagent spawned/completed/failed counts, idle gaps, permission denials; the manifest's tokens count every model",
+        "support": "metrics.ts written before the manifest; metrics.test.ts and \"metrics of a run\" cover per-model spend with subagent models, tokens summed into the manifest, subagent counts, denials by tool, idle gaps, no stream text, and a failed write not failing the run."
+      },
+      {
+        "criterion": "A written breakdown of where round 2's plan usage went, from its committed records, names the largest avoidable costs and which of them this change removes",
+        "support": "docs/benchmark.md \"Plan usage of a round\": round 2 $53.88 (HolyAgent $29.95, baseline $23.93); avoidable costs in order: repeated baseline (44%, removed by reuse), invalid round (round 1 $30.41, partly addressed by preflight and warning), time-limit-filling run, cut-off try, judge."
+      },
+      {
+        "criterion": "Each new behavior has a test that fails without it",
+        "support": "mutation runs: reuse disabled 14 runner tests fail, preflight disabled 7 fail, metrics writing disabled 2 fail."
+      },
+      {
+        "criterion": "mise run check, lint, fmt:check and the scripts/benchmark tests pass",
+        "support": "tsrs --noEmit, oxlint and oxfmt --check exit 0 run directly (mise absent in this container); bun test scripts/benchmark 151 pass, 3 skip, 0 fail; bun test scripts 1114 pass, 4 fail only in the mise.lock tests that need the mise binary."
+      },
+      {
+        "criterion": "The usage breakdown says, for each 2026-12-15 efficiency finding, whether it applies to the round flow (runner, HolyAgent condition, judge) and the change makes the ones that apply hold",
+        "support": "docs/benchmark.md findings table #342-#348 with applicability per runner, HolyAgent condition and judge, plus \"What the round flow could reintroduce\"."
+      },
+      {
+        "criterion": "The report gives round 2's usage as the baseline and the expected usage of round 3 with the changes, per condition and for the judge, from the same records",
+        "support": "round 3 expected about $29.95 (44% less): HolyAgent at most $29.95, baseline $0 if reused, preflight a few cents (unmeasured), judge same pass as round 2 (round 2 judge spend not recorded)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/bench-cost.diff"
+      },
+      {
+        "label": "usage-breakdown",
+        "support": "docs/benchmark.md, section \"Plan usage of a round\""
+      }
+    ]
   },
   "createdAt": "2026-12-16T12:13:55.487Z"
 }
