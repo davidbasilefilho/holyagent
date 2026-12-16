@@ -236,6 +236,7 @@ describe("editAssignment: fields that never change", () => {
     specialist: { agentId: "agent-9", model: "sonnet", effort: "xhigh", startedAt: NOW },
     result: "done",
     acceptance: { revision: 1 },
+    usage: { input: 1, cacheRead: 0, cacheWrite: 0, output: 1, calls: 1 },
     snooze: { until: NOW },
     createdAt: NOW,
   }

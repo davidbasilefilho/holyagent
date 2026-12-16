@@ -15,6 +15,7 @@ import {
   updateIntent,
 } from "../domain/intent.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
+import { sumUsage } from "../domain/usage.ts"
 import { io } from "../state/files.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
@@ -67,7 +68,10 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
           request.id === undefined
             ? yield* resolveIntent(snapshot)
             : yield* findIntent(snapshot.project, request.id)
-        return { ...found, links: snapshot.links }
+        const spend = sumUsage(
+          snapshot.project.assignments.filter((row) => row.intentId === found.id),
+        )
+        return { ...found, links: snapshot.links, ...(spend === undefined ? {} : { spend }) }
       }),
     )
   })

@@ -6,6 +6,7 @@ import {
 } from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
+import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
 
 const present = (record: Readonly<Record<string, unknown>>) =>
@@ -68,12 +69,20 @@ export const goalSummary = (goal: Goal) => {
   return rest
 }
 
+/** The `spend` entry of an Intent's row: the sum of its Assignments' measured spend, or nothing. */
+const spendOf = (rows: ReadonlyArray<Assignment>) => {
+  const spend = sumUsage(rows)
+  return spend === undefined ? {} : { spend: usageView(spend) }
+}
+
 /**
  * Renders a core state snapshot as the CLI status view. The Intent in use shows its objective,
  * status, the number of requirements and assumptions, its goal criteria and the open Assignments;
- * the lists of requirements and assumptions stay in `intent show`.
+ * the lists of requirements and assumptions stay in `intent show`. With `spend`, each Intent's row
+ * also carries what its agents spent (the `status` command); the context a session starts with
+ * leaves it out.
  */
-export const statusFrom = (snapshot: Snapshot) => {
+export const statusFrom = (snapshot: Snapshot, options: { readonly spend?: boolean } = {}) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
   const openIds = new Set(open.map((intent) => intent.id))
   const live = byId(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)))
@@ -93,6 +102,10 @@ export const statusFrom = (snapshot: Snapshot) => {
       id,
       revision,
       objective: oneLine(objective),
+      // What the Intent's agents spent, as measured when their Assignments closed; absent until one is.
+      ...(options.spend === true
+        ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id))
+        : {}),
       ...(id === inUse
         ? present({
             status: status === undefined ? undefined : oneLine(status),

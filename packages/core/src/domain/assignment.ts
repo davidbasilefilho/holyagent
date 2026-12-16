@@ -39,6 +39,7 @@ import {
   Tier,
 } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
+import { AgentUsage } from "./usage.ts"
 
 /** What a mergeability check looks at. */
 export const Dimension = Schema.Literals([
@@ -195,6 +196,11 @@ const fields = {
   specialist: Schema.optionalKey(Specialist),
   result: Schema.optionalKey(Text),
   acceptance: Schema.optionalKey(Acceptance),
+  /**
+   * What the agent spent, measured from its transcript when the Assignment closed; absent when the
+   * host gives no per-agent figures or the transcript could not be read, and in older records.
+   */
+  usage: Schema.optionalKey(AgentUsage),
   /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
   snooze: Schema.optionalKey(Snooze),
   createdAt: Timestamp,
@@ -202,11 +208,13 @@ const fields = {
 
 /** What a stored state requires of the record's other fields, or undefined when it is coherent. */
 const coherenceProblem = (row: Schema.Struct.Type<typeof fields>): string | undefined => {
-  const { state, specialist, result, acceptance } = row
+  const { state, specialist, result, acceptance, usage } = row
   if (state === "Ready")
-    return specialist || result || acceptance ? "a Ready Assignment has no run yet" : undefined
+    return specialist || result || acceptance || usage
+      ? "a Ready Assignment has no run yet"
+      : undefined
   if (state === "Running")
-    return specialist && !specialist.finishedAt && !result && !acceptance
+    return specialist && !specialist.finishedAt && !result && !acceptance && !usage
       ? undefined
       : "a Running Assignment has a started specialist and no result"
   if (!result) return `a ${state} Assignment records its result`
@@ -396,6 +404,7 @@ export const IMMUTABLE_ASSIGNMENT_FIELDS = {
   specialist: "dispatch and record bind the specialist",
   result: "the result is the specialist's report, recorded by assignment close",
   acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  usage: "it is measured from the agent's transcript when the Assignment closes",
   snooze: "the reminder snooze changes only through assignment snooze",
   createdAt: "the creation time is a record of history",
 } as const
@@ -612,16 +621,21 @@ export const Outcome = Schema.Literals(["Succeeded", "Failed", "Cancelled"])
 /** One way an Assignment ends. */
 export type Outcome = typeof Outcome.Type
 
-/** Moves an Assignment to a terminal state with its result, stamping when its specialist finished. */
+/**
+ * Moves an Assignment to a terminal state with its result, stamping when its specialist finished
+ * and keeping the spend measured for it, when there is one.
+ */
 export const settle = (
   assignment: Assignment,
   outcome: Outcome,
   result: string,
   now: string,
+  usage?: AgentUsage,
 ): Assignment => ({
   ...assignment,
   state: outcome,
   result,
+  ...(usage === undefined ? {} : { usage }),
   ...(assignment.specialist === undefined
     ? {}
     : { specialist: { ...assignment.specialist, finishedAt: now } }),

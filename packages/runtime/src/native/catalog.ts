@@ -98,7 +98,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   status: supported(
     overviewSchemas.status,
     (context, input: typeof overviewSchemas.status.Encoded) =>
-      status(context, input).pipe(Effect.map(statusFrom)),
+      status(context, input).pipe(Effect.map((snapshot) => statusFrom(snapshot, { spend: true }))),
   ),
   reconcile: supported(
     overviewSchemas.reconcile,

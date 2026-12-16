@@ -17,6 +17,7 @@ import { InvalidDraft } from "../domain/errors.ts"
 import type { AgentHost } from "../domain/host.ts"
 import { wordsFor } from "../domain/host.ts"
 import { AgentKind, LaunchEffort } from "../domain/route.ts"
+import { usageView } from "../domain/usage.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { cliPiModelCatalog } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
@@ -127,7 +128,7 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
-        return intentView(found, found.links)
+        return intentView(found, found.links, found.spend)
       }
       case "intent list": {
         const found = yield* intent.list(context, {})
@@ -333,7 +334,16 @@ export const coreCommand = (name: string) => (call: Call) =>
           )
       case "assignment show": {
         const found = yield* assignment.show(context, { id })
-        return full ? assignmentView(found) : { assignments: [assignmentRow(found)] }
+        return full
+          ? assignmentView(found)
+          : {
+              assignments: [
+                {
+                  ...assignmentRow(found),
+                  ...(found.usage === undefined ? {} : { spend: usageView(found.usage) }),
+                },
+              ],
+            }
       }
       case "assignment list": {
         const raw = stringFlag(call.args, "state")
@@ -388,7 +398,8 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "status": {
         const snapshot = yield* status(context, {})
         const notice = yield* cloudCheckoutNotice(call)
-        return notice === undefined ? statusFrom(snapshot) : { ...statusFrom(snapshot), notice }
+        const view = statusFrom(snapshot, { spend: true })
+        return notice === undefined ? view : { ...view, notice }
       }
       case "reconcile":
         return reconcileRows(yield* reconcile(context, {}), wordsFor(host))

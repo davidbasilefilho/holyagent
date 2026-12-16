@@ -54,6 +54,7 @@ import { validateOperationalResources } from "../state/operational.ts"
 import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
+import { measureClaudeAgent } from "../usage/claude-agent.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { JsonReport, renderJsonReport } from "./jsonreport.ts"
@@ -548,6 +549,17 @@ export const record = (context: Context, input: typeof schemas.record.Encoded) =
     )
   })
 
+/**
+ * What the agent of an Assignment spent, measured from its Claude Code transcript when the
+ * Assignment closes; undefined where there is nothing to measure or add: another host (Pi and Codex
+ * give no per-agent totals), direct work, a workflow agent (its id is no transcript name), an
+ * Assignment already measured, a missing or unreadable transcript. Only measures, and never fails.
+ */
+const spentBy = (context: Context, found: Assignment) =>
+  context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined
+    ? Effect.succeed(undefined)
+    : measureClaudeAgent(context.env, found.specialist.agentId)
+
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
@@ -590,12 +602,9 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
     return yield* withState(context, "assignment.close", "ifPresent", ({ update }) =>
       update((snapshot) =>
         Effect.gen(function* () {
-          const found =
-            request.accept === undefined
-              ? undefined
-              : yield* findAssignment(snapshot.project, request.id)
+          const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance =
-            found === undefined || request.accept === undefined
+            request.accept === undefined
               ? undefined
               : yield* acceptanceFrom(
                   found,
@@ -605,11 +614,17 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
                   yield* servedGoal(snapshot.project, found),
                   homeSwapper(context.env),
                 )
+          const usage = yield* spentBy(context, found)
           return yield* closeAssignment(
             snapshot.project,
             snapshot.specialists,
             request.id,
-            { outcome, result, ...(acceptance === undefined ? {} : { accept: acceptance }) },
+            {
+              outcome,
+              result,
+              ...(acceptance === undefined ? {} : { accept: acceptance }),
+              ...(usage === undefined ? {} : { usage }),
+            },
             at,
           )
         }),
@@ -639,15 +654,21 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
             yield* servedGoal(snapshot.project, found),
             homeSwapper(context.env),
           )
-          return request.report === undefined
-            ? yield* acceptDomain(snapshot.project, request.id, acceptance)
-            : yield* closeAssignment(
-                snapshot.project,
-                snapshot.specialists,
-                request.id,
-                { outcome: "Succeeded", result: request.report, accept: acceptance },
-                at,
-              )
+          if (request.report === undefined)
+            return yield* acceptDomain(snapshot.project, request.id, acceptance)
+          const usage = yield* spentBy(context, found)
+          return yield* closeAssignment(
+            snapshot.project,
+            snapshot.specialists,
+            request.id,
+            {
+              outcome: "Succeeded",
+              result: request.report,
+              accept: acceptance,
+              ...(usage === undefined ? {} : { usage }),
+            },
+            at,
+          )
         }),
       ).pipe(Effect.map(({ assignment }) => assignment)),
     )
