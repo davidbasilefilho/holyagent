@@ -1,0 +1,10 @@
+{
+  "id": "pull-0mxq8d3dr-3rim",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "number": 356,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/356",
+  "branch": "fix/telemetry-machine-id-race",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-16T14:33:15.615Z"
+}
