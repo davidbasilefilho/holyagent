@@ -53,5 +53,24 @@
     "finishedAt": "2026-12-07T18:03:33.309Z"
   },
   "result": "Split the hook and agent bundles and removed the handoff command at 4ddd7d9, opened as PR #243.\nevidence:\nHook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report: alternating warm runs, N=15 (21 under load), medians; the cloud gate went from 145 to 51 ms, root-rules from 140 to 49 ms, agent-launch from 147 to 111 ms, and CLI vcs commit from 233 to 186 ms; the full table is in PR #243.\nThe holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone: removed from the commands, catalog, help, docs and tests; the core handoff API remains as a follow-up.\nEvery hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass: the parity test matches the full CLI for 11 payloads across 5 hooks; exit codes and outputs are identical except help; the targeted suites, check, lint and the format check pass.\n",
+  "acceptance": {
+    "revision": 5,
+    "rationale": "Its work landed in merged PRs of this Intent (#235 CI split, #239 test purge, #243 hook and CLI latency); accepted at close of the Intent.",
+    "criteria": [
+      {
+        "criterion": "Hook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report",
+        "support": "alternating warm runs, N=15 (21 under load), medians; the cloud gate went from 145 to 51 ms, root-rules from 140 to 49 ms, agent-launch from 147 to 111 ms, and CLI vcs commit from 233 to 186 ms; the full table is in PR #243."
+      },
+      {
+        "criterion": "The holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone",
+        "support": "removed from the commands, catalog, help, docs and tests; the core handoff API remains as a follow-up."
+      },
+      {
+        "criterion": "Every hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass",
+        "support": "the parity test matches the full CLI for 11 payloads across 5 hooks; exit codes and outputs are identical except help; the targeted suites, check, lint and the format check pass."
+      }
+    ],
+    "evidence": []
+  },
   "createdAt": "2026-12-07T16:48:41.605Z"
 }
