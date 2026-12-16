@@ -243,6 +243,17 @@ Every number is read from the round's committed files: `manifest.json`, `capture
 
 A round with a `round.json` `invalid` reason is marked invalid and its means are not compared. Otherwise the outcome follows the judge's margin: a gap between the two conditions' judge means (out of 1000, unrounded) no larger than the margin is a tie. `scores.json` holds no margin, so the command reads it from the sentence in `judge/report.md` that names it ("the 25-point margin", as round 3's judge wrote it); a round whose report names none shows which side is ahead and that the margin is not recorded, never a tie. The report's own verdict (`Verdict A`, `Verdict tie`) is shown beside the computed outcome, mapped to conditions through the `blinding` in `scores.json`. A vision that scored 0 on every criterion is reported as unbuilt, which is how the file states round 2's four of five visions for the HolyAgent run that timed out.
 
+### Requirements from judged rounds
+
+A judged round's ranked defects feed the design requirements in `packages/runtime/src/instructions/requirements/`, generalized so they hold for any brief and platform. The next round's report is checked against the defect ids each requirement answers.
+
+| Round           | Requirement                                                                                                                                                            | Defects it answers                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `2026-12-web-3` | R-DESIGN-STABLE: UI that appears on an action overlays, anchors or takes reserved space, so nothing in view or under a drag moves                                      | A2-1, A5-4 (and B5-29)                                      |
+| `2026-12-web-3` | R-WEB-TOUCH-TARGET and R-MOBILE-TARGET-SIZE: 44 by 44 px targets where touch is the input, the hit area grown and not the drawing                                      | A1-2, A4-12, A5-8 (and B5-19, B2-27)                        |
+| `2026-12-web-3` | R-DESIGN-LABEL-IN-NAME: the accessible name contains the visible label, checked by an automated accessibility scan at every width                                      | A1-11, A2-3, A5-8 (and B1-12, B4-11)                        |
+| `2026-12-web-3` | R-DESIGN-REACH: at the narrowest size, the work object and its source are both reachable during a gesture, live state stays in view and a time-based view opens at now | A3-6, A4-7, A2-9, A1-13 (and B3-5, B5-6, B5-8, B1-7, B4-17) |
+
 ## The results site
 
 `packages/designbench` is the results site, served at `https://designbench.holyagent.workers.dev`. It is built from the committed rounds, so a recorded round shows up after it lands on `dev`.
