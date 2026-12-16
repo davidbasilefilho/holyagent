@@ -1,0 +1,87 @@
+{
+  "id": "assignment-0mxqa58kp-zccl",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "heavy visual writer",
+    "kind": "visual",
+    "focus": "the full designbench app revamp"
+  },
+  "slug": "revamp-the-whole-designbench-web-app",
+  "objective": "Revamp the whole designbench web app (packages/designbench) around the maintainer's corrections and his motion rules. His exact words and the context are in /tmp/claude-0/s/580751953578/scratchpad/designbench-feedback.md: read all of it first; it is the requirement. The site is live at https://designbench.holyagent.workers.dev (reading needs no login), so compare before and after.",
+  "state": "Running",
+  "scope": [
+    "packages/designbench and docs/benchmark.md only"
+  ],
+  "constraints": [
+    "Keep every refusal of the security review: OAuth state in a cookie, encrypted tokens, no account linking by e-mail, Origin or same-origin Sec-Fetch-Site for non-GET, 404 for unknown routes, the immutable GitHub id stored. Grow the OAuth scope only as far as the permission check needs and say why.",
+    "Verify Better Auth 1.7.30, Elysia 2, TanStack Start/DB, Base UI and Cloudflare Durable Object APIs against node_modules or current docs before relying on them. Prefer a Durable Object with hibernating WebSockets for live updates; no paid service. Any new binding or migration is created by the deploy script, with no manual step.",
+    "Load and follow the web-design and react-prefs guidance available to you; serve each vision's committed static site from the Worker so the design is interactive; no version-control writes; no edits under .git or .holyagent; report changed paths. mise is absent: run the gates directly. Use Playwright (preinstalled Chromium) for screenshots."
+  ],
+  "criteria": [
+    {
+      "text": "/ is a well-made landing page, and a global, persisted option hides invalid rounds everywhere",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A round shows both conditions side by side with no condition picker; one or more rounds can be selected to compare, and a single selection compares with the previous valid round",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Evaluate shows the design itself live and interactive, nearly fullscreen, with the scoring, annotation and forms floating over it without hiding it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Notes are made through one annotation system that tells from the pointer whether a component, an area or the whole page is meant, with no mode to choose; selecting judge text shows a short hint and opens a context-menu-style menu",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Evaluate list filters by status (to evaluate, evaluated and the other supported statuses), and scores, notes and statuses reach every open viewer within seconds without reload, optimistic with rollback for the writer",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Writes are allowed server-side to accounts with push or higher on davidbasilefilho/holyagent, re-checked every few minutes, with the maintainer id 39467981 always allowed and no row for anyone else",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Composition, alignment and typography are rebuilt across every page and reusable component; errors use a red surface with tasteful transparency; every popover, menu, sheet and dialog has origin-aware enter and exit and resizes without text reflow",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each new behavior has a test that fails without it; tsrs, oxlint, oxfmt --check, bun test packages/designbench and the site build pass; screenshots at 375, 768 and 1280 px of each page were inspected in a browser",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md describes the new pages, the annotation system, the live updates and the collaborator rule with the recommended tightness and why",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "screenshots",
+    "targeted test run",
+    "access recommendation"
+  ],
+  "ownershipPaths": [
+    "packages/designbench",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T15:23:08.330Z"
+  },
+  "createdAt": "2026-12-16T15:23:08.330Z"
+}
