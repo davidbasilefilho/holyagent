@@ -9,7 +9,7 @@
   },
   "slug": "make-a-claude-ai-cloud-session-load-the",
   "objective": "Make a claude.ai cloud session load the HolyAgent plugin of the release channel the person chose, not only the CLI: when holyagent setup claude --cloud runs with channel dev (or an exact version), it writes extraKnownMarketplaces.holyagent = {source: {source: 'github', repo: 'davidbasilefilho/holyagent', ref: <the channel's git ref: 'dev' for dev, the release tag for an exact version>}} and enabledPlugins {'holyagent@holyagent': true, 'holyagent@synced': false} into the user settings, so the next session runs that plugin instead of the claude.ai-synced copy, which follows main; with channel latest it keeps today's behavior (claude.ai syncs the plugin, no marketplace keys). Today a dev-channel environment runs the 0.5.1-dev CLI beside the synced 0.5.0 plugin, so none of the dev changes reach the session.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/core/src/setup (settings.ts, channel.ts), packages/runtime/src/cli/setup.ts, the setup skill text packages/integrations/claude/src/setup-skill.md, docs/install/claude-code.md (the release channel section), docs/decisions.md (supersede the 'claude.ai syncs the plugin' entry for non-latest channels with this reason), --undo removing what it wrote"
   ],
@@ -61,7 +61,37 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-16T12:47:00.447Z"
+    "startedAt": "2026-12-16T12:47:00.447Z",
+    "finishedAt": "2026-12-16T13:19:04.302Z"
+  },
+  "result": "result: holyagent setup claude --cloud on channel dev (or an exact version) writes the marketplace at the channel's ref plus both enabledPlugins entries; latest writes neither; doctor and the SessionStart notice report a loaded plugin that differs from the channel's. Gates run directly (mise absent).\n\nevidence:\n  setup claude --cloud with channel dev writes the marketplace with ref dev and the two enabledPlugins entries; with an exact version it pins the matching tag; with latest it writes neither; --undo removes only what setup recorded writing: packages/runtime/tests/setup-cloud.test.ts describe \"holyagent setup claude --cloud on a release channel\" covers dev, exact version 0.5.0 (ref holyagent-0.5.0), latest (exact equality with the old output), saved channel, kept person-set values, replacement on a channel change, --dry-run, and --undo with an unrecorded pre-set entry that survives; 48 pass, 0 fail.\n  doctor and the SessionStart notice report when a cloud session's loaded plugin version differs from the chosen channel's, naming the fix: setup-cloud.test.ts \"the plugin check\" (FAIL plugin line with the channel's setup line and the instruction to turn off the plugin claude.ai syncs; ok on a match) and setup-check.test.ts \"the plugin the session loaded, on a channel that has one of its own\" (silent on match, latest, no plugin folder, outside the cloud); 70 pass, 0 fail.\n  Each behavior has a test that fails without the change: with pluginRef neutralised 15 new tests failed; plugin-ref.test.ts adds 4 unit tests.\n  mise run build, check, lint, fmt:check and the setup tests pass: the three build steps exit 0, tsrs --noEmit 0, oxlint 0, oxfmt --check 0; packages/core, claude integration and docs 945 pass; packages/runtime and packages/integrations without telemetry-sync 5534 pass, 0 fail.\n  diff-file: /tmp/claude-0/s/580751953578/scratchpad/cloud-dev-plugin.diff\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Behavior covered by mutation-checked tests; dist rebuilt after merging dev before commit",
+    "criteria": [
+      {
+        "criterion": "setup claude --cloud with channel dev writes the marketplace with ref dev and the two enabledPlugins entries; with an exact version it pins the matching tag; with latest it writes neither; --undo removes only what setup recorded writing",
+        "support": "packages/runtime/tests/setup-cloud.test.ts describe \"holyagent setup claude --cloud on a release channel\" covers dev, exact version 0.5.0 (ref holyagent-0.5.0), latest (exact equality with the old output), saved channel, kept person-set values, replacement on a channel change, --dry-run, and --undo with an unrecorded pre-set entry that survives; 48 pass, 0 fail."
+      },
+      {
+        "criterion": "doctor and the SessionStart notice report when a cloud session's loaded plugin version differs from the chosen channel's, naming the fix",
+        "support": "setup-cloud.test.ts \"the plugin check\" (FAIL plugin line with the channel's setup line and the instruction to turn off the plugin claude.ai syncs; ok on a match) and setup-check.test.ts \"the plugin the session loaded, on a channel that has one of its own\" (silent on match, latest, no plugin folder, outside the cloud); 70 pass, 0 fail."
+      },
+      {
+        "criterion": "Each behavior has a test that fails without the change",
+        "support": "with pluginRef neutralised 15 new tests failed; plugin-ref.test.ts adds 4 unit tests."
+      },
+      {
+        "criterion": "mise run build, check, lint, fmt:check and the setup tests pass",
+        "support": "the three build steps exit 0, tsrs --noEmit 0, oxlint 0, oxfmt --check 0; packages/core, claude integration and docs 945 pass; packages/runtime and packages/integrations without telemetry-sync 5534 pass, 0 fail."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/580751953578/scratchpad/cloud-dev-plugin.diff"
+      }
+    ]
   },
   "createdAt": "2026-12-16T12:34:49.865Z"
 }
