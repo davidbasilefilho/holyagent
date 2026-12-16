@@ -4,7 +4,8 @@
   "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
   "requirements": [],
   "revision": 7,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Landed: #240, #241, #244, #245, #246, #249, #250, #262 and #331 are in dev and shipped through 0.5.0; audited 2026-12-16 (assignment-0mxq47vze-kd8v). The c7 continuation question has no code path and joins the 0.5.1 queue.",
   "goal": {
     "criteria": [
       {
