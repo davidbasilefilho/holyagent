@@ -6,3 +6,4 @@ node_modules/
 # Written by `bun scripts/export-data.ts` from benchmark/rounds on every build.
 /public/data/
 /public/captures/
+/public/sites/

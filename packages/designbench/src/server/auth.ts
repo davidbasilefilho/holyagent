@@ -1,6 +1,10 @@
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
+import type { GithubProfile as GithubProviderProfile } from "better-auth/social-providers"
+import { Effect } from "effect"
 
+import { fetchPermission, isRecordedCollaborator, meets, recordCollaborator } from "./access.ts"
+import type { Permission } from "./access.ts"
 import type { Db } from "./d1.ts"
 import * as schema from "./schema.ts"
 
@@ -9,10 +13,37 @@ export interface AuthSettings {
   readonly db: Db
   readonly secret: string
   readonly baseURL: string
-  /** The immutable GitHub account id that may sign in; no other GitHub user gets any row. */
+  /** The maintainer's immutable GitHub account id, which may always sign in. */
   readonly allowedGithubId: string
+  /** The repository whose collaborators may sign in, as `owner/name`. */
+  readonly repository: string
+  /** The lowest repository permission that may sign in. */
+  readonly minPermission: Permission
   readonly githubClientId: string
   readonly githubClientSecret: string
+}
+
+/** The part of GitHub's `/user` answer the sign-in reads. */
+interface GithubProfile {
+  readonly id: number
+  readonly login: string
+  readonly name?: string | null
+  readonly email?: string | null
+  readonly avatar_url?: string
+}
+
+/** One entry of GitHub's `/user/emails` answer. */
+interface GithubEmail {
+  readonly email: string
+  readonly primary: boolean
+  readonly verified: boolean
+}
+
+const githubJson = async <T>(url: string, token: string): Promise<T | null> => {
+  const response = await fetch(url, {
+    headers: { authorization: `Bearer ${token}`, "user-agent": "designbench" },
+  })
+  return response.ok ? ((await response.json()) as T) : null
 }
 
 /**
@@ -34,10 +65,12 @@ export const AUTH_ROUTES: ReadonlyArray<readonly [method: string, path: string]>
  * true` because Better Auth drops a provider profile key whose field has `input: false`, which
  * would leave them unset and refuse every write; no routed endpoint lets a client set them.
  *
- * Nothing is written for anyone else. The sign-in state rides an encrypted cookie
- * (`storeStateStrategy: "cookie"`), so starting a sign-in writes no row; the user is created only
- * when the profile's GitHub id is {@link AuthSettings.allowedGithubId}, so another GitHub user
- * leaves no user, account or session row; accounts are never linked implicitly; and OAuth tokens
+ * Only the maintainer and the repository's collaborators get rows. The sign-in state rides an
+ * encrypted cookie (`storeStateStrategy: "cookie"`), so starting a sign-in writes no row. Reading
+ * the profile asks GitHub, with the account's own token and the default scopes, what it may do on
+ * {@link AuthSettings.repository}; an account below {@link AuthSettings.minPermission} gets no
+ * profile, so the callback fails before any user, account or session row exists, and the
+ * user-create hook checks the same again. Accounts are never linked implicitly, and OAuth tokens
  * are stored encrypted. D1 has no interactive transactions, so the adapter runs its statements one
  * after another (`transaction: false`).
  */
@@ -61,10 +94,15 @@ export const createAuth = (settings: AuthSettings) =>
     databaseHooks: {
       user: {
         create: {
-          before: async (user) =>
-            (user as { githubId?: unknown }).githubId === settings.allowedGithubId
-              ? undefined
-              : false,
+          before: async (user) => {
+            const githubId = (user as { githubId?: unknown }).githubId
+            if (typeof githubId !== "string") return false
+            if (githubId === settings.allowedGithubId) return undefined
+            const allowed = await Effect.runPromise(
+              isRecordedCollaborator(settings.db, githubId, settings.minPermission),
+            )
+            return allowed ? undefined : false
+          },
         },
       },
     },
@@ -73,10 +111,41 @@ export const createAuth = (settings: AuthSettings) =>
         clientId: settings.githubClientId,
         clientSecret: settings.githubClientSecret,
         overrideUserInfoOnSignIn: true,
-        mapProfileToUser: (profile) => ({
-          githubLogin: profile.login,
-          githubId: String(profile.id),
-        }),
+        // Better Auth's own GitHub profile reader, plus the collaborator check: the maintainer
+        // passes without asking, anyone else needs the permission, and is recorded only then.
+        getUserInfo: async (token) => {
+          const accessToken = token.accessToken ?? ""
+          const profile = await githubJson<GithubProfile>("https://api.github.com/user", accessToken)
+          if (profile === null) return null
+          const githubId = String(profile.id)
+          if (githubId !== settings.allowedGithubId) {
+            const permission = await Effect.runPromise(
+              fetchPermission(accessToken, settings.repository),
+            )
+            if (!meets(permission, settings.minPermission)) return null
+            await Effect.runPromise(
+              recordCollaborator(settings.db, githubId, profile.login, permission, Date.now()),
+            )
+          }
+          const emails =
+            (await githubJson<ReadonlyArray<GithubEmail>>(
+              "https://api.github.com/user/emails",
+              accessToken,
+            )) ?? []
+          const email =
+            profile.email ?? (emails.find((entry) => entry.primary) ?? emails[0])?.email ?? ""
+          return {
+            user: {
+              name: profile.name || profile.login,
+              email,
+              image: profile.avatar_url,
+              emailVerified: emails.find((entry) => entry.email === email)?.verified ?? false,
+              githubLogin: profile.login,
+              githubId,
+            },
+            data: profile as unknown as GithubProviderProfile,
+          }
+        },
       },
     },
   })

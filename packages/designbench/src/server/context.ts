@@ -1,24 +1,34 @@
 import { Effect } from "effect"
 
+import { minPermissionOf, resolveAccess } from "./access.ts"
 import { createAuth } from "./auth.ts"
 import type { Auth } from "./auth.ts"
 import { openDb } from "./d1.ts"
 import type { Db } from "./d1.ts"
-import { allowedGithubId, allowedLogin, envOfRequest, githubConfigured } from "./env.ts"
+import {
+  allowedGithubId,
+  allowedLogin,
+  envOfRequest,
+  githubConfigured,
+  repositoryOf,
+} from "./env.ts"
 import type { D1Binding, WorkerEnv } from "./env.ts"
 import { ServerFailure } from "./errors.ts"
-import { isMaintainer } from "./guard.ts"
 import type { GuardPorts, SessionUser } from "./guard.ts"
+import { publishLive } from "./live.ts"
+import type { LiveMessage } from "./live.ts"
 import { ensureAuthSecret } from "./secret.ts"
 
 /** Everything one request needs, resolved once: the environment, the database and the auth port. */
 export interface RequestContext {
   readonly env: WorkerEnv
   readonly db: Db
-  /** What the one write check reads: the environment and the session of a request's headers. */
+  /** What the one write check reads: the environment, the session and the account's access. */
   readonly ports: GuardPorts
   /** Better Auth's handler, or `null` while the GitHub credentials are missing. */
   readonly authHandler: ((request: Request) => Promise<Response>) | null
+  /** Tells every open page about a stored change; a failure to reach them never fails the write. */
+  readonly publish: (message: LiveMessage) => Effect.Effect<void>
 }
 
 /**
@@ -60,17 +70,30 @@ export const resolveContext: ContextResolver = (request) =>
         detail: "the Worker environment is not attached to the request",
       })
     const db = openDb(env.DB)
+    const publish = (message: LiveMessage) => publishLive(env, message)
     if (!githubConfigured(env))
       return {
         env,
         db,
-        ports: { env, sessionUser: () => Effect.succeed(null) },
+        ports: {
+          env,
+          sessionUser: () => Effect.succeed(null),
+          access: () => Effect.succeed("reader" as const),
+        },
         authHandler: null,
+        publish,
       }
     const secret = yield* secretOf(env.DB)
     const baseURL = baseUrlOf(env, request)
     const allowedId = allowedGithubId(env)
-    const cacheKey = `${baseURL}\n${env.DESIGNBENCH_GITHUB_CLIENT_ID}\n${allowedId}\n${secret}`
+    const cacheKey = [
+      baseURL,
+      env.DESIGNBENCH_GITHUB_CLIENT_ID,
+      allowedId,
+      repositoryOf(env),
+      minPermissionOf(env),
+      secret,
+    ].join("\n")
     let auth = authentications.get(cacheKey)
     if (auth === undefined) {
       auth = createAuth({
@@ -78,6 +101,8 @@ export const resolveContext: ContextResolver = (request) =>
         secret,
         baseURL,
         allowedGithubId: allowedId,
+        repository: repositoryOf(env),
+        minPermission: minPermissionOf(env),
         githubClientId: env.DESIGNBENCH_GITHUB_CLIENT_ID ?? "",
         githubClientSecret: env.DESIGNBENCH_GITHUB_CLIENT_SECRET ?? "",
       })
@@ -103,23 +128,46 @@ export const resolveContext: ContextResolver = (request) =>
             },
             catch: (cause) => new ServerFailure({ detail: "could not read the session", cause }),
           }),
+        access: (user: SessionUser, headers: Headers) =>
+          resolveAccess(user, {
+            env,
+            db,
+            token: () =>
+              Effect.tryPromise({
+                try: async () => {
+                  const tokens = await known.api.getAccessToken({
+                    body: { accountId: user.githubId ?? "" },
+                    headers,
+                  })
+                  return tokens.accessToken ?? null
+                },
+                catch: (cause) =>
+                  new ServerFailure({ detail: "could not read the GitHub token", cause }),
+              }),
+          }),
       },
       authHandler: (incoming) => known.handler(incoming),
+      publish,
     }
   })
 
-/** What the page learns about who is looking: sign-in availability, the allowed login and the user. */
+/**
+ * What the page learns about who is looking: sign-in availability, the maintainer, the repository,
+ * the user and what they may do.
+ */
 export const sessionInfo = (context: RequestContext, request: Request) =>
   Effect.gen(function* () {
     const user = yield* context.ports.sessionUser(request.headers)
-    const login = allowedLogin(context.env)
+    const role = user === null ? "reader" : yield* context.ports.access(user, request.headers)
     return {
       configured: githubConfigured(context.env),
-      allowedLogin: login,
+      allowedLogin: allowedLogin(context.env),
+      repository: repositoryOf(context.env),
       user:
         user === null
           ? null
           : { name: user.name, login: user.githubLogin ?? null, image: user.image ?? null },
-      canEvaluate: user !== null && isMaintainer(context.env, user),
+      role,
+      canEvaluate: role !== "reader" && Boolean(user?.githubLogin),
     }
   })

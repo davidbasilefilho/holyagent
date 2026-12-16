@@ -8,12 +8,21 @@ import {
   Region,
   Reply,
 } from "../../../../scripts/benchmark/scores.ts"
-import { noteKey, scoreKey, starsToScore } from "../shared/evaluation.ts"
-import type { NoteRow, ScoreRow } from "../shared/evaluation.ts"
+import {
+  mayScore,
+  noteKey,
+  progressOf,
+  scoreKey,
+  starsToScore,
+  statusKey,
+  STORED_STATUSES,
+} from "../shared/evaluation.ts"
+import type { NoteRow, ScoreRow, StatusRow, StoredStatus } from "../shared/evaluation.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
+import { criterionLabel } from "../lib/rubric.ts"
 import type { Db } from "./d1.ts"
-import { BadRequest, NotFound, ServerFailure } from "./errors.ts"
-import { humanNotes, humanScores } from "./schema.ts"
+import { BadRequest, Conflict, NotFound, ServerFailure } from "./errors.ts"
+import { humanNotes, humanScores, humanStatuses } from "./schema.ts"
 
 const Name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
 const Condition = Schema.Literals(["baseline", "holyagent"])
@@ -36,6 +45,15 @@ export const NoteWrite = Schema.Struct({
   runId: Name,
   vision: Vision,
   note: ElementNote,
+})
+
+/** The body of `PUT /api/statuses/:id`: where one vision of one run stands for its evaluator. */
+export const StatusWrite = Schema.Struct({
+  round: Name,
+  condition: Condition,
+  runId: Name,
+  vision: Vision,
+  status: Schema.Literals(STORED_STATUSES),
 })
 
 const strict = { onExcessProperty: "error" } as const
@@ -104,17 +122,42 @@ export const listNotes = (db: Db): Effect.Effect<ReadonlyArray<NoteRow>, ServerF
     catch: failure("could not read the notes"),
   }).pipe(Effect.flatMap((rows) => Effect.forEach(rows, toNoteRow)))
 
+/** The criteria an evaluator has scored in one vision of one run. */
+const scoredCriteria = (
+  db: Db,
+  evaluator: string,
+  round: string,
+  condition: string,
+  vision: number,
+): Effect.Effect<ReadonlySet<string>, ServerFailure> =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ criterion: humanScores.criterion })
+        .from(humanScores)
+        .where(
+          and(
+            eq(humanScores.evaluator, evaluator),
+            eq(humanScores.round, round),
+            eq(humanScores.condition, condition),
+            eq(humanScores.vision, vision),
+          ),
+        ),
+    catch: failure("could not read the scores of the vision"),
+  }).pipe(Effect.map((rows) => progressOf(rows.map((row) => row.criterion)).scored))
+
 /**
  * Stores one star rating as its 0 to 1000 score, replacing the earlier rating of the same
  * criterion. The path's id must be the key the body derives, so a client cannot write a row under
- * another row's key.
+ * another row's key. Criteria are scored in the rubric's order: a criterion whose predecessors are
+ * not all scored is refused, so no criterion is skipped.
  */
 export const putScore = (
   db: Db,
   evaluator: string,
   id: string,
   body: unknown,
-): Effect.Effect<ScoreRow, BadRequest | ServerFailure> =>
+): Effect.Effect<ScoreRow, BadRequest | Conflict | ServerFailure> =>
   Effect.gen(function* () {
     const write = yield* decode(ScoreWrite, body)
     const score = starsToScore(write.stars)
@@ -129,6 +172,20 @@ export const putScore = (
     )
     if (id !== expected)
       return yield* new BadRequest({ detail: `the id of this score is ${expected}` })
+    const scored = yield* scoredCriteria(
+      db,
+      evaluator,
+      write.round,
+      write.condition,
+      write.vision,
+    )
+    if (!mayScore(write.criterion, scored)) {
+      const first = CRITERION_IDS.find((criterion) => !scored.has(criterion)) ?? write.criterion
+      return yield* new Conflict({
+        reason: "out-of-order",
+        detail: `score ${criterionLabel(first)} first: criteria are scored in order`,
+      })
+    }
     const updatedAt = new Date()
     const values = {
       id,
@@ -155,13 +212,42 @@ export const putScore = (
     return toScoreRow(values)
   })
 
-/** Removes one star rating of the evaluator. */
+/**
+ * Removes one star rating of the evaluator. Only the last scored criterion of a vision can go, so
+ * removing never opens a gap, and a vision that was marked evaluated is no longer.
+ */
 export const deleteScore = (
   db: Db,
   evaluator: string,
   id: string,
-): Effect.Effect<{ readonly id: string }, NotFound | ServerFailure> =>
+): Effect.Effect<{ readonly id: string }, NotFound | Conflict | ServerFailure> =>
   Effect.gen(function* () {
+    const found = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .select()
+          .from(humanScores)
+          .where(and(eq(humanScores.id, id), eq(humanScores.evaluator, evaluator))),
+      catch: failure("could not read the score"),
+    })
+    const row = found[0]
+    if (row === undefined) return yield* new NotFound({ detail: "no such score" })
+    const scored = yield* scoredCriteria(db, evaluator, row.round, row.condition, row.vision)
+    const index = CRITERION_IDS.indexOf(row.criterion as (typeof CRITERION_IDS)[number])
+    if (CRITERION_IDS.slice(index + 1).some((criterion) => scored.has(criterion)))
+      return yield* new Conflict({
+        reason: "out-of-order",
+        detail: "only the last scored criterion can be cleared, or the vision would have a gap",
+      })
+    yield* Effect.tryPromise({
+      try: () =>
+        db
+          .delete(humanStatuses)
+          .where(
+            eq(humanStatuses.id, statusKey(evaluator, row.round, row.condition, row.vision)),
+          ),
+      catch: failure("could not reopen the vision"),
+    })
     const removed = yield* Effect.tryPromise({
       try: () =>
         db
@@ -246,41 +332,135 @@ export const deleteNote = (
     return { id }
   })
 
-/** What `GET /api/export/:round` returns: the dev schema's file when a run is complete. */
+const toStatusRow = (row: typeof humanStatuses.$inferSelect): StatusRow => ({
+  ...row,
+  status: row.status as StoredStatus,
+  updatedAt: row.updatedAt.getTime(),
+})
+
+/** Every status any evaluator has set. Reads need no login. */
+export const listStatuses = (db: Db): Effect.Effect<ReadonlyArray<StatusRow>, ServerFailure> =>
+  Effect.tryPromise({
+    try: () => db.select().from(humanStatuses),
+    catch: failure("could not read the statuses"),
+  }).pipe(Effect.map((rows) => rows.map(toStatusRow)))
+
+/**
+ * Sets where one vision of one run stands for the evaluator. `done` is refused while any criterion
+ * of the vision is unscored, so nothing is marked evaluated with a gap.
+ */
+export const putStatus = (
+  db: Db,
+  evaluator: string,
+  id: string,
+  body: unknown,
+): Effect.Effect<StatusRow, BadRequest | Conflict | ServerFailure> =>
+  Effect.gen(function* () {
+    const write = yield* decode(StatusWrite, body)
+    const expected = statusKey(evaluator, write.round, write.condition, write.vision)
+    if (id !== expected)
+      return yield* new BadRequest({ detail: `the id of this status is ${expected}` })
+    if (write.status === "done") {
+      const scored = yield* scoredCriteria(
+        db,
+        evaluator,
+        write.round,
+        write.condition,
+        write.vision,
+      )
+      const missing = CRITERION_IDS.length - scored.size
+      if (missing > 0)
+        return yield* new Conflict({
+          reason: "incomplete",
+          detail: `${missing} of ${CRITERION_IDS.length} criteria are still unscored`,
+        })
+    }
+    const values = {
+      id,
+      evaluator,
+      round: write.round,
+      condition: write.condition,
+      runId: write.runId,
+      vision: write.vision,
+      status: write.status,
+      updatedAt: new Date(),
+    }
+    yield* Effect.tryPromise({
+      try: () =>
+        db
+          .insert(humanStatuses)
+          .values(values)
+          .onConflictDoUpdate({
+            target: humanStatuses.id,
+            set: { runId: values.runId, status: values.status, updatedAt: values.updatedAt },
+          }),
+      catch: failure("could not write the status"),
+    })
+    return toStatusRow(values)
+  })
+
+/** Clears the evaluator's status of one vision, which then shows what its scores say. */
+export const deleteStatus = (
+  db: Db,
+  evaluator: string,
+  id: string,
+): Effect.Effect<{ readonly id: string }, NotFound | ServerFailure> =>
+  Effect.gen(function* () {
+    const removed = yield* Effect.tryPromise({
+      try: () =>
+        db
+          .delete(humanStatuses)
+          .where(and(eq(humanStatuses.id, id), eq(humanStatuses.evaluator, evaluator)))
+          .returning({ id: humanStatuses.id }),
+      catch: failure("could not remove the status"),
+    })
+    if (removed.length === 0) return yield* new NotFound({ detail: "no such status" })
+    return { id }
+  })
+
+/** What `GET /api/export/:round` returns: the dev schema's file of one evaluator for a round. */
 export interface RoundExport {
   readonly round: string
-  readonly complete: ReadonlyArray<string>
-  readonly missing: Readonly<Record<string, number>>
-  readonly evaluation: typeof Evaluation.Type | null
+  readonly evaluator: string
+  readonly runs: ReadonlyArray<string>
+  readonly evaluation: typeof Evaluation.Type
 }
 
 const VISION_TOTAL = 5
 
 /**
- * Builds the evaluator's `human/<id>.json` for a round from stored rows. A run is written only when
- * every criterion of every vision has a score, as the dev schema requires; the others are listed
- * with how many scores they still lack.
+ * Builds the evaluator's `human/<id>.json` for a round from stored rows. The dev schema needs every
+ * criterion of every vision, so an export with any gap is refused, naming how many scores each run
+ * still lacks, instead of written partly.
  */
 export const buildExport = (
   evaluator: string,
   round: string,
   scores: ReadonlyArray<ScoreRow>,
   notes: ReadonlyArray<NoteRow>,
-): Effect.Effect<RoundExport, BadRequest> =>
+): Effect.Effect<RoundExport, BadRequest | Conflict> =>
   Effect.gen(function* () {
     const mine = scores.filter((row) => row.evaluator === evaluator && row.round === round)
     const byRun = Map.groupBy(mine, (row) => row.runId)
     const total = VISION_TOTAL * CRITERION_IDS.length
-    const complete: Array<string> = []
-    const missing: Record<string, number> = {}
+    if (byRun.size === 0)
+      return yield* new Conflict({
+        reason: "incomplete",
+        detail: `${evaluator} has scored nothing in ${round}`,
+      })
+    const gaps = [...byRun]
+      .map(
+        ([runId, rows]) =>
+          [runId, total - new Set(rows.map((row) => `${row.vision}/${row.criterion}`)).size] as const,
+      )
+      .filter(([, lacking]) => lacking > 0)
+    if (gaps.length > 0)
+      return yield* new Conflict({
+        reason: "incomplete",
+        detail: `the evaluation has gaps: ${gaps.map(([runId, lacking]) => `${runId} lacks ${lacking} of ${total} scores`).join(", ")}`,
+      })
     const runs = []
     for (const [runId, rows] of byRun) {
-      const lacking = total - new Set(rows.map((row) => `${row.vision}/${row.criterion}`)).size
-      if (lacking > 0) {
-        missing[runId] = lacking
-        continue
-      }
-      complete.push(runId)
       runs.push({
         runId,
         visions: Array.from({ length: VISION_TOTAL }, (_, index) => {
@@ -318,15 +498,12 @@ export const buildExport = (
         }),
       })
     }
-    const evaluation =
-      runs.length === 0
-        ? null
-        : yield* decode(Evaluation, {
-            schemaVersion: 1,
-            category: "web",
-            rubric: "web-v1",
-            evaluator: { kind: "human", id: evaluator },
-            runs,
-          })
-    return { round, complete, missing, evaluation }
+    const evaluation = yield* decode(Evaluation, {
+      schemaVersion: 1,
+      category: "web",
+      rubric: "web-v1",
+      evaluator: { kind: "human", id: evaluator },
+      runs,
+    })
+    return { round, evaluator, runs: [...byRun.keys()], evaluation }
   })

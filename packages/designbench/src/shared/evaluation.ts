@@ -1,4 +1,4 @@
-import { MAX_SCORE } from "./rubric.ts"
+import { CRITERION_IDS, MAX_SCORE } from "./rubric.ts"
 
 /** The most stars a person gives one criterion; each star is a fifth of the 0 to 1000 scale. */
 export const MAX_STARS = 5
@@ -88,14 +88,85 @@ export interface NoteRow {
   readonly updatedAt: number
 }
 
+/** The key of an evaluator's status for one vision of one run. */
+export const statusKey = (
+  evaluator: string,
+  round: string,
+  condition: string,
+  vision: number,
+): string => `${evaluator}:${round}:${condition}:${vision}:status`
+
+/** A status an evaluator sets: evaluated (every criterion scored) or needs another look. */
+export const STORED_STATUSES = ["done", "revisit"] as const
+
+/** One stored status. */
+export type StoredStatus = (typeof STORED_STATUSES)[number]
+
+/**
+ * Where one vision of one run stands for an evaluator: nothing scored yet, some criteria scored,
+ * marked evaluated, or marked to look at again.
+ */
+export type VisionStatus = "todo" | "in-progress" | StoredStatus
+
+/** Every status, in the order the evaluate list offers them as filters. */
+export const VISION_STATUSES: ReadonlyArray<VisionStatus> = ["todo", "in-progress", "revisit", "done"]
+
+/** A status row as the API serves it and the status collection stores it. */
+export interface StatusRow {
+  readonly id: string
+  readonly evaluator: string
+  readonly round: string
+  readonly condition: string
+  readonly runId: string
+  readonly vision: number
+  readonly status: StoredStatus
+  readonly updatedAt: number
+}
+
+/** The criteria of one vision an evaluator has scored, and the first one still to score. */
+export interface Progress {
+  readonly scored: ReadonlySet<string>
+  /** The index in {@link CRITERION_IDS} of the first unscored criterion; the count when complete. */
+  readonly next: number
+  readonly complete: boolean
+}
+
+/** The progress of one vision from the evaluator's scores of it. */
+export const progressOf = (criteria: Iterable<string>): Progress => {
+  const scored = new Set(criteria)
+  const found = CRITERION_IDS.findIndex((id) => !scored.has(id))
+  const next = found === -1 ? CRITERION_IDS.length : found
+  return { scored, next, complete: next === CRITERION_IDS.length }
+}
+
+/**
+ * Whether a criterion may be scored now: every criterion before it is scored. Criteria are scored
+ * in the rubric's order, so none is skipped; going back to one already scored is always allowed.
+ */
+export const mayScore = (criterion: string, scored: ReadonlySet<string>): boolean => {
+  const index = CRITERION_IDS.indexOf(criterion as (typeof CRITERION_IDS)[number])
+  return index >= 0 && CRITERION_IDS.slice(0, index).every((id) => scored.has(id))
+}
+
+/** The status a vision shows: the stored one when there is one, else what its scores say. */
+export const statusOf = (progress: Progress, stored: StoredStatus | undefined): VisionStatus =>
+  stored ?? (progress.scored.size === 0 ? "todo" : "in-progress")
+
+/** What the account behind a session may do. */
+export type Role = "maintainer" | "collaborator" | "reader"
+
 /** What `GET /api/session` tells the page about who is looking. */
 export interface SessionInfo {
   readonly configured: boolean
+  /** The maintainer's login, whose evaluation a reader sees. */
   readonly allowedLogin: string
+  /** The repository whose collaborators may evaluate, as `owner/name`. */
+  readonly repository: string
   readonly user: {
     readonly name: string
     readonly login: string | null
     readonly image: string | null
   } | null
+  readonly role: Role
   readonly canEvaluate: boolean
 }

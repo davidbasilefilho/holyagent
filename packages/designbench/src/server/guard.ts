@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
-import { allowedGithubId, allowedLogin, githubConfigured } from "./env.ts"
+import type { Access } from "./access.ts"
+import { allowedGithubId, githubConfigured, repositoryOf } from "./env.ts"
 import type { WorkerEnv } from "./env.ts"
 import { WriteRefused } from "./errors.ts"
 import type { ServerFailure } from "./errors.ts"
@@ -14,15 +15,20 @@ export interface SessionUser {
   readonly githubId?: string | null | undefined
 }
 
-/** What the check needs: the Worker's configuration and a way to read the session of a request. */
+/**
+ * What the check needs: the Worker's configuration, a way to read the session of a request, and a
+ * way to tell what the account behind it may do (see `access.ts`).
+ */
 export interface GuardPorts {
   readonly env: WorkerEnv
   readonly sessionUser: (headers: Headers) => Effect.Effect<SessionUser | null, ServerFailure>
+  readonly access: (user: SessionUser, headers: Headers) => Effect.Effect<Access, ServerFailure>
 }
 
-/** The person a write was authorized for. */
-export interface Maintainer {
+/** The person a write was authorized for: the login their rows are stored under. */
+export interface Evaluator {
   readonly login: string
+  readonly access: Exclude<Access, "reader">
 }
 
 /**
@@ -41,28 +47,22 @@ export const fromThisSite = (request: Request): boolean => {
 }
 
 /**
- * Whether a signed-in user is the maintainer the Worker names: the GitHub account id the Worker
- * names, which never changes hands, and the login it names, ignoring letter case.
+ * Whether a signed-in user is the maintainer: the GitHub account id the Worker names, which never
+ * changes hands. The login is not compared, because a login can be renamed and taken by someone else.
  */
-export const isMaintainer = (
-  env: WorkerEnv,
-  user: SessionUser | null,
-): user is SessionUser & { readonly githubLogin: string } =>
-  user !== null &&
-  typeof user.githubLogin === "string" &&
-  user.githubLogin.toLowerCase() === allowedLogin(env).toLowerCase() &&
-  user.githubId === allowedGithubId(env)
+export const isMaintainer = (env: WorkerEnv, user: SessionUser | null): boolean =>
+  user !== null && user.githubId === allowedGithubId(env)
 
 /**
  * The one check every write goes through. It refuses, in this order: a request that did not come
  * from this site (see {@link fromThisSite}), any write while the GitHub credentials are missing, a
- * request with no session, and a session whose GitHub id or login is not the one the Worker names.
- * Reads never call it.
+ * request with no session, and an account that is neither the maintainer nor a collaborator with
+ * write access to the repository (see `access.ts`). Reads never call it.
  */
 export const authorizeWrite = (
   ports: GuardPorts,
   request: Request,
-): Effect.Effect<Maintainer, WriteRefused | ServerFailure> =>
+): Effect.Effect<Evaluator, WriteRefused | ServerFailure> =>
   Effect.gen(function* () {
     if (!fromThisSite(request))
       return yield* new WriteRefused({
@@ -83,11 +83,13 @@ export const authorizeWrite = (
         status: 401,
         detail: "sign in with GitHub to write",
       })
-    if (!isMaintainer(ports.env, user))
+    const access = yield* ports.access(user, request.headers)
+    const login = user.githubLogin?.trim().toLowerCase() ?? ""
+    if (access === "reader" || login === "")
       return yield* new WriteRefused({
-        reason: "not-maintainer",
+        reason: "not-collaborator",
         status: 403,
-        detail: `only ${allowedLogin(ports.env)} can evaluate`,
+        detail: `only collaborators with write access to ${repositoryOf(ports.env)} can evaluate`,
       })
-    return { login: user.githubLogin.toLowerCase() }
+    return { login, access }
   })

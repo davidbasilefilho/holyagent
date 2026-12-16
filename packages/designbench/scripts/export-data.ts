@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readdir, rm } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { extname, join, relative, resolve } from "node:path"
 
 import { Console, Data, Effect, Schema } from "effect"
 
@@ -42,7 +42,24 @@ export interface Bundle {
    * folder.
    */
   readonly files: ReadonlyArray<readonly [from: string, to: string]>
+  /** The built site of each run, to serve live: its folder under the rounds folder and its URL base. */
+  readonly sites: ReadonlyArray<Site>
 }
+
+/** A run's built static site and the path it is served under. */
+export interface Site {
+  /** The `site/` folder of the run, relative to the rounds folder. */
+  readonly from: string
+  /** The URL the site is served under, ending in a slash: `/sites/<round>/<condition>/`. */
+  readonly base: string
+}
+
+/** The URL of the script every served page loads so the evaluate page can annotate it. */
+export const AGENT_URL = "/sites/agent.js"
+
+/** The URL base a run's built site is served under. */
+export const siteBase = (round: string, condition: Condition): string =>
+  `/sites/${round}/${condition}/`
 
 const RoundMarker = Schema.Struct({ invalid: Schema.String })
 
@@ -131,6 +148,10 @@ const exportRound = (rounds: string, round: string) =>
     }
 
     const files: Array<readonly [string, string]> = []
+    const sites: Array<Site> = []
+    for (const { condition } of loaded)
+      if (yield* exists(join(roundDir, condition, "site/index.html")))
+        sites.push({ from: join(round, condition, "site"), base: siteBase(round, condition) })
     const runs: Array<RunRow> = loaded.map(({ manifest, capture, condition }) => {
       const scored = meanOf(judge, manifest.runId)
       const gates = gateResults(capture)
@@ -168,6 +189,9 @@ const exportRound = (rounds: string, round: string) =>
         gatesPassed: GATES.filter((name) => gates[name].status === "pass").length,
         captures,
         video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
+        site: sites.some((site) => site.base === siteBase(round, condition))
+          ? siteBase(round, condition)
+          : null,
         judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
         visionMeans:
           scored === undefined
@@ -269,14 +293,14 @@ const exportRound = (rounds: string, round: string) =>
       startedAt: loaded.map((run) => run.manifest.startedAt).toSorted()[0] ?? "",
       contentHash: hashOf(content),
     }
-    return { row, runs, judgeScores, judgeNotes, files }
+    return { row, runs, judgeScores, judgeNotes, files, sites }
   })
 
 /**
  * Reads every round under `rounds` (the folder `benchmark/rounds`) and returns what the site shows.
  * Each file is decoded with the benchmark's own schemas, refusing unknown fields, so a round the
- * benchmark could not read is not shown either. The built `site/` and `source/` folders of a run
- * are never read, so they are never published.
+ * benchmark could not read is not shown either. A run's built `site/` is published so its design
+ * can be used live; its generated `source/` is never read, so it is never published.
  */
 export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed> =>
   Effect.gen(function* () {
@@ -295,7 +319,70 @@ export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed>
       judgeScores: exported.flatMap((one) => one.judgeScores),
       judgeNotes: exported.flatMap((one) => one.judgeNotes),
       files: exported.flatMap((one) => one.files),
+      sites: exported.flatMap((one) => one.sites),
     }
+  })
+
+const TEXT = new Set([".html", ".js", ".css", ".txt", ".json", ".map"])
+
+/**
+ * One text file of a built site, made to work under its URL base. A static export links its
+ * assets and pages from the root (`/_next/...`, `/vision/2`); under `/sites/<round>/<condition>/`
+ * those must carry the base. HTML attributes that start at the root get the base, every other
+ * mention of `/_next/` (the chunk loader, inline payloads, styles) gets it too, and each page loads
+ * the annotation script before anything else. The design's own code is otherwise left as built.
+ */
+export const rebaseText = (text: string, base: string, html: boolean): string => {
+  const assets = text.replaceAll(/(?<![\w/.-])\/_next\//g, `${base}_next/`)
+  if (!html) return assets
+  return assets
+    .replaceAll(
+      /(\s(?:src|href|action|poster)=["'])\/(?![/]|sites\/)/g,
+      (_match, attribute: string) => `${attribute}${base}`,
+    )
+    .replace(/<head([^>]*)>/, `<head$1><script src="${AGENT_URL}"></script>`)
+}
+
+const walkFiles = (dir: string): Promise<ReadonlyArray<string>> =>
+  readdir(dir, { withFileTypes: true, recursive: true }).then((entries) =>
+    entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name)),
+  )
+
+/** Copies one run's built site under its base, rebasing its text files. */
+const writeSite = (rounds: string, publicDir: string, site: Site) =>
+  Effect.tryPromise({
+    try: async () => {
+      const from = join(rounds, site.from)
+      const to = join(publicDir, site.base)
+      for (const file of await walkFiles(from)) {
+        const target = join(to, relative(from, file))
+        await mkdir(join(target, ".."), { recursive: true })
+        const extension = extname(file)
+        if (TEXT.has(extension))
+          await Bun.write(
+            target,
+            rebaseText(await Bun.file(file).text(), site.base, extension === ".html"),
+          )
+        else await copyFile(file, target)
+      }
+    },
+    catch: () => new ExportFailed({ path: site.from, detail: "could not be copied" }),
+  })
+
+/** Bundles the annotation script the served pages load. */
+const writeAgent = (publicDir: string) =>
+  Effect.tryPromise({
+    try: async () => {
+      const built = await Bun.build({
+        entrypoints: [resolve(import.meta.dir, "../src/frame/agent.ts")],
+        target: "browser",
+        minify: true,
+      })
+      const [output] = built.outputs
+      if (!built.success || output === undefined) throw new Error("the agent did not build")
+      await Bun.write(join(publicDir, AGENT_URL), output)
+    },
+    catch: () => new ExportFailed({ path: "src/frame/agent.ts", detail: "could not be built" }),
   })
 
 /**
@@ -308,6 +395,7 @@ export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =
       try: async () => {
         await rm(join(publicDir, "data"), { recursive: true, force: true })
         await rm(join(publicDir, "captures"), { recursive: true, force: true })
+        await rm(join(publicDir, "sites"), { recursive: true, force: true })
         await mkdir(join(publicDir, "data"), { recursive: true })
       },
       catch: () => new ExportFailed({ path: publicDir, detail: "could not be cleared" }),
@@ -334,6 +422,8 @@ export const writeBundle = (bundle: Bundle, rounds: string, publicDir: string) =
         catch: () => new ExportFailed({ path: from, detail: "could not be copied" }),
       }),
     )
+    yield* Effect.forEach(bundle.sites, (site) => writeSite(rounds, publicDir, site))
+    yield* writeAgent(publicDir)
   })
 
 if (import.meta.main) {
@@ -343,7 +433,7 @@ if (import.meta.main) {
     const bundle = yield* buildBundle(rounds)
     yield* writeBundle(bundle, rounds, join(root, "public"))
     yield* Console.log(
-      `exported ${bundle.rounds.length} rounds, ${bundle.runs.length} runs and ${bundle.files.length} capture files`,
+      `exported ${bundle.rounds.length} rounds, ${bundle.runs.length} runs, ${bundle.files.length} capture files and ${bundle.sites.length} sites`,
     )
   })
   await Effect.runPromise(

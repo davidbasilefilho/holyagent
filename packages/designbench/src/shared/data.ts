@@ -66,6 +66,11 @@ export interface RunRow {
   readonly gatesPassed: number
   readonly captures: ReadonlyArray<CaptureFile>
   readonly video: string | null
+  /**
+   * The URL base the run's built site is served under (`/sites/<round>/<condition>/`), so its
+   * visions can be used live at `vision/<n>/`; `null` when the run left no built site.
+   */
+  readonly site: string | null
   readonly judgeMean: number | null
   /** The mean of each vision's 15 criteria, vision 1 first, when the run was scored. */
   readonly visionMeans: ReadonlyArray<number> | null
