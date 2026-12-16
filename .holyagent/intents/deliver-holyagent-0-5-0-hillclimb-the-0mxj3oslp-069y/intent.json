@@ -20,7 +20,8 @@
     "Maintainer decision (2026-12-11, through the ask tool, verbatim): 'o researcher também poderia atuar para validação? acho que não seja melhor separar'. Reading: keep one reader kind with shell and web together (validation needs the shell, so a web-only researcher could not validate); the reader's read-only rule and the session's permission mode remain the protection."
   ],
   "revision": 1,
-  "state": "Open",
+  "state": "Closed",
+  "closeReason": "Released as 0.5.0: release PR #292 merged to main as 29c79de8 on 2026-12-13; audited 2026-12-16 (assignment-0mxq47vze-kd8v). The c8 size measurement was not recorded.",
   "goal": {
     "criteria": [
       {
