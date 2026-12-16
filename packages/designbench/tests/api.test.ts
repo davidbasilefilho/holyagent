@@ -58,20 +58,30 @@ const setup = async (options: { user?: SessionUser | null; env?: Partial<WorkerE
     method: string,
     path: string,
     body?: unknown,
-    headers: Record<string, string> = {},
+    headers: Record<string, string | undefined> = {},
   ) =>
     app.fetch(
       new Request(`${ORIGIN}${path}`, {
         method,
-        headers: { "content-type": "application/json", ...headers },
+        headers: Object.fromEntries(
+          Object.entries({
+            "content-type": "application/json",
+            origin: ORIGIN,
+            ...headers,
+          }).filter((entry): entry is [string, string] => entry[1] !== undefined),
+        ),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
   return { app, binding, call }
 }
 
-const maintainer: SessionUser = { name: "David", githubLogin: "DavidBasileFilho" }
-const stranger: SessionUser = { name: "Someone", githubLogin: "someone-else" }
+const maintainer: SessionUser = {
+  name: "David",
+  githubLogin: "DavidBasileFilho",
+  githubId: "39467981",
+}
+const stranger: SessionUser = { name: "Someone", githubLogin: "someone-else", githubId: "7" }
 
 describe("reads need no login", () => {
   test("scores, notes and the session answer without a session", async () => {
@@ -130,14 +140,41 @@ describe("every write goes through the one check", () => {
     expect((await response.json()).error).toBe("cross-origin")
   })
 
-  test("names the allowed login with a variable", async () => {
+  test("needs the allowed GitHub id as well as the login: a renamed login alone does not write", async () => {
+    const impostor: SessionUser = { ...maintainer, githubId: "1234" }
+    const { call } = await setup({ user: impostor })
+    const response = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
+    expect(response.status).toBe(403)
+    expect((await response.json()).error).toBe("not-maintainer")
+    const missing = await setup({ user: { name: "David", githubLogin: "DavidBasileFilho" } })
+    expect((await missing.call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(403)
+    const session = await call("GET", "/api/session")
+    expect((await session.json()).canEvaluate).toBe(false)
+  })
+
+  test("names the allowed login and id with variables", async () => {
     const { call } = await setup({
       user: stranger,
-      env: { DESIGNBENCH_ALLOWED_LOGIN: "Someone-Else" },
+      env: { DESIGNBENCH_ALLOWED_LOGIN: "Someone-Else", DESIGNBENCH_ALLOWED_GITHUB_ID: "7" },
     })
     const id = scoreKey("someone-else", "2026-12-web-2", "holyagent", 2, "layout")
     const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
     expect(response.status).toBe(200)
+  })
+
+  test("is refused unless it names this site: Origin must match, or Sec-Fetch-Site be same-origin or none", async () => {
+    const { call } = await setup({ user: maintainer })
+    const put = (headers: Record<string, string | undefined>) =>
+      call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY, headers)
+    expect((await put({ origin: undefined })).status).toBe(403)
+    expect((await put({ origin: undefined, "sec-fetch-site": "cross-site" })).status).toBe(403)
+    expect((await put({ origin: undefined, "sec-fetch-site": "same-site" })).status).toBe(403)
+    expect(
+      (await put({ origin: "https://evil.example", "sec-fetch-site": "same-origin" })).status,
+    ).toBe(403)
+    expect((await put({ origin: undefined, "sec-fetch-site": "same-origin" })).status).toBe(200)
+    expect((await put({ origin: undefined, "sec-fetch-site": "none" })).status).toBe(200)
+    expect((await put({})).status).toBe(200)
   })
 
   test("covers every route that is not a read: none is reachable without the check", async () => {
@@ -151,6 +188,22 @@ describe("every write goes through the one check", () => {
       const path = route.path.replace(":id", "x").replace(":round", "x")
       const response = await call(route.method, path, SCORE_BODY)
       expect([401, 403]).toContain(response.status)
+    }
+  })
+})
+
+describe("unknown routes", () => {
+  test("answer 404, not 500, whatever the method", async () => {
+    const { call } = await setup({ user: maintainer })
+    for (const [method, path] of [
+      ["GET", "/api/nothing"],
+      ["GET", "/api/scores/x/y"],
+      ["PATCH", "/api/scores/x"],
+      ["POST", "/api/scores"],
+    ] as const) {
+      const response = await call(method, path)
+      expect(response.status).toBe(404)
+      expect((await response.json()).error).toBe("not-found")
     }
   })
 })

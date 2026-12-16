@@ -1,15 +1,14 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
-import { createApp } from "../src/server/app.ts"
-import { resolveContext } from "../src/server/context.ts"
 import type { WorkerEnv } from "../src/server/env.ts"
 import { AUTH_SECRET_KEY, ensureAuthSecret } from "../src/server/secret.ts"
 import { scoreKey } from "../src/shared/evaluation.ts"
 import { migratedD1 } from "./d1.ts"
+import { GITHUB, NO_ROWS, ORIGIN, rowCounts, workerCall } from "./worker.ts"
+import type { Call } from "./worker.ts"
 
-const ORIGIN = "https://designbench.test"
 const secretRows = (binding: Awaited<ReturnType<typeof migratedD1>>) =>
   binding.sqlite.query("SELECT key, value FROM auth_config").all() as Array<{
     key: string
@@ -35,6 +34,21 @@ describe("the auth secret", () => {
     expect(secretRows(binding)).toHaveLength(1)
   })
 
+  test("is read without any write once it exists", async () => {
+    const binding = await migratedD1()
+    const created = await Effect.runPromise(ensureAuthSecret(binding))
+    const statements: Array<string> = []
+    const watched: typeof binding = Object.assign(Object.create(binding), {
+      prepare: (sql: string) => {
+        statements.push(sql)
+        return binding.prepare(sql)
+      },
+    })
+    expect(await Effect.runPromise(ensureAuthSecret(watched))).toBe(created)
+    expect(statements).toHaveLength(1)
+    expect(statements[0]).toMatch(/^SELECT /)
+  })
+
   test("keeps a value that is already stored", async () => {
     const binding = await migratedD1()
     binding.sqlite.exec(
@@ -56,33 +70,72 @@ const hmac = async (secret: string, text: string): Promise<string> => {
   return btoa(String.fromCharCode(...new Uint8Array(signature)))
 }
 
-/** The Worker as Nitro hands it a request: the environment rides on `request.runtime`. */
-const workerCall = (env: WorkerEnv) => {
-  const app = createApp(resolveContext)
-  return (method: string, path: string, init: { body?: unknown; cookie?: string } = {}) => {
-    const request = new Request(`${ORIGIN}${path}`, {
-      method,
-      headers: {
-        "content-type": "application/json",
-        ...(init.cookie === undefined ? {} : { cookie: init.cookie }),
-      },
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    })
-    Object.assign(request, { runtime: { cloudflare: { env } } })
-    return app.fetch(request)
-  }
+const MAINTAINER_ID = 39467981
+const GITHUB_TOKEN = "gho_a_real_looking_token"
+
+/** The profile GitHub answers `/user` with, and the e-mail it lists for it. */
+interface GithubAccount {
+  readonly id: number
+  readonly login: string
+  readonly email: string
+}
+
+const originalFetch = globalThis.fetch
+const restoreFetch = () => {
+  globalThis.fetch = originalFetch
+}
+afterEach(restoreFetch)
+
+/** Answers the three GitHub calls a sign-in makes (token, `/user`, `/user/emails`) and nothing else. */
+const mockGithub = (account: GithubAccount) => {
+  globalThis.fetch = (async (input: Request | URL | string) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+    if (url === "https://github.com/login/oauth/access_token")
+      return Response.json({
+        access_token: GITHUB_TOKEN,
+        token_type: "bearer",
+        scope: "read:user,user:email",
+      })
+    if (url === "https://api.github.com/user")
+      return Response.json({
+        id: account.id,
+        login: account.login,
+        name: account.login,
+        email: account.email,
+        avatar_url: `https://avatars.githubusercontent.com/u/${account.id}`,
+      })
+    if (url === "https://api.github.com/user/emails")
+      return Response.json([{ email: account.email, primary: true, verified: true }])
+    throw new Error(`unexpected request to ${url}`)
+  }) as unknown as typeof fetch
+}
+
+const cookiesOf = (response: Response): string =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ")
+
+/**
+ * Signs in the way a browser does: the start, the redirect to GitHub that carries the state, and
+ * the callback with the state cookie. Returns the callback's response.
+ */
+const signInThroughGithub = async (call: Call): Promise<Response> => {
+  const start = await call("POST", "/api/auth/sign-in/social", {
+    body: { provider: "github", callbackURL: "/" },
+  })
+  expect(start.status).toBe(200)
+  const { url } = (await start.json()) as { url: string }
+  const state = new URL(url).searchParams.get("state")
+  return call("GET", `/api/auth/callback/github?code=the-code&state=${state}`, {
+    cookie: cookiesOf(start),
+  })
 }
 
 describe("Better Auth on D1 through Drizzle", () => {
-  const github = {
-    DESIGNBENCH_GITHUB_CLIENT_ID: "client-id",
-    DESIGNBENCH_GITHUB_CLIENT_SECRET: "client-secret",
-    DESIGNBENCH_BASE_URL: ORIGIN,
-  }
-
-  test("sign-in with GitHub starts at GitHub with the callback this site serves", async () => {
+  test("sign-in with GitHub starts at GitHub with the callback this site serves and writes no row", async () => {
     const binding = await migratedD1()
-    const call = workerCall({ DB: binding, ...github })
+    const call = workerCall({ DB: binding, ...GITHUB })
     const response = await call("POST", "/api/auth/sign-in/social", {
       body: { provider: "github", callbackURL: "/" },
     })
@@ -92,20 +145,112 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect(target.origin).toBe("https://github.com")
     expect(target.searchParams.get("client_id")).toBe("client-id")
     expect(target.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/callback/github`)
+    // The state rides an encrypted cookie, so an anonymous caller adds nothing to D1.
+    expect(response.headers.getSetCookie().join("\n")).toContain("oauth_state")
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
     // The secret the cookies are signed with was created in D1, not read from the environment.
     expect(secretRows(binding)).toHaveLength(1)
   })
 
   test("routes only the auth paths the site uses", async () => {
     const binding = await migratedD1()
-    const call = workerCall({ DB: binding, ...github })
+    const call = workerCall({ DB: binding, ...GITHUB })
     expect((await call("POST", "/api/auth/update-user", { body: { name: "x" } })).status).toBe(404)
     expect((await call("GET", "/api/auth/ok")).status).toBe(200)
   })
 
-  test("a session of the allowed login writes, of another login does not, and none does not", async () => {
+  test("a request from another site cannot start a sign-in or sign out", async () => {
     const binding = await migratedD1()
-    const env: WorkerEnv = { DB: binding, ...github }
+    const call = workerCall({ DB: binding, ...GITHUB })
+    for (const path of ["/api/auth/sign-in/social", "/api/auth/sign-out"]) {
+      const response = await call("POST", path, {
+        body: { provider: "github" },
+        origin: "https://evil.example",
+      })
+      expect(response.status).toBe(403)
+      expect((await response.json()).error).toBe("cross-origin")
+      expect((await call("POST", path, { body: {}, origin: null })).status).toBe(403)
+    }
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
+  })
+
+  test("a real sign-in through the callback stores the login and id, and the maintainer then writes", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: MAINTAINER_ID, login: "DavidBasileFilho", email: "david@example.test" })
+
+    const callback = await signInThroughGithub(call)
+    expect(callback.status).toBe(302)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(binding.sqlite.query("SELECT github_login, github_id FROM user").all()).toEqual([
+      { github_login: "DavidBasileFilho", github_id: String(MAINTAINER_ID) },
+    ])
+    // The immutable id is what GitHub's account link carries too, and the token is not stored as is.
+    const [account] = binding.sqlite
+      .query("SELECT account_id, provider_id, access_token FROM account")
+      .all() as Array<{ account_id: string; provider_id: string; access_token: string }>
+    expect(account).toMatchObject({ account_id: String(MAINTAINER_ID), provider_id: "github" })
+    expect(account?.access_token).toBeTruthy()
+    expect(account?.access_token).not.toContain(GITHUB_TOKEN)
+    expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 1, verification: 0 })
+
+    const cookie = cookiesOf(callback)
+    const session = await call("GET", "/api/session", { cookie })
+    expect(await session.json()).toMatchObject({
+      canEvaluate: true,
+      user: { login: "DavidBasileFilho" },
+    })
+    const id = scoreKey("davidbasilefilho", "2026-12-web-2", "baseline", 1, "motion")
+    const body = {
+      round: "2026-12-web-2",
+      condition: "baseline",
+      runId: "baseline-web-r1",
+      vision: 1,
+      criterion: "motion",
+      stars: 5,
+    }
+    expect((await call("PUT", `/api/scores/${id}`, { body })).status).toBe(401)
+    const accepted = await call("PUT", `/api/scores/${id}`, { body, cookie })
+    expect(accepted.status).toBe(200)
+    expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
+      { score: 1000, criterion: "motion" },
+    ])
+    // The same account signs in again without a second user, account or verification row.
+    await signInThroughGithub(call)
+    expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 2, verification: 0 })
+  })
+
+  test("another GitHub account is turned away at the callback and leaves no row", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: 424242, login: "davidbasilefilho", email: "stranger@example.test" })
+
+    const callback = await signInThroughGithub(call)
+    expect(callback.status).toBe(302)
+    expect(callback.headers.get("location")).toContain("error=")
+    expect(cookiesOf(callback)).not.toContain("session_token")
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
+    const session = await call("GET", "/api/session", { cookie: cookiesOf(callback) })
+    expect(await session.json()).toMatchObject({ user: null, canEvaluate: false })
+  })
+
+  test("an account that shares the maintainer's e-mail is not linked to his user", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: MAINTAINER_ID, login: "DavidBasileFilho", email: "david@example.test" })
+    await signInThroughGithub(call)
+    expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 1, verification: 0 })
+
+    mockGithub({ id: 424242, login: "someone-else", email: "david@example.test" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toContain("error=")
+    expect(cookiesOf(callback)).not.toContain("session_token")
+    expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 1, verification: 0 })
+  })
+
+  test("a session of the allowed login and id writes, of another does not, and none does not", async () => {
+    const binding = await migratedD1()
+    const env: WorkerEnv = { DB: binding, ...GITHUB }
     const call = workerCall(env)
     const body = {
       round: "2026-12-web-2",
@@ -118,33 +263,39 @@ describe("Better Auth on D1 through Drizzle", () => {
     const path = `/api/scores/${scoreKey("davidbasilefilho", "2026-12-web-2", "baseline", 1, "motion")}`
     expect((await call("PUT", path, { body })).status).toBe(401)
 
-    // Sign two GitHub users in the way the callback would store them, and sign their cookies.
-    const secret = secretRows(binding)[0]?.value ?? ""
-    const cookieFor = async (login: string) => {
+    // Store users the way a sign-in would, and sign their session cookies.
+    const cookieFor = async (name: string, login: string, githubId: number | null) => {
+      const secret = secretRows(binding)[0]?.value ?? ""
       const now = Date.now()
-      const id = `user-${login}`
+      const id = `user-${name}`
       binding.sqlite.exec(
-        `INSERT INTO user (id, name, email, email_verified, github_login, created_at, updated_at)
-         VALUES ('${id}', '${login}', '${login}@users.noreply.github.com', 1, '${login}', ${now}, ${now})`,
+        `INSERT INTO user (id, name, email, email_verified, github_login, github_id, created_at, updated_at)
+         VALUES ('${id}', '${name}', '${name}@users.noreply.github.com', 1, '${login}', ${githubId === null ? "NULL" : `'${githubId}'`}, ${now}, ${now})`,
       )
       binding.sqlite.exec(
         `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id)
-         VALUES ('s-${login}', ${now + 3_600_000}, 'token-${login}', ${now}, ${now}, '${id}')`,
+         VALUES ('s-${name}', ${now + 3_600_000}, 'token-${name}', ${now}, ${now}, '${id}')`,
       )
-      const token = `token-${login}`
+      const token = `token-${name}`
       return `__Secure-better-auth.session_token=${encodeURIComponent(`${token}.${await hmac(secret, token)}`)}`
     }
     // The first call created the secret; make sure it exists before signing with it.
     await call("GET", "/api/session")
-    const secretNow = secretRows(binding)[0]?.value ?? ""
-    expect(secretNow).not.toBe("")
+    expect(secretRows(binding)[0]?.value ?? "").not.toBe("")
 
-    const stranger = await cookieFor("someone-else")
-    const refused = await call("PUT", path, { body, cookie: stranger })
-    expect(refused.status).toBe(403)
-    expect((await refused.json()).error).toBe("not-maintainer")
+    const refuse = async (cookie: string) => {
+      const refused = await call("PUT", path, { body, cookie })
+      expect(refused.status).toBe(403)
+      expect((await refused.json()).error).toBe("not-maintainer")
+    }
+    await refuse(await cookieFor("stranger", "someone-else", 7))
+    // The maintainer's login on another account (the login was renamed away and taken), or on a
+    // user stored without an id, is not the maintainer.
+    await refuse(await cookieFor("renamed", "DavidBasileFilho-2", MAINTAINER_ID))
+    await refuse(await cookieFor("impostor", "davidbasilefilho", 99))
+    await refuse(await cookieFor("no-id", "davidbasilefilho", null))
 
-    const maintainer = await cookieFor("DavidBasileFilho")
+    const maintainer = await cookieFor("maintainer", "DavidBasileFilho", MAINTAINER_ID)
     const session = await call("GET", "/api/session", { cookie: maintainer })
     expect(await session.json()).toMatchObject({
       canEvaluate: true,
@@ -152,9 +303,6 @@ describe("Better Auth on D1 through Drizzle", () => {
     })
     const accepted = await call("PUT", path, { body, cookie: maintainer })
     expect(accepted.status).toBe(200)
-    expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
-      { score: 1000, criterion: "motion" },
-    ])
   })
 
   test("without the GitHub pair the read site works, sign-in is unavailable and every write is refused", async () => {

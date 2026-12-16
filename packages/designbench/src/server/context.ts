@@ -4,9 +4,10 @@ import { createAuth } from "./auth.ts"
 import type { Auth } from "./auth.ts"
 import { openDb } from "./d1.ts"
 import type { Db } from "./d1.ts"
-import { allowedLogin, envOfRequest, githubConfigured } from "./env.ts"
+import { allowedGithubId, allowedLogin, envOfRequest, githubConfigured } from "./env.ts"
 import type { D1Binding, WorkerEnv } from "./env.ts"
 import { ServerFailure } from "./errors.ts"
+import { isMaintainer } from "./guard.ts"
 import type { GuardPorts, SessionUser } from "./guard.ts"
 import { ensureAuthSecret } from "./secret.ts"
 
@@ -68,13 +69,15 @@ export const resolveContext: ContextResolver = (request) =>
       }
     const secret = yield* secretOf(env.DB)
     const baseURL = baseUrlOf(env, request)
-    const cacheKey = `${baseURL}\n${env.DESIGNBENCH_GITHUB_CLIENT_ID}\n${secret}`
+    const allowedId = allowedGithubId(env)
+    const cacheKey = `${baseURL}\n${env.DESIGNBENCH_GITHUB_CLIENT_ID}\n${allowedId}\n${secret}`
     let auth = authentications.get(cacheKey)
     if (auth === undefined) {
       auth = createAuth({
         db,
         secret,
         baseURL,
+        allowedGithubId: allowedId,
         githubClientId: env.DESIGNBENCH_GITHUB_CLIENT_ID ?? "",
         githubClientSecret: env.DESIGNBENCH_GITHUB_CLIENT_SECRET ?? "",
       })
@@ -92,8 +95,11 @@ export const resolveContext: ContextResolver = (request) =>
               const session = await known.api.getSession({ headers })
               if (session === null) return null
               const { name, image } = session.user
-              const login = (session.user as { githubLogin?: string | null }).githubLogin
-              return { name, image, githubLogin: login }
+              const { githubLogin, githubId } = session.user as {
+                githubLogin?: string | null
+                githubId?: string | null
+              }
+              return { name, image, githubLogin, githubId }
             },
             catch: (cause) => new ServerFailure({ detail: "could not read the session", cause }),
           }),
@@ -114,6 +120,6 @@ export const sessionInfo = (context: RequestContext, request: Request) =>
         user === null
           ? null
           : { name: user.name, login: user.githubLogin ?? null, image: user.image ?? null },
-      canEvaluate: user?.githubLogin?.toLowerCase() === login.toLowerCase(),
+      canEvaluate: user !== null && isMaintainer(context.env, user),
     }
   })

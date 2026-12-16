@@ -1,11 +1,12 @@
 import { Effect } from "effect"
-import { Elysia } from "elysia"
+import { Elysia, NotFound as NotFoundRoute } from "elysia"
 
 import { AUTH_ROUTES } from "./auth.ts"
 import { sessionInfo } from "./context.ts"
 import type { ContextResolver, RequestContext } from "./context.ts"
 import { allowedLogin } from "./env.ts"
-import type { BadRequest, NotFound, ServerFailure, WriteRefused } from "./errors.ts"
+import { WriteRefused } from "./errors.ts"
+import type { BadRequest, NotFound, ServerFailure } from "./errors.ts"
 import {
   buildExport,
   deleteNote,
@@ -15,7 +16,7 @@ import {
   putNote,
   putScore,
 } from "./evaluations.ts"
-import { authorizeWrite } from "./guard.ts"
+import { authorizeWrite, fromThisSite } from "./guard.ts"
 import type { Maintainer } from "./guard.ts"
 
 type AppError = WriteRefused | BadRequest | NotFound | ServerFailure
@@ -78,10 +79,12 @@ export const createApp = (resolve: ContextResolver) =>
       return { state }
     })
     .onError(({ error }) =>
-      json(
-        { error: "server-failure", detail: error instanceof Error ? error.message : "failed" },
-        500,
-      ),
+      error instanceof NotFoundRoute
+        ? json({ error: "not-found", detail: "no such route" }, 404)
+        : json(
+            { error: "server-failure", detail: error instanceof Error ? error.message : "failed" },
+            500,
+          ),
     )
     .get("/session", ({ request, state }) => respond(sessionInfo(state.context, request)))
     .get("/scores", ({ state }) => respond(listScores(state.context.db)))
@@ -97,6 +100,19 @@ export const createApp = (resolve: ContextResolver) =>
           return yield* buildExport(evaluator, params.round, scores, notes)
         }),
       ),
+    )
+    // The auth routes that are not reads (sign-in start, sign-out) accept only this site's own
+    // requests, before Better Auth sees them.
+    .onBeforeHandle(({ request }) =>
+      fromThisSite(request)
+        ? undefined
+        : failureResponse(
+            new WriteRefused({
+              reason: "cross-origin",
+              status: 403,
+              detail: "writes are accepted only from the site itself",
+            }),
+          ),
     )
     .all("/auth/*", ({ request, state }) =>
       state.context.authHandler === null

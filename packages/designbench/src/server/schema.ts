@@ -7,7 +7,11 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
  * through them.
  */
 
-/** A signed-in GitHub user. `githubLogin` is the login the profile named at sign-in. */
+/**
+ * A signed-in GitHub user. `githubLogin` is the login and `githubId` the immutable numeric account
+ * id the profile named at sign-in; the id is what a write is bound to, because a login can be
+ * renamed and re-registered.
+ */
 export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -15,6 +19,7 @@ export const user = sqliteTable("user", {
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   githubLogin: text("github_login"),
+  githubId: text("github_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 })

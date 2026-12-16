@@ -22,6 +22,11 @@ export interface WorkerEnv {
   readonly DB: D1Binding
   /** The GitHub login that may evaluate; `davidbasilefilho` when unset or blank. */
   readonly DESIGNBENCH_ALLOWED_LOGIN?: string | undefined
+  /**
+   * The immutable numeric GitHub account id that may evaluate; {@link DEFAULT_ALLOWED_GITHUB_ID}
+   * when unset or blank. Writes need this id as well as the login.
+   */
+  readonly DESIGNBENCH_ALLOWED_GITHUB_ID?: string | undefined
   /** The public address of the site, used for sign-in redirects; the request's own origin if unset. */
   readonly DESIGNBENCH_BASE_URL?: string | undefined
   readonly DESIGNBENCH_GITHUB_CLIENT_ID?: string | undefined
@@ -32,11 +37,21 @@ export interface WorkerEnv {
 export const DEFAULT_ALLOWED_LOGIN = "davidbasilefilho"
 
 /**
+ * The GitHub account id of the maintainer, `davidbasilefilho`. It is public (`api.github.com/users/
+ * davidbasilefilho`) and, unlike the login, never changes hands.
+ */
+export const DEFAULT_ALLOWED_GITHUB_ID = "39467981"
+
+/**
  * The login that may write: the variable, or {@link DEFAULT_ALLOWED_LOGIN} when it is unset or
  * blank.
  */
 export const allowedLogin = (env: WorkerEnv): string =>
   env.DESIGNBENCH_ALLOWED_LOGIN?.trim() || DEFAULT_ALLOWED_LOGIN
+
+/** The GitHub account id that may write: the variable, or {@link DEFAULT_ALLOWED_GITHUB_ID}. */
+export const allowedGithubId = (env: WorkerEnv): string =>
+  env.DESIGNBENCH_ALLOWED_GITHUB_ID?.trim() || DEFAULT_ALLOWED_GITHUB_ID
 
 /** Whether both GitHub credentials are present; while they are not, every write is refused. */
 export const githubConfigured = (env: WorkerEnv): boolean =>

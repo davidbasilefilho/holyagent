@@ -9,6 +9,8 @@ export interface AuthSettings {
   readonly db: Db
   readonly secret: string
   readonly baseURL: string
+  /** The immutable GitHub account id that may sign in; no other GitHub user gets any row. */
+  readonly allowedGithubId: string
   readonly githubClientId: string
   readonly githubClientSecret: string
 }
@@ -28,11 +30,16 @@ export const AUTH_ROUTES: ReadonlyArray<readonly [method: string, path: string]>
 /**
  * Builds Better Auth for one start of the Worker: GitHub is the only way in, the sessions are rows
  * of the D1 database through Drizzle, and nothing outside {@link AUTH_ROUTES} is reachable, so no
- * endpoint can change the `githubLogin` the sign-in stored. The field keeps `input: true` because
- * Better Auth drops a provider profile key whose field has `input: false`, which would leave the
- * login unset and refuse every write; no routed endpoint lets a client set it. D1 has no
- * interactive transactions, so the adapter runs its statements one after another (`transaction:
- * false`).
+ * endpoint can change the `githubLogin` and `githubId` the sign-in stored. The fields keep `input:
+ * true` because Better Auth drops a provider profile key whose field has `input: false`, which
+ * would leave them unset and refuse every write; no routed endpoint lets a client set them.
+ *
+ * Nothing is written for anyone else. The sign-in state rides an encrypted cookie
+ * (`storeStateStrategy: "cookie"`), so starting a sign-in writes no row; the user is created only
+ * when the profile's GitHub id is {@link AuthSettings.allowedGithubId}, so another GitHub user
+ * leaves no user, account or session row; accounts are never linked implicitly; and OAuth tokens
+ * are stored encrypted. D1 has no interactive transactions, so the adapter runs its statements one
+ * after another (`transaction: false`).
  */
 export const createAuth = (settings: AuthSettings) =>
   betterAuth({
@@ -43,6 +50,22 @@ export const createAuth = (settings: AuthSettings) =>
     user: {
       additionalFields: {
         githubLogin: { type: "string", required: false, input: true },
+        githubId: { type: "string", required: false, input: true },
+      },
+    },
+    account: {
+      storeStateStrategy: "cookie",
+      encryptOAuthTokens: true,
+      accountLinking: { enabled: false },
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) =>
+            (user as { githubId?: unknown }).githubId === settings.allowedGithubId
+              ? undefined
+              : false,
+        },
       },
     },
     socialProviders: {
@@ -50,7 +73,10 @@ export const createAuth = (settings: AuthSettings) =>
         clientId: settings.githubClientId,
         clientSecret: settings.githubClientSecret,
         overrideUserInfoOnSignIn: true,
-        mapProfileToUser: (profile) => ({ githubLogin: profile.login }),
+        mapProfileToUser: (profile) => ({
+          githubLogin: profile.login,
+          githubId: String(profile.id),
+        }),
       },
     },
   })
