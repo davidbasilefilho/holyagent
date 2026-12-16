@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   setDefaultTimeout,
+  setSystemTime,
   spyOn,
   test,
 } from "bun:test"
@@ -47,7 +48,10 @@ beforeEach(async () => {
   work = join(root, "work")
   await mkdir(work, { recursive: true })
 })
-afterEach(() => rm(root, { recursive: true, force: true }))
+afterEach(async () => {
+  setSystemTime()
+  await rm(root, { recursive: true, force: true })
+})
 
 const telemetry = () => join(data, "telemetry")
 
@@ -816,7 +820,26 @@ describe("the background sync under Pi and Codex", () => {
     }
   })
 
+  test("a record another run wrote in the same millisecond is unsent, so the run claims the marker", async () => {
+    // Both runs read the same clock, as two runs that begin together can.
+    setSystemTime(new Date())
+    const spawn = spyOn(Bun, "spawn").mockImplementation(
+      () => ({ unref: () => {} }) as unknown as ReturnType<typeof Bun.spawn>,
+    )
+    try {
+      const { run, marker } = await codexRuns()
+      await run()
+      expect(spawn).toHaveBeenCalledTimes(1)
+      expect(existsSync(marker)).toBe(true)
+    } finally {
+      spawn.mockRestore()
+    }
+  })
+
   test("a run that stalled before it renamed a stale marker away puts back the fresh marker it renamed instead, and starts nothing", async () => {
+    // The setup run's record and this run's get the same time: the worst case for the check for
+    // unsent records, which must still find the first one.
+    setSystemTime(new Date())
     const { run, marker, folder } = await codexRuns()
     await writeFile(marker, "")
     const old = new Date(Date.now() - 61 * 1000)

@@ -17,7 +17,7 @@ import {
   ensureMachineId2,
   claudeMachineId2,
   MACHINE_META_FILE2
-} from "./5mmpqgz8.js";
+} from "./e87r502p.js";
 import {
   markerSet2
 } from "./2fx3z090.js";
@@ -28,7 +28,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./pygx2tb2.js";
+} from "./b8x9japk.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,

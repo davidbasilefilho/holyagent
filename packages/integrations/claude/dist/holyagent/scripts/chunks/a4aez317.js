@@ -21,7 +21,7 @@ import {
   cronFor,
   registrationFailure,
   optedOut
-} from "./pygx2tb2.js";
+} from "./b8x9japk.js";
 import {
   errorMessage,
   errorDetail
