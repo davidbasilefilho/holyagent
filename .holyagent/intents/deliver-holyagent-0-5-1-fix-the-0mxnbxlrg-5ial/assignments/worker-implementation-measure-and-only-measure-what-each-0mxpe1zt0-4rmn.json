@@ -9,7 +9,7 @@
   },
   "slug": "measure-and-only-measure-what-each",
   "objective": "Measure, and only measure, what each delegated agent spends: assignment close records the agent's token use, and status shows the spend per Intent. The user approved measurement only: the hillclimb takes no cost guard and picks no tier by price, because managing usage is the harness's role and API prices are not the subscription. The figures let later changes be judged on evidence (a long session spent 549M cache-read tokens in specialists and 204M in the root).",
-  "state": "Ready",
+  "state": "Running",
   "scope": [
     "1) On assignment close (and accept where it closes), when the Assignment has a recorded agent and the host is Claude Code, find that agent's transcript (the subagent JSONL of the current session under the Claude projects folder; look at how packages/runtime/src/usage/claude.ts and load.ts locate and parse transcripts) and record on the Assignment its totals: input, cache read, cache write, output tokens, API calls, and an API-equivalent cost from packages/core/src/pricing (labelled as API-equivalent, not a bill). Missing or unreadable transcripts record nothing and never fail the close. Pi and Codex: record when their usage source gives per-agent totals cheaply, otherwise leave it absent. 2) status and intent show sum the recorded spend per Intent (tokens and API-equivalent cost); assignment show prints the per-Assignment figures. 3) Schema: optional fields decoded with the existing excess-property rules; old records decode unchanged. Records hold numbers only, never paths, so they stay portable. Docs (state, agent CLI output) and tests with fixture transcripts."
   ],
@@ -51,5 +51,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-16T00:24:50.184Z"
+  },
   "createdAt": "2026-12-16T00:24:49.284Z"
 }
