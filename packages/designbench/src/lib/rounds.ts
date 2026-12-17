@@ -15,23 +15,30 @@ export const visibleRounds = (
 export const latestOf = (rounds: ReadonlyArray<RoundRow>): RoundRow | undefined =>
   chronological(rounds).at(-1)
 
-/** The round that ran just before `id` among `rounds`, the iteration it follows. */
+/**
+ * The round of the same type that ran just before `id` among `rounds`, the iteration it follows.
+ * Rounds of another type are other kinds of artifact, so none of them is an iteration of this one.
+ */
 export const previousOf = (id: string, rounds: ReadonlyArray<RoundRow>): RoundRow | undefined => {
   const ordered = chronological(rounds)
   const index = ordered.findIndex((round) => round.id === id)
-  return index > 0 ? ordered[index - 1] : undefined
+  const type = ordered[index]?.type
+  return index > 0 ? ordered.slice(0, index).findLast((round) => round.type === type) : undefined
 }
 
 /**
  * The rounds a comparison shows, oldest first. Several chosen rounds are compared with each other;
  * one chosen round is compared with the iteration before it. Rounds not among `rounds` (unknown, or
- * hidden as invalid) are dropped.
+ * hidden as invalid) are dropped, and so are rounds of another type than the newest chosen round:
+ * their gates and sizes are not the same, so they cannot be set side by side.
  */
 export const comparisonOf = (
   chosen: ReadonlyArray<string>,
   rounds: ReadonlyArray<RoundRow>,
 ): ReadonlyArray<RoundRow> => {
-  const known = chronological(rounds).filter((round) => chosen.includes(round.id))
+  const chosenRounds = chronological(rounds).filter((round) => chosen.includes(round.id))
+  const type = chosenRounds.at(-1)?.type
+  const known = chosenRounds.filter((round) => round.type === type)
   const [only] = known
   if (known.length !== 1 || only === undefined) return known
   const previous = previousOf(only.id, rounds)

@@ -1,5 +1,6 @@
-import type { Condition, GateName } from "./benchmark.ts"
+import type { Condition } from "./benchmark.ts"
 import type { CriterionId } from "./rubric.ts"
+import type { TypeId } from "./types.ts"
 import type { VerdictSource } from "./verdict.ts"
 
 /** The result of one automatic gate of a run, as `capture.json` records it. */
@@ -9,10 +10,29 @@ export interface GateResult {
   readonly findings: ReadonlyArray<string>
 }
 
-/** One screenshot of a vision at a width, as a URL under `/captures`. */
+/**
+ * One picture of a vision at a size, as a URL under `/captures`. A web picture is at a width in
+ * pixels, with no `height` or `unit`; a terminal's is `80` by `24` cells.
+ */
 export interface CaptureFile {
   readonly vision: number
   readonly width: number
+  readonly height?: number
+  readonly unit?: "px" | "cell"
+  readonly url: string
+}
+
+/**
+ * Another file a type's capture stored, as a URL under `/captures`: a terminal run's `frame` of a
+ * vision at a size, its `interaction` and the `interaction-step` pictures of it.
+ */
+export interface RunFile {
+  readonly kind: string
+  readonly vision?: number
+  readonly width?: number
+  readonly height?: number
+  readonly unit?: "px" | "cell"
+  readonly label?: string
   readonly url: string
 }
 
@@ -26,12 +46,15 @@ export type Verdict = Condition | "tie" | "invalid" | "unjudged"
 export interface GateSummary {
   readonly passed: number
   readonly total: number
-  readonly failed: ReadonlyArray<GateName>
+  /** The ids of the gates that did not pass. */
+  readonly failed: ReadonlyArray<string>
 }
 
 /** One round of the benchmark, as the rounds list shows it. */
 export interface RoundRow {
   readonly id: string
+  /** The kind of artifact the round asked for; its gates and sizes are the type's. */
+  readonly type: TypeId
   readonly invalid: string | null
   readonly verdict: Verdict
   /**
@@ -59,6 +82,7 @@ export interface RoundRow {
 /** One run of a round: a condition's session and what capture and the judge made of it. */
 export interface RunRow {
   readonly id: string
+  readonly type: TypeId
   readonly round: string
   readonly condition: Condition
   readonly runId: string
@@ -71,9 +95,12 @@ export interface RunRow {
   readonly startedAt: string
   readonly endedAt: string
   readonly durationSeconds: number
-  readonly gates: Readonly<Record<GateName, GateResult>>
+  /** The type's gates by id, as its spec lists them (`shared/types.ts` gives their labels). */
+  readonly gates: Readonly<Record<string, GateResult>>
   readonly gatesPassed: number
   readonly captures: ReadonlyArray<CaptureFile>
+  /** The other files of the capture; empty for a web run. */
+  readonly files: ReadonlyArray<RunFile>
   readonly video: string | null
   /**
    * The URL base the run's built site is served under (`/sites/<round>/<condition>/`), so its

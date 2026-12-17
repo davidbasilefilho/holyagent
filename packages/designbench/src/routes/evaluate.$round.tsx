@@ -18,35 +18,39 @@ import { Activity, useState, ViewTransition } from "react"
 
 import { Critique } from "../components/evaluate/critique.tsx"
 import type { Passage } from "../components/evaluate/critique.tsx"
+import { evaluationHints } from "../components/evaluate/hints.ts"
 import { nextOpen, visionEntries } from "../components/evaluate/model.ts"
 import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx"
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
 import { Stage, useFrame } from "../components/evaluate/stage.tsx"
 import { StarRating, scaleWords, starWords } from "../components/evaluate/stars.tsx"
+import { TerminalStage } from "../components/evaluate/terminal-stage.tsx"
+import type { Area } from "../components/evaluate/terminal-stage.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
-import { WIDTH_CHOICES } from "../components/round/captures.tsx"
+import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
 import { Popover, pointAnchor } from "../components/ui/popover.tsx"
 import type { Anchor } from "../components/ui/popover.tsx"
-import { Segmented } from "../components/ui/segmented.tsx"
 import { useToasts } from "../components/ui/toast.tsx"
 import { Hint } from "../components/ui/tooltip.tsx"
 import { useEvaluator } from "../db/evaluate.ts"
 import type { Target } from "../db/evaluate.ts"
 import { useBenchmark, useHuman, useSession } from "../db/hooks.ts"
 import type { Mark, Pick } from "../frame/protocol.ts"
+import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useMedia } from "../lib/media.ts"
-import { criterionLabel, criterionOf } from "../lib/rubric.ts"
+import { criterionLabel, criterionOf, scaleAnchorsOf } from "../lib/rubric.ts"
 import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { CONDITION_LABELS, CONDITIONS, VISIONS, WIDTHS } from "../shared/benchmark.ts"
+import { CONDITION_LABELS, CONDITIONS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
-import { CRITERION_IDS, SCALE_ANCHORS } from "../shared/rubric.ts"
+import { CRITERION_IDS } from "../shared/rubric.ts"
+import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
 /**
  * Evaluating one round: the built design of one vision, live, full width at its real scale under
@@ -66,7 +70,7 @@ export const Route = createFileRoute("/evaluate/$round")({
   } => ({
     condition: oneOf(search.condition, CONDITIONS, "holyagent"),
     vision: oneOfNumber(search.vision, VISIONS, 1),
-    ...(WIDTHS.some((width) => width === Number(search.width))
+    ...(ALL_WIDTHS.some((width) => width === Number(search.width))
       ? { width: Number(search.width) }
       : {}),
     ...(typeof search.criterion === "string" && CRITERION_IDS.some((id) => id === search.criterion)
@@ -85,6 +89,8 @@ const GAP = 12
 const TOOLBAR = 64
 /** How much of the panel shows on a phone while it is folded down: the criterion and its stars. */
 const PEEK = 176
+/** The width of the floating scoring panel on a wide screen: 24 rem. */
+const PANEL = 384
 
 /** Sets the direction the next criterion arrives from, for the step transition's CSS. */
 const stepping = (direction: "forward" | "back") => {
@@ -121,8 +127,15 @@ function EvaluatePage() {
   const who = (session.canEvaluate ? session.user?.githubId : null) ?? session.allowedGithubId
   const writer = (session.user?.login ?? "").toLowerCase()
   const canWrite = session.canEvaluate && run !== undefined
-  // Without a chosen width the build that fits the screen is shown at its real scale.
-  const frameWidth = search.width ?? (wide ? 1280 : tablet ? 768 : 375)
+  const type = run?.type ?? round?.type ?? "web"
+  const terminal = isTerminal(type)
+  // Without a chosen width the build that fits the screen is shown at its real scale; a terminal is
+  // shown at the size its type opens at.
+  const frameWidth = terminal
+    ? sizeOf(type, search.width).width
+    : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
+  const terminalSize = sizeOf(type, search.width)
+  const hints = evaluationHints(type)
 
   const entries = visionEntries(human.scores, human.statuses, who, id)
   const entry = entries.find(
@@ -189,6 +202,15 @@ function EvaluatePage() {
       : [],
   )
 
+  // The areas of the notes drawn on a terminal frame: the ones about this size, or about every size.
+  const areaMarks = mine.flatMap((row, position) =>
+    terminal &&
+    row.region !== undefined &&
+    (row.sizes === undefined || row.sizes.includes(terminalSize.label))
+      ? [{ id: row.id, label: String(position + 1), region: row.region }]
+      : [],
+  )
+
   const go = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
 
@@ -239,29 +261,35 @@ function EvaluatePage() {
     })),
   )
 
+  /** Opens the note form for what was picked, where the gesture ended; a reader is told why not. */
+  const beginNote = (pick: Pick, at: Anchor) => {
+    if (!canWrite) {
+      frame.post({ type: "clear" })
+      toasts.add({
+        title: "Read only",
+        description: "Only collaborators of the repository can write notes.",
+      })
+      return
+    }
+    setAnchor(at)
+    setDraft({ pick, quote: awaiting?.about.quote })
+    setAbout(awaiting?.about)
+    setAwaiting(undefined)
+    setNoteOpen(true)
+  }
+
   const frame = useFrame({
     marks,
     onPick: (pick: Pick) => {
-      if (!canWrite) {
-        frame.post({ type: "clear" })
-        toasts.add({
-          title: "Read only",
-          description: "Only collaborators of the repository can write notes.",
-        })
-        return
-      }
       const rect = frame.ref.current?.getBoundingClientRect()
       const scale = rect === undefined ? 1 : rect.width / frameWidth
-      setAnchor(
+      beginNote(
+        pick,
         pointAnchor(
           (rect?.left ?? 0) + pick.anchor.x * scale,
           (rect?.top ?? 0) + pick.anchor.y * scale,
         ),
       )
-      setDraft({ pick, quote: awaiting?.about.quote })
-      setAbout(awaiting?.about)
-      setAwaiting(undefined)
-      setNoteOpen(true)
     },
     onEscape: () => {
       setNoteOpen(false)
@@ -280,7 +308,8 @@ function EvaluatePage() {
     evaluator.addNote(target, `n${Date.now().toString(36)}`, {
       element: pick.element,
       note,
-      widths: [frameWidth],
+      // A web note names the width it was made at, and a terminal note the size, as `80x24`.
+      ...(terminal ? { sizes: [terminalSize.label] } : { widths: [frameWidth] }),
       ...(pick.selector === undefined ? {} : { selector: pick.selector }),
       ...(pick.region === undefined ? {} : { region: pick.region }),
       ...(pick.pattern === undefined ? {} : { pattern: pick.pattern }),
@@ -326,6 +355,9 @@ function EvaluatePage() {
     : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
   const site =
     run === undefined || run.site === null ? undefined : `${run.site}vision/${search.vision}/`
+  // On a wide screen the open panel covers the right edge, so a terminal, which is text that must
+  // not be hidden, is drawn in the room beside it.
+  const terminalInsets = wide && panelOpen ? { ...insets, right: PANEL + GAP * 2 } : insets
 
   return (
     <div
@@ -340,14 +372,37 @@ function EvaluatePage() {
         enter="vt-swap"
         exit="vt-swap"
         default="none">
-        <Stage
-          src={site}
-          width={frameWidth}
-          title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
-          frameRef={frame.ref}
-          insets={insets}
-          align={wide && panelOpen ? "start" : "center"}
-        />
+        {terminal ? (
+          <TerminalStage
+            url={frameOf(run, search.vision, terminalSize.width)?.url}
+            cols={terminalSize.width}
+            rows={terminalSize.height ?? 0}
+            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${terminalSize.label}, replayed`}
+            insets={terminalInsets}
+            marks={areaMarks}
+            draft={noteOpen ? draft?.pick.region : undefined}
+            onArea={(area: Area, at) =>
+              beginNote(
+                {
+                  kind: "area",
+                  element: area.element,
+                  region: area.region,
+                  anchor: { x: 0, y: 0 },
+                },
+                pointAnchor(at.x, at.y),
+              )
+            }
+          />
+        ) : (
+          <Stage
+            src={site}
+            width={frameWidth}
+            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
+            frameRef={frame.ref}
+            insets={insets}
+            align={wide && panelOpen ? "start" : "center"}
+          />
+        )}
       </ViewTransition>
 
       <div
@@ -371,24 +426,23 @@ function EvaluatePage() {
           onGo={goVision}
         />
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <Segmented
-          label="Width"
-          iconOnly
-          value={String(frameWidth)}
-          onValueChange={(value) => go({ width: Number(value) })}
-          choices={WIDTH_CHOICES}
+        <SizePicker
+          type={type}
+          label={terminal ? "Size" : "Width"}
+          width={frameWidth}
+          onWidth={(width) => go({ width })}
           className="shrink-0"
         />
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <Hint label="Note on the whole page">
+        <Hint label={`Note on the ${hints.whole.toLowerCase()}`}>
           <button
             type="button"
-            aria-label="Note on the whole page"
+            aria-label={`Note on the ${hints.whole.toLowerCase()}`}
             disabled={!canWrite}
             onClick={(event) => wholePage(event.currentTarget)}
             className={TOOL}>
             <IconFile aria-hidden size={18} className="text-ink-2" />
-            <span className="max-xl:hidden">Whole page</span>
+            <span className="max-xl:hidden">{hints.whole}</span>
           </button>
         </Hint>
         <ProgressSheet round={id} entries={entries} next={next} onGo={goVision} />
@@ -401,7 +455,7 @@ function EvaluatePage() {
           "absolute top-[4.25rem] left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full bg-ink py-1.5 pr-1.5 pl-4 text-[0.875rem] whitespace-nowrap text-bg shadow-panel transition-[opacity,translate] duration-[var(--dur-2)] ease-[var(--ease-out)]",
           awaiting === undefined && "pointer-events-none -translate-y-2 opacity-0",
         )}>
-        <span>Hold on the design where the answer belongs</span>
+        <span>{hints.awaiting}</span>
         <button
           type="button"
           onClick={() => setAwaiting(undefined)}
@@ -412,7 +466,7 @@ function EvaluatePage() {
 
       <button
         type="button"
-        aria-label={`Show the scoring panel: ${criterionLabel(criterion)}`}
+        aria-label={`Show the scoring panel: ${criterionLabel(criterion, type)}`}
         inert={!wide || panelOpen}
         onClick={() => setPanelOpen(true)}
         className={cn(
@@ -420,7 +474,7 @@ function EvaluatePage() {
           panelOpen && "pointer-events-none translate-x-2 scale-95 opacity-0",
         )}>
         <IconLayoutSidebarRightExpand aria-hidden size={18} className="shrink-0 text-ink-2" />
-        <span className="truncate">{criterionLabel(criterion)}</span>
+        <span className="truncate">{criterionLabel(criterion, type)}</span>
         <span className="shrink-0 t-label font-normal t-num text-ink-3">
           {stars === null ? "Not scored" : starWords(stars)}
         </span>
@@ -530,7 +584,7 @@ function EvaluatePage() {
                         type="button"
                         disabled={!reachable}
                         aria-current={at === index ? "step" : undefined}
-                        aria-label={`${at + 1}. ${criterionLabel(criterionId)}, ${done ? "scored" : "not scored"}`}
+                        aria-label={`${at + 1}. ${criterionLabel(criterionId, type)}, ${done ? "scored" : "not scored"}`}
                         onClick={() => step(at)}
                         className="group block w-full cursor-pointer py-1.5 outline-none disabled:cursor-not-allowed">
                         <span
@@ -559,10 +613,10 @@ function EvaluatePage() {
                 exit="vt-step"
                 default="none">
                 <div className="flex flex-col gap-3">
-                  <h2 className="t-section">{criterionLabel(criterion)}</h2>
+                  <h2 className="t-section">{criterionLabel(criterion, type)}</h2>
                   <div className="flex flex-wrap items-center justify-between gap-x-4">
                     <StarRating
-                      label={`Stars for ${criterionLabel(criterion)}`}
+                      label={`Stars for ${criterionLabel(criterion, type)}`}
                       value={stars}
                       disabled={!canWrite}
                       onValueChange={rate}
@@ -588,7 +642,8 @@ function EvaluatePage() {
                           {scaleWords(scoreToStars(score))}
                         </dt>
                         <dd className="t-body text-ink-2">
-                          {criterionOf(criterion)?.anchors[score] ?? SCALE_ANCHORS[score]}
+                          {criterionOf(criterion, type)?.anchors[score] ??
+                            scaleAnchorsOf(type)[score]}
                         </dd>
                       </div>
                     ))}
@@ -634,6 +689,7 @@ function EvaluatePage() {
                 points={points}
                 revealed={stars !== null}
                 canWrite={canWrite}
+                answerAt={hints.answerAt}
                 onReply={reply}
                 onPoint={(passage) => {
                   setAwaiting(passage)
@@ -649,8 +705,7 @@ function EvaluatePage() {
                   <span className="t-label font-normal t-num text-ink-3">{here.length}</span>
                 </div>
                 <p className={cn("t-body text-ink-2", here.length > 0 && "hidden")}>
-                  Hold on the design to note what is under the pointer; hold and drag to note an
-                  area.
+                  {hints.notes}
                 </p>
                 <ol className="-mx-3 flex flex-col">
                   {here.map((note) => (
@@ -686,7 +741,7 @@ function EvaluatePage() {
         open={noteOpen}
         draft={draft}
         anchor={anchor}
-        criterion={criterionLabel(criterion)}
+        criterion={criterionLabel(criterion, type)}
         onSave={saveNote}
         onClose={closeNote}
       />
