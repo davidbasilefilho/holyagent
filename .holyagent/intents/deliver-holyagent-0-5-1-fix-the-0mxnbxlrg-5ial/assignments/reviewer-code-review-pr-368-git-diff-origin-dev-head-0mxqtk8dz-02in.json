@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0mxqtk8dz-02in",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer of the benchmark type registry and TUI type",
+    "kind": "reader"
+  },
+  "slug": "review-pr-368-git-diff-origin-dev-head",
+  "objective": "Review PR #368 (git diff origin/dev...HEAD in /home/user/holyagent-types, generated dist excluded) for correctness, regressions on the web type, and safety of the TUI capture driver",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only. Run only targeted tests (bun test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes. The full suite and lint ran green in CI on this head."
+  ],
+  "criteria": [
+    {
+      "text": "Every way the web type's run, capture, export, judge or compare path changes result versus dev is reported with file:line and a concrete input",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Every defect in the type registry, the TUI spec, driver, capture, frames and replay (wrong frames, hangs, leaked processes, unsafe spawn or path handling, nondeterminism that breaks repeatable rounds) is reported with file:line and a concrete scenario",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Gaps where a TUI or registry branch has no test are listed",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:26:40.632Z"
+}
