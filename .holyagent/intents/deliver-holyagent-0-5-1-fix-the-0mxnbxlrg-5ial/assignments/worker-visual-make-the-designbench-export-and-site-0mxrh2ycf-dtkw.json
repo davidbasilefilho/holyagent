@@ -10,7 +10,7 @@
   },
   "slug": "make-the-designbench-export-and-site",
   "objective": "Make the designbench export and site show rounds of every benchmark type, starting with the terminal type: per-type gates, cell-sized pictures and terminal frames replayed in Geist Mono.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -54,5 +54,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxrh2cze-ru4w",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:25:06.231Z"
+  },
   "createdAt": "2026-12-17T11:25:05.247Z"
 }
