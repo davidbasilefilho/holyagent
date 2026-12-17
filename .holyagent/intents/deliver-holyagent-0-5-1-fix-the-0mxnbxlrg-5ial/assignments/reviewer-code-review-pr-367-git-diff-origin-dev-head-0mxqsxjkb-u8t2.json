@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-367-git-diff-origin-dev-head",
   "objective": "Review PR #367 (git diff origin/dev...HEAD in /home/user/holyagent-node, generated dist files excluded) for correctness and regressions: does each function in packages/core/src/platform behave the same under Bun and Node (exit codes, signals, missing files, encodings, stdin, spawn and shell quoting, glob and semver semantics, Windows paths), does the launcher and extension runtime discovery pick the right binary and quote it safely in model commands, and does the module-graph check catch every direct Bun use in the Node entry graph",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>, node --test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes."
@@ -35,5 +35,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:09:02.628Z"
+  },
   "createdAt": "2026-12-17T00:09:02.028Z"
 }
