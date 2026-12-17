@@ -16,6 +16,8 @@ import { NoActiveIntent, Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
 import { assignmentView, byId, intentView, oneLine } from "./views.ts"
 
+const SHIP_VALUES = "<version>|future|whenever"
+
 const openIntents = (snapshot: Snapshot) =>
   byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
 
@@ -95,6 +97,9 @@ const REMINDER_NOTES: ReadonlyArray<string> = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer",
 ]
 
+const SHIP_NOTE =
+  "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first"
+
 const GOAL_DRAFT_SHAPE =
   "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]"
 
@@ -111,8 +116,8 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     path: ["intent", "create"],
     usage: "intent create [--input <json>]",
     summary: "Create an Intent and put it in use",
-    input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
-    notes: GOAL_NOTES,
+    input: `{objective, requirements?: [text], ship?: ${SHIP_VALUES}, ${GOAL_DRAFT_SHAPE}}`,
+    notes: [SHIP_NOTE, ...GOAL_NOTES],
     flags: { input: "string" },
     positionals: 0,
     state: "create",
@@ -146,7 +151,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary:
       "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -154,6 +159,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
+      SHIP_NOTE,
       ...GOAL_NOTES,
     ],
     flags: { input: "string", material: "boolean", full: "boolean" },

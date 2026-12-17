@@ -398,7 +398,7 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "status": {
         const snapshot = yield* status(context, {})
         const notice = yield* cloudCheckoutNotice(call)
-        const view = statusFrom(snapshot, { spend: true })
+        const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })
         return notice === undefined ? view : { ...view, notice }
       }
       case "reconcile":
