@@ -90,6 +90,7 @@ export const createApiClient = (
           criterion: row.criterion,
           note: row.note,
           ...(row.widths === undefined ? {} : { widths: row.widths }),
+          ...(row.sizes === undefined ? {} : { sizes: row.sizes }),
           ...(row.region === undefined ? {} : { region: row.region }),
           ...(row.selector === undefined ? {} : { selector: row.selector }),
           ...(row.pattern === undefined ? {} : { pattern: row.pattern }),

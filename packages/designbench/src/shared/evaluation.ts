@@ -55,7 +55,7 @@ export interface ScoreRow {
   readonly updatedAt: number
 }
 
-/** A box on a capture, in pixels of the capture at the one width the note names. */
+/** A box on a capture, in pixels of the capture at the one width or size the note names. */
 export interface Region {
   readonly x: number
   readonly y: number
@@ -83,7 +83,10 @@ export interface NoteRow {
   readonly criterion: string
   readonly element: string
   readonly note: string
+  /** The web widths in pixels the note is about; absent means every width. */
   readonly widths?: ReadonlyArray<number>
+  /** The terminal sizes, as `80x24`, the note is about; absent means every size. */
+  readonly sizes?: ReadonlyArray<string>
   readonly region?: Region
   readonly selector?: string
   readonly pattern?: string

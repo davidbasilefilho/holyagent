@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
+import { decodeEvaluation } from "../../../scripts/benchmark/scores.ts"
 import { recordCollaborator, resolveAccess, RECHECK_MS } from "../src/server/access.ts"
 import { createApp } from "../src/server/app.ts"
 import type { RequestContext } from "../src/server/context.ts"
@@ -478,5 +479,127 @@ describe("the order of criteria and the statuses", () => {
       { topic: "scores", op: "put", id: SCORE_ID },
       { topic: "notes", op: "put", id: NOTE_ID },
     ])
+  })
+})
+
+describe("a terminal round's evaluation", () => {
+  const ROUND = "2026-12-tui-1"
+  const RUN = "holyagent-tui-r1"
+  const NOTE = {
+    id: "n-term0001",
+    element: "Timeline hours",
+    criterion: "layout",
+    note: "The last hours hide behind the footer.",
+    sizes: ["80x24"],
+    region: { x: 19.2, y: 20, width: 96, height: 60 },
+  }
+  const noteBody = (note: object) => ({
+    round: ROUND,
+    condition: "holyagent",
+    runId: RUN,
+    vision: 1,
+    note,
+  })
+  const noteId = (id: string) => noteKey(MAINTAINER_ID, ROUND, "holyagent", 1, id)
+
+  /** Scores every criterion of every vision of one run of a round, in the rubric's order. */
+  const scoreRun = async (
+    call: Awaited<ReturnType<typeof setup>>["call"],
+    round: string,
+    runId: string,
+  ) => {
+    for (const vision of [1, 2, 3, 4, 5])
+      for (const criterion of CRITERION_IDS) {
+        const id = scoreKey(MAINTAINER_ID, round, "holyagent", vision, criterion)
+        const put = await call("PUT", `/api/scores/${id}`, {
+          round,
+          condition: "holyagent",
+          runId,
+          vision,
+          criterion,
+          stars: 3.5,
+        })
+        expect(put.status).toBe(200)
+      }
+  }
+
+  test("a note keeps the terminal size it is on, with its region", async () => {
+    const { call } = await setup({ user: maintainer })
+    const put = await call("PUT", `/api/notes/${noteId(NOTE.id)}`, noteBody(NOTE))
+    expect(put.status).toBe(200)
+    expect(await put.json()).toMatchObject({ sizes: ["80x24"], region: NOTE.region })
+    const [row] = await (await call("GET", "/api/notes")).json()
+    expect(row).toMatchObject({ noteId: NOTE.id, sizes: ["80x24"], region: NOTE.region })
+    expect(row.widths).toBeUndefined()
+  })
+
+  test("a note names terminal sizes or web widths, and a region needs the one size it is drawn on", async () => {
+    const { call } = await setup({ user: maintainer })
+    const both = noteBody({ ...NOTE, widths: [375] })
+    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, both)).status).toBe(400)
+    const twoSizes = noteBody({ ...NOTE, sizes: ["80x24", "120x40"] })
+    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, twoSizes)).status).toBe(400)
+    const everySize = { ...NOTE, sizes: undefined, region: undefined }
+    expect((await call("PUT", `/api/notes/${noteId(NOTE.id)}`, noteBody(everySize))).status).toBe(
+      200,
+    )
+  })
+
+  test("is exported as a human evaluation of the terminal rubric that the benchmark decodes, sizes included", async () => {
+    const { call } = await setup({ user: maintainer })
+    await scoreRun(call, ROUND, RUN)
+    await call("PUT", `/api/notes/${noteId(NOTE.id)}`, noteBody(NOTE))
+    const response = await call("GET", `/api/export/${ROUND}`)
+    expect(response.status).toBe(200)
+    const exported = await response.json()
+    const decoded = await Effect.runPromise(
+      decodeEvaluation("human/export.json", JSON.stringify(exported.evaluation)),
+    )
+    expect(decoded).toMatchObject({
+      category: "tui",
+      rubric: "tui-v1",
+      evaluator: { kind: "human" },
+    })
+    expect(decoded.runs.map((run) => run.runId)).toEqual([RUN])
+    expect(decoded.runs[0]?.visions[0]?.elementNotes).toEqual([
+      expect.objectContaining({
+        id: NOTE.id,
+        element: "Timeline hours",
+        sizes: ["80x24"],
+        region: NOTE.region,
+      }),
+    ])
+  }, 30_000)
+
+  test("a web round is still exported as web-v1 with its widths", async () => {
+    const { call } = await setup({ user: maintainer })
+    await scoreRun(call, "2026-12-web-2", "holyagent-web-r1")
+    await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
+    const exported = await (await call("GET", "/api/export/2026-12-web-2")).json()
+    const decoded = await Effect.runPromise(
+      decodeEvaluation("human/export.json", JSON.stringify(exported.evaluation)),
+    )
+    expect(decoded).toMatchObject({ category: "web", rubric: "web-v1" })
+    expect(decoded.runs[0]?.visions[1]?.elementNotes[0]).toMatchObject({
+      widths: [375],
+      region: { x: 12, y: 40, width: 120, height: 48 },
+    })
+  }, 30_000)
+
+  test("scoring out of order names the terminal rubric's label for the criterion still to score", async () => {
+    const { call } = await setup({ user: maintainer })
+    const body = { round: ROUND, condition: "holyagent", runId: RUN, vision: 1, stars: 3 }
+    // Placement is the sixth criterion; the seventh is refused until it is scored.
+    for (const criterion of CRITERION_IDS.slice(0, 5)) {
+      const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, criterion)
+      expect((await call("PUT", `/api/scores/${id}`, { ...body, criterion })).status).toBe(200)
+    }
+    const seventh = CRITERION_IDS[6] ?? ""
+    const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, seventh)
+    const early = await call("PUT", `/api/scores/${id}`, { ...body, criterion: seventh })
+    expect(early.status).toBe(409)
+    expect((await early.json()).detail).toBe(
+      "score Placement and key hints first: criteria are scored in order",
+    )
   })
 })

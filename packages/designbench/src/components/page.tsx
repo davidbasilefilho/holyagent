@@ -73,7 +73,7 @@ export function Section({
         <h2 id={id} className="t-section">
           {title}
         </h2>
-        <div className={cn("flex items-center gap-2", aside === undefined && "hidden")}>
+        <div className={cn("flex flex-wrap items-center gap-2", aside === undefined && "hidden")}>
           {aside}
         </div>
       </div>

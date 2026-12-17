@@ -22,6 +22,7 @@ const memoryDatabase = () => {
 
 const round = (id: string): RoundRow => ({
   id,
+  type: "web",
   invalid: null,
   verdict: "baseline",
   verdictSource: "margin",

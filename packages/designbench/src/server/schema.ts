@@ -118,9 +118,10 @@ export const humanScores = sqliteTable(
 )
 
 /**
- * A remark about one element of one vision: the dev schema's element note, with `widths`, `region`
- * and `about` stored as JSON text. `noteId` is the note's stable name, unique in its vision, and
- * `id` the key derived from it and the columns that locate it.
+ * A remark about one element of one vision: the dev schema's element note, with `widths`, `sizes`
+ * (a terminal's, as `80x24`), `region` and `about` stored as JSON text. `noteId` is the note's
+ * stable name, unique in its vision, and `id` the key derived from it and the columns that locate
+ * it.
  */
 export const humanNotes = sqliteTable(
   "human_notes",
@@ -136,6 +137,7 @@ export const humanNotes = sqliteTable(
     element: text("element").notNull(),
     note: text("note").notNull(),
     widths: text("widths"),
+    sizes: text("sizes"),
     region: text("region"),
     selector: text("selector"),
     pattern: text("pattern"),

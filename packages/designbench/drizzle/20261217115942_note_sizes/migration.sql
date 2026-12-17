@@ -1,0 +1,1 @@
+ALTER TABLE `human_notes` ADD `sizes` text;

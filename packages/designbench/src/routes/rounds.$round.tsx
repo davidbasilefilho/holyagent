@@ -37,9 +37,10 @@ import { formatWhen, shortCommit } from "../lib/format.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { previousOf, visibleRounds } from "../lib/rounds.ts"
 import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { VISIONS, WIDTHS } from "../shared/benchmark.ts"
+import { VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
+import { ALL_WIDTHS, sizeOf, typeInfo } from "../shared/types.ts"
 
 const TABS = ["summary", "judge", "gates", "captures"] as const
 
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/rounds/$round")({
   validateSearch: (search: Record<string, unknown>) => ({
     tab: oneOf(search.tab, TABS, "summary"),
     vision: oneOfNumber(search.vision, VISIONS, 1),
-    width: oneOfNumber(search.width, WIDTHS, 1280),
+    width: oneOfNumber(search.width, ALL_WIDTHS, 1280),
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
   search: { middlewares: [stripSearchParams({ tab: "summary", vision: 1, width: 1280 })] },
@@ -73,7 +74,8 @@ function Outcome({ round }: { readonly round: RoundRow }) {
           </span>
           <ScoreBar score={round.scores[condition]} condition={condition} className="h-2" />
           <span className="t-label font-normal t-num">
-            {round.gates[condition]?.passed ?? 0} of 6 gates passed
+            {round.gates[condition]?.passed ?? 0}
+            {` of ${round.gates[condition]?.total ?? typeInfo(round.type).gates.length} gates passed`}
           </span>
         </div>
       ))}
@@ -198,7 +200,7 @@ function RoundPage() {
             panel: (
               <div className="flex flex-col gap-12">
                 <Section id="criteria" title="Criterion means across the five visions">
-                  <CriteriaTable runs={runs} />
+                  <CriteriaTable type={round.type} runs={runs} />
                 </Section>
                 <Section id="runs" title="How each run went">
                   <RunFacts runs={runs} />
@@ -214,6 +216,7 @@ function RoundPage() {
               <Section id="judge" title={`Vision ${search.vision}`} aside={visionPicker}>
                 <ViewTransition key={search.vision} enter="vt-swap" exit="vt-swap" default="none">
                   <JudgeReport
+                    type={round.type}
                     round={round.id}
                     vision={search.vision}
                     scores={data.judgeScores.filter((row) => row.round === id)}
@@ -227,7 +230,7 @@ function RoundPage() {
             value: "gates",
             label: "Gates",
             icon: <IconShieldCheck aria-hidden size={18} />,
-            panel: <GatesTable runs={runs} />,
+            panel: <GatesTable type={round.type} runs={runs} />,
           },
           {
             value: "captures",
@@ -236,9 +239,10 @@ function RoundPage() {
             panel: (
               <Section id="captures" title={`Vision ${search.vision}`} aside={visionPicker}>
                 <RoundCaptures
+                  type={round.type}
                   runs={runs}
                   vision={search.vision}
-                  width={search.width}
+                  width={sizeOf(round.type, search.width).width}
                   onWidth={(width) => set({ width })}
                 />
               </Section>

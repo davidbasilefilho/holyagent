@@ -20,6 +20,8 @@ import {
 } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow, StoredStatus } from "../shared/evaluation.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
+import { rubricVersion, typeOfRun } from "../shared/types.ts"
+import type { TypeId } from "../shared/types.ts"
 import type { Db } from "./d1.ts"
 import { BadRequest, Conflict, NotFound, ServerFailure } from "./errors.ts"
 import { humanNotes, humanScores, humanStatuses } from "./schema.ts"
@@ -85,6 +87,7 @@ const parseJson = <A, I>(schema: Schema.Codec<A, I>, text: string | null) =>
 const toNoteRow = (row: typeof humanNotes.$inferSelect): Effect.Effect<NoteRow, ServerFailure> =>
   Effect.gen(function* () {
     const widths = yield* parseJson(Schema.Array(Schema.Number), row.widths)
+    const sizes = yield* parseJson(Schema.Array(Schema.String), row.sizes)
     const region = yield* parseJson(Region, row.region)
     const about = yield* parseJson(Reply, row.about)
     return {
@@ -99,6 +102,7 @@ const toNoteRow = (row: typeof humanNotes.$inferSelect): Effect.Effect<NoteRow, 
       element: row.element,
       note: row.note,
       ...(widths === undefined ? {} : { widths }),
+      ...(sizes === undefined ? {} : { sizes }),
       ...(region === undefined ? {} : { region }),
       ...(row.selector === null ? {} : { selector: row.selector }),
       ...(row.pattern === null ? {} : { pattern: row.pattern }),
@@ -179,7 +183,7 @@ export const putScore = (
       const first = CRITERION_IDS.find((criterion) => !scored.has(criterion)) ?? write.criterion
       return yield* new Conflict({
         reason: "out-of-order",
-        detail: `score ${criterionLabel(first)} first: criteria are scored in order`,
+        detail: `score ${criterionLabel(first, typeOfRun(write.runId) ?? "web")} first: criteria are scored in order`,
       })
     }
     const updatedAt = new Date()
@@ -282,6 +286,7 @@ export const putNote = (
       element: note.element,
       note: note.note,
       widths: note.widths === undefined ? null : JSON.stringify(note.widths),
+      sizes: note.sizes === undefined ? null : JSON.stringify(note.sizes),
       region: note.region === undefined ? null : JSON.stringify(note.region),
       selector: note.selector ?? null,
       pattern: note.pattern ?? null,
@@ -493,6 +498,7 @@ export const buildExport = (
               criterion: row.criterion,
               note: row.note,
               ...(row.widths === undefined ? {} : { widths: row.widths }),
+              ...(row.sizes === undefined ? {} : { sizes: row.sizes }),
               ...(row.region === undefined ? {} : { region: row.region }),
               ...(row.selector === undefined ? {} : { selector: row.selector }),
               ...(row.pattern === undefined ? {} : { pattern: row.pattern }),
@@ -502,10 +508,12 @@ export const buildExport = (
         }),
       })
     }
+    // Every run of a round is of one type, which its name carries; a name that does not say is web.
+    const type: TypeId = typeOfRun(byRun.keys().next().value ?? "") ?? "web"
     const evaluation = yield* decode(Evaluation, {
       schemaVersion: 1,
-      category: "web",
-      rubric: "web-v1",
+      category: type,
+      rubric: rubricVersion(type),
       evaluator: { kind: "human", id: name },
       runs,
     })
