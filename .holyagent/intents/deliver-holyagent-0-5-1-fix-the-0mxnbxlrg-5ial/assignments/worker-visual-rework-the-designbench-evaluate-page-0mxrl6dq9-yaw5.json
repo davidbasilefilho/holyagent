@@ -10,7 +10,7 @@
   },
   "slug": "rework-the-designbench-evaluate-page",
   "objective": "Rework the designbench Evaluate page from the maintainer's feedback: aligned frame, no Whole page button, a working hold-and-drag area note, even tab spacing, a HolyAgent-only queue compared against the baseline, and five plain criterion groups.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -58,5 +58,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T13:19:44.482Z"
+  },
   "createdAt": "2026-12-17T13:19:43.617Z"
 }
