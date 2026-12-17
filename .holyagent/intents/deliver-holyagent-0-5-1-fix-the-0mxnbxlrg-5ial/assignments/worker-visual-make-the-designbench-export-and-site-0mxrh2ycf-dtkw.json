@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxrh2ycf-dtkw",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "designbench visual writer",
+    "kind": "visual",
+    "focus": "typed benchmark rounds"
+  },
+  "slug": "make-the-designbench-export-and-site",
+  "objective": "Make the designbench export and site show rounds of every benchmark type, starting with the terminal type: per-type gates, cell-sized pictures and terminal frames replayed in Geist Mono.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
+    "Prefer CI over local runs: run only the targeted tests of what you change, with nice; full suite, repo-wide lint, type-check and format check are left to CI.",
+    "Third-party reference-site screenshots stay private. The benchmark never reads or copies the login token.",
+    "The machine is shared with a running benchmark round: keep dev servers and builds short and stop what you start."
+  ],
+  "criteria": [
+    {
+      "text": "export-data.ts exports a typed (terminal) capture report without throwing: gates come from the type's spec with its labels, screenshots keep height and unit, and frame and interaction files are copied",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "web rounds 1 to 4 export and render exactly as before (existing designbench tests pass, rows unchanged for web)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "the round, compare and evaluate pages show a terminal run's own gates and its frames replayed cell for cell in Geist Mono at 80x24, 120x40 and 160x50, checked on a rendered fixture at desktop and phone widths",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a test exports a fixture terminal round and fails on the current code",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Effect and Effect Schema at boundaries, JSDoc on exports, no conditional mounting (tests/conditional-mounting.test.ts), Tabler icons, existing component set",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/designbench",
+    "scripts/benchmark/schema.ts",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxrh2cze-ru4w",
+  "createdAt": "2026-12-17T11:25:05.247Z"
+}
