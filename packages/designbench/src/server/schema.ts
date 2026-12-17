@@ -86,11 +86,11 @@ export const authConfig = sqliteTable("auth_config", {
 })
 
 /**
- * One star rating of one criterion of one vision of one run, as the 0 to 1000 score of the dev
- * schema. `evaluator` is the immutable GitHub account id of the person it belongs to, because a
- * login can be renamed and re-registered; `writer` is the login that account wrote it under, so the
- * collaborator behind every score stays on record. `id` is derived from the other columns so a
- * rating is written once and then replaced.
+ * One star rating of one criterion group of one vision of one run (a criterion, for a score saved
+ * before groups), as the 0 to 1000 score of the dev schema. `evaluator` is the immutable GitHub
+ * account id of the person it belongs to, because a login can be renamed and re-registered;
+ * `writer` is the login that account wrote it under, so the collaborator behind every score stays
+ * on record. `id` is derived from the other columns so a rating is written once and then replaced.
  */
 export const humanScores = sqliteTable(
   "human_scores",
@@ -103,6 +103,9 @@ export const humanScores = sqliteTable(
     vision: integer("vision").notNull(),
     criterion: text("criterion").notNull(),
     score: integer("score").notNull(),
+    // How the vision compares with the baseline's of the same number, for a group's score: `worse`,
+    // `equal` or `better`. Empty for a criterion score saved before groups, and until it is chosen.
+    versus: text("versus"),
     writer: text("writer").notNull().default(""),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },

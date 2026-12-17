@@ -47,7 +47,9 @@ export interface Mark {
 
 /**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
- * saved or dismissed, and to scroll one saved note into view.
+ * saved or dismissed, to scroll one saved note into view, to scroll to where the other design in a
+ * side-by-side comparison is, and to stop annotating (the baseline beside the design being
+ * evaluated is only looked at).
  */
 export type ToFrame =
   | {
@@ -57,12 +59,25 @@ export type ToFrame =
     }
   | { readonly channel: typeof CHANNEL; readonly type: "clear" }
   | { readonly channel: typeof CHANNEL; readonly type: "reveal"; readonly id: string }
+  | {
+      readonly channel: typeof CHANNEL
+      readonly type: "scroll"
+      readonly x: number
+      readonly y: number
+    }
+  | { readonly channel: typeof CHANNEL; readonly type: "passive" }
 
 /** What the design tells the page. */
 export type FromFrame =
   | { readonly channel: typeof CHANNEL; readonly type: "ready" }
   | { readonly channel: typeof CHANNEL; readonly type: "pick"; readonly pick: Pick }
   | { readonly channel: typeof CHANNEL; readonly type: "escape" }
+  | {
+      readonly channel: typeof CHANNEL
+      readonly type: "scroll"
+      readonly x: number
+      readonly y: number
+    }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -111,6 +126,7 @@ export const isPick = (value: unknown): value is Pick =>
 export const isFromFrame = (data: unknown): data is FromFrame => {
   if (!isRecord(data) || data["channel"] !== CHANNEL) return false
   if (data["type"] === "ready" || data["type"] === "escape") return true
+  if (data["type"] === "scroll") return isNumber(data["x"]) && isNumber(data["y"])
   return data["type"] === "pick" && isPick(data["pick"])
 }
 
@@ -121,7 +137,11 @@ export const isToFrame = (data: unknown): data is ToFrame => {
     typeof message === "object" &&
     message !== null &&
     message.channel === CHANNEL &&
-    (message.type === "marks" || message.type === "clear" || message.type === "reveal")
+    (message.type === "marks" ||
+      message.type === "clear" ||
+      message.type === "reveal" ||
+      message.type === "scroll" ||
+      message.type === "passive")
   )
 }
 
@@ -130,6 +150,14 @@ export const HOLD_MS = 420
 
 /** How far a held press moves before it draws an area instead of picking a component. */
 export const DRAG_PX = 6
+
+/**
+ * Whether a press that moves before it has been held long enough draws an area at once. A mouse or
+ * a pen drags to draw, unless the press began on a control or something draggable, whose own drag
+ * it keeps; a finger that moves is scrolling, so it draws only after a hold.
+ */
+export const drawsAreaOnDrag = (pointerType: string, startedOnControl: boolean): boolean =>
+  pointerType !== "touch" && !startedOnControl
 
 /** The share of the viewport a component must cover in both directions to mean the whole page. */
 export const PAGE_SHARE = 0.9

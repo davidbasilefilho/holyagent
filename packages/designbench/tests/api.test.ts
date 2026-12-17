@@ -11,6 +11,7 @@ import type { WorkerEnv } from "../src/server/env.ts"
 import type { SessionUser } from "../src/server/guard.ts"
 import type { LiveMessage } from "../src/server/live.ts"
 import { AUTOMATIC_RULE, noteKey, scoreKey, statusKey } from "../src/shared/evaluation.ts"
+import { GROUP_IDS } from "../src/shared/groups.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { migratedD1 } from "./d1.ts"
 
@@ -21,10 +22,10 @@ const SCORE_BODY = {
   condition: "holyagent",
   runId: "holyagent-web-r1",
   vision: 2,
-  criterion: "design-system",
+  criterion: "look",
   stars: 4,
 }
-const SCORE_ID = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "design-system")
+const SCORE_ID = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "look")
 const NOTE_ID = noteKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "n-abc12345")
 const NOTE_BODY = {
   round: "2026-12-web-2",
@@ -193,7 +194,7 @@ describe("every write goes through the one check", () => {
       user: stranger,
       env: { DESIGNBENCH_ALLOWED_LOGIN: "Someone-Else", DESIGNBENCH_ALLOWED_GITHUB_ID: "7" },
     })
-    const id = scoreKey("7", "2026-12-web-2", "holyagent", 2, "design-system")
+    const id = scoreKey("7", "2026-12-web-2", "holyagent", 2, "look")
     const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
     expect(response.status).toBe(200)
   })
@@ -262,7 +263,7 @@ describe("the maintainer's evaluator writes", () => {
       id: SCORE_ID,
       score: 500,
       vision: 2,
-      criterion: "design-system",
+      criterion: "look",
     })
   })
 
@@ -325,7 +326,7 @@ describe("the maintainer's evaluator writes", () => {
 })
 
 describe("collaborators of the repository", () => {
-  const ANA_ID = scoreKey("4242", "2026-12-web-2", "holyagent", 2, "design-system")
+  const ANA_ID = scoreKey("4242", "2026-12-web-2", "holyagent", 2, "look")
 
   /** Stores Ana's user and a session of hers, the way a sign-in would. */
   const signedIn = (binding: Awaited<ReturnType<typeof migratedD1>>) => {
@@ -368,7 +369,7 @@ describe("collaborators of the repository", () => {
     const { call, db } = await setup({ user: collaborator })
     await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "admin", Date.now()))
     expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(400)
-    const byLogin = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
+    const byLogin = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "look")
     expect((await call("PUT", `/api/scores/${byLogin}`, SCORE_BODY)).status).toBe(400)
   })
 
@@ -434,21 +435,49 @@ describe("collaborators of the repository", () => {
   })
 })
 
-describe("the order of criteria and the statuses", () => {
-  test("a criterion is refused until every one before it is scored", async () => {
+describe("the order of groups and the statuses", () => {
+  test("a group is refused until every one before it is scored, stars and comparison both", async () => {
     const { call } = await setup({ user: maintainer })
-    const second = CRITERION_IDS[1] ?? ""
+    const second = GROUP_IDS[1] ?? ""
     const id = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, second)
     const early = await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })
     expect(early.status).toBe(409)
     expect((await early.json()).error).toBe("out-of-order")
+    // Stars alone leave the first group unfinished: it has no comparison with the baseline yet.
     expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(200)
+    expect(
+      (await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })).status,
+    ).toBe(409)
+    expect(
+      (await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, versus: "better" })).status,
+    ).toBe(200)
     expect(
       (await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })).status,
     ).toBe(200)
   })
 
-  test("a vision is marked to revisit at any time, and evaluated only once every criterion is scored", async () => {
+  test("a comparison with the baseline is stored with the group's stars and kept when the stars change", async () => {
+    const { call } = await setup({ user: maintainer })
+    const put = await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, versus: "worse" })
+    expect(put.status).toBe(200)
+    expect(await put.json()).toMatchObject({ criterion: "look", score: 800, versus: "worse" })
+    const restarred = await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, stars: 2 })
+    expect(await restarred.json()).toMatchObject({ score: 400, versus: "worse" })
+    const [row] = await (await call("GET", "/api/scores")).json()
+    expect(row).toMatchObject({ score: 400, versus: "worse" })
+    expect(
+      (await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, versus: "same" })).status,
+    ).toBe(400)
+  })
+
+  test("a score is written for a group, not for one of the judge's criteria", async () => {
+    const { call } = await setup({ user: maintainer })
+    const id = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "contrast")
+    const refused = await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: "contrast" })
+    expect(refused.status).toBe(400)
+  })
+
+  test("a vision is marked to revisit at any time, and evaluated only once every group is scored", async () => {
     const { call } = await setup({ user: maintainer })
     const id = statusKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2)
     const body = {
@@ -502,14 +531,14 @@ describe("a terminal round's evaluation", () => {
   })
   const noteId = (id: string) => noteKey(MAINTAINER_ID, ROUND, "holyagent", 1, id)
 
-  /** Scores every criterion of every vision of one run of a round, in the rubric's order. */
+  /** Scores every group of every vision of one run of a round, in order, each against the baseline. */
   const scoreRun = async (
     call: Awaited<ReturnType<typeof setup>>["call"],
     round: string,
     runId: string,
   ) => {
     for (const vision of [1, 2, 3, 4, 5])
-      for (const criterion of CRITERION_IDS) {
+      for (const criterion of GROUP_IDS) {
         const id = scoreKey(MAINTAINER_ID, round, "holyagent", vision, criterion)
         const put = await call("PUT", `/api/scores/${id}`, {
           round,
@@ -518,6 +547,7 @@ describe("a terminal round's evaluation", () => {
           vision,
           criterion,
           stars: 3.5,
+          versus: "better",
         })
         expect(put.status).toBe(200)
       }
@@ -561,6 +591,8 @@ describe("a terminal round's evaluation", () => {
       evaluator: { kind: "human" },
     })
     expect(decoded.runs.map((run) => run.runId)).toEqual([RUN])
+    expect(decoded.runs[0]?.visions[0]?.groups?.feel).toEqual({ score: 700, versus: "better" })
+    expect(decoded.runs[0]?.visions[0]?.criteria.motion.score).toBe(700)
     expect(decoded.runs[0]?.visions[0]?.elementNotes).toEqual([
       expect.objectContaining({
         id: NOTE.id,
@@ -586,20 +618,143 @@ describe("a terminal round's evaluation", () => {
     })
   }, 30_000)
 
-  test("scoring out of order names the terminal rubric's label for the criterion still to score", async () => {
+  test("scoring out of order names the group still to score", async () => {
     const { call } = await setup({ user: maintainer })
-    const body = { round: ROUND, condition: "holyagent", runId: RUN, vision: 1, stars: 3 }
-    // Placement is the sixth criterion; the seventh is refused until it is scored.
-    for (const criterion of CRITERION_IDS.slice(0, 5)) {
-      const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, criterion)
-      expect((await call("PUT", `/api/scores/${id}`, { ...body, criterion })).status).toBe(200)
+    const body = {
+      round: ROUND,
+      condition: "holyagent",
+      runId: RUN,
+      vision: 1,
+      stars: 3,
+      versus: "equal",
     }
-    const seventh = CRITERION_IDS[6] ?? ""
-    const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, seventh)
-    const early = await call("PUT", `/api/scores/${id}`, { ...body, criterion: seventh })
-    expect(early.status).toBe(409)
-    expect((await early.json()).detail).toBe(
-      "score Placement and key hints first: criteria are scored in order",
+    // The first group is scored; the third is refused until the second is.
+    const first = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, "look")
+    expect((await call("PUT", `/api/scores/${first}`, { ...body, criterion: "look" })).status).toBe(
+      200,
     )
+    const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 1, "adapts")
+    const early = await call("PUT", `/api/scores/${id}`, { ...body, criterion: "adapts" })
+    expect(early.status).toBe(409)
+    expect((await early.json()).detail).toBe("score Layout first: groups are scored in order")
+  })
+})
+
+describe("the groups a person scores, stored and exported", () => {
+  const ROUND = "2026-12-web-2"
+  const scoreAll = async (
+    call: Awaited<ReturnType<typeof setup>>["call"],
+    runId: string,
+    versusOf: (group: string) => string | undefined = () => "equal",
+  ) => {
+    for (const vision of [1, 2, 3, 4, 5])
+      for (const criterion of GROUP_IDS) {
+        const id = scoreKey(MAINTAINER_ID, ROUND, "holyagent", vision, criterion)
+        const versus = versusOf(criterion)
+        const put = await call("PUT", `/api/scores/${id}`, {
+          round: ROUND,
+          condition: "holyagent",
+          runId,
+          vision,
+          criterion,
+          stars: 4,
+          ...(versus === undefined ? {} : { versus }),
+        })
+        // A group without a comparison leaves the ones after it refused, which the test expects.
+        if (versus !== undefined) expect(put.status).toBe(200)
+      }
+  }
+
+  test("an export carries the groups with their comparison, and each criterion the score of its group", async () => {
+    const { call } = await setup({ user: maintainer })
+    await scoreAll(call, "holyagent-web-r1", (group) => (group === "feel" ? "worse" : "better"))
+    const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
+    const decoded = await Effect.runPromise(
+      decodeEvaluation("human/export.json", JSON.stringify(exported.evaluation)),
+    )
+    const vision = decoded.runs[0]?.visions[2]
+    expect(vision?.groups).toEqual({
+      look: { score: 800, versus: "better" },
+      arrangement: { score: 800, versus: "better" },
+      adapts: { score: 800, versus: "better" },
+      feel: { score: 800, versus: "worse" },
+      brief: { score: 800, versus: "better" },
+    })
+    expect(Object.values(vision?.criteria ?? {}).map((criterion) => criterion.score)).toEqual(
+      Array.from({ length: CRITERION_IDS.length }, () => 800),
+    )
+  }, 30_000)
+
+  test("an export is refused while a group still lacks its comparison, naming how many scores are missing", async () => {
+    const { call } = await setup({ user: maintainer })
+    await scoreAll(call, "holyagent-web-r1", (group) => (group === "brief" ? undefined : "equal"))
+    const response = await call("GET", `/api/export/${ROUND}`)
+    expect(response.status).toBe(409)
+    expect((await response.json()).detail).toBe(
+      "the evaluation has gaps: holyagent-web-r1 lacks 5 of 25 scores",
+    )
+  }, 30_000)
+
+  test("a note made under a group is kept with it, and exported", async () => {
+    const { call } = await setup({ user: maintainer })
+    const put = await call("PUT", `/api/notes/${NOTE_ID}`, {
+      ...NOTE_BODY,
+      note: { ...NOTE_BODY.note, criterion: "arrangement", about: undefined },
+    })
+    expect(put.status).toBe(200)
+    expect((await (await call("GET", "/api/notes")).json())[0]).toMatchObject({
+      criterion: "arrangement",
+    })
+    await scoreAll(call, "holyagent-web-r1")
+    const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
+    expect(exported.evaluation.runs[0].visions[1].elementNotes[0].criterion).toBe("arrangement")
+  }, 30_000)
+
+  test("scores saved before groups stay readable and a run of them still exports by criterion", async () => {
+    const { call, binding } = await setup({ user: maintainer })
+    const now = Date.now()
+    for (const vision of [1, 2, 3, 4, 5])
+      for (const criterion of CRITERION_IDS)
+        binding.sqlite.exec(
+          `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, writer, updated_at)
+           VALUES ('${scoreKey(MAINTAINER_ID, ROUND, "baseline", vision, criterion)}', '${MAINTAINER_ID}', '${ROUND}', 'baseline-web-r1', 'baseline', ${vision}, '${criterion}', 600, 'davidbasilefilho', ${now})`,
+        )
+    const rows = await (await call("GET", "/api/scores")).json()
+    expect(rows).toHaveLength(75)
+    expect(rows[0]).toMatchObject({ condition: "baseline", score: 600 })
+    expect(rows[0].versus).toBeUndefined()
+    await scoreAll(call, "holyagent-web-r1")
+    const exported = await (await call("GET", `/api/export/${ROUND}`)).json()
+    const decoded = await Effect.runPromise(
+      decodeEvaluation("human/export.json", JSON.stringify(exported.evaluation)),
+    )
+    const byRun = Object.fromEntries(decoded.runs.map((run) => [run.runId, run]))
+    expect(byRun["baseline-web-r1"]?.visions[0]?.groups).toBeUndefined()
+    expect(byRun["baseline-web-r1"]?.visions[0]?.criteria["motion"]?.score).toBe(600)
+    expect(byRun["holyagent-web-r1"]?.visions[0]?.groups?.feel?.score).toBe(800)
+  }, 30_000)
+
+  test("a vision is evaluated once its five groups have their stars and comparison", async () => {
+    const { call } = await setup({ user: maintainer })
+    const id = statusKey(MAINTAINER_ID, ROUND, "holyagent", 2)
+    const body = { round: ROUND, condition: "holyagent", runId: "holyagent-web-r1", vision: 2 }
+    for (const criterion of GROUP_IDS) {
+      const score = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, criterion)
+      await call("PUT", `/api/scores/${score}`, { ...SCORE_BODY, criterion, versus: "equal" })
+    }
+    expect((await call("PUT", `/api/statuses/${id}`, { ...body, status: "done" })).status).toBe(200)
+  })
+
+  test("only the last scored group can be cleared, so no gap opens", async () => {
+    const { call } = await setup({ user: maintainer })
+    for (const criterion of ["look", "arrangement"]) {
+      const score = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, criterion)
+      await call("PUT", `/api/scores/${score}`, { ...SCORE_BODY, criterion, versus: "equal" })
+    }
+    const first = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "look")
+    const second = scoreKey(MAINTAINER_ID, ROUND, "holyagent", 2, "arrangement")
+    expect((await call("DELETE", `/api/scores/${first}`)).status).toBe(409)
+    expect((await call("DELETE", `/api/scores/${second}`)).status).toBe(200)
+    expect((await call("DELETE", `/api/scores/${first}`)).status).toBe(200)
   })
 })

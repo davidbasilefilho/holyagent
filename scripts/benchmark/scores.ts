@@ -25,6 +25,54 @@ export const CriterionId = Schema.Literals(CRITERION_IDS)
 /** The id of a criterion. */
 export type CriterionId = typeof CriterionId.Type
 
+/**
+ * The five groups a person scores, each spanning some of the judge's 15 criteria: a person judges a
+ * vision's look, layout, adaptation, feel and fit to the brief, not fifteen separate lines. The ids
+ * differ from the labels where a criterion shares the name (`arrangement` is the Layout group,
+ * `layout` the criterion), so a stored score names one or the other. `packages/designbench/src/
+ * shared/groups.ts` words each group's description, and a test keeps the two lists equal.
+ */
+export const GROUPS = [
+  { id: "look", label: "Look", criteria: ["design-system", "contrast"] },
+  {
+    id: "arrangement",
+    label: "Layout",
+    criteria: ["composition", "layout", "spacing", "hierarchy", "placement", "density"],
+  },
+  { id: "adapts", label: "Adapts", criteria: ["responsiveness", "accessibility"] },
+  { id: "feel", label: "Feel", criteria: ["interactivity", "motion", "data-feedback"] },
+  { id: "brief", label: "Brief", criteria: ["brief-fit", "distinctness"] },
+] as const
+
+/** The ids of {@link GROUPS}, in the order a person scores them. */
+export const GROUP_IDS = GROUPS.map((group) => group.id)
+
+/** The id of a criterion group. */
+export const GroupId = Schema.Literals(GROUP_IDS)
+/** The id of a criterion group. */
+export type GroupId = typeof GroupId.Type
+
+/** How a vision compares with the other condition's vision of the same number, in one group. */
+export const VERSUS = ["worse", "equal", "better"] as const
+
+/** A mark of how a vision compares with the baseline's. */
+export const Versus = Schema.Literals(VERSUS)
+/** A mark of how a vision compares with the baseline's. */
+export type Versus = typeof Versus.Type
+
+/**
+ * The group a criterion or a group id belongs to, or `undefined` for anything else: a note names
+ * the group it was made under, an older one the criterion.
+ */
+export const groupOf = (id: string): GroupId | undefined =>
+  GROUPS.find((group) => group.id === id || (group.criteria as ReadonlyArray<string>).includes(id))
+    ?.id
+
+/** One group's score for one vision and how it compares with the baseline's vision. */
+export const GroupScore = Schema.Struct({ score: Score, versus: Versus })
+/** One group's score for one vision. */
+export type GroupScore = typeof GroupScore.Type
+
 /** One criterion's score for one vision, with the line of evidence behind it. */
 export const CriterionScore = Schema.Struct({
   score: Score,
@@ -71,7 +119,8 @@ export type Reply = typeof Reply.Type
  */
 export const ElementNote = Schema.Struct({
   element: Text,
-  criterion: CriterionId,
+  // A criterion of the rubric, or the group a person made the note under.
+  criterion: Schema.Literals([...CRITERION_IDS, ...GROUP_IDS]),
   note: Text,
   widths: Schema.optionalKey(Schema.Array(Schema.Literals(WIDTHS)).check(Schema.isMinLength(1))),
   // The terminal sizes, as `80x24`, of a type captured in cells; `widths` is a web run's.
@@ -108,13 +157,26 @@ export const VisionScore = Schema.Struct({
     Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
   ),
   criteria: Schema.Record(CriterionId, CriterionScore),
+  // What a person scored, when they scored by group: each criterion above then carries the score
+  // of its group, so every mean over the 15 criteria still reads the same file.
+  groups: Schema.optionalKey(Schema.Record(GroupId, GroupScore)),
   elementNotes: Schema.Array(ElementNote).check(
     Schema.makeFilter((notes) => {
       const ids = notes.flatMap((note) => (note.id === undefined ? [] : [note.id]))
       return new Set(ids).size === ids.length ? undefined : "a note id is used once in its vision"
     }),
   ),
-})
+}).check(
+  Schema.makeFilter((vision) => {
+    const { groups } = vision
+    if (groups === undefined) return undefined
+    return GROUPS.every((group) =>
+      group.criteria.every((id) => vision.criteria[id].score === groups[group.id].score),
+    )
+      ? undefined
+      : "each criterion carries the score of its group"
+  }),
+)
 /** One vision of a run. */
 export type VisionScore = typeof VisionScore.Type
 
@@ -178,6 +240,11 @@ export const Evaluation = Schema.Struct({
       if (behind.join() !== runIds.toSorted().join())
         return "blinding names each listed run once and no other"
     }
+    if (
+      evaluation.evaluator.kind !== "human" &&
+      evaluation.runs.some((run) => run.visions.some((vision) => vision.groups !== undefined))
+    )
+      return "only a person scores by group: a judge and a rule give criteria only"
     if (
       evaluation.evaluator.kind !== "human" &&
       evaluation.runs.some((run) =>

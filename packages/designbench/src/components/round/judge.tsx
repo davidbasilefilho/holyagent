@@ -5,12 +5,19 @@ import { cn } from "../../lib/cn.ts"
 import { criterionLabel } from "../../lib/rubric.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
+import { groupOf } from "../../shared/groups.ts"
 import { CRITERION_IDS } from "../../shared/rubric.ts"
 import type { TypeId } from "../../shared/types.ts"
 import { OriginLink } from "../origin-link.tsx"
 import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
 import { Card } from "../ui/card.tsx"
 import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
+
+/** The search that opens the group a criterion belongs to, or none for a criterion without one. */
+const answerGroup = (criterion: string): { readonly group?: string } => {
+  const group = groupOf(criterion)
+  return group === undefined ? {} : { group }
+}
 
 /**
  * The judge's report on one vision of both builds: the score and line of evidence on every
@@ -102,8 +109,12 @@ export function JudgeReport({
                       <OriginLink
                         to="/evaluate/$round"
                         params={{ round }}
-                        search={{ condition, vision, criterion: note.criterion }}
-                        className="press -mx-1.5 inline-flex h-8 w-fit items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] font-semibold text-ink hover:bg-ink/6 active:bg-ink/10">
+                        search={{ vision, ...answerGroup(note.criterion) }}
+                        className={cn(
+                          "press -mx-1.5 inline-flex h-8 w-fit items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] font-semibold text-ink hover:bg-ink/6 active:bg-ink/10",
+                          // Only HolyAgent's visions are evaluated; the baseline is opened beside them.
+                          condition !== "holyagent" && "hidden",
+                        )}>
                         <IconPencil aria-hidden size={16} />
                         Answer in Evaluate
                       </OriginLink>

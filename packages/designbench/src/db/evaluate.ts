@@ -3,10 +3,11 @@ import { useState } from "react"
 import { useToasts } from "../components/ui/toast.tsx"
 import { noteKey, scoreKey, starsToScore, statusKey } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
+import type { Versus } from "../shared/groups.ts"
 import { WriteFailed } from "./api.ts"
 import { useHuman } from "./hooks.ts"
 
-/** Which criterion of which vision of which run a write is about. */
+/** Which criterion group of which vision of which run a write is about. */
 export interface Target {
   /** The GitHub account id of the person writing. */
   readonly evaluator: string
@@ -14,6 +15,7 @@ export interface Target {
   readonly condition: string
   readonly runId: string
   readonly vision: number
+  /** The id of the group scored; notes and scores both name it here. */
   readonly criterion: string
 }
 
@@ -54,7 +56,7 @@ export const useEvaluator = () => {
       .finally(() => setPending((count) => count - 1))
   }
 
-  /** Gives a criterion its stars; `writer` is the login the score is recorded under. */
+  /** Gives a group its stars, keeping its comparison; `writer` is the login it is recorded under. */
   const setStars = (target: Target, stars: number, writer: string): void => {
     const score = starsToScore(stars)
     if (score === undefined) return
@@ -76,6 +78,32 @@ export const useEvaluator = () => {
             draft.updatedAt = row.updatedAt
           })
     track(transaction.when("settled"))
+  }
+
+  /**
+   * Sets how a group compares with the baseline's vision. The group needs its stars first: the
+   * comparison belongs to the score row, so without one nothing is written.
+   */
+  const setVersus = (target: Target, versus: Versus, writer: string): void => {
+    const id = scoreKey(
+      target.evaluator,
+      target.round,
+      target.condition,
+      target.vision,
+      target.criterion,
+    )
+    const existing = collections.humanScores.get(id)
+    if (existing === undefined || existing.versus === versus) return
+    const updatedAt = Date.now()
+    track(
+      collections.humanScores
+        .update(id, (draft) => {
+          draft.versus = versus
+          draft.writer = writer
+          draft.updatedAt = updatedAt
+        })
+        .when("settled"),
+    )
   }
 
   const clearStars = (id: string): void => {
@@ -126,5 +154,5 @@ export const useEvaluator = () => {
     )
   }
 
-  return { setStars, clearStars, addNote, removeNote, setRevisit, pending }
+  return { setStars, setVersus, clearStars, addNote, removeNote, setRevisit, pending }
 }

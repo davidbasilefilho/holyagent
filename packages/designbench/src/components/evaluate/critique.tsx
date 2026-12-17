@@ -60,14 +60,26 @@ function Selectable({
   )
 }
 
+/** The judge's line on one criterion of a group, with the criterion's heading. */
+export interface JudgedLine {
+  readonly line: JudgeScoreRow
+  readonly label: string
+}
+
+/** One ranked point of the judge's, with the heading of the criterion it is about. */
+export interface JudgedPoint {
+  readonly point: JudgeNoteRow
+  readonly label: string
+}
+
 /**
- * What the round's judge said about this criterion of this vision: the score, in stars like the
- * evaluator's, the line of evidence and the ranked points. All of it stays hidden until the
- * evaluator has scored the criterion (`revealed`), so the judge cannot anchor the score. Selecting
- * any of its words opens a menu to answer that passage with a note or to copy it.
+ * What the round's judge said about the criteria of this group in this vision: each criterion's
+ * score, in stars like the evaluator's, its line of evidence and the ranked points. All of it stays
+ * hidden until the evaluator has scored the group (`revealed`), so the judge cannot anchor the
+ * score. Selecting any of its words opens a menu to answer that passage with a note or to copy it.
  */
 export function Critique({
-  line,
+  lines,
   points,
   revealed,
   canWrite,
@@ -75,9 +87,9 @@ export function Critique({
   onReply,
   onPoint,
 }: {
-  readonly line: JudgeScoreRow | undefined
-  readonly points: ReadonlyArray<JudgeNoteRow>
-  /** Whether the evaluator has scored this criterion, which shows the judge's stars and words. */
+  readonly lines: ReadonlyArray<JudgedLine>
+  readonly points: ReadonlyArray<JudgedPoint>
+  /** Whether the evaluator has scored this group, which shows the judge's stars and words. */
   readonly revealed: boolean
   readonly canWrite: boolean
   /** The menu entry that answers at a place of what is shown, worded for the type. */
@@ -91,7 +103,7 @@ export function Critique({
   const [menu, setMenu] = useState<Passage | null>(null)
   const [open, setOpen] = useState(false)
   const quoted = menu?.about.quote ?? ""
-  const stars = line === undefined ? 0 : scoreToStars(line.score)
+  const empty = lines.length === 0 && points.length === 0
 
   const choose =
     (about: Omit<Reply, "quote">, element: string) => (text: string, rect: DOMRect) => {
@@ -105,48 +117,50 @@ export function Critique({
 
   return (
     <section aria-labelledby="judge-title" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h3 id="judge-title" className="t-label">
-          Judge
-        </h3>
-        <span
-          className={cn(
-            "inline-flex items-center gap-2",
-            (!revealed || line === undefined) && "hidden",
-          )}>
-          <StarRow value={stars} size={14} />
-          <span className="t-label font-normal t-num">{starWords(stars)}</span>
-        </span>
-      </div>
+      <h3 id="judge-title" className="t-label">
+        Judge
+      </h3>
       <p
         className={cn(
           "flex items-center gap-2 t-body text-ink-2",
-          (revealed || (line === undefined && points.length === 0)) && "hidden",
+          (revealed || empty) && "hidden",
         )}>
         <IconLock aria-hidden size={16} className="shrink-0 text-ink-3" />
-        Score this criterion to see what the judge said.
+        Score this group to see what the judge said.
       </p>
-      <p
-        className={cn(
-          "t-body text-ink-2",
-          line === undefined && points.length === 0 ? undefined : "hidden",
-        )}>
-        The judge left no line on this criterion for this vision.
+      <p className={cn("t-body text-ink-2", !empty && "hidden")}>
+        The judge left no line on this group for this vision.
       </p>
-      <Selectable
-        className={cn((!revealed || line === undefined) && "hidden")}
-        onSelect={choose(
-          { evaluator: line?.evaluator ?? "", criterion: line?.criterion ?? "" },
-          "Whole page",
-        )}>
-        {line?.note}
-      </Selectable>
+      <ul className={cn("flex flex-col gap-3", (!revealed || lines.length === 0) && "hidden")}>
+        {lines.map(({ line, label }) => (
+          <li key={line.id} className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-3">
+              <span className="t-label">{label}</span>
+              <span className="inline-flex items-center gap-2">
+                <StarRow value={scoreToStars(line.score)} size={14} />
+                <span className="t-label font-normal t-num">
+                  {starWords(scoreToStars(line.score))}
+                </span>
+              </span>
+            </div>
+            <Selectable
+              onSelect={choose(
+                { evaluator: line.evaluator, criterion: line.criterion },
+                "Whole page",
+              )}>
+              {line.note}
+            </Selectable>
+          </li>
+        ))}
+      </ul>
       <ol className={cn("flex flex-col gap-2", (!revealed || points.length === 0) && "hidden")}>
-        {points.map((point) => (
+        {points.map(({ point, label }) => (
           <li
             key={point.id}
             className="flex flex-col gap-0.5 rounded-lg bg-ink/[0.035] px-3 py-2.5">
-            <span className="t-label text-ink">{point.element}</span>
+            <span className="t-label text-ink">
+              {point.element} <span className="font-normal text-ink-3">{label}</span>
+            </span>
             <Selectable
               className="text-ink-2"
               onSelect={choose(
@@ -158,11 +172,7 @@ export function Critique({
           </li>
         ))}
       </ol>
-      <p
-        className={cn(
-          "t-label font-normal text-ink-3",
-          (!revealed || (line === undefined && points.length === 0)) && "hidden",
-        )}>
+      <p className={cn("t-label font-normal text-ink-3", (!revealed || empty) && "hidden")}>
         Select to view options
       </p>
       <Menu

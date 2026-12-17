@@ -1,7 +1,16 @@
 // The annotation script the export adds to every served design page. It runs inside the sandboxed
 // frame, so it is the only code that can see the design's elements: it tells the evaluate page what
 // a pointer gesture picked and draws the saved notes, and otherwise leaves the design alone.
-import { CHANNEL, DRAG_PX, HOLD_MS, isToFrame, kindLabel, kindOf, patternOf } from "./protocol.ts"
+import {
+  CHANNEL,
+  DRAG_PX,
+  drawsAreaOnDrag,
+  HOLD_MS,
+  isToFrame,
+  kindLabel,
+  kindOf,
+  patternOf,
+} from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
 
 // The site's accent, so a pick on the design reads as part of the evaluate page around it.
@@ -75,6 +84,8 @@ const ring = root.querySelector<HTMLDivElement>(".ring")
 let marks: ReadonlyArray<Mark> = []
 // While a pick waits for its note, its box stays drawn so the person sees what the note is about.
 let holding = false
+// The baseline shown beside the design is only looked at: the page tells it to stop annotating.
+let passive = false
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
 
@@ -91,6 +102,8 @@ const documentBox = (element: Element): Box => {
 const INLINE = new Set(["SPAN", "STRONG", "EM", "B", "I", "SMALL", "MARK", "SUB", "SUP", "BR"])
 const INTERACTIVE =
   "a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link]"
+// What keeps its own drag: a press that starts here and moves is the design's, not an area.
+const OWN_DRAG = `${INTERACTIVE},[draggable=true],[role=slider],[contenteditable=true],canvas,video,audio,iframe`
 
 /**
  * The component a pointer is over: an inline run of text or a piece of an icon stands for its
@@ -200,13 +213,16 @@ const pickAt = (target: EventTarget | null, x: number, y: number): Pick => {
 }
 
 // ---- Gestures ----
-// A quick press, click or scroll uses the design. Holding a press arms it (a ring closes in on the
-// pointer while it counts): released in place it picks the component under it, or the whole page
-// on empty space; moved, it draws an area. Alt arms a press at once, a right click picks at once,
-// and Alt+Enter picks the focused element from the keyboard.
+// A quick press, click or scroll uses the design. Pressing and dragging with a mouse or a pen draws
+// an area at once, unless the press began on a control or something draggable, whose own drag it
+// keeps. Holding a press arms it (a ring closes in on the pointer while it counts): released in
+// place it picks the component under it, or the whole page on empty space; moved, it draws an area,
+// which is how a finger draws one. Alt arms a press at once, a right click picks at once, and
+// Alt+Enter picks the focused element from the keyboard.
 
 interface Press {
   readonly id: number
+  readonly pointerType: string
   readonly x: number
   readonly y: number
   readonly target: EventTarget | null
@@ -248,6 +264,12 @@ const arm = (started: Press) => {
   window.getSelection()?.removeAllRanges()
   document.documentElement.style.userSelect = "none"
   document.documentElement.style.cursor = "crosshair"
+  // Keep the events coming when the pointer leaves the design, so the release is never lost.
+  try {
+    document.documentElement.setPointerCapture(started.id)
+  } catch {
+    // The pointer may be gone already; the release then ends the press as it always does.
+  }
   showTarget(started.target)
 }
 
@@ -269,13 +291,14 @@ const pick = (value: Pick) => {
 window.addEventListener(
   "pointerdown",
   (event) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || passive) return
     if (holding) {
       holding = false
       hideBox()
     }
     const started: Press = {
       id: event.pointerId,
+      pointerType: event.pointerType,
       x: event.clientX,
       y: event.clientY,
       target: event.target,
@@ -307,16 +330,23 @@ window.addEventListener(
     if (press !== null && press.id === event.pointerId) {
       const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_PX
       if (!press.armed) {
-        // Moving before the hold completes is a scroll, a selection or a drag of the design's own.
-        if (moved) settle()
-        return
+        if (!moved) return
+        // Moving before the hold completes draws an area for a mouse or a pen. For a finger, a
+        // control or something draggable it is a scroll or a drag of the design's own.
+        const own = press.target instanceof Element && press.target.closest(OWN_DRAG) !== null
+        if (!drawsAreaOnDrag(press.pointerType, own)) {
+          settle()
+          return
+        }
+        for (const timer of press.timers) window.clearTimeout(timer)
+        arm(press)
       }
       if (moved) press.dragged = true
       event.preventDefault()
       if (press.dragged) showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
       return
     }
-    if (holding) return
+    if (holding || passive) return
     if (event.altKey) showTarget(event.target)
     else hideBox()
   },
@@ -331,6 +361,17 @@ window.addEventListener(
   },
   { capture: true, passive: false },
 )
+
+// An image or a link must not start its native drag, nor text start a selection, while an area is
+// being drawn.
+for (const name of ["dragstart", "selectstart"] as const)
+  window.addEventListener(
+    name,
+    (event) => {
+      if (press?.armed === true) event.preventDefault()
+    },
+    { capture: true },
+  )
 
 window.addEventListener(
   "pointerup",
@@ -392,6 +433,7 @@ window.addEventListener(
 window.addEventListener(
   "contextmenu",
   (event) => {
+    if (passive) return
     event.preventDefault()
     if (press?.armed === true) return
     settle()
@@ -401,6 +443,7 @@ window.addEventListener(
 )
 
 window.addEventListener("keydown", (event) => {
+  if (passive) return
   if (event.key === "Escape") {
     holding = false
     hideBox()
@@ -463,6 +506,18 @@ window.addEventListener("message", (event) => {
     holding = false
     hideBox()
   }
+  if (message.type === "passive") {
+    passive = true
+    holding = false
+    settle()
+    hideBox()
+  }
+  if (message.type === "scroll") {
+    // The page asks for the position the other design is at; the scroll this causes is not sent
+    // back, or the two would chase each other.
+    askedAt = performance.now()
+    window.scrollTo({ left: message.x, top: message.y, behavior: "instant" })
+  }
   if (message.type === "reveal") {
     const frame = [...(marksLayer?.children ?? [])].find(
       (child) => child instanceof HTMLElement && child.dataset.id === message.id,
@@ -481,6 +536,27 @@ window.addEventListener("message", (event) => {
     )
   }
 })
+
+// ---- Scroll ----
+// The page keeps two designs at the same scroll: this one reports where it is after each frame of
+// scrolling, except for the scroll the page itself just asked for. That one may stop short when
+// this design is the shorter of the two, and reporting it would pull the other back with it.
+let scrollFrame = 0
+let askedAt = Number.NEGATIVE_INFINITY
+/** How long after the page's request a scroll is taken to be its answer, not the person's. */
+const ANSWER_MS = 150
+window.addEventListener(
+  "scroll",
+  () => {
+    if (scrollFrame !== 0) return
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0
+      if (performance.now() - askedAt < ANSWER_MS) return
+      send({ type: "scroll", x: window.scrollX, y: window.scrollY })
+    })
+  },
+  { passive: true },
+)
 
 const mount = () => {
   document.documentElement.append(host)

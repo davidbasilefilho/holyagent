@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { useState } from "react"
-import type { PointerEvent as ReactPointerEvent } from "react"
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react"
 
 import { CELL_PX, regionOfCells } from "../../lib/terminal-region.ts"
 import type { Cell } from "../../lib/terminal-region.ts"
@@ -48,6 +48,7 @@ export function TerminalStage({
   marks,
   draft,
   onArea,
+  heading,
 }: {
   readonly url: string | undefined
   readonly cols: number
@@ -59,6 +60,8 @@ export function TerminalStage({
   readonly draft: Region | undefined
   /** Called with the area dragged over and where the pointer was let go. */
   readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+  /** A line above the frame, for a frame shown beside another. */
+  readonly heading?: ReactNode
 }) {
   const [drag, setDrag] = useState<{ readonly from: Cell; readonly to: Cell } | undefined>(
     undefined,
@@ -87,6 +90,9 @@ export function TerminalStage({
         paddingBottom: `${insets.bottom + 12}px`,
         paddingLeft: `${insets.left}px`,
       }}>
+      <div className={heading === undefined ? "hidden" : "mb-2 flex h-8 items-center gap-2"}>
+        {heading}
+      </div>
       <TerminalViewport cols={cols} label={title}>
         <div
           className="relative overflow-hidden rounded-[10px] bg-black shadow-panel ring-1 ring-line"
@@ -138,3 +144,66 @@ export function TerminalStage({
     </div>
   )
 }
+
+/**
+ * The terminal vision being evaluated and, on demand, the baseline's beside it: the two share the
+ * room the panel leaves in halves, each at the same size. Only the first takes notes; the baseline
+ * is looked at.
+ */
+export function TerminalStages({
+  comparing,
+  insets,
+  baselineUrl,
+  baselineTitle,
+  baselineHeading,
+  heading,
+  ...first
+}: {
+  readonly comparing: boolean
+  readonly insets: Insets
+  readonly baselineUrl: string | undefined
+  readonly baselineTitle: string
+  readonly baselineHeading: ReactNode
+  readonly heading: ReactNode
+  readonly url: string | undefined
+  readonly cols: number
+  readonly rows: number
+  readonly title: string
+  readonly marks: ReadonlyArray<AreaMark>
+  readonly draft: Region | undefined
+  readonly onArea: (area: Area, at: { readonly x: number; readonly y: number }) => void
+}) {
+  // The room beside the panel, shared in halves while the baseline is open.
+  const half = `calc((100% - ${insets.right}px) / 2)`
+  return (
+    <>
+      <div className="absolute inset-y-0 left-0" style={{ width: comparing ? half : "100%" }}>
+        <TerminalStage
+          {...first}
+          insets={comparing ? { ...insets, right: BETWEEN_TERMINALS } : insets}
+          heading={comparing ? heading : undefined}
+        />
+      </div>
+      <div
+        className={
+          comparing ? "absolute inset-y-0 right-0" : "invisible absolute inset-y-0 right-0"
+        }
+        style={{ left: half }}>
+        <TerminalStage
+          url={comparing ? baselineUrl : undefined}
+          cols={first.cols}
+          rows={first.rows}
+          title={baselineTitle}
+          insets={{ ...insets, left: BETWEEN_TERMINALS }}
+          marks={[]}
+          draft={undefined}
+          onArea={() => undefined}
+          heading={baselineHeading}
+        />
+      </div>
+    </>
+  )
+}
+
+/** The gap between two terminals shown together, on the sides that face each other. */
+const BETWEEN_TERMINALS = 6
