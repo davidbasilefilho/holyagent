@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0mxqtc886-0i0d",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the Node fallback repair round"
+  },
+  "slug": "repair-the-node-fallback-review-findings",
+  "objective": "Repair the Node fallback review findings on PR #367 and add the approved smol-toml path for reading TOML on Node",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer answer (verbatim choice): 'Add smol-toml (Recommended)' — declare it in packages/core for reading TOML on Node.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only targeted tests, one at a time (a benchmark round shares this 4-core machine); the full suite, build and repo-wide lint/format run in CI."
+  ],
+  "criteria": [
+    {
+      "text": "Each finding F1-F10 in the findings list is fixed so the Node branch gives Bun's documented result, or the report states why a difference stays and the doc says so",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "TOML reads on Node use smol-toml (declared as ^1.0.0 in packages/core, bun.lock updated) and Bun keeps Bun.TOML; the platform layer hides the difference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each repaired Node difference and each listed test gap has a targeted test that fails before the fix and passes after, run under node --test and bun test",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "F11 and the cheap detector gaps in scripts/node-runtime.ts are closed with fixture tests",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No Bun branch changes behavior",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core",
+    "packages/runtime",
+    "packages/integrations/pi",
+    "scripts/node-runtime.ts",
+    "scripts/node-runtime.test.ts",
+    "docs",
+    "bun.lock"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:20:27.174Z"
+}
