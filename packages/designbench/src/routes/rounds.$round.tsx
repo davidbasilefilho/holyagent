@@ -200,7 +200,7 @@ function RoundPage() {
             panel: (
               <div className="flex flex-col gap-12">
                 <Section id="criteria" title="Criterion means across the five visions">
-                  <CriteriaTable runs={runs} />
+                  <CriteriaTable type={round.type} runs={runs} />
                 </Section>
                 <Section id="runs" title="How each run went">
                   <RunFacts runs={runs} />
@@ -216,6 +216,7 @@ function RoundPage() {
               <Section id="judge" title={`Vision ${search.vision}`} aside={visionPicker}>
                 <ViewTransition key={search.vision} enter="vt-swap" exit="vt-swap" default="none">
                   <JudgeReport
+                    type={round.type}
                     round={round.id}
                     vision={search.vision}
                     scores={data.judgeScores.filter((row) => row.round === id)}

@@ -220,7 +220,7 @@ function ComparePage() {
                 {CRITERION_IDS.map((criterion) => (
                   <Tr key={criterion}>
                     <Td lead className="font-semibold">
-                      {criterionLabel(criterion)}
+                      {criterionLabel(criterion, type)}
                     </Td>
                     {SHOWN_CONDITIONS.map((condition) => {
                       const values = compared.map((round) => value(round, condition, criterion))

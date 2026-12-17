@@ -1,7 +1,9 @@
 // The artifact types the site shows. A type's gates and capture sizes live with the benchmark, in
 // its spec; the spec files hold data only and import nothing heavy, so the site reads the same
 // lists the capture wrote its report from.
-import { typeSpec, TYPES } from "../../../../scripts/benchmark/types/registry.ts"
+import { TUI_SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/tui-v1.ts"
+import { SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/web-v1.ts"
+import { isTypeId, typeSpec, TYPES } from "../../../../scripts/benchmark/types/registry.ts"
 import type { TypeId } from "../../../../scripts/benchmark/types/registry.ts"
 
 export type { TypeId }
@@ -81,3 +83,28 @@ export const sizeOf = (type: TypeId, width: number | undefined): SizeInfo => {
 
 /** Whether a type's captures are terminal frames, replayed as text, rather than pictures. */
 export const isTerminal = (type: TypeId): boolean => type === "tui"
+
+/** What 0, 500 and 1000 mean before a criterion's own anchors narrow them, per type's rubric. */
+const SCALES: Readonly<Record<TypeId, Readonly<Record<0 | 500 | 1000, string>>>> = {
+  web: SCALE_ANCHORS,
+  tui: TUI_SCALE_ANCHORS,
+}
+
+/** The scale anchors of a type's own rubric. */
+export const scaleAnchorsOf = (type: TypeId): Readonly<Record<0 | 500 | 1000, string>> =>
+  SCALES[type]
+
+/** The version of a type's own rubric, such as `tui-v1`. */
+export const rubricVersion = (type: TypeId): string => typeSpec(type).rubric.version
+
+/** The criteria of a type's own rubric, with its labels and anchors, in the shared order. */
+export const rubricCriteria = (type: TypeId) => typeSpec(type).rubric.criteria
+
+/**
+ * The type a run is of, from its name (`<condition>-<type>-r<repeat>`, as the runner names it), or
+ * `undefined` for a name that does not follow it.
+ */
+export const typeOfRun = (runId: string): TypeId | undefined => {
+  const named = /^[a-z]+-([a-z]+)-r\d+$/.exec(runId)?.[1]
+  return named !== undefined && isTypeId(named) ? named : undefined
+}

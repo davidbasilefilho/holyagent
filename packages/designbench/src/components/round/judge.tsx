@@ -6,6 +6,7 @@ import { criterionLabel } from "../../lib/rubric.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
 import { CRITERION_IDS } from "../../shared/rubric.ts"
+import type { TypeId } from "../../shared/types.ts"
 import { OriginLink } from "../origin-link.tsx"
 import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
 import { Card } from "../ui/card.tsx"
@@ -13,14 +14,17 @@ import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
 
 /**
  * The judge's report on one vision of both builds: the score and line of evidence on every
- * criterion side by side, then each build's defects in the order the judge ranked them.
+ * criterion side by side, then each build's defects in the order the judge ranked them. The
+ * criteria are named as the round type's own rubric names them.
  */
 export function JudgeReport({
+  type,
   round,
   vision,
   scores,
   notes,
 }: {
+  readonly type: TypeId
   readonly round: string
   readonly vision: number
   readonly scores: ReadonlyArray<JudgeScoreRow>
@@ -52,7 +56,7 @@ export function JudgeReport({
         <tbody>
           {CRITERION_IDS.map((criterion) => (
             <Tr key={criterion}>
-              <Td className="align-top font-semibold">{criterionLabel(criterion)}</Td>
+              <Td className="align-top font-semibold">{criterionLabel(criterion, type)}</Td>
               {SHOWN_CONDITIONS.map((condition) => {
                 const row = scoreOf(condition, criterion)
                 return (
@@ -91,7 +95,7 @@ export function JudgeReport({
                           {note.element}
                         </h3>
                         <span className="shrink-0 t-label font-normal">
-                          {criterionLabel(note.criterion)}
+                          {criterionLabel(note.criterion, type)}
                         </span>
                       </div>
                       <p className="t-body text-ink-2">{note.note}</p>

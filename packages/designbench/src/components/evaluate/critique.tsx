@@ -71,6 +71,7 @@ export function Critique({
   points,
   revealed,
   canWrite,
+  answerAt,
   onReply,
   onPoint,
 }: {
@@ -79,6 +80,8 @@ export function Critique({
   /** Whether the evaluator has scored this criterion, which shows the judge's stars and words. */
   readonly revealed: boolean
   readonly canWrite: boolean
+  /** The menu entry that answers at a place of what is shown, worded for the type. */
+  readonly answerAt: string
   /** Opens a note answering the passage, on the judge's element or the whole page. */
   readonly onReply: (passage: Passage) => void
   /** Answers the passage with a note placed by the next gesture on the design. */
@@ -177,7 +180,7 @@ export function Critique({
             },
           },
           {
-            label: "Answer on the design",
+            label: answerAt,
             icon: <IconPointer size={18} />,
             disabled: !canWrite,
             onSelect: () => {
