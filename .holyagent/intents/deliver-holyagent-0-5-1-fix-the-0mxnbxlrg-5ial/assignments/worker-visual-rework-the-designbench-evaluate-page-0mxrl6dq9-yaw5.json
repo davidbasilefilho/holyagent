@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0mxrl6dq9-yaw5",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.visual",
+  "role": {
+    "name": "designbench visual writer",
+    "kind": "visual",
+    "focus": "the evaluate feedback"
+  },
+  "slug": "rework-the-designbench-evaluate-page",
+  "objective": "Rework the designbench Evaluate page from the maintainer's feedback: aligned frame, no Whole page button, a working hold-and-drag area note, even tab spacing, a HolyAgent-only queue compared against the baseline, and five plain criterion groups.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
+    "Prefer CI over local runs: run only the targeted tests of what you change, with nice; the full suite and repo-wide gates are CI's.",
+    "The machine is shared with a running benchmark round: keep dev servers short and stop what you start.",
+    "Only the maintainer evaluates on the site; designbench writes stay bound to GitHub id 39467981 plus collaborators per the access rule."
+  ],
+  "criteria": [
+    {
+      "text": "at phone, tablet and desktop widths the design frame is centred in the space beside or above the criteria panel, with no dead gap; checked on before and after captures at 390, 834 and 1440 px",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the Whole page button is gone; pressing on the design and dragging draws an area and opens the note for it, verified with a real pointer drag in the browser; a note on the page as a whole is still possible without that button",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the vision picker's status tabs (To evaluate, Revisit, Evaluated, All) have even spacing and alignment with the rest of the picker",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the evaluate queue lists only HolyAgent's five visions; the baseline of the same vision opens side by side on demand at the same size and scroll, and each criterion group takes the HolyAgent score plus worse, equal or better than the baseline, stored and exported",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "humans score five criterion groups (Look: design-system, contrast; Layout: composition, layout, spacing, hierarchy, placement, density; Adapts: responsiveness, accessibility; Feel: interactivity, motion, data-feedback; Brief: brief-fit, distinctness), each described only by what counts in it, with no 5, 2.5 or 0 star example texts; the judge rubric and old rounds are unchanged, and the human export and its schema (scripts/benchmark/scores.ts) carry the groups with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "existing designbench tests pass, terminal rounds still evaluate, scores already stored stay readable, and a D1 migration covers any schema change",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/designbench",
+    "scripts/benchmark/scores.ts",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T13:19:43.617Z"
+}
