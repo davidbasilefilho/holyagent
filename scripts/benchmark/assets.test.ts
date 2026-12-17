@@ -124,6 +124,7 @@ describe("HolyAgent at a named commit", () => {
       expect(again).toEqual({ ...first, ref: first.commit })
       expect(first.ref).toBe("HEAD")
       expect(first.pluginHash).toMatch(/^[0-9a-f]{64}$/)
+      expect(first.released).toBe(false)
     })
   })
 
@@ -134,6 +135,7 @@ describe("HolyAgent at a named commit", () => {
       commit: "a".repeat(40),
       ref: "dev",
       pluginHash: "b".repeat(64),
+      released: true,
     }
     expect(buildIdentity(build)).toEqual({
       version: "0.5.1",
@@ -146,6 +148,7 @@ describe("HolyAgent at a named commit", () => {
     expect(buildIdentity({ ...build, version: "0.5.1-dev.20261215.1200.gabcdef1" }).channel).toBe(
       "development",
     )
+    expect(buildIdentity({ ...build, released: false }).channel).toBe("development")
   })
 
   test("a ref that is not a commit is refused", async () => {

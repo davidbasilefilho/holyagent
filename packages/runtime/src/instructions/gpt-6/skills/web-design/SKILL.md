@@ -45,7 +45,7 @@ Rules for pages and web apps, judged on what renders: the visual direction, the 
 - Forms accept paste, use the input type and autofill hint that fit each field, and never block the user. (behavior check)
 - After a failed submit, each error sits inline beside its field and focus moves to the first one. Capture that frame.
 - A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content. (behavior check)
-- Pointer targets are at least 24 by 24 px, including shapes on charts and dials; grow the hit area, not the drawing. (behavior check)
+- Pointer targets are at least 24 by 24 px, including shapes on charts and dials; where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px, the fingertip size that Apple's guidelines and WCAG 2.5.5 set. Grow the hit area, not the drawing. (behavior check)
 
 ### Content edge cases
 
@@ -90,9 +90,11 @@ Capture at phone, tablet and desktop widths. At each width capture:
 - reduced motion on;
 - 200% text zoom.
 
-Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these four:
+Also capture a keyboard-only focus traversal, each state of the key control, the confirmation of a destructive action and a failed form submit, plus these six:
 
 - the main view at desktop width with each side panel scrolled to its end;
 - each popover, menu, sheet and dialog open;
 - a phone capture mid-scroll with the fixed chrome in place;
-- where something drags, a keyboard drag sequence frame with its preview showing.
+- where something drags, a keyboard drag sequence frame with its preview showing;
+- at phone width, the main task mid-gesture with the work object and its source both in view;
+- an automated accessibility scan (axe) at every width.
