@@ -10,7 +10,7 @@
   },
   "slug": "finish-terminal-rounds-on-the",
   "objective": "Finish terminal rounds on the designbench evaluate path: the terminal rubric's own criterion labels, terminal sizes in notes and the human export, and evaluate hints that fit a replayed frame.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -47,5 +47,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxrh2ycf-dtkw",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:56:17.017Z"
+  },
   "createdAt": "2026-12-17T11:56:16.294Z"
 }
