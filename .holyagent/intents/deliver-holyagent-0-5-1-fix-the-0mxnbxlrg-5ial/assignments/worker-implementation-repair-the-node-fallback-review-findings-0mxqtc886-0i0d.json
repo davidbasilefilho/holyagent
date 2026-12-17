@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-node-fallback-review-findings",
   "objective": "Repair the Node fallback review findings on PR #367 and add the approved smol-toml path for reading TOML on Node",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Maintainer answer (verbatim choice): 'Add smol-toml (Recommended)' — declare it in packages/core for reading TOML on Node.",
@@ -55,5 +55,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:20:27.802Z"
+  },
   "createdAt": "2026-12-17T00:20:27.174Z"
 }
