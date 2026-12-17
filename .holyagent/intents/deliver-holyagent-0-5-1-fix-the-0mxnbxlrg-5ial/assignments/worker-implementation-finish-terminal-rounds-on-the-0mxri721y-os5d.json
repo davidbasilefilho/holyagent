@@ -10,7 +10,7 @@
   },
   "slug": "finish-terminal-rounds-on-the",
   "objective": "Finish terminal rounds on the designbench evaluate path: the terminal rubric's own criterion labels, terminal sizes in notes and the human export, and evaluate hints that fit a replayed frame.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -53,7 +53,40 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T11:56:17.017Z"
+    "startedAt": "2026-12-17T11:56:17.017Z",
+    "finishedAt": "2026-12-17T12:02:32.495Z"
+  },
+  "result": "result: Terminal rounds use their own rubric labels, notes and the human export carry terminal sizes, and the evaluate page has terminal hints, a whole-frame note and an Alt-drag area.\n\nevidence:\n1: every page that names a criterion shows the label of the round type's own rubric (the terminal rubric for a terminal round), with a test: terminal-evaluation.test.ts and api.test.ts label tests failed before and pass.\n2: a note on a terminal vision records its size (80x24, 120x40 or 160x50), and GET /api/export/<round> for a terminal round returns a human evaluation that decodes with scripts/benchmark/scores.ts, sizes included, with a test: api.test.ts note-size and export tests failed before (no sizes, 400) and pass.\n3: the evaluate page on a terminal vision shows no web-only hint or gesture (element pick), and a note can still be attached to the frame or a region of it: evaluationHints(\"tui\") and regionOfCells tested; not rendered in a browser.\n4: web evaluation, export and the existing designbench tests are unchanged: 113 pass (root rerun); the web export test passed before and after; tsrs and oxlint clean (root rerun).\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verified by the root's rerun of the designbench tests, repo type check and package lint; the stage render is untested in a browser and is named in the PR.",
+    "criteria": [
+      {
+        "criterion": "every page that names a criterion shows the label of the round type's own rubric (the terminal rubric for a terminal round), with a test",
+        "support": "every page that names a criterion shows the label of the round type's own rubric (the terminal rubric for a terminal round), with a test: terminal-evaluation.test.ts and api.test.ts label tests failed before and pass."
+      },
+      {
+        "criterion": "a note on a terminal vision records its size (80x24, 120x40 or 160x50), and GET /api/export/<round> for a terminal round returns a human evaluation that decodes with scripts/benchmark/scores.ts, sizes included, with a test",
+        "support": "a note on a terminal vision records its size (80x24, 120x40 or 160x50), and GET /api/export/<round> for a terminal round returns a human evaluation that decodes with scripts/benchmark/scores.ts, sizes included, with a test: api.test.ts note-size and export tests failed before (no sizes, 400) and pass."
+      },
+      {
+        "criterion": "the evaluate page on a terminal vision shows no web-only hint or gesture (element pick), and a note can still be attached to the frame or a region of it",
+        "support": "the evaluate page on a terminal vision shows no web-only hint or gesture (element pick), and a note can still be attached to the frame or a region of it: evaluationHints(\"tui\") and regionOfCells tested; not rendered in a browser."
+      },
+      {
+        "criterion": "web evaluation, export and the existing designbench tests are unchanged",
+        "support": "web evaluation, export and the existing designbench tests are unchanged: 113 pass (root rerun); the web export test passed before and after; tsrs and oxlint clean (root rerun)."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 100,
+    "cacheRead": 5764789,
+    "cacheWrite": 154683,
+    "output": 40799,
+    "calls": 50,
+    "apiEquivalentUsd": 1.603401
   },
   "createdAt": "2026-12-17T11:56:16.294Z"
 }
