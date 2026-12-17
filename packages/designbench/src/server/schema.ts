@@ -2,9 +2,9 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 
 /**
  * The tables of the results site's D1 database: Better Auth's four tables, the key-value table that
- * keeps the auth secret the Worker generates for itself, and the maintainer's evaluator data. The
- * migration in `migrations/` is the SQL of exactly these definitions; a test applies it and writes
- * through them.
+ * keeps the auth secret the Worker generates for itself, the collaborators who may evaluate and the
+ * evaluators' data. The migrations in `drizzle/` are the SQL of exactly these definitions; a test
+ * applies them and writes through them.
  */
 
 /**
@@ -87,7 +87,10 @@ export const authConfig = sqliteTable("auth_config", {
 
 /**
  * One star rating of one criterion of one vision of one run, as the 0 to 1000 score of the dev
- * schema. `id` is derived from the other columns so a rating is written once and then replaced.
+ * schema. `evaluator` is the immutable GitHub account id of the person it belongs to, because a
+ * login can be renamed and re-registered; `writer` is the login that account wrote it under, so the
+ * collaborator behind every score stays on record. `id` is derived from the other columns so a
+ * rating is written once and then replaced.
  */
 export const humanScores = sqliteTable(
   "human_scores",
@@ -100,6 +103,7 @@ export const humanScores = sqliteTable(
     vision: integer("vision").notNull(),
     criterion: text("criterion").notNull(),
     score: integer("score").notNull(),
+    writer: text("writer").notNull().default(""),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
@@ -140,4 +144,43 @@ export const humanNotes = sqliteTable(
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [index("human_notes_run_idx").on(table.round, table.condition, table.vision)],
+)
+
+/**
+ * The GitHub accounts other than the maintainer that may evaluate: one row per account whose
+ * repository permission was at least the Worker's lowest write permission when GitHub was last
+ * asked. An account that never qualified has no row, and one that stops qualifying loses it.
+ */
+export const collaborators = sqliteTable("collaborators", {
+  githubId: text("github_id").primaryKey(),
+  login: text("login").notNull(),
+  permission: text("permission").notNull(),
+  checkedAt: integer("checked_at", { mode: "timestamp_ms" }).notNull(),
+})
+
+/**
+ * What an evaluator says about one vision of one run beyond its scores: `done` when every criterion
+ * is scored and the evaluator marked it evaluated, `revisit` when it needs another look. A vision
+ * without a row is to evaluate or in progress, which the scores tell.
+ */
+export const humanStatuses = sqliteTable(
+  "human_statuses",
+  {
+    id: text("id").primaryKey(),
+    evaluator: text("evaluator").notNull(),
+    round: text("round").notNull(),
+    runId: text("run_id").notNull(),
+    condition: text("condition").notNull(),
+    vision: integer("vision").notNull(),
+    status: text("status").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("human_statuses_cell_idx").on(
+      table.evaluator,
+      table.round,
+      table.condition,
+      table.vision,
+    ),
+  ],
 )

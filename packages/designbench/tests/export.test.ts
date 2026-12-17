@@ -6,6 +6,7 @@ import { join, resolve } from "node:path"
 import { Effect } from "effect"
 
 import { buildBundle, writeBundle } from "../scripts/export-data.ts"
+import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
 
 const rounds = resolve(import.meta.dir, "../../../benchmark/rounds")
 
@@ -25,7 +26,10 @@ describe("the recorded rounds", () => {
     const [third, second, first] = bundle.rounds
     expect(third).toMatchObject({
       invalid: null,
-      verdict: "holyagent",
+      // The judge recorded a tie: the 9-point gap is under the 25-point margin it names.
+      verdict: "tie",
+      verdictSource: "judge",
+      margin: 25,
       judge: { kind: "judge", id: "blinded-judge-2026-12-16" },
       scores: { baseline: 766, holyagent: 775 },
       gates: {
@@ -36,7 +40,10 @@ describe("the recorded rounds", () => {
     })
     expect(second).toMatchObject({
       invalid: null,
+      // The report's "Verdict A" is the baseline under that round's blinding.
       verdict: "baseline",
+      verdictSource: "judge",
+      margin: 25,
       judge: { kind: "judge", id: "blinded-judge-2026-12-15" },
       scores: { baseline: 804, holyagent: 644 },
       gates: {
@@ -46,6 +53,7 @@ describe("the recorded rounds", () => {
       holyagent: { version: "0.5.1" },
     })
     expect(first?.verdict).toBe("invalid")
+    expect(first?.verdictSource).toBe("none")
     expect(first?.invalid).toContain("background agents")
   })
 
@@ -136,5 +144,32 @@ describe("a round the benchmark could not read", () => {
     } finally {
       await rm(copy, { recursive: true, force: true })
     }
+  })
+})
+
+describe("a round's verdict", () => {
+  const runs = { holyagent: "holyagent-web-r1", baseline: "baseline-web-r1" } as const
+  const blinding = { A: "holyagent-web-r1", B: "baseline-web-r1" }
+
+  test("is the judge's, with its blind label mapped back to the condition", () => {
+    expect(readJudgeVerdict("result: Verdict B. B ships more.", blinding, runs)).toEqual({
+      verdict: "baseline",
+      margin: undefined,
+    })
+    expect(
+      readJudgeVerdict("Verdict tie\n\nunder the 25-point margin I use", blinding, runs),
+    ).toEqual({ verdict: "tie", margin: 25 })
+    expect(readJudgeVerdict("Verdict C", blinding, runs).verdict).toBeUndefined()
+    expect(readJudgeVerdict("no verdict here", blinding, runs).verdict).toBeUndefined()
+  })
+
+  test("falls back to a 25-point margin, so a small gap is a tie and not a win", () => {
+    expect(DEFAULT_MARGIN).toBe(25)
+    expect(verdictByMargin({ baseline: 766, holyagent: 775 })).toBe("tie")
+    expect(verdictByMargin({ baseline: 750, holyagent: 775 })).toBe("tie")
+    expect(verdictByMargin({ baseline: 749, holyagent: 775 })).toBe("holyagent")
+    expect(verdictByMargin({ baseline: 804, holyagent: 644 })).toBe("baseline")
+    expect(verdictByMargin({ baseline: 700, holyagent: 760 }, 80)).toBe("tie")
+    expect(verdictByMargin({ baseline: null, holyagent: 760 })).toBeUndefined()
   })
 })

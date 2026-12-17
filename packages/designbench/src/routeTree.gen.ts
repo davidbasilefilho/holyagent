@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
+import { Route as ApiLiveRouteImport } from './routes/api.live'
 import { Route as EvaluateRoundRouteImport } from './routes/evaluate.$round'
+import { Route as RoundsIndexRouteImport } from './routes/rounds.index'
 import { Route as RoundsRoundRouteImport } from './routes/rounds.$round'
 
 const IndexRoute = IndexRouteImport.update({
@@ -30,9 +32,19 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLiveRoute = ApiLiveRouteImport.update({
+  id: '/api/live',
+  path: '/api/live',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EvaluateRoundRoute = EvaluateRoundRouteImport.update({
   id: '/evaluate/$round',
   path: '/evaluate/$round',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoundsIndexRoute = RoundsIndexRouteImport.update({
+  id: '/rounds/',
+  path: '/rounds/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RoundsRoundRoute = RoundsRoundRouteImport.update({
@@ -45,44 +57,68 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/rounds/': typeof RoundsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/rounds': typeof RoundsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/compare': typeof CompareRoute
   '/api/$': typeof ApiSplatRoute
+  '/api/live': typeof ApiLiveRoute
   '/evaluate/$round': typeof EvaluateRoundRoute
   '/rounds/$round': typeof RoundsRoundRoute
+  '/rounds/': typeof RoundsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/compare' | '/api/$' | '/evaluate/$round' | '/rounds/$round'
+  fullPaths:
+    | '/'
+    | '/compare'
+    | '/api/$'
+    | '/api/live'
+    | '/evaluate/$round'
+    | '/rounds/$round'
+    | '/rounds/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/compare' | '/api/$' | '/evaluate/$round' | '/rounds/$round'
+  to:
+    | '/'
+    | '/compare'
+    | '/api/$'
+    | '/api/live'
+    | '/evaluate/$round'
+    | '/rounds/$round'
+    | '/rounds'
   id:
     | '__root__'
     | '/'
     | '/compare'
     | '/api/$'
+    | '/api/live'
     | '/evaluate/$round'
     | '/rounds/$round'
+    | '/rounds/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CompareRoute: typeof CompareRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  ApiLiveRoute: typeof ApiLiveRoute
   EvaluateRoundRoute: typeof EvaluateRoundRoute
   RoundsRoundRoute: typeof RoundsRoundRoute
+  RoundsIndexRoute: typeof RoundsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -108,11 +144,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/live': {
+      id: '/api/live'
+      path: '/api/live'
+      fullPath: '/api/live'
+      preLoaderRoute: typeof ApiLiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/evaluate/$round': {
       id: '/evaluate/$round'
       path: '/evaluate/$round'
       fullPath: '/evaluate/$round'
       preLoaderRoute: typeof EvaluateRoundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rounds/': {
+      id: '/rounds/'
+      path: '/rounds'
+      fullPath: '/rounds/'
+      preLoaderRoute: typeof RoundsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rounds/$round': {
@@ -129,8 +179,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CompareRoute: CompareRoute,
   ApiSplatRoute: ApiSplatRoute,
+  ApiLiveRoute: ApiLiveRoute,
   EvaluateRoundRoute: EvaluateRoundRoute,
   RoundsRoundRoute: RoundsRoundRoute,
+  RoundsIndexRoute: RoundsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

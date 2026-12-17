@@ -1,5 +1,6 @@
 import type { Condition, GateName } from "./benchmark.ts"
 import type { CriterionId } from "./rubric.ts"
+import type { VerdictSource } from "./verdict.ts"
 
 /** The result of one automatic gate of a run, as `capture.json` records it. */
 export interface GateResult {
@@ -33,6 +34,14 @@ export interface RoundRow {
   readonly id: string
   readonly invalid: string | null
   readonly verdict: Verdict
+  /**
+   * Where the verdict came from: the judge's report (`judge`), the margin rule applied to the means
+   * because the judge recorded none (`margin`), or nothing to decide (`none`, an invalid or
+   * unjudged round).
+   */
+  readonly verdictSource: VerdictSource
+  /** The gap, in points of the run mean, at or under which the round is a tie. */
+  readonly margin: number
   /** The evaluator behind the scores below, or `null` when the round was not judged. */
   readonly judge: { readonly kind: string; readonly id: string } | null
   /** The mean of each condition's run on the 0 to 1000 scale. */
@@ -66,6 +75,11 @@ export interface RunRow {
   readonly gatesPassed: number
   readonly captures: ReadonlyArray<CaptureFile>
   readonly video: string | null
+  /**
+   * The URL base the run's built site is served under (`/sites/<round>/<condition>/`), so its
+   * visions can be used live at `vision/<n>/`; `null` when the run left no built site.
+   */
+  readonly site: string | null
   readonly judgeMean: number | null
   /** The mean of each vision's 15 criteria, vision 1 first, when the run was scored. */
   readonly visionMeans: ReadonlyArray<number> | null

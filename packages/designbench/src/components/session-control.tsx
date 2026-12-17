@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { IconBrandGithub, IconLogout, IconShieldCheck } from "@tabler/icons-react"
+import { IconBrandGithub, IconLogout, IconUserCircle } from "@tabler/icons-react"
 import { useState } from "react"
 
 import { useSession } from "../db/hooks.ts"
@@ -13,8 +13,9 @@ interface SignInAnswer {
 }
 
 /**
- * Who is signed in, and the way to sign in. Anyone can read; only the configured maintainer can
- * evaluate, so this is where that is said, in the same place whether sign-in is set up or not.
+ * Who is signed in, and the way in. Reading is open to everyone; the maintainer and the
+ * repository's collaborators with the lowest write permission (`push`, or `maintain` on an
+ * organization's repository, unless the Worker names one) sign in with GitHub to evaluate.
  */
 export function SessionControl() {
   const session = useSession()
@@ -51,34 +52,39 @@ export function SessionControl() {
   }
 
   const signedIn = session.user !== null
+  const name = session.user?.login ?? session.user?.name ?? ""
+  const repository = session.repository === "" ? "the repository" : session.repository
+  const role =
+    session.role === "maintainer"
+      ? "You maintain the benchmark and can evaluate."
+      : session.role === "collaborator"
+        ? `You can evaluate as a collaborator on ${repository}.`
+        : "This account reads only."
   return (
     <Popover
-      title={
-        signedIn
-          ? `Signed in as ${session.user?.login ?? session.user?.name}`
-          : "Evaluating is for the maintainer"
-      }
+      align="end"
+      title={signedIn ? name : "Evaluate with GitHub"}
       trigger={
-        <Button variant="ghost" size="sm" aria-label={signedIn ? "Account" : "Sign in"}>
-          <IconBrandGithub aria-hidden size={18} />
-          <span className="hidden sm:inline">
-            {signedIn ? (session.user?.login ?? session.user?.name) : "Sign in"}
-          </span>
+        <Button variant="ghost" size="sm" aria-label={signedIn ? `Account, ${name}` : "Sign in"}>
+          {signedIn ? (
+            <IconUserCircle aria-hidden size={18} />
+          ) : (
+            <IconBrandGithub aria-hidden size={18} />
+          )}
+          <span className="hidden sm:inline">{signedIn ? name : "Sign in"}</span>
         </Button>
       }>
-      <p>
+      <p className="t-body text-ink-2">
         {signedIn
-          ? session.canEvaluate
-            ? "You can score criteria and attach notes."
-            : `Only ${session.allowedLogin} can evaluate, so this account reads only.`
+          ? role
           : session.configured
-            ? `Everyone can read the rounds. Only ${session.allowedLogin} can evaluate, and signs in with GitHub.`
-            : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet. Reading stays open."}
+            ? `Reading is open to everyone. Collaborators on ${repository} sign in to score and annotate.`
+            : "GitHub sign-in is not set up on this deployment, so nobody can evaluate yet."}
       </p>
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-4 flex items-center gap-2">
         <Button
           size="sm"
-          variant={signedIn ? "outline" : "solid"}
+          variant={signedIn ? "quiet" : "primary"}
           disabled={working || (!signedIn && !session.configured)}
           onClick={() => {
             void (signedIn ? signOut() : signIn())
@@ -86,12 +92,12 @@ export function SessionControl() {
           {signedIn ? (
             <IconLogout aria-hidden size={16} />
           ) : (
-            <IconShieldCheck aria-hidden size={16} />
+            <IconBrandGithub aria-hidden size={16} />
           )}
           {signedIn ? "Sign out" : "Sign in with GitHub"}
         </Button>
       </div>
-      <p role="status" className="mt-2 text-fail">
+      <p role="status" className="mt-2 t-body text-fail empty:hidden">
         {failed ? "Sign-in did not start. Try again in a moment." : ""}
       </p>
     </Popover>

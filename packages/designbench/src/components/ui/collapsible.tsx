@@ -6,7 +6,7 @@ import type { ReactNode } from "react"
 import { cn } from "../../lib/cn.ts"
 
 /**
- * A heading that opens a panel in place. The panel's height animates between closed and its full
+ * A line that opens a panel in place. The panel's height animates between closed and its full
  * height, and its content is laid out at the final width, so no line of text reflows as it opens.
  */
 export function Collapsible({
@@ -20,11 +20,11 @@ export function Collapsible({
 }) {
   return (
     <BaseCollapsible.Root className={cn("flex flex-col", className)}>
-      <BaseCollapsible.Trigger className="group inline-flex min-h-11 w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-ink">
+      <BaseCollapsible.Trigger className="group press -mx-1.5 inline-flex h-8 w-fit cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] font-semibold text-ink-2 hover:bg-ink/6 hover:text-ink active:bg-ink/10">
         <IconChevronDown
           aria-hidden
           size={16}
-          className="transition-transform duration-150 group-data-[panel-open]:rotate-180"
+          className="transition-transform duration-[var(--dur-2)] group-data-[panel-open]:rotate-180"
         />
         {label}
       </BaseCollapsible.Trigger>
