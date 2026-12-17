@@ -10,7 +10,7 @@
   },
   "slug": "make-the-designbench-export-and-site",
   "objective": "Make the designbench export and site show rounds of every benchmark type, starting with the terminal type: per-type gates, cell-sized pictures and terminal frames replayed in Geist Mono.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -56,7 +56,9 @@
   "specialist": {
     "model": "sonnet",
     "effort": "xhigh",
-    "startedAt": "2026-12-17T11:24:38.623Z"
+    "startedAt": "2026-12-17T11:24:38.623Z",
+    "finishedAt": "2026-12-17T11:24:55.858Z"
   },
+  "result": "stopped: result: Stopped before work began; the Assignment is redone with a visual role so the launched agent matches the route.\n\nevidence:\n1: none, no files changed.\n",
   "createdAt": "2026-12-17T11:24:37.562Z"
 }
