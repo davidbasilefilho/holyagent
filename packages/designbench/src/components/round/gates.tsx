@@ -1,6 +1,6 @@
 import { cn } from "../../lib/cn.ts"
 /** @jsxImportSource react */
-import { GATE_LABELS, GATES } from "../../shared/benchmark.ts"
+import { CONDITION_LABELS, GATE_LABELS, GATES } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
 import { ConditionName, GateMark, SHOWN_CONDITIONS } from "../outcome.tsx"
@@ -29,12 +29,17 @@ export function GatesTable({
       <tbody>
         {GATES.map((gate) => (
           <Tr key={gate}>
-            <Td className="align-top font-semibold">{GATE_LABELS[gate]}</Td>
+            <Td lead className="align-top font-semibold">
+              {GATE_LABELS[gate]}
+            </Td>
             {SHOWN_CONDITIONS.map((condition) => {
               const result = runs[condition]?.gates[gate]
               const findings = result?.findings ?? []
               return (
-                <Td key={condition} className="align-top">
+                <Td
+                  key={condition}
+                  label={CONDITION_LABELS[condition]}
+                  className="align-top max-sm:basis-full">
                   <div className="flex flex-col gap-1">
                     <GateMark status={result?.status ?? "skipped"} />
                     <p className="t-body text-ink-2">{result?.summary ?? "no record"}</p>

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { criterionLabel } from "../../lib/rubric.ts"
+import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
 import { CRITERION_IDS } from "../../shared/rubric.ts"
@@ -35,28 +36,35 @@ export function CriteriaTable({
       <tbody>
         {rows.map((row) => (
           <Tr key={row.id}>
-            <Td className="font-semibold">{row.label}</Td>
+            <Td lead className="font-semibold">
+              {row.label}
+            </Td>
             {SHOWN_CONDITIONS.map((condition) => (
-              <Td key={condition}>
+              <Td key={condition} label={CONDITION_LABELS[condition]} className="max-sm:flex-1">
                 <span className="grid grid-cols-[2.5rem_1fr] items-center gap-3">
                   <span className="t-num">{row.value(condition) ?? "none"}</span>
                   <ScoreBar score={row.value(condition)} condition={condition} />
                 </span>
               </Td>
             ))}
-            <Td align="end">
+            <Td align="end" label="Against baseline">
               <Delta delta={differenceOf(row.value("baseline"), row.value("holyagent"))} />
             </Td>
           </Tr>
         ))}
         <Tr>
-          <Td className="font-semibold">Run mean</Td>
+          <Td lead className="font-semibold">
+            Run mean
+          </Td>
           {SHOWN_CONDITIONS.map((condition) => (
-            <Td key={condition} className="t-num font-semibold">
+            <Td
+              key={condition}
+              label={CONDITION_LABELS[condition]}
+              className="t-num font-semibold max-sm:flex-1">
               {runs[condition]?.judgeMean ?? "none"}
             </Td>
           ))}
-          <Td align="end">
+          <Td align="end" label="Against baseline">
             <Delta delta={differenceOf(runs.baseline?.judgeMean, runs.holyagent?.judgeMean)} />
           </Td>
         </Tr>

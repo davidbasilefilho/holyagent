@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { IconCopy, IconMessagePlus, IconPointer } from "@tabler/icons-react"
+import { IconCopy, IconLock, IconMessagePlus, IconPointer } from "@tabler/icons-react"
 import { useState } from "react"
 import type { ReactNode } from "react"
 
@@ -62,18 +62,22 @@ function Selectable({
 
 /**
  * What the round's judge said about this criterion of this vision: the score, in stars like the
- * evaluator's, the line of evidence and the ranked points. Selecting any of its words opens a menu
- * to answer that passage with a note or to copy it.
+ * evaluator's, the line of evidence and the ranked points. All of it stays hidden until the
+ * evaluator has scored the criterion (`revealed`), so the judge cannot anchor the score. Selecting
+ * any of its words opens a menu to answer that passage with a note or to copy it.
  */
 export function Critique({
   line,
   points,
+  revealed,
   canWrite,
   onReply,
   onPoint,
 }: {
   readonly line: JudgeScoreRow | undefined
   readonly points: ReadonlyArray<JudgeNoteRow>
+  /** Whether the evaluator has scored this criterion, which shows the judge's stars and words. */
+  readonly revealed: boolean
   readonly canWrite: boolean
   /** Opens a note answering the passage, on the judge's element or the whole page. */
   readonly onReply: (passage: Passage) => void
@@ -102,23 +106,39 @@ export function Critique({
         <h3 id="judge-title" className="t-label">
           Judge
         </h3>
-        <span className={cn("inline-flex items-center gap-2", line === undefined && "hidden")}>
+        <span
+          className={cn(
+            "inline-flex items-center gap-2",
+            (!revealed || line === undefined) && "hidden",
+          )}>
           <StarRow value={stars} size={14} />
           <span className="t-label font-normal t-num">{starWords(stars)}</span>
         </span>
       </div>
-      <p className={cn("t-body text-ink-2", line !== undefined && "hidden")}>
+      <p
+        className={cn(
+          "flex items-center gap-2 t-body text-ink-2",
+          (revealed || (line === undefined && points.length === 0)) && "hidden",
+        )}>
+        <IconLock aria-hidden size={16} className="shrink-0 text-ink-3" />
+        Score this criterion to see what the judge said.
+      </p>
+      <p
+        className={cn(
+          "t-body text-ink-2",
+          line === undefined && points.length === 0 ? undefined : "hidden",
+        )}>
         The judge left no line on this criterion for this vision.
       </p>
       <Selectable
-        className={cn(line === undefined && "hidden")}
+        className={cn((!revealed || line === undefined) && "hidden")}
         onSelect={choose(
           { evaluator: line?.evaluator ?? "", criterion: line?.criterion ?? "" },
           "Whole page",
         )}>
         {line?.note}
       </Selectable>
-      <ol className={cn("flex flex-col gap-2", points.length === 0 && "hidden")}>
+      <ol className={cn("flex flex-col gap-2", (!revealed || points.length === 0) && "hidden")}>
         {points.map((point) => (
           <li
             key={point.id}
@@ -138,7 +158,7 @@ export function Critique({
       <p
         className={cn(
           "t-label font-normal text-ink-3",
-          line === undefined && points.length === 0 && "hidden",
+          (!revealed || (line === undefined && points.length === 0)) && "hidden",
         )}>
         Select to view options
       </p>

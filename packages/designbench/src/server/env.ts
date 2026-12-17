@@ -35,8 +35,8 @@ export interface LiveNamespace {
 export interface WorkerEnv {
   readonly DB: D1Binding
   /**
-   * The Durable Object every open page keeps a hibernating WebSocket to. Nitro exports its class
-   * as `$DurableObject` and its WebSocket adapter looks the binding up by that name.
+   * The Durable Object every open page keeps a hibernating WebSocket to. Nitro exports its class as
+   * `$DurableObject` and its WebSocket adapter looks the binding up by that name.
    */
   readonly $DurableObject?: LiveNamespace | undefined
   /** The maintainer's GitHub login, named in the interface; `davidbasilefilho` when unset or blank. */
@@ -47,12 +47,12 @@ export interface WorkerEnv {
    */
   readonly DESIGNBENCH_ALLOWED_GITHUB_ID?: string | undefined
   /**
-   * The repository whose collaborators may evaluate, as `owner/name`;
-   * {@link DEFAULT_REPOSITORY} when unset or blank.
+   * The repository whose collaborators may evaluate, as `owner/name`; {@link DEFAULT_REPOSITORY}
+   * when unset or blank.
    */
   readonly DESIGNBENCH_REPOSITORY?: string | undefined
   /**
-   * The lowest repository permission that may evaluate: `push` (the default), `maintain` or
+   * The lowest repository permission that may evaluate: `maintain` (the default), `push` or
    * `admin`.
    */
   readonly DESIGNBENCH_MIN_PERMISSION?: string | undefined

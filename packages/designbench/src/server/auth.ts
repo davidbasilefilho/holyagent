@@ -115,7 +115,10 @@ export const createAuth = (settings: AuthSettings) =>
         // passes without asking, anyone else needs the permission, and is recorded only then.
         getUserInfo: async (token) => {
           const accessToken = token.accessToken ?? ""
-          const profile = await githubJson<GithubProfile>("https://api.github.com/user", accessToken)
+          const profile = await githubJson<GithubProfile>(
+            "https://api.github.com/user",
+            accessToken,
+          )
           if (profile === null) return null
           const githubId = String(profile.id)
           if (githubId !== settings.allowedGithubId) {

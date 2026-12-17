@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { minPermissionOf, resolveAccess } from "./access.ts"
+import { githubAccountRowId, minPermissionOf, resolveAccess } from "./access.ts"
 import { createAuth } from "./auth.ts"
 import type { Auth } from "./auth.ts"
 import { openDb } from "./d1.ts"
@@ -52,6 +52,28 @@ const secretOf = (binding: D1Binding): Effect.Effect<string, ServerFailure> =>
       return started
     },
     catch: (cause) => new ServerFailure({ detail: "the auth secret is unavailable", cause }),
+  })
+
+/**
+ * The decrypted GitHub token of an account, through Better Auth so an expiring token is refreshed.
+ * Better Auth selects an account by the id of its own account row, not by the GitHub id, so the row
+ * that links the GitHub id is looked up first; an account with no such row has no token.
+ */
+export const githubToken = (
+  auth: Pick<Auth, "api">,
+  db: Db,
+  githubId: string,
+  headers: Headers,
+): Effect.Effect<string | null, ServerFailure> =>
+  Effect.gen(function* () {
+    if (githubId === "") return null
+    const accountId = yield* githubAccountRowId(db, githubId)
+    if (accountId === null) return null
+    const tokens = yield* Effect.tryPromise({
+      try: () => auth.api.getAccessToken({ body: { accountId }, headers }),
+      catch: (cause) => new ServerFailure({ detail: "could not read the GitHub token", cause }),
+    })
+    return tokens.accessToken ?? null
   })
 
 const baseUrlOf = (env: WorkerEnv, request: Request): string =>
@@ -132,18 +154,7 @@ export const resolveContext: ContextResolver = (request) =>
           resolveAccess(user, {
             env,
             db,
-            token: () =>
-              Effect.tryPromise({
-                try: async () => {
-                  const tokens = await known.api.getAccessToken({
-                    body: { accountId: user.githubId ?? "" },
-                    headers,
-                  })
-                  return tokens.accessToken ?? null
-                },
-                catch: (cause) =>
-                  new ServerFailure({ detail: "could not read the GitHub token", cause }),
-              }),
+            token: () => githubToken(known, db, user.githubId ?? "", headers),
           }),
       },
       authHandler: (incoming) => known.handler(incoming),
@@ -162,12 +173,19 @@ export const sessionInfo = (context: RequestContext, request: Request) =>
     return {
       configured: githubConfigured(context.env),
       allowedLogin: allowedLogin(context.env),
+      allowedGithubId: allowedGithubId(context.env),
       repository: repositoryOf(context.env),
+      minPermission: minPermissionOf(context.env),
       user:
         user === null
           ? null
-          : { name: user.name, login: user.githubLogin ?? null, image: user.image ?? null },
+          : {
+              name: user.name,
+              login: user.githubLogin ?? null,
+              githubId: user.githubId ?? null,
+              image: user.image ?? null,
+            },
       role,
-      canEvaluate: role !== "reader" && Boolean(user?.githubLogin),
+      canEvaluate: role !== "reader" && Boolean(user?.githubId) && Boolean(user?.githubLogin),
     }
   })

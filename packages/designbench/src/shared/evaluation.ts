@@ -19,7 +19,8 @@ export const scoreToStars = (score: number): number =>
 
 /**
  * The key of one star rating, safe in a URL path segment: it locates the criterion of a vision of a
- * run, per evaluator.
+ * run, per evaluator. The evaluator is the immutable GitHub account id, never the login, which can
+ * be renamed and taken by someone else.
  */
 export const scoreKey = (
   evaluator: string,
@@ -41,7 +42,10 @@ export const noteKey = (
 /** A score row as the API serves it and the evaluator collection stores it. */
 export interface ScoreRow {
   readonly id: string
+  /** The GitHub account id the score belongs to. */
   readonly evaluator: string
+  /** The login that account wrote the score under. */
+  readonly writer: string
   readonly round: string
   readonly condition: string
   readonly runId: string
@@ -175,11 +179,17 @@ export interface SessionInfo {
   readonly configured: boolean
   /** The maintainer's login, whose evaluation a reader sees. */
   readonly allowedLogin: string
+  /** The maintainer's GitHub account id, which keys the evaluation a reader sees. */
+  readonly allowedGithubId: string
   /** The repository whose collaborators may evaluate, as `owner/name`. */
   readonly repository: string
+  /** The lowest repository permission that evaluates: `maintain` unless the Worker names another. */
+  readonly minPermission: string
   readonly user: {
     readonly name: string
     readonly login: string | null
+    /** The GitHub account id, which keys the rows the user writes. */
+    readonly githubId: string | null
     readonly image: string | null
   } | null
   readonly role: Role

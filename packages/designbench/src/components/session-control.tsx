@@ -14,7 +14,8 @@ interface SignInAnswer {
 
 /**
  * Who is signed in, and the way in. Reading is open to everyone; the maintainer and the
- * repository's collaborators with write access sign in with GitHub to evaluate.
+ * repository's collaborators with the Worker's lowest write permission (`maintain` unless it names
+ * another) sign in with GitHub to evaluate.
  */
 export function SessionControl() {
   const session = useSession()

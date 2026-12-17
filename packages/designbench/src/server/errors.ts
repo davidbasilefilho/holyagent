@@ -22,7 +22,8 @@ export class NotFound extends Data.TaggedError("NotFound")<{ readonly detail: st
 
 /**
  * A write that is valid on its own but not in the state it lands in: a criterion scored before the
- * ones ahead of it, a vision marked evaluated with criteria still unscored, or an export with gaps.
+ * ones ahead of it, a vision marked evaluated with criteria still unscored, or an export with
+ * gaps.
  */
 export class Conflict extends Data.TaggedError("Conflict")<{
   readonly reason: "out-of-order" | "incomplete"

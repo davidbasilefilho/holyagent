@@ -61,7 +61,7 @@ export function Section({
   id,
   className,
 }: {
-  readonly title: string
+  readonly title: ReactNode
   readonly aside?: ReactNode
   readonly children: ReactNode
   readonly id: string

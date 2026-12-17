@@ -57,9 +57,10 @@ export const useFrame = ({
 
 /**
  * The built design, live, as large as the stage allows: drawn at its real width and scaled down
- * only when the stage is narrower, centred in the room the floating tools leave. A change of room,
- * such as the panel folding away, moves and scales it with a transform, so the design never lays
- * out again while it grows.
+ * only when the stage is narrower, centred in the room the floating tools leave, or held to the
+ * start edge (`align`) while a panel floats over the other side, so as much of it as possible stays
+ * uncovered. A change of room or alignment moves and scales it with a transform, so the design
+ * never lays out again.
  */
 export function Stage({
   src,
@@ -67,12 +68,14 @@ export function Stage({
   title,
   frameRef,
   insets,
+  align = "center",
 }: {
   readonly src: string | undefined
   readonly width: number
   readonly title: string
   readonly frameRef: RefObject<HTMLIFrameElement | null>
   readonly insets: Insets
+  readonly align?: "center" | "start"
 }) {
   const boxRef = useRef<HTMLDivElement | null>(null)
   const [room, setRoom] = useState({ width: 0, height: 0 })
@@ -91,7 +94,7 @@ export function Stage({
   const freeWidth = Math.max(0, room.width - insets.left - insets.right)
   const freeHeight = Math.max(0, room.height - insets.top - insets.bottom)
   const scale = freeWidth === 0 ? 1 : Math.min(1, freeWidth / width)
-  const x = insets.left + Math.max(0, (freeWidth - width * scale) / 2)
+  const x = insets.left + (align === "start" ? 0 : Math.max(0, (freeWidth - width * scale) / 2))
   const y = insets.top
   const height = scale === 0 ? 0 : freeHeight / scale
 

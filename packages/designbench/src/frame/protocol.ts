@@ -64,15 +64,54 @@ export type FromFrame =
   | { readonly channel: typeof CHANNEL; readonly type: "pick"; readonly pick: Pick }
   | { readonly channel: typeof CHANNEL; readonly type: "escape" }
 
-/** Whether a message is one of the design's, by its channel and type. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value)
+
+/** The longest text a pick may carry in one field; a real element name or selector is far shorter. */
+const MAX_TEXT = 2000
+
+const isText = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= MAX_TEXT
+
+const isOptionalText = (value: unknown): boolean => value === undefined || isText(value)
+
+/** Whether a value is a {@link Box}: four finite numbers, with no negative size. */
+export const isBox = (value: unknown): value is Box =>
+  isRecord(value) &&
+  isNumber(value["x"]) &&
+  isNumber(value["y"]) &&
+  isNumber(value["width"]) &&
+  isNumber(value["height"]) &&
+  value["width"] >= 0 &&
+  value["height"] >= 0
+
+/**
+ * Whether a value is a {@link Pick} in every field the page reads. The design is code the page did
+ * not write, so a message that only looks like a pick is dropped instead of reaching the note
+ * popover with a missing anchor or a string where a box belongs.
+ */
+export const isPick = (value: unknown): value is Pick =>
+  isRecord(value) &&
+  (value["kind"] === "component" || value["kind"] === "area" || value["kind"] === "page") &&
+  isText(value["element"]) &&
+  isOptionalText(value["selector"]) &&
+  isOptionalText(value["pattern"]) &&
+  (value["region"] === undefined || isBox(value["region"])) &&
+  isRecord(value["anchor"]) &&
+  isNumber(value["anchor"]["x"]) &&
+  isNumber(value["anchor"]["y"])
+
+/**
+ * Whether a message is one of the design's: its channel, its type, and for a pick a {@link Pick} of
+ * the right shape.
+ */
 export const isFromFrame = (data: unknown): data is FromFrame => {
-  const message = data as Partial<FromFrame> | null
-  return (
-    typeof message === "object" &&
-    message !== null &&
-    message.channel === CHANNEL &&
-    (message.type === "ready" || message.type === "pick" || message.type === "escape")
-  )
+  if (!isRecord(data) || data["channel"] !== CHANNEL) return false
+  if (data["type"] === "ready" || data["type"] === "escape") return true
+  return data["type"] === "pick" && isPick(data["pick"])
 }
 
 /** Whether a message is one of the page's, by its channel and type. */

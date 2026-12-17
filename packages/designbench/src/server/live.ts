@@ -22,6 +22,12 @@ export const LIVE_INSTANCE = "server"
 export const LIVE_PATH = "/api/live"
 
 /**
+ * The host of the Worker's own broadcast call to the Durable Object. No public request carries it:
+ * the Worker serves the site's own host, and only the binding reaches the object directly.
+ */
+export const LIVE_HOST = "live.internal"
+
+/**
  * Hands a stored change to the Durable Object, which sends it to every open page. Without the
  * binding (tests, a local run without it) nothing happens; a failure is logged, never raised, so a
  * write the database kept is never answered as failed because a page could not be told.
@@ -32,7 +38,7 @@ export const publishLive = (env: WorkerEnv, message: LiveMessage): Effect.Effect
   return Effect.tryPromise({
     try: async () => {
       const stub = namespace.get(namespace.idFromName(LIVE_INSTANCE))
-      await stub.fetch(`https://live.internal${LIVE_PATH}`, {
+      await stub.fetch(`https://${LIVE_HOST}${LIVE_PATH}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(message),
@@ -96,26 +102,58 @@ const hooks = {
   },
 }
 
+const notFound = (): Response =>
+  Response.json(
+    { error: "not-found", detail: "no such route" },
+    { status: 404, headers: { "cache-control": "no-store" } },
+  )
+
 /**
- * Answers `/api/live`. An upgrade gets the WebSocket hooks the way h3's `defineWebSocketHandler`
- * hands them to crossws (a 426 that carries them), which Nitro's adapter uses inside the Durable
- * Object. A POST is a broadcast, served only inside the Durable Object, which only the Worker can
- * reach through the binding; anywhere else, and for anything else, it is an unknown route.
+ * Whether a request is the Worker's own broadcast: a POST to {@link LIVE_HOST} with no `Upgrade`
+ * header, served inside the Durable Object. Nitro forwards every request that says `Upgrade:
+ * websocket` to the object whatever its method, and the object hands it to the app, so a public
+ * POST with that header runs here with the object's state; refusing any `Upgrade` header and any
+ * other host keeps the broadcast to the binding's own call.
+ */
+export const isInternalBroadcast = (request: Request): boolean =>
+  request.method === "POST" &&
+  request.headers.get("upgrade") === null &&
+  new URL(request.url).host === LIVE_HOST &&
+  durableStateOf(request) !== undefined
+
+/**
+ * Whether a WebSocket upgrade comes from a page of this site: its `Origin` must be the request's
+ * own origin. A browser always sends `Origin` on a WebSocket, so another site cannot hold a socket
+ * open on a visitor's behalf.
+ */
+export const upgradeFromThisSite = (request: Request): boolean =>
+  request.headers.get("origin") === new URL(request.url).origin
+
+/**
+ * Answers `/api/live`. A GET upgrade from this site gets the WebSocket hooks the way h3's
+ * `defineWebSocketHandler` hands them to crossws (a 426 that carries them), which Nitro's adapter
+ * uses inside the Durable Object; one from another origin is refused with 403. Any other request
+ * that carries `Upgrade` is an unknown route. The broadcast is served only for the Worker's own
+ * call (see {@link isInternalBroadcast}); anything else is an unknown route.
  */
 export const serveLive = async (request: Request): Promise<Response> => {
-  if (request.method === "GET" && request.headers.get("upgrade")?.toLowerCase() === "websocket") {
+  const upgrade = request.headers.get("upgrade")
+  if (upgrade !== null) {
+    if (request.method !== "GET" || upgrade.toLowerCase() !== "websocket") return notFound()
+    if (!upgradeFromThisSite(request))
+      return Response.json(
+        { error: "cross-origin", detail: "live updates are served only to this site's pages" },
+        { status: 403, headers: { "cache-control": "no-store" } },
+      )
     Object.assign(request, { [kWebSocketHooks]: hooks })
     return Object.assign(new Response("WebSocket upgrade is required.", { status: 426 }), {
       crossws: hooks,
     })
   }
   const state = durableStateOf(request)
-  if (request.method === "POST" && state !== undefined) {
+  if (state !== undefined && isInternalBroadcast(request)) {
     broadcast(state, await request.text())
     return new Response(null, { status: 204 })
   }
-  return Response.json(
-    { error: "not-found", detail: "no such route" },
-    { status: 404, headers: { "cache-control": "no-store" } },
-  )
+  return notFound()
 }

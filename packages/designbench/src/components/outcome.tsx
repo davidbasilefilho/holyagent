@@ -3,6 +3,7 @@ import {
   IconAlertTriangle,
   IconCircleCheck,
   IconCircleDashed,
+  IconCircleHalf2,
   IconCircleX,
   IconEqual,
   IconTrophy,
@@ -88,7 +89,8 @@ export const gapOf = (round: RoundRow): number | null =>
 
 /**
  * Why the verdict is what it is, in one line: a tie names the gap and the judge's margin, a lead
- * names the gap, an invalid round says so.
+ * names the gap, an invalid round says so. `25-point` is joined by a non-breaking hyphen, so it
+ * never wraps in the middle.
  */
 export const verdictReason = (round: RoundRow): string => {
   const gap = gapOf(round)
@@ -96,8 +98,8 @@ export const verdictReason = (round: RoundRow): string => {
   if (round.verdict === "unjudged" || gap === null) return "No judge scored it."
   const source = round.verdictSource === "judge" ? "the judge's" : "the default"
   if (round.verdict === "tie")
-    return `A ${gap}-point gap, within ${source} ${round.margin}-point margin.`
-  return `Ahead by ${gap} points, past ${source} ${round.margin}-point margin.`
+    return `A ${gap}\u2011point gap, within ${source} ${round.margin}\u2011point margin.`
+  return `Ahead by ${gap} points, past ${source} ${round.margin}\u2011point margin.`
 }
 
 /** The verdict of a round as an icon and words, never as a color alone. */
@@ -128,17 +130,30 @@ export function VerdictBadge({
   )
 }
 
-/** One gate's result as an icon and a word. */
+/** What a gate, or a run's set of gates, came to. */
+export type GateStatus = "pass" | "partial" | "fail" | "skipped"
+
+/**
+ * One gate's result as an icon and a word. `partial` is for a run's set of gates when some but not
+ * all passed: a half circle in the quiet ink, so a run that passed five of six does not read as a
+ * failure.
+ */
 export function GateMark({
   status,
   compact = false,
 }: {
-  readonly status: "pass" | "fail" | "skipped"
+  readonly status: GateStatus
   readonly compact?: boolean
 }) {
-  const words = { pass: "Passed", fail: "Failed", skipped: "Skipped" } as const
+  const words = {
+    pass: "Passed",
+    partial: "Partly passed",
+    fail: "Failed",
+    skipped: "Skipped",
+  } as const
   const icon = {
     pass: <IconCircleCheck aria-hidden size={18} className="text-pass" />,
+    partial: <IconCircleHalf2 aria-hidden size={18} className="text-ink-2" />,
     fail: <IconCircleX aria-hidden size={18} className="text-fail" />,
     skipped: <IconCircleDashed aria-hidden size={18} className="text-skip" />,
   } as const
@@ -174,18 +189,21 @@ export function ScoreBar({
 }
 
 /**
- * Both conditions of a round, side by side on one 0 to 1000 scale: each condition's run mean as a
- * number and a bar. It is the compact form a table row uses.
+ * Both conditions of a round, side by side on one 0 to 1000 scale: each condition's name, its run
+ * mean as a number and a bar. The name is written out, so the rows never rely on color. It is the
+ * compact form a table row uses.
  */
 export function DuelCell({ round }: { readonly round: RoundRow }) {
   return (
-    <div className="grid min-w-36 grid-cols-[auto_1fr] sm:min-w-52 items-center gap-x-3 gap-y-1.5">
+    <div className="grid min-w-52 grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1.5">
       {SHOWN_CONDITIONS.map((condition) => (
         <div key={condition} className="contents">
-          <span className="inline-flex w-14 items-center gap-2 t-num text-[0.9375rem] font-semibold">
+          <span className="inline-flex items-center gap-2 text-[0.8125rem] text-ink-2">
             <ConditionMark condition={condition} />
-            <span>{round.scores[condition] ?? "none"}</span>
-            <span className="sr-only">{CONDITION_LABELS[condition]}</span>
+            {CONDITION_LABELS[condition]}
+          </span>
+          <span className="w-9 text-right t-num text-[0.9375rem] font-semibold">
+            {round.scores[condition] ?? "none"}
           </span>
           <ScoreBar score={round.scores[condition]} condition={condition} />
         </div>
@@ -194,29 +212,44 @@ export function DuelCell({ round }: { readonly round: RoundRow }) {
   )
 }
 
+/** What a run's set of gates came to: all passed, some, none, or not run. */
+export const gatesStatus = (
+  gates: { readonly passed: number; readonly total: number } | null,
+): GateStatus =>
+  gates === null
+    ? "skipped"
+    : gates.passed >= gates.total
+      ? "pass"
+      : gates.passed === 0
+        ? "fail"
+        : "partial"
+
 /**
- * The gap between the two conditions against the tie margin: a short track where the shaded band is
- * the margin and the marker is the gap. A marker inside the band is a tie.
+ * The gap between the two conditions against the tie margin, drawn as a measure rather than a
+ * control: a bar as long as the gap, in the leader's color, over a track whose hatched start is the
+ * margin, ended by a dashed line. A bar that stops inside the hatching is a tie. There is no knob,
+ * so nothing invites a drag.
  */
 export function GapGauge({ round }: { readonly round: RoundRow }) {
   const gap = gapOf(round)
   const span = Math.max(round.margin * 3, (gap ?? 0) * 1.25, 1)
   const at = gap === null ? 0 : Math.min(1, gap / span)
+  const margin = (round.margin / span) * 100
   return (
     <div className="flex flex-col gap-2">
-      <div aria-hidden className="relative h-2 rounded-full bg-ink/8">
+      <div aria-hidden className="relative h-3 overflow-hidden rounded-[3px] bg-ink/6">
         <span
-          className="absolute inset-y-0 left-0 rounded-full bg-ink/14"
-          style={{ width: `${(round.margin / span) * 100}%` }}
+          className="absolute inset-y-0 left-0 border-r border-dashed border-ink-3 bg-[repeating-linear-gradient(135deg,var(--line-strong)_0_2px,transparent_2px_6px)]"
+          style={{ width: `${margin}%` }}
         />
         <span
           className={cn(
-            "rise-in absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface",
+            "fill-in absolute top-1/2 left-0 h-1.5 origin-left -translate-y-1/2 rounded-r-[2px]",
             round.verdict === "tie" || gap === null
-              ? "bg-ink"
+              ? "bg-ink-2"
               : CONDITION_FILL[round.verdict === "baseline" ? "baseline" : "holyagent"],
           )}
-          style={{ left: `${at * 100}%` }}
+          style={{ width: `${at * 100}%` }}
         />
       </div>
       <div className="flex justify-between t-label t-num">

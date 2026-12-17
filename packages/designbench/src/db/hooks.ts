@@ -47,7 +47,9 @@ export const useHuman = () => {
 const SIGNED_OUT: SessionInfo = {
   configured: false,
   allowedLogin: "",
+  allowedGithubId: "",
   repository: "",
+  minPermission: "maintain",
   user: null,
   role: "reader",
   canEvaluate: false,

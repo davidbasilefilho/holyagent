@@ -1,10 +1,11 @@
 import { Effect } from "effect"
 import { Elysia, NotFound as NotFoundRoute } from "elysia"
 
+import type { ScoreRow } from "../shared/evaluation.ts"
 import { AUTH_ROUTES } from "./auth.ts"
 import { sessionInfo } from "./context.ts"
 import type { ContextResolver, RequestContext } from "./context.ts"
-import { allowedLogin } from "./env.ts"
+import { allowedGithubId } from "./env.ts"
 import { WriteRefused } from "./errors.ts"
 import type { BadRequest, Conflict, NotFound, ServerFailure } from "./errors.ts"
 import {
@@ -73,7 +74,22 @@ const write = <A>(
 ): Promise<Response> =>
   respond(program.pipe(Effect.tap(() => state.context.publish({ topic, op, id }))))
 
+/** The GitHub account id the authorized write's rows are keyed by. */
+const idOf = (state: RequestState): string => state.evaluator?.githubId ?? ""
+
+/** The login the authorized write is recorded under. */
 const loginOf = (state: RequestState): string => state.evaluator?.login ?? ""
+
+/**
+ * The GitHub account id an export names: the id itself, or a login some score was written under;
+ * empty when it names nobody, which exports the maintainer's evaluation.
+ */
+const evaluatorIdOf = (named: string, scores: ReadonlyArray<ScoreRow>): string => {
+  const wanted = named.trim().toLowerCase()
+  if (wanted === "") return ""
+  if (/^\d+$/.test(wanted)) return wanted
+  return scores.find((row) => row.writer.toLowerCase() === wanted)?.evaluator ?? wanted
+}
 
 const authAllowed = (request: Request): boolean => {
   const { pathname } = new URL(request.url)
@@ -116,7 +132,7 @@ export const createApp = (resolve: ContextResolver) =>
             listNotes(state.context.db),
           ])
           const named = typeof query["evaluator"] === "string" ? query["evaluator"] : ""
-          const evaluator = (named.trim() || allowedLogin(state.context.env)).toLowerCase()
+          const evaluator = evaluatorIdOf(named, scores) || allowedGithubId(state.context.env)
           return yield* buildExport(evaluator, params.round, scores, notes)
         }),
       ),
@@ -154,22 +170,58 @@ export const createApp = (resolve: ContextResolver) =>
       return undefined
     })
     .put("/scores/:id", ({ state, params, body }) =>
-      write(state, "scores", "put", params.id, putScore(state.context.db, loginOf(state), params.id, body)),
+      write(
+        state,
+        "scores",
+        "put",
+        params.id,
+        putScore(state.context.db, idOf(state), params.id, body, loginOf(state)),
+      ),
     )
     .delete("/scores/:id", ({ state, params }) =>
-      write(state, "scores", "delete", params.id, deleteScore(state.context.db, loginOf(state), params.id)),
+      write(
+        state,
+        "scores",
+        "delete",
+        params.id,
+        deleteScore(state.context.db, idOf(state), params.id),
+      ),
     )
     .put("/notes/:id", ({ state, params, body }) =>
-      write(state, "notes", "put", params.id, putNote(state.context.db, loginOf(state), params.id, body)),
+      write(
+        state,
+        "notes",
+        "put",
+        params.id,
+        putNote(state.context.db, idOf(state), params.id, body),
+      ),
     )
     .delete("/notes/:id", ({ state, params }) =>
-      write(state, "notes", "delete", params.id, deleteNote(state.context.db, loginOf(state), params.id)),
+      write(
+        state,
+        "notes",
+        "delete",
+        params.id,
+        deleteNote(state.context.db, idOf(state), params.id),
+      ),
     )
     .put("/statuses/:id", ({ state, params, body }) =>
-      write(state, "statuses", "put", params.id, putStatus(state.context.db, loginOf(state), params.id, body)),
+      write(
+        state,
+        "statuses",
+        "put",
+        params.id,
+        putStatus(state.context.db, idOf(state), params.id, body),
+      ),
     )
     .delete("/statuses/:id", ({ state, params }) =>
-      write(state, "statuses", "delete", params.id, deleteStatus(state.context.db, loginOf(state), params.id)),
+      write(
+        state,
+        "statuses",
+        "delete",
+        params.id,
+        deleteStatus(state.context.db, idOf(state), params.id),
+      ),
     )
 
 /** The type of the app, which the browser client's mutation code refers to by route. */

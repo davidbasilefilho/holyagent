@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Schema } from "effect"
 
 import type { Db } from "./d1.ts"
 import { allowedGithubId, repositoryOf } from "./env.ts"
 import type { WorkerEnv } from "./env.ts"
 import { ServerFailure } from "./errors.ts"
-import { collaborators, user as users } from "./schema.ts"
+import { account as accounts, collaborators, session as sessions, user as users } from "./schema.ts"
 
 /** A GitHub repository permission, lowest first; `none` means the account cannot see it. */
 export const PERMISSIONS = ["none", "pull", "triage", "push", "maintain", "admin"] as const
@@ -16,16 +16,27 @@ export type Permission = (typeof PERMISSIONS)[number]
 /** The permissions a Worker may name as the lowest that writes. */
 export const WRITE_PERMISSIONS = ["push", "maintain", "admin"] as const
 
-/** How long a collaborator check holds before the next write asks GitHub again. */
-export const RECHECK_MS = 5 * 60_000
+/**
+ * How long a collaborator check holds before the next request of that account asks GitHub again:
+ * one minute, so an account whose permission drops loses its sessions within a minute of its next
+ * request.
+ */
+export const RECHECK_MS = 60_000
 
 /** Whether `have` is at least `min`. */
 export const meets = (have: string, min: Permission): boolean =>
   PERMISSIONS.indexOf(have as Permission) >= PERMISSIONS.indexOf(min)
 
-/** The lowest permission that writes: the variable when it is one of {@link WRITE_PERMISSIONS}, else `push`. */
+/** The lowest permission that writes when the Worker names none: the maintainer chose `maintain`. */
+export const DEFAULT_MIN_PERMISSION: Permission = "maintain"
+
+/**
+ * The lowest permission that writes: the variable when it is one of {@link WRITE_PERMISSIONS}, else
+ * {@link DEFAULT_MIN_PERMISSION}.
+ */
 export const minPermissionOf = (env: WorkerEnv): Permission =>
-  WRITE_PERMISSIONS.find((name) => name === env.DESIGNBENCH_MIN_PERMISSION?.trim()) ?? "push"
+  WRITE_PERMISSIONS.find((name) => name === env.DESIGNBENCH_MIN_PERMISSION?.trim()) ??
+  DEFAULT_MIN_PERMISSION
 
 // GitHub's repository answer carries a hundred fields; only `permissions` is read, so the rest is
 // ignored on purpose instead of refused.
@@ -141,23 +152,48 @@ export const isRecordedCollaborator = (db: Db, githubId: string, min: Permission
   }).pipe(Effect.map((rows) => rows.some((row) => meets(row.permission, min))))
 
 /**
- * Forgets an account that lost its write access: its check, and its user row with the sessions and
- * GitHub link that hang off it, so nothing of it stays behind. The scores it wrote are kept.
+ * Forgets an account whose permission fell below the lowest that writes: its sessions first, so no
+ * open page of it stays signed in, then its GitHub link, its user row and its check, so nothing of
+ * it stays behind. The scores it wrote are kept, with the login that wrote them.
  */
-const forget = (db: Db, githubId: string) =>
+export const forgetAccount = (db: Db, githubId: string) =>
   Effect.tryPromise({
     try: async () => {
+      const owned = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.githubId, githubId))
+      const ids = owned.map((row) => row.id)
+      if (ids.length > 0) {
+        await db.delete(sessions).where(inArray(sessions.userId, ids))
+        await db.delete(accounts).where(inArray(accounts.userId, ids))
+        await db.delete(users).where(inArray(users.id, ids))
+      }
       await db.delete(collaborators).where(eq(collaborators.githubId, githubId))
-      await db.delete(users).where(eq(users.githubId, githubId))
     },
     catch: dbFailure("could not remove an account that lost its access"),
   })
 
 /**
+ * The id of the Better Auth account row that links a GitHub account id to its user, which is what
+ * Better Auth's token lookup selects by; `null` when the account never signed in.
+ */
+export const githubAccountRowId = (db: Db, githubId: string) =>
+  Effect.tryPromise({
+    try: () =>
+      db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(and(eq(accounts.providerId, "github"), eq(accounts.accountId, githubId))),
+    catch: dbFailure("could not read the GitHub account link"),
+  }).pipe(Effect.map((rows) => rows[0]?.id ?? null))
+
+/**
  * Decides what an account may do. The maintainer's immutable id always writes and is never sent to
  * GitHub. Anyone else writes while the repository grants them at least the Worker's lowest write
  * permission: a check younger than {@link RECHECK_MS} is trusted, an older one is asked again with
- * the account's own token, and an account that no longer qualifies is forgotten.
+ * the account's own token, and an account whose recorded or fresh permission is below the minimum
+ * is forgotten at once, sessions included (see {@link forgetAccount}).
  */
 export const resolveAccess = (
   account: Account,
@@ -175,13 +211,16 @@ export const resolveAccess = (
     })
     const row = rows[0]
     if (row === undefined) return "reader"
-    if (now - row.checkedAt.getTime() < RECHECK_MS)
-      return meets(row.permission, min) ? "collaborator" : "reader"
+    if (!meets(row.permission, min)) {
+      yield* forgetAccount(deps.db, githubId)
+      return "reader"
+    }
+    if (now - row.checkedAt.getTime() < RECHECK_MS) return "collaborator"
     const token = yield* deps.token()
     const permission =
       token === null ? "none" : yield* fetchPermission(token, repositoryOf(deps.env))
     if (!meets(permission, min)) {
-      yield* forget(deps.db, githubId)
+      yield* forgetAccount(deps.db, githubId)
       return "reader"
     }
     yield* recordCollaborator(deps.db, githubId, account.githubLogin ?? row.login, permission, now)

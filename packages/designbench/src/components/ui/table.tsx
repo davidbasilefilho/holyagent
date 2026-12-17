@@ -5,7 +5,10 @@ import { cn } from "../../lib/cn.ts"
 
 /**
  * The one table of the site. Every table, from the rounds to the criteria and the gates, is drawn
- * by this component: one header style, one row rhythm, and rows that answer the pointer.
+ * by this component: one header style, one row rhythm, and rows that answer the pointer. On a phone
+ * each row reflows into a card: the cell marked `lead` takes the first line and the others wrap
+ * onto the next, each led by its `label`, so no table is wider than the screen. The scroller is
+ * positioned, so nothing inside it (a visually hidden label included) widens the page.
  */
 export function Table({
   label,
@@ -22,10 +25,12 @@ export function Table({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        "overflow-x-auto rounded-xl border border-line bg-surface shadow-quiet",
+        "relative overflow-x-auto rounded-xl border border-line bg-surface shadow-quiet",
         className,
       )}>
-      <table className="w-full border-collapse text-left t-body">{children}</table>
+      <table className="w-full border-collapse text-left t-body max-sm:block max-sm:[&>tbody]:block max-sm:[&>thead]:sr-only">
+        {children}
+      </table>
     </div>
   )
 }
@@ -87,6 +92,7 @@ export function Tr({
       aria-selected={interactive ? selected : undefined}
       className={cn(
         "border-b border-line transition-colors duration-[var(--dur-1)] last:border-b-0 hover:bg-surface-2/70",
+        "max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-5 max-sm:gap-y-2 max-sm:px-4 max-sm:py-3.5",
         interactive &&
           "press relative cursor-pointer hover:bg-surface-2 focus-within:bg-surface-2 active:bg-surface-3 has-[a[data-stretch]:focus-visible]:outline-2 has-[a[data-stretch]:focus-visible]:-outline-offset-2 has-[a[data-stretch]:focus-visible]:outline-accent",
         selected && "bg-accent/6 hover:bg-accent/10",
@@ -97,23 +103,35 @@ export function Tr({
   )
 }
 
-/** One body cell. */
+/**
+ * One body cell. In a phone's card, `lead` puts the cell on a line of its own at the top, and
+ * `label` (the column's name) leads the cell's value, since the header row is not shown there.
+ */
 export function Td({
   children,
   className,
   align = "start",
   colSpan,
+  lead = false,
+  label,
 }: {
   readonly children?: ReactNode
   readonly className?: string
   readonly align?: "start" | "end" | "center"
   readonly colSpan?: number
+  readonly lead?: boolean
+  readonly label?: string
 }) {
   return (
     <td
       colSpan={colSpan}
+      data-label={label}
       className={cn(
         "px-4 py-3.5 align-middle first:pl-5 last:pr-5",
+        "max-sm:min-w-0 max-sm:p-0 max-sm:first:pl-0 max-sm:last:pr-0",
+        lead ? "max-sm:basis-full" : "max-sm:text-left",
+        label !== undefined &&
+          "max-sm:before:mb-0.5 max-sm:before:block max-sm:before:t-label max-sm:before:font-normal max-sm:before:text-ink-3 max-sm:before:content-[attr(data-label)]",
         align === "end" && "text-right",
         align === "center" && "text-center",
         className,

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { minPermissionOf } from "./access.ts"
 import type { Access } from "./access.ts"
 import { allowedGithubId, githubConfigured, repositoryOf } from "./env.ts"
 import type { WorkerEnv } from "./env.ts"
@@ -25,8 +26,12 @@ export interface GuardPorts {
   readonly access: (user: SessionUser, headers: Headers) => Effect.Effect<Access, ServerFailure>
 }
 
-/** The person a write was authorized for: the login their rows are stored under. */
+/**
+ * The person a write was authorized for: the GitHub account id their rows are keyed by, and the
+ * login they write under, which each score records.
+ */
 export interface Evaluator {
+  readonly githubId: string
   readonly login: string
   readonly access: Exclude<Access, "reader">
 }
@@ -48,7 +53,8 @@ export const fromThisSite = (request: Request): boolean => {
 
 /**
  * Whether a signed-in user is the maintainer: the GitHub account id the Worker names, which never
- * changes hands. The login is not compared, because a login can be renamed and taken by someone else.
+ * changes hands. The login is not compared, because a login can be renamed and taken by someone
+ * else.
  */
 export const isMaintainer = (env: WorkerEnv, user: SessionUser | null): boolean =>
   user !== null && user.githubId === allowedGithubId(env)
@@ -56,8 +62,9 @@ export const isMaintainer = (env: WorkerEnv, user: SessionUser | null): boolean 
 /**
  * The one check every write goes through. It refuses, in this order: a request that did not come
  * from this site (see {@link fromThisSite}), any write while the GitHub credentials are missing, a
- * request with no session, and an account that is neither the maintainer nor a collaborator with
- * write access to the repository (see `access.ts`). Reads never call it.
+ * request with no session, and an account that is neither the maintainer nor a collaborator with at
+ * least the Worker's lowest write permission on the repository (see `access.ts`). Reads never call
+ * it.
  */
 export const authorizeWrite = (
   ports: GuardPorts,
@@ -84,12 +91,13 @@ export const authorizeWrite = (
         detail: "sign in with GitHub to write",
       })
     const access = yield* ports.access(user, request.headers)
+    const githubId = user.githubId?.trim() ?? ""
     const login = user.githubLogin?.trim().toLowerCase() ?? ""
-    if (access === "reader" || login === "")
+    if (access === "reader" || githubId === "" || login === "")
       return yield* new WriteRefused({
         reason: "not-collaborator",
         status: 403,
-        detail: `only collaborators with write access to ${repositoryOf(ports.env)} can evaluate`,
+        detail: `only collaborators with ${minPermissionOf(ports.env)} access to ${repositoryOf(ports.env)} can evaluate`,
       })
-    return { login, access }
+    return { githubId, login, access }
   })

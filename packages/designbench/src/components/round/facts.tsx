@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { formatCost, formatDuration, shortCommit } from "../../lib/format.ts"
+import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
 import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
@@ -48,11 +49,16 @@ export function RunFacts({
       <tbody>
         {FACTS.map(([label, read]) => (
           <Tr key={label}>
-            <Td className="t-label">{label}</Td>
+            <Td lead className="t-label">
+              {label}
+            </Td>
             {SHOWN_CONDITIONS.map((condition) => {
               const run = runs[condition]
               return (
-                <Td key={condition} className="t-num">
+                <Td
+                  key={condition}
+                  label={CONDITION_LABELS[condition]}
+                  className="t-num max-sm:flex-1">
                   {run === undefined ? "no run recorded" : read(run)}
                 </Td>
               )

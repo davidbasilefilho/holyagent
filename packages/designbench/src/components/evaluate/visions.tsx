@@ -41,7 +41,8 @@ export function StatusLabel({
 
 /**
  * The visions of the round, opened from the toolbar: filter by status to find what is still to
- * evaluate, then pick one. The current vision is marked; statuses update live for every viewer.
+ * evaluate, then pick one. The current vision is marked; statuses update live for every viewer. The
+ * trigger names only the build and vision, so it keeps one width while scores come in.
  */
 export function VisionPicker({
   entries,
@@ -55,8 +56,6 @@ export function VisionPicker({
   readonly onGo: (condition: Condition, vision: number) => void
 }) {
   const [filter, setFilter] = useState<StatusFilter>("open")
-  const current =
-    entries.find((entry) => entry.condition === condition && entry.vision === vision) ?? entries[0]
   const shown = entries.filter((entry) => matches(filter, entry.status))
 
   return (
@@ -73,7 +72,6 @@ export function VisionPicker({
           <span>
             <span className="max-sm:sr-only">{CONDITION_LABELS[condition]}, </span>vision {vision}
           </span>
-          <StatusLabel entry={current} className="max-md:hidden" />
           <IconChevronDown aria-hidden size={16} className="text-ink-2" />
         </button>
       }>

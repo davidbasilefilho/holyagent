@@ -4,6 +4,7 @@ import {
   IconArrowRight,
   IconChevronLeft,
   IconChevronRight,
+  IconEye,
   IconFile,
   IconFlag,
   IconFlagFilled,
@@ -22,13 +23,12 @@ import { KIND_ICONS, NotePopover } from "../components/evaluate/note-popover.tsx
 import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
 import { Stage, useFrame } from "../components/evaluate/stage.tsx"
-import { StarRating, StarRow, starWords } from "../components/evaluate/stars.tsx"
+import { StarRating, scaleWords, starWords } from "../components/evaluate/stars.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
 import { WIDTH_CHOICES } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
-import { Callout } from "../components/ui/card.tsx"
 import { Popover, pointAnchor } from "../components/ui/popover.tsx"
 import type { Anchor } from "../components/ui/popover.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
@@ -49,9 +49,11 @@ import type { NoteRow, Reply } from "../shared/evaluation.ts"
 import { CRITERION_IDS, SCALE_ANCHORS } from "../shared/rubric.ts"
 
 /**
- * Evaluating one round: the built design of one vision, live and nearly full screen, with the
- * scoring panel and the tools floating over it. The search names the build, the vision, the width
- * and the criterion; a criterion past the first unscored one is never shown, so none is skipped.
+ * Evaluating one round: the built design of one vision, live, full width at its real scale under
+ * the toolbar, with the scoring panel a floating layer over it that folds away. The search names
+ * the build, the vision, the width and the criterion; without a width the build fits the screen
+ * (the phone build on a phone). A criterion past the first unscored one is never shown, so none is
+ * skipped.
  */
 export const Route = createFileRoute("/evaluate/$round")({
   validateSearch: (
@@ -59,28 +61,30 @@ export const Route = createFileRoute("/evaluate/$round")({
   ): {
     condition: Condition
     vision: number
-    width: number
+    width?: number
     criterion?: string
   } => ({
     condition: oneOf(search.condition, CONDITIONS, "holyagent"),
     vision: oneOfNumber(search.vision, VISIONS, 1),
-    width: oneOfNumber(search.width, WIDTHS, 1280),
+    ...(WIDTHS.some((width) => width === Number(search.width))
+      ? { width: Number(search.width) }
+      : {}),
     ...(typeof search.criterion === "string" && CRITERION_IDS.some((id) => id === search.criterion)
       ? { criterion: search.criterion }
       : {}),
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
-  search: { middlewares: [stripSearchParams({ condition: "holyagent", vision: 1, width: 1280 })] },
+  search: { middlewares: [stripSearchParams({ condition: "holyagent", vision: 1 })] },
   component: EvaluatePage,
 })
 
 /** How long a first score stays in view before the next criterion slides in. */
 const ADVANCE_MS = 480
-/** The panel's width beside the design on a wide screen, and the gap around floating tools. */
-const PANEL = 384
+/** The gap around the floating tools, and the room the toolbar takes above the design. */
 const GAP = 12
+const TOOLBAR = 64
 /** How much of the panel shows on a phone while it is folded down: the criterion and its stars. */
-const PEEK = 200
+const PEEK = 176
 
 /** Sets the direction the next criterion arrives from, for the step transition's CSS. */
 const stepping = (direction: "forward" | "back") => {
@@ -100,6 +104,7 @@ function EvaluatePage() {
   const evaluator = useEvaluator()
   const toasts = useToasts()
   const wide = useMedia("(min-width: 1024px)")
+  const tablet = useMedia("(min-width: 768px)")
 
   const [panelOpen, setPanelOpen] = useState(true)
   const [sheetUp, setSheetUp] = useState(false)
@@ -111,8 +116,13 @@ function EvaluatePage() {
 
   const round = data.rounds.find((row) => row.id === id)
   const run = data.runs.find((row) => row.round === id && row.condition === search.condition)
-  const who = (session.user?.login ?? session.allowedLogin).toLowerCase()
+  // Rows are keyed by the GitHub account id: an evaluator sees their own, anyone else the
+  // maintainer's.
+  const who = (session.canEvaluate ? session.user?.githubId : null) ?? session.allowedGithubId
+  const writer = (session.user?.login ?? "").toLowerCase()
   const canWrite = session.canEvaluate && run !== undefined
+  // Without a chosen width the build that fits the screen is shown at its real scale.
+  const frameWidth = search.width ?? (wide ? 1280 : tablet ? 768 : 375)
 
   const entries = visionEntries(human.scores, human.statuses, who, id)
   const entry = entries.find(
@@ -167,7 +177,7 @@ function EvaluatePage() {
   )
   const here = mine.filter((row) => row.criterion === criterion)
   const marks: ReadonlyArray<Mark> = mine.flatMap((row, position) =>
-    row.widths === undefined || row.widths.includes(search.width)
+    row.widths === undefined || row.widths.includes(frameWidth)
       ? [
           {
             id: row.id,
@@ -185,7 +195,11 @@ function EvaluatePage() {
   const goVision = (condition: Condition, vision: number) => {
     stepping("forward")
     void navigate({
-      search: (current) => ({ condition, vision, width: current.width }),
+      search: (current) => ({
+        condition,
+        vision,
+        ...(current.width === undefined ? {} : { width: current.width }),
+      }),
       replace: true,
     })
   }
@@ -200,7 +214,7 @@ function EvaluatePage() {
   const rate = (value: number) => {
     if (target === undefined || !canWrite) return
     const fresh = !scored.has(criterion)
-    evaluator.setStars(target, value)
+    evaluator.setStars(target, value, writer)
     if (!fresh || index >= CRITERION_IDS.length - 1) return
     const from = criterion
     const to = CRITERION_IDS[index + 1] ?? from
@@ -225,7 +239,6 @@ function EvaluatePage() {
     })),
   )
 
-  const frameWidth = search.width
   const frame = useFrame({
     marks,
     onPick: (pick: Pick) => {
@@ -306,9 +319,11 @@ function EvaluatePage() {
       passage.about,
     )
 
+  // The panel floats over the design, so it takes no room from it: the design keeps its full width
+  // and real scale whether the panel is open or folded away.
   const insets = wide
-    ? { top: 68, right: panelOpen ? PANEL + GAP * 2 : GAP, bottom: GAP, left: GAP }
-    : { top: 64, right: 8, bottom: PEEK + 8, left: 8 }
+    ? { top: TOOLBAR, right: GAP, bottom: 0, left: GAP }
+    : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
   const site =
     run === undefined || run.site === null ? undefined : `${run.site}vision/${search.vision}/`
 
@@ -321,7 +336,7 @@ function EvaluatePage() {
       </h1>
 
       <ViewTransition
-        key={`${search.condition}-${search.vision}-${search.width}`}
+        key={`${search.condition}-${search.vision}`}
         enter="vt-swap"
         exit="vt-swap"
         default="none">
@@ -331,14 +346,14 @@ function EvaluatePage() {
           title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
           frameRef={frame.ref}
           insets={insets}
+          align={wide && panelOpen ? "start" : "center"}
         />
       </ViewTransition>
 
       <div
         role="toolbar"
         aria-label="Evaluation"
-        className="absolute top-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface/92 p-1 shadow-panel backdrop-blur-md"
-        style={wide && panelOpen ? { maxWidth: `calc(100% - ${PANEL + GAP * 3}px)` } : undefined}>
+        className="absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] items-center gap-1 overflow-x-auto rounded-xl border border-line bg-surface/92 p-1 shadow-panel backdrop-blur-md lg:top-3 lg:left-3">
         <Hint label={`Back to ${id}`}>
           <OriginLink
             to="/rounds/$round"
@@ -359,7 +374,7 @@ function EvaluatePage() {
         <Segmented
           label="Width"
           iconOnly
-          value={String(search.width)}
+          value={String(frameWidth)}
           onValueChange={(value) => go({ width: Number(value) })}
           choices={WIDTH_CHOICES}
           className="shrink-0"
@@ -395,27 +410,28 @@ function EvaluatePage() {
         </button>
       </div>
 
-      <Hint label="Show the panel" side="left">
-        <Button
-          variant="quiet"
-          size="icon"
-          aria-label="Show the panel"
-          inert={!wide || panelOpen}
-          onClick={() => setPanelOpen(true)}
-          className={cn(
-            "absolute top-3 right-3 z-20 shadow-panel transition-[opacity,scale] duration-[var(--dur-2)] max-lg:hidden",
-            panelOpen && "pointer-events-none scale-90 opacity-0",
-          )}>
-          <IconLayoutSidebarRightExpand aria-hidden size={20} />
-        </Button>
-      </Hint>
+      <button
+        type="button"
+        aria-label={`Show the scoring panel: ${criterionLabel(criterion)}`}
+        inert={!wide || panelOpen}
+        onClick={() => setPanelOpen(true)}
+        className={cn(
+          "press absolute top-3 right-3 z-20 inline-flex h-11 max-w-[18rem] cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface/96 pr-3.5 pl-3 text-[0.875rem] font-semibold text-ink shadow-panel backdrop-blur-md transition-[opacity,scale,translate] duration-[var(--dur-2)] ease-[var(--ease-out)] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none max-lg:hidden",
+          panelOpen && "pointer-events-none translate-x-2 scale-95 opacity-0",
+        )}>
+        <IconLayoutSidebarRightExpand aria-hidden size={18} className="shrink-0 text-ink-2" />
+        <span className="truncate">{criterionLabel(criterion)}</span>
+        <span className="shrink-0 t-label font-normal t-num text-ink-3">
+          {stars === null ? "Not scored" : starWords(stars)}
+        </span>
+      </button>
 
       <aside
         aria-label="Scoring"
         inert={wide && !panelOpen}
         className={cn(
           "absolute z-30 flex flex-col overflow-hidden border border-line bg-surface/96 shadow-panel backdrop-blur-md transition-transform duration-[var(--dur-3)] ease-[var(--ease-out)]",
-          "inset-x-0 bottom-0 h-[min(78dvh,46rem)] rounded-t-2xl",
+          "inset-x-0 bottom-0 h-[min(60dvh,34rem)] rounded-t-2xl",
           "lg:inset-x-auto lg:top-3 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[24rem] lg:rounded-2xl",
         )}
         style={{
@@ -559,11 +575,17 @@ function EvaluatePage() {
                           : starWords(stars)}
                     </p>
                   </div>
-                  <dl className="mt-1 flex flex-col gap-2.5">
+                  {/* The scale is a legend, not a score: its marks are plain numbers in the quiet ink, so
+                      they never read as stars someone gave. */}
+                  <dl
+                    aria-label="What the stars mean"
+                    className="mt-1 flex flex-col gap-2.5 border-l-2 border-line pl-3">
                     {([1000, 500, 0] as const).map((score) => (
-                      <div key={score} className="grid grid-cols-[5rem_1fr] items-baseline gap-3">
-                        <dt>
-                          <StarRow value={scoreToStars(score)} size={13} />
+                      <div
+                        key={score}
+                        className="grid grid-cols-[4.25rem_1fr] items-baseline gap-3">
+                        <dt className="t-label font-normal t-num whitespace-nowrap text-ink-3">
+                          {scaleWords(scoreToStars(score))}
                         </dt>
                         <dd className="t-body text-ink-2">
                           {criterionOf(criterion)?.anchors[score] ?? SCALE_ANCHORS[score]}
@@ -592,18 +614,25 @@ function EvaluatePage() {
                 </Button>
               </div>
 
-              <Callout
-                tone="note"
-                title={`Reading ${session.allowedLogin === "" ? "the maintainer" : session.allowedLogin}'s evaluation`}
-                className={cn(canWrite && "hidden")}>
-                {session.configured
-                  ? `Collaborators of ${session.repository === "" ? "the repository" : session.repository} sign in with GitHub to score.`
-                  : "GitHub sign-in is not set up on this deployment."}
-              </Callout>
+              <p
+                className={cn(
+                  "flex items-start gap-2 t-label font-normal text-ink-2",
+                  canWrite && "hidden",
+                )}>
+                <IconEye aria-hidden size={16} className="mt-0.5 shrink-0 text-ink-3" />
+                <span>
+                  Reading {session.allowedLogin === "" ? "the maintainer" : session.allowedLogin}'s
+                  evaluation.{" "}
+                  {session.configured
+                    ? `Collaborators with ${session.minPermission} access to ${session.repository === "" ? "the repository" : session.repository} sign in to score.`
+                    : "GitHub sign-in is not set up on this deployment."}
+                </span>
+              </p>
 
               <Critique
                 line={line}
                 points={points}
+                revealed={stars !== null}
                 canWrite={canWrite}
                 onReply={reply}
                 onPoint={(passage) => {

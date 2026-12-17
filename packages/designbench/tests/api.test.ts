@@ -14,6 +14,7 @@ import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { migratedD1 } from "./d1.ts"
 
 const ORIGIN = "https://designbench.test"
+const MAINTAINER_ID = "39467981"
 const SCORE_BODY = {
   round: "2026-12-web-2",
   condition: "holyagent",
@@ -22,8 +23,8 @@ const SCORE_BODY = {
   criterion: "design-system",
   stars: 4,
 }
-const SCORE_ID = scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, "design-system")
-const NOTE_ID = noteKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, "n-abc12345")
+const SCORE_ID = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "design-system")
+const NOTE_ID = noteKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, "n-abc12345")
 const NOTE_BODY = {
   round: "2026-12-web-2",
   condition: "holyagent",
@@ -117,7 +118,9 @@ describe("reads need no login", () => {
     expect(await session.json()).toEqual({
       configured: true,
       allowedLogin: "davidbasilefilho",
+      allowedGithubId: MAINTAINER_ID,
       repository: "davidbasilefilho/holyagent",
+      minPermission: "maintain",
       user: null,
       role: "reader",
       canEvaluate: false,
@@ -189,7 +192,7 @@ describe("every write goes through the one check", () => {
       user: stranger,
       env: { DESIGNBENCH_ALLOWED_LOGIN: "Someone-Else", DESIGNBENCH_ALLOWED_GITHUB_ID: "7" },
     })
-    const id = scoreKey("someone-else", "2026-12-web-2", "holyagent", 2, "design-system")
+    const id = scoreKey("7", "2026-12-web-2", "holyagent", 2, "design-system")
     const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
     expect(response.status).toBe(200)
   })
@@ -247,7 +250,8 @@ describe("the maintainer's evaluator writes", () => {
     expect(put.status).toBe(200)
     expect(await put.json()).toMatchObject({
       id: SCORE_ID,
-      evaluator: "davidbasilefilho",
+      evaluator: MAINTAINER_ID,
+      writer: "davidbasilefilho",
       score: 800,
     })
     await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, stars: 2.5 })
@@ -320,38 +324,103 @@ describe("the maintainer's evaluator writes", () => {
 })
 
 describe("collaborators of the repository", () => {
-  test("a recorded collaborator writes under their own login, and the session says so", async () => {
+  const ANA_ID = scoreKey("4242", "2026-12-web-2", "holyagent", 2, "design-system")
+
+  /** Stores Ana's user and a session of hers, the way a sign-in would. */
+  const signedIn = (binding: Awaited<ReturnType<typeof migratedD1>>) => {
+    const now = Date.now()
+    binding.sqlite.exec(
+      `INSERT INTO user (id, name, email, email_verified, github_login, github_id, created_at, updated_at)
+       VALUES ('user-ana', 'Ana', 'ana@example.test', 1, 'Ana-Dev', '4242', ${now}, ${now})`,
+    )
+    binding.sqlite.exec(
+      `INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id)
+       VALUES ('s-ana', ${now + 3_600_000}, 'token-ana', ${now}, ${now}, 'user-ana')`,
+    )
+  }
+  const sessionsOf = (binding: Awaited<ReturnType<typeof migratedD1>>) =>
+    (binding.sqlite.query("SELECT count(*) AS n FROM session").get() as { n: number }).n
+
+  test("a recorded maintain collaborator writes under their GitHub id, the score records their login, and the session says so", async () => {
     const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
-    const id = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
-    const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "maintain", Date.now()))
+    const response = await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
     expect(response.status).toBe(200)
-    expect(await response.json()).toMatchObject({ evaluator: "ana-dev", score: 800 })
+    expect(await response.json()).toMatchObject({
+      id: ANA_ID,
+      evaluator: "4242",
+      writer: "ana-dev",
+      score: 800,
+    })
+    expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
+      { id: ANA_ID, evaluator: "4242", writer: "ana-dev" },
+    ])
     const session = await (await call("GET", "/api/session")).json()
-    expect(session).toMatchObject({ role: "collaborator", canEvaluate: true })
+    expect(session).toMatchObject({
+      role: "collaborator",
+      canEvaluate: true,
+      user: { login: "Ana-Dev", githubId: "4242" },
+    })
   })
 
-  test("writes only under their own login, never the maintainer's", async () => {
+  test("writes only under their own id, never the maintainer's nor under their login", async () => {
     const { call, db } = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "admin", Date.now()))
     expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(400)
+    const byLogin = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
+    expect((await call("PUT", `/api/scores/${byLogin}`, SCORE_BODY)).status).toBe(400)
   })
 
-  test("a permission below the lowest that writes, or a check gone stale with no access left, reads only", async () => {
-    const triage = await setup({ user: collaborator })
-    await Effect.runPromise(recordCollaborator(triage.db, "4242", "Ana-Dev", "triage", Date.now()))
-    const id = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
-    const refused = await triage.call("PUT", `/api/scores/${id}`, SCORE_BODY)
+  test("by default a push collaborator cannot write, and loses every session at once", async () => {
+    const { call, db, binding } = await setup({ user: collaborator })
+    signedIn(binding)
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    expect(sessionsOf(binding)).toBe(1)
+    const refused = await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
     expect(refused.status).toBe(403)
     expect((await refused.json()).error).toBe("not-collaborator")
+    expect(sessionsOf(binding)).toBe(0)
+    expect(binding.sqlite.query("SELECT count(*) AS n FROM user").get()).toEqual({ n: 0 })
+    expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
+    expect(await (await call("GET", "/api/scores")).json()).toEqual([])
+  })
 
+  test("a Worker that names push as the minimum lets a push collaborator write", async () => {
+    const { call, db } = await setup({
+      user: collaborator,
+      env: { DESIGNBENCH_MIN_PERMISSION: "push" },
+    })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    expect((await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(200)
+  })
+
+  test("a check older than a minute is asked again; access gone means no write and no session", async () => {
+    expect(RECHECK_MS).toBe(60_000)
     const checkedAt = Date.now()
+    const fresh = await setup({ user: collaborator, now: () => checkedAt + RECHECK_MS - 1 })
+    await Effect.runPromise(recordCollaborator(fresh.db, "4242", "Ana-Dev", "maintain", checkedAt))
+    expect((await fresh.call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(200)
+
     const stale = await setup({ user: collaborator, now: () => checkedAt + RECHECK_MS + 1 })
-    await Effect.runPromise(recordCollaborator(stale.db, "4242", "Ana-Dev", "push", checkedAt))
-    expect((await stale.call("PUT", `/api/scores/${id}`, SCORE_BODY)).status).toBe(403)
-    // The account that lost its access is forgotten, so the next write does not even ask.
-    expect((await stale.call("GET", "/api/session")).status).toBe(200)
+    signedIn(stale.binding)
+    await Effect.runPromise(recordCollaborator(stale.db, "4242", "Ana-Dev", "maintain", checkedAt))
+    expect((await stale.call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(403)
+    expect(sessionsOf(stale.binding)).toBe(0)
+    // The account that lost its access is forgotten, so the next request does not even ask.
     expect((await (await stale.call("GET", "/api/session")).json()).role).toBe("reader")
+  })
+
+  test("a reader's export names the maintainer, and a login names the account that wrote under it", async () => {
+    const { call, db } = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "maintain", Date.now()))
+    await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
+    const byLogin = await call("GET", "/api/export/2026-12-web-2?evaluator=Ana-Dev")
+    expect(byLogin.status).toBe(409)
+    expect((await byLogin.json()).detail).toContain("gaps")
+    const byDefault = await call("GET", "/api/export/2026-12-web-2")
+    expect((await byDefault.json()).detail).toBe(
+      `${MAINTAINER_ID} has scored nothing in 2026-12-web-2`,
+    )
   })
 })
 
@@ -359,7 +428,7 @@ describe("the order of criteria and the statuses", () => {
   test("a criterion is refused until every one before it is scored", async () => {
     const { call } = await setup({ user: maintainer })
     const second = CRITERION_IDS[1] ?? ""
-    const id = scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, second)
+    const id = scoreKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2, second)
     const early = await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })
     expect(early.status).toBe(409)
     expect((await early.json()).error).toBe("out-of-order")
@@ -371,7 +440,7 @@ describe("the order of criteria and the statuses", () => {
 
   test("a vision is marked to revisit at any time, and evaluated only once every criterion is scored", async () => {
     const { call } = await setup({ user: maintainer })
-    const id = statusKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2)
+    const id = statusKey(MAINTAINER_ID, "2026-12-web-2", "holyagent", 2)
     const body = {
       round: "2026-12-web-2",
       condition: "holyagent",

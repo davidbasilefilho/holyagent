@@ -155,7 +155,7 @@ function ComparePage() {
                   const before = compared[index - 1]
                   return (
                     <Tr key={round.id} interactive>
-                      <Td>
+                      <Td lead>
                         <OriginLink
                           to="/rounds/$round"
                           params={{ round: round.id }}
@@ -164,7 +164,7 @@ function ComparePage() {
                           {round.id}
                         </OriginLink>
                       </Td>
-                      <Td className="w-[32%]">
+                      <Td className="w-[32%] max-sm:basis-full">
                         <DuelCell round={round} />
                       </Td>
                       <Td className="max-md:hidden">
@@ -174,7 +174,10 @@ function ComparePage() {
                         </div>
                       </Td>
                       {SHOWN_CONDITIONS.map((condition) => (
-                        <Td key={condition} align="end" className="max-sm:hidden">
+                        <Td
+                          key={condition}
+                          align="end"
+                          label={`${CONDITION_LABELS[condition]} change`}>
                           <Delta
                             delta={
                               before === undefined
@@ -204,11 +207,16 @@ function ComparePage() {
               <tbody>
                 {CRITERION_IDS.map((criterion) => (
                   <Tr key={criterion}>
-                    <Td className="font-semibold">{criterionLabel(criterion)}</Td>
+                    <Td lead className="font-semibold">
+                      {criterionLabel(criterion)}
+                    </Td>
                     {SHOWN_CONDITIONS.map((condition) => {
                       const values = compared.map((round) => value(round, condition, criterion))
                       return (
-                        <Td key={condition}>
+                        <Td
+                          key={condition}
+                          label={CONDITION_LABELS[condition]}
+                          className="max-sm:basis-full">
                           <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                             <Trail values={values} />
                             <Delta delta={differenceOf(values[0], values.at(-1))} />
@@ -233,14 +241,18 @@ function ComparePage() {
               <tbody>
                 {GATES.map((gate) => (
                   <Tr key={gate}>
-                    <Td className="font-semibold">{GATE_LABELS[gate]}</Td>
+                    <Td lead className="font-semibold">
+                      {GATE_LABELS[gate]}
+                    </Td>
                     {compared.map((round) => (
-                      <Td key={round.id}>
+                      <Td key={round.id} label={round.id} className="max-sm:basis-full">
                         <span className="flex flex-wrap gap-x-4 gap-y-1">
                           {SHOWN_CONDITIONS.map((condition) => (
-                            <span key={condition} className="inline-flex items-center gap-1.5">
+                            <span
+                              key={condition}
+                              className="inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-ink-2">
                               <ConditionMark condition={condition} />
-                              <span className="sr-only">{CONDITION_LABELS[condition]}</span>
+                              {CONDITION_LABELS[condition]}
                               <GateMark
                                 compact
                                 status={
@@ -260,7 +272,12 @@ function ComparePage() {
 
           <Section
             id="captures"
-            title={`Vision ${search.vision}, ${first?.id ?? ""} against ${last?.id ?? ""}`}
+            title={
+              <>
+                Vision {search.vision}, <span className="whitespace-nowrap">{first?.id}</span>{" "}
+                against <span className="whitespace-nowrap">{last?.id}</span>
+              </>
+            }
             aside={
               <>
                 <Segmented

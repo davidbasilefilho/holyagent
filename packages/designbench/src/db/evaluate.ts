@@ -8,6 +8,7 @@ import { useHuman } from "./hooks.ts"
 
 /** Which criterion of which vision of which run a write is about. */
 export interface Target {
+  /** The GitHub account id of the person writing. */
   readonly evaluator: string
   readonly round: string
   readonly condition: string
@@ -53,7 +54,8 @@ export const useEvaluator = () => {
       .finally(() => setPending((count) => count - 1))
   }
 
-  const setStars = (target: Target, stars: number): void => {
+  /** Gives a criterion its stars; `writer` is the login the score is recorded under. */
+  const setStars = (target: Target, stars: number, writer: string): void => {
     const score = starsToScore(stars)
     if (score === undefined) return
     const id = scoreKey(
@@ -65,7 +67,7 @@ export const useEvaluator = () => {
     )
     const existing = collections.humanScores.get(id)
     if (existing !== undefined && existing.score === score) return
-    const row: ScoreRow = { ...target, id, score, updatedAt: Date.now() }
+    const row: ScoreRow = { ...target, id, score, writer, updatedAt: Date.now() }
     const transaction =
       existing === undefined
         ? collections.humanScores.insert(row)

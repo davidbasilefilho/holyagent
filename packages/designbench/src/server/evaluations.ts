@@ -8,6 +8,7 @@ import {
   Region,
   Reply,
 } from "../../../../scripts/benchmark/scores.ts"
+import { criterionLabel } from "../lib/rubric.ts"
 import {
   mayScore,
   noteKey,
@@ -19,7 +20,6 @@ import {
 } from "../shared/evaluation.ts"
 import type { NoteRow, ScoreRow, StatusRow, StoredStatus } from "../shared/evaluation.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
-import { criterionLabel } from "../lib/rubric.ts"
 import type { Db } from "./d1.ts"
 import { BadRequest, Conflict, NotFound, ServerFailure } from "./errors.ts"
 import { humanNotes, humanScores, humanStatuses } from "./schema.ts"
@@ -150,13 +150,15 @@ const scoredCriteria = (
  * Stores one star rating as its 0 to 1000 score, replacing the earlier rating of the same
  * criterion. The path's id must be the key the body derives, so a client cannot write a row under
  * another row's key. Criteria are scored in the rubric's order: a criterion whose predecessors are
- * not all scored is refused, so no criterion is skipped.
+ * not all scored is refused, so no criterion is skipped. `evaluator` is the GitHub account id the
+ * row is keyed by and `writer` the login it is recorded under.
  */
 export const putScore = (
   db: Db,
   evaluator: string,
   id: string,
   body: unknown,
+  writer: string,
 ): Effect.Effect<ScoreRow, BadRequest | Conflict | ServerFailure> =>
   Effect.gen(function* () {
     const write = yield* decode(ScoreWrite, body)
@@ -172,13 +174,7 @@ export const putScore = (
     )
     if (id !== expected)
       return yield* new BadRequest({ detail: `the id of this score is ${expected}` })
-    const scored = yield* scoredCriteria(
-      db,
-      evaluator,
-      write.round,
-      write.condition,
-      write.vision,
-    )
+    const scored = yield* scoredCriteria(db, evaluator, write.round, write.condition, write.vision)
     if (!mayScore(write.criterion, scored)) {
       const first = CRITERION_IDS.find((criterion) => !scored.has(criterion)) ?? write.criterion
       return yield* new Conflict({
@@ -196,6 +192,7 @@ export const putScore = (
       vision: write.vision,
       criterion: write.criterion,
       score,
+      writer,
       updatedAt,
     }
     yield* Effect.tryPromise({
@@ -205,7 +202,7 @@ export const putScore = (
           .values(values)
           .onConflictDoUpdate({
             target: humanScores.id,
-            set: { runId: write.runId, score, updatedAt },
+            set: { runId: write.runId, score, writer, updatedAt },
           }),
       catch: failure("could not write the score"),
     })
@@ -243,9 +240,7 @@ export const deleteScore = (
       try: () =>
         db
           .delete(humanStatuses)
-          .where(
-            eq(humanStatuses.id, statusKey(evaluator, row.round, row.condition, row.vision)),
-          ),
+          .where(eq(humanStatuses.id, statusKey(evaluator, row.round, row.condition, row.vision))),
       catch: failure("could not reopen the vision"),
     })
     const removed = yield* Effect.tryPromise({
@@ -421,6 +416,7 @@ export const deleteStatus = (
 /** What `GET /api/export/:round` returns: the dev schema's file of one evaluator for a round. */
 export interface RoundExport {
   readonly round: string
+  /** The evaluator's name in the dev schema: the login their latest score was written under. */
   readonly evaluator: string
   readonly runs: ReadonlyArray<string>
   readonly evaluation: typeof Evaluation.Type
@@ -429,9 +425,10 @@ export interface RoundExport {
 const VISION_TOTAL = 5
 
 /**
- * Builds the evaluator's `human/<id>.json` for a round from stored rows. The dev schema needs every
- * criterion of every vision, so an export with any gap is refused, naming how many scores each run
- * still lacks, instead of written partly.
+ * Builds the evaluator's `human/<id>.json` for a round from stored rows; `evaluator` is the GitHub
+ * account id the rows are keyed by. The dev schema needs every criterion of every vision, so an
+ * export with any gap is refused, naming how many scores each run still lacks, instead of written
+ * partly.
  */
 export const buildExport = (
   evaluator: string,
@@ -451,7 +448,10 @@ export const buildExport = (
     const gaps = [...byRun]
       .map(
         ([runId, rows]) =>
-          [runId, total - new Set(rows.map((row) => `${row.vision}/${row.criterion}`)).size] as const,
+          [
+            runId,
+            total - new Set(rows.map((row) => `${row.vision}/${row.criterion}`)).size,
+          ] as const,
       )
       .filter(([, lacking]) => lacking > 0)
     if (gaps.length > 0)
@@ -459,6 +459,10 @@ export const buildExport = (
         reason: "incomplete",
         detail: `the evaluation has gaps: ${gaps.map(([runId, lacking]) => `${runId} lacks ${lacking} of ${total} scores`).join(", ")}`,
       })
+    // The file names its evaluator by login, as the committed `human/<id>.json` files do; the rows
+    // are keyed by the immutable GitHub id, and each score records the login it was written under.
+    const latest = mine.toSorted((a, b) => b.updatedAt - a.updatedAt)[0]
+    const name = (latest?.writer || evaluator).toLowerCase()
     const runs = []
     for (const [runId, rows] of byRun) {
       runs.push({
@@ -502,8 +506,8 @@ export const buildExport = (
       schemaVersion: 1,
       category: "web",
       rubric: "web-v1",
-      evaluator: { kind: "human", id: evaluator },
+      evaluator: { kind: "human", id: name },
       runs,
     })
-    return { round, evaluator, runs: [...byRun.keys()], evaluation }
+    return { round, evaluator: name, runs: [...byRun.keys()], evaluation }
   })

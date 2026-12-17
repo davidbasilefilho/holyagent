@@ -136,7 +136,8 @@ html {
 body {
   min-height: 100dvh;
   margin: 0;
-  overflow-wrap: anywhere;
+  /* Words wrap at spaces; only a single word longer than its line (a URL, a hash) may break. */
+  overflow-wrap: break-word;
   font-feature-settings: "ss01";
 }
 

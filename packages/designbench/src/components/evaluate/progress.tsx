@@ -36,7 +36,9 @@ export function ProgressRing({ share }: { readonly share: number }) {
 
 /**
  * How far the evaluation of the round is: the criteria scored per condition, the next vision to
- * evaluate, and the evaluation as the benchmark's file once there is one.
+ * evaluate, and the evaluation as the benchmark's file once there is one. The toolbar shows only a
+ * ring and a fixed label, so the counts live in one place, the sheet, and the toolbar never
+ * shifts.
  */
 export function ProgressSheet({
   round,
@@ -65,10 +67,7 @@ export function ProgressSheet({
           aria-label={`Progress, ${total} of ${all} criteria scored`}
           className="press inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.875rem] font-semibold text-ink hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:bg-ink/10">
           <ProgressRing share={total / all} />
-          <span className="t-num max-sm:hidden">
-            {total}
-            <span className="text-ink-3">/{all}</span>
-          </span>
+          <span className="max-lg:sr-only">Progress</span>
         </button>
       }>
       <div className="flex flex-col gap-8 p-5">

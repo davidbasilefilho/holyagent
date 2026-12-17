@@ -6,9 +6,17 @@ import { useState } from "react"
 import { cn } from "../lib/cn.ts"
 import { formatWhen } from "../lib/format.ts"
 import { chronological } from "../lib/rounds.ts"
+import { CONDITION_LABELS } from "../shared/benchmark.ts"
 import type { RoundRow } from "../shared/data.ts"
 import { OriginLink } from "./origin-link.tsx"
-import { DuelCell, GateMark, VerdictBadge, verdictReason } from "./outcome.tsx"
+import {
+  DuelCell,
+  GateMark,
+  gatesStatus,
+  SHOWN_CONDITIONS,
+  VerdictBadge,
+  verdictReason,
+} from "./outcome.tsx"
 import { STRETCH, Table, TableHead, Td, Th, Tr } from "./ui/table.tsx"
 
 /**
@@ -55,7 +63,7 @@ export function RoundsTable({
           const picked = selected.includes(round.id)
           return (
             <Tr key={round.id} interactive selected={picked}>
-              <Td className={cn("relative z-[1] w-12", !selectable && "hidden")}>
+              <Td className={cn("relative z-[1] w-12 max-sm:w-5", !selectable && "hidden")}>
                 <Checkbox.Root
                   checked={picked}
                   onCheckedChange={(on) => onToggle?.(round.id, on)}
@@ -68,7 +76,9 @@ export function RoundsTable({
                   </Checkbox.Indicator>
                 </Checkbox.Root>
               </Td>
-              <Td>
+              <Td
+                lead={!selectable}
+                className={cn(selectable && "max-sm:basis-[calc(100%-2.5rem)]")}>
                 <div className="flex flex-col gap-1">
                   <OriginLink
                     to="/rounds/$round"
@@ -83,7 +93,7 @@ export function RoundsTable({
                   </span>
                 </div>
               </Td>
-              <Td className="w-[34%]">
+              <Td className="w-[34%] max-sm:basis-full">
                 <DuelCell round={round} />
               </Td>
               <Td className="max-md:hidden">
@@ -94,34 +104,16 @@ export function RoundsTable({
               </Td>
               <Td className="max-lg:hidden">
                 <dl className="grid grid-cols-[auto_auto] items-center justify-start gap-x-3 gap-y-1 t-num text-[0.875rem]">
-                  <dt className="text-ink-2">HolyAgent</dt>
-                  <dd className="inline-flex items-center gap-1.5">
-                    <GateMark
-                      compact
-                      status={
-                        round.gates.holyagent?.passed === 6
-                          ? "pass"
-                          : round.gates.holyagent === null
-                            ? "skipped"
-                            : "fail"
-                      }
-                    />
-                    {round.gates.holyagent?.passed ?? 0} of 6
-                  </dd>
-                  <dt className="text-ink-2">Baseline</dt>
-                  <dd className="inline-flex items-center gap-1.5">
-                    <GateMark
-                      compact
-                      status={
-                        round.gates.baseline?.passed === 6
-                          ? "pass"
-                          : round.gates.baseline === null
-                            ? "skipped"
-                            : "fail"
-                      }
-                    />
-                    {round.gates.baseline?.passed ?? 0} of 6
-                  </dd>
+                  {SHOWN_CONDITIONS.map((condition) => (
+                    <div key={condition} className="contents">
+                      <dt className="text-ink-2">{CONDITION_LABELS[condition]}</dt>
+                      <dd className="inline-flex items-center gap-1.5">
+                        <GateMark compact status={gatesStatus(round.gates[condition])} />
+                        {round.gates[condition]?.passed ?? 0} of{" "}
+                        {round.gates[condition]?.total ?? 6}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               </Td>
             </Tr>

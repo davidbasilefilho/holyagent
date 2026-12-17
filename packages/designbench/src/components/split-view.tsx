@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { IconArrowLeft, IconArrowRight } from "@tabler/icons-react"
 import { useRef, useState } from "react"
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react"
 
@@ -16,8 +17,9 @@ const clamp = (value: number) => Math.min(100, Math.max(0, value))
 /**
  * Two captures in one frame, split by a line that is itself the control: press or drag anywhere on
  * the view and the line follows the pointer; the line's handle takes focus and moves with the arrow
- * keys, Home and End. What is left of the line is `before`, what is right of it is `after`. The
- * position can be shared between views (`position` and `onPosition`), so two splits move as one.
+ * keys, Home and End. What is left of the line is `before`, what is right of it is `after`; their
+ * names sit above the frame, at its two edges, so nothing covers the captures. The position can be
+ * shared between views (`position` and `onPosition`), so two splits move as one.
  */
 export function SplitView({
   before,
@@ -69,66 +71,72 @@ export function SplitView({
     set(next)
   }
   return (
-    <div
-      ref={frame}
-      role="group"
-      aria-label={label}
-      onPointerDown={(event) => {
-        if (event.button !== 0) return
-        event.currentTarget.setPointerCapture(event.pointerId)
-        setDragging(true)
-        follow(event)
-      }}
-      onPointerMove={(event) => {
-        if (dragging) follow(event)
-      }}
-      onPointerUp={() => setDragging(false)}
-      onPointerCancel={() => setDragging(false)}
-      className={cn(
-        "group/split relative isolate grid cursor-ew-resize touch-pan-y overflow-hidden rounded-xl bg-surface-2 select-none",
-        crop && "aspect-[16/10]",
-        className,
-      )}>
-      <img
-        src={before.src}
-        alt={before.alt}
-        draggable={false}
-        className="col-start-1 row-start-1 block h-auto w-full self-start"
-      />
-      <img
-        src={after.src}
-        alt={after.alt}
-        draggable={false}
-        className="col-start-1 row-start-1 block h-auto w-full self-start"
-        style={{ clipPath: `inset(0 0 0 ${position}%)` }}
-      />
-      <span className="pointer-events-none absolute top-3 left-3 z-[2] rounded-md bg-surface px-2 py-1 text-[0.8125rem] font-semibold shadow-quiet">
-        {before.label}
-      </span>
-      <span className="pointer-events-none absolute top-3 right-3 z-[2] rounded-md bg-surface px-2 py-1 text-[0.8125rem] font-semibold shadow-quiet">
-        {after.label}
-      </span>
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={`Split line: ${label}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(position)}
-        aria-valuetext={`${Math.round(position)} percent shows the left capture`}
-        onKeyDown={onKey}
-        className="absolute inset-y-0 z-[3] w-11 -translate-x-1/2 outline-none"
-        style={{ left: `${position}%` }}>
-        <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-surface shadow-[0_0_0_1px_rgb(0_0_0/0.15)]" />
-        <span
-          className={cn(
-            "press absolute top-1/2 left-1/2 flex h-9 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full bg-surface shadow-panel group-hover/split:scale-105",
-            dragging && "scale-110",
-            "[[role=slider]:focus-visible>&]:outline-2 [[role=slider]:focus-visible>&]:outline-offset-2 [[role=slider]:focus-visible>&]:outline-accent",
-          )}>
-          <span className="h-3.5 w-px bg-ink-3" />
-          <span className="h-3.5 w-px bg-ink-3" />
+    <div className="flex min-w-0 flex-col gap-2">
+      <div aria-hidden className="flex items-baseline justify-between gap-4 t-label">
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <IconArrowLeft size={14} className="shrink-0 text-ink-3" />
+          <span className="truncate">{before.label}</span>
         </span>
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <span className="truncate">{after.label}</span>
+          <IconArrowRight size={14} className="shrink-0 text-ink-3" />
+        </span>
+      </div>
+      <div
+        ref={frame}
+        role="group"
+        aria-label={label}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return
+          event.currentTarget.setPointerCapture(event.pointerId)
+          setDragging(true)
+          follow(event)
+        }}
+        onPointerMove={(event) => {
+          if (dragging) follow(event)
+        }}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
+        className={cn(
+          "group/split relative isolate grid cursor-ew-resize touch-pan-y overflow-hidden rounded-xl bg-surface-2 select-none",
+          crop && "aspect-[16/10]",
+          className,
+        )}>
+        <img
+          src={before.src}
+          alt={before.alt}
+          draggable={false}
+          className="col-start-1 row-start-1 block h-auto w-full self-start"
+        />
+        <img
+          src={after.src}
+          alt={after.alt}
+          draggable={false}
+          className="col-start-1 row-start-1 block h-auto w-full self-start"
+          style={{ clipPath: `inset(0 0 0 ${position}%)` }}
+        />
+        <div
+          role="slider"
+          tabIndex={0}
+          aria-label={`Split line: ${label}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(position)}
+          aria-valuetext={`${Math.round(position)} percent shows the left capture`}
+          onKeyDown={onKey}
+          className="absolute inset-y-0 z-[3] w-11 -translate-x-1/2 outline-none"
+          style={{ left: `${position}%` }}>
+          <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-surface shadow-[0_0_0_1px_rgb(0_0_0/0.15)]" />
+          <span
+            className={cn(
+              "press absolute top-1/2 left-1/2 flex h-9 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full bg-surface shadow-panel group-hover/split:scale-105",
+              dragging && "scale-110",
+              "[[role=slider]:focus-visible>&]:outline-2 [[role=slider]:focus-visible>&]:outline-offset-2 [[role=slider]:focus-visible>&]:outline-accent",
+            )}>
+            <span className="h-3.5 w-px bg-ink-3" />
+            <span className="h-3.5 w-px bg-ink-3" />
+          </span>
+        </div>
       </div>
     </div>
   )
