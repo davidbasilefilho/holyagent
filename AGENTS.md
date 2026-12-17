@@ -9,6 +9,7 @@ HolyAgent is ergonomic for agents and for humans, human first: the history, the 
 ## The session agent
 
 - The root owns the user request, scope, verification, and version control. Follow the HolyAgent guidance for the active harness. Claude Code uses `packages/integrations/claude/dist/holyagent/agents/holyagent.md`. Pi uses the root prompt assembled by `packages/runtime/src/pi/root-prompt.ts` from the active family. Use the installed HolyAgent integration in Codex; repository skills are not a substitute for it. Handle small, low-risk work directly. Record substantive coordinated work as an Intent and use scoped Assignments when complexity, risk, independent work or review requires it.
+- Give every Intent here a ship timing (`--ship`): the release it targets (for example `0.5.2`), `future` for a later release not yet chosen, or `whenever` when it has no priority, and update it when the plan moves. From 0.5.1 on, this repository turns on `intents.requireShip`, which enforces it, so the release scope reads straight from the open Intents.
 
 ## Code
 

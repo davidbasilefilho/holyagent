@@ -10,7 +10,7 @@ HolyAgent reads `.holyagent/config.json` in the project and `~/.holyagent/config
 
 - a `pi` section, read only by the Pi integration;
 - a `claude` section, read only by the Claude plugin; it holds its switch (`enable`) and its overrides of shared settings (`telemetry.enable`, `telemetry.autosync`), and an empty object is valid; a `codex` section holds the Codex switch (`enable`) the same way;
-- settings common to every integration, outside those sections: the `vcs` section ([commit-authorship.md](../commit-authorship.md)) and the `telemetry` section ([telemetry.md](../telemetry.md)).
+- settings common to every integration, outside those sections: the `vcs` section ([commit-authorship.md](../commit-authorship.md)), the `intents` section ([state.md](../state.md)) and the `telemetry` section ([telemetry.md](../telemetry.md)).
 
 `holyagent settings` lists, reads and changes these keys ([settings.md](../settings.md)).
 
@@ -34,6 +34,7 @@ Common settings, outside the sections:
 | `vcs.api`               | boolean                     | none    | No longer used; accepted so an older file still reads                                                                                                                                                                |
 | `vcs.stateMode`         | `branch`, `work` or `local` | none    | Where the project keeps its state; read only from the default branch on `origin/HEAD`, under the clone's and the user's own settings (see [usage.md](../usage.md))                                                   |
 | `vcs.stateBranch`       | string                      | none    | The state branch name, used only in `branch` mode (default `holyagent/state`); resolved like `vcs.stateMode`                                                                                                         |
+| `intents.requireShip`   | boolean                     | `false` | Whether `intent create` needs a ship timing (`--ship`: a release version, `future` or `whenever`) and `status` marks open Intents without one; the project's value wins over the user's                              |
 | `telemetry.enable`      | boolean                     | `true`  | Record runs in the local telemetry repository; only the user file decides it ([telemetry.md](../telemetry.md))                                                                                                       |
 | `telemetry.autosync`    | boolean                     | `false` | Opt-in for the background sync of runs with the telemetry remote; only the user file decides it ([telemetry.md](../telemetry.md))                                                                                    |
 | `telemetry.machineName` | string                      | unset   | A readable name for this machine in the shared telemetry repository (letters, digits, space and `._-`, at most 40); only the user file decides it; no integration overrides it                                       |

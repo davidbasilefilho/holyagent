@@ -16,6 +16,7 @@ import { applyListEdit, immutableFields, listEdit, refuseImmutable } from "./lis
 import { Revision, Text, TextList, Timestamp } from "./primitives.ts"
 import { type Change, findIntent, type Project, requireOpen } from "./project.ts"
 import { Parked, Snooze } from "./reminder.ts"
+import { Ship } from "./ship.ts"
 import { Slug, slugOf } from "./slug.ts"
 import { finishSpecialist, type Registry } from "./specialists.ts"
 
@@ -30,7 +31,9 @@ export type IntentState = typeof IntentState.Type
  * closed Intent carries the reason it was closed. The optional goal locks what "better" means for
  * the work; an Intent without one behaves as it always did. The optional status is the one line a
  * resumed session reads first (next action, open pull requests, blockers); each update replaces it
- * whole, so it stays the size of one status however long the work runs.
+ * whole, so it stays the size of one status however long the work runs. The optional ship timing
+ * says when the Intent is meant to ship (a release, a later one, or whenever); it is a plan, not a
+ * requirement, so setting it never moves the revision.
  */
 export const Intent = Schema.Struct({
   id: IntentId,
@@ -41,6 +44,11 @@ export const Intent = Schema.Struct({
   state: IntentState,
   closeReason: Schema.optionalKey(Text),
   status: Schema.optionalKey(Text),
+  /**
+   * When the Intent is meant to ship: a release version, `future` or `whenever`; absent when
+   * unplanned.
+   */
+  ship: Schema.optionalKey(Ship),
   goal: Schema.optionalKey(Goal),
   /** The user's approved snooze of the end-of-work reminder; absent when there is none. */
   snooze: Schema.optionalKey(Snooze),
@@ -62,6 +70,7 @@ export const IntentDraft = Schema.Struct({
   id: IntentId,
   objective: Text,
   requirements: Schema.optionalKey(TextList),
+  ship: Schema.optionalKey(Ship),
   ...GoalDraftFields,
   now: Timestamp,
 })
@@ -86,6 +95,7 @@ export const createIntent = (project: Project, input: IntentDraft) =>
       requirements: draft.requirements ?? [],
       revision: 1,
       state: "Open",
+      ...(draft.ship === undefined ? {} : { ship: draft.ship }),
       ...(goal === undefined ? {} : { goal }),
       createdAt: draft.now,
     }
@@ -111,14 +121,16 @@ export const IMMUTABLE_INTENT_FIELDS = {
 
 /**
  * A change to an open Intent. Only a `material` one moves the revision. `status` replaces the
- * Intent's status and is not material. Requirements are replaced as a whole by `requirements` or
- * edited item by item by `editRequirements`, never both; assumptions are appended by `assumptions`
- * and edited item by item by `editAssumptions`. The fields in {@link IMMUTABLE_INTENT_FIELDS} are
- * accepted only to be refused with their reason.
+ * Intent's status and is not material; `ship` sets the ship timing, or clears it with `null`, and
+ * is not material either. Requirements are replaced as a whole by `requirements` or edited item by
+ * item by `editRequirements`, never both; assumptions are appended by `assumptions` and edited item
+ * by item by `editAssumptions`. The fields in {@link IMMUTABLE_INTENT_FIELDS} are accepted only to
+ * be refused with their reason.
  */
 export const IntentUpdate = Schema.Struct({
   objective: Schema.optionalKey(Text),
   status: Schema.optionalKey(Text),
+  ship: Schema.optionalKey(Schema.NullOr(Ship)),
   requirements: Schema.optionalKey(TextList),
   editRequirements: Schema.optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
@@ -185,11 +197,13 @@ export const updateIntent = (project: Project, intentId: string, input: IntentUp
       },
       update.material,
     )
-    const { goal: _goal, ...rest } = current
+    const ship = update.ship === undefined ? current.ship : (update.ship ?? undefined)
+    const { goal: _goal, ship: _ship, ...rest } = current
     const intent: Intent = {
       ...rest,
       objective: update.objective ?? current.objective,
       ...(update.status === undefined ? {} : { status: update.status }),
+      ...(ship === undefined ? {} : { ship }),
       requirements,
       revision: update.material ? current.revision + 1 : current.revision,
       ...(goal === undefined ? {} : { goal }),

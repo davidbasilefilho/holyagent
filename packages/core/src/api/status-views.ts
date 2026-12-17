@@ -6,6 +6,7 @@ import {
 } from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
+import { compareShip } from "../domain/ship.ts"
 import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
 
@@ -69,6 +70,9 @@ export const goalSummary = (goal: Goal) => {
   return rest
 }
 
+/** What a row says for an Intent with no ship timing in a project that requires one. */
+export const SHIP_MISSING = "missing (required by intents.requireShip)"
+
 /** The `spend` entry of an Intent's row: the sum of its Assignments' measured spend, or nothing. */
 const spendOf = (rows: ReadonlyArray<Assignment>) => {
   const spend = sumUsage(rows)
@@ -80,10 +84,17 @@ const spendOf = (rows: ReadonlyArray<Assignment>) => {
  * status, the number of requirements and assumptions, its goal criteria and the open Assignments;
  * the lists of requirements and assumptions stay in `intent show`. With `spend`, each Intent's row
  * also carries what its agents spent (the `status` command); the context a session starts with
- * leaves it out.
+ * leaves it out. The Intents are listed by ship timing (specific releases from the earliest, then
+ * `future`, then `whenever`, then those with none), by id within each; with `requireShip` (the
+ * project setting `intents.requireShip`) an Intent with no ship timing says it is missing.
  */
-export const statusFrom = (snapshot: Snapshot, options: { readonly spend?: boolean } = {}) => {
-  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"))
+export const statusFrom = (
+  snapshot: Snapshot,
+  options: { readonly spend?: boolean; readonly requireShip?: boolean } = {},
+) => {
+  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted(
+    (a, b) => compareShip(a.ship, b.ship),
+  )
   const openIds = new Set(open.map((intent) => intent.id))
   const live = byId(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)))
   const waiting = (id: string) => live.filter((row) => row.intentId === id)
@@ -98,10 +109,15 @@ export const statusFrom = (snapshot: Snapshot, options: { readonly spend?: boole
   // the root sees that work waits there without reading it.
   const mine = live.filter((row) => row.intentId === inUse)
   return {
-    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine(objective),
+      ...(ship === undefined
+        ? options.requireShip === true
+          ? { ship: SHIP_MISSING }
+          : {}
+        : { ship }),
       // What the Intent's agents spent, as measured when their Assignments closed; absent until one is.
       ...(options.spend === true
         ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id))

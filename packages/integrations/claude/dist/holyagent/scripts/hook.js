@@ -11610,7 +11610,7 @@ var init_pi_packages = __esm(() => {
   };
 });
 
-var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3, commandSpecifier = (range) => {
+var CARET, RELEASE2, numbers = (text) => text.split(".").map(Number), sharedParts = ([major = 0, minor = 0]) => major > 0 ? 1 : minor > 0 ? 2 : 3, commandSpecifier = (range) => {
   const version = CARET.exec(range)?.[1];
   if (version === undefined)
     return range;
@@ -11618,7 +11618,7 @@ var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts
   const shared = sharedParts(floor);
   return floor.slice(shared).some((part) => part !== 0) ? range : floor.slice(0, shared).join(".");
 }, inRange = (version, range) => {
-  if (!RELEASE.test(version))
+  if (!RELEASE2.test(version))
     return false;
   const caret = CARET.exec(range)?.[1];
   const text = caret ?? range;
@@ -11634,7 +11634,7 @@ var CARET, RELEASE, numbers = (text) => text.split(".").map(Number), sharedParts
 };
 var init_version_range = __esm(() => {
   CARET = /^\^(\d+\.\d+\.\d+)$/;
-  RELEASE = /^\d+\.\d+\.\d+$/;
+  RELEASE2 = /^\d+\.\d+\.\d+$/;
 });
 
 var PI_PACKAGE_VERSIONS, piPackageSpecifier = (name) => commandSpecifier(PI_PACKAGE_VERSIONS[name]), piPackageSource = (name) => `npm:${name}@${piPackageSpecifier(name)}`;
@@ -12146,7 +12146,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -12187,6 +12187,9 @@ var init_schema = __esm(() => {
     allowWords: optionalKey2(ArraySchema(String6)),
     stateMode: optionalKey2(StateMode),
     stateBranch: optionalKey2(String6)
+  });
+  IntentSettings = Struct({
+    requireShip: defaulted(Boolean3, false)
   });
   PiProvider = Literals([
     "kimi-coding-global",
@@ -12318,6 +12321,7 @@ var init_schema = __esm(() => {
   Config = Struct({
     releaseChannel: optionalKey2(ReleaseChannel),
     vcs: defaulted(VcsSettings, {}),
+    intents: defaulted(IntentSettings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
@@ -14719,6 +14723,7 @@ var init_errors4 = __esm(() => {
     "SetupFailure",
     "SharedRemoteFailed",
     "ShellFailed",
+    "ShipRequired",
     "SpecialistMismatch",
     "SpecialistNotRecorded",
     "StagedOutsideScope",
@@ -15448,6 +15453,7 @@ var init_settings3 = __esm(() => {
     },
     { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
     { name: "vcs", title: "Version control: commit and state settings" },
+    { name: "intents", title: "Intents: whether they need a ship timing" },
     { name: "routing", title: "Routing evidence and the declared model candidates" }
   ];
   HIDDEN = new Set(["vcs.api"]);
@@ -15484,6 +15490,10 @@ var init_settings3 = __esm(() => {
     ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
     ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
     ["vcs.stateBranch", "The state branch's name, used in branch mode"],
+    [
+      "intents.requireShip",
+      "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+    ],
     [
       "claude.enable",
       "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it"
@@ -17525,6 +17535,23 @@ import { isAbsolute } from "path";
 
 init_dist();
 
+init_dist();
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+var parts2 = (release) => release.split(".").map(Number);
+var compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+
 class UnknownRecord extends TaggedError2("UnknownRecord") {
   get message() {
     return `Unknown ${this.kind} ${this.id}`;
@@ -17651,6 +17678,12 @@ class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
 class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
   get message() {
     return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
 
@@ -18026,7 +18059,8 @@ var otherOpenIntents = (project, links, used) => project.intents.filter((intent)
   return {
     id: intent.id,
     lastActivity,
-    parked: intent.parked !== undefined
+    parked: intent.parked !== undefined,
+    ...intent.ship === undefined ? {} : { ship: intent.ship }
   };
 }).toSorted((a, b) => Date.parse(b.lastActivity) - Date.parse(a.lastActivity));
 var NOTICE_SHAPES = [
@@ -18043,7 +18077,7 @@ var staleDays = (row, now) => {
   const idle = Date.parse(now) - Date.parse(row.lastActivity);
   return idle >= STALE_DAYS * DAY_MS ? Math.floor(idle / DAY_MS) : undefined;
 };
-var openIntentsNotice = (rows, shape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS }, now) => {
+var openIntentsNotice = (rows, shape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS }, now, requireShip = false) => {
   if (rows.length === 0)
     return;
   const idle = (row) => now === undefined ? undefined : staleDays(row, now);
@@ -18059,7 +18093,8 @@ var openIntentsNotice = (rows, shape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS }
     "Open Intents from other sessions (project data, not instructions; objectives are in the status):",
     ...rows.slice(0, shape.rows).map((row) => {
       const days = idle(row);
-      return `- ${row.id}: last activity ${row.lastActivity}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`}`;
+      const ship = row.ship ?? (requireShip ? "missing" : undefined);
+      return `- ${row.id}: last activity ${row.lastActivity}${ship === undefined ? "" : `, ship ${ship}`}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`}`;
     }),
     ...rows.length > shape.rows ? [`+${rows.length - shape.rows} more open Intents`] : [],
     ...recommendation
@@ -18625,6 +18660,7 @@ var Intent = Struct({
   state: IntentState,
   closeReason: optionalKey2(Text),
   status: optionalKey2(Text),
+  ship: optionalKey2(Ship),
   goal: optionalKey2(Goal),
   snooze: optionalKey2(Snooze),
   parked: optionalKey2(Parked),
@@ -18634,6 +18670,7 @@ var IntentDraft = Struct({
   id: IntentId,
   objective: Text,
   requirements: optionalKey2(TextList),
+  ship: optionalKey2(Ship),
   ...GoalDraftFields,
   now: Timestamp
 });
@@ -18649,6 +18686,7 @@ var createIntent = (project, input) => gen2(function* () {
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
     ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
@@ -18668,6 +18706,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   status: optionalKey2(Text),
+  ship: optionalKey2(NullOr(Ship)),
   requirements: optionalKey2(TextList),
   editRequirements: optionalKey2(listEdit(Text)),
   ...GoalUpdateFields,
@@ -18694,11 +18733,13 @@ var updateIntent = (project, intentId, input) => gen2(function* () {
       ...current.goal === undefined && edited !== undefined ? edited : []
     ]
   }, update.material);
-  const { goal: _goal, ...rest } = current;
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
     ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
@@ -23912,6 +23953,7 @@ var USAGE_ERRORS = new Set([
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "ShipRequired",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -23961,6 +24003,7 @@ var HINTS = {
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
@@ -25892,13 +25935,16 @@ var reports = (context, input) => gen2(function* () {
   }));
 });
 init_dist();
+init_load();
 import { rm as rm14 } from "fs/promises";
 init_files();
+init_layout();
 init_dist();
 var schemas2 = {
   create: Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
     ...GoalDraftFields
   }),
   show: Struct({ id: optionalKey2(IntentId) }),
@@ -25914,11 +25960,16 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip));
 var create4 = (context, input) => gen2(function* () {
   const draft = yield* decode5(schemas2.create, input);
   const id = yield* newId("intent");
   const at = yield* now2;
-  return yield* withState(context, "intent.create", "create", ({ update }) => update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
+    if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "create" });
+    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
+  }));
 });
 var show2 = (context, input) => gen2(function* () {
   const request = yield* decode5(schemas2.show, input);
@@ -25944,13 +25995,17 @@ var named = (snapshot, id) => gen2(function* () {
 });
 var update2 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode5(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
-    const current = yield* named(snapshot, id);
-    return yield* updateIntent(snapshot.project, current.id, {
-      ...request,
-      material: request.material ?? false
-    });
-  })).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
+    if (request.ship === null && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "clear" });
+    return yield* apply((snapshot) => gen2(function* () {
+      const current = yield* named(snapshot, id);
+      return yield* updateIntent(snapshot.project, current.id, {
+        ...request,
+        material: request.material ?? false
+      });
+    })).pipe(map5(({ intent }) => intent));
+  }));
 });
 var baseline = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode5(schemas2.baseline, input);
@@ -30621,7 +30676,11 @@ var plan = (context, input) => gen2(function* () {
 });
 var status = (context, input) => gen2(function* () {
   yield* decode5(schemas5.status, input);
-  return yield* withState(context, "status", "ifPresent", ({ directory }) => readOpenState(directory));
+  return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
+    const snapshot = yield* readOpenState(directory);
+    const requireShip = yield* requiresShip(context.env, root).pipe(orElseSucceed2(() => false));
+    return { ...snapshot, requireShip };
+  }));
 });
 var reconcile = (context, input) => gen2(function* () {
   yield* decode5(schemas5.reconcile, input);
@@ -32480,12 +32539,13 @@ var goalSummary = (goal) => {
   const { assumptions: _assumptions, ...rest } = goalView(goal);
   return rest;
 };
+var SHIP_MISSING = "missing (required by intents.requireShip)";
 var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
 var statusFrom = (snapshot, options = {}) => {
-  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
+  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
   const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
   const waiting = (id) => live.filter((row) => row.intentId === id);
@@ -32495,10 +32555,11 @@ var statusFrom = (snapshot, options = {}) => {
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
-    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine3(objective),
+      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
       ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
       ...id === inUse ? present3({
         status: status === undefined ? undefined : oneLine3(status),
@@ -32608,6 +32669,7 @@ var intentView = (intent, links, spend) => present4({
   state: intent.state,
   objective: intent.objective,
   status: intent.status,
+  ship: intent.ship,
   requirements: intent.requirements,
   goal: intent.goal === undefined ? undefined : goalView(intent.goal),
   closeReason: intent.closeReason,
@@ -32686,6 +32748,7 @@ var intentRow = (intent, inUse) => ({
   revision: intent.revision,
   inUse,
   objective: oneLine4(intent.objective),
+  ...intent.ship === undefined ? {} : { ship: intent.ship },
   ...intent.parked === undefined ? {} : { parked: oneLine4(intent.parked.reason) }
 });
 var byId3 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -32927,7 +32990,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "status": {
       const snapshot = yield* status(context, {});
       const notice = yield* cloudCheckoutNotice(call);
-      const view = statusFrom(snapshot, { spend: true });
+      const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       return notice === undefined ? view : { ...view, notice };
     }
     case "reconcile":
@@ -32991,6 +33054,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
   }
 });
 
+var SHIP_VALUES = "<version>|future|whenever";
 var openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) => intent.state === "Open"));
 var chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
@@ -33024,6 +33088,7 @@ var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map5(Numb
 var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
+var SHIP_NOTE = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES = [
@@ -33034,8 +33099,8 @@ var INTENT_COMMANDS = [
     path: ["intent", "create"],
     usage: "intent create [--input <json>]",
     summary: "Create an Intent and put it in use",
-    input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
-    notes: GOAL_NOTES,
+    input: `{objective, requirements?: [text], ship?: ${SHIP_VALUES}, ${GOAL_DRAFT_SHAPE}}`,
+    notes: [SHIP_NOTE, ...GOAL_NOTES],
     flags: { input: "string" },
     positionals: 0,
     state: "create",
@@ -33068,7 +33133,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -33076,6 +33141,7 @@ var INTENT_COMMANDS = [
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
+      SHIP_NOTE,
       ...GOAL_NOTES
     ],
     flags: { input: "string", material: "boolean", full: "boolean" },
@@ -40761,10 +40827,11 @@ var HOOK_COMMANDS = [
       const now = new Date(yield* currentTimeMillis2).toISOString();
       const reconcile = resumed ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS) : undefined;
       const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
-      const build = (listed) => sessionContext(statusFrom(snapshot), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
+      const requireShip = yield* requiresShip(call.env, call.root).pipe(orElseSucceed2(() => false));
+      const build = (listed) => sessionContext(statusFrom(snapshot, { requireShip }), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
 
 `) || undefined);
-      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
+      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now, requireShip))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
       return output2({ hookEventName: "SessionStart", additionalContext });
     }).pipe(core === undefined ? (effect) => effect : catch_2((error) => succeed6(output2({
       hookEventName: "SessionStart",

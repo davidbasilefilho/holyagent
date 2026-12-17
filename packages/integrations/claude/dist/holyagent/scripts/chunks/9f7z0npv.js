@@ -15,7 +15,7 @@ import"./qyx90ddz.js";
 import"./baen604p.js";
 import {
   optedOut
-} from "./0t1xdv37.js";
+} from "./612q22bh.js";
 import {
   managedCtx7Bin,
   integrationEnabled
@@ -28,7 +28,7 @@ import {
   REPOSITORY_NAME,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./faa4sfvd.js";
+} from "./c11n422c.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
