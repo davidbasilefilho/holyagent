@@ -1,0 +1,59 @@
+import { DESKTOP_CRITERIA, DESKTOP_RUBRIC, renderDesktopRubric } from "../../rubrics/desktop-v1.ts"
+import type { TypeSpec } from "../contract.ts"
+
+/** The desktop capture's gates, in the order they are shown. */
+export const DESKTOP_GATES = [
+  { id: "build", label: "Build", passes: "`bun run build` exits 0" },
+  { id: "typecheck", label: "Type check", passes: "`bun run typecheck` exits 0" },
+  { id: "lint", label: "Lint", passes: "`bun run lint` exits 0" },
+  {
+    id: "runtime",
+    label: "No console or main-process error",
+    passes:
+      "Every vision starts, opens a window and stays up through the three window sizes and the scripted interaction with no console error, uncaught exception, failed request, renderer crash, main-process error or early exit",
+  },
+  {
+    id: "frames",
+    label: "Every window paints at its size",
+    passes:
+      "At each size the window's content is the size asked for and the window paints something besides its background",
+  },
+  {
+    id: "visions",
+    label: "Five visions present, distinct",
+    passes:
+      "Each vision is no starter placeholder, shows some text at every size, and the five render differently at the largest size",
+  },
+] as const
+
+/** The window sizes, in pixels of the window's content, each vision is captured at. */
+export const DESKTOP_SIZES = [
+  { width: 800, height: 600, unit: "px" },
+  { width: 1280, height: 800, unit: "px" },
+  { width: 1680, height: 1050, unit: "px" },
+] as const
+
+/**
+ * The desktop type: an Electron app (React with the React Compiler, Base UI and Tabler Icons in the
+ * renderer, a sandboxed and isolated window with a typed preload bridge), whose five visions are
+ * launched one by one with Playwright's Electron support under a virtual display.
+ */
+export const desktop = {
+  id: "desktop",
+  label: "Desktop app",
+  promptVersion: "tide-desktop-v1",
+  starterVersion: "desktop-v1",
+  judgePromptVersion: "judge-desktop-v1",
+  rubric: { version: DESKTOP_RUBRIC, criteria: DESKTOP_CRITERIA, render: renderDesktopRubric },
+  pinnedHashes: {
+    "tide-desktop-v1": "a897c9b658dd282ae03dbe1aa2417aedeb9775a6d5764ec3fd5a38612c2617a2",
+    "desktop-v1": "925dafe64ffd0321e0be4bea4da1409c5c7845a4600a926ba9b47a3fabb75a10",
+    "judge-desktop-v1": "ee7666f9795b2b4cf9f8fd78ba8f1fd34d32e0600caa7d769c40e5ebe0e3100e",
+  },
+  holyagentSkill: "holyagent:desktop-design",
+  baselineSkill: "frontend-design:frontend-design",
+  sandboxHosts: [],
+  gates: DESKTOP_GATES,
+  sizes: DESKTOP_SIZES,
+  output: { directory: "dist", site: false },
+} as const satisfies TypeSpec

@@ -1,0 +1,44 @@
+{
+  "name": "tide-desktop-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tide, a personal day planner",
+  "type": "module",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "build": "bun build.ts",
+    "start": "electron .",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint -c oxlint.json",
+    "typecheck": "tsrs --noEmit",
+    "postinstall": "install-electron"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.0.0",
+    "@tabler/icons-react": "^3.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.0.0",
+    "@rolldown/plugin-babel": "^0.3.0",
+    "@types/babel__core": "^7.0.0",
+    "@types/bun": "^1.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "electron": "^45.0.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.0.0",
+    "tsrs": "^7.1.0-beta.tsrs3",
+    "typescript": "^5.0.0",
+    "vite": "^8.0.0"
+  },
+  "productName": "Tide",
+  "trustedDependencies": [
+    "electron"
+  ]
+}
