@@ -46,6 +46,18 @@ export interface Mark {
 }
 
 /**
+ * Where a saved note's outline goes, or nothing to draw. A note on a component follows that
+ * component and is drawn only while it is on screen (`found` is its box, `undefined` when the
+ * selector finds nothing or the element takes no room, as in a closed dialog); falling back to the
+ * stored region would outline whatever now sits there. A note on an area keeps its stored region.
+ */
+export const markBox = (mark: Mark, found: Box | undefined): Box | undefined => {
+  if (mark.selector === undefined) return mark.region
+  if (found === undefined || found.width === 0 || found.height === 0) return undefined
+  return found
+}
+
+/**
  * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
  * saved or dismissed, to scroll one saved note into view, to scroll to where the other design in a
  * side-by-side comparison is, and to stop annotating (the baseline beside the design being

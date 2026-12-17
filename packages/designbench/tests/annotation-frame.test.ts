@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { CHANNEL, drawsAreaOnDrag, isFromFrame, isToFrame } from "../src/frame/protocol.ts"
+import { CHANNEL, drawsAreaOnDrag, isFromFrame, isToFrame, markBox } from "../src/frame/protocol.ts"
 
 describe("pressing on the design and dragging", () => {
   test("draws an area at once for a mouse or a pen, so no hold is needed first", () => {
@@ -26,5 +26,24 @@ describe("keeping two designs at the same scroll", () => {
   test("the baseline beside the design is told to stop annotating", () => {
     expect(isToFrame({ channel: CHANNEL, type: "passive" })).toBe(true)
     expect(isFromFrame({ channel: CHANNEL, type: "passive" })).toBe(false)
+  })
+})
+
+describe("drawing saved notes", () => {
+  const region = { x: 200, y: 340, width: 360, height: 90 }
+  const component = { id: "a", label: "8", selector: "form > div", region }
+
+  test("a note on a component follows the component", () => {
+    const moved = { x: 10, y: 20, width: 360, height: 90 }
+    expect(markBox(component, moved)).toEqual(moved)
+  })
+
+  test("a note on a component that is gone or takes no room, as in a closed dialog, is not drawn", () => {
+    expect(markBox(component, undefined)).toBeUndefined()
+    expect(markBox(component, { x: 0, y: 0, width: 0, height: 0 })).toBeUndefined()
+  })
+
+  test("a note on an area keeps its stored region", () => {
+    expect(markBox({ id: "b", label: "9", region }, undefined)).toEqual(region)
   })
 })

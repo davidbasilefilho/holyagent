@@ -9,6 +9,7 @@ import {
   isToFrame,
   kindLabel,
   kindOf,
+  markBox,
   patternOf,
 } from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
@@ -475,7 +476,7 @@ const drawMarks = () => {
   marksLayer.replaceChildren(
     ...marks.flatMap((mark) => {
       const target = mark.selector === undefined ? null : document.querySelector(mark.selector)
-      const box = target === null ? mark.region : documentBox(target)
+      const box = markBox(mark, target === null ? undefined : documentBox(target))
       if (box === undefined) return []
       const frame = document.createElement("div")
       frame.className = "mark"
@@ -564,5 +565,21 @@ const mount = () => {
   send({ type: "ready" })
 }
 window.addEventListener("resize", drawMarks)
+// The design changes under its notes (a dialog closes, a list reorders), so the outlines are
+// redrawn once per frame after any change outside the overlay.
+let redraw = 0
+new MutationObserver((records) => {
+  if (records.every((record) => record.target === host || host.contains(record.target))) return
+  if (redraw !== 0) return
+  redraw = requestAnimationFrame(() => {
+    redraw = 0
+    drawMarks()
+  })
+}).observe(document.documentElement, {
+  subtree: true,
+  childList: true,
+  attributes: true,
+  attributeFilter: ["class", "style", "hidden", "open", "data-state", "data-open", "data-closed"],
+})
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount)
 else mount()
