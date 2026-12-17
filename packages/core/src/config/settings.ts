@@ -82,8 +82,8 @@ export interface SettingGroup {
 
 /**
  * The menus, in the order they are listed: the shared telemetry settings, one menu for each
- * integration, then the settings of the project's version control and routing. A key whose first
- * word is not here is a schema addition that was not given a menu, which a test refuses.
+ * integration, then the settings of the project's version control, Intents and routing. A key whose
+ * first word is not here is a schema addition that was not given a menu, which a test refuses.
  */
 export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "general", title: "General settings shared by every integration" },
@@ -96,6 +96,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   },
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "vcs", title: "Version control: commit and state settings" },
+  { name: "intents", title: "Intents: whether they need a ship timing" },
   { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
 
@@ -203,6 +204,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
   ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
   ["vcs.stateBranch", "The state branch's name, used in branch mode"],
+  [
+    "intents.requireShip",
+    "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
+  ],
   [
     "claude.enable",
     "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it",

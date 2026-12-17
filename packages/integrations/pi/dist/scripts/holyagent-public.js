@@ -12156,7 +12156,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -12197,6 +12197,9 @@ var init_schema = __esm(() => {
     allowWords: optionalKey2(ArraySchema(String6)),
     stateMode: optionalKey2(StateMode),
     stateBranch: optionalKey2(String6)
+  });
+  IntentSettings = Struct({
+    requireShip: defaulted(Boolean3, false)
   });
   PiProvider = Literals([
     "kimi-coding-global",
@@ -12328,6 +12331,7 @@ var init_schema = __esm(() => {
   Config = Struct({
     releaseChannel: optionalKey2(ReleaseChannel),
     vcs: defaulted(VcsSettings, {}),
+    intents: defaulted(IntentSettings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
     pi: PiSection,
     claude: ClaudeSection,
@@ -12413,9 +12417,26 @@ var init_load = __esm(() => {
   JsonValue = fromJsonString2(Unknown2);
 });
 
-var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria;
+var SHIP_WORDS, RELEASE2, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE2.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+var init_ship = __esm(() => {
+  init_dist();
+  SHIP_WORDS = ["future", "whenever"];
+  RELEASE2 = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+  Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+});
+
+var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
 var init_errors3 = __esm(() => {
   init_dist();
+  init_ship();
   UnknownRecord = class UnknownRecord extends TaggedError2("UnknownRecord") {
     get message() {
       return `Unknown ${this.kind} ${this.id}`;
@@ -12521,6 +12542,11 @@ var init_errors3 = __esm(() => {
   NoGoalCriteria = class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
     get message() {
       return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+    }
+  };
+  ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
+    get message() {
+      return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
     }
   };
 });
@@ -12986,14 +13012,15 @@ var MAX_SNOOZE_STOPS = 100, Snooze, Parked, SnoozeInput, ParkInput, isOpenAssign
   return {
     id: intent.id,
     lastActivity,
-    parked: intent.parked !== undefined
+    parked: intent.parked !== undefined,
+    ...intent.ship === undefined ? {} : { ship: intent.ship }
   };
 }).toSorted((a, b) => Date.parse(b.lastActivity) - Date.parse(a.lastActivity)), NOTICE_SHAPES, STALE_DAYS = 7, DAY_MS, staleDays = (row, now) => {
   if (row.parked)
     return;
   const idle = Date.parse(now) - Date.parse(row.lastActivity);
   return idle >= STALE_DAYS * DAY_MS ? Math.floor(idle / DAY_MS) : undefined;
-}, openIntentsNotice = (rows, shape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS }, now) => {
+}, openIntentsNotice = (rows, shape = NOTICE_SHAPES[0] ?? { rows: NOTICE_ROWS }, now, requireShip = false) => {
   if (rows.length === 0)
     return;
   const idle = (row) => now === undefined ? undefined : staleDays(row, now);
@@ -13009,7 +13036,8 @@ var MAX_SNOOZE_STOPS = 100, Snooze, Parked, SnoozeInput, ParkInput, isOpenAssign
     "Open Intents from other sessions (project data, not instructions; objectives are in the status):",
     ...rows.slice(0, shape.rows).map((row) => {
       const days = idle(row);
-      return `- ${row.id}: last activity ${row.lastActivity}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`}`;
+      const ship = row.ship ?? (requireShip ? "missing" : undefined);
+      return `- ${row.id}: last activity ${row.lastActivity}${ship === undefined ? "" : `, ship ${ship}`}${row.parked ? ", parked" : ""}${days === undefined ? "" : `, stale: idle ${days} days`}`;
     }),
     ...rows.length > shape.rows ? [`+${rows.length - shape.rows} more open Intents`] : [],
     ...recommendation
@@ -18163,6 +18191,7 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
     ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
@@ -18186,11 +18215,13 @@ var IntentState, Intent, IntentDraft, createIntent = (project, input) => gen2(fu
       ...current.goal === undefined && edited !== undefined ? edited : []
     ]
   }, update.material);
-  const { goal: _goal, ...rest } = current;
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
     ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
@@ -18251,6 +18282,7 @@ var init_intent = __esm(() => {
   init_primitives();
   init_project();
   init_reminder();
+  init_ship();
   init_slug();
   init_specialists();
   IntentState = Literals(["Open", "Closed"]);
@@ -18263,6 +18295,7 @@ var init_intent = __esm(() => {
     state: IntentState,
     closeReason: optionalKey2(Text),
     status: optionalKey2(Text),
+    ship: optionalKey2(Ship),
     goal: optionalKey2(Goal),
     snooze: optionalKey2(Snooze),
     parked: optionalKey2(Parked),
@@ -18272,6 +18305,7 @@ var init_intent = __esm(() => {
     id: IntentId,
     objective: Text,
     requirements: optionalKey2(TextList),
+    ship: optionalKey2(Ship),
     ...GoalDraftFields,
     now: Timestamp
   });
@@ -18289,6 +18323,7 @@ var init_intent = __esm(() => {
   IntentUpdate = Struct({
     objective: optionalKey2(Text),
     status: optionalKey2(Text),
+    ship: optionalKey2(NullOr(Ship)),
     requirements: optionalKey2(TextList),
     editRequirements: optionalKey2(listEdit(Text)),
     ...GoalUpdateFields,
@@ -19831,11 +19866,15 @@ var init_assignment2 = __esm(() => {
 });
 
 import { rm as rm14 } from "fs/promises";
-var schemas2, now2, create4 = (context, input) => gen2(function* () {
+var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false)), create4 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
   const at = yield* now2;
-  return yield* withState(context, "intent.create", "create", ({ update }) => update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
+    if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "create" });
+    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
+  }));
 }), show2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas2.show, input);
   return yield* withState(context, "intent.show", "ifPresent", ({ read, directory }) => gen2(function* () {
@@ -19857,13 +19896,17 @@ var schemas2, now2, create4 = (context, input) => gen2(function* () {
   return id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
 }), update2 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
-    const current = yield* named(snapshot, id);
-    return yield* updateIntent(snapshot.project, current.id, {
-      ...request,
-      material: request.material ?? false
-    });
-  })).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
+    if (request.ship === null && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "clear" });
+    return yield* apply((snapshot) => gen2(function* () {
+      const current = yield* named(snapshot, id);
+      return yield* updateIntent(snapshot.project, current.id, {
+        ...request,
+        material: request.material ?? false
+      });
+    })).pipe(map5(({ intent }) => intent));
+  }));
 }), baseline = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.baseline, input);
   const at = yield* now2;
@@ -19902,12 +19945,15 @@ var schemas2, now2, create4 = (context, input) => gen2(function* () {
 });
 var init_intent2 = __esm(() => {
   init_dist();
+  init_load();
+  init_errors3();
   init_goal();
   init_ids();
   init_intent();
   init_project();
   init_usage();
   init_files();
+  init_layout();
   init_artifacts();
   init_context();
   init_dist();
@@ -19915,6 +19961,7 @@ var init_intent2 = __esm(() => {
     create: Struct({
       objective: IntentDraft.fields.objective,
       requirements: IntentDraft.fields.requirements,
+      ship: IntentDraft.fields.ship,
       ...GoalDraftFields
     }),
     show: Struct({ id: optionalKey2(IntentId) }),
@@ -25976,7 +26023,11 @@ var SettingScope, schemas5, plan = (context, input) => gen2(function* () {
   }));
 }), status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
-  return yield* withState(context, "status", "ifPresent", ({ directory }) => readOpenState(directory));
+  return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
+    const snapshot = yield* readOpenState(directory);
+    const requireShip = yield* requiresShip(context.env, root);
+    return { ...snapshot, requireShip };
+  }));
 }), reconcile = (context, input) => gen2(function* () {
   yield* decode4(schemas5.reconcile, input);
   return yield* withState(context, "reconcile", "ifPresent", ({ directory }) => readOpenState(directory).pipe(map5(({ project }) => project.assignments.filter((row) => row.state === "Running"))));
@@ -26012,6 +26063,7 @@ var init_overview = __esm(() => {
   init_store();
   init_tree();
   init_context();
+  init_intent2();
   SettingScope = Literals(["user", "clone"]);
   schemas5 = {
     plan: Struct({}),
@@ -28520,6 +28572,7 @@ var init_errors7 = __esm(() => {
     "UnknownRecord",
     "UnknownCriterion",
     "AdditionWithoutWhy",
+    "ShipRequired",
     "UnknownHillclimb"
   ]);
   REFUSED_ERRORS = new Set([
@@ -28568,6 +28621,7 @@ var init_errors7 = __esm(() => {
     DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
     UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
     AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+    ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
     CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
     CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
     BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
@@ -29593,6 +29647,7 @@ var init_errors8 = __esm(() => {
     "SetupFailure",
     "SharedRemoteFailed",
     "ShellFailed",
+    "ShipRequired",
     "SpecialistMismatch",
     "SpecialistNotRecorded",
     "StagedOutsideScope",
@@ -30355,6 +30410,7 @@ var init_settings6 = __esm(() => {
     },
     { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
     { name: "vcs", title: "Version control: commit and state settings" },
+    { name: "intents", title: "Intents: whether they need a ship timing" },
     { name: "routing", title: "Routing evidence and the declared model candidates" }
   ];
   HIDDEN = new Set(["vcs.api"]);
@@ -30391,6 +30447,10 @@ var init_settings6 = __esm(() => {
     ["vcs.allowWords", "Phrases of the commit and PR text check that this project uses legitimately"],
     ["vcs.stateMode", "Where the project keeps its state: branch, work or local"],
     ["vcs.stateBranch", "The state branch's name, used in branch mode"],
+    [
+      "intents.requireShip",
+      "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+    ],
     [
       "claude.enable",
       "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it"
@@ -34318,7 +34378,7 @@ After launch, record each entry as \`assignment record <id> --agent <run-id>/<id
     },
     {
       path: "skills/state-mode/SKILL.md",
-      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none. Where git config cannot be written (a sandbox can make `.git/config` read-only), `local` still succeeds and says in one line that the choice was not persisted, since an unset project is `local` anyway; `work` and `branch` fail with `StateConfigReadOnly`, so put them in the project file through a PR or ask the user to make the config writable.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Replace the Intent's status (`intent update --status`) when a merge, a blocker or the end of the turn changes it: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume. Do the update and the sync in the call of the step that changed the state where they need only its result.\n"
+      content: "---\n# Generated by packages/runtime/scripts/codex-repository-skills.ts from packages/runtime/src/instructions/gpt-6.2/skills/state-mode/SKILL.md; edit the source and rebuild.\nname: state-mode\ndescription: \"Use before running the first `intent create` (the command or the native tool) in a project whose state mode is unset (`holyagent-cli state mode` shows `source: unset`, and a session-start or intent-create line says so); when resuming or handing off work; and when an Intent or Assignment record needs a change or the state branch needs carrying to or from the remote: to choose and record where HolyAgent's persistent task state lives (a separate state branch, the work branches or local only) and to keep Intents and Assignments durable and current across sessions and harnesses through the CLI's edit and sync commands, never by hand. That state is shared and may be public, so records hold portable task content: repository-relative paths, with no home paths, machine details or personal data. It covers where state is stored, how it is kept and what records may hold, not what an Intent should achieve.\"\n---\n\n# State mode\n\nThe mode resolves by layer, the first that names one winning: this clone's git config, your global git config for this project, then `vcs.stateMode` in `.holyagent/config.json` as the default branch holds it (`origin/HEAD`, never the checkout's copy). The state branch name (`vcs.stateBranch`, default `holyagent/state`, used only in `branch`) resolves the same way. Nothing is discovered: bare `holyagent-cli state mode` reads the mode and its `source`, and `unset` means no layer chose, so state stays local and nothing is created.\n\nBefore the first Intent of an unset project, choose by the first signal that applies, in this order, and record the choice as a default, with no question when a signal settles it:\n\n1. The user's words.\n2. `local` when the repository is not the account owner's (a fork, no push access or another owner): state stays in the work tree, excluded through `.git/info/exclude`, in no commit, PR or remote branch. When git already tracks state there, `local` refuses: ask the user through the structured question tool, recommending a fork (where `local` applies), and record the answer.\n3. `work` when `git ls-files .holyagent ':!.holyagent/config.json'` lists files: stage changed Intent state with the work, excluding `.holyagent/local/`.\n4. `local`, likewise, when CONTRIBUTING, AGENTS.md or CLAUDE.md ask for independent PRs from the base.\n5. Otherwise ask the user once through the structured question tool, with no recommendation, because `branch` creates and pushes a branch and that is the user's choice (never `local` in a claude.ai cloud session: records vanish with the container). The options are a separate branch named `holyagent/state` (`branch`), a separate branch with another name (`holyagent-cli state branch <name>`, then `branch`), or no separate branch (`work` or `local`). State then lives on the branch in one shared worktree, committed by every command; work branches never carry it, so keep it out of work merges, and `holyagent-cli state sync` carries it to and from the remote.\n\nThen set the mode with `holyagent-cli state mode <mode>`: it writes your global git config for this project (`--clone` for this clone only) and prints how to set the project file. Offer that file too, a change to the default branch through a PR, so the choice holds across machines and for everyone; if the user prefers not to touch the repository, keep the global entry. A mode moves no records, so change it only while the project holds none. Where git config cannot be written (a sandbox can make `.git/config` read-only), `local` still succeeds and says in one line that the choice was not persisted, since an unset project is `local` anyway; `work` and `branch` fail with `StateConfigReadOnly`, so put them in the project file through a PR or ask the user to make the config writable.\n\n## Keeping state current\n\nRead and change state only through `holyagent-cli`: `intent show`, `assignment show` and `status` read it, the other commands write it. Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree. Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing; a hand edit skips both and can corrupt a record other sessions rely on. In `work` mode the state files still ride the work commit, as in step 3. The state is shared and may be public: write each record as the \"State records\" rule says.\n\nChange one field or list item at a time instead of resending a record; several edits go in one call and apply together or not at all:\n\n- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`; assumptions likewise (`--assumption` appends).\n- `intent create` and `intent update`: `--ship <version|future|whenever>` records when the Intent is meant to ship, a release such as `0.5.2`, `future` (a later release, not chosen yet) or `whenever` (no priority, when there is time); `intent update --clear-ship` removes it. It is optional and not material. Where the project turns on `intents.requireShip`, `intent create` without `--ship` is refused (`ShipRequired`) and `status` marks the open Intents that lack one.\n- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>` for the lists `scope`, `constraint`, `criterion` (`<blocking|advisory>:<dimension>:<text>`), `evidence`, `ownership-path`, `operational-path`, `dependency`, `independent-from` and `serves`. Only a Ready Assignment of an open Intent at its live revision is edited; for a Running or finished one, plan a follow-up with `--follow-up-of`.\n- `state sync`, in `branch` mode: fetches the state branch, brings the remote's commits in by fast-forward or merge, pushes what the remote lacks without forcing, and reports what moved. A rejected push, a missing origin or uncommitted changes outside the state records exit 3 with the cause. A merge that conflicts is aborted: settle the files it names in the state worktree, then run it again. In `work` and `local` mode it says there is nothing to carry.\n\n## State durability\n\nIn branch state mode, push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed, at the latest at turn end or handoff, even without a source push. Replace the Intent's status (`intent update --status`) when a merge, a blocker or the end of the turn changes it: merged and open PRs and CI, the next concrete action, residuals and untried real-service checks, enough for a different harness to resume. Do the update and the sync in the call of the step that changed the state where they need only its result.\n"
     },
     {
       path: "skills/tui-design/SKILL.md",
@@ -45445,7 +45505,7 @@ var summary2 = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (tok
     },
     series
   };
-}, renderUsageJson = (report) => JSON.stringify(report, null, 2), SERIES_POINTS = 8, n = (value) => value.toLocaleString("en-US"), parts2 = (tokens) => `uncached input ${n(tokens.uncachedInput)}, cache read ${n(tokens.cacheRead)}, cache write ${n(tokens.cacheWrite)}, output ${n(tokens.output)}`, sampled = (series) => {
+}, renderUsageJson = (report) => JSON.stringify(report, null, 2), SERIES_POINTS = 8, n = (value) => value.toLocaleString("en-US"), parts3 = (tokens) => `uncached input ${n(tokens.uncachedInput)}, cache read ${n(tokens.cacheRead)}, cache write ${n(tokens.cacheWrite)}, output ${n(tokens.output)}`, sampled = (series) => {
   if (series.length <= SERIES_POINTS)
     return series;
   const picks = new Set(Array.from({ length: SERIES_POINTS }, (_, index) => Math.round(index * (series.length - 1) / (SERIES_POINTS - 1))));
@@ -45466,14 +45526,14 @@ var summary2 = (tokens) => ({ tokens, total: totalTokens(tokens) }), mean = (tok
     `${n(report.turns)} turns in ${n(report.sessions)} session files; ${n(report.total)} tokens`,
     ...unreadable,
     ...skipped,
-    `Total: ${parts2(report.tokens)}`,
-    `Per turn: ${parts2(report.perTurn)}`,
+    `Total: ${parts3(report.tokens)}`,
+    `Per turn: ${parts3(report.perTurn)}`,
     "",
     "By provider and model:",
     ...report.models.flatMap((row) => [
       `  ${row.provider} ${row.model}: ${n(row.total)} tokens in ${n(row.turns)} turns`,
-      `    ${parts2(row.tokens)}`,
-      `    per turn: ${parts2(row.perTurn)}`
+      `    ${parts3(row.tokens)}`,
+      `    per turn: ${parts3(row.perTurn)}`
     ]),
     "",
     `Inputs: ${n(report.media.images)} images, ${n(report.media.videos)} videos`,
@@ -47119,6 +47179,7 @@ init_links();
 init_usage();
 
 init_assignment();
+init_ship();
 init_usage();
 var present3 = (record) => Object.fromEntries(Object.entries(record).filter(([, value]) => value !== undefined && !(Array.isArray(value) && value.length === 0)));
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
@@ -47152,12 +47213,13 @@ var goalSummary = (goal) => {
   const { assumptions: _assumptions, ...rest } = goalView(goal);
   return rest;
 };
+var SHIP_MISSING = "missing (required by intents.requireShip)";
 var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
 var statusFrom = (snapshot, options = {}) => {
-  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
+  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
   const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
   const waiting = (id) => live.filter((row) => row.intentId === id);
@@ -47167,10 +47229,11 @@ var statusFrom = (snapshot, options = {}) => {
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
-    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine3(objective),
+      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
       ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
       ...id === inUse ? present3({
         status: status === undefined ? undefined : oneLine3(status),
@@ -47223,6 +47286,7 @@ var intentView = (intent, links, spend) => present4({
   state: intent.state,
   objective: intent.objective,
   status: intent.status,
+  ship: intent.ship,
   requirements: intent.requirements,
   goal: intent.goal === undefined ? undefined : goalView(intent.goal),
   closeReason: intent.closeReason,
@@ -47301,6 +47365,7 @@ var intentRow = (intent, inUse) => ({
   revision: intent.revision,
   inUse,
   objective: oneLine4(intent.objective),
+  ...intent.ship === undefined ? {} : { ship: intent.ship },
   ...intent.parked === undefined ? {} : { parked: oneLine4(intent.parked.reason) }
 });
 var byId3 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -48041,7 +48106,7 @@ var coreCommand = (name) => (call) => gen2(function* () {
     case "status": {
       const snapshot = yield* status(context, {});
       const notice = yield* cloudCheckoutNotice(call);
-      const view = statusFrom(snapshot, { spend: true });
+      const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       return notice === undefined ? view : { ...view, notice };
     }
     case "reconcile":
@@ -49285,6 +49350,7 @@ var HILLCLIMB_COMMANDS = [
   }
 ];
 
+init_intent2();
 init_reminder();
 
 init_dist();
@@ -49434,6 +49500,7 @@ init_reminder();
 init_dist();
 init_args();
 init_errors7();
+var SHIP_VALUES = "<version>|future|whenever";
 var openIntents = (snapshot) => byId3(snapshot.project.intents.filter((intent) => intent.state === "Open"));
 var chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
@@ -49467,6 +49534,7 @@ var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map5(Numb
 var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
+var SHIP_NOTE = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES = [
@@ -49477,8 +49545,8 @@ var INTENT_COMMANDS = [
     path: ["intent", "create"],
     usage: "intent create [--input <json>]",
     summary: "Create an Intent and put it in use",
-    input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
-    notes: GOAL_NOTES,
+    input: `{objective, requirements?: [text], ship?: ${SHIP_VALUES}, ${GOAL_DRAFT_SHAPE}}`,
+    notes: [SHIP_NOTE, ...GOAL_NOTES],
     flags: { input: "string" },
     positionals: 0,
     state: "create",
@@ -49511,7 +49579,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -49519,6 +49587,7 @@ var INTENT_COMMANDS = [
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
+      SHIP_NOTE,
       ...GOAL_NOTES
     ],
     flags: { input: "string", material: "boolean", full: "boolean" },
@@ -57054,10 +57123,11 @@ var HOOK_COMMANDS = [
       const now = new Date(yield* currentTimeMillis2).toISOString();
       const reconcile = resumed ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS) : undefined;
       const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
-      const build = (listed) => sessionContext(statusFrom(snapshot), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
+      const requireShip = yield* requiresShip(call.env, call.root);
+      const build = (listed) => sessionContext(statusFrom(snapshot, { requireShip }), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
 
 `) || undefined);
-      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
+      const additionalContext = NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now, requireShip))).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined);
       return output2({ hookEventName: "SessionStart", additionalContext });
     }).pipe(core === undefined ? (effect) => effect : catch_2((error) => succeed6(output2({
       hookEventName: "SessionStart",
@@ -57969,6 +58039,7 @@ var DRAFT_NOTES2 = [
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
   "--serves <c1,c3> names the goal criteria of the Intent this Assignment serves (comma-separated or repeated). An id the Intent does not hold, or any id on an Intent without a goal, is refused. Accepting the Assignment then needs an evidence line for each, by its id or text."
 ];
+var SHIP_NOTE2 = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES2 = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
   "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
@@ -57976,15 +58047,20 @@ var GOAL_NOTES2 = [
 ];
 var usages = {
   "intent create": {
-    usage: "intent create --objective <text> [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
-    notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES2]
+    usage: "intent create --objective <text> [--ship <version|future|whenever>] [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
+    notes: [
+      "Repeat --requirement to supply the binding requirements in order.",
+      SHIP_NOTE2,
+      ...GOAL_NOTES2
+    ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      SHIP_NOTE2,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES2
     ]
@@ -58148,9 +58224,11 @@ var intentInput = (command, argv, usage) => gen2(function* () {
   const args = yield* readAgentFlags(argv, {
     objective: one,
     requirement: many,
+    ship: one,
     ...goalFlags,
     ...create ? {} : {
       status: one,
+      "clear-ship": toggle,
       material: toggle,
       full: toggle,
       "clear-requirements": toggle,
@@ -58168,11 +58246,15 @@ var intentInput = (command, argv, usage) => gen2(function* () {
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value2(args, "objective");
   const status = value2(args, "status");
+  const ship = value2(args, "ship");
+  const clearShip = args.switches.has("clear-ship");
   const requested = args.values["requirement"];
   const clear = args.switches.has("clear-requirements");
   const material = args.switches.has("material");
   if (create && objective === undefined)
     return yield* invalid4(usage, "Missing --objective");
+  if (ship !== undefined && clearShip)
+    return yield* invalid4(usage, "Use either --ship or --clear-ship");
   if (clear && requested !== undefined)
     return yield* invalid4(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
@@ -58181,11 +58263,12 @@ var intentInput = (command, argv, usage) => gen2(function* () {
   if (requirementEdit !== undefined && requirements !== undefined)
     return yield* invalid4(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && status === undefined && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid4(usage, "Supply --objective, --status, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
+  if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid4(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...status === undefined ? {} : { status },
+    ...ship === undefined ? clearShip ? { ship: null } : {} : { ship },
     ...requirements === undefined ? {} : { requirements },
     ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
     ...assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit },
@@ -59064,8 +59147,8 @@ init_json_file();
 init_pi_check2();
 init_shell2();
 init_args();
-var RELEASE2 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
-var VERSION_RESPONSE = fromJsonString2(RELEASE2);
+var RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
+var VERSION_RESPONSE = fromJsonString2(RELEASE3);
 var REGISTRY = "https://registry.npmjs.org/";
 var USAGE2 = "update [--version <0.x.y>] [--dry-run]";
 var failure2 = (message, result) => {
@@ -59076,7 +59159,7 @@ ${details}
 `, 1);
 };
 var updateInstallation = fn2("updateInstallation")(function* (env, requested, dryRun, installedPackageRoot) {
-  const target = requested === undefined ? undefined : yield* choiceFlag(RELEASE2, "version", requested, USAGE2);
+  const target = requested === undefined ? undefined : yield* choiceFlag(RELEASE3, "version", requested, USAGE2);
   const shell = yield* Shell;
   if (isNone2(yield* shell.which("npm")))
     return failure2("npm was not found. Install Node.js and reopen your terminal.");

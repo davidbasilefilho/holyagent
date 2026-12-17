@@ -2,6 +2,9 @@ import { rm } from "node:fs/promises"
 
 import { Clock, Effect, Schema } from "effect"
 
+import type { Env } from "../config/environment.ts"
+import { loadConfig } from "../config/load.ts"
+import { ShipRequired } from "../domain/errors.ts"
 import { BaselineInput, GoalDraftFields } from "../domain/goal.ts"
 import { IntentId, newId } from "../domain/ids.ts"
 import {
@@ -17,6 +20,7 @@ import {
 import { findIntent, requireOpen } from "../domain/project.ts"
 import { sumUsage } from "../domain/usage.ts"
 import { io } from "../state/files.ts"
+import { stateDirectory } from "../state/layout.ts"
 import { artifactFile } from "./artifacts.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
 
@@ -25,6 +29,7 @@ export const schemas = {
   create: Schema.Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
     ...GoalDraftFields,
   }),
   show: Schema.Struct({ id: Schema.optionalKey(IntentId) }),
@@ -42,18 +47,37 @@ export const schemas = {
 
 const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis).toISOString()))
 
-/** Creates and selects a new Intent. */
+/**
+ * Whether the project requires a ship timing (`intents.requireShip`, off by default): the setting
+ * of the project's `.holyagent/config.json` over the user's file, read for the project at `root`. A
+ * config that cannot be read or decoded counts as not requiring one, so an unrelated broken setting
+ * never blocks Intent work; the commands that own the config report it.
+ */
+export const requiresShip = (env: Env, root: string) =>
+  loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(
+    Effect.map((config) => config.intents.requireShip),
+    Effect.orElseSucceed(() => false),
+  )
+
+/**
+ * Creates and selects a new Intent. A project that requires a ship timing refuses one without it
+ * with {@link ShipRequired}.
+ */
 export const create = (context: Context, input: typeof schemas.create.Encoded) =>
   Effect.gen(function* () {
     const draft = yield* decode(schemas.create, input)
     const id = yield* newId("intent")
     const at = yield* now
-    return yield* withState(context, "intent.create", "create", ({ update }) =>
-      update(({ project }) =>
-        createIntent(project, { ...draft, id, now: at }).pipe(
-          Effect.map((change) => ({ ...change, activeIntent: id })),
-        ),
-      ).pipe(Effect.map(({ intent }) => intent)),
+    return yield* withState(context, "intent.create", "create", ({ root, update }) =>
+      Effect.gen(function* () {
+        if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+          return yield* new ShipRequired({ action: "create" })
+        return yield* update(({ project }) =>
+          createIntent(project, { ...draft, id, now: at }).pipe(
+            Effect.map((change) => ({ ...change, activeIntent: id })),
+          ),
+        ).pipe(Effect.map(({ intent }) => intent))
+      }),
     )
   })
 
@@ -108,21 +132,25 @@ const named = (snapshot: Parameters<typeof resolveIntent>[0], id: string | undef
 
 /**
  * Updates the Intent named by `id`, else the active one, advancing the revision for material
- * changes.
+ * changes. A project that requires a ship timing refuses to clear it with {@link ShipRequired}.
  */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
     const { id, ...request } = yield* decode(schemas.update, input)
-    return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) =>
-      apply((snapshot) =>
-        Effect.gen(function* () {
-          const current = yield* named(snapshot, id)
-          return yield* updateIntent(snapshot.project, current.id, {
-            ...request,
-            material: request.material ?? false,
-          })
-        }),
-      ).pipe(Effect.map(({ intent }) => intent)),
+    return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) =>
+      Effect.gen(function* () {
+        if (request.ship === null && (yield* requiresShip(context.env, root)))
+          return yield* new ShipRequired({ action: "clear" })
+        return yield* apply((snapshot) =>
+          Effect.gen(function* () {
+            const current = yield* named(snapshot, id)
+            return yield* updateIntent(snapshot.project, current.id, {
+              ...request,
+              material: request.material ?? false,
+            })
+          }),
+        ).pipe(Effect.map(({ intent }) => intent))
+      }),
     )
   })
 

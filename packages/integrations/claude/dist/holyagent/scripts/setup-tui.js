@@ -7884,6 +7884,9 @@ var VcsSettings = Struct({
   stateMode: optionalKey2(StateMode),
   stateBranch: optionalKey2(String5)
 });
+var IntentSettings = Struct({
+  requireShip: defaulted(Boolean3, false)
+});
 var PiProvider = Literals([
   "kimi-coding-global",
   "openai-codex",
@@ -8041,6 +8044,7 @@ var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEG
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
+  intents: defaulted(IntentSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,

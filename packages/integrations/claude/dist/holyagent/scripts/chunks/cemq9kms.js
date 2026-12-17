@@ -41,7 +41,7 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./e36d9kvp.js";
+} from "./kj5pyfm4.js";
 import"./256sfbhc.js";
 import"./qyx90ddz.js";
 import {
@@ -65,7 +65,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./274zc4rp.js";
+} from "./xs1bsz11.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,
@@ -99,7 +99,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./n8rkp8wf.js";
+} from "./6jmxrrdp.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -129,7 +129,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./1xwb91pp.js";
+} from "./k5tynpzx.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -141,12 +141,12 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./3kapm978.js";
+} from "./strbspp8.js";
 import"./m0v545pc.js";
 import"./baen604p.js";
 import {
   reconcileSchedule2
-} from "./jhzy7y70.js";
+} from "./49bzt1yt.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -156,7 +156,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./a2mz8bxm.js";
+} from "./y6cvpbt7.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -5193,7 +5193,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./4fy14jbh.js"));
+var repository = () => promise(() => import("./md9gmcjw.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

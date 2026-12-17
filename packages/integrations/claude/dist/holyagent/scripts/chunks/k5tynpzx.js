@@ -289,6 +289,7 @@ var ERROR_NAMES = [
   "SetupFailure",
   "SharedRemoteFailed",
   "ShellFailed",
+  "ShipRequired",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "StagedOutsideScope",

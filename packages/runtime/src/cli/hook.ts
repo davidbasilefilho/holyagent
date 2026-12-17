@@ -1,3 +1,4 @@
+import { requiresShip } from "@holyagent/core/api/intent.ts"
 import {
   NOTICE_SHAPES,
   openIntentsNotice,
@@ -247,9 +248,11 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS)
             : undefined
           const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
+          // A config file that cannot be read must not stop the session context: nothing is marked.
+          const requireShip = yield* requiresShip(call.env, call.root)
           const build = (listed: string | undefined) =>
             sessionContext(
-              statusFrom(snapshot),
+              statusFrom(snapshot, { requireShip }),
               core,
               reconcile,
               requirements,
@@ -259,9 +262,9 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           // The notice is narrowed, then dropped, before the context passes the budget: the status
           // gives way to the notice's counts first, never the notice to the status.
           const additionalContext =
-            NOTICE_SHAPES.map((shape) => build(openIntentsNotice(others, shape, now))).find(
-              (text) => text.length <= CONTEXT_BUDGET,
-            ) ?? build(undefined)
+            NOTICE_SHAPES.map((shape) =>
+              build(openIntentsNotice(others, shape, now, requireShip)),
+            ).find((text) => text.length <= CONTEXT_BUDGET) ?? build(undefined)
           return output({ hookEventName: "SessionStart", additionalContext })
         }).pipe(
           // A main thread that is not the root still gets the rules and is told what failed, since

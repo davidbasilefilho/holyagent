@@ -27,11 +27,12 @@ import {
 } from "./chunks/g691q3n0.js";
 import {
   StateMode
-} from "./chunks/e36d9kvp.js";
+} from "./chunks/kj5pyfm4.js";
 import"./chunks/256sfbhc.js";
 import"./chunks/qyx90ddz.js";
 import {
   currentTimeMillis,
+  compareShip,
   InvalidDraft,
   normalizedKey,
   Text,
@@ -141,7 +142,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/274zc4rp.js";
+} from "./chunks/xs1bsz11.js";
 import {
   pathProblem,
   toPosix
@@ -149,7 +150,7 @@ import {
 import {
   providerEnv,
   detectForm
-} from "./chunks/n8rkp8wf.js";
+} from "./chunks/6jmxrrdp.js";
 import {
   Usage
 } from "./chunks/q15ep68z.js";
@@ -162,7 +163,7 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/1xwb91pp.js";
+} from "./chunks/k5tynpzx.js";
 import"./chunks/m0v545pc.js";
 import"./chunks/baen604p.js";
 import {
@@ -296,12 +297,13 @@ var goalSummary = (goal) => {
   const { assumptions: _assumptions, ...rest } = goalView(goal);
   return rest;
 };
+var SHIP_MISSING = "missing (required by intents.requireShip)";
 var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
 var statusFrom = (snapshot, options = {}) => {
-  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open"));
+  const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
   const live = byId(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
   const waiting = (id) => live.filter((row) => row.intentId === id);
@@ -311,10 +313,11 @@ var statusFrom = (snapshot, options = {}) => {
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
-    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine(objective),
+      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
       ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
       ...id === inUse ? present({
         status: status === undefined ? undefined : oneLine(status),
@@ -367,6 +370,7 @@ var intentView = (intent, links, spend) => present2({
   state: intent.state,
   objective: intent.objective,
   status: intent.status,
+  ship: intent.ship,
   requirements: intent.requirements,
   goal: intent.goal === undefined ? undefined : goalView(intent.goal),
   closeReason: intent.closeReason,
@@ -445,6 +449,7 @@ var intentRow = (intent, inUse) => ({
   revision: intent.revision,
   inUse,
   objective: oneLine2(intent.objective),
+  ...intent.ship === undefined ? {} : { ship: intent.ship },
   ...intent.parked === undefined ? {} : { parked: oneLine2(intent.parked.reason) }
 });
 var byId2 = (rows) => rows.toSorted((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -576,6 +581,7 @@ var DRAFT_NOTES = [
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
   "--serves <c1,c3> names the goal criteria of the Intent this Assignment serves (comma-separated or repeated). An id the Intent does not hold, or any id on an Intent without a goal, is refused. Accepting the Assignment then needs an evidence line for each, by its id or text."
 ];
+var SHIP_NOTE = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.";
 var GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
   "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
@@ -583,15 +589,20 @@ var GOAL_NOTES = [
 ];
 var usages = {
   "intent create": {
-    usage: "intent create --objective <text> [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
-    notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES]
+    usage: "intent create --objective <text> [--ship <version|future|whenever>] [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
+    notes: [
+      "Repeat --requirement to supply the binding requirements in order.",
+      SHIP_NOTE,
+      ...GOAL_NOTES
+    ]
   },
   "intent update": {
-    usage: "intent update [id] [--objective <text>] [--status <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+    usage: "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES
     ]
@@ -755,9 +766,11 @@ var intentInput = (command, argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
     objective: one,
     requirement: many,
+    ship: one,
     ...goalFlags,
     ...create ? {} : {
       status: one,
+      "clear-ship": toggle,
       material: toggle,
       full: toggle,
       "clear-requirements": toggle,
@@ -775,11 +788,15 @@ var intentInput = (command, argv, usage) => gen(function* () {
   const id = create ? undefined : yield* optionalIntentId(args, usage);
   const objective = value(args, "objective");
   const status = value(args, "status");
+  const ship = value(args, "ship");
+  const clearShip = args.switches.has("clear-ship");
   const requested = args.values["requirement"];
   const clear = args.switches.has("clear-requirements");
   const material = args.switches.has("material");
   if (create && objective === undefined)
     return yield* invalid(usage, "Missing --objective");
+  if (ship !== undefined && clearShip)
+    return yield* invalid(usage, "Use either --ship or --clear-ship");
   if (clear && requested !== undefined)
     return yield* invalid(usage, "Use either --requirement or --clear-requirements");
   const requirements = clear ? [] : requested;
@@ -788,11 +805,12 @@ var intentInput = (command, argv, usage) => gen(function* () {
   if (requirementEdit !== undefined && requirements !== undefined)
     return yield* invalid(usage, "--requirement and --clear-requirements replace the whole list, so they cannot be combined with --add-requirement, --remove-requirement, --remove-requirement-at or --replace-requirement: give one or the other");
   const goal = yield* goalFields(args, usage);
-  if (objective === undefined && status === undefined && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
-    return yield* invalid(usage, "Supply --objective, --status, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
+  if (objective === undefined && status === undefined && ship === undefined && !clearShip && requirements === undefined && requirementEdit === undefined && assumptionEdit === undefined && !material && Object.keys(goal).length === 0)
+    return yield* invalid(usage, "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material");
   const fields = {
     ...objective === undefined ? {} : { objective },
     ...status === undefined ? {} : { status },
+    ...ship === undefined ? clearShip ? { ship: null } : {} : { ship },
     ...requirements === undefined ? {} : { requirements },
     ...requirementEdit === undefined ? {} : { editRequirements: requirementEdit },
     ...assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit },
@@ -1508,7 +1526,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "status": {
       const snapshot = yield* status(context, {});
       const notice = yield* cloudCheckoutNotice(call);
-      const view = statusFrom(snapshot, { spend: true });
+      const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
       return notice === undefined ? view : { ...view, notice };
     }
     case "reconcile":
@@ -1801,7 +1819,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/b2nsg7c7.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/hxsnzy2v.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -1824,7 +1842,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/dyn97jv1.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/cemq9kms.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -2770,6 +2788,7 @@ var HILLCLIMB_COMMANDS = [
   }
 ];
 
+var SHIP_VALUES = "<version>|future|whenever";
 var openIntents = (snapshot) => byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
 var chosenIntent = (snapshot) => {
   const open = openIntents(snapshot);
@@ -2802,6 +2821,7 @@ var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Numb
 var REMINDER_NOTES = [
   "the end-of-work reminder lists the open Intents and Assignments this session opened or used, when nothing runs; snoozing or parking is for items the user chooses to leave open, and needs their answer in --user-answer"
 ];
+var SHIP_NOTE2 = "ship is when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time). It is optional unless the project sets intents.requireShip, in which case intent create without it is refused (ShipRequired) and status marks open Intents that lack it. It is a plan, not a requirement: setting or clearing it (ship: null in the input of intent update) never moves the revision. status, intent show and intent list show it, with the earliest release first";
 var GOAL_DRAFT_SHAPE = "criteria?: [{text, kind?: metric|check|rubric|observation, threshold?}], additions?: [{text, why: checkable|guardrail, kind?, threshold?}], assumptions?: [text]";
 var ITEM_EDIT = "{add?: [text], remove?: [position|exactText], replace?: [{at: position, with: text}]}";
 var GOAL_NOTES2 = [
@@ -2812,8 +2832,8 @@ var INTENT_COMMANDS = [
     path: ["intent", "create"],
     usage: "intent create [--input <json>]",
     summary: "Create an Intent and put it in use",
-    input: `{objective, requirements?: [text], ${GOAL_DRAFT_SHAPE}}`,
-    notes: GOAL_NOTES2,
+    input: `{objective, requirements?: [text], ship?: ${SHIP_VALUES}, ${GOAL_DRAFT_SHAPE}}`,
+    notes: [SHIP_NOTE2, ...GOAL_NOTES2],
     flags: { input: "string" },
     positionals: 0,
     state: "create",
@@ -2846,7 +2866,7 @@ var INTENT_COMMANDS = [
     path: ["intent", "update"],
     usage: "intent update [id] [--input <json>] [--material] [--full]",
     summary: "Edit the Intent named, else the one in use; --material moves its revision and makes open work stale",
-    input: `{objective?, status?: text, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
+    input: `{objective?, status?: text, ship?: ${SHIP_VALUES}|null, requirements?: [text], editRequirements?: ${ITEM_EDIT}, ${GOAL_DRAFT_SHAPE}, editAssumptions?: ${ITEM_EDIT}, editCriteria?: [{id, text?, kind?, threshold?}], removeCriteria?: [id]}`,
     notes: [
       "status replaces the Intent's one status (next action, open pull requests, blockers) as a whole and is not material; replace it at each transition instead of logging",
       "--material when requirements, user-visible behavior, architecture, security, contracts, dependencies or deployment change; omit it for clarifications. Open work planned on the old revision is then stale",
@@ -2854,6 +2874,7 @@ var INTENT_COMMANDS = [
       "requirements replaces the whole list; editRequirements and editAssumptions edit single items without resending it: add appends in order, remove takes a position counted from 1 (a number) or an item's exact text (a string), replace puts a text at a position. Positions refer to the list as it was before the call, several edits go in one call and apply together or not at all, and one that names an item twice, a position outside the list, a text that matches none or several, or changes nothing is refused. requirements with editRequirements is refused as ambiguous",
       "never edited, and refused with the reason: slug, revision (moves with --material and a reopen), state (intent close and reopen), closeReason, createdAt, snooze, parked, goal and baseline (intent baseline)",
       "prints the id, revision, state, the fields edited and the size of each list; --full prints the whole record, as intent show does",
+      SHIP_NOTE2,
       ...GOAL_NOTES2
     ],
     flags: { input: "string", material: "boolean", full: "boolean" },
@@ -3162,7 +3183,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/1m40pwg3.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/kthrhk5r.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { stat } from "fs/promises";
@@ -3380,11 +3401,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/4fy14jbh.js"));
-var scheduler = () => promise(() => import("./chunks/gwb9j9bs.js"));
+var repository = () => promise(() => import("./chunks/md9gmcjw.js"));
+var scheduler = () => promise(() => import("./chunks/74r0naf1.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main);
 var reporting = () => all([
-  promise(() => import("./chunks/x07c2xsy.js")),
+  promise(() => import("./chunks/m9frhy8x.js")),
   promise(() => import("./chunks/zdjez9s1.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -3576,7 +3597,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/8082yqmw.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/4zgtfvek.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, Bun.main);
       return {
@@ -3607,10 +3628,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname4, join as join4 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/64ytn3b3.js")),
+  promise(() => import("./chunks/sg3zf1mh.js")),
   promise(() => import("./chunks/1d9p45fv.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/nfzj62bp.js"));
+var meterModule = () => promise(() => import("./chunks/41y1fdyt.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
