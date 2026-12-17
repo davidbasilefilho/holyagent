@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-367-git-diff-origin-dev-head",
   "objective": "Review PR #367 (git diff origin/dev...HEAD in /home/user/holyagent-node, generated dist files excluded) for correctness and regressions: does each function in packages/core/src/platform behave the same under Bun and Node (exit codes, signals, missing files, encodings, stdin, spawn and shell quoting, glob and semver semantics, Windows paths), does the launcher and extension runtime discovery pick the right binary and quote it safely in model commands, and does the module-graph check catch every direct Bun use in the Node entry graph",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>, node --test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes."
@@ -41,7 +41,36 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-17T00:09:02.628Z"
+    "startedAt": "2026-12-17T00:09:02.628Z",
+    "finishedAt": "2026-12-17T00:19:56.295Z"
+  },
+  "result": "result: no regression on the Bun branches; Node-branch differences F1-F4 and F6, launcher/extension runtime-selection issues F5 and F7-F11, module-graph detector gaps and missing Node-branch tests reported for a repair round.\nevidence:\n1: differential runs of packages/core/src/platform/index.ts under Bun and Node; differences at packages/core/src/platform/process.ts:197-232, packages/runtime/src/telemetry/schedule.ts:76-83, packages/core/src/platform/files.ts:215-275, packages/core/src/platform/data.ts:94-206.\n2: packages/integrations/pi/src/extension.ts:1172 and :1267-1296, packages/integrations/pi/src/launcher.js:24-51, packages/core/src/config/capabilities.ts:891; checked by running bun with a project .env and node --no-env-file (exit 9).\n3: gaps listed for platform.node.test.ts, launcher.test.ts, extension.test.ts, cloudLoop and readByteRange, and the detector fixture.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings verified against the cited lines; all three criteria have evidence",
+    "criteria": [
+      {
+        "criterion": "Every behavior difference between the Bun and Node branches of a platform function, and every call site whose result changes under Bun because of the swap, is reported with file:line and a concrete input",
+        "support": "differential runs of packages/core/src/platform/index.ts under Bun and Node; differences at packages/core/src/platform/process.ts:197-232, packages/runtime/src/telemetry/schedule.ts:76-83, packages/core/src/platform/files.ts:215-275, packages/core/src/platform/data.ts:94-206."
+      },
+      {
+        "criterion": "Every way the launcher or the Pi extension can pick a wrong runtime, build an unsafe command line, or miss Bun when it is installed is reported with file:line and a concrete environment",
+        "support": "packages/integrations/pi/src/extension.ts:1172 and :1267-1296, packages/integrations/pi/src/launcher.js:24-51, packages/core/src/config/capabilities.ts:891; checked by running bun with a project .env and node --no-env-file (exit 9)."
+      },
+      {
+        "criterion": "Gaps where a Node-only branch has no test are listed",
+        "support": "gaps listed for platform.node.test.ts, launcher.test.ts, extension.test.ts, cloudLoop and readByteRange, and the detector fixture."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 140,
+    "cacheRead": 10663728,
+    "cacheWrite": 214718,
+    "output": 73159,
+    "calls": 70,
+    "apiEquivalentUsd": 2.657115
   },
   "createdAt": "2026-12-17T00:09:02.028Z"
 }
