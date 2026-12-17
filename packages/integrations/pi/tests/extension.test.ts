@@ -2234,7 +2234,12 @@ describe("telling a child from the root", () => {
       exists: (path) => path === bunHome,
       executable: () => true,
     }
-    const { delivered } = await child({ bunSearch: home, mockSearch: BUN_SEARCH })
+    // POSIX paths on every OS, so the search joins `~/.bun/bin` the way this fixture names it.
+    const { delivered } = await child({
+      bunSearch: home,
+      mockSearch: BUN_SEARCH,
+      platformPath: posix,
+    })
     expect(delivered?.systemPrompt).toBe(
       `run '/home/me with '"'"'quote/.bun/bin/bun' --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status`,
     )
