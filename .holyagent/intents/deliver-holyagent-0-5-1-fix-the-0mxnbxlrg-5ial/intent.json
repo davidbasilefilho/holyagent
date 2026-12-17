@@ -89,7 +89,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Next: merge #367 (head f28daf5) and #370 (head b112fd9, review repaired) into dev when CI is green. #371 designbench terminal rounds open; follow-up writer adding terminal criterion labels and sizes in evaluation; merge after. Web round 2026-12-web-4 running since 11:05Z; then export, judge blind, round PR, then TUI and desktop rounds; mobile and motion types not started. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes. One default to raise on return (desktop capture trust boundary).",
+  "status": "Next: merge #370 (desktop type, head 7616d82) into dev when CI is green. Merged today: #368, #359, #367, #371. Web round 2026-12-web-4 restarted at 12:16Z after a container restart (HolyAgent cell done, baseline rerunning); then export, judge blind, round PR, then TUI and desktop rounds; mobile and motion types not started. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes. One default to raise on return (desktop capture trust boundary).",
   "goal": {
     "criteria": [],
     "issued": 0,
