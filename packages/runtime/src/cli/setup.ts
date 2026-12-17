@@ -6,6 +6,7 @@ import { RELEASE_CHANNEL_RULE, ReleaseChannel } from "@holyagent/core/config/rel
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
+import { isSemver, readJson } from "../../../core/src/platform/index.ts"
 import { resolveT3PiProfile, withT3PiProfile } from "../../../core/src/setup/pi-host.ts"
 import { CAPABILITIES } from "../config/capabilities.ts"
 import type { PiProviderSelection } from "../config/schema.ts"
@@ -193,10 +194,10 @@ const installedVersion = (installedPackageRoot: string | undefined) =>
   installedPackageRoot === undefined
     ? Effect.succeed(undefined)
     : Effect.tryPromise((): Promise<unknown> =>
-        Bun.file(join(installedPackageRoot, "package.json")).json(),
+        readJson(join(installedPackageRoot, "package.json")),
       ).pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(PublicManifest)),
-        Effect.map(({ version }) => (Bun.semver.satisfies(version, version) ? version : undefined)),
+        Effect.map(({ version }) => (isSemver(version) ? version : undefined)),
         Effect.orElseSucceed(() => undefined),
       )
 

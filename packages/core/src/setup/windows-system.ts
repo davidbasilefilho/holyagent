@@ -2,6 +2,7 @@ import { win32 } from "node:path"
 
 import { Context, Effect, Option } from "effect"
 
+import { importBunFfi } from "../platform/index.ts"
 import { comparableToolPath } from "./shell.ts"
 
 /** A virtual Windows system directory for hermetic host fixtures. */
@@ -13,7 +14,7 @@ const nativeSystemDirectory = Effect.fn("nativeWindowsSystemDirectory")(function
   if (process.platform !== "win32" || process.arch !== "x64") return undefined
   // Kernel32 is a loaded Windows system DLL. Query the OS, never a caller-provided executable
   // search path or a drive chosen from SYSTEMROOT/WINDIR.
-  const ffi = yield* Effect.tryPromise(() => import("bun:ffi")).pipe(Effect.option)
+  const ffi = yield* Effect.tryPromise(() => importBunFfi()).pipe(Effect.option)
   if (Option.isNone(ffi)) return undefined
   const { dlopen, FFIType, ptr } = ffi.value
   return yield* Effect.acquireUseRelease(

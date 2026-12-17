@@ -175,6 +175,20 @@ describe("releasing every lease of this process at once", () => {
     ])
   })
 
+  test("removes this process's drafts of a lease file being created, and no other process's", async () => {
+    await mkdir(directory, { recursive: true })
+    await Promise.all([
+      writeFile(join(directory, `.heavy-0.lease.${process.pid}.1.draft`), `${process.pid}\n`),
+      writeFile(
+        join(directory, `.heavy-0.lease.cleanup.${process.pid}.2.draft`),
+        `${process.pid}\n`,
+      ),
+      writeFile(join(directory, ".heavy-1.lease.1.3.draft"), "1\n"),
+    ])
+    releaseOwnLeasesSync(directory)
+    expect(await files()).toEqual([".heavy-1.lease.1.3.draft"])
+  })
+
   test("a lease folder that is gone is nothing to release, and nothing fails", () => {
     expect(() => releaseOwnLeasesSync(join(directory, "missing"))).not.toThrow()
   })

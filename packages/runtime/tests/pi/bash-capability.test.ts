@@ -35,12 +35,11 @@ describe("the just-bash capability entry", () => {
     expect(entry?.provider).toBeUndefined()
     expect(DEFAULT_CONFIG.pi.features.justBash).toBe(true)
     if (entry === undefined) throw new Error("no just-bash capability")
-    // The shell needs no display, so both forms are offered and install nothing: Bun runs it.
+    // The shell needs no display, so both forms are offered and install nothing; it runs on Bun or
+    // on the Node fallback, so it needs no command of its own.
     for (const form of ["headless", "normal"] as const)
       expect(formContent(entry, form)).toEqual({ packages: [], mcpServers: [] })
-    const needs = entry.needs.flatMap((need) => (need.kind === "command" ? [need] : []))
-    expect(needs.map((need) => need.command)).toEqual(["bun"])
-    expect(needs[0]?.fix).toContain("bun.sh")
+    expect(entry.needs.filter((need) => need.kind === "command")).toEqual([])
   })
 
   test("is switched off by its own key and by nothing else", () => {

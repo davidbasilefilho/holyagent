@@ -27,7 +27,7 @@ export type Family = (typeof FAMILIES)[number]
 export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">
 
 /** The folder that holds the requirements and every family folder, as an absolute path. */
-export const INSTRUCTIONS_ROOT = import.meta.dir
+export const INSTRUCTIONS_ROOT = import.meta.dirname
 
 /** The folder of {@link INSTRUCTIONS_ROOT} that holds the requirements, which a family mirrors. */
 export const REQUIREMENTS_FOLDER = "requirements"

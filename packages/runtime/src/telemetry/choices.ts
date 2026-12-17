@@ -2,6 +2,7 @@ import { createInterface } from "node:readline"
 
 import { Context, Effect, Option } from "effect"
 
+import { mainScript } from "../../../core/src/platform/index.ts"
 import { errorMessage } from "../setup/errors.ts"
 import { added, failed, hint, present, type Report, skipped } from "../setup/report.ts"
 import { Shell } from "../setup/shell.ts"
@@ -172,7 +173,7 @@ const setUrl = (env: Env, folder: string, url: string, made: string | undefined,
 const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRun: boolean) =>
   Effect.gen(function* () {
     const { clearRemote, configuredRemotes } = yield* repository()
-    const folder = telemetryFolder(harness, env, Bun.main)
+    const folder = telemetryFolder(harness, env, mainScript())
     if (!(yield* configuredRemotes(folder, env)).some((url) => urls.includes(url))) return []
     if (dryRun)
       return [hint(`telemetry: would remove the remote from the ${harness} repository too`)]
@@ -192,7 +193,7 @@ const forgetIn = (env: Env, harness: Harness, urls: ReadonlyArray<string>, dryRu
  * the hooks' repository through the saved remote, which one with an `origin` of its own keeps.
  */
 const remoteFolder = (harness: Harness, env: Env): string =>
-  harness === "claude" ? claudeDefaultFolder(env) : telemetryFolder(harness, env, Bun.main)
+  harness === "claude" ? claudeDefaultFolder(env) : telemetryFolder(harness, env, mainScript())
 
 const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boolean) => {
   if (choice.kind === "url") return setUrl(env, folder, choice.url, undefined, dryRun)
@@ -239,7 +240,7 @@ const remoteLines = (env: Env, folder: string, choice: RemoteChoice, dryRun: boo
               ]),
             )
     const others = yield* Effect.forEach(
-      HARNESSES.filter((harness) => telemetryFolder(harness, env, Bun.main) !== folder),
+      HARNESSES.filter((harness) => telemetryFolder(harness, env, mainScript()) !== folder),
       (harness) => forgetIn(env, harness, urls, dryRun),
     )
     return [...own, ...others.flat(), ...forgotten]
@@ -262,7 +263,7 @@ export const applyTelemetryChoices = Effect.fn("applyTelemetryChoices")(function
   choices: TelemetryChoices,
   dryRun: boolean,
 ) {
-  const folder = telemetryFolder(harness, env, Bun.main)
+  const folder = telemetryFolder(harness, env, mainScript())
   const lines: Array<string> = []
   if (choices.enable !== undefined)
     lines.push(...(yield* recordingLines(env, harness, folder, choices.enable, dryRun)))

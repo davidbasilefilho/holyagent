@@ -17,6 +17,7 @@ import {
   describeSchedule,
   LAUNCHER_FILE,
   LAUNCHER_TEXT,
+  loopRefusal,
   type LoopApi,
   reconcileSchedule,
   type ReconcileOptions,
@@ -494,6 +495,13 @@ describe("the sync of a cloud container", () => {
     expect(calls).toEqual([])
     expect(starts).toMatchObject([{ launcher: join(folder(), LAUNCHER_FILE), minutes: 20 }])
     expect(await readFile(join(folder(), LAUNCHER_FILE), "utf8")).toBe(LAUNCHER_TEXT)
+  })
+
+  test("is refused on Node, whose run of the Bun launcher would start nothing, and allowed on Bun", () => {
+    // The Bun global cannot be hidden from a test that runs on Bun, so the decision is checked on
+    // its own; the loop's start asks it before anything is written or spawned.
+    expect(loopRefusal(false)).toContain("Bun")
+    expect(loopRefusal(true)).toBeUndefined()
   })
 
   test("starts nothing when the sync is off, in a dry run, or for a run that is not setup", async () => {

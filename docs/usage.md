@@ -194,7 +194,7 @@ The session-start hint already checks the user, project and local settings ([Fir
 
 ## Pi
 
-HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun, so both must be installed. **T3 Code is the supported interface for the Pi backend**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
+HolyAgent also runs on the Pi coding agent, as a Pi package with the same root, the 18 specialists and the skills ([components.md](components.md), [pi/README.md](pi/README.md)). Pi runs on Node.js; the package's CLI runs on Bun when it is installed and falls back to Node otherwise, so Bun is recommended but not required. **T3 Code is the supported interface for the Pi backend**: it runs your own Pi through `pi --mode rpc`, and HolyAgent uses its browser, dialogs, pickers and worktrees ([pi/t3-code.md](pi/t3-code.md)).
 
 Follow [Install](#install) for user-scope setup. For project-local backend settings and their trust requirements, see [Pi installation](pi/installation.md#global-and-project-local-installs).
 

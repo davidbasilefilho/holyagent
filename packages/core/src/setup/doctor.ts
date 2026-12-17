@@ -30,7 +30,10 @@ const checkBun = Effect.gen(function* () {
   const found = yield* shell.which("bun")
   return Option.isSome(found)
     ? pass("bun", found.value)
-    : fail("bun", "not found on PATH; install Bun (https://bun.sh), which runs the HolyAgent CLI")
+    : fail(
+        "bun",
+        "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface",
+      )
 })
 
 /** The same availability lookup as setup. An unactivated install still needs a PATH hint. */

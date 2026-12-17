@@ -3,6 +3,8 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
 import { Context, Effect, Option } from "effect"
 
+import { spawnProcessSync } from "../../../core/src/platform/index.ts"
+
 /**
  * Whether `path` is below `home` (never `home` itself), as two real paths. Windows compares without
  * regard to case, as its file system does.
@@ -15,7 +17,7 @@ const below = (path: string, home: string): boolean => {
 
 /** The command's first output line, split at colons; undefined when it fails. */
 const printed = (command: string[]): ReadonlyArray<string> | undefined => {
-  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} })
+  const done = spawnProcessSync(command, { env: {} })
   return done.exitCode === 0 ? done.stdout.toString().trim().split("\n")[0]?.split(":") : undefined
 }
 

@@ -5,6 +5,7 @@ import { basename, join } from "node:path"
 import { isMachineName } from "@holyagent/core/config/machine-name.ts"
 import { Effect, Schema } from "effect"
 
+import { readText } from "../../../core/src/platform/index.ts"
 import {
   MAX_FILE_BYTES,
   MAX_MACHINES,
@@ -45,8 +46,7 @@ const entries = (folder: string) =>
     catch: unreadable,
   })
 
-const text = (file: string) =>
-  Effect.tryPromise({ try: () => Bun.file(file).text(), catch: unreadable })
+const text = (file: string) => Effect.tryPromise({ try: () => readText(file), catch: unreadable })
 
 /**
  * Reads every run record below the `events` folder of a telemetry folder (see `telemetryFolder`):
