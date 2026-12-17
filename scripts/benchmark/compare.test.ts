@@ -1,0 +1,294 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import { Effect } from "effect"
+
+import {
+  compareCommand,
+  COMPARISON_FILE,
+  judgeOutcome,
+  readRounds,
+  renderComparison,
+  ROUNDS_DIRECTORY,
+} from "./compare.ts"
+import { CRITERION_IDS } from "./rubrics/web-v1.ts"
+import type { Condition, Manifest, RunTelemetry } from "./schema.ts"
+import { aCapture, aManifest, aMetrics } from "./testing.ts"
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+
+/** One run's scores: every criterion of vision `n` scores `visions[n - 1]`. */
+const scoresOf = (runId: string, visions: ReadonlyArray<number>) => ({
+  runId,
+  visions: visions.map((score, index) => ({
+    vision: index + 1,
+    criteria: Object.fromEntries(CRITERION_IDS.map((id) => [id, { score, note: "seen" }])),
+    elementNotes: [],
+  })),
+})
+
+const evaluation = (runs: ReadonlyArray<unknown>, extra: Record<string, unknown> = {}) => ({
+  schemaVersion: 1,
+  category: "web",
+  rubric: "web-v1",
+  evaluator: { kind: "judge", id: "blinded-judge" },
+  runs,
+  ...extra,
+})
+
+const telemetryOf = (condition: Condition): RunTelemetry => ({
+  schemaVersion: 1,
+  runId: `${condition}-web-r1`,
+  condition,
+  build: null,
+  sessionStartedAt: "2026-12-14T10:00:00Z",
+  stream: {
+    costUsd: 3.2,
+    tokens: { input: 1, output: 2, cacheCreation: 3, cacheRead: 4 },
+    models: {},
+    turns: 30,
+    wakes: 0,
+    durationMs: 1000,
+    apiMs: 800,
+    subagents: { spawned: 0, completed: 0, failed: 0, stopped: 0, unfinished: 0 },
+    permissionDenials: 0,
+  },
+  holyagent:
+    condition === "baseline"
+      ? { status: "none", reason: "baseline" }
+      : {
+          status: "recorded",
+          records: 12,
+          total: { count: 12, failures: 2, totalMs: 4000, p50Ms: 20, p95Ms: 300 },
+          commands: {},
+          hooks: {},
+          failuresByError: { InvalidDraft: 2 },
+        },
+  iterations: [],
+})
+
+interface FixtureRun {
+  readonly condition: Condition
+  readonly manifest?: Partial<Manifest>
+  readonly metrics?: boolean
+  readonly telemetry?: boolean
+}
+
+const writeRound = async (
+  root: string,
+  round: string,
+  runs: ReadonlyArray<FixtureRun>,
+  options: {
+    readonly invalid?: string
+    readonly scores?: ReadonlyArray<unknown>
+    readonly report?: string
+    readonly blinding?: Record<string, string>
+  } = {},
+) => {
+  for (const run of runs) {
+    const runId = `${run.condition}-web-r1`
+    const dir = join(root, round, run.condition)
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, "manifest.json"),
+      json(aManifest(run.condition, { round, runId, ...run.manifest })),
+    )
+    await writeFile(join(dir, "capture.json"), json(aCapture(runId, "pass")))
+    if (run.metrics === true)
+      await writeFile(join(dir, "metrics.json"), json({ schemaVersion: 1, runId, ...aMetrics() }))
+    if (run.telemetry === true)
+      await writeFile(join(dir, "telemetry.json"), json(telemetryOf(run.condition)))
+  }
+  if (options.invalid !== undefined)
+    await writeFile(join(root, round, "round.json"), json({ invalid: options.invalid }))
+  if (options.scores !== undefined) {
+    await mkdir(join(root, round, "judge"), { recursive: true })
+    await writeFile(
+      join(root, round, "judge", "scores.json"),
+      json(
+        evaluation(
+          options.scores,
+          options.blinding === undefined ? {} : { blinding: options.blinding },
+        ),
+      ),
+    )
+    if (options.report !== undefined)
+      await writeFile(join(root, round, "judge", "report.md"), options.report)
+  }
+}
+
+let root = ""
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "benchmark-compare-"))
+  await writeRound(root, "r1-invalid", [{ condition: "holyagent" }, { condition: "baseline" }], {
+    invalid: "background agents were stopped before the visions were built",
+    scores: [
+      scoresOf("holyagent-web-r1", [0, 0, 0, 0, 0]),
+      scoresOf("baseline-web-r1", [0, 0, 0, 0, 0]),
+    ],
+  })
+  await writeRound(
+    root,
+    "r2-timeout",
+    [
+      {
+        condition: "holyagent",
+        manifest: {
+          exit: { status: "timed-out", code: null, detail: "the session passed its time limit" },
+          startedAt: "2026-12-14T10:00:00Z",
+          endedAt: "2026-12-14T10:50:02Z",
+        },
+      },
+      { condition: "baseline", manifest: { costUsd: null } },
+    ],
+    {
+      scores: [
+        scoresOf("holyagent-web-r1", [800, 800, 800, 800, 0]),
+        scoresOf("baseline-web-r1", [800, 800, 800, 800, 800]),
+      ],
+      blinding: { A: "holyagent-web-r1", B: "baseline-web-r1" },
+      report: "result: Verdict B. The baseline ships five visions.\n",
+    },
+  )
+  await writeRound(
+    root,
+    "r3-tie",
+    [
+      { condition: "holyagent", metrics: true, telemetry: true },
+      { condition: "baseline", metrics: true, telemetry: true },
+    ],
+    {
+      scores: [
+        scoresOf("holyagent-web-r1", [780, 780, 780, 780, 780]),
+        scoresOf("baseline-web-r1", [770, 770, 770, 770, 770]),
+      ],
+      report:
+        "Verdict tie: the builds score 780 and 770, a gap of 10 under the 25-point margin I use.\n",
+    },
+  )
+  await writeRound(root, "r4-unjudged", [{ condition: "holyagent" }, { condition: "baseline" }])
+})
+
+afterAll(() => rm(root, { recursive: true, force: true }))
+
+describe("the tie rule", () => {
+  test("a gap within the judge's margin is a tie, whichever side leads", () => {
+    expect(judgeOutcome(775.3, 766, 25)).toMatchObject({ kind: "tie", margin: 25 })
+    expect(judgeOutcome(766, 775.3, 25)).toMatchObject({ kind: "tie" })
+  })
+
+  test("a gap equal to the margin is a tie and a larger one is not", () => {
+    expect(judgeOutcome(800, 775, 25).kind).toBe("tie")
+    expect(judgeOutcome(800.5, 775, 25)).toMatchObject({ kind: "ahead", leader: "holyagent" })
+    expect(judgeOutcome(700, 800, 25)).toMatchObject({
+      kind: "ahead",
+      leader: "baseline",
+      gap: 100,
+    })
+  })
+
+  test("with no recorded margin nothing is called a tie", () => {
+    expect(judgeOutcome(775, 774, undefined)).toMatchObject({
+      kind: "ahead",
+      leader: "holyagent",
+      margin: undefined,
+    })
+    expect(judgeOutcome(775, 775, undefined).kind).toBe("equal")
+  })
+})
+
+describe("the comparison of fixture rounds", () => {
+  const render = () => Effect.runPromise(readRounds(root)).then(renderComparison)
+
+  test("an invalid round is marked invalid with its reason and is not compared", async () => {
+    const text = await render()
+    expect(text).toContain("## r1-invalid (INVALID)")
+    expect(text).toContain("Invalid: background agents were stopped before the visions were built")
+    expect(text).toMatch(/\| r1-invalid\s+\| no\s+\|.*invalid, not compared/)
+  })
+
+  test("a timed-out run and its unbuilt vision are stated, and the baseline leads without a margin", async () => {
+    const text = await render()
+    expect(text).toContain(
+      "HolyAgent timed out: the session was stopped by its time limit after 50 min 2 s of wall time (the manifest does not record the limit).",
+    )
+    expect(text).toContain(
+      "HolyAgent has 4 of 5 visions built: vision 5 scored 0 on every criterion",
+    )
+    expect(text).toContain("baseline ahead by 160.0 (the judge's margin is not recorded)")
+    expect(text).toContain("Verdict stated in the judge's report: baseline.")
+  })
+
+  test("a gap within the margin the judge's report names reads as a tie", async () => {
+    const text = await render()
+    expect(text).toContain("Judge's margin: 25 points")
+    expect(text).toContain("tie: gap 10.0 is within the judge's margin of 25")
+    expect(text).toContain("Verdict stated in the judge's report: tie.")
+  })
+
+  test("values a round does not record read not recorded, and token scope follows metrics.json", async () => {
+    const text = await render()
+    const timeout = text.slice(text.indexOf("## r2-timeout"), text.indexOf("## r3-tie"))
+    expect(timeout).toMatch(/\| Cost\s+\| \$1\.50\s+\| not recorded\s+\|/)
+    expect(timeout).toMatch(/\| Subagents\s+\| not recorded\s+\| not recorded\s+\|/)
+    expect(timeout).toMatch(/\| Token scope\s+\| main thread only\s+\| main thread only\s+\|/)
+    const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
+    expect(tie).toMatch(/\| Token scope\s+\| every model of the session, subagents included/)
+    expect(tie).toMatch(/\| Subagents\s+\| 0 spawned, 0 completed/)
+  })
+
+  test("the telemetry aggregates show for HolyAgent and read none for the baseline", async () => {
+    const text = await render()
+    const tie = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
+    expect(tie).toMatch(
+      /\| HolyAgent records\s+\| 12 records, 2 failed, 4 s in total, p95 300 ms\s+\| none \(no HolyAgent loaded\)/,
+    )
+    expect(tie).toMatch(/\| HolyAgent failures by error\s+\| InvalidDraft 2\s+\|/)
+  })
+
+  test("a round with no judge files reads not judged", async () => {
+    const text = await render()
+    expect(text).toContain("Judge: not judged (the round has no judge/scores.json).")
+    expect(text).toMatch(
+      /\| r4-unjudged\s+\| yes\s+\| not recorded\s+\| not recorded\s+\| not recorded\s+\| not judged/,
+    )
+  })
+
+  test("a damaged record fails the read instead of showing a wrong number", async () => {
+    const broken = await mkdtemp(join(tmpdir(), "benchmark-compare-broken-"))
+    try {
+      await writeRound(broken, "r1", [{ condition: "holyagent" }])
+      await writeFile(join(broken, "r1", "holyagent", "manifest.json"), json({ schemaVersion: 1 }))
+      await expect(Effect.runPromise(readRounds(broken))).rejects.toThrow()
+    } finally {
+      await rm(broken, { recursive: true, force: true })
+    }
+  })
+
+  test("the compare command writes the file and a rerun replaces it", async () => {
+    const out = join(root, "comparison.md")
+    await Effect.runPromise(compareCommand(["--rounds", root, "--to", out]))
+    const first = await readFile(out, "utf8")
+    await Effect.runPromise(compareCommand(["--rounds", root, "--to", out]))
+    expect(await readFile(out, "utf8")).toBe(first)
+    expect(first.startsWith("# Benchmark comparison\n")).toBe(true)
+  })
+})
+
+describe("the committed rounds", () => {
+  test("benchmark/comparison.md is what the command writes for them", async () => {
+    const rounds = await Effect.runPromise(readRounds(ROUNDS_DIRECTORY))
+    expect(await readFile(COMPARISON_FILE, "utf8")).toBe(renderComparison(rounds))
+  })
+
+  test("round 1 is invalid, round 2 shows the HolyAgent timeout and round 3 is a tie", async () => {
+    const text = renderComparison(await Effect.runPromise(readRounds(ROUNDS_DIRECTORY)))
+    expect(text).toContain("## 2026-12-web-1 (INVALID)")
+    expect(text).toContain("HolyAgent timed out")
+    expect(text).toContain("HolyAgent has 4 of 5 visions built: vision 5 scored 0")
+    expect(text).toContain("tie: gap 9.3 is within the judge's margin of 25")
+  })
+})

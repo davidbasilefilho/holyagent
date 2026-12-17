@@ -26,6 +26,7 @@ import {
   loadStarter,
   REPOSITORY_ROOT,
 } from "./assets.ts"
+import { compareCommand } from "./compare.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
@@ -379,13 +380,15 @@ const main = Effect.gen(function* () {
       return yield* telemetry(rest)
     case "export":
       return yield* exportCommand(rest)
+    case "compare":
+      return yield* compareCommand(rest)
     case "view":
       return yield* view(rest)
     case "status":
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | capture <run folder> | telemetry | export | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | capture <run folder> | telemetry | export | compare | view (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))
