@@ -1,116 +1,110 @@
 /** @jsxImportSource react */
-import { IconArrowsMaximize } from "@tabler/icons-react"
-import { Activity } from "react"
+import { IconDeviceDesktop, IconDeviceMobile, IconDeviceTablet } from "@tabler/icons-react"
 
-import { CONDITION_LABELS, CONDITIONS, VISIONS, WIDTHS } from "../../shared/benchmark.ts"
+import { cn } from "../../lib/cn.ts"
+import { WIDTHS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
-import { Modal } from "../ui/modal.tsx"
-import { Select } from "../ui/select.tsx"
-import type { ReportPick } from "./judge-report.tsx"
+import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
+import { SplitView } from "../split-view.tsx"
+import { Segmented } from "../ui/segmented.tsx"
+
+/** The device icon of a capture width. */
+export const WIDTH_ICONS = {
+  375: <IconDeviceMobile aria-hidden size={18} />,
+  768: <IconDeviceTablet aria-hidden size={18} />,
+  1280: <IconDeviceDesktop aria-hidden size={18} />,
+} as const
+
+/** The width choices, as icons named by their width. */
+export const WIDTH_CHOICES = WIDTHS.map((width) => ({
+  value: String(width),
+  label: `${width} px`,
+  icon: WIDTH_ICONS[width],
+}))
 
 /**
- * The captures of one vision of one run at the three widths, each opening full size, and the
- * recording of the run.
+ * One vision of both builds in one frame, split by a line to drag, at the chosen width; then the
+ * recording of each run's interaction.
  */
-export function Captures({
+export function RoundCaptures({
   runs,
-  pick,
-  onPick,
+  vision,
+  width,
+  onWidth,
 }: {
   readonly runs: Readonly<Record<Condition, RunRow | undefined>>
-  readonly pick: ReportPick
-  readonly onPick: (next: ReportPick) => void
+  readonly vision: number
+  readonly width: number
+  readonly onWidth: (width: number) => void
 }) {
-  const run = runs[pick.condition]
-  const files = (run?.captures ?? []).filter((file) => file.vision === pick.vision)
+  const file = (condition: Condition) =>
+    runs[condition]?.captures.find(
+      (capture) => capture.vision === vision && capture.width === width,
+    )
+  const both = file("holyagent") !== undefined && file("baseline") !== undefined
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-xl">
-        <Select
-          label="Condition"
-          value={pick.condition}
-          onValueChange={(value) => {
-            const condition = CONDITIONS.find((candidate) => candidate === value)
-            if (condition !== undefined) onPick({ ...pick, condition })
-          }}
-          choices={CONDITIONS.map((condition) => ({
-            value: condition,
-            label: CONDITION_LABELS[condition],
-          }))}
-        />
-        <Select
-          label="Vision"
-          value={String(pick.vision)}
-          onValueChange={(value) => onPick({ ...pick, vision: Number(value) })}
-          choices={VISIONS.map((vision) => ({ value: String(vision), label: `Vision ${vision}` }))}
-        />
-      </div>
-
-      <Activity mode={files.length === 0 ? "visible" : "hidden"}>
-        <p className="rounded-xl border border-dashed border-line p-8 text-center text-ink-2">
-          No capture was taken of this vision: the build did not render it.
-        </p>
-      </Activity>
-
-      <ul className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        {WIDTHS.map((width) => {
-          const file = files.find((candidate) => candidate.width === width)
-          return (
-            <li key={width} className="flex min-w-0 flex-col gap-2">
-              <Activity mode={file === undefined ? "hidden" : "visible"}>
-                <Modal
-                  title={`Vision ${pick.vision} at ${width} px`}
-                  description={`${CONDITION_LABELS[pick.condition]}, as captured at ${width} px wide.`}
-                  trigger={
-                    <button
-                      type="button"
-                      aria-label={`Open vision ${pick.vision} captured at ${width} px, full size`}
-                      className="block h-96 w-full cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-2">
-                      <img
-                        src={file?.url}
-                        alt=""
-                        loading="lazy"
-                        className="w-full object-cover object-top"
-                      />
-                    </button>
-                  }>
-                  <img
-                    src={file?.url}
-                    alt={`Vision ${pick.vision} of the ${pick.condition} run at ${width} px`}
-                    className="mx-auto block max-w-full"
-                  />
-                </Modal>
-              </Activity>
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">{width} px</span>
-                <span className="inline-flex items-center gap-1 text-ink-2">
-                  <IconArrowsMaximize aria-hidden size={14} />
-                  Full size
-                </span>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-
-      <section aria-labelledby="recording" className="flex flex-col gap-3">
-        <h2 id="recording" className="text-lg font-semibold">
-          Recording of the interaction
-        </h2>
-        <Activity mode={run?.video === null || run === undefined ? "visible" : "hidden"}>
-          <p className="text-sm text-ink-2">This run has no recording.</p>
-        </Activity>
-        <Activity mode={run?.video === null || run === undefined ? "hidden" : "visible"}>
-          <video
-            key={run?.video}
-            controls
-            preload="metadata"
-            src={run?.video ?? undefined}
-            aria-label={`Recording of the ${pick.condition} run`}
-            className="w-full max-w-3xl rounded-xl border border-line bg-black"
+    <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-4">
+          <p className="t-label">Drag the line to move between the builds</p>
+          <Segmented
+            label="Capture width"
+            iconOnly
+            value={String(width)}
+            onValueChange={(value) => onWidth(Number(value))}
+            choices={WIDTH_CHOICES}
           />
-        </Activity>
+        </div>
+        <p className={cn("t-body text-ink-2", both && "hidden")}>
+          One build has no capture of this vision at {width} px.
+        </p>
+        <div className="mx-auto w-full" style={{ maxWidth: `${width}px` }}>
+          <SplitView
+            label={`Vision ${vision} at ${width} px, HolyAgent against the baseline`}
+            before={{
+              src: file("holyagent")?.url,
+              alt: `Vision ${vision} built with HolyAgent, at ${width} px`,
+              label: <ConditionName condition="holyagent" />,
+            }}
+            after={{
+              src: file("baseline")?.url,
+              alt: `Vision ${vision} built by the baseline, at ${width} px`,
+              label: <ConditionName condition="baseline" />,
+            }}
+            className="shadow-quiet ring-1 ring-line"
+          />
+        </div>
+      </div>
+      <section aria-labelledby="recordings" className="flex flex-col gap-4">
+        <h2 id="recordings" className="t-section">
+          Recordings of the interaction
+        </h2>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {SHOWN_CONDITIONS.map((condition) => {
+            const video = runs[condition]?.video ?? null
+            return (
+              <figure key={condition} className="flex flex-col gap-2">
+                <figcaption>
+                  <ConditionName condition={condition} />
+                </figcaption>
+                <p className={cn("t-body text-ink-2", video !== null && "hidden")}>
+                  This run has no recording.
+                </p>
+                <video
+                  controls
+                  preload="metadata"
+                  src={video ?? undefined}
+                  aria-label={`Recording of the ${condition} run`}
+                  className={cn(
+                    "w-full rounded-xl bg-black ring-1 ring-line",
+                    video === null && "hidden",
+                  )}
+                />
+              </figure>
+            )
+          })}
+        </div>
       </section>
     </div>
   )

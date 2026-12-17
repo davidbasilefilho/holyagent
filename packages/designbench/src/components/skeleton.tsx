@@ -12,16 +12,15 @@ export function Block({ className }: { readonly className?: string }) {
  */
 export function PageSkeleton() {
   return (
-    <div
-      role="status"
-      aria-label="Loading the benchmark"
-      className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
-      <Block className="h-8 w-48" />
-      <Block className="mt-3 h-5 w-full max-w-lg" />
-      <div className="mt-8 flex flex-col gap-3">
-        <Block className="h-14" />
-        <Block className="h-14" />
-        <Block className="h-14" />
+    <div role="status" aria-label="Loading the benchmark">
+      <div className="h-14 border-b border-line bg-surface" />
+      <div className="mx-auto w-full max-w-[76rem] px-4 pt-12 sm:px-8">
+        <Block className="h-14 w-72" />
+        <Block className="mt-4 h-5 w-full max-w-lg" />
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          <Block className="h-64" />
+          <Block className="h-64" />
+        </div>
       </div>
     </div>
   )
