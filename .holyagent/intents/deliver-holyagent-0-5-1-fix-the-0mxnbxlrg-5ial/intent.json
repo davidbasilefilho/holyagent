@@ -91,7 +91,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Next: merge #370 (desktop type, head 7616d82) into dev when CI is green. Merged today: #368, #359, #367, #371. Web round 2026-12-web-4 restarted at 12:16Z after a container restart (HolyAgent cell done, baseline rerunning); then export, judge blind, round PR, then TUI and desktop rounds; mobile and motion types not started. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes. User-busy until 15:00 São Paulo; one default to raise on return (desktop capture trust boundary).",
+  "status": "Next: the designbench evaluate feedback from the maintainer is being built on fix/designbench-evaluate-feedback (aligned frame, no Whole page button, area drag, tab spacing, HolyAgent-only queue against the baseline, five criterion groups); PR and merge after. Merged today: #368, #359, #367, #371, #370. Web round 2026-12-web-4 restarted at 13:20Z after a third container restart (HolyAgent cell done, baseline rerunning) with a tracked watcher; then export, judge blind, round PR, then TUI and desktop rounds; mobile and motion types not started. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes. Defaults to confirm with the maintainer: desktop capture trust boundary, evaluate queue and five criterion groups.",
   "goal": {
     "criteria": [],
     "issued": 0,
