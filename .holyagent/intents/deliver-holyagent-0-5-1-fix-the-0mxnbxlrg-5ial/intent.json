@@ -89,7 +89,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "0.5.1 in progress. Open PRs into dev: #359 designbench revamp (repair round pushed; security re-review running), #367 Node fallback (repair round + Node 26 fallback pushed; CI pending), #368 benchmark types/TUI (repair round running after code review), #369 optional Intent ship timing (fix pushed; CI pending; enable intents.requireShip and set ship on open Intents only after 0.5.1 is installed, since older CLIs refuse the field). Running: desktop (Electron) type on top of #368, web round 2026-12-web-4. Next: judge web-4, TUI round, mobile and motion types, hillclimb on results, designbench export for TUI after #359, old Intents gcic/lxa2/nmod, remaining step-7 items. Release dev->main waits for the maintainer.",
+  "status": "Paused by the maintainer on 2026-12-16. Open PRs into dev: #359 designbench revamp (green; needs the access answer: push for personal repos, maintain for org repos; then merge), #367 Node fallback (check and windows failing on 6adca2a, unread), #368 benchmark types (repair committed; dev merge staged but uncommitted in its worktree). #369 merged. Web round 2026-12-web-4 died in a container restart; restart it. Desktop type interrupted, uncommitted work in its worktree; re-plan. Then TUI round, mobile and motion types, hillclimb, designbench TUI export, old Intents gcic/lxa2/nmod, step-7 items. Release dev->main waits for the maintainer.",
   "goal": {
     "criteria": [],
     "issued": 0,
