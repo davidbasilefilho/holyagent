@@ -10,7 +10,7 @@
   },
   "slug": "make-designbench-edit-access-require",
   "objective": "Make designbench edit access require push on a user-owned repository and maintain on an organization-owned one, read from GitHub's repository answer, with DESIGNBENCH_MIN_PERMISSION still able to name push, maintain or admin",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Maintainer answer (verbatim): 'require push but supprt both if I happen to migrate to an org'.",
@@ -44,5 +44,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:04:56.002Z"
+  },
   "createdAt": "2026-12-17T11:04:54.804Z"
 }
