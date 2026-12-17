@@ -73500,11 +73500,26 @@ var ANSI = new RegExp([
   "\\u001b[ -/]*[0-~]?"
 ].join("|"), "g");
 var transpiler;
-var nodeTransform = nodeModule.stripTypeScriptTypes;
+var nodeStrip = nodeModule.stripTypeScriptTypes;
+var nodeTransforms;
+var nodeTranspile = (code) => {
+  if (nodeTransforms !== false) {
+    try {
+      const out = nodeStrip(code, { mode: "transform" });
+      nodeTransforms = true;
+      return out;
+    } catch (error) {
+      if (error.code !== "ERR_INVALID_ARG_VALUE")
+        throw error;
+      nodeTransforms = false;
+    }
+  }
+  return nodeStrip(code);
+};
 var transpileTypeScript = (code) => {
   const bun = bunRuntime();
   if (bun === undefined)
-    return nodeTransform(code, { mode: "transform" });
+    return nodeTranspile(code);
   transpiler ??= new bun.Transpiler({ loader: "ts" });
   return transpiler.transformSync(code);
 };

@@ -19,6 +19,7 @@ export {
   sha256Hex,
   stripAnsi,
   transpileTypeScript,
+  transpilesTypeScriptOnly,
 } from "./data.ts"
 export {
   fileExists,

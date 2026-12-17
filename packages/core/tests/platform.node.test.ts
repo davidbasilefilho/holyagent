@@ -37,6 +37,7 @@ import {
   spawnProcessSync,
   stripAnsi,
   transpileTypeScript,
+  transpilesTypeScriptOnly,
   which,
   writeFileAt,
 } from "../src/platform/index.ts"
@@ -335,14 +336,18 @@ describe("what both runtimes do the same", () => {
     await assert.rejects(parseToml("not = = toml"))
   })
 
-  test("TypeScript compiles to JavaScript: types go, and so do enums, parameter properties and namespaces", () => {
+  test("TypeScript compiles to JavaScript: types go, and so do enums, parameter properties and namespaces where the runtime compiles them", () => {
     const stripped = transpileTypeScript("const a: number = 2\nexport { a }\n")
     assert.match(stripped, /const a\s*=\s*2/)
     assert.doesNotMatch(stripped, /: number/)
+    const only =
+      "class C { constructor(readonly x: number) {} }\nnamespace N { export const a = 1 }\n"
+    if (!transpilesTypeScriptOnly()) {
+      assert.throws(() => transpileTypeScript("enum E { A }\n"))
+      return
+    }
     assert.match(transpileTypeScript("enum E { A }\n"), /E\[?"?A/)
-    const compiled = transpileTypeScript(
-      "class C { constructor(readonly x: number) {} }\nnamespace N { export const a = 1 }\n",
-    )
+    const compiled = transpileTypeScript(only)
     assert.doesNotMatch(compiled, /readonly|namespace/)
     assert.match(compiled, /this\.x\s*=\s*x/)
   })

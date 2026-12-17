@@ -187,21 +187,55 @@ export const resolveModule = (specifier: string, folder: string): string => {
 
 let transpiler: Bun.Transpiler | undefined
 
-// The installed typings of Node list the `strip` mode only; Node 22.13 and later also have this one.
-const nodeTransform = nodeModule.stripTypeScriptTypes as unknown as (
+// The installed typings of Node list the `strip` mode only. Node 22.13 to 25 also have `transform`;
+// later releases dropped it again, so it is tried once and remembered.
+const nodeStrip = nodeModule.stripTypeScriptTypes as unknown as (
   code: string,
-  options: { readonly mode: "transform" },
+  options?: { readonly mode: "transform" | "strip" },
 ) => string
+let nodeTransforms: boolean | undefined
+
+const nodeTranspile = (code: string): string => {
+  if (nodeTransforms !== false) {
+    try {
+      const out = nodeStrip(code, { mode: "transform" })
+      nodeTransforms = true
+      return out
+    } catch (error) {
+      if ((error as { code?: string }).code !== "ERR_INVALID_ARG_VALUE") throw error
+      nodeTransforms = false
+    }
+  }
+  return nodeStrip(code)
+}
+
+/**
+ * Whether TypeScript-only constructs (enums, parameter properties, namespaces) compile on this
+ * runtime: always on Bun, and on Node only where `module.stripTypeScriptTypes` still offers
+ * transform mode (22.13 to 25); elsewhere Node strips types and refuses those constructs.
+ */
+export const transpilesTypeScriptOnly = (): boolean => {
+  if (bunRuntime() !== undefined) return true
+  if (nodeTransforms === undefined) {
+    try {
+      nodeTranspile("enum E { A }\n")
+    } catch {
+      nodeTransforms = false
+    }
+  }
+  return nodeTransforms === true
+}
 
 /**
  * TypeScript as JavaScript: Bun's transpiler on Bun, which removes types and compiles what only
- * TypeScript has (enums, parameter properties, namespaces); `module.stripTypeScriptTypes` in
- * transform mode on Node (22.13 or later), which compiles the same. Throws on code TypeScript's
- * grammar rejects.
+ * TypeScript has (enums, parameter properties, namespaces); `module.stripTypeScriptTypes` on Node,
+ * in transform mode where the Node has it (22.13 to 25), which compiles the same, else in strip
+ * mode, which refuses those constructs (see {@link transpilesTypeScriptOnly}). Throws on code
+ * TypeScript's grammar rejects.
  */
 export const transpileTypeScript = (code: string): string => {
   const bun = bunRuntime()
-  if (bun === undefined) return nodeTransform(code, { mode: "transform" })
+  if (bun === undefined) return nodeTranspile(code)
   transpiler ??= new bun.Transpiler({ loader: "ts" })
   return transpiler.transformSync(code)
 }
