@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-review-findings-of-pr-370-s",
   "objective": "Repair the review findings of PR #370's desktop capture and starter.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -60,7 +60,44 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T11:34:41.361Z"
+    "startedAt": "2026-12-17T11:34:41.361Z",
+    "finishedAt": "2026-12-17T11:51:59.365Z"
+  },
+  "result": "result: All review findings of the desktop capture are repaired: own Xvfb display through -displayfd, group kill of an unclosable app, per-folder leak checks, truthful sandbox docs, redirect guard, sender-frame check and quoted concat entries.\n\nevidence:\n1: startDisplay only accepts a display its own Xvfb serves (for example Xvfb -displayfd), so two captures at once or a stale socket never share or misreport a display, with a test: capture.ts reads the number Xvfb reports on -displayfd; \"each capture gets an Xvfb of its own, even at once\" failed on the old code and passes.\n2: when app.close() times out, closeApp kills Electron's whole process group, and the pid file is removed only after a clean close: driver.ts killApp; the unclosable-app test failed on the old driver and passes.\n3: the capture tests' leftover-process check matches only processes of the test's own scratch directory and also checks that the test's Xvfb is gone: leftover(dir) with scratchRoot and -fbdir; the hang, crash, over-limit and unclosable batch passes.\n4: docs/benchmark.md states plainly that the capture runs Electron with --no-sandbox and the host environment, so the window's sandbox setting is not exercised, and does not claim it still holds: the Xvfb limits paragraph is reworded.\n5: the starter adds a will-redirect guard and checks the sender frame in the tide:info handler; a quote in the run path no longer breaks the ffmpeg concat list: starter-security.test.ts and the concatEntry test; the root reran starter-security, registry and observations tests (32 pass), oxlint, oxfmt and tsrs clean.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verified by the root's rerun of the fast desktop tests, lint, format and type check; the slow capture batches are the writer's runs.",
+    "criteria": [
+      {
+        "criterion": "startDisplay only accepts a display its own Xvfb serves (for example Xvfb -displayfd), so two captures at once or a stale socket never share or misreport a display, with a test",
+        "support": "startDisplay only accepts a display its own Xvfb serves (for example Xvfb -displayfd), so two captures at once or a stale socket never share or misreport a display, with a test: capture.ts reads the number Xvfb reports on -displayfd; \"each capture gets an Xvfb of its own, even at once\" failed on the old code and passes."
+      },
+      {
+        "criterion": "when app.close() times out, closeApp kills Electron's whole process group, and the pid file is removed only after a clean close",
+        "support": "when app.close() times out, closeApp kills Electron's whole process group, and the pid file is removed only after a clean close: driver.ts killApp; the unclosable-app test failed on the old driver and passes."
+      },
+      {
+        "criterion": "the capture tests' leftover-process check matches only processes of the test's own scratch directory and also checks that the test's Xvfb is gone",
+        "support": "the capture tests' leftover-process check matches only processes of the test's own scratch directory and also checks that the test's Xvfb is gone: leftover(dir) with scratchRoot and -fbdir; the hang, crash, over-limit and unclosable batch passes."
+      },
+      {
+        "criterion": "docs/benchmark.md states plainly that the capture runs Electron with --no-sandbox and the host environment, so the window's sandbox setting is not exercised, and does not claim it still holds",
+        "support": "docs/benchmark.md states plainly that the capture runs Electron with --no-sandbox and the host environment, so the window's sandbox setting is not exercised, and does not claim it still holds: the Xvfb limits paragraph is reworded."
+      },
+      {
+        "criterion": "the starter adds a will-redirect guard and checks the sender frame in the tide:info handler; a quote in the run path no longer breaks the ffmpeg concat list",
+        "support": "the starter adds a will-redirect guard and checks the sender frame in the tide:info handler; a quote in the run path no longer breaks the ffmpeg concat list: starter-security.test.ts and the concatEntry test; the root reran starter-security, registry and observations tests (32 pass), oxlint, oxfmt and tsrs clean."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 84,
+    "cacheRead": 3649154,
+    "cacheWrite": 98246,
+    "output": 31464,
+    "calls": 42,
+    "apiEquivalentUsd": 1.072707
   },
   "createdAt": "2026-12-17T11:34:40.131Z"
 }
