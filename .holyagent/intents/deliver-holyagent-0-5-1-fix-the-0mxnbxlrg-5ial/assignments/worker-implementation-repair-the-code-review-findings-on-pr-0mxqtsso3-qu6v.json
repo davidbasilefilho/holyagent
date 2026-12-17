@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-code-review-findings-on-pr",
   "objective": "Repair the code review findings on PR #368 (compare gates per type, single-type rounds, TUI capture hang and crash reporting, incremental driver results, font load, command gate timeout) with tests",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only targeted tests, one at a time and with nice (a benchmark round shares this 4-core machine); the full suite, build and repo-wide lint/format run in CI. Do not edit packages/designbench."
@@ -44,5 +44,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:33:21.027Z"
+  },
   "createdAt": "2026-12-17T00:33:20.163Z"
 }
