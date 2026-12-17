@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-368-git-diff-origin-dev-head",
   "objective": "Review PR #368 (git diff origin/dev...HEAD in /home/user/holyagent-types, generated dist excluded) for correctness, regressions on the web type, and safety of the TUI capture driver",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes. The full suite and lint ran green in CI on this head."
@@ -41,7 +41,36 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-17T00:26:41.278Z"
+    "startedAt": "2026-12-17T00:26:41.278Z",
+    "finishedAt": "2026-12-17T00:33:02.212Z"
+  },
+  "result": "result: no web-type regression; two medium and four low defects in the TUI path and its consumers, plus test gaps, for a repair round.\nevidence:\n1: diff of main.ts, assets.ts, capture.ts, export.ts, viewer.ts, reuse.ts, schema.ts, types/registry.ts, types/web/* read with no changed web result; registry and frames tests 24 pass.\n2: scripts/benchmark/compare.ts:339-340 and :435 web gates for every type; packages/designbench/scripts/export-data.ts:101-112 throws on a TUI capture; main.ts:163-199 mixed-type rounds; types/tui/capture.ts:265-283 grandchild hang reproduced (1 s timeout took 20 s); capture.ts:279 killed for any signal; driver.ts:175-184 result written only at the end.\n3: test gaps listed for the capture kill and decode paths, compare with a TUI round, export-data, mixed-type refusal and replay attributes.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings checked against cited lines; finding 4 reproduced by the reviewer",
+    "criteria": [
+      {
+        "criterion": "Every way the web type's run, capture, export, judge or compare path changes result versus dev is reported with file:line and a concrete input",
+        "support": "diff of main.ts, assets.ts, capture.ts, export.ts, viewer.ts, reuse.ts, schema.ts, types/registry.ts, types/web/* read with no changed web result; registry and frames tests 24 pass."
+      },
+      {
+        "criterion": "Every defect in the type registry, the TUI spec, driver, capture, frames and replay (wrong frames, hangs, leaked processes, unsafe spawn or path handling, nondeterminism that breaks repeatable rounds) is reported with file:line and a concrete scenario",
+        "support": "scripts/benchmark/compare.ts:339-340 and :435 web gates for every type; packages/designbench/scripts/export-data.ts:101-112 throws on a TUI capture; main.ts:163-199 mixed-type rounds; types/tui/capture.ts:265-283 grandchild hang reproduced (1 s timeout took 20 s); capture.ts:279 killed for any signal; driver.ts:175-184 result written only at the end."
+      },
+      {
+        "criterion": "Gaps where a TUI or registry branch has no test are listed",
+        "support": "test gaps listed for the capture kill and decode paths, compare with a TUI round, export-data, mixed-type refusal and replay attributes."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 60,
+    "cacheRead": 2671143,
+    "cacheWrite": 113430,
+    "output": 19829,
+    "calls": 30,
+    "apiEquivalentUsd": 0.919244
   },
   "createdAt": "2026-12-17T00:26:40.632Z"
 }
