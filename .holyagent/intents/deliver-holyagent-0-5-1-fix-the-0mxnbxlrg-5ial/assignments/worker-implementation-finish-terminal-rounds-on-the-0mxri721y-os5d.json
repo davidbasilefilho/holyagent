@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0mxri721y-os5d",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "designbench writer",
+    "kind": "writer",
+    "focus": "terminal evaluation"
+  },
+  "slug": "finish-terminal-rounds-on-the",
+  "objective": "Finish terminal rounds on the designbench evaluate path: the terminal rubric's own criterion labels, terminal sizes in notes and the human export, and evaluate hints that fit a replayed frame.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
+    "Prefer CI over local runs: run only the targeted tests of what you change, with nice; the full suite and repo-wide gates are CI's.",
+    "The machine is shared with a running benchmark round: keep dev servers short and stop what you start."
+  ],
+  "criteria": [
+    {
+      "text": "every page that names a criterion shows the label of the round type's own rubric (the terminal rubric for a terminal round), with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a note on a terminal vision records its size (80x24, 120x40 or 160x50), and GET /api/export/<round> for a terminal round returns a human evaluation that decodes with scripts/benchmark/scores.ts, sizes included, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the evaluate page on a terminal vision shows no web-only hint or gesture (element pick), and a note can still be attached to the frame or a region of it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "web evaluation, export and the existing designbench tests are unchanged",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/designbench",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxrh2ycf-dtkw",
+  "createdAt": "2026-12-17T11:56:16.294Z"
+}
