@@ -1258,7 +1258,10 @@ const CONSOLIDATED = {
   },
 } as const satisfies Record<string, Coverage>
 
-/** The design core's named quality axes and the hillclimb rules that judge and expand them. */
+/**
+ * The design core's named quality axes, the mobile touch-target figure and the hillclimb rules that
+ * judge and expand them.
+ */
 const QUALITY_AXES_COVERAGE = {
   "R-DESIGN-COMPOSITION": {
     section: "design-core/core.md",
@@ -1336,6 +1339,22 @@ const QUALITY_AXES_COVERAGE = {
     section: "design-core/core.md",
     phrase: "with each popover, menu, sheet and dialog open",
   },
+  "R-DESIGN-STABLE": {
+    section: "design-core/core.md",
+    phrase: "overlays the content, anchors to what it acts on or opens into space reserved for it",
+  },
+  "R-DESIGN-REACH": {
+    section: "design-core/core.md",
+    phrase: "a time-based view opens at the relevant time, usually now, with content in view",
+  },
+  "R-DESIGN-LABEL-IN-NAME": {
+    section: "design-core/core.md",
+    phrase: "a name that contains its visible label",
+  },
+  "R-MOBILE-TARGET-SIZE": {
+    section: "skills/mobile-design/SKILL.md",
+    phrase: "with the hit area grown around the drawing rather than the drawing enlarged",
+  },
   "R-HILLCLIMB-QUALITIES": {
     section: HILLCLIMB,
     phrase: "each named quality is a user criterion with its own check",
@@ -1388,6 +1407,11 @@ const webDesign = (family: Family): Record<string, Coverage> => {
     "R-WEB-TARGET-SIZE": {
       section,
       phrase: "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+    },
+    "R-WEB-TOUCH-TARGET": {
+      section,
+      phrase:
+        "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
     },
     "R-WEB-CAPTURE-FRAMES": {
       section,

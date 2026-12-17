@@ -251,12 +251,15 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       "A marker or badge never covers the label beneath it",
       "A keyboard alternative to drag shows its preview, keeps it scrolled into view, and says so when a drop collides with other content",
       "Pointer targets are at least 24 by 24 px, including shapes on charts and dials",
+      "where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px",
     ])
       expect({ rule, stated: rules.includes(rule) }).toEqual({ rule, stated: true })
     const captures = section("Capture checklist")
     for (const frame of [
       "a phone capture mid-scroll with the fixed chrome in place",
       "a keyboard drag sequence frame with its preview showing",
+      "the main task mid-gesture with the work object and its source both in view",
+      "an automated accessibility scan (axe) at every width",
     ])
       expect({ frame, asked: captures.includes(frame) }).toEqual({ frame, asked: true })
   })

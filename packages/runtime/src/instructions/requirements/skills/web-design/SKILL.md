@@ -5,4 +5,5 @@
 - R-WEB-MARKER-CLEAR: A marker or badge laid over content, such as a current-time or count badge, never covers the label beneath it.
 - R-WEB-KEYBOARD-DRAG: A keyboard alternative to drag shows its preview, keeps the preview scrolled into view, and says so when a drop collides with other content.
 - R-WEB-TARGET-SIZE: Pointer targets are at least 24 by 24 px, including shapes drawn on charts or dials; the hit area grows, not the drawing.
-- R-WEB-CAPTURE-FRAMES: The capture checklist asks for a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing.
+- R-WEB-TOUCH-TARGET: Where touch is the input (any phone width, or a coarse pointer), targets are at least 44 by 44 px, the hit area grown and not the drawing; R-WEB-TARGET-SIZE stays the floor for a fine pointer. Rationale: Apple's Human Interface Guidelines set 44 by 44 pt, Material Design 48 by 48 dp, and WCAG 2.5.5 Target Size (Enhanced) 44 by 44 CSS px.
+- R-WEB-CAPTURE-FRAMES: The capture checklist asks for a phone capture mid-scroll with the fixed chrome in place and, where something drags, a keyboard drag sequence frame with its preview showing; at phone width, the main task mid-gesture with the work object and its source both in view (R-DESIGN-REACH); and an automated accessibility scan (axe) at every width.

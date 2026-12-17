@@ -70,7 +70,7 @@ const REFERENCING = /\.(?:html?|css|[cm]?[jt]sx?|json|map|svg|txt|webmanifest|xm
 /** What a round's committed folder keeps of the round itself, besides its runs. */
 const ROUND_FILES = ["round.json", ROUND_TELEMETRY_FILE]
 
-const io = (path: string, run: () => Promise<unknown>) =>
+const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
 const copyIfThere = (from: string, to: string, filter?: (source: string) => boolean) =>
