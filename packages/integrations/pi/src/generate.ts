@@ -125,6 +125,8 @@ export const manifest = (): GeneratedFile => ({
       directory: "packages/integrations/pi/dist",
     },
     type: "module",
+    // The floor of the Node fallback (see `NODE_FLOOR` in `launcher.js`); Pi's own Node is newer.
+    engines: { node: ">=22.13.0" },
     bin: {
       holyagent: "./scripts/holyagent-public-bin.js",
       "holyagent-cli": "./scripts/holyagent-cli-bin.js",

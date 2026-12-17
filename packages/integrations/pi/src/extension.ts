@@ -784,9 +784,11 @@ export interface ExtensionOptions {
   readonly bunSearch?: BunSearch
   /**
    * The Node that starts the package's bundles when no Bun is found: the one that runs Pi and this
-   * extension by default. A test passes its own.
+   * extension by default. When the extension runs on Bun (a Pi built with Bun, or Pi run by it) its
+   * executable is Bun, which would read a project's `.env` and `bunfig.toml`, so by default there
+   * is no Node then and a missing Bun is a failure. A test passes its own.
    */
-  readonly node?: string
+  readonly node?: string | undefined
 }
 
 /** The data used to collect one session context, supplied by core in normal operation. */
@@ -837,8 +839,28 @@ export interface BunSearch {
 
 /** The result of looking for Bun: the program to start, or where it was looked for. */
 export type BunLookup =
-  | { readonly found: true; readonly program: string }
-  | { readonly found: false; readonly looked: string }
+  | {
+      readonly found: true
+      readonly program: string
+      /** Whether the program is on `PATH`, so that the bare name `bun` finds it, as a shell would. */
+      readonly onPath: boolean
+    }
+  | {
+      readonly found: false
+      readonly looked: string
+      /** True when a Bun exists but could not be started, which a person can fix. */
+      readonly refused: boolean
+    }
+
+/**
+ * The Node that runs this process, as the program that starts a bundle when no Bun is found; none
+ * when the process runs on Bun, whose own executable is no Node (it would load the project's `.env`
+ * and `bunfig.toml`, and a Pi compiled with Bun would start Pi itself).
+ */
+export const nodeExecutable = (
+  versions: Readonly<Record<string, string | undefined>> = process.versions,
+  execPath: string = process.execPath,
+): string | undefined => (versions["bun"] === undefined ? execPath : undefined)
 
 const isFile = (path: string): boolean =>
   Effect.runSync(
@@ -898,8 +920,9 @@ export const findBun = (
     .split(windows ? ";" : ":")
     .map((folder) => (windows ? folder.replace(/^"(.*)"$/, "$1") : folder))
     .filter((folder) => ABSOLUTE_FOLDER[windows ? "win32" : "posix"].test(folder))
+  const searched = onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name)))
   const candidates = [
-    ...onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name))),
+    ...searched,
     ...installs.map((folder) => platformPath.join(folder, names[0] ?? "bun")),
   ]
   const refused: Array<string> = []
@@ -910,9 +933,10 @@ export const findBun = (
     return reason === undefined
   })
   return program !== undefined
-    ? { found: true, program }
+    ? { found: true, program, onPath: searched.includes(program) }
     : {
         found: false,
+        refused: refused.length > 0,
         looked:
           refused.length > 0
             ? `Bun was found but cannot be started: ${refused.join("; ")}`
@@ -1169,7 +1193,7 @@ export const createExtension =
     platformPath = nodePath,
     platform = process.platform,
     bunSearch = {},
-    node = process.execPath,
+    node = nodeExecutable(),
     coreServices,
   }: ExtensionOptions = {}) =>
   (pi: ExtensionAPI): void => {
@@ -1178,6 +1202,8 @@ export const createExtension =
     // a miss is looked up again, a hit is kept until it is gone or cmd.exe cannot start it with a
     // command's arguments.
     let bun: string | undefined
+    // Whether the shell the model's commands run in finds that Bun by its bare name.
+    let bunOnPath = true
     // The text the model reads names the package folder with `/` only, for the same reason.
     const root = toPosix(packageRoot, platformPath.sep)
     const isChild = () => childAgent(pi.getSessionName()) !== undefined
@@ -1249,35 +1275,46 @@ export const createExtension =
       argv: ReadonlyArray<string>,
     ):
       | { readonly ok: true; readonly program: string }
-      | { readonly ok: false; readonly reason: string } => {
+      | { readonly ok: false; readonly reason: string; readonly refused: boolean } => {
       if (bun === undefined || !launchOf(bun, argv).ok) {
         const lookup = findBun(platform, platformPath, bunSearch, (candidate) => {
           const launch = launchOf(candidate, argv)
           return launch.ok ? undefined : launch.reason
         })
-        if (!lookup.found) return { ok: false, reason: lookup.looked }
+        if (!lookup.found) return { ok: false, reason: lookup.looked, refused: lookup.refused }
         bun = lookup.program
+        bunOnPath = lookup.onPath
       }
       return { ok: true, program: bun }
     }
 
     // One of the package's bundles with arguments after it, as a program to start: Bun, found as
     // above and started with the wrapper's flags, else the Node that runs Pi and this extension, so
-    // a machine with no Bun still runs HolyAgent (Bun stays the first choice, being faster).
+    // a machine with no Bun still runs HolyAgent (Bun stays the first choice, being faster). The
+    // Node start says why Bun was not used (`fallback`), and with no Node (Pi runs on Bun, whose
+    // own executable is not one) a missing Bun fails with that reason.
     const bundleLaunch = (
       script: string,
       rest: ReadonlyArray<string> = [],
     ):
-      | { readonly ok: true; readonly program: string; readonly args: ReadonlyArray<string> }
+      | {
+          readonly ok: true
+          readonly program: string
+          readonly args: ReadonlyArray<string>
+          readonly fallback?: { readonly reason: string; readonly refused: boolean }
+        }
       | { readonly ok: false; readonly reason: string } => {
       const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest]
       const found = bunFor(argv)
       if (!found.ok)
-        return {
-          ok: true,
-          program: node,
-          args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
-        }
+        return node === undefined
+          ? { ok: false, reason: `${found.reason}; there is no Node to run it on instead` }
+          : {
+              ok: true,
+              program: node,
+              args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
+              fallback: { reason: found.reason, refused: found.refused },
+            }
       const launch = launchOf(found.program, argv)
       return launch.ok
         ? {
@@ -1288,14 +1325,19 @@ export const createExtension =
         : { ok: false, reason: launch.reason }
     }
 
-    // The Node that the model's commands name for the agent CLI when no Bun is found; undefined
-    // while Bun is found, so the commands name Bun.
-    const modelNode = (): string | undefined =>
-      bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath)).ok
-        ? undefined
-        : toPosix(node, platformPath.sep)
-    const fill = (text: string) =>
-      fillPackageRoot(text, packageRoot, platformPath, { node: modelNode() })
+    // The program the model's commands name for the agent CLI, with `/` separators: the Node that
+    // runs Pi when no Bun is found, or the full path of a Bun found where a shell would not look
+    // (`~/.bun/bin` of a Pi started from a desktop, whose shell has no such `PATH`); nothing while
+    // the bare name `bun` finds it, so the commands name Bun. A `.cmd` shim stays a bare name,
+    // since only `cmd.exe` starts it.
+    const modelRuntime = (): { readonly node?: string; readonly bun?: string } => {
+      const found = bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath))
+      if (!found.ok) return node === undefined ? {} : { node: toPosix(node, platformPath.sep) }
+      return bunOnPath || isShim(found.program)
+        ? {}
+        : { bun: toPosix(found.program, platformPath.sep) }
+    }
+    const fill = (text: string) => fillPackageRoot(text, packageRoot, platformPath, modelRuntime())
 
     // The bash tool's shell: the package's `scripts/just-bash.js`, started in the package's folder
     // like every other program, on Bun found the same way as for the CLI or else on Node. It is
@@ -1574,7 +1616,7 @@ export const createExtension =
               configured.uniformCodex === true ? configured.codex?.rootFamily : undefined,
             ),
             legacy,
-            modelNode(),
+            modelRuntime(),
           )
           // The provider is checked only after a collection that ended well: a failed one already
           // carries a notice, and the checks would start commands after its deadline.
@@ -1954,6 +1996,17 @@ export const createExtension =
                   `a provider MCP server was not registered (${failures.join("; ")}); work without its tools and report that they are missing`,
                 ),
               )
+          }
+          if (isRoot()) {
+            // A Bun that exists and cannot be started is something to fix; no Bun at all is a
+            // choice the Node start already covers, and with no Node either nothing can run.
+            const launch = bundleLaunch("holyagent-cli.js")
+            const why = launch.ok
+              ? launch.fallback?.refused === true
+                ? `${launch.fallback.reason}; HolyAgent runs on Node meanwhile`
+                : undefined
+              : launch.reason
+            if (why !== undefined) taken.setupNotice = joinOptional(taken.setupNotice, notice(why))
           }
           if (result?.config !== undefined) startProviderCheck(taken, result.config)
           if (result?.tools !== undefined) {

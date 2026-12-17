@@ -6735,18 +6735,25 @@ var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync5,
+  existsSync as existsSync6,
   mkdirSync as mkdirSync3,
   readdirSync as readdirSync5,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync as statSync3,
+  statSync as statSync4,
   writeFileSync as writeFileSync2
 } from "fs";
-import { basename, dirname as dirname6, join as join8 } from "path";
+import { basename as basename2, dirname as dirname7, join as join8 } from "path";
 var version = "0.5.1";
 
 var bunRuntime = () => globalThis.Bun;
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
 import { statSync } from "fs";
 import { mkdir, open, readFile, stat, unlink, writeFile as writeNodeFile } from "fs/promises";
 import { text } from "stream/consumers";
@@ -6754,12 +6761,20 @@ var readByteRange = (path, start, end) => {
   const bun = bunRuntime();
   if (bun !== undefined)
     return bun.file(path).slice(start, end).bytes();
-  const length = Math.max(0, end - start);
-  return open(path, "r").then((handle) => handle.read(Buffer.alloc(length), 0, length, start).then(({ buffer, bytesRead }) => handle.close().then(() => buffer.subarray(0, bytesRead)), (error) => handle.close().then(() => Promise.reject(error))));
+  return open(path, "r").then((handle) => handle.stat().then(({ size }) => {
+    const length = Math.max(0, Math.min(end - start, size - start));
+    return handle.read(Buffer.alloc(length), 0, length, start).then(({ buffer, bytesRead }) => buffer.subarray(0, bytesRead));
+  }).then((bytes) => handle.close().then(() => bytes), (error) => handle.close().then(() => Promise.reject(error))));
 };
 var fileSize = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? statSync(path, { throwIfNoEntry: false })?.size ?? 0 : bun.file(path).size;
+  if (bun !== undefined)
+    return bun.file(path).size;
+  try {
+    return statSync(path, { throwIfNoEntry: false })?.size ?? 0;
+  } catch {
+    return 0;
+  }
 };
 var readStdin = () => {
   const bun = bunRuntime();
@@ -6767,9 +6782,29 @@ var readStdin = () => {
 };
 import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
+import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync3 } from "fs";
 import { constants as constants2 } from "os";
-import { resolve as resolve3 } from "path";
+import { basename, dirname as dirname2, resolve as resolve3, win32 as win323 } from "path";
 import { Readable } from "stream";
+
+var UNQUOTABLE = /["%^!]|\p{Cc}/u;
+var BARE_SYNTAX = /[&|<>()]/;
+var cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+};
+var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 import * as sync3 from "fs";
 import * as promises from "fs/promises";
@@ -6831,25 +6866,6 @@ var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSy
 import { constants, realpathSync as realpathSync2 } from "fs";
 import { delimiter, dirname, isAbsolute, join, posix, win32 as win322 } from "path";
 import { fileURLToPath } from "url";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 import { spawn as spawnChild } from "child_process";
 import { win32 } from "path";
@@ -7105,6 +7121,32 @@ class Shell extends Service()("holyagent/Shell") {
 var empty3 = () => new ReadableStream({ start: (controller) => controller.close() });
 var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty3();
 var signalCode = (signal) => signal === null ? -1 : 128 + (constants2.signals[signal] ?? 0);
+var nodeLaunch = (platform, program, args, env) => {
+  if (platform !== "win32" || !isBatchFile(program))
+    return { program, args };
+  const launch = cmdExeArguments(program, args);
+  if (!launch.ok)
+    throw new Error(`cannot start ${program}: ${launch.reason}`);
+  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
+  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
+    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
+  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
+};
+var startFailure = (program, cwd) => {
+  const code = (() => {
+    if (cwd !== undefined && !existsSync2(cwd))
+      return "ENOENT";
+    if (!/[\\/]/.test(program))
+      return "ENOENT";
+    try {
+      statSync3(resolve3(cwd ?? ".", program));
+      return "EACCES";
+    } catch (error) {
+      return error.code ?? "ENOENT";
+    }
+  })();
+  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
+};
 var spawnProcess = (options) => {
   const [program = "", ...args] = options.cmd;
   const stdin = options.stdin ?? "ignore";
@@ -7138,7 +7180,8 @@ var spawnProcess = (options) => {
       unref: () => child.unref()
     };
   }
-  const child = spawn2(program, args, {
+  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
+  const child = spawn2(launch.program, [...launch.args], {
     ...options.cwd === undefined ? {} : { cwd: options.cwd },
     ...env === undefined ? {} : { env },
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
@@ -7147,7 +7190,7 @@ var spawnProcess = (options) => {
   });
   child.on("error", () => {});
   if (child.pid === undefined)
-    throw new Error(`cannot start ${program}`);
+    throw startFailure(program, options.cwd);
   child.stdin?.on("error", () => {});
   if (stdin instanceof Uint8Array)
     child.stdin?.end(stdin);
@@ -7181,7 +7224,8 @@ var spawnProcessSync = (cmd, options = {}) => {
     });
     return { exitCode: done.exitCode ?? -1, stdout: done.stdout };
   }
-  const done = spawnSync(program, args, {
+  const launch = nodeLaunch(process.platform, program, args, options.env ?? process.env);
+  const done = spawnSync(launch.program, [...launch.args], {
     stdio: ["ignore", "pipe", "ignore"],
     ...options.env === undefined ? {} : { env: { ...options.env } },
     ...options.cwd === undefined ? {} : { cwd: options.cwd }
@@ -7197,8 +7241,8 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-import { existsSync as existsSync4 } from "fs";
-import { dirname as dirname4, isAbsolute as isAbsolute3, join as join5 } from "path";
+import { existsSync as existsSync5 } from "fs";
+import { dirname as dirname5, isAbsolute as isAbsolute3, join as join5 } from "path";
 
 import { join as join2 } from "path";
 
@@ -7342,7 +7386,7 @@ var userConfigFile = (env) => join2(holyagentHome(env) ?? homeDirectory2(env), S
 
 import {
   appendFileSync,
-  existsSync as existsSync3,
+  existsSync as existsSync4,
   linkSync,
   mkdirSync,
   readdirSync as readdirSync3,
@@ -7353,11 +7397,11 @@ import {
   writeFileSync
 } from "fs";
 import { homedir as homedir4 } from "os";
-import { dirname as dirname3, join as join4 } from "path";
+import { dirname as dirname4, join as join4 } from "path";
 
-import { existsSync as existsSync2, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
+import { existsSync as existsSync3, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
 import { homedir as homedir3 } from "os";
-import { dirname as dirname2, isAbsolute as isAbsolute2, join as join3, resolve as resolve4 } from "path";
+import { dirname as dirname3, isAbsolute as isAbsolute2, join as join3, resolve as resolve4 } from "path";
 var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
@@ -7374,11 +7418,11 @@ var isFolder = (path) => runSync2(try_2(() => lstatSync2(path)).pipe(map4((stat)
 var localTelemetryFolder = (cwd, env) => {
   const project = set(env.CLAUDE_PROJECT_DIR);
   for (const start of [cwd, ...project !== undefined && isAbsolute2(project) ? [project] : []]) {
-    for (let directory = resolve4(start);; directory = dirname2(directory)) {
+    for (let directory = resolve4(start);; directory = dirname3(directory)) {
       const folder = join3(directory, LOCAL_TELEMETRY_FOLDER);
       if (isFolder(folder))
         return folder;
-      if (dirname2(directory) === directory)
+      if (dirname3(directory) === directory)
         break;
     }
   }
@@ -7386,7 +7430,7 @@ var localTelemetryFolder = (cwd, env) => {
 };
 var hooksData = (claude) => {
   const plugins = join3(claude, "plugins", "data");
-  const rank = (folder) => existsSync2(join3(folder, ".git")) || existsSync2(join3(folder, "push.json")) ? 2 : existsSync2(join3(folder, "machine.json")) ? 1 : 0;
+  const rank = (folder) => existsSync3(join3(folder, ".git")) || existsSync3(join3(folder, "push.json")) ? 2 : existsSync3(join3(folder, "machine.json")) ? 1 : 0;
   const found = runSync2(try_2(() => readdirSync2(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name)).map((data) => ({ data, rank: rank(join3(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
   return found?.data;
 };
@@ -7431,7 +7475,7 @@ var MachineFile = Struct({
 var decodeFile = decodeUnknownOption2(fromJsonString2(MachineFile), {
   onExcessProperty: "error"
 });
-var sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join4(dirname3(userConfigFile(env)), "telemetry", MACHINE_FILE);
+var sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join4(dirname4(userConfigFile(env)), "telemetry", MACHINE_FILE);
 var readIdFile = (file) => try_2(() => readFileSync(file, "utf8")).pipe(map4((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
@@ -7455,15 +7499,15 @@ var place = (file, id, replace = false) => {
   });
   return try_2({
     try: () => {
-      mkdirSync(dirname3(file), { recursive: true });
+      mkdirSync(dirname4(file), { recursive: true });
       writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync3(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
+  }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync4(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
 var moveRuns = (folder, from, to) => try_2(() => {
   const source = join4(folder, EVENTS_FOLDER, from);
-  if (!existsSync3(source))
+  if (!existsSync4(source))
     return [];
   mkdirSync(join4(folder, EVENTS_FOLDER, to), { recursive: true });
   return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
@@ -7475,7 +7519,7 @@ var moveRun = (folder, from, to, name) => {
     return try_2(() => rmSync(file, { force: true }));
   if (!name.endsWith(".jsonl"))
     return void_3;
-  if (!existsSync3(into))
+  if (!existsSync4(into))
     return try_2(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
@@ -7518,7 +7562,7 @@ var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined)
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync3(join4(candidate, ".git")) || existsSync3(join4(candidate, EVENTS_FOLDER))
+        used: existsSync4(join4(candidate, ".git")) || existsSync4(join4(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -7530,14 +7574,14 @@ var userTelemetryFolder = (env) => {
   if (given !== undefined && !isAbsolute3(given))
     return;
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : dirname4(machine);
+  return machine === undefined ? undefined : dirname5(machine);
 };
 var CLOUD_FILE = "cloud.json";
 var inCloud = (env) => {
   if (env["CLAUDE_CODE_REMOTE"] === "true")
     return true;
   const folder = userTelemetryFolder(env);
-  return folder !== undefined && existsSync4(join5(folder, CLOUD_FILE));
+  return folder !== undefined && existsSync5(join5(folder, CLOUD_FILE));
 };
 
 var ERROR_NAMES = [
@@ -7655,7 +7699,7 @@ import {
   openSync,
   readdirSync as readdirSync4,
   readFileSync as readFileSync2,
-  realpathSync as realpathSync3
+  realpathSync as realpathSync4
 } from "fs";
 import { userInfo } from "os";
 import { join as join6, resolve as resolve5 } from "path";
@@ -7691,7 +7735,7 @@ var accountHome = () => {
 var ownsHome = (env) => {
   if (holyagentHome(env) !== undefined)
     return succeed6(false);
-  const canonical = (folder) => try_2(() => realpathSync3(folder)).pipe(orElseSucceed2(() => resolve5(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  const canonical = (folder) => try_2(() => realpathSync4(folder)).pipe(orElseSucceed2(() => resolve5(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
   return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
 };
 var narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants3.O_RDONLY | constants3.O_NOFOLLOW | constants3.O_NONBLOCK)), (descriptor) => try_2(() => {
@@ -7778,7 +7822,7 @@ var telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync3(userCo
 var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
 import { readFileSync as readFileSync4, rmSync as rmSync2 } from "fs";
-import { dirname as dirname5, join as join7 } from "path";
+import { dirname as dirname6, join as join7 } from "path";
 
 class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
   get message() {
@@ -7839,7 +7883,7 @@ var decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
 });
 var sharedRemoteFile = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join7(dirname5(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join7(dirname6(machine), SHARED_REMOTE_FILE);
 };
 var readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
@@ -7869,16 +7913,16 @@ var SYNC_COMMAND = "telemetry sync";
 var SCHEDULED_COMMAND = "telemetry scheduled";
 var REGISTER_COMMAND = "telemetry register";
 var REGISTERING_FILE = "registering";
-var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename(dirname6(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
+var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename2(dirname7(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
-  if (existsSync5(marker)) {
-    if (Date.now() - statSync3(marker).mtimeMs < intervalMs)
+  if (existsSync6(marker)) {
+    if (Date.now() - statSync4(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    const fresh = Date.now() - statSync3(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync5(marker))
+    const fresh = Date.now() - statSync4(stale).mtimeMs < intervalMs;
+    if (fresh && !existsSync6(marker))
       renameSync2(stale, marker);
     else
       rmSync3(stale, { force: true });
@@ -7904,7 +7948,7 @@ var recordRun = (context) => {
     return ensureMachineId(local).pipe(flatMap2((machine) => write(context, local, machine)), ignore2);
   const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync5(join8(folder, OFF_FILE)))
+  if (existsSync6(join8(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };
@@ -7976,11 +8020,11 @@ var decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen2(function* () {
   let ownSeen = false;
-  const sent = yield* try_2(() => statSync3(join8(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
+  const sent = yield* try_2(() => statSync4(join8(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
   const files = yield* try_2(() => readdirSync5(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join8(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
     const size = yield* try_2(() => {
-      const { mtimeMs, size } = statSync3(file);
+      const { mtimeMs, size } = statSync4(file);
       return mtimeMs > sent ? size : 0;
     }).pipe(orElseSucceed2(() => 0));
     if (size === 0)

@@ -168,7 +168,7 @@ const n = (value: number): string => value.toLocaleString("en-US")
 /** The meter as plain text: one block per family and harness, each part's size and the room left. */
 export const renderMeterText = (meter: ContextMeter): string =>
   [
-    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none). Codex's row counts the bytes of its AGENTS.md against Codex's project_doc_max_bytes instead: Codex does not cut that file, and warns at session start when it is over.`,
+    `Context budget ${n(meter.budget)} characters; the static parts keep ${n(meter.headroom)} free for the status where a status is injected (Codex injects none). Codex's row counts the bytes of its AGENTS.md against Codex's project_doc_max_bytes instead: Codex does not cut that file, and warns at session start when it is over. The Pi rows name \`bun\` in their commands, as a session does when Bun is on the PATH; a session that finds Bun elsewhere, or no Bun, names the program's full path, so its core is longer by about that path.`,
     ...(meter.claudeRootFilled
       ? []
       : [

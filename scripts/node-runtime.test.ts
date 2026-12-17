@@ -9,6 +9,7 @@ import {
   NODE_ENTRIES,
   nodeModules,
   RUNTIME_LAYER,
+  withoutComments,
 } from "./node-runtime.ts"
 
 const repoRoot = resolve(import.meta.dir, "..")
@@ -68,6 +69,68 @@ describe("a fixture", () => {
         expect(uses.every((use) => use.includes(RUNTIME_LAYER))).toBe(true)
       },
     )
+  })
+})
+
+describe("a use of Bun that is not on one plain line", () => {
+  test("is found: require of a bun module, import.meta indexed, destructured, read across lines or as env, and the global through an alias", async () => {
+    await withFixture(
+      {
+        "entry.ts": [
+          'const a = require("bun")', // 1
+          "const b = require('bun:ffi')", // 2
+          'export const c = import.meta["dir"]', // 3
+          "export const { path } = import.meta", // 4
+          "export const d = import.meta.env", // 5
+          "export const e = import.meta", // 6
+          "  .main", // 7
+          "export const f = (globalThis as { Bun?: unknown }).Bun", // 8
+          'export const g = globalThis["Bun"]', // 9
+          "export const sum = (n: number) =>", // 10
+          "  n", // 11
+          "  * import.meta.dir.length", // 12
+          "export { a, b }",
+          "",
+        ].join("\n"),
+      },
+      async (root) => {
+        const uses = await bunUses(root, ["entry.ts"])
+        const lines = uses.map((use) => Number(use.split(":")[1]))
+        // Oxlint names the line of line 9 (the string index) too, and nothing is reported twice.
+        expect(lines).toEqual([1, 2, 3, 4, 5, 6, 8, 9, 12])
+        expect(uses.find((use) => use.startsWith("entry.ts:7:"))).toBeUndefined()
+        expect(uses.find((use) => use.startsWith("entry.ts:6:"))).toContain("import.meta.main")
+        expect(uses.find((use) => use.startsWith("entry.ts:1:"))).toContain(
+          "require of a bun module",
+        )
+      },
+    )
+  })
+
+  test("is not found in a comment, whatever the line starts with, and a quote in a string starts none", async () => {
+    await withFixture(
+      {
+        "entry.ts": [
+          "/**",
+          " * import.meta.dir and require('bun') in a JSDoc comment",
+          " */",
+          "// import.meta.main in a line comment",
+          "/* import.meta.env",
+          "   in a block comment */",
+          'export const url = "https://example.test/import.meta.fine" // import.meta.dir',
+          "export const fine = import.meta.dirname",
+          "",
+        ].join("\n"),
+      },
+      async (root) => {
+        expect(await bunUses(root, ["entry.ts"])).toEqual([])
+      },
+    )
+  })
+
+  test("a comment is blanked with its line breaks kept, and a string with a // in it is left", () => {
+    const text = 'a // x\nb /* y\nz */ c "d // e"\n'
+    expect(withoutComments(text)).toBe('a     \nb     \n     c "d // e"\n')
   })
 })
 

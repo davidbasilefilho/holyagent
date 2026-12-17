@@ -162,10 +162,6 @@ var userFiles = (env) => {
   };
 };
 
-import { constants, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname, isAbsolute, join as join2, posix, win32 as win322 } from "path";
-import { fileURLToPath } from "url";
-
 var UNQUOTABLE = /["%^!]|\p{Cc}/u;
 var BARE_SYNTAX = /[&|<>()]/;
 var cmdExeArguments = (command, args) => {
@@ -185,6 +181,9 @@ var cmdExeArguments = (command, args) => {
 };
 var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
+import { constants, realpathSync as realpathSync2 } from "fs";
+import { delimiter, dirname, isAbsolute, join as join2, posix, win32 as win322 } from "path";
+import { fileURLToPath } from "url";
 var whichInDirectory = (fs, command, directory) => {
   const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
   for (const name of names) {

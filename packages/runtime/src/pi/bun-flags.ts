@@ -32,6 +32,12 @@ export interface PackageRootForm {
    * Undefined, the default, names Bun.
    */
   readonly node?: string | undefined
+  /**
+   * The full path of the Bun that runs the CLI, with `/` separators, for a Bun a shell would not
+   * find by the name `bun` (one in `~/.bun/bin` that `PATH` lacks, as in a Pi started from a
+   * desktop): the command names it, quoted, in place of `bun`. Ignored when `node` is given.
+   */
+  readonly bun?: string | undefined
 }
 
 /** Routes model-facing agent commands to the isolated bundled CLI for the installed package. */
@@ -44,7 +50,9 @@ export const fillPackageRoot = (
   const root = toPosix(packageRoot, platformPath.sep)
   const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
   const runtime = (bunfig: string) =>
-    form.node === undefined ? ["bun", ...bunFlags(bunfig)] : [quote(form.node), ...NODE_FLAGS]
+    form.node === undefined
+      ? [form.bun === undefined ? "bun" : quote(form.bun), ...bunFlags(bunfig)]
+      : [quote(form.node), ...NODE_FLAGS]
   const command =
     form.rootOnce === true
       ? `PKG=${quote(root)}; ${[

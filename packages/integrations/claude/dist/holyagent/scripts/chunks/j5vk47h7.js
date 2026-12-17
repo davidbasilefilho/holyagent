@@ -13,7 +13,7 @@ import {
   findCommand,
   EMPTY_BUNFIG,
   Shell
-} from "./ha9paapa.js";
+} from "./fe7fd6q4.js";
 import"./e878x61d.js";
 import"./03s4dfky.js";
 import {
@@ -25,7 +25,7 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./vtbkrx92.js";
+} from "./58wagbpq.js";
 import"./256sfbhc.js";
 import {
   RELEASE_CHANNEL_RULE,
@@ -49,7 +49,7 @@ import {
   CODEX_CLOUD_SETUP_COMMAND,
   cloudFix,
   CACHE_TTLS
-} from "./w4yw46jh.js";
+} from "./hqpwms92.js";
 import"./qyx90ddz.js";
 import {
   DEFAULT_CONFIG,
@@ -72,7 +72,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./2ysbqeq3.js";
+} from "./3smpaenk.js";
 import"./3j45d3sy.js";
 import {
   enabledPiProviders,
@@ -106,77 +106,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./yv6f3etp.js";
-import {
-  Usage
-} from "./q15ep68z.js";
-import {
-  INTEGRATION_LABELS,
-  integrationSwitch,
-  integrationEnabled,
-  shellLive
-} from "./g263m0xh.js";
-import {
-  SetupFailure,
-  errorMessage,
-  errorDetail
-} from "./1ef5k2ht.js";
-import {
-  SCOPES,
-  installedScope,
-  scopeNotices,
-  describeScope
-} from "./q714zqmk.js";
-import {
-  booleanFromText
-} from "./5vwrnpyk.js";
-import {
-  writeFileAtomic,
-  savedRemoteProblem,
-  readSharedRemote,
-  writeSharedRemote,
-  clearSharedRemote
-} from "./5nevxdm6.js";
-import {
-  CODEX_ROOT_TEXT,
-  CODEX_ASSET_VERSION,
-  CODEX_MARKETPLACE,
-  CODEX_PLUGIN,
-  CODEX_ROOT_ONLY_MODEL,
-  CODEX_ROOT_ONLY_EFFORT,
-  codexHolyAgentOnlyMarketplaceFiles,
-  codexMarketplaceFiles,
-  codexTwoCategoryMarketplaceFiles,
-  codexRoleFiles
-} from "./t6zjnvnc.js";
-import"./p6gnm5v5.js";
-import"./b6e76h81.js";
-import {
-  reconcileSchedule2
-} from "./4afdmdxq.js";
-import"./2fx3z090.js";
-import"./n3heep2r.js";
-import"./0sncb949.js";
-import {
-  REPOSITORY_NAME,
-  gh,
-  LOGIN,
-  discoverTelemetryRepository,
-  telemetryDecided
-} from "./0decftt0.js";
-import {
-  inCloudSession
-} from "./t89eyzan.js";
-import {
-  HARNESSES,
-  harnessOf,
-  telemetryFolder,
-  claudeDefaultFolder
-} from "./s68ac94e.js";
-import"./6wm1b8am.js";
-import {
-  version
-} from "./k3ax2fb9.js";
+} from "./gmsxt8wc.js";
 import {
   isBun,
   sha256Hex,
@@ -192,7 +122,77 @@ import {
   spawnProcess,
   mainScript,
   importBunFfi
-} from "./jyk57g9k.js";
+} from "./kc4r094f.js";
+import {
+  Usage
+} from "./q15ep68z.js";
+import {
+  INTEGRATION_LABELS,
+  integrationSwitch,
+  integrationEnabled,
+  shellLive
+} from "./30qwtcfw.js";
+import {
+  SetupFailure,
+  errorMessage,
+  errorDetail
+} from "./1ef5k2ht.js";
+import {
+  SCOPES,
+  installedScope,
+  scopeNotices,
+  describeScope
+} from "./g1q45vng.js";
+import {
+  booleanFromText
+} from "./5vwrnpyk.js";
+import {
+  writeFileAtomic,
+  savedRemoteProblem,
+  readSharedRemote,
+  writeSharedRemote,
+  clearSharedRemote
+} from "./mgwww3wd.js";
+import {
+  CODEX_ROOT_TEXT,
+  CODEX_ASSET_VERSION,
+  CODEX_MARKETPLACE,
+  CODEX_PLUGIN,
+  CODEX_ROOT_ONLY_MODEL,
+  CODEX_ROOT_ONLY_EFFORT,
+  codexHolyAgentOnlyMarketplaceFiles,
+  codexMarketplaceFiles,
+  codexTwoCategoryMarketplaceFiles,
+  codexRoleFiles
+} from "./t6zjnvnc.js";
+import"./ps19ycpn.js";
+import"./3dzvnjp2.js";
+import {
+  reconcileSchedule2
+} from "./nx8kq8d7.js";
+import"./2fx3z090.js";
+import {
+  REPOSITORY_NAME,
+  gh,
+  LOGIN,
+  discoverTelemetryRepository,
+  telemetryDecided
+} from "./ypbzt0dn.js";
+import"./n3heep2r.js";
+import {
+  inCloudSession
+} from "./t89eyzan.js";
+import"./0sncb949.js";
+import {
+  HARNESSES,
+  harnessOf,
+  telemetryFolder,
+  claudeDefaultFolder
+} from "./s68ac94e.js";
+import"./6wm1b8am.js";
+import {
+  version
+} from "./k3ax2fb9.js";
 import {
   is,
   decodeUnknownEffect,
@@ -3040,8 +3040,8 @@ var checkPluginTree = fn("checkCodexPluginTree")(function* (home, root, expected
   }
 });
 var record = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
-var parseToml2 = (content) => try_({
-  try: () => record(parseToml(content)),
+var parseToml2 = (content) => tryPromise({
+  try: () => parseToml(content).then(record),
   catch: () => fail2("Invalid Codex config.toml; left it unchanged")
 });
 var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -5193,7 +5193,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./acay9qgr.js"));
+var repository = () => promise(() => import("./bkr5hpsq.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

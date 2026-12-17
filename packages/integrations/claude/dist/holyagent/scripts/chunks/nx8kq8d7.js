@@ -4,8 +4,15 @@ import {
   syncCron
 } from "./qyx90ddz.js";
 import {
+  isBun,
+  semverOrder,
+  spawnProcess,
+  spawnProcessSync,
+  mainScript
+} from "./kc4r094f.js";
+import {
   homeDirectory
-} from "./ha9paapa.js";
+} from "./fe7fd6q4.js";
 import {
   writeFileAtomic,
   userTelemetryFolder,
@@ -24,7 +31,7 @@ import {
   cronFor,
   registrationFailure,
   optedOut
-} from "./5nevxdm6.js";
+} from "./mgwww3wd.js";
 import {
   errorMessage,
   errorDetail
@@ -32,16 +39,10 @@ import {
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./b6e76h81.js";
+} from "./3dzvnjp2.js";
 import {
   version
 } from "./k3ax2fb9.js";
-import {
-  semverOrder,
-  spawnProcess,
-  spawnProcessSync,
-  mainScript
-} from "./jyk57g9k.js";
 import {
   decodeUnknownOption,
   optionalKey,
@@ -649,14 +650,18 @@ var launcherState = (folder) => map3(launcherText(folder), (text) => {
 var put = (folder, name, text) => secureFolder(folder).pipe(andThen(writeFileAtomic(join2(folder, name), text, OWNER_ONLY)), mapError((error) => new ScheduleFailed2({ detail: error.message })));
 var writeLauncher = (folder) => launcherState(folder).pipe(flatMap((state) => state === "stale" ? put(folder, LAUNCHER_FILE2, LAUNCHER_TEXT2) : void_), as(join2(folder, LAUNCHER_FILE2)));
 var failed = (env, detail) => ({ kind: "failed", detail: boundedLine(detail, homeDirectory(env)) });
+var loopRefusal2 = (runsOnBun) => runsOnBun ? undefined : "the cloud sync loop runs its launcher with Bun, and this CLI runs on Node: install Bun, then run setup again";
 var cloudLoop = (env, folder, options, wanted) => gen(function* () {
   if (!wanted || !options.bootstrap)
     return { kind: "idle" };
   const dryRun = options.dryRun === true;
+  const injected = yield* serviceOption(CloudLoop2);
+  const refusal = isNone(injected) ? loopRefusal2(isBun()) : undefined;
+  if (refusal !== undefined)
+    return { kind: "refused", reason: refusal };
   const minutes = yield* telemetrySyncInterval2(env);
   if (dryRun)
     return { kind: "loop", minutes };
-  const injected = yield* serviceOption(CloudLoop2);
   if (isNone(injected) && !(yield* ownsHome(env)))
     return { kind: "refused", reason: FOREIGN_HOME };
   if (options.cloud === true)
@@ -776,4 +781,4 @@ var describeSchedule2 = (env) => gen(function* () {
   return `job ${SCHEDULE_TITLE2} every ${registered.minutes} minutes (${registered.cron})${stale}${refused}`;
 });
 
-export { PrivateGroup2, LAUNCHER_FILE2, ScheduleFailed2, CloudLoop2, loopCommand2, LAUNCHER_TEXT2, reconcileSchedule2, describeSchedule2 };
+export { PrivateGroup2, LAUNCHER_FILE2, ScheduleFailed2, CloudLoop2, loopCommand2, LAUNCHER_TEXT2, loopRefusal2, reconcileSchedule2, describeSchedule2 };

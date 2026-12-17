@@ -104,13 +104,67 @@ const LINT_CONFIG = {
 
 // The `import.meta` fields only Bun has. `import.meta.dirname` and `import.meta.filename` are on
 // both runtimes; `import.meta.main` reached Node only in 24.2.
-const BUN_META = /\bimport\.meta\.(dir|path|main|require|resolveSync)\b/
+const BUN_FIELDS = "dir|path|main|require|resolveSync|env"
+const META = String.raw`\bimport\s*\.\s*meta`
+
+// What is looked for in code whose comments are blanked, so that a use that spans lines is found:
+// a field read, an index by a string, a destructuring of `import.meta`, `require` of a `bun`
+// module, and the `Bun` global reached through `globalThis` held in a name or in parentheses.
+const BUN_USES: ReadonlyArray<{
+  readonly pattern: RegExp
+  readonly reason: (match: RegExpExecArray) => string
+}> = [
+  {
+    pattern: new RegExp(String.raw`${META}\s*\.\s*(${BUN_FIELDS})\b`, "g"),
+    reason: (match) => metaReason(match[1]),
+  },
+  {
+    pattern: new RegExp(String.raw`${META}\s*\[\s*(["'\x60])(${BUN_FIELDS})\1\s*\]`, "g"),
+    reason: (match) => metaReason(match[2]),
+  },
+  {
+    pattern: new RegExp(
+      String.raw`\{[^{}]*\b(${BUN_FIELDS})\b[^{}]*\}\s*=\s*import\s*\.\s*meta\b`,
+      "g",
+    ),
+    reason: (match) => metaReason(match[1]),
+  },
+  {
+    pattern: /\brequire\s*\(\s*(["'`])bun(?::[^"'`]*)?\1\s*\)/g,
+    reason: () => `require of a bun module is Bun's only; use the runtime layer (${RUNTIME_LAYER})`,
+  },
+  {
+    pattern:
+      /\(\s*globalThis\b[^()]*\)\s*\.\s*Bun\b|\b(?:globalThis|global|self)\s*\[\s*["']Bun["']\s*\]/g,
+    reason: () =>
+      `the Bun global through globalThis is Bun's only; use the runtime layer (${RUNTIME_LAYER})`,
+  },
+]
+
+function metaReason(field: string | undefined): string {
+  return `import.meta.${field ?? ""} is Bun's only; use import.meta.dirname, import.meta.filename or the runtime layer (${RUNTIME_LAYER})`
+}
+
+// A string (kept, so a quote in it starts no comment; one that does not end on its line ends
+// there, as a quote inside a regular expression does) or a comment (blanked), whichever comes first.
+const STRING_OR_COMMENT =
+  /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|`(?:\\[\s\S]|[^`\\])*`?/g
+
+/**
+ * The text with each comment replaced by spaces, line breaks kept, so that offsets, lines and
+ * columns stay and only code is left to search.
+ */
+export const withoutComments = (text: string): string =>
+  text.replaceAll(STRING_OR_COMMENT, (piece) =>
+    piece.startsWith("//") || piece.startsWith("/*") ? piece.replaceAll(/[^\n]/g, " ") : piece,
+  )
 
 /**
  * Every use of Bun in `files` (relative to `root`), one `file:line:column: reason` each, in file
  * order: the `Bun` global and `globalThis.Bun` (Oxlint, by scope, so a string or a comment that
- * says "Bun" is not one), a `bun` or `bun:*` import, static or dynamic, and an `import.meta` field
- * only Bun has. A type that names `Bun` is not a use: it leaves nothing behind at run time.
+ * says "Bun" is not one), a `bun` or `bun:*` import, static or dynamic, or `require` of one, and an
+ * `import.meta` field only Bun has, read, indexed by a string or destructured, on one line or
+ * several. A type that names `Bun` is not a use: it leaves nothing behind at run time.
  */
 export const bunUses = async (
   root: string,
@@ -138,14 +192,17 @@ export const bunUses = async (
           : `${line} This code also runs on Node; use the runtime layer (${RUNTIME_LAYER}).`,
       )
     for (const file of files) {
-      const lines = (await Bun.file(join(root, file)).text()).split("\n")
-      lines.forEach((line, index) => {
-        const match = BUN_META.exec(line)
-        if (match === null || /^\s*(?:\/\/|\*|\/\*)/.test(line)) return
-        found.push(
-          `${file}:${index + 1}:${match.index + 1}: import.meta.${match[1]} is Bun's only; use import.meta.dirname, import.meta.filename or the runtime layer (${RUNTIME_LAYER})`,
-        )
-      })
+      const code = withoutComments(await Bun.file(join(root, file)).text())
+      for (const { pattern, reason } of BUN_USES)
+        for (const match of code.matchAll(pattern)) {
+          const before = code.slice(0, match.index)
+          const line = before.split("\n").length
+          const column = match.index - (before.lastIndexOf("\n") + 1) + 1
+          const place = `${file}:${line}:${column}`
+          // Oxlint may have found the same use already.
+          if (!found.some((entry) => entry.startsWith(`${place}: `)))
+            found.push(`${place}: ${reason(match)}`)
+        }
     }
     if (linted.exitCode !== 0 && found.length === 0)
       throw new Error(`oxlint failed: ${linted.stderr.toString()}${linted.stdout.toString()}`)

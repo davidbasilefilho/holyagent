@@ -15,7 +15,7 @@ import {
   toolPathExclusions,
   EMPTY_BUNFIG,
   Shell
-} from "./ha9paapa.js";
+} from "./fe7fd6q4.js";
 import {
   StateIo,
   CorruptRecord,
@@ -99,7 +99,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./vtbkrx92.js";
+} from "./58wagbpq.js";
 import {
   savedChannel,
   added,
@@ -134,7 +134,7 @@ import {
   undoUserSettings,
   missingSettingKeys,
   compactionOverride
-} from "./w4yw46jh.js";
+} from "./hqpwms92.js";
 import {
   pathProblem,
   WHOLE_TREE,
@@ -192,7 +192,12 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./yv6f3etp.js";
+} from "./gmsxt8wc.js";
+import {
+  isBun,
+  spawnProcess,
+  mainScript
+} from "./kc4r094f.js";
 import {
   Usage
 } from "./q15ep68z.js";
@@ -206,7 +211,7 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./g263m0xh.js";
+} from "./30qwtcfw.js";
 import {
   SetupFailure,
   errorMessage
@@ -215,7 +220,7 @@ import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./q714zqmk.js";
+} from "./g1q45vng.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -236,11 +241,6 @@ import {
 import {
   package_default
 } from "./k3ax2fb9.js";
-import {
-  isBun,
-  spawnProcess,
-  mainScript
-} from "./jyk57g9k.js";
 import {
   is,
   decodeUnknownEffect,
@@ -7794,7 +7794,9 @@ var installCtx7Anonymously = fn("installCtx7Anonymously")(function* (env, bunCon
     return yield* fail5("the ctx7 install prefix is not an absolute path");
   const transport = yield* serviceOption(Context7ProbeTransport);
   const run = isSome(transport) ? transport.value.run : liveRun;
-  if (isNone(transport) && (!isBun() || !absolute(process.execPath)))
+  if (isNone(transport) && !isBun())
+    return yield* fail5("ctx7 is installed with the Bun that runs this CLI, and this CLI runs on Node: install Bun from https://bun.sh and run setup again");
+  if (isNone(transport) && !absolute(process.execPath))
     return yield* fail5("the current Bun runtime is not available for ctx7 installation");
   const install = inScratch((directory) => run({
     executable: process.execPath,
@@ -8646,7 +8648,7 @@ var FIX = "run /holyagent:setup, or `holyagent doctor --fix`";
 var checkBun = gen(function* () {
   const shell = yield* Shell;
   const found = yield* shell.which("bun");
-  return isSome(found) ? pass("bun", found.value) : fail("bun", "not found on PATH; install Bun (https://bun.sh), which runs the HolyAgent CLI");
+  return isSome(found) ? pass("bun", found.value) : fail("bun", "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface");
 });
 var checkCtx7 = (env, fix = FIX) => gen(function* () {
   const found = yield* lookupCtx7(env);
@@ -9960,7 +9962,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./fsc8a24c.js"));
+var loadSettings = () => promise(() => import("./51nt9q0n.js"));
 
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
@@ -10199,7 +10201,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./4nywmj2e.js"));
+var setupCommands = () => promise(() => import("./j5vk47h7.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

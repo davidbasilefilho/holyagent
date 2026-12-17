@@ -3,27 +3,27 @@
 import {
   homeDirectory,
   Shell
-} from "./ha9paapa.js";
+} from "./fe7fd6q4.js";
+import {
+  mainScript
+} from "./kc4r094f.js";
 import {
   isMachineId2,
   sharedMachineFile2,
   readMachineId2
-} from "./p6gnm5v5.js";
+} from "./ps19ycpn.js";
 import {
   telemetryConfigured2
-} from "./b6e76h81.js";
+} from "./3dzvnjp2.js";
 import {
   readSharedRemote,
   hasOrigin
-} from "./5nevxdm6.js";
+} from "./mgwww3wd.js";
 import {
   HARNESSES,
   telemetryFolder,
   claudeDefaultFolder
 } from "./s68ac94e.js";
-import {
-  mainScript
-} from "./jyk57g9k.js";
 import {
   isNone,
   succeed3,

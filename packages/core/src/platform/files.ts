@@ -5,10 +5,18 @@ import { text } from "node:stream/consumers"
 
 import { bunRuntime } from "./bun.ts"
 
-/** A file's whole text, decoded as UTF-8: `Bun.file().text()` on Bun, `fs.readFile` on Node. */
+// Bun drops a leading UTF-8 byte order mark from the text it reads; Node keeps it as U+FEFF, which
+// `JSON.parse` rejects.
+const withoutBom = (content: string): string =>
+  content.startsWith("\uFEFF") ? content.slice(1) : content
+
+/**
+ * A file's whole text, decoded as UTF-8 without a leading byte order mark: `Bun.file().text()` on
+ * Bun, `fs.readFile` on Node.
+ */
 export const readText = (path: string | URL): Promise<string> => {
   const bun = bunRuntime()
-  return bun === undefined ? readFile(path, "utf8") : bun.file(path).text()
+  return bun === undefined ? readFile(path, "utf8").then(withoutBom) : bun.file(path).text()
 }
 
 /** A file's bytes: `Bun.file().bytes()` on Bun, `fs.readFile` on Node. */
@@ -17,28 +25,39 @@ export const readBytes = (path: string | URL): Promise<Uint8Array> => {
   return bun === undefined ? readFile(path) : bun.file(path).bytes()
 }
 
-/** A file's text parsed as JSON: `Bun.file().json()` on Bun, `fs.readFile` and `JSON.parse` on Node. */
+/**
+ * A file's text parsed as JSON, a leading byte order mark ignored: `Bun.file().json()` on Bun,
+ * `fs.readFile` and `JSON.parse` on Node.
+ */
 export const readJson = (path: string | URL): Promise<unknown> => {
   const bun = bunRuntime()
   return bun === undefined
-    ? readFile(path, "utf8").then((content): unknown => JSON.parse(content))
+    ? readFile(path, "utf8").then((content): unknown => JSON.parse(withoutBom(content)))
     : bun.file(path).json()
 }
 
 /**
  * The bytes of a file from `start` up to (not including) `end`, fewer when the file is shorter, so
- * a large file costs no more than the range: a slice of `Bun.file()` on Bun, one positioned read on
- * Node.
+ * a large file costs no more than the range, and a range far past the end of a small file costs
+ * nothing more than the file: a slice of `Bun.file()` on Bun, one positioned read on Node into a
+ * buffer no larger than what the file has from `start`.
  */
 export const readByteRange = (path: string, start: number, end: number): Promise<Uint8Array> => {
   const bun = bunRuntime()
   if (bun !== undefined) return bun.file(path).slice(start, end).bytes()
-  const length = Math.max(0, end - start)
   return open(path, "r").then((handle) =>
-    handle.read(Buffer.alloc(length), 0, length, start).then(
-      ({ buffer, bytesRead }) => handle.close().then(() => buffer.subarray(0, bytesRead)),
-      (error: unknown) => handle.close().then(() => Promise.reject(error)),
-    ),
+    handle
+      .stat()
+      .then(({ size }) => {
+        const length = Math.max(0, Math.min(end - start, size - start))
+        return handle
+          .read(Buffer.alloc(length), 0, length, start)
+          .then(({ buffer, bytesRead }) => buffer.subarray(0, bytesRead))
+      })
+      .then(
+        (bytes) => handle.close().then(() => bytes),
+        (error: unknown) => handle.close().then(() => Promise.reject(error)),
+      ),
   )
 }
 
@@ -60,12 +79,18 @@ export const fileExists = (path: string | URL): Promise<boolean> => {
     : bun.file(path).exists()
 }
 
-/** A file's size in bytes, 0 when nothing is there, as `Bun.file().size` answers. */
+/**
+ * A file's size in bytes, 0 when nothing is there or it cannot be looked at (a folder above it that
+ * cannot be read), as `Bun.file().size` answers.
+ */
 export const fileSize = (path: string): number => {
   const bun = bunRuntime()
-  return bun === undefined
-    ? (statSync(path, { throwIfNoEntry: false })?.size ?? 0)
-    : bun.file(path).size
+  if (bun !== undefined) return bun.file(path).size
+  try {
+    return statSync(path, { throwIfNoEntry: false })?.size ?? 0
+  } catch {
+    return 0
+  }
 }
 
 /** A file's status, following links: `Bun.file().stat()` on Bun, `fs.stat` on Node. */
@@ -74,14 +99,27 @@ export const fileStat = (path: string): Promise<Stats> => {
   return bun === undefined ? stat(path) : bun.file(path).stat()
 }
 
+// Bun answers a path below a file with ENOTDIR; Node's recursive `mkdir` says EEXIST.
+const notADirectory = (error: unknown, folder: string): unknown =>
+  (error as NodeJS.ErrnoException).code === "EEXIST"
+    ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
+        code: "ENOTDIR",
+        errno: -20,
+        syscall: "mkdir",
+        path: folder,
+      })
+    : error
+
 /**
  * Writes a file whole, making the folders above it first, as `Bun.write` does; gives the number of
- * bytes written.
+ * bytes written. A folder above it that is a file fails with `ENOTDIR` on both runtimes.
  */
 export const writeFileAt = (path: string, data: string | Uint8Array): Promise<number> => {
   const bun = bunRuntime()
   if (bun !== undefined) return bun.write(path, data, { createPath: true })
-  return mkdir(dirname(path), { recursive: true })
+  const folder = dirname(path)
+  return mkdir(folder, { recursive: true })
+    .catch((error: unknown) => Promise.reject(notADirectory(error, folder)))
     .then(() => writeNodeFile(path, data))
     .then(() => (typeof data === "string" ? Buffer.byteLength(data) : data.byteLength))
 }

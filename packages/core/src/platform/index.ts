@@ -1,10 +1,11 @@
 /**
  * The runtime layer: the only code that must also run on Node and still reaches Bun's own APIs.
  * Each function uses Bun when the process runs on it (the default and fastest path) and Node's own
- * APIs otherwise, with the same results. What one runtime has and the other lacks (Bun's scheduler,
- * its FFI, a TOML parser) answers as missing on Node. `scripts/node-runtime.test.ts` fails when
- * code that must run on Node uses `Bun`, a `bun` module or Bun's own `import.meta` fields outside
- * this folder; see "Code that runs on Node" in `docs/development.md`.
+ * APIs otherwise, with the same results (TOML is read by `smol-toml` on Node, loaded only there).
+ * What one runtime has and the other lacks (Bun's scheduler, its FFI) answers as missing on Node.
+ * `scripts/node-runtime.test.ts` fails when code that must run on Node uses `Bun`, a `bun` module
+ * or Bun's own `import.meta` fields outside this folder; see "Code that runs on Node" in
+ * `docs/development.md`.
  */
 export { bunRuntime, isBun, runtimeName, type RuntimeName } from "./bun.ts"
 export {

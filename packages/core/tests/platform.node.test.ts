@@ -1,10 +1,10 @@
 // The runtime layer's own tests. They use `node:test`, so `bun test` runs them on Bun and
 // `mise run test:node` runs the same file on Node: each function is checked on both paths with one
-// expectation, and where the runtimes differ (Bun's scheduler, FFI and TOML parser, Node's type
-// stripping) the expectation names the difference.
+// expectation, and where the runtimes differ (Bun's scheduler and FFI) the expectation names the
+// difference.
 import assert from "node:assert/strict"
 import { realpathSync } from "node:fs"
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { after, before, describe, test } from "node:test"
@@ -40,8 +40,11 @@ import {
   which,
   writeFileAt,
 } from "../src/platform/index.ts"
+import { nodeLaunch } from "../src/platform/process.ts"
 
 const bun = isBun()
+// A process that is not the superuser, which file permissions bind.
+const restricted = process.platform !== "win32" && process.getuid?.() !== 0
 const posix = process.platform !== "win32"
 let folder = ""
 
@@ -78,6 +81,50 @@ describe("files", () => {
     assert.equal(await readTextPrefix(file, 4), "0123")
     assert.equal(await readTextPrefix(file, 100), "0123456789")
   })
+
+  test("a byte order mark is dropped from the text and ignored by the JSON reader", async () => {
+    const file = join(folder, "bom.json")
+    await writeFile(
+      file,
+      new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('{"a":1}')]),
+    )
+    assert.equal(await readText(file), '{"a":1}')
+    assert.deepEqual(await readJson(file), { a: 1 })
+  })
+
+  test("a range far past the end of a small file reads the file without sizing a buffer for the range", async () => {
+    const file = join(folder, "small.txt")
+    await writeFile(file, "0123456789")
+    const bytes = await readByteRange(file, 4, 2 ** 40)
+    assert.equal(new TextDecoder().decode(bytes), "456789")
+    assert.equal((await readByteRange(file, 20, 30)).length, 0)
+  })
+
+  test("a path below a file fails to write with ENOTDIR on both runtimes", async () => {
+    const file = join(folder, "plain-file")
+    await writeFile(file, "x")
+    for (const below of [join(file, "x"), join(file, "a", "b")])
+      await assert.rejects(writeFileAt(below, "y"), (error: unknown) => {
+        assert.equal((error as NodeJS.ErrnoException).code, "ENOTDIR")
+        return true
+      })
+  })
+
+  test(
+    "a file whose folder cannot be read has size 0",
+    { skip: !restricted && "file permissions do not bind this process" },
+    async () => {
+      const closed = join(folder, "closed")
+      await mkdir(closed)
+      await writeFile(join(closed, "x"), "12345")
+      await chmod(closed, 0o000)
+      try {
+        assert.equal(fileSize(join(closed, "x")), 0)
+      } finally {
+        await chmod(closed, 0o700)
+      }
+    },
+  )
 
   test("a file exists and has a size; a folder and nothing do not exist, nothing has size 0", async () => {
     const file = join(folder, "sized.txt")
@@ -141,9 +188,72 @@ describe("processes", () => {
     },
   )
 
-  test("a program that cannot start throws at the start, on both runtimes", () => {
-    assert.throws(() => spawnProcess({ cmd: [join(folder, "no-such-program")] }))
+  test("a program that cannot start throws at the start, on both runtimes, with the errno as its code", async () => {
+    const code = (expected: string) => (error: unknown) => {
+      assert.equal((error as NodeJS.ErrnoException).code, expected)
+      return true
+    }
+    assert.throws(() => spawnProcess({ cmd: [join(folder, "no-such-program")] }), code("ENOENT"))
+    assert.throws(() => spawnProcess({ cmd: ["no-such-program-holyagent"] }), code("ENOENT"))
     assert.throws(() => spawnProcessSync([join(folder, "no-such-program")]))
+    assert.throws(
+      () => spawnProcess({ cmd: [node], cwd: join(folder, "no-such-folder") }),
+      code("ENOENT"),
+    )
+    if (posix) {
+      const plain = join(folder, "not-executable")
+      await writeFile(plain, "#!/bin/sh\n")
+      await chmod(plain, 0o644)
+      assert.throws(() => spawnProcess({ cmd: [plain] }), code("EACCES"))
+    }
+  })
+
+  test("a command that is not there resolves with exit 1 and Bun's message; a missing working folder rejects", async () => {
+    const env = { PATH: process.env["PATH"] ?? "" }
+    for (const program of ["no-such-program-holyagent", join(folder, "no-such-program")])
+      assert.deepEqual(await runCommand(program, ["a"], { cwd: folder, env }), {
+        exitCode: 1,
+        stdout: "",
+        stderr: `bun: command not found: ${program}\n`,
+      })
+    await assert.rejects(runCommand(node, ["-v"], { cwd: join(folder, "no-such-folder"), env }))
+  })
+
+  test("a Windows batch file starts through cmd.exe from the system folder, and nothing else changes", () => {
+    const env = { SystemRoot: "C:\\Windows" }
+    assert.deepEqual(nodeLaunch("win32", "C:\\npm\\bun.cmd", ["--version"], env), {
+      program: "C:\\Windows\\System32\\cmd.exe",
+      args: ["/d", "/s", "/c", "call", "C:\\npm\\bun.cmd", "--version"],
+    })
+    assert.deepEqual(nodeLaunch("win32", "C:\\bun\\bun.exe", ["--version"], env), {
+      program: "C:\\bun\\bun.exe",
+      args: ["--version"],
+    })
+    assert.deepEqual(nodeLaunch("linux", "/x/run.cmd", ["a"], env), {
+      program: "/x/run.cmd",
+      args: ["a"],
+    })
+    // An argument cmd.exe would read as syntax, and a system folder that is not a drive path.
+    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", ["a%PATH%"], env), /cannot start/)
+    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", [], { SystemRoot: "..\\x" }))
+    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", [], {}))
+  })
+
+  test("the standard input is read whole", async () => {
+    const layer = pathToFileURL(join(import.meta.dirname, "../src/platform/index.ts")).href
+    const script = join(folder, "stdin.mjs")
+    await writeFile(
+      script,
+      `import { readStdin } from ${JSON.stringify(layer)}\nprocess.stdout.write(JSON.stringify(await readStdin()))\n`,
+    )
+    const child = spawnProcess({
+      cmd: [node, script],
+      stdin: new TextEncoder().encode("héllo\nworld"),
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [code, out] = await Promise.all([child.exited, new Response(child.stdout).text()])
+    assert.deepEqual([code, JSON.parse(out)], [0, "héllo\nworld"])
   })
 
   test("a synchronous run gives its exit code and output, with the given environment only", () => {
@@ -169,6 +279,15 @@ describe("processes", () => {
     assert.equal(which("tool", { PATH: folder }), join(folder, name))
     assert.equal(resolve(which("tool", { PATH: ".", cwd: folder }) ?? ""), join(folder, name))
     assert.equal(which("no-such-tool", { PATH: folder }), null)
+  })
+
+  test("which takes a command with a path as the file itself, from cwd when relative", async (t) => {
+    if (!posix) return t.skip("POSIX paths")
+    assert.equal(which("/bin/sh", { PATH: "/nowhere" }), "/bin/sh")
+    assert.equal(which("/bin/no-such-tool", { PATH: "/bin" }), null)
+    assert.equal(which("/etc/passwd", { PATH: "/etc" }), null)
+    assert.equal(which("bin/sh", { PATH: "/usr", cwd: "/" }), "/bin/sh")
+    assert.equal(which("bin/sh", { PATH: "/bin" }), null)
   })
 
   test("the started script is the main script and the entry; a module it imports is not", async () => {
@@ -205,18 +324,27 @@ describe("what only Bun has", () => {
     if (bun) assert.equal(typeof (await importBunFfi()).dlopen, "function")
     else await assert.rejects(importBunFfi(), /needs Bun/)
   })
+})
 
-  test("TOML parses on Bun; on Node, which has no parser, it throws", () => {
-    if (bun) assert.deepEqual(parseToml('[a]\nb = "c"\n'), { a: { b: "c" } })
-    else assert.throws(() => parseToml('[a]\nb = "c"\n'), /needs Bun/)
+describe("what both runtimes do the same", () => {
+  test("TOML parses to plain data, and a document that is not TOML rejects", async () => {
+    assert.deepEqual(await parseToml('top = 1\n[a]\nb = "c"\nlist = [1, 2]\n'), {
+      top: 1,
+      a: { b: "c", list: [1, 2] },
+    })
+    await assert.rejects(parseToml("not = = toml"))
   })
 
-  test("TypeScript loses its types on both; only Bun compiles an enum", () => {
+  test("TypeScript compiles to JavaScript: types go, and so do enums, parameter properties and namespaces", () => {
     const stripped = transpileTypeScript("const a: number = 2\nexport { a }\n")
     assert.match(stripped, /const a\s*=\s*2/)
     assert.doesNotMatch(stripped, /: number/)
-    if (bun) assert.match(transpileTypeScript("enum E { A }\n"), /E\[?"?A/)
-    else assert.throws(() => transpileTypeScript("enum E { A }\n"))
+    assert.match(transpileTypeScript("enum E { A }\n"), /E\[?"?A/)
+    const compiled = transpileTypeScript(
+      "class C { constructor(readonly x: number) {} }\nnamespace N { export const a = 1 }\n",
+    )
+    assert.doesNotMatch(compiled, /readonly|namespace/)
+    assert.match(compiled, /this\.x\s*=\s*x/)
   })
 })
 
@@ -234,6 +362,27 @@ describe("data", () => {
     assert.equal(stripAnsi("\u001b[31mred\u001b[0m plain"), "red plain")
   })
 
+  test("every kind of escape sequence goes, as Bun removes it: an escape and one character, device-control strings, hyperlinks, titles", () => {
+    const esc = "\u001b"
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      [`${esc}Mx`, "x"],
+      [`${esc}7a${esc}8`, "a"],
+      [`${esc}=a`, "a"],
+      [`${esc}(Bx`, "x"],
+      [`${esc}Pq#0;2;0;0;0${esc}\\after`, "after"],
+      [`${esc}_Gdata${esc}\\z`, "z"],
+      [`${esc}^pm${esc}\\z`, "z"],
+      [`${esc}]8;;http://x${esc}\\link${esc}]8;;${esc}\\`, "link"],
+      [`${esc}]0;title\u0007after`, "after"],
+      [`${esc}[?25lx${esc}[38;2;1;2;3mx${esc}[1 qy`, "xxy"],
+      [`${esc}[>cx`, "x"],
+      [`plain${esc}`, "plain"],
+      [`a${esc}]unterminated`, "a"],
+    ]
+    for (const [text, expected] of cases)
+      assert.equal(stripAnsi(text), expected, JSON.stringify(text))
+  })
+
   test("a glob matches a whole text, and a scan lists matching paths but none in dot folders", async () => {
     assert.equal(globMatch("HOLYAGENT_*", "HOLYAGENT_HOST"), true)
     assert.equal(globMatch("HOLYAGENT_*", "OTHER"), false)
@@ -243,6 +392,53 @@ describe("data", () => {
     await writeFileAt(join(root, "a", "z.txt"), "")
     assert.deepEqual([...globPaths("**/*.jsonl", root)], [join(root, "a", "x.jsonl")])
   })
+
+  test("a glob's wildcards match names that start with a dot, a leading ! negates, and a trailing slash needs one in the pattern", () => {
+    assert.equal(globMatch("*", ".env"), true)
+    assert.equal(globMatch("**", "a/.b"), true)
+    assert.equal(globMatch("**/*.ts", "a/.b/c.ts"), true)
+    assert.equal(globMatch("*.ts", ".x.ts"), true)
+    assert.equal(globMatch(".*", ".env"), true)
+    assert.equal(globMatch(".*", "env"), false)
+    assert.equal(globMatch("!a", "b"), true)
+    assert.equal(globMatch("!a", "a"), false)
+    assert.equal(globMatch("!*_TOKEN", "HOME"), true)
+    assert.equal(globMatch("!*_TOKEN", "GH_TOKEN"), false)
+    assert.equal(globMatch("*", "foo/"), false)
+    assert.equal(globMatch("a", "a/"), false)
+    assert.equal(globMatch("a/", "a/"), true)
+    assert.equal(globMatch("{a,b}", "c"), false)
+  })
+
+  test("a scan lists neither the folder it starts in nor the one before /**", async () => {
+    const root = join(folder, "glob-base")
+    await writeFileAt(join(root, "a", "b", "1.jsonl"), "")
+    assert.deepEqual([...globPaths("**", root)].toSorted(), [
+      join(root, "a"),
+      join(root, "a", "b"),
+      join(root, "a", "b", "1.jsonl"),
+    ])
+    assert.deepEqual([...globPaths("a/**", root)].toSorted(), [
+      join(root, "a", "b"),
+      join(root, "a", "b", "1.jsonl"),
+    ])
+  })
+
+  test(
+    "a scan skips a folder that cannot be read and lists the rest",
+    { skip: !restricted && "file permissions do not bind this process" },
+    async () => {
+      const root = join(folder, "glob-closed")
+      await writeFileAt(join(root, "open", "x.jsonl"), "")
+      await writeFileAt(join(root, "closed", "y.jsonl"), "")
+      await chmod(join(root, "closed"), 0o000)
+      try {
+        assert.deepEqual([...globPaths("**/*.jsonl", root)], [join(root, "open", "x.jsonl")])
+      } finally {
+        await chmod(join(root, "closed"), 0o700)
+      }
+    },
+  )
 
   test("versions order by semver precedence, and only a version is one", () => {
     const ordered = ["0.9.0", "0.10.0-alpha", "0.10.0-alpha.1", "0.10.0-beta", "0.10.0", "1.0.0"]

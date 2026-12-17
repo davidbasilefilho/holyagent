@@ -265,8 +265,8 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
     : {}
 
 const parseToml = (content: string) =>
-  Effect.try({
-    try: () => record(parseTomlText(content)),
+  Effect.tryPromise({
+    try: () => parseTomlText(content).then(record),
     catch: () => fail("Invalid Codex config.toml; left it unchanged"),
   })
 

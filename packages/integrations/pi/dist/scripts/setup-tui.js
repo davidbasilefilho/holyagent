@@ -7801,13 +7801,7 @@ var CAPABILITIES = [
     skills: [],
     applicability: "both",
     defaultOn: true,
-    needs: [
-      {
-        kind: "command",
-        command: "bun",
-        fix: "install Bun from https://bun.sh, since the shell runs on it"
-      }
-    ],
+    needs: [],
     forms: sameForm([]),
     tools: { rootExclude: [], visual: [], screen: [] },
     settings: [
@@ -9355,13 +9349,18 @@ import { For as For2 } from "solid-js";
 import { pathToFileURL } from "url";
 import { bold, fg, link as link2, t, TextAttributes } from "@opentui/core";
 
-import { stripVTControlCharacters } from "util";
-
 var bunRuntime = () => globalThis.Bun;
 
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
 var stripAnsi = (text) => {
   const bun = bunRuntime();
-  return bun === undefined ? stripVTControlCharacters(text) : bun.stripANSI(text);
+  return bun === undefined ? text.replace(ANSI, "") : bun.stripANSI(text);
 };
 
 var FORMAT_CHARACTERS = /\p{Cf}/gu;

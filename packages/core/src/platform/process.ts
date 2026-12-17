@@ -1,12 +1,13 @@
 import type * as BunFfi from "bun:ffi"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync, statSync } from "node:fs"
 import { constants } from "node:os"
-import { resolve } from "node:path"
+import { basename, dirname, resolve, win32 } from "node:path"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 
+import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { nodeFileSystem } from "../ports/filesystem.ts"
 import { whichWith } from "../setup/shell.ts"
 import { bunRuntime } from "./bun.ts"
@@ -67,8 +68,55 @@ const signalCode = (signal: NodeJS.Signals | null): number =>
   signal === null ? -1 : 128 + (constants.signals[signal] ?? 0)
 
 /**
- * Starts a program without a shell: `Bun.spawn` on Bun, `child_process.spawn` on Node. A program
- * that cannot start throws here, on both runtimes, as `Bun.spawn` does.
+ * What Node starts for a program and its arguments. On Windows a `.cmd` or `.bat` file (the shims
+ * npm installs, such as `bun.cmd`) cannot be started directly, so it runs through `cmd.exe` the way
+ * the Pi extension and the setup code start theirs (see {@link cmdExeArguments}); the system folder
+ * comes from the environment's `SystemRoot`, never from a search that could find a planted
+ * `cmd.exe`. Throws when `cmd.exe` would read part of an argument as syntax. Elsewhere, and for any
+ * other program, the program and arguments are as given.
+ */
+export const nodeLaunch = (
+  platform: NodeJS.Platform,
+  program: string,
+  args: ReadonlyArray<string>,
+  env: Readonly<Record<string, string | undefined>>,
+): { readonly program: string; readonly args: ReadonlyArray<string> } => {
+  if (platform !== "win32" || !isBatchFile(program)) return { program, args }
+  const launch = cmdExeArguments(program, args)
+  if (!launch.ok) throw new Error(`cannot start ${program}: ${launch.reason}`)
+  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1]
+  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
+    throw new Error(
+      `cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`,
+    )
+  return { program: win32.join(root, "System32", "cmd.exe"), args: launch.args }
+}
+
+/**
+ * The error for a program Node could not start. Node gives the cause only in a later `error` event,
+ * so the errno is worked out from the same facts the system used: a working folder that is not
+ * there, a path with nothing at it, or something there that cannot be run (`EACCES`). A bare name
+ * that no search found is `ENOENT`, as in Bun's own error.
+ */
+const startFailure = (program: string, cwd: string | undefined): NodeJS.ErrnoException => {
+  const code = ((): string => {
+    if (cwd !== undefined && !existsSync(cwd)) return "ENOENT"
+    if (!/[\\/]/.test(program)) return "ENOENT"
+    try {
+      statSync(resolve(cwd ?? ".", program))
+      return "EACCES"
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code ?? "ENOENT"
+    }
+  })()
+  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code })
+}
+
+/**
+ * Starts a program without a shell: `Bun.spawn` on Bun, `child_process.spawn` on Node (a Windows
+ * `.cmd` or `.bat` file through `cmd.exe`, see {@link nodeLaunch}). A program that cannot start
+ * throws here, on both runtimes, as `Bun.spawn` does, with the errno as the error's `code`
+ * (`ENOENT` for a program or working folder that is not there, `EACCES` for one that cannot run).
  */
 export const spawnProcess = (options: SpawnOptions): Subprocess => {
   const [program = "", ...args] = options.cmd
@@ -110,7 +158,8 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
       unref: () => child.unref(),
     }
   }
-  const child = spawn(program, args, {
+  const launch = nodeLaunch(process.platform, program, args, env ?? process.env)
+  const child = spawn(launch.program, [...launch.args], {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(env === undefined ? {} : { env }),
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
@@ -119,7 +168,7 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
   })
   // Node reports a program that cannot start as a later `error` event and leaves the pid unset.
   child.on("error", () => {})
-  if (child.pid === undefined) throw new Error(`cannot start ${program}`)
+  if (child.pid === undefined) throw startFailure(program, options.cwd)
   child.stdin?.on("error", () => {})
   if (stdin instanceof Uint8Array) child.stdin?.end(stdin)
   const exited = once(child, "exit").then(
@@ -173,7 +222,8 @@ export const spawnProcessSync = (
     })
     return { exitCode: done.exitCode ?? -1, stdout: done.stdout }
   }
-  const done = spawnSync(program, args, {
+  const launch = nodeLaunch(process.platform, program, args, options.env ?? process.env)
+  const done = spawnSync(launch.program, [...launch.args], {
     stdio: ["ignore", "pipe", "ignore"],
     ...(options.env === undefined ? {} : { env: { ...options.env } }),
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -191,8 +241,10 @@ export interface CommandResult {
 
 /**
  * Runs a program with arguments to its end, capturing both outputs and never throwing on a non-zero
- * exit: the Bun Shell (`$`, quiet and nothrow) on Bun, {@link spawnProcess} on Node. The environment
- * replaces the process's own. A program that cannot start rejects.
+ * exit: the Bun Shell (`$`, quiet and nothrow) on Bun, {@link spawnProcess} on Node. The
+ * environment replaces the process's own. On both runtimes a program that is not there or cannot
+ * run resolves with exit code 1 and `bun: command not found: <program>` on stderr, as the Bun Shell
+ * reports it, and a working folder that is not there rejects.
  */
 export const runCommand = (
   command: string,
@@ -221,19 +273,31 @@ export const runCommand = (
         stderr: "pipe",
       }),
     )
-    .then((child) =>
-      Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]),
+    .then(
+      (child) =>
+        Promise.all([
+          child.exited,
+          new Response(child.stdout).text(),
+          new Response(child.stderr).text(),
+        ]).then(([exitCode, stdout, stderr]) => ({ exitCode, stdout, stderr })),
+      (error: unknown): Promise<CommandResult> => {
+        const code = (error as NodeJS.ErrnoException).code
+        return (code === "ENOENT" || code === "EACCES") && existsSync(options.cwd)
+          ? Promise.resolve({
+              exitCode: 1,
+              stdout: "",
+              stderr: `bun: command not found: ${command}\n`,
+            })
+          : Promise.reject(error)
+      },
     )
-    .then(([exitCode, stdout, stderr]) => ({ exitCode, stdout, stderr }))
 }
 
 /**
  * Finds a program on a search path: `Bun.which` on Bun; on Node the same walk of the path's folders
- * the setup shell does, with a relative folder taken from `cwd`. Null when none is found.
+ * the setup shell does, with a relative folder taken from `cwd`. A command with a path separator
+ * (`/bin/sh`, `bin/sh`) is no name to search for: it is the file itself, a relative one taken from
+ * `cwd`, found only when it is there and can run. Null when none is found.
  */
 export const which = (
   command: string,
@@ -241,6 +305,10 @@ export const which = (
 ): string | null => {
   const bun = bunRuntime()
   if (bun !== undefined) return bun.which(command, options)
+  if ((process.platform === "win32" ? /[\\/]/ : /\//).test(command)) {
+    const file = resolve(options.cwd ?? process.cwd(), command)
+    return whichWith(nodeFileSystem, basename(file), { PATH: dirname(file) })
+  }
   const separator = process.platform === "win32" ? ";" : ":"
   const PATH =
     options.cwd === undefined

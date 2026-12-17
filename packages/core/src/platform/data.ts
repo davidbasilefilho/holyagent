@@ -3,7 +3,6 @@ import { globSync } from "node:fs"
 // A namespace import: Bun has no `stripTypeScriptTypes`, and a named import of it would not load.
 import * as nodeModule from "node:module"
 import { isAbsolute, join, matchesGlob } from "node:path"
-import { stripVTControlCharacters } from "node:util"
 import { crc32 as nodeCrc32 } from "node:zlib"
 
 import { bunRuntime } from "./bun.ts"
@@ -22,38 +21,102 @@ export const crc32 = (data: Uint8Array): number => {
   return bun === undefined ? nodeCrc32(data) : bun.hash.crc32(data)
 }
 
-/** A text with its ANSI escape sequences removed: `Bun.stripANSI` on Bun, Node's `util` on Node. */
+// The escape sequences Bun's `stripANSI` removes, which Node's `util.stripVTControlCharacters`
+// leaves in part: an operating-system command (`ESC ]`) ends at a bell or a string terminator; a
+// device-control, start-of-string, privacy-message or application-command string (`ESC P`, `X`,
+// `^`, `_`) ends at a string terminator only; either one that never ends takes the rest of the
+// text. A control sequence (`ESC [`) has parameters, intermediates and a final character. Any
+// other escape is the escape, its intermediates and one final character. The one-byte forms of
+// these (`U+009B`, `U+009D`, `U+0090` and the others) are the same.
+const STRING_END = "(?:\\u001b\\\\|\\u009c)"
+const ANSI = new RegExp(
+  [
+    `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+    `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+    "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+    "\\u001b[ -/]*[0-~]?",
+  ].join("|"),
+  "g",
+)
+
+/**
+ * A text with its ANSI escape sequences removed: `Bun.stripANSI` on Bun, the same sequences on
+ * Node.
+ */
 export const stripAnsi = (text: string): string => {
   const bun = bunRuntime()
-  return bun === undefined ? stripVTControlCharacters(text) : bun.stripANSI(text)
+  return bun === undefined ? text.replace(ANSI, "") : bun.stripANSI(text)
+}
+
+// `smol-toml` builds its tables without a prototype; Bun's parser gives ordinary objects.
+const plain = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(plain)
+  if (typeof value !== "object" || value === null) return value
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === null || prototype === Object.prototype
+    ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]))
+    : value
 }
 
 /**
- * A TOML document as plain data: `Bun.TOML.parse` on Bun. Node has no TOML parser and the runtime
- * declares none yet, so on Node this throws, and a caller fails as it does for an unreadable file.
+ * A TOML document as plain data: `Bun.TOML.parse` on Bun; on Node the `smol-toml` package, loaded
+ * only there, so Bun never loads it. Rejects on a document that is not TOML.
  */
-export const parseToml = (text: string): unknown => {
+export const parseToml = (text: string): Promise<unknown> => {
   const bun = bunRuntime()
-  if (bun === undefined) throw new Error("reading TOML needs Bun")
-  return bun.TOML.parse(text)
+  return bun === undefined
+    ? import("smol-toml").then((toml): unknown => plain(toml.parse(text)))
+    : Promise.resolve().then((): unknown => bun.TOML.parse(text))
 }
 
-/** Whether a whole text matches a glob pattern: `Bun.Glob` on Bun, `path.matchesGlob` on Node. */
+// A text with the dot that starts each of its segments swapped for a character no pattern names, so
+// that a wildcard may match it: Bun's `*` and `**` match dotfiles, Node's `matchesGlob` does not.
+const undotted = (text: string): string => text.replaceAll(/(^|[\\/])\./g, "$1\u0001")
+
+const nodeGlobMatch = (pattern: string, text: string): boolean => {
+  // A leading `!` negates the rest, each one again, but `!(` opens an extended glob.
+  if (pattern.startsWith("!") && !pattern.startsWith("!("))
+    return !nodeGlobMatch(pattern.slice(1), text)
+  // Bun matches a name, never a name with a trailing slash that the pattern does not end in.
+  if (/[\\/]$/.test(text) && !/(?:[\\/]|\*\*)$/.test(pattern)) return false
+  return matchesGlob(text, pattern) || matchesGlob(undotted(text), pattern)
+}
+
+/**
+ * Whether a whole text matches a glob pattern: `Bun.Glob` on Bun; `path.matchesGlob` on Node, with
+ * Bun's differences closed: `*` and `**` match names that start with a dot, a leading `!` negates
+ * the pattern, and a text with a trailing slash matches only a pattern that ends in a slash or
+ * `**`.
+ */
 export const globMatch = (pattern: string, text: string): boolean => {
   const bun = bunRuntime()
-  return bun === undefined ? matchesGlob(text, pattern) : new bun.Glob(pattern).match(text)
+  return bun === undefined ? nodeGlobMatch(pattern, text) : new bun.Glob(pattern).match(text)
+}
+
+// Node's scan lists the folder it starts in for `**`, and the folder before `/**`; Bun's does not.
+const nodeGlobPaths = (pattern: string, cwd: string): ReadonlyArray<string> => {
+  const base = pattern.endsWith("/**") ? join(cwd, pattern.slice(0, -3)) : cwd
+  return globSync(pattern, { cwd })
+    .map((path) => (isAbsolute(path) ? path : join(cwd, path)))
+    .filter((path) => path !== base && path !== cwd)
 }
 
 /**
  * The paths below `cwd` that match a glob pattern, as absolute paths, folders included, and none
  * below a folder whose name starts with a dot: `Bun.Glob` on Bun, `fs.globSync` on Node. A folder
- * that cannot be read throws.
+ * that cannot be read is skipped on both runtimes, so one closed folder does not hide the rest: Bun
+ * stops its scan there with `EACCES`, and the scan is made again the way Node makes it.
  */
 export const globPaths = (pattern: string, cwd: string): ReadonlyArray<string> => {
   const bun = bunRuntime()
-  if (bun !== undefined)
+  if (bun === undefined) return nodeGlobPaths(pattern, cwd)
+  try {
     return [...new bun.Glob(pattern).scanSync({ cwd, absolute: true, onlyFiles: false })]
-  return globSync(pattern, { cwd }).map((path) => (isAbsolute(path) ? path : join(cwd, path)))
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code !== "EACCES" && code !== "EPERM") throw error
+    return nodeGlobPaths(pattern, cwd)
+  }
 }
 
 /** A version that semver can order: three numbers, an optional prerelease and build. */
@@ -124,15 +187,21 @@ export const resolveModule = (specifier: string, folder: string): string => {
 
 let transpiler: Bun.Transpiler | undefined
 
+// The installed typings of Node list the `strip` mode only; Node 22.13 and later also have this one.
+const nodeTransform = nodeModule.stripTypeScriptTypes as unknown as (
+  code: string,
+  options: { readonly mode: "transform" },
+) => string
+
 /**
  * TypeScript as JavaScript: Bun's transpiler on Bun, which removes types and compiles what only
- * TypeScript has (enums, parameter properties); `module.stripTypeScriptTypes` on Node, which only
- * removes types, so code with an enum or a parameter property throws there. Throws on code
- * TypeScript's grammar rejects.
+ * TypeScript has (enums, parameter properties, namespaces); `module.stripTypeScriptTypes` in
+ * transform mode on Node (22.13 or later), which compiles the same. Throws on code TypeScript's
+ * grammar rejects.
  */
 export const transpileTypeScript = (code: string): string => {
   const bun = bunRuntime()
-  if (bun === undefined) return nodeModule.stripTypeScriptTypes(code)
+  if (bun === undefined) return nodeTransform(code, { mode: "transform" })
   transpiler ??= new bun.Transpiler({ loader: "ts" })
   return transpiler.transformSync(code)
 }

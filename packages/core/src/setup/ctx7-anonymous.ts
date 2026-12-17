@@ -229,7 +229,11 @@ export const installCtx7Anonymously = Effect.fn("installCtx7Anonymously")(functi
   const transport = yield* Effect.serviceOption(Context7ProbeTransport)
   const run = Option.isSome(transport) ? transport.value.run : liveRun
   // This host entry is already running in Bun; never resolve a second launcher from project PATH.
-  if (Option.isNone(transport) && (!isBun() || !absolute(process.execPath)))
+  if (Option.isNone(transport) && !isBun())
+    return yield* fail(
+      "ctx7 is installed with the Bun that runs this CLI, and this CLI runs on Node: install Bun from https://bun.sh and run setup again",
+    )
+  if (Option.isNone(transport) && !absolute(process.execPath))
     return yield* fail("the current Bun runtime is not available for ctx7 installation")
   const install = inScratch((directory) =>
     run({

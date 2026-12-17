@@ -4,18 +4,25 @@ import {
   holyagentHome
 } from "./pyk6a977.js";
 import {
+  readByteRange,
+  spawnProcess,
+  spawnProcessSync,
+  mainScript,
+  cronScheduler
+} from "./kc4r094f.js";
+import {
   homeDirectory
-} from "./ha9paapa.js";
+} from "./fe7fd6q4.js";
 import {
   sharedMachineFile2,
   ensureMachineId2,
   claudeMachineId2
-} from "./p6gnm5v5.js";
+} from "./ps19ycpn.js";
 import {
   telemetryFlags2,
   telemetryAutosyncAny2,
   telemetrySyncInterval2
-} from "./b6e76h81.js";
+} from "./3dzvnjp2.js";
 import {
   EVENTS_FOLDER,
   DEFAULT_CLAUDE_DATA,
@@ -25,13 +32,6 @@ import {
 import {
   version
 } from "./k3ax2fb9.js";
-import {
-  readByteRange,
-  spawnProcess,
-  spawnProcessSync,
-  mainScript,
-  cronScheduler
-} from "./jyk57g9k.js";
 import {
   decodeUnknownOption,
   String2,

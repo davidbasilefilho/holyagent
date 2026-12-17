@@ -73492,11 +73492,19 @@ var runForEach2 = /* @__PURE__ */ dual(2, (self2, f) => runForEach(self2.channel
 }));
 var bunRuntime = () => globalThis.Bun;
 import * as nodeModule from "node:module";
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
 var transpiler;
+var nodeTransform = nodeModule.stripTypeScriptTypes;
 var transpileTypeScript = (code) => {
   const bun = bunRuntime();
   if (bun === undefined)
-    return nodeModule.stripTypeScriptTypes(code);
+    return nodeTransform(code, { mode: "transform" });
   transpiler ??= new bun.Transpiler({ loader: "ts" });
   return transpiler.transformSync(code);
 };
@@ -73507,11 +73515,30 @@ var readStdin = () => {
 };
 import { spawn as spawn2, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { realpathSync as realpathSync3 } from "node:fs";
+import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
 import { constants as constants2 } from "node:os";
-import { resolve as resolve3 } from "node:path";
+import { basename, dirname as dirname2, resolve as resolve3, win32 as win323 } from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+var UNQUOTABLE = /["%^!]|\p{Cc}/u;
+var BARE_SYNTAX = /[&|<>()]/;
+var cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+};
+var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 import * as sync4 from "node:fs";
 import * as promises from "node:fs/promises";
@@ -73573,25 +73600,6 @@ var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSy
 import { constants, realpathSync as realpathSync2 } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, posix, win32 as win322 } from "node:path";
 import { fileURLToPath } from "node:url";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 import { spawn as spawnChild } from "node:child_process";
 import { win32 } from "node:path";
@@ -73847,6 +73855,32 @@ class Shell extends Service()("holyagent/Shell") {
 var empty4 = () => new ReadableStream({ start: (controller) => controller.close() });
 var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4();
 var signalCode = (signal) => signal === null ? -1 : 128 + (constants2.signals[signal] ?? 0);
+var nodeLaunch = (platform, program, args, env) => {
+  if (platform !== "win32" || !isBatchFile(program))
+    return { program, args };
+  const launch = cmdExeArguments(program, args);
+  if (!launch.ok)
+    throw new Error(`cannot start ${program}: ${launch.reason}`);
+  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
+  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
+    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
+  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
+};
+var startFailure = (program, cwd) => {
+  const code = (() => {
+    if (cwd !== undefined && !existsSync2(cwd))
+      return "ENOENT";
+    if (!/[\\/]/.test(program))
+      return "ENOENT";
+    try {
+      statSync2(resolve3(cwd ?? ".", program));
+      return "EACCES";
+    } catch (error) {
+      return error.code ?? "ENOENT";
+    }
+  })();
+  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
+};
 var spawnProcess = (options) => {
   const [program = "", ...args] = options.cmd;
   const stdin = options.stdin ?? "ignore";
@@ -73880,7 +73914,8 @@ var spawnProcess = (options) => {
       unref: () => child.unref()
     };
   }
-  const child = spawn2(program, args, {
+  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
+  const child = spawn2(launch.program, [...launch.args], {
     ...options.cwd === undefined ? {} : { cwd: options.cwd },
     ...env === undefined ? {} : { env },
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
@@ -73889,7 +73924,7 @@ var spawnProcess = (options) => {
   });
   child.on("error", () => {});
   if (child.pid === undefined)
-    throw new Error(`cannot start ${program}`);
+    throw startFailure(program, options.cwd);
   child.stdin?.on("error", () => {});
   if (stdin instanceof Uint8Array)
     child.stdin?.end(stdin);
@@ -73958,7 +73993,7 @@ var frameLine = (frame) => `${JSON.stringify(frame)}
 var decodeRequest = decodeUnknownEffect2(fromJsonString2(ShellRequest), strict);
 var parseRequest = (text) => decodeRequest(text).pipe(mapError2((error) => new ProtocolError({ line: text, reason: error.message })));
 
-import { statSync as statSync4 } from "node:fs";
+import { statSync as statSync5 } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { posix as posix6 } from "node:path";
 
@@ -92432,14 +92467,14 @@ var watchExit = (start) => {
   };
 };
 
-import { accessSync as accessSync2, constants as constants4, readdirSync as readdirSync3, statSync as statSync3 } from "node:fs";
-import { posix as posix5, win32 as win324 } from "node:path";
+import { accessSync as accessSync2, constants as constants4, readdirSync as readdirSync3, statSync as statSync4 } from "node:fs";
+import { posix as posix5, win32 as win325 } from "node:path";
 var variable = (env, name, platform = process.platform) => {
   const key = platform === "win32" ? Object.keys(env).find((entry) => entry.toUpperCase() === name.toUpperCase()) : name;
   const value = key === undefined ? undefined : env[key];
   return value === "" ? undefined : value;
 };
-var pathFor = (platform) => platform === "win32" ? win324 : posix5;
+var pathFor = (platform) => platform === "win32" ? win325 : posix5;
 var ROOTED = { posix: /^\//, win32: /^(?:[a-zA-Z]:[\\/]|[\\/]{2})/ };
 var isRooted = (folder, platform) => ROOTED[platform === "win32" ? "win32" : "posix"].test(folder);
 var splitPath = (value, platform) => value.split(pathFor(platform).delimiter).map((folder) => platform === "win32" ? folder.replace(/^"(.*)"$/, "$1") : folder).filter((folder) => isRooted(folder, platform));
@@ -92490,7 +92525,7 @@ var programExtensions = (env) => (variable(env, "PATHEXT", "win32") ?? ".COM;.EX
 var COMMAND_NAME = /^[A-Za-z0-9_][A-Za-z0-9._+@-]*$/;
 var readNames = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => [])));
 var isRunnable = (path, windows) => runSync2(try_2(() => {
-  if (!statSync3(path).isFile())
+  if (!statSync4(path).isFile())
     return false;
   if (!windows)
     accessSync2(path, constants4.X_OK);
@@ -92553,7 +92588,7 @@ var toHostArgument = (argument, drives, platform = process.platform) => {
 var DRIVE_ROOTS = Array.from({ length: 26 }, (_, index) => `${String.fromCharCode(65 + index)}:\\`);
 
 import { closeSync, openSync, readSync } from "node:fs";
-import { basename as basename3, extname } from "node:path";
+import { basename as basename4, extname } from "node:path";
 var RUNNER = "holyagent-run";
 var RUNNER_PATH = `/usr/bin/${RUNNER}`;
 var SHELL_INTERPRETERS = new Set(["sh", "bash", "dash", "ash"]);
@@ -92569,8 +92604,8 @@ var interpreterOf = (head) => {
     return;
   const [first = "", ...rest] = Buffer.from(head).toString("latin1").split(`
 `, 1)[0].slice(2).trim().split(/\s+/);
-  const name = basename3(first);
-  return name === "env" ? basename3(rest.find((word) => !word.startsWith("-") && !word.includes("=")) ?? "") : name;
+  const name = basename4(first);
+  return name === "env" ? basename4(rest.find((word) => !word.startsWith("-") && !word.includes("=")) ?? "") : name;
 };
 var programKind = (path, platform, extensions) => {
   const windows = platform === "win32";
@@ -92695,7 +92730,7 @@ var emitData = (emit, bytes) => {
       data: Buffer.from(bytes.subarray(at, at + CHUNK_BYTES)).toString("base64")
     });
 };
-var folderExists = (path) => runSync2(try_2(() => statSync4(path).isDirectory()).pipe(orElseSucceed2(() => false)));
+var folderExists = (path) => runSync2(try_2(() => statSync5(path).isDirectory()).pipe(orElseSucceed2(() => false)));
 var isSingleHostCommand = (command, isHost) => runSync2(try_2(() => {
   const [statement, ...more] = He8(command).statements;
   if (statement === undefined || more.length > 0 || statement.background)

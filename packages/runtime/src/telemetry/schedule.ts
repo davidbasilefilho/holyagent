@@ -5,7 +5,7 @@ import { syncCron } from "@holyagent/core/config/sync-interval.ts"
 import { Context, Data, Effect, Option, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
-import { mainScript, semverOrder, spawnProcess } from "../../../core/src/platform/index.ts"
+import { isBun, mainScript, semverOrder, spawnProcess } from "../../../core/src/platform/index.ts"
 import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { homeDirectory } from "../setup/environment.ts"
 import { errorDetail, errorMessage } from "../setup/errors.ts"
@@ -238,6 +238,16 @@ const failed = (env: Env, detail: string) =>
   ({ kind: "failed", detail: boundedLine(detail, homeDirectory(env)) }) as const
 
 /**
+ * Why the cloud loop cannot start, or undefined when it can. The launcher is a Bun script that the
+ * loop runs with this process's own executable, so on Node nothing would run it, and setup would
+ * still say the loop started.
+ */
+export const loopRefusal = (runsOnBun: boolean): string | undefined =>
+  runsOnBun
+    ? undefined
+    : "the cloud sync loop runs its launcher with Bun, and this CLI runs on Node: install Bun, then run setup again"
+
+/**
  * The cloud container's part, for a sync that is wanted: the home is marked as a cloud one when the
  * run says so (Codex Cloud gives a process no other signal; a run that wants no sync leaves nothing
  * behind), and the loop is started from the launcher, which setup writes first. The loop does the
@@ -247,9 +257,12 @@ const cloudLoop = (env: Env, folder: string, options: ReconcileOptions, wanted: 
   Effect.gen(function* () {
     if (!wanted || !options.bootstrap) return { kind: "idle" } as const
     const dryRun = options.dryRun === true
+    const injected = yield* Effect.serviceOption(CloudLoop)
+    // Refused the way a Node run without `Bun.cron` is, a dry run included.
+    const refusal = Option.isNone(injected) ? loopRefusal(isBun()) : undefined
+    if (refusal !== undefined) return { kind: "refused", reason: refusal } as const
     const minutes = yield* telemetrySyncInterval(env)
     if (dryRun) return { kind: "loop", minutes } as const
-    const injected = yield* Effect.serviceOption(CloudLoop)
     if (Option.isNone(injected) && !(yield* ownsHome(env)))
       return { kind: "refused", reason: FOREIGN_HOME } as const
     if (options.cloud === true) yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }))
