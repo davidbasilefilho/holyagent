@@ -65,7 +65,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./f38yj6qm.js";
+} from "./jpc9ss6n.js";
 import"./vsmsncqb.js";
 import {
   enabledPiProviders,
@@ -129,7 +129,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./0p64mnm3.js";
+} from "./0t1xdv37.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -146,7 +146,7 @@ import"./m0v545pc.js";
 import"./baen604p.js";
 import {
   reconcileSchedule2
-} from "./6bzgmvfe.js";
+} from "./c7hs0m92.js";
 import"./2fx3z090.js";
 import"./n3heep2r.js";
 import"./0sncb949.js";
@@ -156,7 +156,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./984z9pyc.js";
+} from "./faa4sfvd.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";
@@ -5193,7 +5193,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./jy7chee6.js"));
+var repository = () => promise(() => import("./dcnsymwc.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
