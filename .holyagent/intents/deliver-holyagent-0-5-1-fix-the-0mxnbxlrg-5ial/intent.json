@@ -89,7 +89,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Resumed 2026-12-17. Open PRs into dev: #359 designbench revamp (writer adding push-on-personal / maintain-on-org access rule; then merge when green), #367 Node fallback (fixes for preview engines, just-bash need and a Windows path test pushed; CI pending), #368 benchmark types/TUI (repair and dev merge pushed; CI pending; designbench TUI export after #359). Running: web round 2026-12-web-4 (restarted 11:05Z), desktop type follow-up writer on the merged types branch. Next: judge web-4, TUI round, mobile and motion types, hillclimb on results, old Intents gcic/lxa2/nmod, step-7 items. After 0.5.1 installs: intents.requireShip and ship timings. Release dev->main waits for the maintainer.",
+  "status": "Next: merge #367 (head 3e686b1), #368 (head 7047555) and #359 (head dbbcf45, access rule push on user-owned and maintain on org-owned repositories) into dev when CI is green; then fix designbench export-data.ts for TUI captures. Desktop type follow-up writer running in the desktop worktree; open its PR after #368 merges. Web round 2026-12-web-4 running since 11:05Z; then export, judge blind, round PR, then TUI, desktop, mobile and motion rounds. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes.",
   "goal": {
     "criteria": [],
     "issued": 0,
