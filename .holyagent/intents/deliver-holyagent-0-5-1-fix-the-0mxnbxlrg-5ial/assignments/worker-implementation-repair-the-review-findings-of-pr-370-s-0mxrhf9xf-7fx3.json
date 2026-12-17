@@ -1,0 +1,58 @@
+{
+  "id": "assignment-0mxrhf9xf-7fx3",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "desktop capture writer",
+    "kind": "writer",
+    "focus": "the review repairs"
+  },
+  "slug": "repair-the-review-findings-of-pr-370-s",
+  "objective": "Repair the review findings of PR #370's desktop capture and starter.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
+    "Prefer CI over local runs: run only the targeted tests of what you change, with nice; the full suite and repo-wide gates are CI's.",
+    "The machine is shared with a running benchmark round and another writer: run the slow Electron capture tests filtered to the ones your change touches, one batch at a time, and stop every process you start."
+  ],
+  "criteria": [
+    {
+      "text": "startDisplay only accepts a display its own Xvfb serves (for example Xvfb -displayfd), so two captures at once or a stale socket never share or misreport a display, with a test",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "when app.close() times out, closeApp kills Electron's whole process group, and the pid file is removed only after a clean close",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the capture tests' leftover-process check matches only processes of the test's own scratch directory and also checks that the test's Xvfb is gone",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md states plainly that the capture runs Electron with --no-sandbox and the host environment, so the window's sandbox setting is not exercised, and does not claim it still holds",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the starter adds a will-redirect guard and checks the sender frame in the tide:info handler; a quote in the run path no longer breaks the ffmpeg concat list",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/benchmark/types/desktop",
+    "scripts/benchmark/starters/desktop",
+    "scripts/benchmark/fixtures/desktop",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mxrh4whx-iu17",
+  "createdAt": "2026-12-17T11:34:40.131Z"
+}
