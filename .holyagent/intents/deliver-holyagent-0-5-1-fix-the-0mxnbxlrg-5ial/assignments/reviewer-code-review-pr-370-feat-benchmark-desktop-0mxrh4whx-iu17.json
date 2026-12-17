@@ -10,7 +10,7 @@
   },
   "slug": "review-pr-370-feat-benchmark-desktop",
   "objective": "Review PR #370 (feat/benchmark-desktop against origin/dev) for correctness, process cleanup and Electron security defects.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only: no edits, no version-control writes. Run only targeted tests with nice; the full suite is CI's.",
@@ -34,5 +34,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:26:37.178Z"
+  },
   "createdAt": "2026-12-17T11:26:36.165Z"
 }
