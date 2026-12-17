@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-code-review-findings-on-pr",
   "objective": "Repair the code review findings on PR #368 (compare gates per type, single-type rounds, TUI capture hang and crash reporting, incremental driver results, font load, command gate timeout) with tests",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only targeted tests, one at a time and with nice (a benchmark round shares this 4-core machine); the full suite, build and repo-wide lint/format run in CI. Do not edit packages/designbench."
@@ -50,7 +50,40 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T00:33:21.027Z"
+    "startedAt": "2026-12-17T00:33:21.027Z",
+    "finishedAt": "2026-12-17T00:54:27.621Z"
+  },
+  "result": "result: findings 1, 3, 4, 5, 6 and the minor, pre-existing and test-gap items fixed with tests; committed as 26b4579 on PR #368.\nevidence:\n1: compare.ts gate rows from typeSpec, runner.ts RoundTypeMismatch, capture.ts runLimited with process-group kill, types/tui/capture.ts abnormalEnd, driver.ts save after each step.\n2: compare TUI round, mixed-type refusal, background-child and interaction-hang renderer tests and the SIGKILL crash test fail before and pass after.\n3: loadGeistMono in replay.test.ts, commandGate time limit in capture.test.ts, render timeout, exit-code, undecodable-result and drawFrame attribute tests.\n4: web fixture capture, compare web rounds, comparison.md regression, export, viewer, main and runner tests pass (111 + 19).\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Report received and verified by lint and type-check; committed by the root",
+    "criteria": [
+      {
+        "criterion": "Findings 1, 3, 4, 5 and 6 in the findings list are fixed as described, or the report says why one stays",
+        "support": "compare.ts gate rows from typeSpec, runner.ts RoundTypeMismatch, capture.ts runLimited with process-group kill, types/tui/capture.ts abnormalEnd, driver.ts save after each step."
+      },
+      {
+        "criterion": "Each fix has a targeted test that fails before and passes after, including a TUI round in compare.test.ts, a mixed-type refusal, and a vision whose background child would otherwise hang the capture",
+        "support": "compare TUI round, mixed-type refusal, background-child and interaction-hang renderer tests and the SIGKILL crash test fail before and pass after."
+      },
+      {
+        "criterion": "The font load before video frames, the command gate timeout and the listed capture and replay test gaps are closed",
+        "support": "loadGeistMono in replay.test.ts, commandGate time limit in capture.test.ts, render timeout, exit-code, undecodable-result and drawFrame attribute tests."
+      },
+      {
+        "criterion": "Web runs, capture, export, judge and compare give the same results as before",
+        "support": "web fixture capture, compare web rounds, comparison.md regression, export, viewer, main and runner tests pass (111 + 19)."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 128,
+    "cacheRead": 7837620,
+    "cacheWrite": 149592,
+    "output": 45111,
+    "calls": 64,
+    "apiEquivalentUsd": 1.833496
   },
   "createdAt": "2026-12-17T00:33:20.163Z"
 }
