@@ -61,4 +61,33 @@ describe("the evaluator-id migration", () => {
       binding.sqlite.query("SELECT name FROM sqlite_master WHERE name = '_login_ids'").all(),
     ).toEqual([])
   })
+
+  test("keeps the maintainer's rows when another account took the login, and skips a key two old logins share", async () => {
+    const binding = memoryD1()
+    const migrations = await Effect.runPromise(readMigrations(join(import.meta.dir, "../drizzle")))
+    for (const migration of migrations.filter((migration) => !migration.name.endsWith(LAST)))
+      for (const sql of statementsOf(migration.sql)) binding.sqlite.exec(sql)
+    const now = Date.now()
+    binding.sqlite.exec(
+      `INSERT INTO user (id, name, email, email_verified, github_login, github_id, created_at, updated_at)
+       VALUES ('u1', 'Other', 'other@example.test', 1, 'davidbasilefilho', '999', ${now}, ${now}),
+              ('u2', 'Ana', 'ana@example.test', 1, 'ana-new', '4242', ${now}, ${now})`,
+    )
+    binding.sqlite.exec(
+      `INSERT INTO collaborators (login, github_id, permission, checked_at) VALUES ('ana-old', '4242', 'maintain', ${now})`,
+    )
+    for (const evaluator of ["davidbasilefilho", "ana-new", "ana-old"])
+      binding.sqlite.exec(
+        `INSERT INTO human_scores (id, evaluator, round, run_id, condition, vision, criterion, score, updated_at)
+         VALUES ('${evaluator}:r:holyagent:1:design-system', '${evaluator}', 'r', 'run', 'holyagent', 1, 'design-system', 600, ${now})`,
+      )
+    for (const sql of statementsOf(migrations.find((m) => m.name.endsWith(LAST))?.sql ?? ""))
+      binding.sqlite.exec(sql)
+    const rows = binding.sqlite
+      .query("SELECT evaluator, writer FROM human_scores ORDER BY writer")
+      .all() as Array<{ evaluator: string; writer: string }>
+    expect(rows.find((row) => row.writer === "davidbasilefilho")?.evaluator).toBe("39467981")
+    expect(rows.filter((row) => row.evaluator === "4242")).toHaveLength(1)
+    expect(rows).toHaveLength(3)
+  })
 })
