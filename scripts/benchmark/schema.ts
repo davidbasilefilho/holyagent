@@ -66,6 +66,8 @@ export const Loaded = Schema.Struct({
   skills: Schema.Array(Schema.String),
   plugins: Schema.Array(Schema.String),
   agents: Schema.Array(Schema.String),
+  /** Plugins that ship inside the harness itself, absent when it reported none. */
+  builtin: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 /** What a run loaded. */
 export type Loaded = typeof Loaded.Type

@@ -301,16 +301,17 @@ export const isolationViolations = (
 
 /**
  * The ways the neutral step's reported start breaks its isolation; empty when it holds. It loads no
- * plugin, and nothing it lists comes from HolyAgent, from the frontend-design skill or from a
- * plugin at all (a plugin's skills and agents carry its name before a colon; a built-in skill does
- * not). A session that reported nothing proves nothing, so it counts as a break.
+ * plugin beyond the ones that ship inside the harness, and nothing it lists comes from HolyAgent,
+ * from the frontend-design skill or from a plugin at all (a plugin's skills and agents carry its
+ * name before a colon; a built-in skill does not). A session that reported nothing proves nothing,
+ * so it counts as a break.
  */
 export const neutralViolations = (loaded: Loaded | undefined): Array<string> => {
   if (loaded === undefined)
     return ["the session reported no start event, so its isolation is unproven"]
   return [
     ...loaded.plugins.map((name) => `the neutral step loaded the plugin ${name}`),
-    ...[...loaded.skills, ...loaded.agents]
+    ...[...loaded.skills, ...loaded.agents, ...(loaded.builtin ?? [])]
       .filter((name) => /holyagent|frontend-design/i.test(name) || name.includes(":"))
       .map((name) => `the neutral step loaded ${name}`),
   ]

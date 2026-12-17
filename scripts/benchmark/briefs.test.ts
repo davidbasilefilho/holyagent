@@ -328,6 +328,7 @@ describe("the neutral step's isolation", () => {
 
   test("a session that reports a plugin, HolyAgent, a plugin skill or nothing breaks it", () => {
     expect(neutralViolations(NEUTRAL_LOADED)).toEqual([])
+    expect(neutralViolations({ ...NEUTRAL_LOADED, builtin: ["cc-plugin-verbs"] })).toEqual([])
     expect(neutralViolations(undefined)).toHaveLength(1)
     for (const loaded of [
       { ...NEUTRAL_LOADED, plugins: ["holyagent"] },
@@ -335,6 +336,7 @@ describe("the neutral step's isolation", () => {
       { ...NEUTRAL_LOADED, skills: ["holyagent:web-design"] },
       { ...NEUTRAL_LOADED, skills: ["frontend-design:frontend-design"] },
       { ...NEUTRAL_LOADED, agents: ["holyagent:reviewer"] },
+      { ...NEUTRAL_LOADED, builtin: ["holyagent"] },
     ])
       expect(neutralViolations(loaded).length).toBeGreaterThan(0)
   })
