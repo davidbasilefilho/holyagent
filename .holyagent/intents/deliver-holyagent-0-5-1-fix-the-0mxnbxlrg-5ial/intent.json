@@ -89,7 +89,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Merged into dev: #362, #363, #364. Running: web round 4 (detached, restarted after a container restart); revamp repair round on #359 (security B1/N1-N4, maintain-only edit access, visual H1-H3/M/L); desktop type (Electron) on top of #368; code review of #367 (Node fallback). Open PRs with CI: #365 telemetry v2 data model, #366 comparison command, #367 Node fallback (smol-toml approved, add after review), #368 type registry and TUI type. Next: mobile and motion types; TUI round; judge web-4; hillclimb; the three old Intents gcic, lxa2, nmod continue in 0.5.1 (maintainer's answer); Ready Assignments vb8e, p338, moxw; redo qea7, hlgp, s5vg; zge0 needs replanning. Release dev->main waits for the maintainer.",
+  "status": "0.5.1 in progress. Open PRs into dev: #359 designbench revamp (repair round pushed; security re-review running), #367 Node fallback (repair round + Node 26 fallback pushed; CI pending), #368 benchmark types/TUI (repair round running after code review), #369 optional Intent ship timing (fix pushed; CI pending; enable intents.requireShip and set ship on open Intents only after 0.5.1 is installed, since older CLIs refuse the field). Running: desktop (Electron) type on top of #368, web round 2026-12-web-4. Next: judge web-4, TUI round, mobile and motion types, hillclimb on results, designbench export for TUI after #359, old Intents gcic/lxa2/nmod, remaining step-7 items. Release dev->main waits for the maintainer.",
   "goal": {
     "criteria": [],
     "issued": 0,
