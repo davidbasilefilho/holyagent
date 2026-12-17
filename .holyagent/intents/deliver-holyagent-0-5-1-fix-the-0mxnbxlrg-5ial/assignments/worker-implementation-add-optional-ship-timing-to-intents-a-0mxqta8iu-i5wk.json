@@ -10,7 +10,7 @@
   },
   "slug": "add-optional-ship-timing-to-intents-a",
   "objective": "Add optional ship timing to Intents (a specific release, a future release, or whenever), settable from the CLI and native tools, shown in status, and a project setting that makes it required",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Maintainer (verbatim): 'mas isso tem que ser opcional claro. mas nesse repo tem que colocar isso nos intents'",
@@ -57,5 +57,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:18:54.872Z"
+  },
   "createdAt": "2026-12-17T00:18:54.246Z"
 }
