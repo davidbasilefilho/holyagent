@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
+import { RECHECK_MS } from "../src/server/access.ts"
 import type { WorkerEnv } from "../src/server/env.ts"
 import { AUTH_SECRET_KEY, ensureAuthSecret } from "../src/server/secret.ts"
 import { scoreKey } from "../src/shared/evaluation.ts"
@@ -71,13 +72,27 @@ const hmac = async (secret: string, text: string): Promise<string> => {
 }
 
 const MAINTAINER_ID = 39467981
+const SCORE = {
+  round: "2026-12-web-2",
+  condition: "baseline",
+  runId: "baseline-web-r1",
+  vision: 1,
+  criterion: "design-system",
+  stars: 3,
+}
 const GITHUB_TOKEN = "gho_a_real_looking_token"
 
-/** The profile GitHub answers `/user` with, and the e-mail it lists for it. */
+/**
+ * The profile GitHub answers `/user` with, the e-mail it lists for it, and what the account may do
+ * on the repository (`pull` when not given: a public repository anyone can read), which an account
+ * of `owner` type owns (`User` when not given).
+ */
 interface GithubAccount {
   readonly id: number
   readonly login: string
   readonly email: string
+  readonly permission?: "pull" | "triage" | "push" | "maintain" | "admin"
+  readonly owner?: "User" | "Organization"
 }
 
 const originalFetch = globalThis.fetch
@@ -86,7 +101,10 @@ const restoreFetch = () => {
 }
 afterEach(restoreFetch)
 
-/** Answers the three GitHub calls a sign-in makes (token, `/user`, `/user/emails`) and nothing else. */
+/**
+ * Answers the GitHub calls a sign-in makes (token, `/user`, `/user/emails`, and the repository's
+ * permissions for anyone but the maintainer) and nothing else.
+ */
 const mockGithub = (account: GithubAccount) => {
   globalThis.fetch = (async (input: Request | URL | string) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
@@ -106,6 +124,22 @@ const mockGithub = (account: GithubAccount) => {
       })
     if (url === "https://api.github.com/user/emails")
       return Response.json([{ email: account.email, primary: true, verified: true }])
+    if (url === "https://api.github.com/repos/davidbasilefilho/holyagent") {
+      const rank = ["pull", "triage", "push", "maintain", "admin"]
+      const have = rank.indexOf(account.permission ?? "pull")
+      return Response.json({
+        id: 1,
+        full_name: "davidbasilefilho/holyagent",
+        owner: { login: "davidbasilefilho", type: account.owner ?? "User" },
+        permissions: {
+          pull: have >= 0,
+          triage: have >= 1,
+          push: have >= 2,
+          maintain: have >= 3,
+          admin: have >= 4,
+        },
+      })
+    }
     throw new Error(`unexpected request to ${url}`)
   }) as unknown as typeof fetch
 }
@@ -200,24 +234,194 @@ describe("Better Auth on D1 through Drizzle", () => {
       canEvaluate: true,
       user: { login: "DavidBasileFilho" },
     })
-    const id = scoreKey("davidbasilefilho", "2026-12-web-2", "baseline", 1, "motion")
+    const id = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")
     const body = {
       round: "2026-12-web-2",
       condition: "baseline",
       runId: "baseline-web-r1",
       vision: 1,
-      criterion: "motion",
+      criterion: "design-system",
       stars: 5,
     }
     expect((await call("PUT", `/api/scores/${id}`, { body })).status).toBe(401)
     const accepted = await call("PUT", `/api/scores/${id}`, { body, cookie })
     expect(accepted.status).toBe(200)
     expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
-      { score: 1000, criterion: "motion" },
+      { score: 1000, criterion: "design-system", writer: "davidbasilefilho" },
     ])
     // The same account signs in again without a second user, account or verification row.
     await signInThroughGithub(call)
     expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 2, verification: 0 })
+  })
+
+  test("a maintain collaborator signs in, is recorded, and writes under their own id", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: 4242, login: "Ana-Dev", email: "ana@example.test", permission: "maintain" })
+
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(
+      binding.sqlite.query("SELECT github_id, login, permission FROM collaborators").all(),
+    ).toEqual([{ github_id: "4242", login: "Ana-Dev", permission: "maintain" }])
+    const cookie = cookiesOf(callback)
+    expect(await (await call("GET", "/api/session", { cookie })).json()).toMatchObject({
+      role: "collaborator",
+      canEvaluate: true,
+    })
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
+    expect(await (await call("GET", "/api/scores")).json()).toMatchObject([
+      { evaluator: "4242", writer: "ana-dev" },
+    ])
+    const theirs = scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")
+    expect((await call("PUT", `/api/scores/${theirs}`, { body: SCORE, cookie })).status).toBe(400)
+  })
+
+  const ANA = { id: 4242, login: "Ana-Dev", email: "ana@example.test" } as const
+  const collaboratorRows = (binding: Awaited<ReturnType<typeof migratedD1>>) =>
+    binding.sqlite.query("SELECT permission FROM collaborators").all()
+
+  test("by default a push collaborator signs in on a user-owned repository", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ ...ANA, permission: "push", owner: "User" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(collaboratorRows(binding)).toEqual([{ permission: "push" }])
+    const cookie = cookiesOf(callback)
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
+  })
+
+  test("by default a push collaborator is turned away on an organization-owned repository and leaves no row", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ ...ANA, permission: "push", owner: "Organization" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toContain("error=")
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
+    expect(collaboratorRows(binding)).toEqual([])
+  })
+
+  test("by default a maintain collaborator signs in on an organization-owned repository", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ ...ANA, permission: "maintain", owner: "Organization" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(collaboratorRows(binding)).toEqual([{ permission: "maintain" }])
+  })
+
+  test("a named minimum overrides the owner rule in both directions", async () => {
+    // push is named: an organization-owned repository lets a push collaborator in.
+    const pushBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "push", owner: "Organization" })
+    const pushed = await signInThroughGithub(
+      workerCall({ DB: pushBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "push" }),
+    )
+    expect(pushed.headers.get("location")).toBe("/")
+    expect(collaboratorRows(pushBinding)).toEqual([{ permission: "push" }])
+    // maintain is named: a user-owned repository turns a push collaborator away.
+    const maintainBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "push", owner: "User" })
+    const refused = await signInThroughGithub(
+      workerCall({ DB: maintainBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "maintain" }),
+    )
+    expect(refused.headers.get("location")).toContain("error=")
+    expect(collaboratorRows(maintainBinding)).toEqual([])
+    // admin is named: a maintain collaborator is turned away on either owner.
+    const adminBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "maintain", owner: "Organization" })
+    const adminRefused = await signInThroughGithub(
+      workerCall({ DB: adminBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "admin" }),
+    )
+    expect(adminRefused.headers.get("location")).toContain("error=")
+    expect(collaboratorRows(adminBinding)).toEqual([])
+  })
+
+  test("a recheck after the minute reads the token through the account row and keeps the collaborator", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: 4242, login: "Ana-Dev", email: "ana@example.test", permission: "maintain" })
+    const cookie = cookiesOf(await signInThroughGithub(call))
+    const repositoryCalls: Array<string | null> = []
+    const answer = globalThis.fetch
+    globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+      if (url === "https://api.github.com/repos/davidbasilefilho/holyagent")
+        repositoryCalls.push(new Headers(init?.headers).get("authorization"))
+      return answer(input, init)
+    }) as typeof fetch
+    // The check was made more than a minute ago.
+    binding.sqlite.exec(`UPDATE collaborators SET checked_at = ${Date.now() - RECHECK_MS - 1}`)
+    const session = await call("GET", "/api/session", { cookie })
+    expect(session.status).toBe(200)
+    expect(await session.json()).toMatchObject({ role: "collaborator", canEvaluate: true })
+    // GitHub was asked again with the account's own decrypted token.
+    expect(repositoryCalls).toEqual([`Bearer ${GITHUB_TOKEN}`])
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
+  })
+
+  /**
+   * Signs Ana in twice under `before`, then has GitHub answer `after` for a check older than a
+   * minute, and asserts the write is refused and every trace of her is gone.
+   */
+  const losesAccessAtRecheck = async (
+    before: Pick<GithubAccount, "permission" | "owner">,
+    after: Pick<GithubAccount, "permission" | "owner">,
+    env: Partial<WorkerEnv> = {},
+  ) => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB, ...env })
+    mockGithub({ ...ANA, ...before })
+    const first = cookiesOf(await signInThroughGithub(call))
+    await signInThroughGithub(call)
+    expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 2, verification: 0 })
+
+    mockGithub({ ...ANA, ...after })
+    binding.sqlite.exec(`UPDATE collaborators SET checked_at = ${Date.now() - RECHECK_MS - 1}`)
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    const refused = await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie: first })
+    expect(refused.status).toBe(403)
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
+    expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
+    expect(await (await call("GET", "/api/session", { cookie: first })).json()).toMatchObject({
+      user: null,
+      role: "reader",
+    })
+  }
+
+  test("a collaborator whose permission drops below push loses every session at the next recheck", async () => {
+    await losesAccessAtRecheck({ permission: "push" }, { permission: "triage" })
+  })
+
+  test("a push collaborator loses every session at the next recheck once an organization owns the repository", async () => {
+    await losesAccessAtRecheck(
+      { permission: "push", owner: "User" },
+      { permission: "push", owner: "Organization" },
+    )
+  })
+
+  test("a named minimum is held at the recheck too: maintain drops a collaborator who fell to push", async () => {
+    await losesAccessAtRecheck(
+      { permission: "maintain" },
+      { permission: "push" },
+      {
+        DESIGNBENCH_MIN_PERMISSION: "maintain",
+      },
+    )
+  })
+
+  test("an account that may only read or triage is turned away and leaves no row", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ id: 5151, login: "triager", email: "t@example.test", permission: "triage" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toContain("error=")
+    expect(rowCounts(binding)).toEqual(NO_ROWS)
+    expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
   })
 
   test("another GitHub account is turned away at the callback and leaves no row", async () => {
@@ -248,7 +452,7 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 1, verification: 0 })
   })
 
-  test("a session of the allowed login and id writes, of another does not, and none does not", async () => {
+  test("a session of the maintainer's id writes, of an account with no collaborator check does not, and none does not", async () => {
     const binding = await migratedD1()
     const env: WorkerEnv = { DB: binding, ...GITHUB }
     const call = workerCall(env)
@@ -257,10 +461,10 @@ describe("Better Auth on D1 through Drizzle", () => {
       condition: "baseline",
       runId: "baseline-web-r1",
       vision: 1,
-      criterion: "motion",
+      criterion: "design-system",
       stars: 5,
     }
-    const path = `/api/scores/${scoreKey("davidbasilefilho", "2026-12-web-2", "baseline", 1, "motion")}`
+    const path = `/api/scores/${scoreKey(String(MAINTAINER_ID), "2026-12-web-2", "baseline", 1, "design-system")}`
     expect((await call("PUT", path, { body })).status).toBe(401)
 
     // Store users the way a sign-in would, and sign their session cookies.
@@ -286,12 +490,11 @@ describe("Better Auth on D1 through Drizzle", () => {
     const refuse = async (cookie: string) => {
       const refused = await call("PUT", path, { body, cookie })
       expect(refused.status).toBe(403)
-      expect((await refused.json()).error).toBe("not-maintainer")
+      expect((await refused.json()).error).toBe("not-collaborator")
     }
     await refuse(await cookieFor("stranger", "someone-else", 7))
     // The maintainer's login on another account (the login was renamed away and taken), or on a
-    // user stored without an id, is not the maintainer.
-    await refuse(await cookieFor("renamed", "DavidBasileFilho-2", MAINTAINER_ID))
+    // user stored without an id, is not the maintainer: only his immutable id is.
     await refuse(await cookieFor("impostor", "davidbasilefilho", 99))
     await refuse(await cookieFor("no-id", "davidbasilefilho", null))
 

@@ -24,6 +24,8 @@ const round = (id: string): RoundRow => ({
   id,
   invalid: null,
   verdict: "baseline",
+  verdictSource: "margin",
+  margin: 25,
   judge: { kind: "judge", id: "judge" },
   scores: { baseline: 800, holyagent: 640 },
   gates: { baseline: null, holyagent: null },
@@ -64,7 +66,8 @@ const site = (state: {
         {
           ...body,
           id,
-          evaluator: "davidbasilefilho",
+          evaluator: "39467981",
+          writer: "davidbasilefilho",
           score: body.stars * 200,
           updatedAt: 1,
         } as ScoreRow,
@@ -139,8 +142,9 @@ describe("a later visit renders from the restored rows", () => {
 
 describe("the evaluator's writes are optimistic", () => {
   const row = (score: number): ScoreRow => ({
-    id: scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 1, "motion"),
-    evaluator: "davidbasilefilho",
+    id: scoreKey("39467981", "2026-12-web-2", "holyagent", 1, "motion"),
+    evaluator: "39467981",
+    writer: "davidbasilefilho",
     round: "2026-12-web-2",
     condition: "holyagent",
     runId: "holyagent-web-r1",

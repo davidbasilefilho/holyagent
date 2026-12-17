@@ -1,0 +1,116 @@
+/** @jsxImportSource react */
+import { IconPencil } from "@tabler/icons-react"
+
+import { cn } from "../../lib/cn.ts"
+import { criterionLabel } from "../../lib/rubric.ts"
+import type { Condition } from "../../shared/benchmark.ts"
+import type { JudgeNoteRow, JudgeScoreRow } from "../../shared/data.ts"
+import { CRITERION_IDS } from "../../shared/rubric.ts"
+import { OriginLink } from "../origin-link.tsx"
+import { ConditionName, SHOWN_CONDITIONS } from "../outcome.tsx"
+import { Card } from "../ui/card.tsx"
+import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
+
+/**
+ * The judge's report on one vision of both builds: the score and line of evidence on every
+ * criterion side by side, then each build's defects in the order the judge ranked them.
+ */
+export function JudgeReport({
+  round,
+  vision,
+  scores,
+  notes,
+}: {
+  readonly round: string
+  readonly vision: number
+  readonly scores: ReadonlyArray<JudgeScoreRow>
+  readonly notes: ReadonlyArray<JudgeNoteRow>
+}) {
+  const scoreOf = (condition: Condition, criterion: string) =>
+    scores.find(
+      (row) => row.condition === condition && row.vision === vision && row.criterion === criterion,
+    )
+  const critique = (condition: Condition) =>
+    notes
+      .filter((row) => row.condition === condition && row.vision === vision)
+      .toSorted((a, b) => (a.rank ?? 99) - (b.rank ?? 99))
+  const scored = scores.some((row) => row.vision === vision)
+  return (
+    <div className="flex flex-col gap-12">
+      <p className={cn("t-body text-ink-2", scored && "hidden")}>
+        The judge did not score this vision.
+      </p>
+      <Table label={`Judge scores of vision ${vision}`} className={cn(!scored && "hidden")}>
+        <TableHead>
+          <Th className="w-44">Criterion</Th>
+          {SHOWN_CONDITIONS.map((condition) => (
+            <Th key={condition}>
+              <ConditionName condition={condition} className="text-ink" />
+            </Th>
+          ))}
+        </TableHead>
+        <tbody>
+          {CRITERION_IDS.map((criterion) => (
+            <Tr key={criterion}>
+              <Td className="align-top font-semibold">{criterionLabel(criterion)}</Td>
+              {SHOWN_CONDITIONS.map((condition) => {
+                const row = scoreOf(condition, criterion)
+                return (
+                  <Td key={condition} className="align-top">
+                    <p className="t-body">
+                      <span className="mr-2 t-num font-semibold">{row?.score ?? "none"}</span>
+                      <span className="text-ink-2">{row?.note ?? ""}</span>
+                    </p>
+                  </Td>
+                )
+              })}
+            </Tr>
+          ))}
+        </tbody>
+      </Table>
+
+      <section aria-labelledby="critique" className="flex flex-col gap-4">
+        <h2 id="critique" className="t-section">
+          Defects, as the judge ranked them
+        </h2>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {SHOWN_CONDITIONS.map((condition) => {
+            const points = critique(condition)
+            return (
+              <div key={condition} className="flex flex-col gap-3">
+                <ConditionName condition={condition} />
+                <p className={cn("t-body text-ink-2", points.length > 0 && "hidden")}>
+                  No defect named for this vision.
+                </p>
+                <ol className="flex flex-col gap-3">
+                  {points.map((note) => (
+                    <Card as="li" key={note.id} className="flex flex-col gap-2 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="min-w-0 t-body font-semibold">
+                          <span className="mr-2 t-num text-ink-3">{note.rank ?? "–"}</span>
+                          {note.element}
+                        </h3>
+                        <span className="shrink-0 t-label font-normal">
+                          {criterionLabel(note.criterion)}
+                        </span>
+                      </div>
+                      <p className="t-body text-ink-2">{note.note}</p>
+                      <OriginLink
+                        to="/evaluate/$round"
+                        params={{ round }}
+                        search={{ condition, vision, criterion: note.criterion }}
+                        className="press -mx-1.5 inline-flex h-8 w-fit items-center gap-1.5 rounded-md px-1.5 text-[0.8125rem] font-semibold text-ink hover:bg-ink/6 active:bg-ink/10">
+                        <IconPencil aria-hidden size={16} />
+                        Answer in Evaluate
+                      </OriginLink>
+                    </Card>
+                  ))}
+                </ol>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -4,38 +4,45 @@ import type { ComponentProps } from "react"
 
 import { cn } from "../../lib/cn.ts"
 
-/** The looks a button has: one filled action per view, outlined for the rest, plain for chrome. */
-export type ButtonVariant = "solid" | "outline" | "ghost"
+/** The looks a control has: one solid primary action per view, quiet for the rest, plain for chrome. */
+export type ButtonVariant = "primary" | "quiet" | "ghost"
+
+/** The sizes a control has: a compact one for toolbars, the default, and square icon buttons. */
+export type ButtonSize = "sm" | "md" | "icon" | "icon-sm"
+
+const VARIANTS: Readonly<Record<ButtonVariant, string>> = {
+  primary: "border-transparent bg-ink text-bg hover:bg-ink/85 active:bg-ink/75 disabled:bg-ink/40",
+  quiet:
+    "border-line bg-surface text-ink shadow-quiet hover:border-line-strong hover:bg-surface-2 active:bg-surface-3",
+  ghost:
+    "border-transparent bg-transparent text-ink-2 hover:bg-ink/6 hover:text-ink active:bg-ink/10",
+}
+
+const SIZES: Readonly<Record<ButtonSize, string>> = {
+  sm: "h-8 gap-1.5 px-2.5 text-[0.8125rem]",
+  md: "h-10 gap-2 px-3.5 text-[0.875rem]",
+  icon: "size-10 justify-center",
+  "icon-sm": "size-8 justify-center",
+}
+
+/**
+ * The class of a control with the site's looks, for an element that is not a {@link Button} (a
+ * router link that looks like one). Hover, focus-visible and pressed states are part of it.
+ */
+export const buttonClass = (variant: ButtonVariant = "quiet", size: ButtonSize = "md"): string =>
+  cn(
+    "press inline-flex shrink-0 cursor-pointer items-center rounded-lg border font-semibold whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+    VARIANTS[variant],
+    SIZES[size],
+  )
 
 /** The props of {@link Button}. */
 export interface ButtonProps extends ComponentProps<typeof BaseButton> {
   readonly variant?: ButtonVariant
-  readonly size?: "sm" | "md" | "icon"
+  readonly size?: ButtonSize
 }
 
-const VARIANTS: Record<ButtonVariant, string> = {
-  solid: "bg-accent text-accent-ink border-transparent hover:brightness-110",
-  outline: "border-line bg-surface text-ink hover:bg-surface-2",
-  ghost: "border-transparent bg-transparent text-ink hover:bg-surface-2",
-}
-
-const SIZES = {
-  sm: "h-9 gap-1.5 px-3 text-sm",
-  md: "h-11 gap-2 px-4 text-sm",
-  icon: "size-11 justify-center",
-} as const
-
-/** A button with the site's looks; it is a real button, so Enter and Space work. */
-export function Button({ variant = "outline", size = "md", className, ...props }: ButtonProps) {
-  return (
-    <BaseButton
-      className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center rounded-lg border font-medium transition-[background-color,filter,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-50",
-        VARIANTS[variant],
-        SIZES[size],
-        className,
-      )}
-      {...props}
-    />
-  )
+/** The one button of the site; it is a real button, so Enter and Space work. */
+export function Button({ variant = "quiet", size = "md", className, ...props }: ButtonProps) {
+  return <BaseButton className={cn(buttonClass(variant, size), className)} {...props} />
 }

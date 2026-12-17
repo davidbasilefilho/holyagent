@@ -1,10 +1,11 @@
 /** @jsxImportSource react */
 import { QueryClientProvider } from "@tanstack/react-query"
-import { createContext, Suspense, use, useContext } from "react"
+import { createContext, Suspense, use, useContext, useEffect } from "react"
 import type { ReactNode } from "react"
 
 import type { Db } from "./boot.ts"
 import { hasVisited, loadDb } from "./client.ts"
+import { startLiveUpdates } from "./live.ts"
 
 const DbContext = createContext<Db | null>(null)
 
@@ -15,9 +16,13 @@ export const useDb = (): Db => {
   return db
 }
 
-/** Reads the opened database, suspending until it is open, and shares it with the pages below. */
+/**
+ * Reads the opened database, suspending until it is open, shares it with the pages below and keeps
+ * the evaluators' collections live for every viewer.
+ */
 function Opened({ children }: { readonly children: ReactNode }) {
   const db = use(loadDb())
+  useEffect(() => startLiveUpdates(db.collections), [db])
   return (
     <DbContext value={db}>
       <QueryClientProvider client={db.queryClient}>{children}</QueryClientProvider>

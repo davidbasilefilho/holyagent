@@ -1,164 +1,341 @@
 /** @jsxImportSource react */
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { Activity } from "react"
+import { IconArrowRight } from "@tabler/icons-react"
+import { createFileRoute, useNavigate, stripSearchParams } from "@tanstack/react-router"
+import { Fragment, useState, ViewTransition } from "react"
 
-import { CaptureCompare } from "../components/compare/capture-compare.tsx"
-import { ChangeSummary, CriterionChanges, GateChanges } from "../components/compare/changes.tsx"
+import { Delta, differenceOf } from "../components/delta.tsx"
+import { OriginLink } from "../components/origin-link.tsx"
+import {
+  ConditionMark,
+  ConditionName,
+  DuelCell,
+  GateMark,
+  SHOWN_CONDITIONS,
+  VerdictBadge,
+  verdictReason,
+} from "../components/outcome.tsx"
+import { Page, PageHead, Section } from "../components/page.tsx"
+import { RoundPicker } from "../components/round-picker.tsx"
+import { WIDTH_CHOICES } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
-import { Select } from "../components/ui/select.tsx"
+import { SplitView } from "../components/split-view.tsx"
+import { Callout } from "../components/ui/card.tsx"
+import { Segmented } from "../components/ui/segmented.tsx"
+import { STRETCH, Table, TableHead, Td, Th, Tr } from "../components/ui/table.tsx"
 import { useBenchmark } from "../db/hooks.ts"
-import { oneOf, oneOfNumber, text } from "../lib/search.ts"
-import { CONDITION_LABELS, CONDITIONS, VISIONS, WIDTHS } from "../shared/benchmark.ts"
-import type { RoundRow } from "../shared/data.ts"
+import { cn } from "../lib/cn.ts"
+import { useHideInvalid } from "../lib/preferences.ts"
+import { comparisonOf, latestOf, parseRounds, visibleRounds } from "../lib/rounds.ts"
+import { criterionLabel } from "../lib/rubric.ts"
+import { oneOfNumber } from "../lib/search.ts"
+import { CONDITION_LABELS, GATE_LABELS, GATES, VISIONS, WIDTHS } from "../shared/benchmark.ts"
+import type { Condition } from "../shared/benchmark.ts"
+import type { RoundRow, RunRow } from "../shared/data.ts"
+import { CRITERION_IDS } from "../shared/rubric.ts"
+import type { CriterionId } from "../shared/rubric.ts"
 
 /**
- * Version over version: two rounds of one condition, criterion by criterion, gate by gate and
- * capture by capture.
+ * Round over round, both conditions side by side. The search names the picked rounds; one picked
+ * round is compared with the round before it, several with each other, oldest first.
  */
 export const Route = createFileRoute("/compare")({
   validateSearch: (search: Record<string, unknown>) => ({
-    from: text(search.from, ""),
-    to: text(search.to, ""),
-    condition: oneOf(search.condition, CONDITIONS, "holyagent"),
+    rounds: typeof search.rounds === "string" ? search.rounds : "",
     vision: oneOfNumber(search.vision, VISIONS, 1),
     width: oneOfNumber(search.width, WIDTHS, 1280),
   }),
+  // Defaults stay out of the address, so a plain link is already the canonical one.
+  search: { middlewares: [stripSearchParams({ rounds: "", vision: 1, width: 1280 })] },
   component: ComparePage,
 })
 
-/** The default pair: the latest round and the one before it, so the page opens on the newest change. */
-const defaultPair = (rounds: ReadonlyArray<RoundRow>): readonly [string, string] => {
-  const newest = rounds.toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))
-  return [newest[1]?.id ?? newest[0]?.id ?? "", newest[0]?.id ?? ""]
+/** A run of one condition in one round. */
+const runIn = (runs: ReadonlyArray<RunRow>, round: string, condition: Condition) =>
+  runs.find((run) => run.round === round && run.condition === condition)
+
+/** Values across the compared rounds, oldest first, with arrows between them. */
+function Trail({ values }: { readonly values: ReadonlyArray<number | null> }) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 t-num">
+      {values.map((value, index) => (
+        <Fragment key={index}>
+          <IconArrowRight
+            aria-label="to"
+            size={13}
+            className={cn("text-ink-3", index === 0 && "hidden")}
+          />
+          <span
+            className={cn(index === values.length - 1 ? "font-semibold text-ink" : "text-ink-2")}>
+            {value ?? "none"}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  )
 }
 
 function ComparePage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { rounds, runs, ready } = useBenchmark()
-  const [fallbackFrom, fallbackTo] = defaultPair(rounds)
-  const from = search.from === "" ? fallbackFrom : search.from
-  const to = search.to === "" ? fallbackTo : search.to
-  const condition = search.condition
-  const before = runs.find((run) => run.round === from && run.condition === condition)
-  const after = runs.find((run) => run.round === to && run.condition === condition)
-  const fromRound = rounds.find((round) => round.id === from)
-  const toRound = rounds.find((round) => round.id === to)
-  const invalid = [fromRound, toRound].filter((round) => round?.invalid != null)
+  const hideInvalid = useHideInvalid()
+  const shown = visibleRounds(rounds, hideInvalid)
+  const asked = parseRounds(search.rounds)
+  const picked = asked.length > 0 ? asked : [latestOf(shown)?.id ?? ""]
+  const compared = comparisonOf(picked, shown)
+  const first = compared[0]
+  const last = compared.at(-1)
+  const invalid = compared.filter((round) => round.invalid !== null)
+  const [split, setSplit] = useState(50)
   const set = (patch: Partial<typeof search>) =>
-    void navigate({ search: (previous) => ({ ...previous, from, to, ...patch }), replace: true })
-  const roundChoices = rounds
-    .toSorted((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .map((round) => ({
-      value: round.id,
-      label: round.invalid === null ? round.id : `${round.id} (invalid)`,
-    }))
+    void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
+  const value = (round: RoundRow, condition: Condition, criterion: CriterionId) =>
+    runIn(runs, round.id, condition)?.criterionMeans?.[criterion] ?? null
+  const key = compared.map((round) => round.id).join(",")
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight">Compare versions</h1>
-        <p className="max-w-prose text-ink-2">
-          Pick two rounds and one condition to see what moved between them: the run mean, each
-          criterion, each gate and the captures themselves.
+    <Page className="flex flex-col gap-10">
+      <PageHead
+        title="Compare"
+        lead="Pick one round to see it against the round before it, or several to follow them in order."
+      />
+      <div className="sticky top-14 z-20 -mx-4 flex flex-col gap-2 bg-bg/90 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8">
+        {ready ? (
+          <RoundPicker
+            rounds={shown}
+            picked={picked}
+            onChange={(next) => set({ rounds: next.join(",") })}
+          />
+        ) : (
+          <Block className="h-9 w-80" />
+        )}
+        <p role="status" className="t-label font-normal">
+          {compared.length === 0
+            ? "Pick a round."
+            : compared.length === 1
+              ? `${compared[0]?.id} has no earlier round to compare with.`
+              : picked.length === 1
+                ? `${last?.id} against ${first?.id}, the round before it.`
+                : `${compared.length} rounds, oldest first.`}
         </p>
       </div>
 
-      <Activity mode={ready ? "hidden" : "visible"}>
-        <div className="flex flex-col gap-3">
-          <Block className="h-12 max-w-xl" />
-          <Block className="h-48" />
+      <Callout
+        tone="error"
+        title={
+          invalid.length === 1
+            ? "An invalid round is in this comparison"
+            : "Invalid rounds are in this comparison"
+        }
+        className={cn(invalid.length === 0 && "hidden")}>
+        {invalid.map((round) => round.id).join(" and ")}: its sessions were lost, so a change from
+        or to it says nothing about HolyAgent. Hide invalid rounds from the header to leave them out
+        everywhere.
+      </Callout>
+
+      <ViewTransition key={key} enter="vt-swap" exit="vt-swap" default="none">
+        <div className="flex flex-col gap-14">
+          <Section id="outcomes" title="Outcome of each round">
+            <Table label="Outcome of each compared round">
+              <TableHead>
+                <Th>Round</Th>
+                <Th>HolyAgent and baseline</Th>
+                <Th className="max-md:hidden">Verdict</Th>
+                {SHOWN_CONDITIONS.map((condition) => (
+                  <Th key={condition} align="end" className="max-sm:hidden">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ConditionMark condition={condition} />
+                      {CONDITION_LABELS[condition]} change
+                    </span>
+                  </Th>
+                ))}
+              </TableHead>
+              <tbody>
+                {compared.map((round, index) => {
+                  const before = compared[index - 1]
+                  return (
+                    <Tr key={round.id} interactive>
+                      <Td lead>
+                        <OriginLink
+                          to="/rounds/$round"
+                          params={{ round: round.id }}
+                          data-stretch=""
+                          className={cn("font-semibold whitespace-nowrap", STRETCH)}>
+                          {round.id}
+                        </OriginLink>
+                      </Td>
+                      <Td className="w-[32%] max-sm:basis-full">
+                        <DuelCell round={round} />
+                      </Td>
+                      <Td className="max-md:hidden">
+                        <div className="flex flex-col items-start gap-1.5">
+                          <VerdictBadge verdict={round.verdict} />
+                          <span className="t-label font-normal">{verdictReason(round)}</span>
+                        </div>
+                      </Td>
+                      {SHOWN_CONDITIONS.map((condition) => (
+                        <Td
+                          key={condition}
+                          align="end"
+                          label={`${CONDITION_LABELS[condition]} change`}>
+                          <Delta
+                            delta={
+                              before === undefined
+                                ? null
+                                : differenceOf(before.scores[condition], round.scores[condition])
+                            }
+                          />
+                        </Td>
+                      ))}
+                    </Tr>
+                  )
+                })}
+              </tbody>
+            </Table>
+          </Section>
+
+          <Section id="criteria" title="Criteria, mean of the five visions">
+            <Table label="Criterion means across the compared rounds">
+              <TableHead>
+                <Th>Criterion</Th>
+                {SHOWN_CONDITIONS.map((condition) => (
+                  <Th key={condition} className="w-[34%]">
+                    <ConditionName condition={condition} className="text-ink" />
+                  </Th>
+                ))}
+              </TableHead>
+              <tbody>
+                {CRITERION_IDS.map((criterion) => (
+                  <Tr key={criterion}>
+                    <Td lead className="font-semibold">
+                      {criterionLabel(criterion)}
+                    </Td>
+                    {SHOWN_CONDITIONS.map((condition) => {
+                      const values = compared.map((round) => value(round, condition, criterion))
+                      return (
+                        <Td
+                          key={condition}
+                          label={CONDITION_LABELS[condition]}
+                          className="max-sm:basis-full">
+                          <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                            <Trail values={values} />
+                            <Delta delta={differenceOf(values[0], values.at(-1))} />
+                          </span>
+                        </Td>
+                      )
+                    })}
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </Section>
+
+          <Section id="gates" title="Gates">
+            <Table label="Gates across the compared rounds">
+              <TableHead>
+                <Th>Gate</Th>
+                {compared.map((round) => (
+                  <Th key={round.id}>{round.id}</Th>
+                ))}
+              </TableHead>
+              <tbody>
+                {GATES.map((gate) => (
+                  <Tr key={gate}>
+                    <Td lead className="font-semibold">
+                      {GATE_LABELS[gate]}
+                    </Td>
+                    {compared.map((round) => (
+                      <Td key={round.id} label={round.id} className="max-sm:basis-full">
+                        <span className="flex flex-wrap gap-x-4 gap-y-1">
+                          {SHOWN_CONDITIONS.map((condition) => (
+                            <span
+                              key={condition}
+                              className="inline-flex items-center gap-1.5 text-[0.8125rem] whitespace-nowrap text-ink-2">
+                              <ConditionMark condition={condition} />
+                              {CONDITION_LABELS[condition]}
+                              <GateMark
+                                compact
+                                status={
+                                  runIn(runs, round.id, condition)?.gates[gate].status ?? "skipped"
+                                }
+                              />
+                            </span>
+                          ))}
+                        </span>
+                      </Td>
+                    ))}
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
+          </Section>
+
+          <Section
+            id="captures"
+            title={
+              <>
+                Vision {search.vision}, <span className="whitespace-nowrap">{first?.id}</span>{" "}
+                against <span className="whitespace-nowrap">{last?.id}</span>
+              </>
+            }
+            aside={
+              <>
+                <Segmented
+                  label="Vision"
+                  value={String(search.vision)}
+                  onValueChange={(next) => set({ vision: Number(next) })}
+                  choices={VISIONS.map((vision) => ({
+                    value: String(vision),
+                    label: String(vision),
+                  }))}
+                />
+                <Segmented
+                  label="Capture width"
+                  iconOnly
+                  value={String(search.width)}
+                  onValueChange={(next) => set({ width: Number(next) })}
+                  choices={WIDTH_CHOICES}
+                />
+              </>
+            }>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {SHOWN_CONDITIONS.map((condition) => {
+                const file = (round: RoundRow | undefined) =>
+                  round === undefined
+                    ? undefined
+                    : runIn(runs, round.id, condition)?.captures.find(
+                        (capture) =>
+                          capture.vision === search.vision && capture.width === search.width,
+                      )
+                return (
+                  <figure key={condition} className="flex min-w-0 flex-col gap-2">
+                    <figcaption>
+                      <ConditionName condition={condition} />
+                    </figcaption>
+                    <SplitView
+                      crop
+                      position={split}
+                      onPosition={setSplit}
+                      label={`${CONDITION_LABELS[condition]}, vision ${search.vision}: ${first?.id} against ${last?.id}`}
+                      before={{
+                        src: file(first)?.url,
+                        alt: `${CONDITION_LABELS[condition]} vision ${search.vision} in ${first?.id}`,
+                        label: first?.id ?? "",
+                      }}
+                      after={{
+                        src: file(last)?.url,
+                        alt: `${CONDITION_LABELS[condition]} vision ${search.vision} in ${last?.id}`,
+                        label: last?.id ?? "",
+                      }}
+                      className="shadow-quiet ring-1 ring-line"
+                    />
+                  </figure>
+                )
+              })}
+            </div>
+          </Section>
         </div>
-      </Activity>
-
-      <Activity mode={ready ? "visible" : "hidden"}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:max-w-3xl">
-          <Select
-            label="Earlier round"
-            value={from}
-            onValueChange={(value) => set({ from: value })}
-            choices={roundChoices}
-          />
-          <Select
-            label="Later round"
-            value={to}
-            onValueChange={(value) => set({ to: value })}
-            choices={roundChoices}
-          />
-          <Select
-            label="Condition"
-            value={condition}
-            onValueChange={(value) => set({ condition: oneOf(value, CONDITIONS, "holyagent") })}
-            choices={CONDITIONS.map((candidate) => ({
-              value: candidate,
-              label: CONDITION_LABELS[candidate],
-            }))}
-          />
-        </div>
-
-        <Activity mode={invalid.length > 0 ? "visible" : "hidden"}>
-          <p role="note" className="mt-6 max-w-3xl rounded-xl border border-fail p-4 text-sm">
-            <strong className="font-semibold">An invalid round is in this comparison.</strong> Its
-            scores are the judge-free zeros of a round whose sessions were lost, so a change from or
-            to it says nothing about HolyAgent.
-          </p>
-        </Activity>
-
-        <section aria-labelledby="moved" className="mt-8 flex flex-col gap-4">
-          <h2 id="moved" className="text-lg font-semibold">
-            What moved
-          </h2>
-          <ChangeSummary before={before} after={after} />
-        </section>
-
-        <section aria-labelledby="by-criterion" className="mt-10 flex flex-col gap-4">
-          <h2
-            id="by-criterion"
-            className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
-            Criteria
-            <span className="text-sm font-normal text-ink-2">
-              mean of the five visions, 0 to 1000
-            </span>
-          </h2>
-          <CriterionChanges before={before} after={after} />
-        </section>
-
-        <section aria-labelledby="by-gate" className="mt-10 flex flex-col gap-4">
-          <h2 id="by-gate" className="text-lg font-semibold">
-            Gates
-          </h2>
-          <GateChanges before={before} after={after} />
-        </section>
-
-        <section aria-labelledby="captures" className="mt-10 flex flex-col gap-4">
-          <h2 id="captures" className="text-lg font-semibold">
-            Captures, before and after
-          </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:max-w-xl">
-            <Select
-              label="Vision"
-              value={String(search.vision)}
-              onValueChange={(value) => set({ vision: oneOfNumber(value, VISIONS, 1) })}
-              choices={VISIONS.map((vision) => ({
-                value: String(vision),
-                label: `Vision ${vision}`,
-              }))}
-            />
-            <Select
-              label="Width"
-              value={String(search.width)}
-              onValueChange={(value) => set({ width: oneOfNumber(value, WIDTHS, 1280) })}
-              choices={WIDTHS.map((width) => ({ value: String(width), label: `${width} px` }))}
-            />
-          </div>
-          <CaptureCompare
-            before={before}
-            after={after}
-            vision={search.vision}
-            width={search.width}
-          />
-        </section>
-      </Activity>
-    </div>
+      </ViewTransition>
+    </Page>
   )
 }
