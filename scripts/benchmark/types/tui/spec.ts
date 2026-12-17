@@ -1,0 +1,58 @@
+import { renderTuiRubric, TUI_CRITERIA, TUI_RUBRIC } from "../../rubrics/tui-v1.ts"
+import type { TypeSpec } from "../contract.ts"
+
+/** The terminal capture's gates, in the order they are shown. */
+export const TUI_GATES = [
+  { id: "build", label: "Build", passes: "`bun run build` exits 0" },
+  { id: "typecheck", label: "Type check", passes: "`bun run typecheck` exits 0" },
+  { id: "lint", label: "Lint", passes: "`bun run lint` exits 0" },
+  {
+    id: "runtime",
+    label: "No crash or uncaught error",
+    passes:
+      "Every vision loads and renders at 80x24, 120x40 and 160x50 and through the scripted interaction with no thrown error, uncaught exception, unhandled rejection or `console.error`",
+  },
+  {
+    id: "frames",
+    label: "No garbage in a frame",
+    passes:
+      "Every frame is exactly its terminal's size and holds no control character, escape sequence, leaked SGR or mode code, or replacement character",
+  },
+  {
+    id: "visions",
+    label: "Five visions present, distinct",
+    passes:
+      "Each vision is no starter placeholder, shows some text at every size, and the five render differently at 160x50",
+  },
+] as const
+
+/** The terminal sizes, in cells, each vision is rendered at. */
+export const TUI_SIZES = [
+  { width: 80, height: 24, unit: "cell" },
+  { width: 120, height: 40, unit: "cell" },
+  { width: 160, height: 50, unit: "cell" },
+] as const
+
+/**
+ * The terminal type: an OpenTUI app with Solid, run with Bun, whose five visions are rendered
+ * headless by OpenTUI's own test renderer and replayed in Geist Mono.
+ */
+export const tui = {
+  id: "tui",
+  label: "Terminal app",
+  promptVersion: "tide-tui-v1",
+  starterVersion: "tui-v1",
+  judgePromptVersion: "judge-tui-v1",
+  rubric: { version: TUI_RUBRIC, criteria: TUI_CRITERIA, render: renderTuiRubric },
+  pinnedHashes: {
+    "tide-tui-v1": "2e6d2036aef6813f288313f4391bdf453de464eaaea29ce1ef96b3b32812d0af",
+    "tui-v1": "bbb4283d9d96566732e80afb633400219ea0d4bf56a4163d7cf8b06069dc83dc",
+    "judge-tui-v1": "83c23945ab73f3b266de762c67965a2a61bc2a8d833ded516dab9e8714e24433",
+  },
+  holyagentSkill: "holyagent:tui-design",
+  baselineSkill: "frontend-design:frontend-design",
+  sandboxHosts: [],
+  gates: TUI_GATES,
+  sizes: TUI_SIZES,
+  output: { directory: "dist", site: false },
+} as const satisfies TypeSpec

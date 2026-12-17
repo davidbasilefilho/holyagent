@@ -248,7 +248,9 @@ describe("decoding a score file", () => {
     const refused = async (change: Record<string, unknown>) =>
       (await failure(decode(anEvaluation(change)))).message
     expect(await refused({ rubric: "web-v2" })).toContain('["rubric"]')
-    expect(await refused({ category: "tui" })).toContain('["category"]')
+    expect(await refused({ category: "print" })).toContain('["category"]')
+    expect(await refused({ category: "tui" })).toContain("tui-v1 rubric")
+    expect(await refused({ rubric: "tui-v1" })).toContain("web-v1 rubric")
     expect(await refused({ evaluator: { kind: "model", id: "j" } })).toContain('["kind"]')
   })
 
@@ -272,6 +274,29 @@ describe("decoding a score file", () => {
         .message,
     ).toContain("one width")
     await decoded(withNote({ criterion: "layout", region, widths: [375] }))
+  })
+
+  test("a terminal evaluation is scored on tui-v1, and its notes name terminal sizes, not widths", async () => {
+    const withNote = (elementNote: Record<string, unknown>) => {
+      const run = aRun("A")
+      run.visions[0]!.elementNotes = [{ element: "e", note: "n", ...elementNote }] as never
+      return anEvaluation({ category: "tui", rubric: "tui-v1", runs: [run] })
+    }
+    const region = { x: 0, y: 0, width: 10, height: 10 }
+    const note = (await decoded(withNote({ criterion: "layout", sizes: ["80x24", "160x50"] })))
+      .runs[0]?.visions[0]?.elementNotes[0]
+    expect(note?.sizes).toEqual(["80x24", "160x50"])
+    await decoded(withNote({ criterion: "layout", region, sizes: ["120x40"] }))
+    const refused = async (elementNote: Record<string, unknown>) =>
+      (await failure(decode(withNote(elementNote)))).message
+    expect(await refused({ criterion: "layout", sizes: ["80"] })).toContain('["sizes"][0]')
+    expect(await refused({ criterion: "layout", sizes: [] })).toContain('["sizes"]')
+    expect(await refused({ criterion: "layout", widths: [375], sizes: ["80x24"] })).toContain(
+      "not both",
+    )
+    expect(await refused({ criterion: "layout", region, sizes: ["80x24", "120x40"] })).toContain(
+      "one capture",
+    )
   })
 
   test("refuses a run listed twice, no run at all and a blinding that does not name the runs", async () => {

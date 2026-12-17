@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { parseArgs } from "node:util"
 
 import { RUN_OPTIONS } from "./main.ts"
+import { DEFAULT_TYPE, isTypeId } from "./types/registry.ts"
 
 describe("the run command's defaults", () => {
   const { values } = parseArgs({ args: [], options: RUN_OPTIONS, strict: true })
@@ -33,5 +34,14 @@ describe("the run command's defaults", () => {
     }).values
     expect(given["timeout-minutes"]).toBe("120")
     expect(given["max-wait-minutes"]).toBe("0")
+  })
+
+  test("a round is of the web type unless --type names another registered one", () => {
+    expect(values.type).toBe(DEFAULT_TYPE)
+    expect(DEFAULT_TYPE).toBe("web")
+    const given = parseArgs({ args: ["--type", "tui"], options: RUN_OPTIONS, strict: true }).values
+    expect(given.type).toBe("tui")
+    expect(isTypeId(given.type)).toBe(true)
+    expect(isTypeId("print")).toBe(false)
   })
 })

@@ -28,6 +28,7 @@ import {
   TELEMETRY_DIR,
   writeRoundTelemetry,
 } from "./store.ts"
+import type { TypeId } from "./types/registry.ts"
 
 /**
  * The folder, inside a HolyAgent run's workspace, that opts the run in to telemetry of its own: the
@@ -310,7 +311,7 @@ export const roundTelemetry = (out: string, round: string) =>
     const runs: Array<{
       readonly runId: string
       readonly condition: Condition
-      readonly category: "web"
+      readonly category: TypeId
       readonly repeat: number
       readonly status: "recorded" | "none" | "missing"
       readonly build: BuildIdentity | null

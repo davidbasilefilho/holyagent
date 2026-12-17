@@ -22556,6 +22556,7 @@ var package_default = {
   devDependencies: {
     "@anthropic-ai/claude-code": "^2.0.0",
     "@axe-core/playwright": "^4.0.0",
+    "@fontsource-variable/geist-mono": "^5.0.0",
     "@opentui/core": "^0.9.0",
     "@opentui/solid": "^0.9.0",
     "@types/bun": "^1.0.0",

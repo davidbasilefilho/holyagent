@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "printWidth": 100,
+  "sortImports": true,
+  "ignorePatterns": ["dist", "bun.lock", "tsconfig.json"]
+}

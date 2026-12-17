@@ -2,13 +2,12 @@ import { readFile, rename } from "node:fs/promises"
 import { join, resolve, sep } from "node:path"
 
 import AxeBuilder from "@axe-core/playwright"
-import { $ } from "bun"
 import { Effect } from "effect"
 import { type Browser, chromium, type Page } from "playwright"
 
 import { sha256 } from "./assets.ts"
 import { BenchmarkFile, CaptureFailed } from "./errors.ts"
-import { type CaptureReport, type Gate, type GateName, VISION_COUNT, WIDTHS } from "./schema.ts"
+import { type Gate, VISION_COUNT, type WebCaptureReport, WIDTHS } from "./schema.ts"
 import { CAPTURES_DIR, ensureDirectory, removePath } from "./store.ts"
 
 /** The project scripts the command gates run; the starter defines all three. */
@@ -33,7 +32,8 @@ export interface CaptureOptions {
 }
 
 const DEFAULT_SCRIPTS: GateScripts = { build: "build", typecheck: "typecheck", lint: "lint" }
-const LOG_DIRECTORY = "logs"
+/** The folder, inside a run's folder, the gates' whole output is kept in. */
+export const LOG_DIRECTORY = "logs"
 const SETTLE_MS = 500
 const TAIL_LINES = 12
 const FINDING_LIMIT = 20
@@ -41,42 +41,148 @@ const FINDING_LIMIT = 20
 /** The address of a vision's page: a route of the static export, `/vision/<n>/`. */
 export const visionPath = (vision: number) => `/vision/${vision}/`
 
-const iso = (now: () => Date) =>
+/** A time as a record writes it: ISO 8601 in UTC, to the second. */
+export const iso = (now: () => Date) =>
   now()
     .toISOString()
     .replace(/\.\d+Z$/, "Z")
 
 const tail = (text: string) => text.trim().split("\n").slice(-TAIL_LINES)
 
+/** How long a project script (build, type-check, lint) may run before its gate fails. */
+export const COMMAND_TIMEOUT_MS = 10 * 60_000
+
+/** How long the output pipes of a process that ended are read before they are given up on. */
+const DRAIN_MS = 2000
+
+/** A time limit as the gates word it: "600 s". */
+export const seconds = (ms: number) => `${ms / 1000} s`
+
+/** What {@link runLimited} found when its process ended. */
+export interface LimitedRun {
+  /** The exit code; null when a signal ended the process. */
+  readonly code: number | null
+  /** The signal that ended it, when one did. */
+  readonly signal: string | null
+  /** Whether the time limit ran out and the process group was killed for it. */
+  readonly timedOut: boolean
+  /** Standard output and standard error, in the order they arrived per stream. */
+  readonly output: string
+}
+
+/** Reads a stream to its end into text, keeping what arrived so far where a caller can see it. */
+const collect = (stream: ReadableStream<Uint8Array>, into: Array<string>) => {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  const done = (async () => {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) return
+      into.push(decoder.decode(chunk.value, { stream: true }))
+    }
+  })().catch(() => undefined)
+  return { done, cancel: () => reader.cancel().catch(() => undefined) }
+}
+
+/**
+ * Runs a command in `cwd` for at most `timeoutMs` and gives how it ended, with its output. The
+ * process leads a process group of its own, so on the limit, and again when it ends, the whole
+ * group is killed: a background child it started neither outlives it nor holds the output pipes
+ * open, which would make the reads wait for that child (the Bun Shell and `Bun.spawn`'s own timeout
+ * stop only the process itself). A process that left the group is still not waited for: the pipes
+ * are read for at most a short while after the process ends. Where there are no process groups
+ * (Windows), only the process itself is killed.
+ */
+export const runLimited = async (
+  cmd: ReadonlyArray<string>,
+  cwd: string,
+  timeoutMs: number,
+): Promise<LimitedRun> => {
+  const grouped = process.platform !== "win32"
+  const child = Bun.spawn({
+    cmd: [...cmd],
+    cwd,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    detached: grouped,
+  })
+  const killGroup = () => {
+    try {
+      process.kill(grouped ? -child.pid : child.pid, "SIGKILL")
+    } catch {
+      // The group is gone already, or the process could not be signalled.
+    }
+  }
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    killGroup()
+  }, timeoutMs)
+  const out: Array<string> = []
+  const err: Array<string> = []
+  const readers = [collect(child.stdout, out), collect(child.stderr, err)]
+  const code = await child.exited
+  clearTimeout(timer)
+  killGroup()
+  const drained = Promise.all(readers.map((reader) => reader.done))
+  let drainTimer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    drained,
+    new Promise<void>((resolve) => {
+      drainTimer = setTimeout(resolve, DRAIN_MS)
+    }),
+  ])
+  clearTimeout(drainTimer)
+  for (const reader of readers) void reader.cancel()
+  return {
+    code: child.signalCode === null ? code : null,
+    signal: child.signalCode === null ? null : String(child.signalCode),
+    timedOut,
+    output: `${out.join("")}${err.join("")}`,
+  }
+}
+
 /**
  * Runs one project script (`bun run <script>`) in the workspace, keeps its whole output in the
- * run's logs and returns the gate: pass on exit 0, otherwise fail with the tail of the output.
+ * run's logs as `<name>.log` and returns the gate: pass on exit 0, otherwise fail with the tail of
+ * the output; a script that runs past `timeoutMs` is killed with its children and fails the gate
+ * saying so. Every type's build, type-check and lint gates are this.
  */
-const commandGate = (workspace: string, logs: string, name: GateName, script: string) =>
+export const commandGate = (
+  workspace: string,
+  logs: string,
+  name: string,
+  script: string,
+  timeoutMs: number = COMMAND_TIMEOUT_MS,
+) =>
   Effect.gen(function* () {
     const started = performance.now()
     const result = yield* Effect.tryPromise({
-      try: () => $`bun run ${script}`.cwd(workspace).quiet().nothrow(),
+      try: () => runLimited([process.execPath, "run", script], workspace, timeoutMs),
       catch: (cause) =>
         new CaptureFailed({ detail: `cannot run bun run ${script}: ${String(cause)}` }),
     })
-    const output = `${result.stdout.toString()}${result.stderr.toString()}`
     yield* Effect.tryPromise({
-      try: () => Bun.write(join(logs, `${name}.log`), output),
+      try: () => Bun.write(join(logs, `${name}.log`), result.output),
       catch: (cause) => new BenchmarkFile({ path: join(logs, `${name}.log`), cause }),
     })
-    const passed = result.exitCode === 0
+    const passed = result.code === 0 && !result.timedOut
+    const why = result.timedOut
+      ? `bun run ${script} was stopped after ${seconds(timeoutMs)}, the time limit for a command`
+      : result.signal !== null
+        ? `bun run ${script} was ended by ${result.signal}`
+        : `bun run ${script} exited ${result.code}`
     return {
       status: passed ? "pass" : "fail",
-      summary: passed
-        ? `bun run ${script} exited 0`
-        : `bun run ${script} exited ${result.exitCode}`,
-      findings: passed ? [] : tail(output),
+      summary: passed ? `bun run ${script} exited 0` : why,
+      findings: passed ? [] : [...(result.timedOut ? [why] : []), ...tail(result.output)],
       durationMs: Math.round(performance.now() - started),
     } satisfies Gate
   })
 
-const skipped = (summary: string): Gate => ({
+/** A gate that could not run, with why; it counts as not passed. */
+export const skipped = (summary: string): Gate => ({
   status: "skipped",
   summary,
   findings: [],
@@ -394,7 +500,7 @@ export const captureRun = (options: CaptureOptions) =>
           }),
         )
       : undefined
-    const report: CaptureReport = {
+    const report: WebCaptureReport = {
       schemaVersion: 1,
       runId: options.runId,
       startedAt,
@@ -418,7 +524,7 @@ export const captureRun = (options: CaptureOptions) =>
   })
 
 /** Reads a text file; used by tests to compare a log. */
-export const readLog = (runDirectory: string, gate: GateName) =>
+export const readLog = (runDirectory: string, gate: string) =>
   Effect.tryPromise({
     try: () => readFile(join(runDirectory, LOG_DIRECTORY, `${gate}.log`), "utf8"),
     catch: (cause) => new BenchmarkFile({ path: gate, cause }),

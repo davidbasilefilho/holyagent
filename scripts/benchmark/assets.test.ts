@@ -164,7 +164,7 @@ describe("HolyAgent at a named commit", () => {
 describe("the fresh workspace", () => {
   test("is a copy of the starter in its own git repository with one commit, without generated folders", async () => {
     await scratch(async (dir) => {
-      const starter = join(dir, "starter")
+      const starter = join(dir, "web")
       await cp(join(BENCHMARK_DIRECTORY, "fixtures", "app"), starter, { recursive: true })
       await mkdir(join(starter, "node_modules", "left-over"), { recursive: true })
       await mkdir(join(starter, "dist"), { recursive: true })

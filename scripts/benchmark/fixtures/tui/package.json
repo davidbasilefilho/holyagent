@@ -1,0 +1,11 @@
+{
+  "name": "benchmark-fixture-tui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "start": "bun src/main.tsx",
+    "typecheck": "bun check.ts",
+    "lint": "bun check.ts"
+  }
+}
