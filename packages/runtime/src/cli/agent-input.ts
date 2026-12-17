@@ -31,6 +31,9 @@ const DRAFT_NOTES = [
   "--serves <c1,c3> names the goal criteria of the Intent this Assignment serves (comma-separated or repeated). An id the Intent does not hold, or any id on an Intent without a goal, is refused. Accepting the Assignment then needs an evidence line for each, by its id or text.",
 ]
 
+const SHIP_NOTE =
+  "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first."
+
 const GOAL_NOTES = [
   "Goal criteria: --criterion '<text>' (repeatable) is the user's own and is stored exactly as given; --addition '<text>:checkable|guardrail' (repeatable) is yours and must say why. Ids c1, c2... go out in order and are never reused. Two criteria whose text differs only in case, spacing, hyphens, underscores or trailing punctuation are duplicates and are refused.",
   "A criterion is judged as a check unless its text starts with a marker, `[<kind>]` or `[<kind>|<threshold>]` where kind is metric, check, rubric or observation, for example --criterion '[metric|p95 -10%] p95 latency of /search'. The marker is not part of the text; text without one is stored verbatim, colons included. The same marker works in --addition's text before its why: '[metric] p95 latency:guardrail'.",
@@ -40,16 +43,21 @@ const GOAL_NOTES = [
 const usages: Readonly<Record<string, AgentInputHelp>> = {
   "intent create": {
     usage:
-      "intent create --objective <text> [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
-    notes: ["Repeat --requirement to supply the binding requirements in order.", ...GOAL_NOTES],
+      "intent create --objective <text> [--ship <version|future|whenever>] [--requirement <text>...] [--criterion <text>...] [--addition <text:why>...] [--assumption <text>...]",
+    notes: [
+      "Repeat --requirement to supply the binding requirements in order.",
+      SHIP_NOTE,
+      ...GOAL_NOTES,
+    ],
   },
   "intent update": {
     usage:
-      "intent update [id] [--objective <text>] [--status <text>] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
+      "intent update [id] [--objective <text>] [--status <text>] [--ship <version|future|whenever> | --clear-ship] [--requirement <text>... | --clear-requirements | <requirement item flags>] [--criterion <text>...] [--addition <text:why>...] [--edit-criterion <cN=text>...] [--remove-criterion <cN>...] [--assumption <text>...] [<assumption item flags>] [--material] [--full]",
     notes: [
       "Names the Intent in use unless an id is given. Set at least one flag. --status replaces the Intent's one status (next action, open pull requests, blockers) and is not material. --requirement replaces the previous list. --material advances the Intent revision and makes older open work stale.",
       "Item flags edit one requirement or assumption without resending the list: --add-requirement <text>, --remove-requirement <exact text>, --remove-requirement-at <position>, --replace-requirement <position=new text> (assumptions: --assumption appends, and --remove-assumption, --remove-assumption-at and --replace-assumption work the same). Each is repeatable and positions count from 1 in the list as it was before the call. Several in one call apply together or not at all; an item named twice, a position outside the list, a text that matches none or several, or an edit that changes nothing is refused. Item flags with --requirement or --clear-requirements are ambiguous and refused.",
       "Any change to the goal criteria is material: add with --criterion '<text>' (it always adds) or --addition, edit with --edit-criterion 'c1=<new text>', change only its kind or threshold with --edit-criterion 'c1=[metric|p95 -20%]' (text after the marker replaces the text; what an edit does not name stays), remove with --remove-criterion c2, and pass --material (it moves the revision and clears the baseline). Editing or removing a user criterion without --material is refused, and so is an edit that changes nothing. Assumptions are not material.",
+      SHIP_NOTE,
       "Never edited, and refused with the reason: --id, --slug, --revision, --state, --close-reason, --created-at, --snooze, --parked, --goal, --baseline.",
       ...GOAL_NOTES,
     ],
@@ -299,11 +307,13 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
       {
         objective: one,
         requirement: many,
+        ship: one,
         ...goalFlags,
         ...(create
           ? {}
           : {
               status: one,
+              "clear-ship": toggle,
               material: toggle,
               full: toggle,
               "clear-requirements": toggle,
@@ -321,10 +331,14 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     const id = create ? undefined : yield* optionalIntentId(args, usage)
     const objective = value(args, "objective")
     const status = value(args, "status")
+    const ship = value(args, "ship")
+    const clearShip = args.switches.has("clear-ship")
     const requested = args.values["requirement"]
     const clear = args.switches.has("clear-requirements")
     const material = args.switches.has("material")
     if (create && objective === undefined) return yield* invalid(usage, "Missing --objective")
+    if (ship !== undefined && clearShip)
+      return yield* invalid(usage, "Use either --ship or --clear-ship")
     if (clear && requested !== undefined)
       return yield* invalid(usage, "Use either --requirement or --clear-requirements")
     const requirements = clear ? [] : requested
@@ -339,6 +353,8 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     if (
       objective === undefined &&
       status === undefined &&
+      ship === undefined &&
+      !clearShip &&
       requirements === undefined &&
       requirementEdit === undefined &&
       assumptionEdit === undefined &&
@@ -347,11 +363,12 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
     )
       return yield* invalid(
         usage,
-        "Supply --objective, --status, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
+        "Supply --objective, --status, --ship, --clear-ship, --requirement, --clear-requirements, --add-requirement, --remove-requirement, --remove-requirement-at, --replace-requirement, --criterion, --addition, --edit-criterion, --remove-criterion, --assumption, --remove-assumption, --remove-assumption-at, --replace-assumption, or --material",
       )
     const fields = {
       ...(objective === undefined ? {} : { objective }),
       ...(status === undefined ? {} : { status }),
+      ...(ship === undefined ? (clearShip ? { ship: null } : {}) : { ship }),
       ...(requirements === undefined ? {} : { requirements }),
       ...(requirementEdit === undefined ? {} : { editRequirements: requirementEdit }),
       ...(assumptionEdit === undefined ? {} : { editAssumptions: assumptionEdit }),
