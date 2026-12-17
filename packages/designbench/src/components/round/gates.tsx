@@ -1,5 +1,5 @@
-import { cn } from "../../lib/cn.ts"
 /** @jsxImportSource react */
+import { cn } from "../../lib/cn.ts"
 import { CONDITION_LABELS, GATE_LABELS, GATES } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
