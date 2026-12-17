@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -7,7 +7,13 @@ import { Effect } from "effect"
 import { chromium } from "playwright"
 
 import { BENCHMARK_DIRECTORY } from "./assets.ts"
-import { browserGates, captureRun, type BrowserObservations, type VisionLoad } from "./capture.ts"
+import {
+  browserGates,
+  captureRun,
+  commandGate,
+  type BrowserObservations,
+  type VisionLoad,
+} from "./capture.ts"
 import { VISION_COUNT, WIDTHS } from "./schema.ts"
 
 const FIXTURE = join(BENCHMARK_DIRECTORY, "fixtures", "app")
@@ -209,4 +215,73 @@ describe("capture without an app", () => {
     expect(report.screenshots).toEqual([])
     expect(report.video).toBeUndefined()
   }, 60_000)
+})
+
+describe("a project script as a gate", () => {
+  /** A workspace whose scripts are `scripts`, with its logs folder. */
+  const project = async (scripts: Record<string, string>, files: Record<string, string> = {}) => {
+    const dir = await mkdtemp(join(tmpdir(), "benchmark-gate-"))
+    const workspace = join(dir, "workspace")
+    const logs = join(dir, "logs")
+    await mkdir(workspace, { recursive: true })
+    await mkdir(logs, { recursive: true })
+    await writeFile(join(workspace, "package.json"), JSON.stringify({ scripts }))
+    for (const [name, text] of Object.entries(files)) await writeFile(join(workspace, name), text)
+    return { workspace, logs, cleanup: () => rm(dir, { recursive: true, force: true }) }
+  }
+  const gate = (workspace: string, logs: string, script: string, timeoutMs?: number) =>
+    Effect.runPromise(commandGate(workspace, logs, script, script, timeoutMs))
+
+  test("a script that exits 0 passes and one that fails keeps the tail of its output", async () => {
+    const { workspace, logs, cleanup } = await project({
+      good: "bun -e \"console.log('fine')\"",
+      bad: "bun -e \"console.log('broken'); process.exit(2)\"",
+    })
+    try {
+      expect(await gate(workspace, logs, "good")).toMatchObject({ status: "pass", findings: [] })
+      expect(await gate(workspace, logs, "bad")).toMatchObject({
+        status: "fail",
+        summary: "bun run bad exited 2",
+        findings: expect.arrayContaining(["broken"]),
+      })
+      expect(await readFile(join(logs, "bad.log"), "utf8")).toContain("broken")
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test.skipIf(process.platform === "win32")(
+    "a script that never ends fails its gate when the limit runs out, and its background child is killed",
+    async () => {
+      const { workspace, logs, cleanup } = await project(
+        { hang: "bun hang.ts" },
+        {
+          "hang.ts": `import { spawn } from "node:child_process"
+import { writeFileSync } from "node:fs"
+const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"], { stdio: "inherit" })
+writeFileSync("child.pid", String(child.pid))
+console.log("started")
+setInterval(() => {}, 1000)
+`,
+        },
+      )
+      try {
+        const started = performance.now()
+        const result = await gate(workspace, logs, "hang", 3000)
+        expect(performance.now() - started).toBeLessThan(15_000)
+        expect(result.status).toBe("fail")
+        expect(result.summary).toBe(
+          "bun run hang was stopped after 3 s, the time limit for a command",
+        )
+        expect(result.findings).toContain("started")
+        const pid = Number(await readFile(join(workspace, "child.pid"), "utf8"))
+        const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")
+        // Gone, or a zombie nothing has reaped yet.
+        expect(stat === "" || /^\d+ \(.*\) [ZX]/.test(stat)).toBe(true)
+      } finally {
+        await cleanup()
+      }
+    },
+    60_000,
+  )
 })

@@ -54,12 +54,12 @@ const lastAttemptMs = (manifest: Manifest) => {
 }
 
 /**
- * Finds a stored baseline run to use in place of a new one: a completed run of another round, whose
- * round is not marked invalid, that has its capture, that finished inside the time limit the new
- * run would have, and whose cell is the one wanted. The newest such run wins. When none qualifies,
- * the reason names the newest stored run of the same repeat and what differs, so a harness update
- * or a new skill revision shows as the cause. `invalidRounds` maps the rounds marked invalid to
- * why.
+ * Finds a stored baseline run to use in place of a new one: a completed run of the same type in
+ * another round, whose round is not marked invalid, that has its capture, that finished inside the
+ * time limit the new run would have, and whose cell is the one wanted. The newest such run wins.
+ * When none qualifies, the reason names the newest stored run of the same repeat and what differs,
+ * so a harness update or a new skill revision shows as the cause. `invalidRounds` maps the rounds
+ * marked invalid to why.
  */
 export const findReusable = (
   stored: ReadonlyArray<StoredRun>,
@@ -71,6 +71,7 @@ export const findReusable = (
   const candidates = stored.flatMap((run) =>
     "schemaVersion" in run.manifest &&
     run.manifest.condition === condition &&
+    run.manifest.cell.type === wanted.cell.type &&
     run.manifest.cell.repeat === wanted.cell.repeat &&
     run.round !== round
       ? [{ run, manifest: run.manifest }]

@@ -7,7 +7,7 @@ import { Effect } from "effect"
 
 import type { CaptureReport } from "./schema.ts"
 import { writeCapture, writeManifest } from "./store.ts"
-import { aCapture, aGate, aManifest } from "./testing.ts"
+import { aCapture, aGate, aManifest, aTuiCapture } from "./testing.ts"
 import { esc, startViewer } from "./viewer.ts"
 
 let out = ""
@@ -60,6 +60,24 @@ beforeAll(async () => {
     "baseline-web-r1",
     aManifest("baseline", { reusedFrom: { round: "r1", runId: "baseline-web-r1" } }),
   )
+  const terminal = (condition: "holyagent" | "baseline") =>
+    aManifest(condition, {
+      cell: {
+        ...aManifest(condition).cell,
+        type: "tui",
+        promptVersion: "tide-tui-v1",
+        starterVersion: "tui-v1",
+      },
+    })
+  const tuiFailing = aTuiCapture("x", "pass")
+  await store("r3", "holyagent-tui-r1", terminal("holyagent"), aTuiCapture("x", "pass"))
+  await store("r3", "baseline-tui-r1", terminal("baseline"), {
+    ...tuiFailing,
+    gates: {
+      ...tuiFailing.gates,
+      frames: aGate("fail", ["vision 3 at 80x24: row 2 holds a control character"]),
+    },
+  })
   await writeFile(join(out, "secret.txt"), "not served")
   await mkdir(join(out, "r1", "holyagent-web-r1", "workspace"), { recursive: true })
   await writeFile(join(out, "r1", "holyagent-web-r1", "workspace", "key.txt"), "not served")
@@ -82,8 +100,8 @@ describe("the results viewer", () => {
   test("lists runs by cell, with each run's exit, turns, cost and gate count", async () => {
     const { status, text } = await get("/")
     expect(status).toBe(200)
-    // Two cells: HolyAgent at its commit, and the baseline.
-    expect(text.match(/<h2>/g)).toHaveLength(2)
+    // Four cells: HolyAgent at its commit and the baseline, for web and for the terminal.
+    expect(text.match(/<h2>/g)).toHaveLength(4)
     expect(text).toContain("HolyAgent 0.5.0 @ aaaaaaaaa")
     expect(text).toContain("HolyAgent none")
     for (const id of ["holyagent-web-r1", "holyagent-web-r2", "baseline-web-r1", "baseline-web-r2"])
@@ -110,6 +128,25 @@ describe("the results viewer", () => {
     expect(text.match(/<video /g)).toHaveLength(2)
     expect(text).toContain("holyagent-web-r1")
     expect(text).toContain("baseline-web-r1")
+  })
+
+  test("shows two terminal runs with the terminal gates and a still per cell size", async () => {
+    const index = (await get("/")).text
+    expect(index).toContain("r3/holyagent-tui-r1")
+    expect(index).toContain("5/6 gates")
+    const { status, text } = await get(
+      `/compare?a=${encodeURIComponent("r3/holyagent-tui-r1")}&b=${encodeURIComponent("r3/baseline-tui-r1")}`,
+    )
+    expect(status).toBe(200)
+    expect(text).toContain("No crash or uncaught error")
+    expect(text).toContain("No garbage in a frame")
+    expect(text).not.toContain("No serious axe violation")
+    expect(text).toContain("row 2 holds a control character")
+    for (const size of ["80x24", "120x40", "160x50"]) {
+      expect(text).toContain(size)
+      expect(text).toContain(`/files/r3/holyagent-tui-r1/captures/vision-1-${size}.png`)
+    }
+    expect(text.match(/<video /g)).toHaveLength(2)
   })
 
   test("a reused run says which run it is", async () => {

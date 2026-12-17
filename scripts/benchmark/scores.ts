@@ -3,6 +3,7 @@ import { Effect, Schema } from "effect"
 import { RecordInvalid } from "./errors.ts"
 import { CRITERION_IDS, MAX_SCORE, WEB_RUBRIC } from "./rubrics/web-v1.ts"
 import { VISION_COUNT, WIDTHS } from "./schema.ts"
+import { RUBRICS, TYPES, typeSpec } from "./types/registry.ts"
 
 const Name = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/))
 const Text = Schema.String.check(Schema.isNonEmpty())
@@ -16,9 +17,12 @@ export const Score = Schema.Number.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_SCORE }),
 )
 
-/** The id of a criterion of the web rubric. */
+/**
+ * The id of a criterion: every type's rubric scores the same 15 ids (web-v1's), each read for the
+ * type (`types/contract.ts`).
+ */
 export const CriterionId = Schema.Literals(CRITERION_IDS)
-/** The id of a criterion of the web rubric. */
+/** The id of a criterion. */
 export type CriterionId = typeof CriterionId.Type
 
 /** One criterion's score for one vision, with the line of evidence behind it. */
@@ -31,7 +35,7 @@ export const CriterionScore = Schema.Struct({
 /** One criterion's score for one vision. */
 export type CriterionScore = typeof CriterionScore.Type
 
-/** A box on a capture, in pixels of the capture at the one width the note names. */
+/** A box on a capture, in pixels of the capture at the one width or size the note names. */
 export const Region = Schema.Struct({
   x: Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0)),
   y: Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0)),
@@ -70,6 +74,10 @@ export const ElementNote = Schema.Struct({
   criterion: CriterionId,
   note: Text,
   widths: Schema.optionalKey(Schema.Array(Schema.Literals(WIDTHS)).check(Schema.isMinLength(1))),
+  // The terminal sizes, as `80x24`, of a type captured in cells; `widths` is a web run's.
+  sizes: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isPattern(/^\d+x\d+$/))).check(Schema.isMinLength(1)),
+  ),
   rank: Schema.optionalKey(Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1))),
   optional: Schema.optionalKey(Schema.Boolean),
   selector: Schema.optionalKey(Text),
@@ -83,9 +91,11 @@ export const ElementNote = Schema.Struct({
   about: Schema.optionalKey(Reply),
 }).check(
   Schema.makeFilter((note) =>
-    note.region !== undefined && note.widths?.length !== 1
-      ? "a region is in pixels of one capture, so widths names that one width"
-      : undefined,
+    note.widths !== undefined && note.sizes !== undefined
+      ? "a note names web widths or terminal sizes, not both"
+      : note.region !== undefined && (note.widths ?? note.sizes)?.length !== 1
+        ? "a region is in pixels of one capture: give it one width or one size"
+        : undefined,
   ),
 )
 /** A remark about one element of one vision. */
@@ -144,8 +154,10 @@ export type EvaluatorKind = (typeof EVALUATOR_KINDS)[number]
  */
 export const Evaluation = Schema.Struct({
   schemaVersion: Schema.Literal(1),
-  category: Schema.Literal("web"),
-  rubric: Schema.Literal(WEB_RUBRIC),
+  /** The type of the runs scored; every run of a round is of one type. */
+  category: Schema.Literals(TYPES),
+  /** The rubric of that type (`web-v1` for web, `tui-v1` for the terminal). */
+  rubric: Schema.Literals(RUBRICS),
   evaluator: Schema.Struct({
     kind: Schema.Literals(EVALUATOR_KINDS),
     id: Name,
@@ -156,6 +168,9 @@ export const Evaluation = Schema.Struct({
   runs: Schema.Array(RunScores).check(Schema.isMinLength(1)),
 }).check(
   Schema.makeFilter((evaluation) => {
+    const rubric = typeSpec(evaluation.category).rubric.version
+    if (evaluation.rubric !== rubric)
+      return `a ${evaluation.category} evaluation is scored on the ${rubric} rubric`
     const runIds = evaluation.runs.map((run) => run.runId)
     if (new Set(runIds).size !== runIds.length) return "a run is listed once"
     if (evaluation.blinding !== undefined) {

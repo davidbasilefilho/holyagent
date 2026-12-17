@@ -197,7 +197,10 @@ export const preflightCondition = (
     const promptFile = join(dir, "prompt.md")
     const settingsFile = join(dir, SETTINGS_FILE)
     yield* writeText(promptFile, preflightPrompt(plan))
-    yield* writeText(settingsFile, sessionSettingsText(cache, config.toolchainDirs, plan.setup))
+    yield* writeText(
+      settingsFile,
+      sessionSettingsText(cache, config.toolchainDirs, plan.setup, config.sandboxHosts),
+    )
     yield* writeSetupPosture(workspace, plan.setup)
     yield* deps.log(`preflight ${plan.condition}: one short session on ${options.model}`)
     const outcome = yield* deps.harness

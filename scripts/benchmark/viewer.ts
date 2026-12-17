@@ -5,14 +5,17 @@ import { Effect } from "effect"
 import { BenchmarkUsage } from "./errors.ts"
 import {
   type CaptureReport,
+  captureType,
   type Cell,
-  GATE_LABELS,
-  GATES,
+  gateResults,
   type Manifest,
+  screenshotsOf,
+  sizeLabel,
   VISION_COUNT,
-  WIDTHS,
 } from "./schema.ts"
 import { listRuns, type StoredRun } from "./store.ts"
+import type { TypeGate } from "./types/contract.ts"
+import { typeSpec } from "./types/registry.ts"
 
 const ESCAPES: Readonly<Record<string, string>> = {
   "&": "&amp;",
@@ -64,17 +67,23 @@ const duration = (manifest: Manifest) => {
   return seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`
 }
 
-const gateCell = (capture: CaptureReport | undefined, gate: (typeof GATES)[number]) => {
+const gateCell = (capture: CaptureReport | undefined, gate: TypeGate) => {
   if (capture === undefined) return `<span class="skipped">not captured</span>`
-  const result = capture.gates[gate]
+  const result = gateResults(capture)[gate.id]
+  if (result === undefined) return `<span class="skipped">not recorded</span>`
   return `<span class="${result.status}" title="${esc(result.summary)}">${result.status}</span>`
 }
 
+/** The gates a capture of its type holds, in the order its spec shows them. */
+const gatesOf = (capture: CaptureReport) => typeSpec(captureType(capture)).gates
+
 const gateSummary = (capture: CaptureReport | undefined) => {
   if (capture === undefined) return `<span class="skipped">not captured</span>`
-  const passed = GATES.filter((gate) => capture.gates[gate].status === "pass").length
-  const cls = passed === GATES.length ? "pass" : "fail"
-  return `<span class="${cls}">${passed}/${GATES.length} gates</span>`
+  const gates = gatesOf(capture)
+  const results = gateResults(capture)
+  const passed = gates.filter((gate) => results[gate.id]?.status === "pass").length
+  const cls = passed === gates.length ? "pass" : "fail"
+  return `<span class="${cls}">${passed}/${gates.length} gates</span>`
 }
 
 /** The page that lists every run, grouped by cell, with a form that picks two to compare. */
@@ -156,34 +165,47 @@ const facts = (manifest: Manifest) => {
   return `<table>${rows.map(([name, value]) => `<tr><th>${esc(name)}</th><td>${esc(value)}</td></tr>`).join("")}</table>`
 }
 
-const findings = (capture: CaptureReport | undefined, gate: (typeof GATES)[number]) =>
-  capture === undefined || capture.gates[gate].findings.length === 0
-    ? ""
-    : `<pre>${esc(capture.gates[gate].findings.join("\n"))}</pre>`
+const findings = (capture: CaptureReport | undefined, gate: TypeGate) => {
+  const found = capture === undefined ? [] : (gateResults(capture)[gate.id]?.findings ?? [])
+  return found.length === 0 ? "" : `<pre>${esc(found.join("\n"))}</pre>`
+}
 
-const shots = (run: StoredRun, capture: CaptureReport | undefined, vision: number) =>
-  `<div class="shots">${WIDTHS.map((width) => {
-    const shot = capture?.screenshots.find((s) => s.vision === vision && s.width === width)
-    return shot === undefined
-      ? `<figure><figcaption>${width}px: none</figcaption></figure>`
-      : `<figure><a href="${fileUrl(run, shot.file)}"><img loading="lazy" src="${fileUrl(run, shot.file)}" alt="Vision ${vision} at ${width} pixels wide"></a><figcaption>${width}px</figcaption></figure>`
-  }).join("")}</div>`
+const shots = (
+  run: StoredRun & { manifest: Manifest },
+  capture: CaptureReport | undefined,
+  vision: number,
+) =>
+  `<div class="shots">${typeSpec(run.manifest.cell.type)
+    .sizes.map((size) => {
+      const label = sizeLabel(size)
+      const shot =
+        capture === undefined
+          ? undefined
+          : screenshotsOf(capture).find((s) => s.vision === vision && s.label === label)
+      return shot === undefined
+        ? `<figure><figcaption>${esc(label)}: none</figcaption></figure>`
+        : `<figure><a href="${fileUrl(run, shot.file)}"><img loading="lazy" src="${fileUrl(run, shot.file)}" alt="Vision ${vision} at ${esc(label)}"></a><figcaption>${esc(label)}</figcaption></figure>`
+    })
+    .join("")}</div>`
 
 /**
- * The page that shows two runs side by side: each one's cell and numbers, the gates in one table
- * with both results, the screenshots of every vision at three widths, and the interaction video.
+ * The page that shows two runs of one type side by side: each one's cell and numbers, the type's
+ * gates in one table with both results, the pictures of every vision at the type's sizes, and the
+ * interaction video.
  */
 export const renderCompare = (
   left: StoredRun & { manifest: Manifest },
   right: StoredRun & { manifest: Manifest },
 ) => {
   const both = [left, right] as const
-  const gateRows = GATES.map(
-    (gate) =>
-      `<tr><th>${esc(GATE_LABELS[gate])}</th>${both
-        .map((run) => `<td>${gateCell(run.capture, gate)}${findings(run.capture, gate)}</td>`)
-        .join("")}</tr>`,
-  ).join("")
+  const gateRows = typeSpec(left.manifest.cell.type)
+    .gates.map(
+      (gate) =>
+        `<tr><th>${esc(gate.label)}</th>${both
+          .map((run) => `<td>${gateCell(run.capture, gate)}${findings(run.capture, gate)}</td>`)
+          .join("")}</tr>`,
+    )
+    .join("")
   const visionRows = Array.from({ length: VISION_COUNT }, (_, index) => index + 1)
     .map(
       (vision) =>
