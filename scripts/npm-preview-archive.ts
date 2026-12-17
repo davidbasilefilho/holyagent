@@ -39,7 +39,14 @@ const specs = {
     directories: new Set(["agents", "extensions", "families", "prompts", "scripts", "skills"]),
     // Executable entry points the manifest's `bin` names.
     executables: ["scripts/holyagent-public-bin.js", "scripts/holyagent-cli-bin.js"],
-    fields: [...commonFields, "bin", "dependencies", "peerDependencies", "peerDependenciesMeta"],
+    fields: [
+      ...commonFields,
+      "engines",
+      "bin",
+      "dependencies",
+      "peerDependencies",
+      "peerDependenciesMeta",
+    ],
     manifest: Schema.StructWithRest(
       Schema.Struct({
         ...identity("holyagent", `${piRoot}/dist`),

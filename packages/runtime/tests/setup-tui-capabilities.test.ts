@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 
 import { CAPABILITIES } from "../src/config/capabilities.ts"
 import { chooseForm } from "../src/setup/form.ts"
+import { cells } from "../src/setup/tui/cells.ts"
 import {
   capabilityOffers,
   capabilityReview,
@@ -9,7 +10,6 @@ import {
   featureSwitches,
   reviewOf,
 } from "../src/setup/tui/session.ts"
-import { cells } from "../src/setup/tui/text.ts"
 import { mount, type Mounted, PREVIEW, spanListing } from "./setup-tui-harness.ts"
 
 let open: Mounted | undefined

@@ -12,7 +12,7 @@ const installedPackageRoot =
     : undefined
 
 const output = publicOutput(
-  Bun.argv.slice(2),
+  process.argv.slice(2),
   process.env,
   {
     stdin: Boolean(process.stdin.isTTY),

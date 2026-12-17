@@ -3,6 +3,7 @@ import { isAbsolute, join, relative } from "node:path"
 import { Effect, Option, Schema } from "effect"
 
 import { version as installedVersion } from "../../../../package.json" with { type: "json" }
+import { semverOrder } from "../../../core/src/platform/index.ts"
 import { localHolyagentPackageAt, piLocalSourcePath } from "../../../core/src/setup/pi-install.ts"
 import { type Env, homeDirectory } from "../setup/environment.ts"
 import { readJsonObject } from "../setup/json-file.ts"
@@ -99,7 +100,7 @@ export const updateInstallation = Effect.fn("updateInstallation")(function* (
   if (Option.isNone(decoded) || (target !== undefined && decoded.value !== target))
     return failure("npm did not return the requested stable HolyAgent version.")
   const version = decoded.value
-  if (Bun.semver.order(version, installedVersion) < 0)
+  if (semverOrder(version, installedVersion) < 0)
     return failure(`HolyAgent ${version} is older than the running version ${installedVersion}.`)
   if (dryRun)
     return new Verbatim(

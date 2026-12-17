@@ -57,7 +57,7 @@ export const mainWith = (
 ) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const argv = Bun.argv.slice(2)
+      const argv = process.argv.slice(2)
       const terminal = {
         stdin: Boolean(process.stdin.isTTY),
         stdout: Boolean(process.stdout.isTTY),

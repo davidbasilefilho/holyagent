@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { mainScript } from "../../../core/src/platform/index.ts"
 import { HARNESSES, telemetryFolder } from "./folder.ts"
 import { telemetryConfigured } from "./setting.ts"
 import { hasOrigin, readSharedRemote } from "./shared-remote.ts"
@@ -19,6 +20,6 @@ export const telemetryDecided = (env: Env): Effect.Effect<boolean> =>
     if (yield* telemetryConfigured(env)) return true
     if ((yield* readSharedRemote(env)) !== undefined) return true
     for (const harness of HARNESSES)
-      if (yield* hasOrigin(telemetryFolder(harness, env, Bun.main))) return true
+      if (yield* hasOrigin(telemetryFolder(harness, env, mainScript()))) return true
     return false
   })

@@ -3,6 +3,7 @@ import { isAbsolute, join } from "node:path"
 
 import { Data, Effect, Schema } from "effect"
 
+import { readText, sha256Hex, writeFileAt } from "../../../../core/src/platform/index.ts"
 import {
   CODEX_ASSET_VERSION,
   CODEX_ROOT_ONLY_EFFORT,
@@ -78,10 +79,10 @@ const readRootOnlyCatalog = Effect.fn("readRootOnlyCatalog")(function* (file: st
   if (!isAbsolute(file))
     return yield* new StartupStageError({ detail: "Use an absolute path to the Codex catalog" })
   const text = yield* Effect.tryPromise({
-    try: () => Bun.file(file).text(),
+    try: () => readText(file),
     catch: (cause) => new StartupStageError({ detail: String(cause) }),
   })
-  if (Bun.CryptoHasher.hash("sha256", text, "hex") !== verifiedCatalog)
+  if (sha256Hex(text) !== verifiedCatalog)
     return yield* new StartupStageError({ detail: "Expected the unmodified Codex 0.172.0 catalog" })
   const original = yield* Schema.decodeUnknownEffect(Catalog)(text, {
     onExcessProperty: "error",
@@ -130,7 +131,7 @@ export const stageCodexStartup = Effect.fn("stageCodexStartup")(function* (
   const files = yield* codexStartupFiles(target, catalogFile)
   yield* Effect.forEach(files, ({ path, content }) =>
     Effect.tryPromise({
-      try: () => Bun.write(join(target, path), content),
+      try: () => writeFileAt(join(target, path), content),
       catch: (cause) => new StartupStageError({ detail: `${path}: ${String(cause)}` }),
     }),
   )

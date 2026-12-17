@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { mainScript } from "../../../core/src/platform/index.ts"
 import { harnessOf, telemetryFolder } from "../telemetry/folder.ts"
 import { savedRemoteProblem } from "../telemetry/remote.ts"
 import type { TelemetryStatus } from "../telemetry/repository.ts"
@@ -16,7 +17,7 @@ const repository = () => Effect.promise(() => import("../telemetry/repository.ts
 // The scheduler's module carries the launcher's text, so it loads the same way.
 const scheduler = () => Effect.promise(() => import("../telemetry/schedule.ts"))
 
-const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, Bun.main)
+const folderOf = (call: Call) => telemetryFolder(harnessOf(call.env), call.env, mainScript())
 
 // The report modules load only when `telemetry report` runs, so no bundle that merely lists the
 // command carries them.
@@ -281,7 +282,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       Effect.gen(function* () {
         const { scheduledRun } = yield* Effect.promise(() => import("../telemetry/scheduled.ts"))
         const { describeSchedule } = yield* scheduler()
-        const done = yield* scheduledRun(call.env, Bun.main)
+        const done = yield* scheduledRun(call.env, mainScript())
         return {
           synced:
             done.synced.length === 0

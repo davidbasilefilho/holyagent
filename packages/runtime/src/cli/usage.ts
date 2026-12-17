@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 
 import { Effect } from "effect"
 
+import { fileExists, mainScript } from "../../../core/src/platform/index.ts"
 import { PI_ROOT_PLACEHOLDER } from "../pi/bun-flags.ts"
 import { booleanFlag } from "./args.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
@@ -27,7 +28,7 @@ const piRootOf = (call: Call) =>
     if (call.installedPackageRoot !== undefined) return call.installedPackageRoot
     const manifest = call.packageManifest
     if (manifest === undefined) return PI_ROOT_PLACEHOLDER
-    const present = yield* Effect.promise(() => Bun.file(manifest).exists())
+    const present = yield* Effect.promise(() => fileExists(manifest))
     return present ? dirname(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER
   })
 
@@ -41,10 +42,8 @@ const claudeRootOf = (call: Call) =>
   Effect.gen(function* () {
     const given = call.env.CLAUDE_PLUGIN_ROOT?.trim()
     if (given !== undefined && given !== "") return given
-    const root = dirname(dirname(Bun.main))
-    const present = yield* Effect.promise(() =>
-      Bun.file(join(root, "agents", "holyagent.md")).exists(),
-    )
+    const root = dirname(dirname(mainScript()))
+    const present = yield* Effect.promise(() => fileExists(join(root, "agents", "holyagent.md")))
     return present ? root : undefined
   })
 

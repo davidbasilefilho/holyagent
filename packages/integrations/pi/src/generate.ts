@@ -8,7 +8,11 @@ import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { jsonText } from "../../../runtime/src/instructions/generated.ts"
 import { skillFiles, validateOwnedSkills } from "../../../runtime/src/instructions/skills.ts"
-import { SHELL_EXTERNAL, withoutSqlite } from "../../../runtime/src/pi/bash/bundle.ts"
+import {
+  SHELL_EXTERNAL,
+  withoutSqlite,
+  withoutUndici,
+} from "../../../runtime/src/pi/bash/bundle.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { PI_SKILLS_FOLDER } from "../../../runtime/src/pi/skills.ts"
 import { PROMPT_TEMPLATES } from "../../../runtime/src/prompts/index.ts"
@@ -121,6 +125,8 @@ export const manifest = (): GeneratedFile => ({
       directory: "packages/integrations/pi/dist",
     },
     type: "module",
+    // The floor of the Node fallback (see `NODE_FLOOR` in `launcher.js`); Pi's own Node is newer.
+    engines: { node: ">=22.13.0" },
     bin: {
       holyagent: "./scripts/holyagent-public-bin.js",
       "holyagent-cli": "./scripts/holyagent-cli-bin.js",
@@ -167,24 +173,27 @@ const extension = async (): Promise<GeneratedFile> => ({
 })
 
 /**
- * The just-bash shell as one file for Bun, with the note that names its source after Bun's `//
- *
- * @bun` pragma, as the runtime's.
+ * The just-bash shell as one file, led by the note that names its source. It is built for Node,
+ * which Bun also runs at the same speed, because the extension starts it on Node when no Bun is
+ * found: a build for Bun would leave `undici` an import of Bun's own, which Node cannot resolve
+ * beside the file.
  */
 const shell = (): Promise<string> =>
   Effect.runPromise(
     bundleModule(join(REPOSITORY, SHELL_SOURCE), {
-      target: "bun",
+      target: "node",
       note: generatedNote(SHELL_SOURCE),
       external: SHELL_EXTERNAL,
-      plugins: [withoutSqlite],
+      plugins: [withoutSqlite, withoutUndici],
     }),
   )
 
 /**
  * The runtime as one file for Bun, like the Claude plugin's `holyagent.js`: Bun's module comments
  * go, so the text is the same on every machine, and the note that names the source follows Bun's
- * `// @bun` pragma, which stays first after the shebang.
+ * `// @bun` pragma, which stays first after the shebang. The launchers and the extension run the
+ * same file on Node when no Bun is found; the code reaches Bun only through the runtime layer
+ * (`packages/core/src/platform/`), so the file loads on both.
  */
 const runtime = (source: string): Promise<string> =>
   Effect.runPromise(

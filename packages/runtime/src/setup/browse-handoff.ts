@@ -4,6 +4,7 @@ import { isAbsolute, win32 } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
+import { spawnProcess } from "../../../core/src/platform/index.ts"
 import {
   discoverBrowsers,
   isChromiumBrowser,
@@ -247,7 +248,7 @@ const livePair: BrowsePair = (command, args, { cwd, env }) =>
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () =>
-            Bun.spawn({
+            spawnProcess({
               cmd: [application, ...(batch?.ok === true ? batch.args : pairArgs)],
               cwd,
               env: definedEnv({ ...env, [path.key]: path.value }),
@@ -276,7 +277,7 @@ export const liveBrowseDesktop: BrowseDesktopHost = {
     Effect.gen(function* () {
       const child = yield* Effect.try({
         try: () =>
-          Bun.spawn({
+          spawnProcess({
             cmd: [command, ...args],
             cwd,
             env: browserEnvironment(env),

@@ -7,6 +7,7 @@ import { promisify } from "node:util"
 import { Context, Effect, Option, Schema } from "effect"
 
 import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
+import { isBun, spawnProcess } from "../platform/index.ts"
 import { managedCtx7Prefix } from "./context7.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { SetupFailure } from "./errors.ts"
@@ -80,7 +81,7 @@ const liveRun = ({ executable, args, cwd, env, timeoutMs = 7_000 }: ProbeRequest
   if (batch && (cmd?.ok !== true || !systemTools)) return Effect.succeed(unavailable)
   return Effect.acquireUseRelease(
     Effect.try(() =>
-      Bun.spawn({
+      spawnProcess({
         cmd:
           cmd?.ok === true
             ? [win32.join(systemRoot, "System32", "cmd.exe"), ...cmd.args]
@@ -228,7 +229,11 @@ export const installCtx7Anonymously = Effect.fn("installCtx7Anonymously")(functi
   const transport = yield* Effect.serviceOption(Context7ProbeTransport)
   const run = Option.isSome(transport) ? transport.value.run : liveRun
   // This host entry is already running in Bun; never resolve a second launcher from project PATH.
-  if (Option.isNone(transport) && (typeof Bun === "undefined" || !absolute(process.execPath)))
+  if (Option.isNone(transport) && !isBun())
+    return yield* fail(
+      "ctx7 is installed with the Bun that runs this CLI, and this CLI runs on Node: install Bun from https://bun.sh and run setup again",
+    )
+  if (Option.isNone(transport) && !absolute(process.execPath))
     return yield* fail("the current Bun runtime is not available for ctx7 installation")
   const install = inScratch((directory) =>
     run({

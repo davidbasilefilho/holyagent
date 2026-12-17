@@ -15,6 +15,7 @@ import { delimiter, dirname, isAbsolute, join, resolve } from "node:path"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
+import { which } from "../../../core/src/platform/index.ts"
 import { type Harness, harnessOf } from "./folder.ts"
 import {
   MAX_FILE_BYTES,
@@ -193,9 +194,7 @@ export const nullDevice = (platform: NodeJS.Platform): string =>
  */
 const programPath = (name: string, env: Env): string | undefined => {
   const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH")
-  return (
-    Bun.which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined
-  )
+  return which(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined
 }
 
 /** What a started program returned; a program that is missing or cannot be started reads as -2. */
