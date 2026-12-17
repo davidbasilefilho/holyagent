@@ -5,7 +5,7 @@ import type { QueryClient } from "@tanstack/react-query"
 
 import { DATA_FILES } from "../shared/data.ts"
 import type { JudgeNoteRow, JudgeScoreRow, RoundRow, RunRow } from "../shared/data.ts"
-import type { NoteRow, ScoreRow } from "../shared/evaluation.ts"
+import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
 import type { ApiClient } from "./api.ts"
 
 /**
@@ -18,7 +18,7 @@ export type Persistence = Parameters<typeof persistedCollectionOptions>[0]["pers
  * The version of the persisted rows' shape. A bump drops the cache and refetches it from the
  * server.
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /**
  * How long the browser waits for the network before it renders restored rows. Zero renders them as
@@ -59,9 +59,9 @@ const withPersistence = <O extends object>(options: O, persistence: Persistence 
 
 /**
  * The collections of the site: the benchmark's rounds, runs and the judge's critique, which are
- * static files, and the maintainer's scores and notes, which are read from the API and written
- * through it with optimistic mutations. Each is a Query collection, persisted in the browser, so a
- * later visit renders from the restored rows and the network only confirms them.
+ * static files, and the evaluators' scores, notes and statuses, which are read from the API and
+ * written through it with optimistic mutations. Each is a Query collection, persisted in the
+ * browser, so a later visit renders from the restored rows and the network only confirms them.
  */
 export const createCollections = (
   queryClient: QueryClient,
@@ -93,6 +93,12 @@ export const createCollections = (
     ) as ReturnType<typeof staticOptions<JudgeNoteRow>>,
   )
 
+  let scoreQueue: Promise<unknown> = Promise.resolve()
+  const inOrder = <T>(write: () => Promise<T>): Promise<T> => {
+    const next = scoreQueue.then(write, write)
+    scoreQueue = next.catch(() => undefined)
+    return next
+  }
   const humanScoreOptions = queryCollectionOptions<ScoreRow>({
     id: "human-scores",
     queryKey: ["designbench", "human-scores"],
@@ -100,18 +106,23 @@ export const createCollections = (
     queryFn: api.scores,
     getKey: (row) => row.id,
     refetchOnWindowFocus: false,
-    onInsert: async ({ transaction, collection }) => {
-      for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
-      await collection.utils.refetch()
-    },
-    onUpdate: async ({ transaction, collection }) => {
-      for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
-      await collection.utils.refetch()
-    },
-    onDelete: async ({ transaction, collection }) => {
-      for (const mutation of transaction.mutations) await api.deleteScore(String(mutation.key))
-      await collection.utils.refetch()
-    },
+    // Criteria are scored in order and the server refuses one whose predecessor it has not stored
+    // yet, so score writes go out one after another even when two are made in quick succession.
+    onInsert: ({ transaction, collection }) =>
+      inOrder(async () => {
+        for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
+        await collection.utils.refetch()
+      }),
+    onUpdate: ({ transaction, collection }) =>
+      inOrder(async () => {
+        for (const mutation of transaction.mutations) await api.putScore(mutation.modified)
+        await collection.utils.refetch()
+      }),
+    onDelete: ({ transaction, collection }) =>
+      inOrder(async () => {
+        for (const mutation of transaction.mutations) await api.deleteScore(String(mutation.key))
+        await collection.utils.refetch()
+      }),
   })
   const humanNoteOptions = queryCollectionOptions<NoteRow>({
     id: "human-notes",
@@ -133,13 +144,36 @@ export const createCollections = (
       await collection.utils.refetch()
     },
   })
+  const humanStatusOptions = queryCollectionOptions<StatusRow>({
+    id: "human-statuses",
+    queryKey: ["designbench", "human-statuses"],
+    queryClient,
+    queryFn: api.statuses,
+    getKey: (row) => row.id,
+    refetchOnWindowFocus: true,
+    onInsert: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putStatus(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onUpdate: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.putStatus(mutation.modified)
+      await collection.utils.refetch()
+    },
+    onDelete: async ({ transaction, collection }) => {
+      for (const mutation of transaction.mutations) await api.deleteStatus(String(mutation.key))
+      await collection.utils.refetch()
+    },
+  })
   const humanScores = createCollection(
     withPersistence(humanScoreOptions, persistence) as typeof humanScoreOptions,
   )
   const humanNotes = createCollection(
     withPersistence(humanNoteOptions, persistence) as typeof humanNoteOptions,
   )
-  return { rounds, runs, judgeScores, judgeNotes, humanScores, humanNotes }
+  const humanStatuses = createCollection(
+    withPersistence(humanStatusOptions, persistence) as typeof humanStatusOptions,
+  )
+  return { rounds, runs, judgeScores, judgeNotes, humanScores, humanNotes, humanStatuses }
 }
 
 /** The collections of the site. */

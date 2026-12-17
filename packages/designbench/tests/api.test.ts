@@ -2,12 +2,15 @@ import { describe, expect, test } from "bun:test"
 
 import { Effect } from "effect"
 
+import { recordCollaborator, resolveAccess, RECHECK_MS } from "../src/server/access.ts"
 import { createApp } from "../src/server/app.ts"
 import type { RequestContext } from "../src/server/context.ts"
 import { openDb } from "../src/server/d1.ts"
 import type { WorkerEnv } from "../src/server/env.ts"
 import type { SessionUser } from "../src/server/guard.ts"
-import { scoreKey, noteKey } from "../src/shared/evaluation.ts"
+import type { LiveMessage } from "../src/server/live.ts"
+import { noteKey, scoreKey, statusKey } from "../src/shared/evaluation.ts"
+import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { migratedD1 } from "./d1.ts"
 
 const ORIGIN = "https://designbench.test"
@@ -16,10 +19,10 @@ const SCORE_BODY = {
   condition: "holyagent",
   runId: "holyagent-web-r1",
   vision: 2,
-  criterion: "layout",
+  criterion: "design-system",
   stars: 4,
 }
-const SCORE_ID = scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, "layout")
+const SCORE_ID = scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, "design-system")
 const NOTE_ID = noteKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, "n-abc12345")
 const NOTE_BODY = {
   round: "2026-12-web-2",
@@ -43,15 +46,34 @@ const GITHUB = {
   DESIGNBENCH_GITHUB_CLIENT_SECRET: "client-secret",
 }
 
-/** An app over a migrated database whose session is whatever the test says it is. */
-const setup = async (options: { user?: SessionUser | null; env?: Partial<WorkerEnv> } = {}) => {
+/**
+ * An app over a migrated database whose session is whatever the test says it is. Access is decided
+ * by the real rule over the database's collaborator checks; no GitHub token is stored, so a check
+ * past its age is asked again and comes back as no access.
+ */
+const setup = async (
+  options: { user?: SessionUser | null; env?: Partial<WorkerEnv>; now?: () => number } = {},
+) => {
   const binding = await migratedD1()
   const env: WorkerEnv = { DB: binding, ...GITHUB, ...options.env }
+  const db = openDb(binding)
+  const published: Array<LiveMessage> = []
   const context: RequestContext = {
     env,
-    db: openDb(binding),
-    ports: { env, sessionUser: () => Effect.succeed(options.user ?? null) },
+    db,
+    ports: {
+      env,
+      sessionUser: () => Effect.succeed(options.user ?? null),
+      access: (user) =>
+        resolveAccess(user, {
+          env,
+          db,
+          token: () => Effect.succeed(null),
+          ...(options.now === undefined ? {} : { now: options.now }),
+        }),
+    },
     authHandler: null,
+    publish: (message) => Effect.sync(() => void published.push(message)),
   }
   const app = createApp(() => Effect.succeed(context))
   const call = (
@@ -73,7 +95,7 @@ const setup = async (options: { user?: SessionUser | null; env?: Partial<WorkerE
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     )
-  return { app, binding, call }
+  return { app, binding, db, call, published }
 }
 
 const maintainer: SessionUser = {
@@ -82,11 +104,12 @@ const maintainer: SessionUser = {
   githubId: "39467981",
 }
 const stranger: SessionUser = { name: "Someone", githubLogin: "someone-else", githubId: "7" }
+const collaborator: SessionUser = { name: "Ana", githubLogin: "Ana-Dev", githubId: "4242" }
 
 describe("reads need no login", () => {
-  test("scores, notes and the session answer without a session", async () => {
+  test("scores, notes, statuses and the session answer without a session", async () => {
     const { call } = await setup()
-    for (const path of ["/api/scores", "/api/notes", "/api/export/2026-12-web-2"]) {
+    for (const path of ["/api/scores", "/api/notes", "/api/statuses"]) {
       const response = await call("GET", path)
       expect(response.status).toBe(200)
     }
@@ -94,9 +117,18 @@ describe("reads need no login", () => {
     expect(await session.json()).toEqual({
       configured: true,
       allowedLogin: "davidbasilefilho",
+      repository: "davidbasilefilho/holyagent",
       user: null,
+      role: "reader",
       canEvaluate: false,
     })
+  })
+
+  test("the export is a read too, and says what is missing while nothing is scored", async () => {
+    const { call } = await setup()
+    const response = await call("GET", "/api/export/2026-12-web-2")
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toBe("incomplete")
   })
 })
 
@@ -127,7 +159,7 @@ describe("every write goes through the one check", () => {
     const other = await setup({ user: stranger })
     const second = await other.call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
     expect(second.status).toBe(403)
-    expect((await second.json()).error).toBe("not-maintainer")
+    expect((await second.json()).error).toBe("not-collaborator")
     expect(await (await other.call("GET", "/api/scores")).json()).toEqual([])
   })
 
@@ -145,7 +177,7 @@ describe("every write goes through the one check", () => {
     const { call } = await setup({ user: impostor })
     const response = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
     expect(response.status).toBe(403)
-    expect((await response.json()).error).toBe("not-maintainer")
+    expect((await response.json()).error).toBe("not-collaborator")
     const missing = await setup({ user: { name: "David", githubLogin: "DavidBasileFilho" } })
     expect((await missing.call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(403)
     const session = await call("GET", "/api/session")
@@ -157,7 +189,7 @@ describe("every write goes through the one check", () => {
       user: stranger,
       env: { DESIGNBENCH_ALLOWED_LOGIN: "Someone-Else", DESIGNBENCH_ALLOWED_GITHUB_ID: "7" },
     })
-    const id = scoreKey("someone-else", "2026-12-web-2", "holyagent", 2, "layout")
+    const id = scoreKey("someone-else", "2026-12-web-2", "holyagent", 2, "design-system")
     const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
     expect(response.status).toBe(200)
   })
@@ -221,7 +253,12 @@ describe("the maintainer's evaluator writes", () => {
     await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, stars: 2.5 })
     const rows = await (await call("GET", "/api/scores")).json()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ id: SCORE_ID, score: 500, vision: 2, criterion: "layout" })
+    expect(rows[0]).toMatchObject({
+      id: SCORE_ID,
+      score: 500,
+      vision: 2,
+      criterion: "design-system",
+    })
   })
 
   test("refuses a rating the dev schema does not allow, an unknown field and a foreign key", async () => {
@@ -279,5 +316,89 @@ describe("the maintainer's evaluator writes", () => {
     expect((await call("DELETE", `/api/scores/${SCORE_ID}`)).status).toBe(404)
     expect((await call("DELETE", `/api/notes/${NOTE_ID}`)).status).toBe(200)
     expect(await (await call("GET", "/api/notes")).json()).toEqual([])
+  })
+})
+
+describe("collaborators of the repository", () => {
+  test("a recorded collaborator writes under their own login, and the session says so", async () => {
+    const { call, db } = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    const id = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
+    const response = await call("PUT", `/api/scores/${id}`, SCORE_BODY)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ evaluator: "ana-dev", score: 800 })
+    const session = await (await call("GET", "/api/session")).json()
+    expect(session).toMatchObject({ role: "collaborator", canEvaluate: true })
+  })
+
+  test("writes only under their own login, never the maintainer's", async () => {
+    const { call, db } = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(400)
+  })
+
+  test("a permission below the lowest that writes, or a check gone stale with no access left, reads only", async () => {
+    const triage = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(triage.db, "4242", "Ana-Dev", "triage", Date.now()))
+    const id = scoreKey("ana-dev", "2026-12-web-2", "holyagent", 2, "design-system")
+    const refused = await triage.call("PUT", `/api/scores/${id}`, SCORE_BODY)
+    expect(refused.status).toBe(403)
+    expect((await refused.json()).error).toBe("not-collaborator")
+
+    const later = Date.now() + RECHECK_MS + 1
+    const stale = await setup({ user: collaborator, now: () => later })
+    await Effect.runPromise(recordCollaborator(stale.db, "4242", "Ana-Dev", "push", Date.now()))
+    expect((await stale.call("PUT", `/api/scores/${id}`, SCORE_BODY)).status).toBe(403)
+    // The account that lost its access is forgotten, so the next write does not even ask.
+    expect((await stale.call("GET", "/api/session")).status).toBe(200)
+    expect((await (await stale.call("GET", "/api/session")).json()).role).toBe("reader")
+  })
+})
+
+describe("the order of criteria and the statuses", () => {
+  test("a criterion is refused until every one before it is scored", async () => {
+    const { call } = await setup({ user: maintainer })
+    const second = CRITERION_IDS[1] ?? ""
+    const id = scoreKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2, second)
+    const early = await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })
+    expect(early.status).toBe(409)
+    expect((await early.json()).error).toBe("out-of-order")
+    expect((await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)).status).toBe(200)
+    expect(
+      (await call("PUT", `/api/scores/${id}`, { ...SCORE_BODY, criterion: second })).status,
+    ).toBe(200)
+  })
+
+  test("a vision is marked to revisit at any time, and evaluated only once every criterion is scored", async () => {
+    const { call } = await setup({ user: maintainer })
+    const id = statusKey("davidbasilefilho", "2026-12-web-2", "holyagent", 2)
+    const body = {
+      round: "2026-12-web-2",
+      condition: "holyagent",
+      runId: "holyagent-web-r1",
+      vision: 2,
+    }
+    const done = await call("PUT", `/api/statuses/${id}`, { ...body, status: "done" })
+    expect(done.status).toBe(409)
+    expect((await done.json()).error).toBe("incomplete")
+    expect((await call("PUT", `/api/statuses/${id}`, { ...body, status: "revisit" })).status).toBe(
+      200,
+    )
+    expect(await (await call("GET", "/api/statuses")).json()).toMatchObject([
+      { id, status: "revisit", vision: 2 },
+    ])
+    expect((await call("DELETE", `/api/statuses/${id}`)).status).toBe(200)
+    expect(await (await call("GET", "/api/statuses")).json()).toEqual([])
+  })
+
+  test("every stored change is told to the open pages, and a refused one is not", async () => {
+    const { call, published } = await setup({ user: maintainer })
+    await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
+    await call("PUT", `/api/notes/${NOTE_ID}`, NOTE_BODY)
+    await call("PUT", `/api/scores/${SCORE_ID}`, { ...SCORE_BODY, stars: 9 })
+    expect(published).toEqual([
+      { topic: "scores", op: "put", id: SCORE_ID },
+      { topic: "notes", op: "put", id: NOTE_ID },
+    ])
   })
 })

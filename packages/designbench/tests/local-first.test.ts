@@ -24,6 +24,8 @@ const round = (id: string): RoundRow => ({
   id,
   invalid: null,
   verdict: "baseline",
+  verdictSource: "margin",
+  margin: 25,
   judge: { kind: "judge", id: "judge" },
   scores: { baseline: 800, holyagent: 640 },
   gates: { baseline: null, holyagent: null },

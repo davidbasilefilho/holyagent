@@ -2,46 +2,64 @@
 @import "@fontsource-variable/geist-mono";
 @import "tailwindcss";
 
-/* The design tokens. Light is a cool neutral, dark a quiet graphite; the two series colors (the
-   baseline and HolyAgent) are the only saturated hues besides the accent. */
+/* ---- Tokens ----
+   Light is a cool instrument grey, dark a deep graphite. Two series hues name the two conditions and
+   nothing else: vermilion is HolyAgent, indigo is the baseline. The one accent, teal, means "yours":
+   focus, the current selection, the evaluator's stars and annotations. Pass, fail and skip are the
+   status colors and always come with an icon. */
 :root {
   color-scheme: light dark;
-  --bg: #f1f3f4;
-  --surface: #fbfcfc;
-  --surface-2: #e5eaec;
-  --ink: #14181b;
-  --ink-2: #4a4f55;
-  --line: #cfd6d9;
-  --accent: #0f5f4d;
+  --bg: #eef0f2;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --surface-3: #e6e9ec;
+  --ink: #0f1216;
+  --ink-2: #555b64;
+  --ink-3: #737982;
+  --line: #dde1e6;
+  --line-strong: #c3c9d0;
+  --accent: #0b7a72;
   --accent-ink: #ffffff;
-  --baseline: #3347b8;
-  --holyagent: #b4440e;
-  --pass: #1b6a3a;
-  --fail: #a3261f;
-  --skip: #5f656b;
-  --shadow: 0 1px 0 rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(10 20 30 / 0.28);
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur: 240ms;
-  --dur-slow: 380ms;
+  --holyagent: #c8401a;
+  --baseline: #3a4bd1;
+  --pass: #17743b;
+  --fail: #c0261d;
+  --skip: #6b7078;
+  --scrim: rgb(12 14 18 / 0.44);
+  --shadow-sm: 0 1px 2px rgb(15 18 22 / 0.06), 0 0 0 1px rgb(15 18 22 / 0.04);
+  --shadow-lg:
+    0 1px 2px rgb(15 18 22 / 0.06), 0 18px 48px -16px rgb(15 18 22 / 0.28),
+    0 0 0 1px rgb(15 18 22 / 0.05);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-1: 140ms;
+  --dur-2: 220ms;
+  --dur-3: 340ms;
+  --dur-4: 560ms;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101214;
-    --surface: #171a1d;
-    --surface-2: #1f2328;
-    --ink: #eceae3;
-    --ink-2: #a9aca8;
-    --line: #2d3236;
-    --accent: #5ac8a8;
-    --accent-ink: #08201a;
-    --baseline: #93a5ff;
-    --holyagent: #ff9f70;
-    --pass: #6fd39a;
-    --fail: #ff8f87;
-    --skip: #9aa0a6;
-    --shadow: 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+    --bg: #0b0d10;
+    --surface: #14171b;
+    --surface-2: #1a1e23;
+    --surface-3: #232830;
+    --ink: #eef0f3;
+    --ink-2: #a5abb4;
+    --ink-3: #8a9099;
+    --line: #262b32;
+    --line-strong: #363c45;
+    --accent: #45cdbd;
+    --accent-ink: #04211e;
+    --holyagent: #ff7c52;
+    --baseline: #919dff;
+    --pass: #63d28e;
+    --fail: #ff8a80;
+    --skip: #9aa0a8;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-sm: 0 0 0 1px rgb(255 255 255 / 0.05);
+    --shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.07), 0 24px 56px -16px rgb(0 0 0 / 0.75);
   }
 }
 
@@ -49,18 +67,58 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
-  --color-baseline: var(--baseline);
   --color-holyagent: var(--holyagent);
+  --color-baseline: var(--baseline);
   --color-pass: var(--pass);
   --color-fail: var(--fail);
   --color-skip: var(--skip);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+  --shadow-panel: var(--shadow-lg);
+  --shadow-quiet: var(--shadow-sm);
+}
+
+/* ---- Type roles: display, title, section, body and one label style. Two weights, 400 and 600. */
+@utility t-display {
+  font-size: clamp(2.75rem, 1.6rem + 4.6vw, 5.5rem);
+  line-height: 0.95;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+@utility t-title {
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+@utility t-section {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+@utility t-body {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  font-weight: 400;
+}
+@utility t-label {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+@utility t-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum", "ss01";
 }
 
 html {
@@ -71,165 +129,185 @@ html {
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
 body {
   min-height: 100dvh;
   margin: 0;
   overflow-wrap: anywhere;
-  font-feature-settings: "ss01", "tnum";
+  font-feature-settings: "ss01";
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--accent) 35%, transparent);
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
 }
 
-/* ---- Pop-ups: every one enters and leaves, from where it was opened ---- */
+input,
+textarea {
+  caret-color: var(--accent);
+}
 
+/* ---- Pressable: every control and interactive row shares one press response ---- */
+.press {
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out),
+    opacity var(--dur-1) var(--ease-out);
+}
+.press:active:not(:disabled, [aria-disabled="true"], [data-disabled]) {
+  transform: scale(0.97);
+  transition-duration: 60ms;
+}
+
+/* ---- Pop-ups: each grows out of its anchor (Base UI's --transform-origin) and returns to it ---- */
 .popup {
   transform-origin: var(--transform-origin, center);
   transition:
-    opacity var(--dur-fast) var(--ease),
-    transform var(--dur-fast) var(--ease);
+    opacity var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
 }
-.popup[data-starting-style],
+.popup[data-starting-style] {
+  opacity: 0;
+  transform: scale(0.92);
+}
 .popup[data-ending-style] {
   opacity: 0;
-  transform: scale(0.94);
+  transform: scale(0.96);
+  transition-duration: var(--dur-1);
+  transition-timing-function: var(--ease-in);
+}
+
+/* A tooltip only fades and shifts a little toward its anchor. */
+.tip {
+  transform-origin: var(--transform-origin, center);
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+.tip[data-starting-style],
+.tip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
 }
 
 .backdrop {
-  background: rgb(10 12 14 / 0.52);
-  transition: opacity var(--dur) var(--ease);
+  background: var(--scrim);
+  transition: opacity var(--dur-3) var(--ease-out);
 }
 .backdrop[data-starting-style],
 .backdrop[data-ending-style] {
   opacity: 0;
 }
+.backdrop[data-ending-style] {
+  transition-duration: var(--dur-2);
+}
 
-/* A dialog grows out of the control that opened it and returns to it: --from-x/--from-y are the
-   offset of that control from the middle of the viewport. */
+/* A dialog grows out of the control that opened it: --from-x/--from-y are that control's offset
+   from the middle of the viewport. It closes back into it. */
 .modal {
+  transform: translate(-50%, -50%);
   transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease);
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out);
 }
 .modal[data-starting-style],
 .modal[data-ending-style] {
   opacity: 0;
-  transform: translate(var(--from-x, 0px), var(--from-y, 12px)) scale(0.86);
+  transform: translate(calc(-50% + var(--from-x, 0px)), calc(-50% + var(--from-y, 16px))) scale(0.5);
+}
+.modal[data-ending-style] {
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-in);
 }
 
-/* A sheet slides in from the edge it is attached to: the bottom on a phone, the right edge on wider screens. */
+/* A sheet slides in from the edge it is attached to and back out the same way: the bottom edge on a
+   phone, the right edge on wider screens. */
 .sheet {
-  transition:
-    transform var(--dur-slow) var(--ease),
-    opacity var(--dur) var(--ease);
+  transition: transform var(--dur-3) var(--ease-out);
 }
 .sheet[data-starting-style],
 .sheet[data-ending-style] {
-  opacity: 0.4;
-  transform: translateY(100%);
+  transform: translateY(105%);
 }
 @media (min-width: 768px) {
   .sheet[data-starting-style],
   .sheet[data-ending-style] {
-    transform: translateX(100%);
+    transform: translateX(calc(100% + 1rem));
   }
 }
-
-/* Size changes reveal content that is already laid out at its final size: the wrapper's height
-   animates and the content inside never reflows. */
-.size-reveal {
-  overflow: hidden;
-  transition: height var(--dur) var(--ease);
+.sheet[data-ending-style] {
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-in);
 }
 
+/* A panel that opens in place: its height follows Base UI's measured size, and its content is laid
+   out at the final width from the first frame, so the box reveals text that never re-wraps. */
 .collapsible-panel {
   height: var(--collapsible-panel-height);
   overflow: hidden;
-  transition:
-    height var(--dur) var(--ease),
-    opacity var(--dur) var(--ease);
+  transition: height var(--dur-3) var(--ease-out);
 }
 .collapsible-panel[data-starting-style],
 .collapsible-panel[data-ending-style] {
   height: 0;
+}
+.collapsible-panel > * {
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.collapsible-panel[data-starting-style] > *,
+.collapsible-panel[data-ending-style] > * {
   opacity: 0;
 }
 
 .toast-item {
   transition:
-    transform var(--dur) var(--ease),
-    opacity var(--dur) var(--ease);
+    transform var(--dur-3) var(--ease-out),
+    opacity var(--dur-2) var(--ease-out);
 }
-.toast-item[data-starting-style],
+.toast-item[data-starting-style] {
+  opacity: 0;
+  transform: translateY(110%);
+}
 .toast-item[data-ending-style] {
   opacity: 0;
-  transform: translateY(16px) scale(0.96);
+  transform: translateX(110%);
+  transition-timing-function: var(--ease-in);
 }
 
-.tab-indicator {
-  position: absolute;
-  left: var(--active-tab-left);
-  width: var(--active-tab-width);
-  bottom: 0;
-  height: 2px;
-  background: var(--ink);
-  transition:
-    left var(--dur) var(--ease),
-    width var(--dur) var(--ease);
+/* Bars and meters fill from their start edge once, when they first appear. */
+.fill-in {
+  animation: fill-in var(--dur-4) var(--ease-out) both;
 }
-
-.panel-in {
-  animation: panel-in var(--dur) var(--ease) both;
+@keyframes fill-in {
+  from {
+    transform: scaleX(0);
+  }
 }
-@keyframes panel-in {
+.rise-in {
+  animation: rise-in var(--dur-4) var(--ease-out) both;
+}
+@keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
-}
-
-/* ---- Page transitions pivot on the place that was pressed ---- */
-
-::view-transition-old(root) {
-  animation: vt-out var(--dur) var(--ease) both;
-}
-::view-transition-new(root) {
-  animation: vt-in var(--dur-slow) var(--ease) both;
-}
-@keyframes vt-out {
-  to {
-    opacity: 0.6;
-    transform: scale(0.99);
-    transform-origin: var(--vt-x, 50%) var(--vt-y, 30%);
-  }
-}
-@keyframes vt-in {
-  from {
-    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 30%));
-  }
-  to {
-    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 30%));
-  }
-}
-::view-transition-group(*) {
-  animation-duration: var(--dur-slow);
-  animation-timing-function: var(--ease);
 }
 
 .shimmer {
   background: linear-gradient(
     90deg,
     var(--surface-2) 0%,
-    var(--surface) 50%,
+    var(--surface-3) 50%,
     var(--surface-2) 100%
   );
   background-size: 200% 100%;
@@ -241,37 +319,161 @@ body {
   }
 }
 
-/* Reduced motion: nothing moves or resizes; pop-ups and pages only fade, quickly. */
+/* ---- View transitions ----
+   A navigation to another page (the router's "page" type) grows the new page out of the place that
+   was pressed. In-page changes run through React's <ViewTransition>, by class. */
+html:active-view-transition-type(page)::view-transition-old(root) {
+  animation: vt-page-out var(--dur-2) var(--ease-in) both;
+}
+html:active-view-transition-type(page)::view-transition-new(root) {
+  animation: vt-page-in var(--dur-4) var(--ease-out) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-page-in {
+  from {
+    clip-path: circle(24px at var(--vt-x, 50%) var(--vt-y, 20%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-x, 50%) var(--vt-y, 20%));
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-out);
+}
+
+/* Content that swaps in place: the old fades out, the new fades and settles. */
+::view-transition-old(.vt-swap) {
+  animation: vt-fade-out var(--dur-1) var(--ease-in) both;
+}
+::view-transition-new(.vt-swap) {
+  animation: vt-fade-in var(--dur-3) var(--ease-out) both;
+}
+/* The next criterion arrives from the side it lies on; going back (the page sets
+   data-step="back" on the root before it moves), from the other side. */
+::view-transition-old(.vt-step) {
+  animation: vt-out-left var(--dur-2) var(--ease-in) both;
+}
+::view-transition-new(.vt-step) {
+  animation: vt-in-right var(--dur-3) var(--ease-out) both;
+}
+html[data-step="back"]::view-transition-old(.vt-step) {
+  animation-name: vt-out-right;
+}
+html[data-step="back"]::view-transition-new(.vt-step) {
+  animation-name: vt-in-left;
+}
+/* A list item entering or leaving a filtered list. */
+::view-transition-new(.vt-item):only-child {
+  animation: vt-item-in var(--dur-3) var(--ease-out) both;
+}
+::view-transition-old(.vt-item):only-child {
+  animation: vt-item-out var(--dur-2) var(--ease-in) both;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes vt-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes vt-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+@keyframes vt-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes vt-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+@keyframes vt-item-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes vt-item-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ---- Reduced motion: nothing slides, scales or grows; pop-ups and swaps only fade, quickly ---- */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-fast: 100ms;
-    --dur: 100ms;
-    --dur-slow: 100ms;
+    --dur-1: 90ms;
+    --dur-2: 120ms;
+    --dur-3: 120ms;
+    --dur-4: 120ms;
+  }
+  .press:active:not(:disabled) {
+    transform: none;
   }
   .popup[data-starting-style],
   .popup[data-ending-style],
-  .modal[data-starting-style],
-  .modal[data-ending-style],
-  .sheet[data-starting-style],
-  .sheet[data-ending-style],
+  .tip[data-starting-style],
+  .tip[data-ending-style],
   .toast-item[data-starting-style],
   .toast-item[data-ending-style] {
     transform: none;
   }
-  .size-reveal,
-  .collapsible-panel,
-  .tab-indicator {
+  .modal[data-starting-style],
+  .modal[data-ending-style] {
+    transform: translate(-50%, -50%);
+  }
+  .sheet {
     transition-property: opacity;
   }
-  .panel-in,
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: none !important;
+    opacity: 0;
+  }
+  .collapsible-panel {
+    transition-property: none;
+  }
+  .fill-in,
+  .rise-in,
   .shimmer {
     animation: none;
   }
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation: none;
+  html:active-view-transition-type(page)::view-transition-new(root) {
+    animation: vt-fade-in-flat var(--dur-2) linear both;
   }
-  ::view-transition-group(*) {
-    animation-duration: 1ms;
+  ::view-transition-new(*) {
+    animation-name: vt-fade-in-flat !important;
+  }
+  ::view-transition-old(*) {
+    animation-name: vt-fade-out !important;
+  }
+}
+@keyframes vt-fade-in-flat {
+  from {
+    opacity: 0;
   }
 }

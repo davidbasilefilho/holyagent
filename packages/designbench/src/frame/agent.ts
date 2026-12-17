@@ -1,15 +1,45 @@
 // The annotation script the export adds to every served design page. It runs inside the sandboxed
 // frame, so it is the only code that can see the design's elements: it tells the evaluate page what
 // a pointer gesture picked and draws the saved notes, and otherwise leaves the design alone.
-import { CHANNEL, isToFrame, kindLabel, kindOf, patternOf } from "./protocol.ts"
+import { CHANNEL, DRAG_PX, HOLD_MS, isToFrame, kindLabel, kindOf, patternOf } from "./protocol.ts"
 import type { Box, FromFrame, Mark, Pick } from "./protocol.ts"
 
-const ACCENT = "#e4572e"
-const DRAG_PX = 6
-const LONG_PRESS_MS = 450
+// The site's accent, so a pick on the design reads as part of the evaluate page around it.
+const ACCENT = "#0b7a72"
+// A press shows its ring only after this long, so a quick click on the design never flashes it.
+const RING_DELAY_MS = 120
 
-const send = (message: Omit<FromFrame, "channel"> & { readonly type: FromFrame["type"] }) =>
-  window.parent.postMessage({ ...message, channel: CHANNEL }, "*")
+// The frame is sandboxed without its own origin, so storage throws in the design's scripts. An
+// in-memory stand-in keeps a design that saves preferences working for the visit.
+const standIn = (): Storage => {
+  const store = new Map<string, string>()
+  return {
+    get length() {
+      return store.size
+    },
+    clear: () => store.clear(),
+    getItem: (key) => store.get(key) ?? null,
+    key: (index) => [...store.keys()][index] ?? null,
+    removeItem: (key) => void store.delete(key),
+    setItem: (key, value) => void store.set(key, String(value)),
+  }
+}
+for (const name of ["localStorage", "sessionStorage"] as const) {
+  try {
+    window[name].getItem("designbench")
+  } catch {
+    Object.defineProperty(window, name, { configurable: true, value: standIn() })
+  }
+}
+
+/** A message for the page, without the channel every message carries. */
+type Outgoing = FromFrame extends infer M
+  ? M extends FromFrame
+    ? Omit<M, "channel">
+    : never
+  : never
+
+const send = (message: Outgoing) => window.parent.postMessage({ ...message, channel: CHANNEL }, "*")
 
 /** The layer the script draws in, kept out of the design's styles by a shadow root. */
 const host = document.createElement("designbench-layer")
@@ -25,13 +55,26 @@ root.innerHTML = `<style>
   .pin { position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 12px; display: grid;
     place-items: center; background: ${ACCENT}; color: #fff; font: 700 12px/1 system-ui, sans-serif;
     box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
-</style><div class="marks"></div><div class="box" hidden><span class="chip"></span></div>`
+  .mark.flash { animation: flash 900ms cubic-bezier(.16,1,.3,1); }
+  @keyframes flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, ${ACCENT} 60%, transparent); }
+    100% { box-shadow: 0 0 0 16px transparent; } }
+  .ring { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; box-sizing: border-box;
+    border: 3px solid ${ACCENT}; background: color-mix(in srgb, ${ACCENT} 14%, transparent); opacity: 0; transform: scale(2.2); }
+  .ring.on { animation: hold ${HOLD_MS - RING_DELAY_MS}ms linear forwards; }
+  .ring.armed { opacity: 1; transform: scale(.55); transition: transform 160ms cubic-bezier(.16,1,.3,1); }
+  @keyframes hold { to { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .box { transition: none; } .ring.on { animation: none; opacity: 1; transform: none; } .mark.flash { animation: none; }
+  }
+</style><div class="marks"></div><div class="box" hidden><span class="chip"></span></div><div class="ring"></div>`
 const hover = root.querySelector<HTMLDivElement>(".box")
 const chip = root.querySelector<HTMLSpanElement>(".chip")
 const marksLayer = root.querySelector<HTMLDivElement>(".marks")
+const ring = root.querySelector<HTMLDivElement>(".ring")
 
-let annotating = false
 let marks: ReadonlyArray<Mark> = []
+// While a pick waits for its note, its box stays drawn so the person sees what the note is about.
+let holding = false
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight })
 
@@ -46,9 +89,13 @@ const documentBox = (element: Element): Box => {
 }
 
 const INLINE = new Set(["SPAN", "STRONG", "EM", "B", "I", "SMALL", "MARK", "SUB", "SUP", "BR"])
-const INTERACTIVE = "a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link]"
+const INTERACTIVE =
+  "a,button,input,select,textarea,label,summary,[role=button],[role=tab],[role=link]"
 
-/** The component a pointer is over: an inline run of text or a piece of an icon stands for its owner. */
+/**
+ * The component a pointer is over: an inline run of text or a piece of an icon stands for its
+ * owner.
+ */
 const componentAt = (target: EventTarget | null): Element | null => {
   if (!(target instanceof Element)) return null
   if (target === document.documentElement || target === document.body) return null
@@ -95,7 +142,10 @@ const selectorOf = (element: Element): string => {
   while (current !== null && current !== document.body && parts.length < 8) {
     const tag = current.tagName.toLowerCase()
     const parent: Element | null = current.parentElement
-    const same = parent === null ? [] : [...parent.children].filter((child) => child.tagName === current?.tagName)
+    const same =
+      parent === null
+        ? []
+        : [...parent.children].filter((child) => child.tagName === current?.tagName)
     parts.unshift(same.length > 1 ? `${tag}:nth-of-type(${same.indexOf(current) + 1})` : tag)
     const selector = parts.join(" > ")
     if (document.querySelectorAll(selector).length === 1) return selector
@@ -150,14 +200,19 @@ const pickAt = (target: EventTarget | null, x: number, y: number): Pick => {
 }
 
 // ---- Gestures ----
+// A quick press, click or scroll uses the design. Holding a press arms it (a ring closes in on the
+// pointer while it counts): released in place it picks the component under it, or the whole page
+// on empty space; moved, it draws an area. Alt arms a press at once, a right click picks at once,
+// and Alt+Enter picks the focused element from the keyboard.
 
 interface Press {
   readonly id: number
   readonly x: number
   readonly y: number
-  readonly annotate: boolean
+  readonly target: EventTarget | null
+  armed: boolean
   dragged: boolean
-  timer: number | undefined
+  timers: ReadonlyArray<number>
 }
 
 let press: Press | null = null
@@ -170,30 +225,78 @@ const areaBetween = (from: { x: number; y: number }, to: { x: number; y: number 
   height: Math.max(1, Math.round(Math.abs(to.y - from.y))),
 })
 
-const begin = (event: PointerEvent, annotate: boolean) => {
-  press = { id: event.pointerId, x: event.clientX, y: event.clientY, annotate, dragged: false, timer: undefined }
-  if (annotate) {
-    event.preventDefault()
-    event.stopPropagation()
-    return
-  }
-  // A long press with a finger starts a note straight from the design, without any button.
-  if (event.pointerType === "touch") {
-    const started = press
-    started.timer = window.setTimeout(() => {
-      if (press !== started || started.dragged) return
-      swallowClick = true
-      send({ type: "pick", pick: pickAt(event.target, started.x, started.y) })
-      press = null
-    }, LONG_PRESS_MS)
-  }
+const showRing = (x: number, y: number) => {
+  if (ring === null) return
+  ring.style.left = `${x}px`
+  ring.style.top = `${y}px`
+  ring.className = "ring on"
+}
+
+const hideRing = () => {
+  if (ring !== null) ring.className = "ring"
+}
+
+const showTarget = (target: EventTarget | null) => {
+  const { element, box, kind } = describe(target)
+  if (kind === "page" || element === null || box === null) showBox(pageBox(), "Whole page")
+  else showBox(box, nameOf(element))
+}
+
+const arm = (started: Press) => {
+  started.armed = true
+  if (ring !== null) ring.className = "ring armed"
+  window.getSelection()?.removeAllRanges()
+  document.documentElement.style.userSelect = "none"
+  document.documentElement.style.cursor = "crosshair"
+  showTarget(started.target)
+}
+
+const settle = () => {
+  for (const timer of press?.timers ?? []) window.clearTimeout(timer)
+  press = null
+  hideRing()
+  document.documentElement.style.userSelect = ""
+  document.documentElement.style.cursor = ""
+}
+
+const pick = (value: Pick) => {
+  holding = true
+  if (value.region !== undefined) showBox(value.region, value.element)
+  else showBox(pageBox(), value.element)
+  send({ type: "pick", pick: value })
 }
 
 window.addEventListener(
   "pointerdown",
   (event) => {
     if (event.button !== 0) return
-    begin(event, annotating || event.altKey)
+    if (holding) {
+      holding = false
+      hideBox()
+    }
+    const started: Press = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      target: event.target,
+      armed: false,
+      dragged: false,
+      timers: [],
+    }
+    press = started
+    if (event.altKey) {
+      event.preventDefault()
+      arm(started)
+      return
+    }
+    started.timers = [
+      window.setTimeout(() => {
+        if (press === started && !started.dragged) showRing(started.x, started.y)
+      }, RING_DELAY_MS),
+      window.setTimeout(() => {
+        if (press === started && !started.dragged) arm(started)
+      }, HOLD_MS),
+    ]
   },
   { capture: true },
 )
@@ -203,62 +306,64 @@ window.addEventListener(
   (event) => {
     if (press !== null && press.id === event.pointerId) {
       const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_PX
-      if (moved && !press.dragged) {
-        press.dragged = true
-        window.clearTimeout(press.timer)
+      if (!press.armed) {
+        // Moving before the hold completes is a scroll, a selection or a drag of the design's own.
+        if (moved) settle()
+        return
       }
-      if (press.annotate && press.dragged) {
-        event.preventDefault()
-        showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
-      }
+      if (moved) press.dragged = true
+      event.preventDefault()
+      if (press.dragged) showBox(areaBetween(press, { x: event.clientX, y: event.clientY }), "Area")
       return
     }
-    if (!(annotating || event.altKey)) {
-      hideBox()
-      return
-    }
-    const { element, box, kind } = describe(event.target)
-    if (kind === "page" || element === null || box === null) showBox(pageBox(), "Whole page")
-    else showBox(box, nameOf(element))
+    if (holding) return
+    if (event.altKey) showTarget(event.target)
+    else hideBox()
   },
   { capture: true },
+)
+
+// A held finger must not scroll the page while it draws an area.
+window.addEventListener(
+  "touchmove",
+  (event) => {
+    if (press?.armed === true) event.preventDefault()
+  },
+  { capture: true, passive: false },
 )
 
 window.addEventListener(
   "pointerup",
   (event) => {
     const ended = press
-    press = null
     if (ended === null || ended.id !== event.pointerId) return
-    window.clearTimeout(ended.timer)
-    if (!ended.annotate) return
+    settle()
+    if (!ended.armed) return
     event.preventDefault()
     event.stopPropagation()
     swallowClick = true
-    const pick: Pick = ended.dragged
-      ? {
-          kind: kindOf(true, null, viewport()),
-          element: "Area",
-          region: areaBetween(ended, { x: event.clientX, y: event.clientY }),
-          anchor: { x: event.clientX, y: event.clientY },
-        }
-      : pickAt(event.target, event.clientX, event.clientY)
-    if (!annotating) hideBox()
-    send({ type: "pick", pick })
+    pick(
+      ended.dragged
+        ? {
+            kind: kindOf(true, null, viewport()),
+            element: "Area",
+            region: areaBetween(ended, { x: event.clientX, y: event.clientY }),
+            anchor: { x: event.clientX, y: event.clientY },
+          }
+        : pickAt(ended.target, event.clientX, event.clientY),
+    )
   },
   { capture: true },
 )
 
 window.addEventListener("pointercancel", () => {
-  if (press !== null) window.clearTimeout(press.timer)
-  press = null
+  if (press?.armed !== true) settle()
 })
 
-// While annotating, a press never reaches the design: no link opens and no button fires.
 window.addEventListener(
   "click",
   (event) => {
-    if (swallowClick || annotating) {
+    if (swallowClick) {
       swallowClick = false
       event.preventDefault()
       event.stopPropagation()
@@ -268,7 +373,12 @@ window.addEventListener(
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null
     const href = link?.getAttribute("href") ?? ""
     const base = location.pathname.match(/^\/sites\/[^/]+\/[^/]+\//)?.[0]
-    if (base !== undefined && href.startsWith("/") && !href.startsWith("//") && !href.startsWith(base)) {
+    if (
+      base !== undefined &&
+      href.startsWith("/") &&
+      !href.startsWith("//") &&
+      !href.startsWith(base)
+    ) {
       event.preventDefault()
       event.stopPropagation()
       location.assign(`${base}${href.slice(1)}`)
@@ -277,22 +387,41 @@ window.addEventListener(
   { capture: true },
 )
 
+// A right click (or a finger's long press, which some browsers report the same way) picks what is
+// under it instead of opening the browser's menu.
 window.addEventListener(
   "contextmenu",
   (event) => {
-    if (press !== null && !press.annotate && swallowClick) event.preventDefault()
+    event.preventDefault()
+    if (press?.armed === true) return
+    settle()
+    pick(pickAt(event.target, event.clientX, event.clientY))
   },
   { capture: true },
 )
 
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") send({ type: "escape" })
+  if (event.key === "Escape") {
+    holding = false
+    hideBox()
+    send({ type: "escape" })
+  }
   if (event.key === "Alt") document.documentElement.style.cursor = "crosshair"
+  if (event.key === "Enter" && event.altKey) {
+    const focused = document.activeElement
+    event.preventDefault()
+    if (focused === null || focused === document.body) {
+      pick({ kind: "page", element: "Whole page", anchor: { x: window.innerWidth / 2, y: 80 } })
+      return
+    }
+    const rect = focused.getBoundingClientRect()
+    pick(pickAt(focused, rect.left + rect.width / 2, rect.bottom))
+  }
 })
 window.addEventListener("keyup", (event) => {
   if (event.key === "Alt") {
-    document.documentElement.style.cursor = annotating ? "crosshair" : ""
-    if (!annotating) hideBox()
+    document.documentElement.style.cursor = ""
+    if (!holding) hideBox()
   }
 })
 
@@ -307,6 +436,7 @@ const drawMarks = () => {
       if (box === undefined) return []
       const frame = document.createElement("div")
       frame.className = "mark"
+      frame.dataset.id = mark.id
       Object.assign(frame.style, {
         left: `${box.x}px`,
         top: `${box.y}px`,
@@ -325,17 +455,31 @@ const drawMarks = () => {
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent || !isToFrame(event.data)) return
   const message = event.data
-  if (message.type === "annotate") {
-    annotating = message.on
-    document.documentElement.style.cursor = annotating ? "crosshair" : ""
-    document.documentElement.style.touchAction = annotating ? "none" : ""
-    if (!annotating) hideBox()
-  }
   if (message.type === "marks") {
     marks = message.marks
     drawMarks()
   }
-  if (message.type === "clear") hideBox()
+  if (message.type === "clear") {
+    holding = false
+    hideBox()
+  }
+  if (message.type === "reveal") {
+    const frame = [...(marksLayer?.children ?? [])].find(
+      (child) => child instanceof HTMLElement && child.dataset.id === message.id,
+    )
+    if (!(frame instanceof HTMLElement)) return
+    const top = Number.parseFloat(frame.style.top)
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    window.scrollTo({
+      top: Math.max(0, top - window.innerHeight / 3),
+      behavior: reduce ? "auto" : "smooth",
+    })
+    // Restarting the animation: the class comes off for one rendered frame, then goes back on.
+    frame.classList.remove("flash")
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => frame.classList.add("flash")),
+    )
+  }
 })
 
 const mount = () => {

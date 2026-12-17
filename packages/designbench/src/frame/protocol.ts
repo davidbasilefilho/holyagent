@@ -15,7 +15,11 @@ export interface Box {
   readonly height: number
 }
 
-/** What a pointer gesture meant: one component, a drawn area, or the whole page. */
+/**
+ * What a gesture meant: one component, a drawn area, or the whole page. A quick press uses the
+ * design as it is; a press held for {@link HOLD_MS} (or made with Alt, or a right click) annotates,
+ * and what it picks follows from the gesture alone, so nobody chooses a mode.
+ */
 export type PickKind = "component" | "area" | "page"
 
 /** What was picked on the design, filled in by the annotation script itself. */
@@ -41,11 +45,18 @@ export interface Mark {
   readonly region?: Box
 }
 
-/** What the page tells the design. */
+/**
+ * What the page tells the design: the saved notes to draw, to drop the picked box once the note is
+ * saved or dismissed, and to scroll one saved note into view.
+ */
 export type ToFrame =
-  | { readonly channel: typeof CHANNEL; readonly type: "annotate"; readonly on: boolean }
-  | { readonly channel: typeof CHANNEL; readonly type: "marks"; readonly marks: ReadonlyArray<Mark> }
+  | {
+      readonly channel: typeof CHANNEL
+      readonly type: "marks"
+      readonly marks: ReadonlyArray<Mark>
+    }
   | { readonly channel: typeof CHANNEL; readonly type: "clear" }
+  | { readonly channel: typeof CHANNEL; readonly type: "reveal"; readonly id: string }
 
 /** What the design tells the page. */
 export type FromFrame =
@@ -71,9 +82,15 @@ export const isToFrame = (data: unknown): data is ToFrame => {
     typeof message === "object" &&
     message !== null &&
     message.channel === CHANNEL &&
-    (message.type === "annotate" || message.type === "marks" || message.type === "clear")
+    (message.type === "marks" || message.type === "clear" || message.type === "reveal")
   )
 }
+
+/** How long a press is held before it annotates instead of using the design. */
+export const HOLD_MS = 420
+
+/** How far a held press moves before it draws an area instead of picking a component. */
+export const DRAG_PX = 6
 
 /** The share of the viewport a component must cover in both directions to mean the whole page. */
 export const PAGE_SHARE = 0.9

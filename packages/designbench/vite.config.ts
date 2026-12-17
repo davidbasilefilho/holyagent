@@ -20,6 +20,22 @@ export default defineConfig({
     nitro({
       preset: "cloudflare_module",
       plugins: ["./src/server/startup.ts"],
+      // Live updates: Nitro forwards WebSocket upgrades to its `$DurableObject` when the binding
+      // below is declared, and `src/server/live.ts` broadcasts each stored change through it.
+      features: { websocket: true },
+      // The built designs run in a frame without an origin of their own (sandboxed without
+      // allow-same-origin), and opening one directly sandboxes it the same way, so a design's
+      // scripts never run with this site's origin. Its fonts and data files are then
+      // cross-origin requests, which these public, credential-free files allow.
+      routeRules: {
+        "/sites/**": {
+          headers: {
+            "content-security-policy":
+              "sandbox allow-scripts allow-forms allow-modals allow-popups",
+            "access-control-allow-origin": "*",
+          },
+        },
+      },
       cloudflare: {
         wrangler: {
           name: "designbench",
@@ -28,6 +44,12 @@ export default defineConfig({
             DESIGNBENCH_ALLOWED_LOGIN: "davidbasilefilho",
             DESIGNBENCH_BASE_URL: "https://designbench.holyagent.workers.dev",
           },
+          // The one Durable Object every open page keeps a hibernating WebSocket to. SQLite-backed,
+          // the storage class every Workers plan offers.
+          durable_objects: {
+            bindings: [{ name: "$DurableObject", class_name: "$DurableObject" }],
+          },
+          migrations: [{ tag: "live-v1", new_sqlite_classes: ["$DurableObject"] }],
           // The deploy script replaces the id with the real database's before it deploys.
           d1_databases: [
             {

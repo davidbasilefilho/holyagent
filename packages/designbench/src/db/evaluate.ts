@@ -1,8 +1,8 @@
 import { useState } from "react"
 
 import { useToasts } from "../components/ui/toast.tsx"
-import { noteKey, scoreKey, starsToScore } from "../shared/evaluation.ts"
-import type { NoteRow, ScoreRow } from "../shared/evaluation.ts"
+import { noteKey, scoreKey, starsToScore, statusKey } from "../shared/evaluation.ts"
+import type { NoteRow, ScoreRow, StatusRow } from "../shared/evaluation.ts"
 import { WriteFailed } from "./api.ts"
 import { useHuman } from "./hooks.ts"
 
@@ -21,8 +21,12 @@ const explain = (error: unknown): string => {
   if (error instanceof WriteFailed) {
     if (error.reason === "signed-out")
       return "Sign in with GitHub to evaluate. The change was undone."
-    if (error.reason === "not-maintainer")
-      return "This account may read but not evaluate. The change was undone."
+    if (error.reason === "not-collaborator")
+      return "Only collaborators of the repository may evaluate. The change was undone."
+    if (error.reason === "out-of-order")
+      return "Criteria are scored in order, and an earlier one is not stored yet. The change was undone."
+    if (error.reason === "incomplete")
+      return "Every criterion of this vision must be scored first. The change was undone."
     if (error.reason === "auth-not-configured")
       return "GitHub sign-in is not set up on this deployment yet. The change was undone."
     if (error.reason === "cross-origin")
@@ -99,5 +103,26 @@ export const useEvaluator = () => {
     track(collections.humanNotes.delete(id).when("settled"))
   }
 
-  return { setStars, clearStars, addNote, removeNote, pending }
+  /** Marks a vision to look at again, or takes the mark off. */
+  const setRevisit = (target: Omit<Target, "criterion">, on: boolean): void => {
+    const id = statusKey(target.evaluator, target.round, target.condition, target.vision)
+    const existing = collections.humanStatuses.get(id)
+    if (!on) {
+      if (existing === undefined) return
+      track(collections.humanStatuses.delete(id).when("settled"))
+      return
+    }
+    const row: StatusRow = { ...target, id, status: "revisit", updatedAt: Date.now() }
+    track(
+      (existing === undefined
+        ? collections.humanStatuses.insert(row)
+        : collections.humanStatuses.update(id, (draft) => {
+            draft.status = "revisit"
+            draft.updatedAt = row.updatedAt
+          })
+      ).when("settled"),
+    )
+  }
+
+  return { setStars, clearStars, addNote, removeNote, setRevisit, pending }
 }

@@ -26,15 +26,20 @@ export const useBenchmark = () => {
   }
 }
 
-/** The maintainer's scores and notes, which are written through the API with optimistic updates. */
+/**
+ * The evaluators' scores, notes and statuses, which are written through the API with optimistic
+ * updates and kept live for every viewer.
+ */
 export const useHuman = () => {
   const { collections } = useDb()
   const scores = useLiveQuery(() => collections.humanScores)
   const notes = useLiveQuery(() => collections.humanNotes)
+  const statuses = useLiveQuery(() => collections.humanStatuses)
   return {
-    ready: scores.isReady && notes.isReady,
+    ready: scores.isReady && notes.isReady && statuses.isReady,
     scores: scores.data ?? [],
     notes: notes.data ?? [],
+    statuses: statuses.data ?? [],
     collections,
   }
 }
@@ -42,7 +47,9 @@ export const useHuman = () => {
 const SIGNED_OUT: SessionInfo = {
   configured: false,
   allowedLogin: "",
+  repository: "",
   user: null,
+  role: "reader",
   canEvaluate: false,
 }
 

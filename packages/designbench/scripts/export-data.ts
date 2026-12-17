@@ -24,6 +24,8 @@ import type {
   Verdict,
 } from "../src/shared/data.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
+import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
+import type { VerdictSource } from "../src/shared/verdict.ts"
 
 /** A file of a recorded round could not be read, decoded or written. */
 export class ExportFailed extends Data.TaggedError("ExportFailed")<{
@@ -255,18 +257,27 @@ const exportRound = (rounds: string, round: string) =>
         runs.find((run) => run.condition === condition)?.judgeMean ?? null,
       ]),
     ) as RoundRow["scores"]
-    const base = scores.baseline
-    const holy = scores.holyagent
-    const verdict: Verdict =
+    // The judge's report is the authority on the verdict: it names a tie when the gap is under
+    // the margin it uses. A round whose report records no verdict falls back to the margin rule.
+    const reportPath = join(roundDir, "judge/report.md")
+    const recorded =
+      judge !== undefined && (yield* exists(reportPath))
+        ? readJudgeVerdict(
+            yield* read(reportPath),
+            judge.blinding,
+            Object.fromEntries(loaded.map((run) => [run.condition, run.manifest.runId])),
+          )
+        : { verdict: undefined, margin: undefined }
+    const margin = recorded.margin ?? DEFAULT_MARGIN
+    const byMargin = verdictByMargin(scores, margin)
+    const [verdict, verdictSource]: readonly [Verdict, VerdictSource] =
       marker !== undefined
-        ? "invalid"
-        : judge === undefined || base === null || holy === null
-          ? "unjudged"
-          : base === holy
-            ? "tie"
-            : holy > base
-              ? "holyagent"
-              : "baseline"
+        ? ["invalid", "none"]
+        : judge === undefined || byMargin === undefined
+          ? ["unjudged", "none"]
+          : recorded.verdict !== undefined
+            ? [recorded.verdict, "judge"]
+            : [byMargin, "margin"]
     const holyRun = loaded.find((run) => run.condition === "holyagent")
     const summaryOf = (condition: Condition) => {
       const run = runs.find((candidate) => candidate.condition === condition)
@@ -278,11 +289,13 @@ const exportRound = (rounds: string, round: string) =>
             failed: GATES.filter((name) => run.gates[name].status !== "pass"),
           }
     }
-    const content = { runs, judgeScores, judgeNotes, marker }
+    const content = { runs, judgeScores, judgeNotes, marker, verdict, margin }
     const row: RoundRow = {
       id: round,
       invalid: marker?.invalid ?? null,
       verdict,
+      verdictSource,
+      margin,
       judge: judge === undefined ? null : { kind: judge.evaluator.kind, id: judge.evaluator.id },
       scores,
       gates: { baseline: summaryOf("baseline"), holyagent: summaryOf("holyagent") },
@@ -326,11 +339,11 @@ export const buildBundle = (rounds: string): Effect.Effect<Bundle, ExportFailed>
 const TEXT = new Set([".html", ".js", ".css", ".txt", ".json", ".map"])
 
 /**
- * One text file of a built site, made to work under its URL base. A static export links its
- * assets and pages from the root (`/_next/...`, `/vision/2`); under `/sites/<round>/<condition>/`
- * those must carry the base. HTML attributes that start at the root get the base, every other
- * mention of `/_next/` (the chunk loader, inline payloads, styles) gets it too, and each page loads
- * the annotation script before anything else. The design's own code is otherwise left as built.
+ * One text file of a built site, made to work under its URL base. A static export links its assets
+ * and pages from the root (`/_next/...`, `/vision/2`); under `/sites/<round>/<condition>/` those
+ * must carry the base. HTML attributes that start at the root get the base, every other mention of
+ * `/_next/` (the chunk loader, inline payloads, styles) gets it too, and each page loads the
+ * annotation script before anything else. The design's own code is otherwise left as built.
  */
 export const rebaseText = (text: string, base: string, html: boolean): string => {
   const assets = text.replaceAll(/(?<![\w/.-])\/_next\//g, `${base}_next/`)

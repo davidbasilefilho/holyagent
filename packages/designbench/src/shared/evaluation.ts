@@ -109,7 +109,12 @@ export type StoredStatus = (typeof STORED_STATUSES)[number]
 export type VisionStatus = "todo" | "in-progress" | StoredStatus
 
 /** Every status, in the order the evaluate list offers them as filters. */
-export const VISION_STATUSES: ReadonlyArray<VisionStatus> = ["todo", "in-progress", "revisit", "done"]
+export const VISION_STATUSES: ReadonlyArray<VisionStatus> = [
+  "todo",
+  "in-progress",
+  "revisit",
+  "done",
+]
 
 /** A status row as the API serves it and the status collection stores it. */
 export interface StatusRow {
@@ -148,9 +153,19 @@ export const mayScore = (criterion: string, scored: ReadonlySet<string>): boolea
   return index >= 0 && CRITERION_IDS.slice(0, index).every((id) => scored.has(id))
 }
 
-/** The status a vision shows: the stored one when there is one, else what its scores say. */
+/**
+ * The status a vision shows. A vision marked to look at again shows that; otherwise its scores say
+ * it: evaluated once all fifteen criteria are scored, so nobody has to mark it, in progress after
+ * the first, still to evaluate before.
+ */
 export const statusOf = (progress: Progress, stored: StoredStatus | undefined): VisionStatus =>
-  stored ?? (progress.scored.size === 0 ? "todo" : "in-progress")
+  stored === "revisit"
+    ? "revisit"
+    : progress.complete
+      ? "done"
+      : progress.scored.size === 0
+        ? "todo"
+        : "in-progress"
 
 /** What the account behind a session may do. */
 export type Role = "maintainer" | "collaborator" | "reader"
