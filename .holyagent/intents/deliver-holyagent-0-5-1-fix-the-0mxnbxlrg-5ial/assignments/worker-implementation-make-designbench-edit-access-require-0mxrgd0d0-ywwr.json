@@ -10,7 +10,7 @@
   },
   "slug": "make-designbench-edit-access-require",
   "objective": "Make designbench edit access require push on a user-owned repository and maintain on an organization-owned one, read from GitHub's repository answer, with DESIGNBENCH_MIN_PERMISSION still able to name push, maintain or admin",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Maintainer answer (verbatim): 'require push but supprt both if I happen to migrate to an org'.",
@@ -50,7 +50,40 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T11:04:56.002Z"
+    "startedAt": "2026-12-17T11:04:56.002Z",
+    "finishedAt": "2026-12-17T11:10:23.440Z"
+  },
+  "result": "result: The edit-access rule follows the repository owner type: push on a user-owned repository, maintain on an organization-owned one, and DESIGNBENCH_MIN_PERMISSION overrides both. Committed as dbbcf45 on the work branch; docs/benchmark.md describes the rule.\n\nevidence:\n1: packages/designbench/tests/auth.test.ts and tests/api.test.ts cover user-owned push allowed, organization-owned push refused with no row left, organization-owned maintain allowed and a named minimum overriding both; 47 pass in the two files.\n2: Sign-in and the recheck share grantsWrite in src/server/access.ts; the recheck tests assert a 403 and zero account, session and collaborator rows after a permission drop or a move to an organization.\n3: Four of the new tests fail on the previous source and all 90 designbench tests pass after.\n4: JSDoc covers every new or changed export; oxfmt, oxlint and the package type check are clean on the changed files.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verified by rerunning the access tests (47 pass), format, lint and package type check on the changed files; docs updated by the root.",
+    "criteria": [
+      {
+        "criterion": "With no DESIGNBENCH_MIN_PERMISSION, a collaborator with push writes on a user-owned repository and is refused on an organization-owned one unless they have maintain; an explicit push, maintain or admin overrides both",
+        "support": "packages/designbench/tests/auth.test.ts and tests/api.test.ts cover user-owned push allowed, organization-owned push refused with no row left, organization-owned maintain allowed and a named minimum overriding both; 47 pass in the two files."
+      },
+      {
+        "criterion": "Sign-in, the minute recheck and the recorded-row check all use the same rule; an account that falls below it loses its sessions at once as before, and the session API and refusal text name the rule that applied",
+        "support": "Sign-in and the recheck share grantsWrite in src/server/access.ts; the recheck tests assert a 403 and zero account, session and collaborator rows after a permission drop or a move to an organization."
+      },
+      {
+        "criterion": "Targeted tests cover user-owned push allowed, org-owned push refused, org-owned maintain allowed, and the explicit override, failing before and passing after",
+        "support": "Four of the new tests fail on the previous source and all 90 designbench tests pass after."
+      },
+      {
+        "criterion": "Comments, env docs and the PR-facing docs describe the rule; JSDoc on exports",
+        "support": "JSDoc covers every new or changed export; oxfmt, oxlint and the package type check are clean on the changed files."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 54,
+    "cacheRead": 2334099,
+    "cacheWrite": 118176,
+    "output": 28293,
+    "calls": 27,
+    "apiEquivalentUsd": 0.989152
   },
   "createdAt": "2026-12-17T11:04:54.804Z"
 }
