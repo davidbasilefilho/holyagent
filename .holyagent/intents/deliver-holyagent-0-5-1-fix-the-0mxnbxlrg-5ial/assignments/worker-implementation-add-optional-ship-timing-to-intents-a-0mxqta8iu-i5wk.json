@@ -10,7 +10,7 @@
   },
   "slug": "add-optional-ship-timing-to-intents-a",
   "objective": "Add optional ship timing to Intents (a specific release, a future release, or whenever), settable from the CLI and native tools, shown in status, and a project setting that makes it required",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Maintainer (verbatim): 'mas isso tem que ser opcional claro. mas nesse repo tem que colocar isso nos intents'",
@@ -63,7 +63,48 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T00:18:54.872Z"
+    "startedAt": "2026-12-17T00:18:54.872Z",
+    "finishedAt": "2026-12-17T00:28:31.040Z"
+  },
+  "result": "result: optional ship timing on Intents with --ship/--clear-ship, native ship, display in show/list/status/SessionStart, and intents.requireShip; committed as 2d3ab73 and opened as PR #369.\nevidence:\n1: packages/core/src/domain/ship.ts and intent.ts (optional key, NullOr on update); intent-ship.test.ts decode, set/move/clear, CLI and native tests pass.\n2: packages/core/src/config/schema.ts intents.requireShip defaulted false; ShipRequired names the accepted values; status marks missing; tests pass.\n3: CLI and SessionStart display tests pass; revision unchanged after set, move and clear.\n4: optional key with no migration, like status and snooze; records without ship decode unchanged; older CLIs refuse records with ship, so this repository enables it only after 0.5.1 ships.\n5: intent-ship.test.ts 21 tests; generated.test.ts passes after mise run build.\n6: docs and all family state-mode skills updated; oxlint, tsrs and oxfmt clean.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Diff read; build, generated and ship tests rerun by the root; PR #369",
+    "criteria": [
+      {
+        "criterion": "An Intent can carry an optional ship timing of exactly one of: a specific release version, a future release not yet chosen, or whenever (no priority); intent create and intent update set and clear it; an Intent without it decodes and behaves as before",
+        "support": "packages/core/src/domain/ship.ts and intent.ts (optional key, NullOr on update); intent-ship.test.ts decode, set/move/clear, CLI and native tests pass."
+      },
+      {
+        "criterion": "A project setting, off by default, makes ship timing required: intent create without it fails with a tagged error that names the accepted values, and status marks open Intents that lack it",
+        "support": "packages/core/src/config/schema.ts intents.requireShip defaulted false; ShipRequired names the accepted values; status marks missing; tests pass."
+      },
+      {
+        "criterion": "Ship timing appears in intent show, intent list, status and the SessionStart open-Intent lines, and changing it does not move the Intent revision",
+        "support": "CLI and SessionStart display tests pass; revision unchanged after set, move and clear."
+      },
+      {
+        "criterion": "State written with ship timing does not break reading by the state-compatibility path the repository already uses for new optional fields",
+        "support": "optional key with no migration, like status and snooze; records without ship decode unchanged; older CLIs refuse records with ship, so this repository enables it only after 0.5.1 ships."
+      },
+      {
+        "criterion": "Targeted tests cover decode with and without the field, invalid values, set and clear, the required setting on and off, and the display",
+        "support": "intent-ship.test.ts 21 tests; generated.test.ts passes after mise run build."
+      },
+      {
+        "criterion": "Docs and the state-mode skill sources of every family describe the field and the setting; JSDoc on exports; Effect and Schema patterns as AGENTS.md says",
+        "support": "docs and all family state-mode skills updated; oxlint, tsrs and oxfmt clean."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 156,
+    "cacheRead": 11622799,
+    "cacheWrite": 204218,
+    "output": 49946,
+    "calls": 78,
+    "apiEquivalentUsd": 2.478924
   },
   "createdAt": "2026-12-17T00:18:54.246Z"
 }
