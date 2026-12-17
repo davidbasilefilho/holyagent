@@ -9,7 +9,7 @@
   },
   "slug": "re-review-pr-359-at-its-head-commit",
   "objective": "Re-review PR #359 at its head (commit 874054a and its merge) for the security repairs: live broadcast and upgrade handling, pick validation, token lookup and the minute recheck, maintain-only access and session removal, GitHub-id keyed rows and the evaluator_ids migration",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>) with nice, one at a time: a benchmark round shares this 4-core machine. Make no version-control writes and no Cloudflare calls."
@@ -35,5 +35,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:44:37.236Z"
+  },
   "createdAt": "2026-12-17T00:44:36.587Z"
 }
