@@ -9,7 +9,7 @@
   },
   "slug": "finish-the-desktop-benchmark-type-from",
   "objective": "Finish the desktop benchmark type from the interrupted work already in the tree (starter, types/desktop, fixture, prompts, rubric, registry and docs edits are present but unverified): run --type desktop accepted, a secure pinned Electron starter, Tide desktop prompt, judge prompt and desktop-v1 rubric, and a capture under Xvfb with screenshots at three window sizes, a recorded scripted interaction and the build, typecheck, lint, runtime, frames and visions gates; reuse runLimited from scripts/benchmark/capture.ts for process-group timeouts",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Use T3 Code's Electron code and Electron's security guide for ideas and patterns only; copy minimal real code from third-party projects.",
@@ -59,7 +59,40 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-17T11:07:03.909Z"
+    "startedAt": "2026-12-17T11:07:03.909Z",
+    "finishedAt": "2026-12-17T11:26:28.056Z"
+  },
+  "result": "result: The desktop type is finished: driver under runLimited, Electron's own process group stopped through a pid file, display variables in the request file, report wording, fixture knobs and docs. Committed and opened as a PR to dev.\n\nevidence:\n1: registry.test.ts checks the starter's secure web preferences, preload bridge, CSP and main-process denials; the starter's build, typecheck and lint exit 0.\n2: capture.test.ts passes on the sound, broken, failing-build, hang, over-limit and crash fixtures, with no Electron process left; the over-limit test failed with 4 orphans before the pid-file fix.\n3: registry.test.ts covers the pinned hashes, rubric, skills and sizes; 31 targeted tests pass and the root reran registry.test.ts after the dev merge (25 pass).\n4: docs/benchmark.md has the desktop row and the Desktop capture section with the Xvfb limits.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verified from the targeted tests, the root's rerun of registry.test.ts after merging dev, and the diff; the real round runs later.",
+    "criteria": [
+      {
+        "criterion": "run --type desktop is accepted; the starter builds, type-checks and lints clean; its BrowserWindow uses contextIsolation true, sandbox true, nodeIntegration false and a preload bridge, checked by a test",
+        "support": "registry.test.ts checks the starter's secure web preferences, preload bridge, CSP and main-process denials; the starter's build, typecheck and lint exit 0."
+      },
+      {
+        "criterion": "The capture run on a fixture app (scripts/benchmark/fixtures/desktop) passes all gates and stores screenshots per vision and size plus an interaction video; a broken fixture fails the gates it should; a failing build skips the rendered gates; a hung or crashing Electron is stopped with its process group and reported as such",
+        "support": "capture.test.ts passes on the sound, broken, failing-build, hang, over-limit and crash fixtures, with no Electron process left; the over-limit test failed with 4 orphans before the pid-file fix."
+      },
+      {
+        "criterion": "registry.test.ts covers the desktop spec's hashes, embedded rubric, skills and capture loading; compare.ts shows the desktop gates; targeted tests pass",
+        "support": "registry.test.ts covers the pinned hashes, rubric, skills and sizes; 31 targeted tests pass and the root reran registry.test.ts after the dev merge (25 pass)."
+      },
+      {
+        "criterion": "docs/benchmark.md lists the type and its capture, and names any limit of capturing under Xvfb (for example window chrome)",
+        "support": "docs/benchmark.md has the desktop row and the Desktop capture section with the Xvfb limits."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 76,
+    "cacheRead": 3222989,
+    "cacheWrite": 98427,
+    "output": 21198,
+    "calls": 38,
+    "apiEquivalentUsd": 0.928139
   },
   "createdAt": "2026-12-17T11:07:02.881Z"
 }
