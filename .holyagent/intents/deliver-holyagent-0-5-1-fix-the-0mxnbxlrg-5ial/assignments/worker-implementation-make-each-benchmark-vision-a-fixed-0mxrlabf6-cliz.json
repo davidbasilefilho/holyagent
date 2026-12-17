@@ -10,7 +10,7 @@
   },
   "slug": "make-each-benchmark-vision-a-fixed",
   "objective": "Make each benchmark vision a fixed, versioned brief written by a neutral step without HolyAgent, given identically to both conditions and repeated every round, for the web, terminal and desktop types.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -52,5 +52,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T13:22:48.363Z"
+  },
   "createdAt": "2026-12-17T13:22:47.250Z"
 }
