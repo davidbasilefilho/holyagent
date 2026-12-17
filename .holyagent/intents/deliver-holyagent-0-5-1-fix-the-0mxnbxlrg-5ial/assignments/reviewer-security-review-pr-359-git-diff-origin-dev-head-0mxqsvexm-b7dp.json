@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-359-git-diff-origin-dev-head",
   "objective": "Review PR #359 (git diff origin/dev...HEAD -- packages/designbench in /home/user/holyagent-revamp) at its trust boundaries: GitHub sign-in and the collaborator write rule (src/server/access.ts, auth), the live WebSocket and its Durable Object (src/db/live.ts, the server side, vite.config.ts binding), the sandboxed design iframe and its postMessage protocol (src/frame/agent.ts, protocol.ts, components/evaluate/stage.tsx), and the new /sites/** headers (content-security-policy sandbox, access-control-allow-origin *)",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>). Make no version-control writes. The designbench writes are bound to GitHub id 39467981 (the maintainer) or collaborators with write access; reads are open."
@@ -36,7 +36,32 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-17T00:07:23.329Z"
+    "startedAt": "2026-12-17T00:07:23.329Z",
+    "finishedAt": "2026-12-17T00:13:13.517Z"
+  },
+  "result": "result: one blocking finding (B1: an anonymous POST with an Upgrade: websocket header reaches the live broadcast through Nitro's upgrade forwarding into the Durable Object) and notes N1 (unvalidated pick message can crash the evaluate page), N2 (getAccessToken passes the GitHub id as the account row id, so collaborator rechecks fail after 5 minutes), N3 (rows keyed by login), N4 (no Origin check or cap on upgrades), N5 (no connect-src or frame-ancestors).\nevidence:\n  1: the write rule holds (single authorizeWrite hook, same-site check, session, maintainer id or collaborator row at push or higher, user rows only for authorized accounts, path id equals derived key); the message push to viewers does not (B1 at src/server/live.ts, shown by a function-level PoC that broadcast a forged message with status 204).\n  2: a served design cannot reach the site origin, cookies, session or API (sandbox without allow-same-origin, CSP sandbox header on /sites/**, Lax cookie not sent, Origin null refused, CORS only on public /sites/**); it can forge ready, escape and pick messages (N1 at stage.tsx and evaluate.$round.tsx), which write nothing.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings traced to file and line with a PoC for B1; repairs to follow with the visual findings",
+    "criteria": [
+      {
+        "criterion": "Every way an account without write access (or an anonymous reader) can write a score, note or status, read data it should not, or push messages to other viewers is reported with file:line and a concrete request or message, or the report states each path traced and why it holds",
+        "support": "the write rule holds (single authorizeWrite hook, same-site check, session, maintainer id or collaborator row at push or higher, user rows only for authorized accounts, path id equals derived key); the message push to viewers does not (B1 at src/server/live.ts, shown by a function-level PoC that broadcast a forged message with status 204)."
+      },
+      {
+        "criterion": "Every way a served design (untrusted agent-built code in the iframe) can reach the site's origin, cookies, session or API, or forge a protocol message the site acts on, is reported with file:line and a concrete payload, or the report states why it cannot",
+        "support": "a served design cannot reach the site origin, cookies, session or API (sandbox without allow-same-origin, CSP sandbox header on /sites/**, Lax cookie not sent, Origin null refused, CORS only on public /sites/**); it can forge ready, escape and pick messages (N1 at stage.tsx and evaluate.$round.tsx), which write nothing."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 62,
+    "cacheRead": 2812868,
+    "cacheWrite": 123902,
+    "output": 27835,
+    "calls": 31,
+    "apiEquivalentUsd": 1.055369
   },
   "createdAt": "2026-12-17T00:07:22.714Z"
 }
