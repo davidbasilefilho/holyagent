@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxrgd0d0-ywwr",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "designbench edit access by repository owner type"
+  },
+  "slug": "make-designbench-edit-access-require",
+  "objective": "Make designbench edit access require push on a user-owned repository and maintain on an organization-owned one, read from GitHub's repository answer, with DESIGNBENCH_MIN_PERMISSION still able to name push, maintain or admin",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer answer (verbatim): 'require push but supprt both if I happen to migrate to an org'.",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only targeted tests (bun test packages/designbench/tests/<file>) with nice; no Cloudflare calls; the full suite and repo-wide gates run in CI."
+  ],
+  "criteria": [
+    {
+      "text": "With no DESIGNBENCH_MIN_PERMISSION, a collaborator with push writes on a user-owned repository and is refused on an organization-owned one unless they have maintain; an explicit push, maintain or admin overrides both",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Sign-in, the minute recheck and the recorded-row check all use the same rule; an account that falls below it loses its sessions at once as before, and the session API and refusal text name the rule that applied",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Targeted tests cover user-owned push allowed, org-owned push refused, org-owned maintain allowed, and the explicit override, failing before and passing after",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Comments, env docs and the PR-facing docs describe the rule; JSDoc on exports",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/designbench"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T11:04:54.804Z"
+}
