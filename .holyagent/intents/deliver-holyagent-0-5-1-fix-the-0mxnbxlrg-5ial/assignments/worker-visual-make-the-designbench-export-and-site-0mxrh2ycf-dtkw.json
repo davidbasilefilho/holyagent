@@ -10,7 +10,7 @@
   },
   "slug": "make-the-designbench-export-and-site",
   "objective": "Make the designbench export and site show rounds of every benchmark type, starting with the terminal type: per-type gates, cell-sized pictures and terminal frames replayed in Geist Mono.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -60,7 +60,44 @@
     "effort": "high",
     "tier": "default",
     "kind": "visual",
-    "startedAt": "2026-12-17T11:25:06.231Z"
+    "startedAt": "2026-12-17T11:25:06.231Z",
+    "finishedAt": "2026-12-17T11:56:00.290Z"
+  },
+  "result": "result: The export and site handle terminal rounds: per-type gates, picture sizes kept, frames replayed in Geist Mono on the round, compare and evaluate pages; web rows unchanged apart from two added keys.\n\nevidence:\n1: export-data.ts exports a typed (terminal) capture report without throwing: gates come from the type's spec with its labels, screenshots keep height and unit, and frame and interaction files are copied: tests/export.test.ts \"a terminal round\" (4 tests) and tests/types.test.ts pass.\n2: web rounds 1 to 4 export and render exactly as before (existing designbench tests pass, rows unchanged for web): 98 designbench tests pass (root rerun); web export equal apart from type and files; web captures pixel-identical. Only three web rounds exist.\n3: the round, compare and evaluate pages show a terminal run's own gates and its frames replayed cell for cell in Geist Mono at 80x24, 120x40 and 160x50, checked on a rendered fixture at desktop and phone widths: final-tui captures at 1440 and 390 px; the root viewed the round page at 120x40 on 1440 px and evaluate at 80x24 on 390 px.\n4: a test exports a fixture terminal round and fails on the current code: 4 fail before with the gate.status TypeError, pass after.\n5: Effect and Effect Schema at boundaries, JSDoc on exports, no conditional mounting (tests/conditional-mounting.test.ts), Tabler icons, existing component set: conditional-mounting and react-compiler tests pass; frames decoded with onExcessProperty error; existing components reused; tsrs and oxlint clean.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Verified by the root's rerun of the designbench tests and repo type check, and by viewing two of the rendered captures.",
+    "criteria": [
+      {
+        "criterion": "export-data.ts exports a typed (terminal) capture report without throwing: gates come from the type's spec with its labels, screenshots keep height and unit, and frame and interaction files are copied",
+        "support": "export-data.ts exports a typed (terminal) capture report without throwing: gates come from the type's spec with its labels, screenshots keep height and unit, and frame and interaction files are copied: tests/export.test.ts \"a terminal round\" (4 tests) and tests/types.test.ts pass."
+      },
+      {
+        "criterion": "web rounds 1 to 4 export and render exactly as before (existing designbench tests pass, rows unchanged for web)",
+        "support": "web rounds 1 to 4 export and render exactly as before (existing designbench tests pass, rows unchanged for web): 98 designbench tests pass (root rerun); web export equal apart from type and files; web captures pixel-identical. Only three web rounds exist."
+      },
+      {
+        "criterion": "the round, compare and evaluate pages show a terminal run's own gates and its frames replayed cell for cell in Geist Mono at 80x24, 120x40 and 160x50, checked on a rendered fixture at desktop and phone widths",
+        "support": "the round, compare and evaluate pages show a terminal run's own gates and its frames replayed cell for cell in Geist Mono at 80x24, 120x40 and 160x50, checked on a rendered fixture at desktop and phone widths: final-tui captures at 1440 and 390 px; the root viewed the round page at 120x40 on 1440 px and evaluate at 80x24 on 390 px."
+      },
+      {
+        "criterion": "a test exports a fixture terminal round and fails on the current code",
+        "support": "a test exports a fixture terminal round and fails on the current code: 4 fail before with the gate.status TypeError, pass after."
+      },
+      {
+        "criterion": "Effect and Effect Schema at boundaries, JSDoc on exports, no conditional mounting (tests/conditional-mounting.test.ts), Tabler icons, existing component set",
+        "support": "Effect and Effect Schema at boundaries, JSDoc on exports, no conditional mounting (tests/conditional-mounting.test.ts), Tabler icons, existing component set: conditional-mounting and react-compiler tests pass; frames decoded with onExcessProperty error; existing components reused; tsrs and oxlint clean."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 236,
+    "cacheRead": 23696028,
+    "cacheWrite": 287324,
+    "output": 110064,
+    "calls": 113,
+    "apiEquivalentUsd": 4.620011
   },
   "createdAt": "2026-12-17T11:25:05.247Z"
 }
