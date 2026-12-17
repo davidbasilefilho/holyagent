@@ -50,6 +50,11 @@ export const Cell = Schema.Struct({
   effort: Schema.Literals(EFFORTS),
   type: Schema.Literals(TYPES),
   promptVersion: Name,
+  /**
+   * The vision brief set (`briefs/<version>.json`) the prompt carried; absent from runs recorded
+   * before the briefs, whose prompts had none.
+   */
+  briefsVersion: Schema.optionalKey(Name),
   starterVersion: Name,
   repeat: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
 })
@@ -102,9 +107,12 @@ export const Manifest = Schema.Struct({
   condition: Schema.Literals(CONDITIONS),
   cell: Cell,
   hashes: Schema.Struct({
+    /** The hash of the prompt text the session read, the brief set carried in it included. */
     prompt: Sha256,
     starter: Sha256,
     frontendDesign: Schema.optionalKey(Sha256),
+    /** The hash of the brief set file; present exactly when the cell names a brief set. */
+    briefs: Schema.optionalKey(Sha256),
   }),
   startedAt: Timestamp,
   endedAt: Timestamp,
@@ -131,6 +139,8 @@ export const Manifest = Schema.Struct({
   Schema.makeFilter((manifest) => {
     if ((manifest.condition === "baseline") !== (manifest.cell.holyagent === "none"))
       return "a baseline run names no HolyAgent and a HolyAgent run names its version and commit"
+    if ((manifest.cell.briefsVersion === undefined) !== (manifest.hashes.briefs === undefined))
+      return "a run that names its brief set records the set's hash, and one that records a hash names the set"
     if (manifest.condition === "baseline" && manifest.hashes.frontendDesign === undefined)
       return "a baseline run records the hash of the frontend-design skill it loaded"
     if (manifest.condition === "holyagent" && manifest.hashes.frontendDesign !== undefined)

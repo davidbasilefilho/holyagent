@@ -94,7 +94,7 @@ export const pathExists = (path: string) =>
  * Writes `text` to a new file and fails with {@link RecordExists} when the file is already there:
  * the create flag is exclusive, so two writers cannot both succeed and a record is never replaced.
  */
-const writeOnce = (path: string, text: string) =>
+export const writeOnce = (path: string, text: string) =>
   Effect.tryPromise({
     try: () => writeFile(path, text, { flag: "wx" }),
     catch: (cause) =>

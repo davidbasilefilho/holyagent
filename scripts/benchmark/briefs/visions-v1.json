@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "version": "visions-v1",
+  "placeholder": true,
+  "briefs": [
+    {
+      "name": "PLACEHOLDER 1",
+      "concept": "PLACEHOLDER: not a real brief. The maintainer replaces this set by running \"bun scripts/benchmark/main.ts briefs --version visions-v1 --model <model> --effort <level>\"; a round refuses it until then.",
+      "layout": "PLACEHOLDER layout.",
+      "typography": "PLACEHOLDER typography.",
+      "colour": "PLACEHOLDER colour.",
+      "motion": "PLACEHOLDER motion."
+    },
+    {
+      "name": "PLACEHOLDER 2",
+      "concept": "PLACEHOLDER: not a real brief. The maintainer replaces this set by running \"bun scripts/benchmark/main.ts briefs --version visions-v1 --model <model> --effort <level>\"; a round refuses it until then.",
+      "layout": "PLACEHOLDER layout.",
+      "typography": "PLACEHOLDER typography.",
+      "colour": "PLACEHOLDER colour.",
+      "motion": "PLACEHOLDER motion."
+    },
+    {
+      "name": "PLACEHOLDER 3",
+      "concept": "PLACEHOLDER: not a real brief. The maintainer replaces this set by running \"bun scripts/benchmark/main.ts briefs --version visions-v1 --model <model> --effort <level>\"; a round refuses it until then.",
+      "layout": "PLACEHOLDER layout.",
+      "typography": "PLACEHOLDER typography.",
+      "colour": "PLACEHOLDER colour.",
+      "motion": "PLACEHOLDER motion."
+    },
+    {
+      "name": "PLACEHOLDER 4",
+      "concept": "PLACEHOLDER: not a real brief. The maintainer replaces this set by running \"bun scripts/benchmark/main.ts briefs --version visions-v1 --model <model> --effort <level>\"; a round refuses it until then.",
+      "layout": "PLACEHOLDER layout.",
+      "typography": "PLACEHOLDER typography.",
+      "colour": "PLACEHOLDER colour.",
+      "motion": "PLACEHOLDER motion."
+    },
+    {
+      "name": "PLACEHOLDER 5",
+      "concept": "PLACEHOLDER: not a real brief. The maintainer replaces this set by running \"bun scripts/benchmark/main.ts briefs --version visions-v1 --model <model> --effort <level>\"; a round refuses it until then.",
+      "layout": "PLACEHOLDER layout.",
+      "typography": "PLACEHOLDER typography.",
+      "colour": "PLACEHOLDER colour.",
+      "motion": "PLACEHOLDER motion."
+    }
+  ]
+}

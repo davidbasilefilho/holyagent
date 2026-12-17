@@ -885,6 +885,18 @@ describe("reusing a stored baseline run", () => {
       "prompt version tide-v1 -> tide-v2",
     ],
     [
+      "brief set",
+      {
+        prompt: {
+          version: "tide-v1",
+          text: "Design.",
+          hash: "b".repeat(64),
+          briefs: { version: "visions-v2", hash: "e".repeat(64) },
+        },
+      },
+      "briefs version none -> visions-v2",
+    ],
+    [
       "starter",
       { starter: { version: "web-v2", dir: "/starter", hash: "f".repeat(64) } },
       "starter version web-v1 -> web-v2",
@@ -1572,6 +1584,51 @@ describe("telemetry of a run", () => {
   })
 })
 
+describe("the vision briefs of a round", () => {
+  const briefs = { version: "visions-v1", hash: "e".repeat(64) }
+  const text = "Design.\n\n### Brief 1: Harbor\n\nCalm.\n\n### Brief 2: Ember\n\nWarm.\n"
+  const prompt = { version: "tide-v2", text, hash: "a".repeat(64), briefs }
+
+  test("both conditions get a byte-identical prompt that carries the briefs, and each manifest records which set it was", async () => {
+    const given = new Map<string, Buffer>()
+    await withRig(
+      (input) => {
+        given.set(input.setup.condition, readFileSync(input.promptFile))
+        return ok(input)
+      },
+      async (rig) => {
+        await run(rig, { prompt })
+        expect([...given.keys()]).toEqual(["holyagent", "baseline"])
+        const holyagent = given.get("holyagent") as Buffer
+        const baseline = given.get("baseline") as Buffer
+        expect(holyagent.equals(baseline)).toBe(true)
+        expect(holyagent.toString("utf8")).toBe(text)
+        for (const condition of ["holyagent", "baseline"]) {
+          const manifest = await Effect.runPromise(
+            readManifest(runDirectory(rig.out, "r1", `${condition}-web-r1`)),
+          )
+          expect(manifest.cell.briefsVersion).toBe("visions-v1")
+          expect(manifest.hashes).toMatchObject({ prompt: "a".repeat(64), briefs: "e".repeat(64) })
+        }
+      },
+    )
+  })
+
+  test("a round without briefs records none, as the rounds before them did", async () => {
+    await withRig(
+      (input) => ok(input),
+      async (rig) => {
+        await run(rig)
+        const manifest = await Effect.runPromise(
+          readManifest(runDirectory(rig.out, "r1", "holyagent-web-r1")),
+        )
+        expect(manifest.cell).not.toHaveProperty("briefsVersion")
+        expect(manifest.hashes).not.toHaveProperty("briefs")
+      },
+    )
+  })
+})
+
 describe("a round of another type", () => {
   const TUI_LOADED = { skills: ["holyagent:tui-design"], plugins: ["holyagent"], agents: [] }
   const tuiPlans: ReadonlyArray<ConditionPlan> = [
@@ -1609,7 +1666,7 @@ describe("a round of another type", () => {
         const manifest = await Effect.runPromise(readManifest(dir))
         expect(manifest.cell).toMatchObject({
           type: "tui",
-          promptVersion: "tide-tui-v1",
+          promptVersion: tui.promptVersion,
           starterVersion: "tui-v1",
         })
         const report = await Effect.runPromise(readCapture(dir))

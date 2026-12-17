@@ -64,6 +64,12 @@ export interface TypeSpec {
   readonly label: string
   /** The task prompt, `prompts/<version>.md`. */
   readonly promptVersion: string
+  /**
+   * The vision brief set both prompts of the type carry (`briefs/<version>.json`, shared by every
+   * type), so each vision is given the same brief in both conditions and in every round of the
+   * series.
+   */
+  readonly briefsVersion: string
   /** The starter, `starters/<version without -vN>/`. */
   readonly starterVersion: string
   /** The blind judge's prompt, `prompts/<version>.md`; it embeds the rubric's text. */

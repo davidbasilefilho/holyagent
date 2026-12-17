@@ -12,7 +12,7 @@ the work is to improve how well HolyAgent's design instructions steer a session 
 
 ## Objective
 
-Raise the quality of the front ends a HolyAgent-loaded session designs, as the frontend benchmark measures it. A round runs the same Tide prompt on the same starter once with HolyAgent and once with only Anthropic's frontend-design skill, a judge who is not told which is which scores each run from 0 to 1000 on rubric `web-v1`, HolyAgent's instructions are changed to fix what the judge found, and a new round runs, until the maintainer approves a result as good.
+Raise the quality of the front ends a HolyAgent-loaded session designs, as the frontend benchmark measures it. A round runs the same Tide prompt, carrying the same five fixed vision briefs, on the same starter once with HolyAgent and once with only Anthropic's frontend-design skill, a judge who is not told which is which scores each run from 0 to 1000 on rubric `web-v1`, HolyAgent's instructions are changed to fix what the judge found, and a new round runs, until the maintainer approves a result as good.
 
 ## Criteria
 
@@ -44,10 +44,10 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
   - how: command
   - command: `mise run benchmark -- capture <run folder>`
   - cost: The round's run captures each run already; use this for a run whose capture could not run. The gates say which runs deserve a judge's look, not which design is better.
-- k3: Which condition has the higher judge mean (0 to 1000) when a judge who is not told the conditions scores every vision of every run on the 15 criteria of rubric `web-v1`, the Tide prompt's bar of interactivity, fluidity, sensible but elegant animation, accessibility and five visions that differ in layout, type, colour and motion included. A run's judge mean is the mean of its 15 criterion means, each the mean over the five visions, and an unbuilt vision scores 0.
+- k3: Which condition has the higher judge mean (0 to 1000) when a judge who is not told the conditions scores every vision of every run on the 15 criteria of rubric `web-v1`, the Tide prompt's bar of interactivity, fluidity, sensible but elegant animation and accessibility, and how well each vision carries out its brief, included. A run's judge mean is the mean of its 15 criterion means, each the mean over the five visions, and an unbuilt vision scores 0.
   - how: rubric
   - repeat: 1
-  - cost: One judge pass for each round with the prompt `scripts/benchmark/prompts/judge-web-v1.md`, over every run's three screenshots per vision and its video, with the condition hidden and the runs in random order, unblinded only after the scores are written to `judge/scores.json` of the round. Use a judge that did not write the changes under test. A human's scores in `human/<id>.json` are shown beside the judge's and are never blended into it.
+  - cost: One judge pass for each round with the judge prompt printed by `mise run benchmark -- prompt --type web --judge` (`scripts/benchmark/prompts/judge-web-v2.md` with the round's brief set composed in), over every run's three screenshots per vision and its video, with the condition hidden and the runs in random order, unblinded only after the scores are written to `judge/scores.json` of the round. Use a judge that did not write the changes under test. A human's scores in `human/<id>.json` are shown beside the judge's and are never blended into it.
 - k4: Whether the maintainer, looking at the two conditions side by side in the viewer, approves the round's result as good.
   - how: observation
   - cost: Open the viewer with `mise run benchmark -- view` (127.0.0.1, port 4173) and ask the maintainer; nothing replaces their approval.
@@ -62,9 +62,9 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
 
 ## Frozen
 
-- The Tide prompt (scripts/benchmark/prompts/tide-v1.md) and the web starter (scripts/benchmark/starters/web), which are pinned by version.
+- The Tide prompt (scripts/benchmark/prompts/tide-v2.md), the vision brief set it carries (scripts/benchmark/briefs/visions-v1.json, pinned in scripts/benchmark/briefs/pins.json) and the web starter (scripts/benchmark/starters/web), which are pinned by version. Rounds compare only within one series, the rounds of one brief set; a new set starts a new series.
 - The runner with its isolation and confinement (scripts/benchmark), and the baseline's frontend-design skill: a loop that edits its own judge only optimizes the judge.
-- The judge's rubric `web-v1` (`scripts/benchmark/rubrics/web-v1.ts`, its 0, 500 and 1000 anchors and the 0 to 1000 scale), the judge prompt that embeds it (`scripts/benchmark/prompts/judge-web-v1.md`), the reference anchor of about 800 (`benchmark/references`) and the judge's blindness, and the model, effort and repeats of the rounds being compared.
+- The judge's rubric `web-v1` (`scripts/benchmark/rubrics/web-v1.ts`, its 0, 500 and 1000 anchors and the 0 to 1000 scale), the judge prompt that embeds it (`scripts/benchmark/prompts/judge-web-v2.md`), the reference anchor of about 800 (`benchmark/references`) and the judge's blindness, and the model, effort and repeats of the rounds being compared.
 - The maintainer's approval: no round is called good without it.
 
 ## Stop
