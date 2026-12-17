@@ -13,6 +13,7 @@ Rules for phone and tablet apps, judged on what renders. Apply the shared part a
 
 - Adapt to the window size class, never the device, and name layout variants by class, not "tablet". Panes take the width they are given; extra width adds context and does not stretch content.
 - System-bar and safe-area insets apply once per screen. Backgrounds draw edge to edge, and touch targets stay out of gesture areas. Symptom: content under a bar or doubled padding.
+- Touch targets meet the OS figure below, with the hit area grown around the drawing rather than the drawing enlarged, since a fingertip covers far more than the glyph. Symptom: a checkbox or drag handle whose tappable area is only its small glyph.
 - Gestures supplement visible controls and never replace them.
 - Refresh never clears existing content; skeletons are for the cold load only. Capture mid-refresh.
 - Keyboard: "Next" moves through fields, and "Done" on the last dismisses the keyboard and keeps the text. (behavior check)
