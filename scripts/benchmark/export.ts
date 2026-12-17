@@ -22,6 +22,7 @@ import {
   WORKSPACE_DIR,
 } from "./store.ts"
 import { WORKSPACE_TELEMETRY, writeRound } from "./telemetry.ts"
+import { typeSpec } from "./types/registry.ts"
 
 /** The files of a run folder that the committed copy keeps; transcripts and caches stay behind. */
 const RUN_FILES = [
@@ -46,10 +47,12 @@ export const HOLYAGENT_STATE_FILE = "holyagent-state.json"
 const NOT_SOURCE = new Set(["node_modules", ".next", ".git"])
 
 /**
- * What it leaves out at the top: the static export (kept as `site`), the session's records and the
- * session's HolyAgent state (bundled into `source/holyagent-state.json` instead).
+ * What it leaves out at the top, besides the build's output (the type's `output.directory`, kept as
+ * `site` when a browser opens it): the session's records, the session's HolyAgent state (bundled
+ * into `source/holyagent-state.json` instead) and the terminal capture's driver folder, should a
+ * capture have been cut short.
  */
-const NOT_SOURCE_AT_TOP = new Set(["out", WORKSPACE_TELEMETRY, HOLYAGENT_STATE_DIR])
+const NOT_SOURCE_AT_TOP = new Set([WORKSPACE_TELEMETRY, HOLYAGENT_STATE_DIR, ".benchmark-capture"])
 
 /**
  * Tool configurations the repository's own tools would pick up from inside a committed round: a
@@ -88,11 +91,12 @@ const copyIfThere = (from: string, to: string, filter?: (source: string) => bool
  * Writes the committed copy of a round, `<to>/<round>/`: one folder per run (named for its
  * condition when the round has one run of it, else for the run) with the manifest, prompt, session
  * settings, capture report and captures, metrics, telemetry (`telemetry.json` and the run's own
- * `telemetry/` records), the generated `source` and its static export `site`; and the round's own
- * files: the telemetry summary (derived again from the runs first, so it is whole), `round.json`
- * and the `judge/` folder. Transcripts and install caches are left out for size and because
- * transcripts can carry machine details. The telemetry is part of the repository the benchmark ran
- * in: nothing of it goes anywhere else. Gives the folders of the runs it wrote.
+ * `telemetry/` records), the generated `source` and, for a type whose build a browser opens (web),
+ * its static export `site`; and the round's own files: the telemetry summary (derived again from
+ * the runs first, so it is whole), `round.json` and the `judge/` folder. Transcripts and install
+ * caches are left out for size and because transcripts can carry machine details. The telemetry is
+ * part of the repository the benchmark ran in: nothing of it goes anywhere else. Gives the folders
+ * of the runs it wrote.
  */
 export const exportRound = (out: string, round: string, to: string) =>
   Effect.gen(function* () {
@@ -115,11 +119,12 @@ export const exportRound = (out: string, round: string, to: string) =>
       for (const name of RUN_FILES) yield* copyIfThere(join(run.dir, name), join(folder, name))
       for (const name of RUN_FOLDERS) yield* copyIfThere(join(run.dir, name), join(folder, name))
       const workspace = join(run.dir, WORKSPACE_DIR)
+      const { output } = typeSpec(run.manifest.cell.type)
       yield* copyIfThere(workspace, join(folder, "source"), (source) =>
-        keepInSource(workspace, source),
+        keepInSource(workspace, source, output.directory),
       )
       yield* bundleState(join(workspace, HOLYAGENT_STATE_DIR), join(folder, "source"))
-      yield* copyIfThere(join(workspace, "out"), join(folder, "site"))
+      if (output.site) yield* copyIfThere(join(workspace, output.directory), join(folder, "site"))
       yield* shortenLongPaths(folder, repositoryPath(to))
       written.push(folder)
     }
@@ -130,16 +135,17 @@ export const exportRound = (out: string, round: string, to: string) =>
 
 /**
  * Whether a workspace path belongs in the committed `source`: not what an install or a build made,
- * not the static export or the session's records, no nested tool config the repository's tools
- * would read, and no raster image outside the app's own folders (an agent's scratch screenshots).
+ * not the build's output (`output`, the static export `out` of a web run, `dist` of a terminal run)
+ * or the session's records, no nested tool config the repository's tools would read, and no raster
+ * image outside the app's own folders (an agent's scratch screenshots).
  */
-export const keepInSource = (workspace: string, source: string): boolean => {
+export const keepInSource = (workspace: string, source: string, output = "out"): boolean => {
   const name = basename(source)
   if (NOT_SOURCE.has(name) || NESTED_CONFIGS.has(name)) return false
   const inside = relative(workspace, source)
   if (inside === "") return true
   const [top = ""] = inside.split(sep)
-  if (inside === top && NOT_SOURCE_AT_TOP.has(top)) return false
+  if (inside === top && (NOT_SOURCE_AT_TOP.has(top) || top === output)) return false
   return !RASTER.test(name) || APP_FOLDERS.has(top)
 }
 

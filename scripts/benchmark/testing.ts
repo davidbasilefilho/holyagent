@@ -1,6 +1,7 @@
 import type { SessionMetrics } from "./metrics.ts"
-import type { CaptureReport, Condition, Gate, Manifest } from "./schema.ts"
+import type { Condition, Gate, Manifest, TypedCaptureReport, WebCaptureReport } from "./schema.ts"
 import { GATES, VISION_COUNT, WIDTHS } from "./schema.ts"
+import { TUI_GATES, TUI_SIZES } from "./types/tui/spec.ts"
 
 /** Test builders for the benchmark's records; not part of any command. */
 
@@ -46,12 +47,14 @@ export const aGate = (status: Gate["status"], findings: ReadonlyArray<string> = 
 })
 
 /** A capture report whose six gates all have `status`, with the 15 screenshots and a video. */
-export const aCapture = (runId: string, status: Gate["status"]): CaptureReport => ({
+export const aCapture = (runId: string, status: Gate["status"]): WebCaptureReport => ({
   schemaVersion: 1,
   runId,
   startedAt: "2026-12-14T10:21:00Z",
   endedAt: "2026-12-14T10:25:00Z",
-  gates: Object.fromEntries(GATES.map((gate) => [gate, aGate(status)])) as CaptureReport["gates"],
+  gates: Object.fromEntries(
+    GATES.map((gate) => [gate, aGate(status)]),
+  ) as WebCaptureReport["gates"],
   screenshots: Array.from({ length: VISION_COUNT }, (_, index) =>
     WIDTHS.map((width) => ({
       vision: index + 1,
@@ -76,4 +79,30 @@ export const aMetrics = (overrides: Partial<SessionMetrics> = {}): SessionMetric
   subagents: { spawned: 0, completed: 0, failed: 0, stopped: 0, unfinished: 0, byType: {} },
   permissionDenials: { total: 0, byTool: {} },
   ...overrides,
+})
+
+/** A terminal capture report whose six gates all have `status`, with the 15 pictures and a video. */
+export const aTuiCapture = (runId: string, status: Gate["status"]): TypedCaptureReport => ({
+  schemaVersion: 1,
+  runId,
+  type: "tui",
+  startedAt: "2026-12-14T10:21:00Z",
+  endedAt: "2026-12-14T10:25:00Z",
+  gates: Object.fromEntries(TUI_GATES.map((gate) => [gate.id, aGate(status)])),
+  screenshots: Array.from({ length: VISION_COUNT }, (_, index) =>
+    TUI_SIZES.map((size) => ({
+      vision: index + 1,
+      ...size,
+      file: `captures/vision-${index + 1}-${size.width}x${size.height}.png`,
+    })),
+  ).flat(),
+  files: [
+    {
+      kind: "interaction",
+      vision: 1,
+      size: { width: 120, height: 40, unit: "cell" },
+      file: "captures/interaction/vision-1.json",
+    },
+  ],
+  video: "captures/interaction.webm",
 })

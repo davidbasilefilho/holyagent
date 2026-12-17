@@ -1,13 +1,25 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { decodeCapture, decodeManifest, type Manifest } from "./schema.ts"
+import { REPOSITORY_ROOT } from "./assets.ts"
+import {
+  captureType,
+  decodeCapture,
+  decodeManifest,
+  decodeRoundTelemetry,
+  decodeRunTelemetry,
+  gateResults,
+  type Manifest,
+  screenshotsOf,
+  sizeLabel,
+} from "./schema.ts"
+import { decodeEvaluation } from "./scores.ts"
 import { listRuns, readManifest, writeCapture, writeManifest } from "./store.ts"
-import { aCapture, aManifest } from "./testing.ts"
+import { aCapture, aManifest, aTuiCapture } from "./testing.ts"
 
 const text = (value: unknown) => JSON.stringify(value)
 const failure = (
@@ -129,6 +141,94 @@ describe("manifest decoding", () => {
         )
       )._tag,
     ).toBe("RecordInvalid")
+  })
+})
+
+describe("capture reports of other types", () => {
+  test("a terminal report decodes with its own gates, cell sizes and extra files", async () => {
+    const report = await Effect.runPromise(
+      decodeCapture("c", text(aTuiCapture("holyagent-tui-r1", "pass"))),
+    )
+    expect(captureType(report)).toBe("tui")
+    expect(Object.keys(gateResults(report))).toEqual([
+      "build",
+      "typecheck",
+      "lint",
+      "runtime",
+      "frames",
+      "visions",
+    ])
+    expect(screenshotsOf(report)[0]).toEqual({
+      vision: 1,
+      label: "80x24",
+      file: "captures/vision-1-80x24.png",
+    })
+    expect(report.type === "tui" ? report.files[0]?.kind : undefined).toBe("interaction")
+  })
+
+  test("a web report may name its type, and one without it is still a web report", async () => {
+    const web = aCapture("holyagent-web-r1", "pass")
+    const named = await Effect.runPromise(decodeCapture("c", text({ ...web, type: "web" })))
+    expect(captureType(named)).toBe("web")
+    expect(captureType(await Effect.runPromise(decodeCapture("c", text(web))))).toBe("web")
+    expect(screenshotsOf(named)[0]?.label).toBe("375px")
+  })
+
+  test("a terminal report refuses the web gates, a missing gate, an unknown type and an excess key", async () => {
+    const report = aTuiCapture("holyagent-tui-r1", "pass")
+    const { frames: _frames, ...missing } = report.gates
+    const web = aCapture("holyagent-web-r1", "pass")
+    const cases = [
+      { ...report, gates: web.gates },
+      { ...report, gates: missing },
+      { ...report, type: "print" },
+      { ...report, files: [{ ...report.files[0], extra: 1 }] },
+      { ...report, screenshots: [{ ...report.screenshots[0], unit: "em" }] },
+    ]
+    for (const bad of cases)
+      expect((await failure(decodeCapture("c", text(bad))))._tag).toBe("RecordInvalid")
+  })
+
+  test("a size reads as pixels or cells", () => {
+    expect(sizeLabel({ width: 375, unit: "px" })).toBe("375px")
+    expect(sizeLabel({ width: 1280, height: 800, unit: "px" })).toBe("1280x800px")
+    expect(sizeLabel({ width: 80, height: 24, unit: "cell" })).toBe("80x24")
+  })
+})
+
+describe("the recorded rounds still decode", () => {
+  const rounds = join(REPOSITORY_ROOT, "benchmark", "rounds")
+  const files = async (name: string) => {
+    const found: Array<string> = []
+    const walk = async (dir: string): Promise<void> => {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name)
+        if (entry.isDirectory() && entry.name !== "workspace" && entry.name !== "export")
+          await walk(path)
+        else if (entry.isFile() && entry.name === name) found.push(path)
+      }
+    }
+    await walk(rounds)
+    return found
+  }
+  const decodeAll = async (
+    name: string,
+    decode: (path: string, text: string) => Effect.Effect<unknown, { readonly message: string }>,
+  ) => {
+    const paths = await files(name)
+    for (const path of paths) await Effect.runPromise(decode(path, await readFile(path, "utf8")))
+    return paths.length
+  }
+
+  test("every manifest, capture report and score file of rounds 1 to 3", async () => {
+    expect(await decodeAll("manifest.json", decodeManifest)).toBe(6)
+    expect(await decodeAll("capture.json", decodeCapture)).toBe(6)
+    expect(await decodeAll("scores.json", decodeEvaluation)).toBe(3)
+  })
+
+  test("the telemetry of round 3, per run and for the round", async () => {
+    expect(await decodeAll("telemetry.json", decodeRunTelemetry)).toBe(2)
+    expect(await decodeAll("telemetry-summary.json", decodeRoundTelemetry)).toBe(1)
   })
 })
 

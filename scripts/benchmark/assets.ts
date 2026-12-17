@@ -6,6 +6,8 @@ import { Effect, Schema } from "effect"
 
 import { AssetFailed } from "./errors.ts"
 import type { BuildIdentity } from "./schema.ts"
+import { typeSpecs } from "./types/registry.ts"
+import { web } from "./types/web/spec.ts"
 
 /** The folder of the benchmark's own inputs: `prompts/`, `starters/` and `fixtures/`. */
 export const BENCHMARK_DIRECTORY = import.meta.dir
@@ -13,34 +15,32 @@ export const BENCHMARK_DIRECTORY = import.meta.dir
 /** The repository this benchmark lives in. */
 export const REPOSITORY_ROOT = join(BENCHMARK_DIRECTORY, "..", "..")
 
-/** The versioned prompt a round gives every run. Change the file and its version together. */
-export const PROMPT_VERSION = "tide-v1"
+/** The web type's versioned prompt; every type names its own in its spec (`types/<id>/spec.ts`). */
+export const PROMPT_VERSION = web.promptVersion
 
-/** The versioned web starter every run copies. Change the folder and its version together. */
-export const STARTER_VERSION = "web-v1"
-
-/**
- * The versioned prompt of the blind judge. It embeds the rubric of the same version
- * (`rubrics/web-v1.ts`), so the rubric is frozen with it. Change the file and its version
- * together.
- */
-export const JUDGE_PROMPT_VERSION = "judge-web-v1"
+/** The web type's versioned starter. Change the folder and its version together. */
+export const STARTER_VERSION = web.starterVersion
 
 /**
- * What the prompts and the starter hashed to when their version was set. A change to any of them
- * made without a new version would silently compare runs or scores of different inputs; the assets
- * test fails on it.
+ * The web type's versioned prompt of the blind judge. It embeds the rubric of the same version
+ * (`rubrics/web-v1.ts`), so the rubric is frozen with it.
  */
-export const PINNED_HASHES: Readonly<Record<string, string>> = {
-  [PROMPT_VERSION]: "89b7be16c5b82e325fdf414307a7dff20ab19fdd0a6fd6bc2856d81fade52674",
-  [STARTER_VERSION]: "d9f3d3688bd6e9914154574a2c98270813787c9ca5520292f957d2f6765a609e",
-  [JUDGE_PROMPT_VERSION]: "93db971a532a2e4c987571f713a0fab8b378589e56704bbd5b86b06d20101625",
-}
+export const JUDGE_PROMPT_VERSION = web.judgePromptVersion
+
+/**
+ * What every registered type's prompt, starter and judge prompt hashed to when their version was
+ * set, by version: the union of the types' own `pinnedHashes`. A change to any of them made without
+ * a new version would silently compare runs or scores of different inputs; the assets test fails on
+ * it.
+ */
+export const PINNED_HASHES: Readonly<Record<string, string>> = Object.fromEntries(
+  typeSpecs().flatMap((spec) => Object.entries(spec.pinnedHashes)),
+)
 
 /** The file of a prompt version. */
 export const promptFile = (version: string) => join(BENCHMARK_DIRECTORY, "prompts", `${version}.md`)
 
-/** The folder of a starter version (the web starter for `web-v1`). */
+/** The folder of a starter version (`starters/web` for `web-v1`, `starters/tui` for `tui-v1`). */
 export const starterDirectory = (version: string) =>
   join(BENCHMARK_DIRECTORY, "starters", version.replace(/-v\d+$/, ""))
 

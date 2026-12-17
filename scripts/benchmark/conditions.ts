@@ -43,19 +43,32 @@ export const WORKSPACE_SETTINGS = ".claude/settings.local.json"
 export const holyagentWorkspaceSettings = (): JsonObject =>
   applyDefaults({ enabledPlugins: { [PLUGIN_ID]: false } }, userSettingsDefaults("1h")).merged
 
-/** The setup of the HolyAgent condition: the plugin built at the named commit, and nothing else. */
-export const holyagentSetup = (pluginDir: string): ConditionSetup => ({
+/**
+ * The setup of the HolyAgent condition: the plugin built at the named commit, and nothing else.
+ * `skill` is the HolyAgent skill of the round's type the preflight loads (`holyagent:web-design`
+ * for web, `holyagent:tui-design` for the terminal).
+ */
+export const holyagentSetup = (
+  pluginDir: string,
+  skill: string = "holyagent:web-design",
+): ConditionSetup => ({
   condition: "holyagent",
   pluginDirs: [pluginDir],
-  skill: "holyagent:web-design",
+  skill,
   workspaceSettings: holyagentWorkspaceSettings(),
 })
 
-/** The setup of the baseline condition: Anthropic's frontend-design skill, and no HolyAgent. */
-export const baselineSetup = (frontendDesignDir: string): ConditionSetup => ({
+/**
+ * The setup of the baseline condition: Anthropic's frontend-design skill, and no HolyAgent. `skill`
+ * is the one the round's type names for the preflight to load.
+ */
+export const baselineSetup = (
+  frontendDesignDir: string,
+  skill: string = "frontend-design:frontend-design",
+): ConditionSetup => ({
   condition: "baseline",
   pluginDirs: [frontendDesignDir],
-  skill: "frontend-design:frontend-design",
+  skill,
   workspaceSettings: undefined,
 })
 
@@ -151,10 +164,12 @@ export const toolchainDirectories = (
  * - Claude Code's Bash sandbox is on and required (`failIfUnavailable`), with no unsandboxed retry
  *   (`allowUnsandboxedCommands: false`) and no excluded command. Sandboxed commands write only to
  *   the workspace, the temporary folder and `cacheDirectory` (the install cache the round's runs
- *   share), and reach only {@link ALLOWED_DOMAINS}; other hosts are refused in `dontAsk` mode. They
- *   cannot read {@link CREDENTIAL_FILES}, nor the home folder apart from `readableDirs`: the
- *   toolchain ({@link toolchainDirectories}) and the condition's plugin folders, whose scripts a
- *   condition runs (HolyAgent's CLI lives in its plugin), so both conditions keep their own tools.
+ *   share), and reach only {@link ALLOWED_DOMAINS} and the hosts the round's type adds
+ *   (`extraHosts`, only what its starter's install truly needs); other hosts are refused in
+ *   `dontAsk` mode. They cannot read {@link CREDENTIAL_FILES}, nor the home folder apart from
+ *   `readableDirs`: the toolchain ({@link toolchainDirectories}) and the condition's plugin
+ *   folders, whose scripts a condition runs (HolyAgent's CLI lives in its plugin), so both
+ *   conditions keep their own tools.
  * - The file tools (Edit and Write) sit outside the sandbox, so permission rules confine them: they
  *   are allowed in the working directory only, refused outside it, and refused on `.claude`. Reads
  *   outside the working directory are refused as well, and the web tools are denied.
@@ -162,7 +177,11 @@ export const toolchainDirectories = (
  *   frontend-design) are part of what is compared, and `dontAsk` denies a tool no rule allows.
  * - `dontAsk` with `autoAllowBashIfSandboxed` lets the session run unattended with no prompt.
  */
-export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyArray<string>) => ({
+export const sandboxSettings = (
+  cacheDirectory: string,
+  readableDirs: ReadonlyArray<string>,
+  extraHosts: ReadonlyArray<string> = [],
+) => ({
   sandbox: {
     enabled: true,
     failIfUnavailable: true,
@@ -171,7 +190,7 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
     excludedCommands: [] as Array<string>,
     filesystem: { allowWrite: [cacheDirectory], allowRead: [...readableDirs] },
     credentials: { files: CREDENTIAL_FILES.map((path) => ({ path, mode: "deny" as const })) },
-    network: { allowedDomains: [...ALLOWED_DOMAINS] },
+    network: { allowedDomains: [...new Set([...ALLOWED_DOMAINS, ...extraHosts])] },
   },
   permissions: {
     defaultMode: "dontAsk",
@@ -183,15 +202,17 @@ export const sandboxSettings = (cacheDirectory: string, readableDirs: ReadonlyAr
 })
 
 /**
- * The text of a session's settings file: {@link sandboxSettings} for the run's install cache and the
- * folders its commands may read (the toolchain's and the condition's own plugin folders).
+ * The text of a session's settings file: {@link sandboxSettings} for the run's install cache, the
+ * folders its commands may read (the toolchain's and the condition's own plugin folders) and the
+ * extra hosts of the round's type.
  */
 export const sessionSettingsText = (
   cacheDirectory: string,
   toolchainDirs: ReadonlyArray<string>,
   setup: ConditionSetup,
+  extraHosts: ReadonlyArray<string> = [],
 ) =>
-  `${JSON.stringify(sandboxSettings(cacheDirectory, [...toolchainDirs, ...setup.pluginDirs]), undefined, 2)}\n`
+  `${JSON.stringify(sandboxSettings(cacheDirectory, [...toolchainDirs, ...setup.pluginDirs], extraHosts), undefined, 2)}\n`
 
 /**
  * What a session's environment adds to the maintainer's own: the install cache moves into the run

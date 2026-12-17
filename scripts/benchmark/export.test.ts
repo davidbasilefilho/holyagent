@@ -47,6 +47,13 @@ describe("keepInSource", () => {
     expect(keepInSource(workspace, "/w/app/out")).toBe(true)
     expect(keepInSource(workspace, "/w/oxlint.json")).toBe(true)
   })
+
+  test("drops the type's own build output and a left-over capture driver, and keeps a web-named folder of another type", () => {
+    expect(keepInSource(workspace, "/w/dist", "dist")).toBe(false)
+    expect(keepInSource(workspace, "/w/out", "dist")).toBe(true)
+    expect(keepInSource(workspace, "/w/src/vision/1/index.tsx", "dist")).toBe(true)
+    expect(keepInSource(workspace, "/w/.benchmark-capture")).toBe(false)
+  })
 })
 
 describe("bundleState", () => {
