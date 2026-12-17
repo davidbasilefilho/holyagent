@@ -11,7 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { availableParallelism, cpus, freemem, loadavg } from "node:os"
-import { basename, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { Data, Effect } from "effect"
 
@@ -214,13 +214,39 @@ export interface Lease {
   readonly path: string
 }
 
-const created = (path: string) =>
-  io(path, () => writeFile(path, `${process.pid}\n`, { flag: "wx" }).then(() => true)).pipe(
+let drafts = 0
+
+/**
+ * The private file a lease file is written to before it is linked into place, unique to this call:
+ * contenders of one process create the same lease file at once.
+ */
+const draftOf = (path: string) =>
+  join(dirname(path), `.${basename(path)}.${process.pid}.${(drafts += 1)}.draft`)
+
+const DRAFT = /^\.heavy-\d+\.lease(?:\.cleanup)?\.(\d+)\.\d+\.draft$/
+
+/**
+ * Creates `path` holding this process's id, only when it is missing. The id is written to a private
+ * draft first and the draft is hard-linked to `path`, which fails on an existing file, so the file
+ * never exists without its id: a signal that comes between creating an empty file and writing the
+ * id would leave a lease that {@link releaseOwnLeasesSync} cannot tell is its own.
+ */
+const created = (path: string) => {
+  const draft = draftOf(path)
+  return io(path, () =>
+    writeFile(draft, `${process.pid}\n`).then(() =>
+      link(draft, path).then(
+        () => unlink(draft).then(() => true),
+        (error: unknown) => unlink(draft).then(() => Promise.reject(error)),
+      ),
+    ),
+  ).pipe(
     Effect.catchIf(
       (error) => hasCode(error.cause, "EEXIST"),
       () => Effect.succeed(false),
     ),
   )
+}
 
 const unlinked = (path: string) =>
   io(path, () => unlink(path)).pipe(
@@ -411,6 +437,14 @@ export const releaseOwnLeasesSync = (directory: string): void => {
       if (Number.parseInt(readFileSync(path, "utf8"), 10) === process.pid) unlinkSync(path)
     } catch {
       // Gone already, or not ours to remove: the next contender clears a dead file.
+    }
+  }
+  // A draft left by a signal that came while a lease file was being created.
+  for (const name of names.filter((name) => DRAFT.exec(name)?.[1] === String(process.pid))) {
+    try {
+      unlinkSync(join(directory, name))
+    } catch {
+      // Gone already.
     }
   }
 }

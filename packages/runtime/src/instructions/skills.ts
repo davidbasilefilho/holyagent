@@ -2,6 +2,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { readText } from "../../../core/src/platform/index.ts"
 import { AgentKind, RoleTask } from "../domain/route.ts"
 import babysit from "./babysit.md" with { type: "text" }
 import { type Family, folderOf, INSTRUCTIONS_ROOT } from "./families.ts"
@@ -268,7 +269,7 @@ export const skillFiles = (
     const ownedCatalog = root === INSTRUCTIONS_ROOT
     const read = (path: string) =>
       Effect.tryPromise({
-        try: () => Bun.file(join(folder, path)).text(),
+        try: () => readText(join(folder, path)),
         catch: (cause) => new InstructionsError({ path: `${directory}/${path}`, cause }),
       })
     const materiality = yield* read(MATERIALITY_PATH)

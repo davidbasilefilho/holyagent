@@ -7,6 +7,7 @@ import {
 } from "@holyagent/core/state/delivery.ts"
 import { Effect } from "effect"
 
+import { fileExists } from "../../../core/src/platform/index.ts"
 import {
   compareVersions,
   isVersion,
@@ -47,7 +48,7 @@ export const rootFileReadable = (
   const root = env.CLAUDE_PLUGIN_ROOT
   if (root === undefined || root === "") return Effect.succeed(false)
   const file = join(root, "agents", "holyagent.md")
-  return Effect.tryPromise(() => Bun.file(file).exists()).pipe(Effect.orElseSucceed(() => false))
+  return Effect.tryPromise(() => fileExists(file)).pipe(Effect.orElseSucceed(() => false))
 }
 
 /**

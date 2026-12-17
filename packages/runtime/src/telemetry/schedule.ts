@@ -5,6 +5,7 @@ import { syncCron } from "@holyagent/core/config/sync-interval.ts"
 import { Context, Data, Effect, Option, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
+import { isBun, mainScript, semverOrder, spawnProcess } from "../../../core/src/platform/index.ts"
 import { writeFileAtomic } from "../../../core/src/setup/atomic-file.ts"
 import { homeDirectory } from "../setup/environment.ts"
 import { errorDetail, errorMessage } from "../setup/errors.ts"
@@ -92,7 +93,7 @@ const liveLoop: LoopApi = {
     Effect.try({
       try: () => {
         const { cmd, cwd } = loopCommand(launcher, minutes, cli, env)
-        Bun.spawn({
+        spawnProcess({
           cmd,
           cwd,
           env: { ...env },
@@ -161,7 +162,7 @@ const launcherState = (folder: string) =>
   Effect.map(launcherText(folder), (text): "current" | "newer" | "stale" => {
     if (text === LAUNCHER_TEXT) return "current"
     const by = text === undefined ? undefined : HEADER.exec(text)?.[1]
-    return by !== undefined && Bun.semver.order(by, version) > 0 ? "newer" : "stale"
+    return by !== undefined && semverOrder(by, version) > 0 ? "newer" : "stale"
   })
 
 /**
@@ -226,8 +227,8 @@ export interface ReconcileOptions {
   readonly dryRun?: boolean
   /**
    * The CLI script that runs this reconcile, which a run that sets the job up (`bootstrap`) saves
-   * as the one the launcher falls back on, when it passes {@link cliFlaw}. `Bun.main`, the running
-   * script, unless a test gives one.
+   * as the one the launcher falls back on, when it passes {@link cliFlaw}. `mainScript()`, the
+   * running script, unless a test gives one.
    */
   readonly cli?: string
 }
@@ -235,6 +236,16 @@ export interface ReconcileOptions {
 /** A failure for the report: one short line, whatever the scheduler or the system said. */
 const failed = (env: Env, detail: string) =>
   ({ kind: "failed", detail: boundedLine(detail, homeDirectory(env)) }) as const
+
+/**
+ * Why the cloud loop cannot start, or undefined when it can. The launcher is a Bun script that the
+ * loop runs with this process's own executable, so on Node nothing would run it, and setup would
+ * still say the loop started.
+ */
+export const loopRefusal = (runsOnBun: boolean): string | undefined =>
+  runsOnBun
+    ? undefined
+    : "the cloud sync loop runs its launcher with Bun, and this CLI runs on Node: install Bun, then run setup again"
 
 /**
  * The cloud container's part, for a sync that is wanted: the home is marked as a cloud one when the
@@ -246,14 +257,17 @@ const cloudLoop = (env: Env, folder: string, options: ReconcileOptions, wanted: 
   Effect.gen(function* () {
     if (!wanted || !options.bootstrap) return { kind: "idle" } as const
     const dryRun = options.dryRun === true
+    const injected = yield* Effect.serviceOption(CloudLoop)
+    // Refused the way a Node run without `Bun.cron` is, a dry run included.
+    const refusal = Option.isNone(injected) ? loopRefusal(isBun()) : undefined
+    if (refusal !== undefined) return { kind: "refused", reason: refusal } as const
     const minutes = yield* telemetrySyncInterval(env)
     if (dryRun) return { kind: "loop", minutes } as const
-    const injected = yield* Effect.serviceOption(CloudLoop)
     if (Option.isNone(injected) && !(yield* ownsHome(env)))
       return { kind: "refused", reason: FOREIGN_HOME } as const
     if (options.cloud === true) yield* put(folder, CLOUD_FILE, JSON.stringify({ cloud: true }))
     const launcher = yield* writeLauncher(folder)
-    const own = options.cli ?? Bun.main
+    const own = options.cli ?? mainScript()
     const cli =
       cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined ? own : undefined
     yield* (Option.isSome(injected) ? injected.value : liveLoop).start(launcher, minutes, cli, env)
@@ -320,7 +334,7 @@ const reconcile = (env: Env, options: ReconcileOptions): Effect.Effect<ScheduleO
     // scheduled`) keeps it as it is, so a stray run cannot point the job elsewhere or churn the
     // scheduler's entry. No folder of a run's environment is saved: the job looks for a CLI in the
     // account's standard folders alone.
-    const own = options.cli ?? Bun.main
+    const own = options.cli ?? mainScript()
     const cli =
       options.bootstrap && cliFlaw(own, homeDirectory(env), yield* privateGroup) === undefined
         ? own

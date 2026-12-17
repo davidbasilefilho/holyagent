@@ -7,6 +7,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { readTextPrefix } from "../platform/index.ts"
 import { StateIo } from "./errors.ts"
 import { hasCode, io } from "./files.ts"
 
@@ -124,7 +125,7 @@ const STARTED_BYTES = 80
 export const readStartedVersion = (sessionId: string): Effect.Effect<string | undefined> => {
   const file = startedOf(sessionId)
   return ensureMarkers().pipe(
-    Effect.andThen(io(file, () => Bun.file(file).slice(0, STARTED_BYTES).text())),
+    Effect.andThen(io(file, () => readTextPrefix(file, STARTED_BYTES))),
     Effect.map((text) => text.trim() || undefined),
     Effect.orElseSucceed(() => undefined),
   )

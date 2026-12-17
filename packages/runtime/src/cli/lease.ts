@@ -12,6 +12,7 @@ import {
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect } from "effect"
 
+import { spawnProcess } from "../../../core/src/platform/index.ts"
 import { definedEnv } from "../setup/environment.ts"
 import { Usage } from "./errors.ts"
 import { type Command, Verbatim } from "./types.ts"
@@ -87,7 +88,8 @@ const inherited = (
 ) =>
   Effect.callback<number>((resume) => {
     const grouped = process.platform !== "win32"
-    const child = Bun.spawn([...argv], {
+    const child = spawnProcess({
+      cmd: argv,
       cwd: call.cwd,
       env: call.env,
       stdin: "inherit",

@@ -1,3 +1,4 @@
+import { fileSize } from "../../../core/src/platform/index.ts"
 /**
  * The most a run file may hold before it is skipped with a warning. A day of one machine is a few
  * hundred kilobytes at most; a remote can carry anything, and every reader loads a file whole.
@@ -24,7 +25,7 @@ export const MAX_RUN_FILES = 20_000
 export const MAX_MACHINES = 1_000
 
 /** The size of a file in bytes; a file that cannot be examined counts as empty. */
-export const sizeOf = (path: string): number => Bun.file(path).size
+export const sizeOf = (path: string): number => fileSize(path)
 
 /** The warning for a run file that is skipped for its size. */
 export const tooLarge = (name: string, size: number): string =>

@@ -1,6 +1,6 @@
-#!/usr/bin/env bun
 import { Effect } from "effect"
 
+import { isEntry, readStdin } from "../../../../core/src/platform/index.ts"
 import { frameLine, parseRequest, type ShellFrame } from "./protocol.ts"
 import { runShell } from "./shell.ts"
 
@@ -12,7 +12,7 @@ import { runShell } from "./shell.ts"
  */
 export const main = (): Effect.Effect<void> => {
   const write = (frame: ShellFrame) => void process.stdout.write(frameLine(frame))
-  return Effect.tryPromise({ try: () => Bun.stdin.text(), catch: String }).pipe(
+  return Effect.tryPromise({ try: () => readStdin(), catch: String }).pipe(
     Effect.flatMap(parseRequest),
     Effect.flatMap((request) => runShell(request, { emit: write })),
     Effect.catch((error) =>
@@ -25,7 +25,7 @@ export const main = (): Effect.Effect<void> => {
 
 // Importing the module (the tests do) runs nothing. The process exits through the stream's callback
 // so the last frame is flushed first.
-if (import.meta.main) {
+if (isEntry(import.meta)) {
   await Effect.runPromise(main())
   process.stdout.write("", () => process.exit(0))
 }

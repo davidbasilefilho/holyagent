@@ -58,6 +58,13 @@ run = "{{vars.lease}} bunx --no-install mise run test:run"
 description = "Run the test suite without taking the lease"
 run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 
+[tasks."test:node"]
+# The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
+# layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
+# which strips their TypeScript types itself, so both paths of the runtime layer are tested.
+description = "Run the shared-code tests (*.node.test.ts) on Node, the runtime of the Node fallback (docs/development.md)"
+run = "node --disable-warning=ExperimentalWarning --test \"packages/**/*.node.test.ts\""
+
 [tasks."test:timings"]
 description = "Run the test suite and rewrite scripts/test-timings.json with the measured per-file durations"
 run = "{{vars.lease}} bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
@@ -91,8 +98,8 @@ description = "Copy the instructions' requirements tree into every supported mod
 run = "bun packages/runtime/scripts/instructions-scaffold.ts"
 
 [tasks.verify]
-description = "Run every read-only gate: check, lint, fmt:check and test"
-depends = ["check", "lint", "fmt:check", "test"]
+description = "Run every read-only gate: check, lint, fmt:check, test and test:node"
+depends = ["check", "lint", "fmt:check", "test", "test:node"]
 
 # One version for every package and manifest (ZeroVer, 0.X.Y). A bump edits the root package.json
 # only; the build copies it to the workspace package.json files and bun.lock, then generates the

@@ -3,6 +3,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 
 import { Effect } from "effect"
 
+import { crc32 } from "../../../../core/src/platform/index.ts"
 import { hasCode } from "../../../../core/src/state/files.ts"
 import {
   type Env,
@@ -52,7 +53,7 @@ const zip = (files: ReadonlyArray<CodexAsset>): Buffer => {
     local.writeUInt16LE(20, 4)
     local.writeUInt16LE(UTF8, 6)
     local.writeUInt16LE(DOS_EPOCH, 12)
-    local.writeUInt32LE(Bun.hash.crc32(data), 14)
+    local.writeUInt32LE(crc32(data), 14)
     local.writeUInt32LE(data.length, 18)
     local.writeUInt32LE(data.length, 22)
     local.writeUInt16LE(name.length, 26)
