@@ -9,7 +9,7 @@
   },
   "slug": "judge-the-designbench-revamp-s-captures",
   "objective": "Judge the designbench revamp's captures against the maintainer's feedback in the brief file and the web-design checklist: composition, alignment, typography hierarchy, density, component consistency and states, the Evaluate surface (design nearly fullscreen, tools over it, gesture annotation, criteria not skippable), the landing page, Rounds and Compare, error card styling, motion evidence where frames show it, and phone layouts",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. The captures are stills taken by the builder; say so where a judgment needs interaction."
@@ -36,7 +36,32 @@
     "effort": "high",
     "tier": "default",
     "kind": "inspector",
-    "startedAt": "2026-12-17T00:10:31.284Z"
+    "startedAt": "2026-12-17T00:10:31.284Z",
+    "finishedAt": "2026-12-17T00:13:27.556Z"
+  },
+  "result": "result: most desktop complaints fixed; high defects H1 (Evaluate design shrunk beside a side panel at about 0.8 scale, not fullscreen with tools over it), H2 (phone Evaluate shows the desktop build at about 0.3 scale; expanded sheet covers the design), H3 (phone Round, Compare and Rounds overflow to 485 px and wrap words mid-word); medium M1-M7 (repeated progress, toolbar shift, teal rubric rows read as scores, loud empty state, chips over captures and a slider-looking gauge, colour-only gate identity, red icon for partial passes); low L1-L4.\nevidence:\n  1: each finding cites a capture, region and fix, ranked by severity; what works is listed (no skipping, gesture annotation, note popover, selection menu, status filter, single star scale, round picking, compare chips, split line as control, global hide-invalid switch, dark mode).\n  2: motion, hover and focus, keyboard and screen reader, optimistic and collaborator behaviour, the invalid warning card, the collapsed panel, error and long-content states and touch annotation are listed as not verifiable from stills.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings cite capture, region and fix; repairs dispatched",
+    "criteria": [
+      {
+        "criterion": "Every visible defect against the brief or the web-design checklist is reported with the capture file, the region and what a fix looks like, ranked by severity; what works is named too",
+        "support": "each finding cites a capture, region and fix, ranked by severity; what works is listed (no skipping, gesture annotation, note popover, selection menu, status filter, single star scale, round picking, compare chips, split line as control, global hide-invalid switch, dark mode)."
+      },
+      {
+        "criterion": "Brief points the captures cannot show are listed as not verifiable from stills",
+        "support": "motion, hover and focus, keyboard and screen reader, optimistic and collaborator behaviour, the invalid warning card, the collapsed panel, error and long-content states and touch annotation are listed as not verifiable from stills."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 28,
+    "cacheRead": 659864,
+    "cacheWrite": 104688,
+    "output": 16971,
+    "calls": 11,
+    "apiEquivalentUsd": 0.654504
   },
   "createdAt": "2026-12-17T00:10:30.609Z"
 }
