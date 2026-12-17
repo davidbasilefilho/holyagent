@@ -11,7 +11,7 @@ import"./qyx90ddz.js";
 import"./b6e76h81.js";
 import {
   optedOut
-} from "./yasqr1gx.js";
+} from "./5nevxdm6.js";
 import {
   savedChannel,
   cloudSetupLine,
@@ -31,7 +31,7 @@ import {
   REPOSITORY_NAME,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./46a1hcat.js";
+} from "./0decftt0.js";
 import {
   inCloudSession
 } from "./t89eyzan.js";

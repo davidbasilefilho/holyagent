@@ -16,7 +16,7 @@ import {
 } from "./p6gnm5v5.js";
 import"./03s4dfky.js";
 import"./pyk6a977.js";
-import"./yasqr1gx.js";
+import"./5nevxdm6.js";
 import {
   isMachineName
 } from "./qyx90ddz.js";
@@ -27,7 +27,7 @@ import {
 import"./2fx3z090.js";
 import {
   TelemetryFailed2
-} from "./1q7v2tzq.js";
+} from "./vn5k801c.js";
 import {
   EVENTS_FOLDER
 } from "./s68ac94e.js";
