@@ -1,0 +1,38 @@
+{
+  "id": "assignment-0mxrh4whx-iu17",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader",
+    "focus": "the desktop benchmark type"
+  },
+  "slug": "review-pr-370-feat-benchmark-desktop",
+  "objective": "Review PR #370 (feat/benchmark-desktop against origin/dev) for correctness, process cleanup and Electron security defects.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only: no edits, no version-control writes. Run only targeted tests with nice; the full suite is CI's.",
+    "The machine is shared with a running benchmark round and a writer: do not rerun the slow Electron capture tests (about 100 s each); read them instead."
+  ],
+  "criteria": [
+    {
+      "text": "every finding names file, line, a concrete failure scenario and severity; no finding is a style preference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "the Electron starter's security settings, the capture's process-group and pid-file cleanup, and the gate results are checked against their tests",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/benchmark/types/desktop"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T11:26:36.165Z"
+}
