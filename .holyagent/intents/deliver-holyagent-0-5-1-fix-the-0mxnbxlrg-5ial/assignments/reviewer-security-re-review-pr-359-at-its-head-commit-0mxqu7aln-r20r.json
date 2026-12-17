@@ -9,7 +9,7 @@
   },
   "slug": "re-review-pr-359-at-its-head-commit",
   "objective": "Re-review PR #359 at its head (commit 874054a and its merge) for the security repairs: live broadcast and upgrade handling, pick validation, token lookup and the minute recheck, maintain-only access and session removal, GitHub-id keyed rows and the evaluator_ids migration",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>) with nice, one at a time: a benchmark round shares this 4-core machine. Make no version-control writes and no Cloudflare calls."
@@ -41,7 +41,36 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-17T00:44:37.236Z"
+    "startedAt": "2026-12-17T00:44:37.236Z",
+    "finishedAt": "2026-12-17T00:51:00.812Z"
+  },
+  "result": "result: B1 and N1-N4 hold on the repair head; two low migration cases (maintainer login precedence, two old logins sharing a key) and residual risks reported; the migration cases are fixed in 52808d8 with a test.\nevidence:\n1: live.ts:98-158, app.ts hook order, guard.ts:70-103, access.ts:159 and :199-229, context.ts:57-72 read with Nitro and Better Auth sources; live, auth and api tests pass.\n2: migration.sql:11-16 precedence and unique-index cases reproduced in memory SQLite; fixed by inserting the maintainer mapping first and UPDATE OR IGNORE, covered by the new migrations.test.ts case.\n3: no upgrade cap, one Durable Object for every socket, recheck on next request, maintain absent on personal repositories, push override, untested Durable Object context, export login ambiguity.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings verified; migration cases fixed and tested by the root",
+    "criteria": [
+      {
+        "criterion": "Every remaining way an unauthenticated or under-permitted caller can write, broadcast, open a socket, or keep a session past a permission drop is reported with file:line and a concrete request",
+        "support": "live.ts:98-158, app.ts hook order, guard.ts:70-103, access.ts:159 and :199-229, context.ts:57-72 read with Nitro and Better Auth sources; live, auth and api tests pass."
+      },
+      {
+        "criterion": "The evaluator_ids migration is checked against existing production-shaped rows (maintainer login rows, collaborator rows, unknown logins): every case where it loses, duplicates or mis-keys a score, note or status is reported with a concrete row",
+        "support": "migration.sql:11-16 precedence and unique-index cases reproduced in memory SQLite; fixed by inserting the maintainer mapping first and UPDATE OR IGNORE, covered by the new migrations.test.ts case."
+      },
+      {
+        "criterion": "Residual risks that need no fix now (no upgrade cap, recheck only on next request) are named with their impact",
+        "support": "no upgrade cap, one Durable Object for every socket, recheck on next request, maintain absent on personal repositories, push override, untested Durable Object context, export login ambiguity."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 86,
+    "cacheRead": 3997398,
+    "cacheWrite": 129084,
+    "output": 33412,
+    "calls": 43,
+    "apiEquivalentUsd": 1.250368
   },
   "createdAt": "2026-12-17T00:44:36.587Z"
 }
