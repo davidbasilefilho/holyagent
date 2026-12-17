@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0mxrlabf6-cliz",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark writer",
+    "kind": "writer",
+    "focus": "fixed vision briefs"
+  },
+  "slug": "make-each-benchmark-vision-a-fixed",
+  "objective": "Make each benchmark vision a fixed, versioned brief written by a neutral step without HolyAgent, given identically to both conditions and repeated every round, for the web, terminal and desktop types.",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
+    "Prefer CI over local runs: run only the targeted tests of what you change, with nice; the full suite and repo-wide gates are CI's.",
+    "The benchmark never reads or copies the login token; ANTHROPIC_API_KEY and AUTH_TOKEN are removed from sessions. Third-party reference-site screenshots stay private.",
+    "The machine is shared with a running benchmark round: do not start rounds or model sessions."
+  ],
+  "criteria": [
+    {
+      "text": "a committed, versioned set of five vision briefs (concept and direction for layout, typography, colour and motion, usable by every type) lives in scripts/benchmark, pinned by hash, and the prompts of every type tell vision N to follow brief N while keeping each vision complete and distinct",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "a runner command writes a new brief set from a committed generation prompt through a session isolated like the baseline condition (no HolyAgent, no plugins, skills or user settings), records how it was made, and refuses to overwrite a published version; the writer does not run the model session itself",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "new prompt and judge prompt versions per type carry the briefs (the judge checks each vision against its brief), so new rounds form a new series while old rounds keep their recorded versions and still load, compare and export",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "tests cover the brief set's decoding and hash pinning, that both conditions get byte-identical prompts, the overwrite refusal, and old rounds still loading",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/benchmark.md explains the fixed briefs, why they exist (like-for-like comparison per vision across conditions and rounds), the trade-off that the benchmark no longer measures the agent inventing its visions, and how to make a new brief version",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T13:22:47.250Z"
+}
