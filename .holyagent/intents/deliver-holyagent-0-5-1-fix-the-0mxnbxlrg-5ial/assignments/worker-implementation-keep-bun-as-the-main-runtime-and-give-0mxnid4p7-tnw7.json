@@ -9,7 +9,7 @@
   },
   "slug": "keep-bun-as-the-main-runtime-and-give",
   "objective": "Keep Bun as the main runtime and give every Bun-specific API used by code that must also run on Node (the Pi extension and the public CLI paths Pi and Codex use) a Node fallback through one runtime layer, with a CI check against Bun-only APIs outside that layer and the tests also run on Node.",
-  "state": "Ready",
+  "state": "Cancelled",
   "scope": [],
   "constraints": [
     "Before writing our own code, use a Bun or TypeScript API or an established modern library when one exists",
@@ -50,5 +50,6 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "result": "stopped",
   "createdAt": "2026-12-14T16:49:54.956Z"
 }
