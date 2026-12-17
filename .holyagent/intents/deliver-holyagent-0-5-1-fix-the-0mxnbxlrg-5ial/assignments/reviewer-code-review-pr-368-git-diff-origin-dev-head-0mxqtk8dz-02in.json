@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-368-git-diff-origin-dev-head",
   "objective": "Review PR #368 (git diff origin/dev...HEAD in /home/user/holyagent-types, generated dist excluded) for correctness, regressions on the web type, and safety of the TUI capture driver",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes. The full suite and lint ran green in CI on this head."
@@ -35,5 +35,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:26:41.278Z"
+  },
   "createdAt": "2026-12-17T00:26:40.632Z"
 }
