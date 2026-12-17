@@ -142,7 +142,7 @@ import {
   Streamed,
   setRecording,
   SETTINGS_COMMANDS
-} from "./chunks/phmgqx3e.js";
+} from "./chunks/7y4132s9.js";
 import {
   pathProblem,
   toPosix
@@ -1842,7 +1842,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/qdg50ebh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/kmk6x5hv.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

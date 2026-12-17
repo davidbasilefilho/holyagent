@@ -98,9 +98,7 @@ export const status = (context: Context, input: typeof schemas.status.Encoded) =
     return yield* withState(context, "status", "ifPresent", ({ root, directory }) =>
       Effect.gen(function* () {
         const snapshot = yield* readOpenState(directory)
-        const requireShip = yield* requiresShip(context.env, root).pipe(
-          Effect.orElseSucceed(() => false),
-        )
+        const requireShip = yield* requiresShip(context.env, root)
         return { ...snapshot, requireShip }
       }),
     )

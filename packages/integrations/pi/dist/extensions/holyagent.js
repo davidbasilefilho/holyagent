@@ -21147,7 +21147,7 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
-var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
 var create3 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
@@ -26862,7 +26862,7 @@ var status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
   return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
-    const requireShip = yield* requiresShip(context.env, root).pipe(orElseSucceed2(() => false));
+    const requireShip = yield* requiresShip(context.env, root);
     return { ...snapshot, requireShip };
   }));
 });

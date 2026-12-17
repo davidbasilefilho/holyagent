@@ -25960,7 +25960,7 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
-var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
 var create4 = (context, input) => gen2(function* () {
   const draft = yield* decode5(schemas2.create, input);
   const id = yield* newId("intent");
@@ -30678,7 +30678,7 @@ var status = (context, input) => gen2(function* () {
   yield* decode5(schemas5.status, input);
   return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
     const snapshot = yield* readOpenState(directory);
-    const requireShip = yield* requiresShip(context.env, root).pipe(orElseSucceed2(() => false));
+    const requireShip = yield* requiresShip(context.env, root);
     return { ...snapshot, requireShip };
   }));
 });
@@ -40827,7 +40827,7 @@ var HOOK_COMMANDS = [
       const now = new Date(yield* currentTimeMillis2).toISOString();
       const reconcile = resumed ? reconcileRows(snapshot.project.assignments, CLAUDE_WORDS) : undefined;
       const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined;
-      const requireShip = yield* requiresShip(call.env, call.root).pipe(orElseSucceed2(() => false));
+      const requireShip = yield* requiresShip(call.env, call.root);
       const build = (listed) => sessionContext(statusFrom(snapshot, { requireShip }), core, reconcile, requirements, cloud, [notice, listed].filter((text) => text !== undefined).join(`
 
 `) || undefined);

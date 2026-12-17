@@ -249,9 +249,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             : undefined
           const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
           // A config file that cannot be read must not stop the session context: nothing is marked.
-          const requireShip = yield* requiresShip(call.env, call.root).pipe(
-            Effect.orElseSucceed(() => false),
-          )
+          const requireShip = yield* requiresShip(call.env, call.root)
           const build = (listed: string | undefined) =>
             sessionContext(
               statusFrom(snapshot, { requireShip }),

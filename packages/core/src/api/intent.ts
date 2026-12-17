@@ -49,11 +49,14 @@ const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis)
 
 /**
  * Whether the project requires a ship timing (`intents.requireShip`, off by default): the setting
- * of the project's `.holyagent/config.json` over the user's file, read for the project at `root`.
+ * of the project's `.holyagent/config.json` over the user's file, read for the project at `root`. A
+ * config that cannot be read or decoded counts as not requiring one, so an unrelated broken setting
+ * never blocks Intent work; the commands that own the config report it.
  */
 export const requiresShip = (env: Env, root: string) =>
   loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(
     Effect.map((config) => config.intents.requireShip),
+    Effect.orElseSucceed(() => false),
   )
 
 /**

@@ -324,6 +324,18 @@ describe("requiring a ship timing", () => {
     })
     expect(data(await agent("status"))["intents"][0]).not.toHaveProperty("ship")
   })
+  test("a config that does not decode never blocks Intent work, and requires nothing", async () => {
+    await mkdir(join(folder, ".holyagent"), { recursive: true })
+    await writeFile(
+      join(folder, ".holyagent", "config.json"),
+      JSON.stringify({ intents: { requireShip: true }, unsupportedOldSetting: true }),
+    )
+    const id = await create()
+    data(await agent("intent", "update", id, "--ship=0.5.2"))
+    expect(data(await agent("intent", "show", id))["ship"]).toBe("0.5.2")
+    data(await agent("intent", "update", id, "--clear-ship"))
+    expect(data(await agent("intent", "show", id))).not.toHaveProperty("ship")
+  })
 })
 
 describe("the session-start context", () => {

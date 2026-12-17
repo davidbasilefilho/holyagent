@@ -6501,7 +6501,7 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
-var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map3((config) => config.intents.requireShip));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map3((config) => config.intents.requireShip), orElseSucceed(() => false));
 var create2 = (context, input) => gen(function* () {
   const draft = yield* decode(schemas2.create, input);
   const id = yield* newId("intent");
@@ -9038,7 +9038,7 @@ var status = (context, input) => gen(function* () {
   yield* decode(schemas5.status, input);
   return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen(function* () {
     const snapshot = yield* readOpenState(directory);
-    const requireShip = yield* requiresShip(context.env, root).pipe(orElseSucceed(() => false));
+    const requireShip = yield* requiresShip(context.env, root);
     return { ...snapshot, requireShip };
   }));
 });
@@ -10240,7 +10240,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./qdg50ebh.js"));
+var setupCommands = () => promise(() => import("./kmk6x5hv.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
