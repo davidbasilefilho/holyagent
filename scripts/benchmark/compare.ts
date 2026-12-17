@@ -10,7 +10,7 @@ import { decodeMetrics } from "./metrics.ts"
 import type { Metrics } from "./metrics.ts"
 import { CRITERION_IDS, MAX_SCORE } from "./rubrics/web-v1.ts"
 import type { CaptureReport, Condition, Manifest, RunTelemetry, Tokens } from "./schema.ts"
-import { CONDITIONS, GATE_LABELS, GATES, VISION_COUNT } from "./schema.ts"
+import { CONDITIONS, gateResults, VISION_COUNT } from "./schema.ts"
 import { decodeEvaluation, runMean } from "./scores.ts"
 import type { Evaluation, RunScores } from "./scores.ts"
 import {
@@ -24,6 +24,7 @@ import {
   roundInvalidReason,
   writeText,
 } from "./store.ts"
+import { typeSpec } from "./types/registry.ts"
 
 /** Where the committed rounds are, and where the comparison of them is written. */
 export const ROUNDS_DIRECTORY = join(REPOSITORY_ROOT, "benchmark", "rounds")
@@ -336,8 +337,8 @@ const columnName = (round: RoundRecord, run: RunRecord) =>
     ? NAMES[run.manifest.condition]
     : `${NAMES[run.manifest.condition]} ${run.manifest.runId}`
 
-const gateText = (run: RunRecord, gate: (typeof GATES)[number]) => {
-  const result = run.capture?.gates[gate]
+const gateText = (run: RunRecord, gate: string) => {
+  const result = run.capture === undefined ? undefined : gateResults(run.capture)[gate]
   if (result === undefined) return NOT_RECORDED
   return result.status === "pass" ? "pass" : `${result.status}: ${result.summary}`
 }
@@ -419,6 +420,22 @@ const buildText = (run: RunRecord) => {
     : `${holyagent.version} at ${holyagent.commit.slice(0, 7)}`
 }
 
+/**
+ * One row per gate of the round's types, in each type's order, labelled as its spec words them. A
+ * round holds one type, so the rows are that type's gates; a run of another type shows "not
+ * recorded" in a row it has no gate for.
+ */
+const gateRows = (
+  runs: ReadonlyArray<RunRecord>,
+  row: (label: string, value: (run: RunRecord) => string) => Array<string>,
+) => {
+  const gates = new Map<string, string>()
+  for (const run of runs)
+    for (const gate of typeSpec(run.manifest.cell.type).gates)
+      if (!gates.has(gate.id)) gates.set(gate.id, gate.label)
+  return [...gates].map(([id, label]) => row(`Gate: ${label}`, (run) => gateText(run, id)))
+}
+
 const runTable = (round: RoundRecord) => {
   const runs = round.runs
   const row = (label: string, value: (run: RunRecord) => string) => [label, ...runs.map(value)]
@@ -432,7 +449,7 @@ const runTable = (round: RoundRecord) => {
       ),
       row("Vision means", visionMeans),
       row("Visions built", builtText),
-      ...GATES.map((gate) => row(`Gate: ${GATE_LABELS[gate]}`, (run) => gateText(run, gate))),
+      ...gateRows(runs, row),
       row("Exit", (run) => exitText(run.manifest)),
       row("Wall time", (run) => duration(wallMs(run.manifest))),
       row("Attempts", attemptsText),

@@ -75,6 +75,32 @@ body{padding:16px;display:inline-block}
 .row>span{display:inline-block;overflow:hidden;vertical-align:top}
 </style></head><body><div id="caption"></div><div id="term"></div></body></html>`
 
+/**
+ * Loads every face of Geist Mono that `text` needs, normal and italic, and resolves when they are
+ * ready. The page's fonts are embedded and loaded only when text first uses them, so a frame drawn
+ * before this runs shows a fallback font; a video loads them first. It runs in the page.
+ */
+export const loadGeistMono = (text: string) =>
+  Promise.all(
+    ["normal", "italic"].flatMap((style) =>
+      ["400", "700"].map((weight) =>
+        document.fonts.load(`${style} ${weight} 16px "Geist Mono"`, text),
+      ),
+    ),
+  )
+    .then(() => document.fonts.ready)
+    .then(() => undefined)
+
+/** Every distinct character the frames draw, as one text for {@link loadGeistMono}. */
+export const charactersOf = (frames: ReadonlyArray<Frame>) =>
+  [
+    ...new Set(
+      frames
+        .flatMap((frame) => frame.lines.flatMap((line) => line.spans.map((span) => span.text)))
+        .join(""),
+    ),
+  ].join("")
+
 /** What {@link drawFrame} draws: a frame, the caption above it and the cell size. */
 export interface DrawInput {
   readonly frame: Frame

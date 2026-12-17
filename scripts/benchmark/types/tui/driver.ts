@@ -10,8 +10,11 @@
  * (the text and every span's colours and attributes). Then it mounts the vision once more at the
  * interaction size and plays the scripted keys, keeping a frame whenever the screen changed, with
  * its time. Every thrown error, uncaught exception, unhandled rejection and `console.error` is
- * kept, with where it happened.
+ * kept, with where it happened. The result file is written after the vision loads, after each still
+ * and after the interaction, so a hang or a crash later keeps what was seen before it.
  */
+import { renameSync } from "node:fs"
+
 import { testRender } from "@opentui/solid"
 import { createComponent } from "solid-js"
 
@@ -121,6 +124,24 @@ if (loaded !== undefined && Vision === undefined)
 
 const stills: Array<{ width: number; height: number; frame: unknown; errors: Array<string> }> = []
 let interaction: unknown = null
+
+/** Writes what is known so far, whole or not at all: the file is renamed into place. */
+const save = async () => {
+  const partial = `${resultPath}.partial`
+  await Bun.write(
+    partial,
+    JSON.stringify({
+      vision: request.vision,
+      loaded: Vision !== undefined,
+      stills,
+      interaction,
+      errors,
+    }),
+  )
+  renameSync(partial, resultPath)
+}
+
+await save()
 if (Vision !== undefined) {
   for (const size of request.sizes) {
     where = `${size.width}x${size.height}`
@@ -137,6 +158,7 @@ if (Vision !== undefined) {
       setup?.renderer.destroy()
     }
     stills.push({ ...size, frame, errors: errors.splice(before) })
+    await save()
   }
   const { steps, ...size } = request.interaction
   where = `interaction at ${size.width}x${size.height}`
@@ -172,14 +194,5 @@ if (Vision !== undefined) {
   interaction = { ...size, frames, errors: errors.splice(before) }
 }
 
-await Bun.write(
-  resultPath,
-  JSON.stringify({
-    vision: request.vision,
-    loaded: Vision !== undefined,
-    stills,
-    interaction,
-    errors,
-  }),
-)
+await save()
 process.exit(0)

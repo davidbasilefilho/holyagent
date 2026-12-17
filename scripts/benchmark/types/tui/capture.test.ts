@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cp, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -13,8 +13,8 @@ import {
   screenshotsOf,
   type TypedCaptureReport,
 } from "../../schema.ts"
-import { capture, DRIVER_FOLDER } from "./capture.ts"
-import { Frame, INTERACTION_STEPS } from "./frames.ts"
+import { capture, DRIVER_FOLDER, renderVisions } from "./capture.ts"
+import { Frame, INTERACTION_STEPS, tuiGates, type VisionRun } from "./frames.ts"
 
 const FIXTURE = join(BENCHMARK_DIRECTORY, "fixtures", "tui")
 
@@ -181,6 +181,148 @@ describe("the terminal capture without an app", () => {
       expect(report.video).toBeUndefined()
     } finally {
       await cleanup()
+    }
+  }, 60_000)
+})
+
+/**
+ * Whether a process is still there (a zombie does not count: its parent is gone and nothing waits
+ * for it).
+ */
+const alive = async (pid: number) => {
+  try {
+    process.kill(pid, 0)
+  } catch {
+    return false
+  }
+  const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => undefined)
+  return stat === undefined || !/^\d+ \(.*\) [ZX]/.test(stat)
+}
+
+/** The source of a vision that starts a child holding the capture's pipes, then `body`. */
+const withBackgroundChild = (body: string) => `import { spawn } from "node:child_process"
+import { writeFileSync } from "node:fs"
+import { Tide } from "../../tide.tsx"
+
+const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 300000)"], { stdio: "inherit" })
+writeFileSync(\`\${process.cwd()}/child.pid\`, String(child.pid))
+${body}
+export default function Vision() {
+  return <Tide number={1} />
+}
+`
+
+/** The source of a vision whose module runs `body` as it loads. */
+const onLoad = (body: string) => `${body}
+import { Tide } from "../../tide.tsx"
+export default function Vision() {
+  return <Tide number={1} />
+}
+`
+
+const FOREVER = "for (;;);"
+
+/** Renders vision 1 of a fixture whose vision 1 is `source`, under a render limit. */
+const renderOne = async (source: string, renderTimeoutMs: number) => {
+  const { dir, workspace, cleanup } = await fixture()
+  try {
+    await writeFile(join(workspace, "src", "vision", "1", "index.tsx"), source)
+    const logs = join(dir, "logs")
+    await mkdir(logs, { recursive: true })
+    const started = performance.now()
+    const [run] = await Effect.runPromise(
+      renderVisions(workspace, logs, { renderTimeoutMs, visions: [1] }),
+    )
+    const elapsedMs = performance.now() - started
+    const pid = await readFile(join(workspace, "child.pid"), "utf8").then(Number, () => undefined)
+    return { run: run as VisionRun, elapsedMs, pid, left: () => cleanup() }
+  } catch (error) {
+    await cleanup()
+    throw error
+  }
+}
+
+describe("the terminal renderer's process", () => {
+  test("a background child a vision starts neither holds the capture up nor outlives the renderer", async () => {
+    const { run, elapsedMs, pid, left } = await renderOne(withBackgroundChild(""), 60_000)
+    try {
+      // The renderer finishes in about 10 s; the child would sleep for 300 s.
+      expect(elapsedMs).toBeLessThan(40_000)
+      expect(typeof run.result).toBe("object")
+      expect(pid).toBeGreaterThan(0)
+      expect(await alive(pid ?? 0)).toBe(false)
+    } finally {
+      await left()
+    }
+  }, 60_000)
+
+  test("a renderer that runs past its limit is stopped with its background child, at once", async () => {
+    const { run, elapsedMs, pid, left } = await renderOne(withBackgroundChild(FOREVER), 3000)
+    try {
+      expect(run.result).toMatch(/^the renderer was stopped after 3 s before it wrote its frames/)
+      expect(elapsedMs).toBeLessThan(15_000)
+      expect(await alive(pid ?? 0)).toBe(false)
+    } finally {
+      await left()
+    }
+  }, 60_000)
+
+  test("a hang in the interaction keeps the three stills and fails the runtime gate", async () => {
+    // The fourth mount is the interaction's (the stills come first, one mount per size).
+    const hang = `import { appendFileSync, readFileSync } from "node:fs"
+import { Tide } from "../../tide.tsx"
+
+export default function Vision() {
+  const mounts = \`\${process.cwd()}/mounts\`
+  appendFileSync(mounts, "x")
+  if (readFileSync(mounts, "utf8").length === 4) for (;;);
+  return <Tide number={1} />
+}
+`
+    const { run, elapsedMs, left } = await renderOne(hang, 14_000)
+    try {
+      expect(typeof run.result).toBe("object")
+      const result = run.result as Exclude<VisionRun["result"], string>
+      expect(result.stills.map((still) => still.frame !== null)).toEqual([true, true, true])
+      expect(result.interaction).toBeNull()
+      expect(result.errors.join("\n")).toContain("the renderer was stopped after 14 s")
+      expect(elapsedMs).toBeLessThan(30_000)
+      const gates = tuiGates([run], 1)
+      expect(gates.runtime.findings.join("\n")).toContain("vision 1 the renderer was stopped")
+      expect(gates.visions.findings.join("\n")).not.toContain("vision 1 at")
+    } finally {
+      await left()
+    }
+  }, 60_000)
+
+  test("a renderer that exits before it wrote its frames says so with its exit code", async () => {
+    const { run, left } = await renderOne(onLoad("process.exit(3)"), 30_000)
+    try {
+      expect(run.result).toMatch(/^the renderer exited with code 3 before it wrote its frames/)
+    } finally {
+      await left()
+    }
+  }, 60_000)
+
+  test("a renderer a signal ended is a crash, not a timeout", async () => {
+    const { run, left } = await renderOne(onLoad('process.kill(process.pid, "SIGKILL")'), 30_000)
+    try {
+      expect(run.result).toMatch(/^the renderer crashed with signal SIGKILL before it wrote/)
+      expect(run.result).not.toContain("stopped after")
+    } finally {
+      await left()
+    }
+  }, 60_000)
+
+  test("a result file that does not decode is reported as such", async () => {
+    const { run, left } = await renderOne(
+      onLoad('await Bun.write(process.argv[3] ?? "", \'{"vision":1}\')\nprocess.exit(0)'),
+      30_000,
+    )
+    try {
+      expect(run.result).toMatch(/result-1\.json does not decode/)
+    } finally {
+      await left()
     }
   }, 60_000)
 })

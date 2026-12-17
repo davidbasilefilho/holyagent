@@ -13,6 +13,7 @@ import type {
   RecordInvalid,
   WorkspaceFailed,
 } from "./errors.ts"
+import { RoundTypeMismatch } from "./errors.ts"
 import type { Harness } from "./harness.ts"
 import type { SessionMetrics } from "./metrics.ts"
 import { preflightCondition, type PreflightOptions } from "./preflight.ts"
@@ -238,6 +239,7 @@ type RunnerError =
   | PreflightFailed
   | RecordExists
   | RecordInvalid
+  | RoundTypeMismatch
   | WorkspaceFailed
 
 /**
@@ -481,7 +483,24 @@ export const runRound = (
     const finished: Array<string> = []
     const skipped: Array<string> = []
     const reused: Array<{ runId: string; from: string }> = []
-    const stored = config.reuse ? yield* listRuns(config.out) : []
+    const listed = yield* listRuns(config.out)
+    // A round holds one type: its evaluation has one category, so another type's runs are refused.
+    const existing = [
+      ...new Set(
+        listed.flatMap((run) =>
+          run.round === config.round && "schemaVersion" in run.manifest
+            ? [run.manifest.cell.type]
+            : [],
+        ),
+      ),
+    ]
+    if (existing.some((type) => type !== config.type))
+      return yield* new RoundTypeMismatch({
+        round: config.round,
+        type: config.type,
+        existing: existing.toSorted(),
+      })
+    const stored = config.reuse ? listed : []
     const invalid = new Map<string, string>()
     for (const round of new Set(stored.map((run) => run.round))) {
       const reason = yield* roundInvalidReason(config.out, round)

@@ -1649,6 +1649,35 @@ describe("a round of another type", () => {
     )
   })
 
+  test("a round that already holds web runs refuses a terminal run, starts no session and writes nothing", async () => {
+    await withRig(
+      (input) => finished({ loaded: tuiLoaded(input) }),
+      async (rig) => {
+        await storeBaseline(rig, {}, { round: "r1" })
+        const error = await Effect.runPromise(
+          Effect.flip(runRound({ ...rig.config, ...tuiConfig, round: "r1" }, tuiDeps(rig))),
+        )
+        expect(error).toMatchObject({
+          _tag: "RoundTypeMismatch",
+          round: "r1",
+          type: "tui",
+          existing: ["web"],
+        })
+        expect(error.message).toContain("a round holds one type")
+        expect(rig.sessions).toEqual([])
+        expect(rig.captured).toEqual([])
+        expect(await readdir(join(rig.out, "r1"))).toEqual(["baseline-web-r1"])
+        // Another round name is fine, and a web run is refused the same way in a terminal round.
+        const other = await runTui(rig, { round: "r2" })
+        expect(other.finished).toEqual(["holyagent-tui-r1", "baseline-tui-r1"])
+        const web = await Effect.runPromise(
+          Effect.flip(runRound({ ...rig.config, round: "r2" }, rig.deps)),
+        )
+        expect(web).toMatchObject({ _tag: "RoundTypeMismatch", type: "web", existing: ["tui"] })
+      },
+    )
+  })
+
   test("a stored web baseline is never reused for a terminal round, and a stored terminal one is", async () => {
     await withRig(
       (input) => finished({ loaded: tuiLoaded(input) }),

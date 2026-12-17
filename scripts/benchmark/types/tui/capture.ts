@@ -4,7 +4,15 @@ import { join } from "node:path"
 import { Effect } from "effect"
 import type { Browser } from "playwright"
 
-import { commandGate, iso, launchBrowser, LOG_DIRECTORY, skipped } from "../../capture.ts"
+import {
+  commandGate,
+  iso,
+  launchBrowser,
+  LOG_DIRECTORY,
+  runLimited,
+  seconds,
+  skipped,
+} from "../../capture.ts"
 import { BenchmarkFile, CaptureFailed } from "../../errors.ts"
 import {
   type CaptureFile,
@@ -25,8 +33,10 @@ import {
   type VisionRun,
 } from "./frames.ts"
 import {
+  charactersOf,
   drawFrame,
   geistMonoFaces,
+  loadGeistMono,
   replayPage,
   STILL_FONT,
   TERMINAL_THEME,
@@ -52,12 +62,42 @@ const sizeName = (width: number, height: number) => `${width}x${height}`
 const io = <A>(path: string, run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BenchmarkFile({ path, cause }) })
 
+/** The limits a capture works under; tests lower them. */
+export interface RenderLimits {
+  /** How long one vision's renderer process may run before it counts as a crash. */
+  readonly renderTimeoutMs: number
+  /** The visions to render, every one by default. */
+  readonly visions?: ReadonlyArray<number>
+}
+
+/**
+ * Why a renderer process that did not end cleanly did not: the time limit killed it, a signal ended
+ * it (a crash), or it exited with a code. Undefined for a clean exit.
+ */
+const abnormalEnd = (ended: Awaited<ReturnType<typeof runLimited>>, limits: RenderLimits) =>
+  ended.timedOut
+    ? `the renderer was stopped after ${seconds(limits.renderTimeoutMs)}`
+    : ended.signal !== null
+      ? `the renderer crashed with signal ${ended.signal}`
+      : ended.code === 0
+        ? undefined
+        : `the renderer exited with code ${ended.code}`
+
 /**
  * Runs the driver for one vision in the workspace, keeping its output in the run's logs, and gives
  * its decoded result, or why there is none (it crashed, timed out or wrote nothing that decodes).
- * The process is a `Bun.spawn` and not the Bun Shell, which cannot stop a process that hangs.
+ * The driver writes its result as it goes, so a renderer that hangs or crashes late still gives
+ * what it saw before: the result then carries why the process ended among its errors, which fails
+ * the runtime gate. The process runs under {@link runLimited}, which kills it and anything it
+ * started when it ends or runs out of time, as neither the Bun Shell nor a plain spawn does.
  */
-const renderVision = (workspace: string, folder: string, logs: string, vision: number) =>
+const renderVision = (
+  workspace: string,
+  folder: string,
+  logs: string,
+  vision: number,
+  limits: RenderLimits,
+) =>
   Effect.gen(function* () {
     const requestFile = join(folder, `request-${vision}.json`)
     const resultFile = join(folder, `result-${vision}.json`)
@@ -76,23 +116,12 @@ const renderVision = (workspace: string, folder: string, logs: string, vision: n
       }),
     )
     const ended = yield* Effect.tryPromise({
-      try: async () => {
-        const child = Bun.spawn({
-          cmd: [process.execPath, join(folder, "driver.ts"), requestFile, resultFile],
-          cwd: workspace,
-          stdin: "ignore",
-          stdout: "pipe",
-          stderr: "pipe",
-          timeout: RENDER_TIMEOUT_MS,
-          killSignal: "SIGKILL",
-        })
-        const [stdout, stderr, code] = await Promise.all([
-          new Response(child.stdout).text(),
-          new Response(child.stderr).text(),
-          child.exited,
-        ])
-        return { code, output: `${stdout}${stderr}`, killed: child.signalCode !== null }
-      },
+      try: () =>
+        runLimited(
+          [process.execPath, join(folder, "driver.ts"), requestFile, resultFile],
+          workspace,
+          limits.renderTimeoutMs,
+        ),
       catch: (cause) =>
         new CaptureFailed({ detail: `cannot start the terminal renderer: ${String(cause)}` }),
     })
@@ -101,15 +130,26 @@ const renderVision = (workspace: string, folder: string, logs: string, vision: n
       Effect.orElseSucceed(() => undefined),
     )
     const tail = ended.output.trim().split("\n").slice(-3).join(" / ")
+    const abnormal = abnormalEnd(ended, limits)
     if (text === undefined)
       return {
         vision,
-        result: ended.killed
-          ? `the renderer was stopped after ${RENDER_TIMEOUT_MS / 1000} s before it wrote its frames`
-          : `the renderer exited with code ${ended.code} before it wrote its frames${tail === "" ? "" : `: ${tail}`}`,
+        result: `${abnormal ?? "the renderer exited with code 0"} before it wrote its frames${tail === "" ? "" : `: ${tail}`}`,
       } satisfies VisionRun
     return yield* decodeDriverResult(resultFile, text).pipe(
-      Effect.map((result) => ({ vision, result }) satisfies VisionRun),
+      Effect.map(
+        (result) =>
+          ({
+            vision,
+            result:
+              abnormal === undefined
+                ? result
+                : {
+                    ...result,
+                    errors: [...result.errors, `${abnormal}${tail === "" ? "" : `: ${tail}`}`],
+                  },
+          }) satisfies VisionRun,
+      ),
       Effect.catchTag("CaptureFailed", (error) =>
         Effect.succeed({ vision, result: error.detail } satisfies VisionRun),
       ),
@@ -120,7 +160,11 @@ const renderVision = (workspace: string, folder: string, logs: string, vision: n
  * Renders the five visions, each in a process of its own, with the driver copied into the workspace
  * for as long as it runs and removed after, so the workspace holds only what the agent made.
  */
-const renderVisions = (workspace: string, logs: string) =>
+export const renderVisions = (
+  workspace: string,
+  logs: string,
+  limits: RenderLimits = { renderTimeoutMs: RENDER_TIMEOUT_MS },
+) =>
   Effect.scoped(
     Effect.gen(function* () {
       const folder = join(workspace, DRIVER_FOLDER)
@@ -132,8 +176,10 @@ const renderVisions = (workspace: string, logs: string) =>
         () => removePath(folder).pipe(Effect.ignore),
       )
       const runs: Array<VisionRun> = []
-      for (let vision = 1; vision <= VISION_COUNT; vision += 1)
-        runs.push(yield* renderVision(workspace, folder, logs, vision))
+      const visions =
+        limits.visions ?? Array.from({ length: VISION_COUNT }, (_, index) => index + 1)
+      for (const vision of visions)
+        runs.push(yield* renderVision(workspace, folder, logs, vision, limits))
       return runs
     }),
   )
@@ -197,7 +243,11 @@ const recordVideo = async (
   })
   const page = await context.newPage()
   await page.setContent(replayPage(faces))
-  await page.evaluate(fontsReady)
+  // The video starts drawing at once, so the faces its frames use are loaded before the first one.
+  await page.evaluate(
+    loadGeistMono,
+    charactersOf(clips.flatMap((clip) => clip.frames.map((entry) => entry.frame))),
+  )
   for (const clip of clips) {
     const started = performance.now()
     for (const entry of clip.frames) {

@@ -15,7 +15,7 @@ import {
 } from "./compare.ts"
 import { CRITERION_IDS } from "./rubrics/web-v1.ts"
 import type { Condition, Manifest, RunTelemetry } from "./schema.ts"
-import { aCapture, aManifest, aMetrics } from "./testing.ts"
+import { aCapture, aManifest, aMetrics, aTuiCapture } from "./testing.ts"
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -71,6 +71,8 @@ const telemetryOf = (condition: Condition): RunTelemetry => ({
 
 interface FixtureRun {
   readonly condition: Condition
+  /** The type of the run; web when absent. */
+  readonly type?: "tui"
   readonly manifest?: Partial<Manifest>
   readonly metrics?: boolean
   readonly telemetry?: boolean
@@ -88,14 +90,35 @@ const writeRound = async (
   } = {},
 ) => {
   for (const run of runs) {
-    const runId = `${run.condition}-web-r1`
+    const type = run.type ?? "web"
+    const runId = `${run.condition}-${type}-r1`
     const dir = join(root, round, run.condition)
     await mkdir(dir, { recursive: true })
+    const base = aManifest(run.condition)
     await writeFile(
       join(dir, "manifest.json"),
-      json(aManifest(run.condition, { round, runId, ...run.manifest })),
+      json(
+        aManifest(run.condition, {
+          round,
+          runId,
+          ...(type === "web"
+            ? {}
+            : {
+                cell: {
+                  ...base.cell,
+                  type,
+                  promptVersion: "tide-tui-v1",
+                  starterVersion: "tui-v1",
+                },
+              }),
+          ...run.manifest,
+        }),
+      ),
     )
-    await writeFile(join(dir, "capture.json"), json(aCapture(runId, "pass")))
+    await writeFile(
+      join(dir, "capture.json"),
+      json(type === "web" ? aCapture(runId, "pass") : aTuiCapture(runId, "pass")),
+    )
     if (run.metrics === true)
       await writeFile(join(dir, "metrics.json"), json({ schemaVersion: 1, runId, ...aMetrics() }))
     if (run.telemetry === true)
@@ -170,6 +193,10 @@ beforeAll(async () => {
     },
   )
   await writeRound(root, "r4-unjudged", [{ condition: "holyagent" }, { condition: "baseline" }])
+  await writeRound(root, "r5-tui", [
+    { condition: "holyagent", type: "tui" },
+    { condition: "baseline", type: "tui" },
+  ])
 })
 
 afterAll(() => rm(root, { recursive: true, force: true }))
@@ -255,6 +282,27 @@ describe("the comparison of fixture rounds", () => {
     expect(text).toMatch(
       /\| r4-unjudged\s+\| yes\s+\| not recorded\s+\| not recorded\s+\| not recorded\s+\| not judged/,
     )
+  })
+
+  test("a terminal round shows the terminal's gates, not the web ones", async () => {
+    const text = await render()
+    const tui = text.slice(text.indexOf("## r5-tui"))
+    for (const label of [
+      "Build",
+      "Type check",
+      "Lint",
+      "No crash or uncaught error",
+      "No garbage in a frame",
+      "Five visions present, distinct",
+    ])
+      expect(tui).toMatch(new RegExp(`\\| Gate: ${label}\\s+\\| pass\\s+\\| pass\\s+\\|`))
+    expect(tui).not.toMatch(/\| Gate: .*not recorded/)
+    expect(tui).not.toContain("No console errors")
+    expect(tui).not.toContain("axe")
+    // The web rounds keep their six gates.
+    const web = text.slice(text.indexOf("## r3-tie"), text.indexOf("## r4-unjudged"))
+    expect(web).toMatch(/\| Gate: No console errors\s+\| pass/)
+    expect(web).toMatch(/\| Gate: No serious axe violation\s+\| pass/)
   })
 
   test("a damaged record fails the read instead of showing a wrong number", async () => {

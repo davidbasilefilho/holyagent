@@ -75,6 +75,23 @@ export class CaptureFailed extends Data.TaggedError("CaptureFailed")<{ readonly 
 }
 
 /**
+ * The round folder already holds runs of another artifact type. A round holds one type, because its
+ * evaluation has one category, so a run of a different type goes in a round of its own.
+ */
+export class RoundTypeMismatch extends Data.TaggedError("RoundTypeMismatch")<{
+  readonly round: string
+  /** The type the call would add runs of. */
+  readonly type: string
+  /** The types of the runs the round already holds. */
+  readonly existing: ReadonlyArray<string>
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `round ${this.round} already holds ${this.existing.join(", ")} runs, and a round holds one type: use a new --round name for ${this.type} runs`
+  }
+}
+
+/**
  * The preflight found that a round would be invalid, so the round was not started. `problems` names
  * each cause and what to change.
  */
