@@ -223,11 +223,31 @@ const play = async (app: ElectronApplication, page: Page): Promise<Array<StepRes
   return results
 }
 
+/**
+ * Kills Electron's whole process group (Playwright starts it in one of its own), so its renderer,
+ * GPU and helper processes go with the main process. Where there are no groups (Windows), only the
+ * main process is killed.
+ */
+const killApp = (app: ElectronApplication) => {
+  const { pid } = app.process()
+  try {
+    if (pid === undefined) app.process().kill("SIGKILL")
+    else process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL")
+  } catch {
+    // The app is gone already.
+  }
+}
+
+/** Closes the app; when it does not close in time, kills its group. Whether it closed cleanly. */
 const closeApp = async (app: ElectronApplication) => {
   closing = true
-  await withDeadline(app.close(), CLOSE_MS, "closing the app").catch(() => {
-    app.process().kill("SIGKILL")
-  })
+  return await withDeadline(app.close(), CLOSE_MS, "closing the app").then(
+    () => true,
+    () => {
+      killApp(app)
+      return false
+    },
+  )
 }
 
 let opened = false
@@ -295,8 +315,8 @@ const run = async () => {
     note(describe(error))
   } finally {
     const recording = page?.video() ?? null
-    await closeApp(app)
-    await rm(request.pidFile, { force: true })
+    // The pid file stays after a close that had to be forced, so the capture can kill the group again.
+    if (await closeApp(app)) await rm(request.pidFile, { force: true })
     for (const error of await mainErrors()) if (errors.length < ERROR_LIMIT) errors.push(error)
     if (recording !== null) {
       const relative = `${request.picturesDirectory}/interaction/vision-${request.vision}.webm`
@@ -312,7 +332,7 @@ const run = async () => {
 
 await withDeadline(run(), request.budgetMs, "the vision").catch((error: unknown) => {
   errors.push(describe(error))
-  launched?.process().kill("SIGKILL")
+  if (launched !== undefined) killApp(launched)
 })
 
 if (unavailable !== undefined) {

@@ -7,3 +7,5 @@ export const HANGING: Array<number> = []
 export const NOISY = false
 export const MAIN_ERROR = false
 export const SAME = false
+// Visions whose app refuses to quit and leaves a helper process in its group, as one that cannot close would.
+export const UNCLOSABLE: Array<number> = []

@@ -1,4 +1,4 @@
-import { access, mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -43,6 +43,11 @@ export interface DriveLimits {
   readonly budgetMs: number
   /** How long the driver process may run before its whole process group is killed. */
   readonly timeoutMs: number
+  /**
+   * Where the capture's scratch folder goes; the system's temporary folder when absent. Tests give
+   * their own, to find what a capture leaves running.
+   */
+  readonly scratchRoot?: string
 }
 
 const DEFAULT_LIMITS: DriveLimits = {
@@ -84,58 +89,95 @@ interface Display {
   readonly env: Readonly<Record<string, string>>
 }
 
-// `Bun.file(...).exists()` sees regular files only, and an X server's socket is not one.
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false,
-  )
+/** How long Xvfb may take to report the display it chose. */
+const DISPLAY_WAIT_MS = 10_000
 
-/** Waits for Xvfb to be ready on `number`, or for it to exit (the number is taken). */
-const xvfbReady = async (child: ReturnType<typeof Bun.spawn>, number: number) => {
-  let exited = false
-  void child.exited.then(() => {
-    exited = true
-  })
-  for (let waited = 0; waited < 5000 && !exited; waited += 50) {
-    if (await exists(`/tmp/.X11-unix/X${number}`)) return true
-    await Bun.sleep(50)
+/** How long a stopped Xvfb may take to exit before it is killed. */
+const STOP_WAIT_MS = 3000
+
+/**
+ * Reads the display number Xvfb reports on its standard output (`-displayfd 1`): Xvfb picks a
+ * number that is free, so a number another X server or a stale socket holds is never given out, and
+ * the one read here is served by `child` alone. Fails, with Xvfb stopped, when it exits or stays
+ * silent.
+ */
+const readDisplayNumber = async (child: Bun.Subprocess<"ignore", "pipe", "ignore">) => {
+  const reader = child.stdout.getReader()
+  const decoder = new TextDecoder()
+  const timer = setTimeout(() => child.kill("SIGKILL"), DISPLAY_WAIT_MS)
+  let text = ""
+  try {
+    while (!text.includes("\n")) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      text += decoder.decode(chunk.value, { stream: true })
+    }
+  } finally {
+    clearTimeout(timer)
+    reader.releaseLock()
   }
-  return false
+  const number = Number.parseInt(text, 10)
+  if (!Number.isInteger(number) || number < 0) {
+    child.kill("SIGKILL")
+    throw new Error(
+      `Xvfb ended with code ${await child.exited} or stayed silent for ${seconds(DISPLAY_WAIT_MS)} before it named a display`,
+    )
+  }
+  return number
+}
+
+/** Stops an Xvfb and waits for it to exit, killing it when it does not within {@link STOP_WAIT_MS}. */
+const stopXvfb = async (child: Bun.Subprocess<"ignore", "pipe", "ignore">) => {
+  child.kill("SIGTERM")
+  const timer = setTimeout(() => child.kill("SIGKILL"), STOP_WAIT_MS)
+  await child.exited
+  clearTimeout(timer)
 }
 
 /**
  * The virtual display the windows open on. On Linux that is an Xvfb of its own (no window manager,
- * so no window chrome), stopped when the capture ends and with it any app left running; the
- * machine's own display is never used. Elsewhere the app opens its window on the desktop.
+ * so no window chrome) that chooses its own free display number (`-displayfd`), so two captures at
+ * once or a socket a killed server left behind never share or misreport a display. Its frame buffer
+ * lives in `scratch`, so the process is found by that folder. It is stopped, and waited for, when
+ * the capture ends, and with it any app left running; the machine's own display is never used.
+ * Elsewhere the app opens its window on the desktop.
  */
-export const startDisplay = Effect.acquireRelease(
-  Effect.tryPromise({
-    try: async (): Promise<{ display: Display; stop: () => void }> => {
-      if (process.platform !== "linux") return { display: { env: {} }, stop: () => undefined }
-      if (Bun.which("Xvfb") === null)
-        throw new Error("Xvfb is not installed (on Debian and Ubuntu: apt install xvfb)")
-      for (let number = 90; number < 130; number += 1) {
+export const startDisplay = (scratch: string) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: async (): Promise<{ display: Display; stop: () => Promise<void> }> => {
+        if (process.platform !== "linux")
+          return { display: { env: {} }, stop: () => Promise.resolve() }
+        if (Bun.which("Xvfb") === null)
+          throw new Error("Xvfb is not installed (on Debian and Ubuntu: apt install xvfb)")
         const child = Bun.spawn({
-          cmd: ["Xvfb", `:${number}`, "-screen", "0", SCREEN, "-nolisten", "tcp"],
+          cmd: [
+            "Xvfb",
+            "-displayfd",
+            "1",
+            "-screen",
+            "0",
+            SCREEN,
+            "-nolisten",
+            "tcp",
+            "-fbdir",
+            scratch,
+          ],
           stdin: "ignore",
-          stdout: "ignore",
+          stdout: "pipe",
           stderr: "ignore",
         })
-        if (await xvfbReady(child, number))
-          return {
-            display: { env: { DISPLAY: `:${number}`, XDG_SESSION_TYPE: "x11" } },
-            stop: () => child.kill("SIGTERM"),
-          }
-        child.kill("SIGKILL")
-      }
-      throw new Error("no free display number from :90 to :129")
-    },
-    catch: (cause) =>
-      new CaptureFailed({ detail: `cannot start a virtual display: ${String(cause)}` }),
-  }),
-  ({ stop }) => Effect.sync(stop),
-).pipe(Effect.map(({ display }) => display))
+        const number = await readDisplayNumber(child)
+        return {
+          display: { env: { DISPLAY: `:${number}`, XDG_SESSION_TYPE: "x11" } },
+          stop: () => stopXvfb(child),
+        }
+      },
+      catch: (cause) =>
+        new CaptureFailed({ detail: `cannot start a virtual display: ${String(cause)}` }),
+    }),
+    ({ stop }) => Effect.promise(stop),
+  ).pipe(Effect.map(({ display }) => display))
 
 /** The switches every launch gets: its own profile, and on Linux what a container needs. */
 const electronFlags = (profile: string) => [
@@ -242,6 +284,9 @@ const driveVision = (
     )
   })
 
+/** One line of an ffmpeg concat list: the path in single quotes, a quote in it closed and escaped. */
+export const concatEntry = (path: string) => `file '${path.replaceAll("'", "'\\''")}'\n`
+
 /**
  * Joins the visions' recordings, in vision order, into one video with a stream copy, and gives its
  * path in the run, or undefined when there is nothing to join or no `ffmpeg` on the path can join
@@ -254,7 +299,7 @@ const joinVideos = (runDirectory: string, scratch: string, files: ReadonlyArray<
       const ffmpeg = Bun.which("ffmpeg")
       if (files.length === 0 || ffmpeg === null) return undefined
       const list = join(scratch, "videos.txt")
-      await Bun.write(list, files.map((file) => `file '${join(runDirectory, file)}'\n`).join(""))
+      await Bun.write(list, files.map((file) => concatEntry(join(runDirectory, file))).join(""))
       const relative = `${CAPTURES_DIR}/interaction.webm`
       const joined =
         await $`${ffmpeg} -y -loglevel error -f concat -safe 0 -i ${list} -c copy ${join(runDirectory, relative)}`
@@ -306,10 +351,11 @@ export const captureWith =
       }
       yield* ensureDirectory(join(captures, "interaction"))
       const executable = yield* findElectron(input.workspace)
-      const scratch = yield* io(tmpdir(), () => mkdtemp(join(tmpdir(), "benchmark-desktop-")))
+      const root = limits.scratchRoot ?? tmpdir()
+      const scratch = yield* io(root, () => mkdtemp(join(root, "benchmark-desktop-")))
       return yield* Effect.scoped(
         Effect.gen(function* () {
-          const display = yield* startDisplay
+          const display = yield* startDisplay(scratch)
           const started = performance.now()
           const runs: Array<VisionRun> = []
           for (let vision = 1; vision <= VISION_COUNT; vision += 1)

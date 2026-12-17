@@ -1,8 +1,9 @@
+import { spawn } from "node:child_process"
 import { join } from "node:path"
 
 import { app, BrowserWindow } from "electron"
 
-import { ABORTING, HANGING, MAIN_ERROR } from "../config.ts"
+import { ABORTING, HANGING, MAIN_ERROR, UNCLOSABLE } from "../config.ts"
 
 const argument = process.argv.find((entry) => /^--vision=\d$/.test(entry))
 const vision = argument === undefined ? "1" : argument.slice("--vision=".length)
@@ -30,6 +31,12 @@ const start = async () => {
   await window.loadFile(join(app.getAppPath(), "dist/renderer/index.html"), {
     query: { vision },
   })
+  // An app that will not close, with a helper that outlives its main process: the helper is a
+  // shell in the app's process group whose command line names the app's folder.
+  if (UNCLOSABLE.includes(Number(vision))) {
+    app.on("before-quit", (event) => event.preventDefault())
+    spawn("sh", ["-c", "sleep 600; : $0", app.getAppPath()], { stdio: "ignore" }).unref()
+  }
   // A main process that dies at once, as a native crash would end it.
   if (ABORTING.includes(Number(vision))) process.kill(process.pid, "SIGSEGV")
   // A main process that stops answering, as a deadlocked app would.

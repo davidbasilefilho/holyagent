@@ -14,7 +14,7 @@ import {
   screenshotsOf,
   type TypedCaptureReport,
 } from "../../schema.ts"
-import { capture, captureWith } from "./capture.ts"
+import { capture, captureWith, concatEntry, startDisplay } from "./capture.ts"
 import { INTERACTION_STEPS } from "./observations.ts"
 
 const FIXTURE = join(BENCHMARK_DIRECTORY, "fixtures", "desktop")
@@ -153,11 +153,25 @@ describe.skipIf(!canLaunch)("the desktop capture against the fixture app", () =>
   }, 300_000)
 })
 
-/** The Electron processes a capture started and left running: those on one of its profiles. */
-const leftover = async () => {
-  const found = await $`pgrep -f benchmark-desktop-`.quiet().nothrow().text()
+/**
+ * The processes of one test left running: those whose command line names its folder `dir`, which
+ * holds the workspace (the app and what it started), the capture's scratch folder (the profiles,
+ * and the Xvfb whose frame buffer lives there). Another capture on the machine has its own folder.
+ */
+const leftover = async (dir: string) => {
+  const found = await $`pgrep -af ${dir}`.quiet().nothrow().text()
   return found.trim().split("\n").filter(Boolean)
 }
+
+/** The capture with its limits and its scratch folder inside the test's own `dir`. */
+const limited = (dir: string, workspace: string, budgetMs: number, timeoutMs: number) =>
+  Effect.runPromise(
+    captureWith({ budgetMs, timeoutMs, scratchRoot: dir })({
+      runId: "fixture",
+      runDirectory: dir,
+      workspace,
+    }),
+  ).then((result) => result as TypedCaptureReport)
 
 describe.skipIf(!canLaunch)("the desktop capture of an app that hangs or crashes", () => {
   test("a main process that stops answering fails the runtime gate with what the driver saw", async () => {
@@ -165,17 +179,11 @@ describe.skipIf(!canLaunch)("the desktop capture of an app that hangs or crashes
       ["HANGING: Array<number> = []", "HANGING: Array<number> = [2]"],
     ])
     try {
-      const report = await Effect.runPromise(
-        captureWith({ budgetMs: 25_000, timeoutMs: 120_000 })({
-          runId: "fixture",
-          runDirectory: dir,
-          workspace,
-        }),
-      ).then((result) => result as TypedCaptureReport)
+      const report = await limited(dir, workspace, 25_000, 120_000)
       expect(report.gates["runtime"]?.status).toBe("fail")
       expect(report.gates["runtime"]?.findings.join("\n")).toContain("vision 2:")
       expect(report.gates["visions"]?.status).toBe("fail")
-      expect(await leftover()).toEqual([])
+      expect(await leftover(dir)).toEqual([])
     } finally {
       await cleanup()
     }
@@ -186,12 +194,12 @@ describe.skipIf(!canLaunch)("the desktop capture of an app that hangs or crashes
       ["ABORTING: Array<number> = []", "ABORTING: Array<number> = [5]"],
     ])
     try {
-      const report = await run(dir, workspace)
+      const report = await limited(dir, workspace, 120_000, 135_000)
       expect(report.gates["runtime"]?.status).toBe("fail")
       expect(report.gates["runtime"]?.findings.join("\n")).toContain("vision 5:")
       expect(report.gates["visions"]?.status).toBe("fail")
       expect(screenshotsOf(report).filter((shot) => shot.vision === 4)).toHaveLength(3)
-      expect(await leftover()).toEqual([])
+      expect(await leftover(dir)).toEqual([])
     } finally {
       await cleanup()
     }
@@ -202,24 +210,63 @@ describe.skipIf(!canLaunch)("the desktop capture of an app that hangs or crashes
       ["HANGING: Array<number> = []", "HANGING: Array<number> = [3]"],
     ])
     try {
-      const report = await Effect.runPromise(
-        captureWith({ budgetMs: 120_000, timeoutMs: 30_000 })({
-          runId: "fixture",
-          runDirectory: dir,
-          workspace,
-        }),
-      ).then((result) => result as TypedCaptureReport)
+      const report = await limited(dir, workspace, 120_000, 30_000)
       expect(report.gates["runtime"]?.status).toBe("fail")
       expect(report.gates["runtime"]?.findings.join("\n")).toContain(
         "vision 3: the driver was stopped with its process group after 30 s before it wrote its result",
       )
       // The other four visions still ran.
       expect(screenshotsOf(report).filter((shot) => shot.vision === 1)).toHaveLength(3)
-      expect(await leftover()).toEqual([])
+      expect(await leftover(dir)).toEqual([])
     } finally {
       await cleanup()
     }
   }, 400_000)
+
+  test("an app that will not close is killed with its whole process group, and no helper it started is left", async () => {
+    const { dir, workspace, cleanup } = await fixture([
+      ["UNCLOSABLE: Array<number> = []", "UNCLOSABLE: Array<number> = [2]"],
+    ])
+    try {
+      const report = await limited(dir, workspace, 120_000, 135_000)
+      // The close timed out, but the vision still gave its pictures.
+      expect(screenshotsOf(report).filter((shot) => shot.vision === 2)).toHaveLength(3)
+      expect(await leftover(dir)).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  }, 400_000)
+})
+
+describe.skipIf(process.platform !== "linux" || !displayAvailable)("the virtual display", () => {
+  test("each capture gets an Xvfb of its own, even at once, and it is gone when the capture ends", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "benchmark-desktop-display-"))
+    try {
+      const { displays, running } = await Effect.runPromise(
+        Effect.scoped(
+          Effect.gen(function* () {
+            const started = yield* Effect.all([startDisplay(dir), startDisplay(dir)])
+            const found = yield* Effect.promise(() => leftover(dir))
+            return { displays: started, running: found }
+          }),
+        ),
+      )
+      expect(displays[0].env["DISPLAY"]).toBeDefined()
+      expect(displays[0].env["DISPLAY"]).not.toBe(displays[1].env["DISPLAY"])
+      // Two servers, one per display, each started by this test's own call.
+      expect(running.filter((line) => line.includes("Xvfb"))).toHaveLength(2)
+      expect(await leftover(dir)).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+})
+
+describe("the list of recordings handed to ffmpeg", () => {
+  test("a quote in a path is closed and escaped, so the entry still names the file", () => {
+    expect(concatEntry("/runs/it's here/a.webm")).toBe("file '/runs/it'\\''s here/a.webm'\n")
+    expect(concatEntry("/runs/plain/a.webm")).toBe("file '/runs/plain/a.webm'\n")
+  })
 })
 
 describe("the desktop capture without an app", () => {

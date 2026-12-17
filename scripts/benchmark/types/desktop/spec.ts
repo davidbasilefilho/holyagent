@@ -47,7 +47,7 @@ export const desktop = {
   rubric: { version: DESKTOP_RUBRIC, criteria: DESKTOP_CRITERIA, render: renderDesktopRubric },
   pinnedHashes: {
     "tide-desktop-v1": "a897c9b658dd282ae03dbe1aa2417aedeb9775a6d5764ec3fd5a38612c2617a2",
-    "desktop-v1": "925dafe64ffd0321e0be4bea4da1409c5c7845a4600a926ba9b47a3fabb75a10",
+    "desktop-v1": "3bbc573c75600ed6826e1385569c80c845f448bbfce9ddaedc7aed3b2144bda2",
     "judge-desktop-v1": "ee7666f9795b2b4cf9f8fd78ba8f1fd34d32e0600caa7d769c40e5ebe0e3100e",
   },
   holyagentSkill: "holyagent:desktop-design",

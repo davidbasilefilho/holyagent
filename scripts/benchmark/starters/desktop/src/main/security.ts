@@ -14,3 +14,20 @@ export const SECURE_WEB_PREFERENCES = {
   experimentalFeatures: false,
   webviewTag: false,
 } as const
+
+/**
+ * Whether a frame that sent a message is the app's own page: the same file, whatever its query or
+ * fragment (the page is opened with `?vision=<n>`). Check it in every `ipcMain` handler, so a
+ * frame that is not the app's page (an iframe, or a page the window was somehow sent to) gets no
+ * answer. A missing URL is not the app's page.
+ */
+export const isOwnPage = (frameUrl: string | undefined, pageUrl: string) => {
+  if (frameUrl === undefined) return false
+  try {
+    const frame = new URL(frameUrl)
+    const page = new URL(pageUrl)
+    return frame.origin === page.origin && frame.pathname === page.pathname
+  } catch {
+    return false
+  }
+}
