@@ -10,7 +10,7 @@
   },
   "slug": "review-pr-370-feat-benchmark-desktop",
   "objective": "Review PR #370 (feat/benchmark-desktop against origin/dev) for correctness, process cleanup and Electron security defects.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [],
   "constraints": [
     "Read-only: no edits, no version-control writes. Run only targeted tests with nice; the full suite is CI's.",
@@ -40,7 +40,32 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-17T11:26:37.178Z"
+    "startedAt": "2026-12-17T11:26:37.178Z",
+    "finishedAt": "2026-12-17T11:34:38.615Z"
+  },
+  "result": "result: No blocker in the Electron security settings, process-group and pid-file cleanup or gates. One medium (Xvfb readiness accepts a display that is not the capture's own), two low (fallback kill drops the pid file; leak check matches other processes on the machine), one docs wording issue on the sandbox, and optional hardening notes.\n\nevidence:\n1: every finding names file, line, a concrete failure scenario and severity: capture.ts 95-131 xvfbReady, driver.ts 226-231 closeApp, capture.test.ts 156-160 leftover, capture.ts 141-146 and driver.ts 252-260 sandbox and env, registry.test.ts source-only checks, starter index.ts will-redirect and sender check, capture.ts 257 concat quoting.\n2: the Electron starter security settings, the capture's process-group and pid-file cleanup, and the gate results are checked against their tests: registry and observations tests 31 pass; the real starter launched once under Xvfb with isolation and reload confirmed; the capture tests were read, not run, as briefed; a throwaway Xvfb confirmed finding 1.\n",
+  "acceptance": {
+    "revision": 31,
+    "rationale": "Findings verified against the cited code; the Xvfb finding was reproduced by the reviewer.",
+    "criteria": [
+      {
+        "criterion": "every finding names file, line, a concrete failure scenario and severity; no finding is a style preference",
+        "support": "every finding names file, line, a concrete failure scenario and severity: capture.ts 95-131 xvfbReady, driver.ts 226-231 closeApp, capture.test.ts 156-160 leftover, capture.ts 141-146 and driver.ts 252-260 sandbox and env, registry.test.ts source-only checks, starter index.ts will-redirect and sender check, capture.ts 257 concat quoting."
+      },
+      {
+        "criterion": "the Electron starter's security settings, the capture's process-group and pid-file cleanup, and the gate results are checked against their tests",
+        "support": "the Electron starter security settings, the capture's process-group and pid-file cleanup, and the gate results are checked against their tests: registry and observations tests 31 pass; the real starter launched once under Xvfb with isolation and reload confirmed; the capture tests were read, not run, as briefed; a throwaway Xvfb confirmed finding 1."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 52,
+    "cacheRead": 1929442,
+    "cacheWrite": 114707,
+    "output": 20930,
+    "calls": 26,
+    "apiEquivalentUsd": 0.861176
   },
   "createdAt": "2026-12-17T11:26:36.165Z"
 }
