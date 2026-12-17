@@ -1,0 +1,34 @@
+{
+  "id": "assignment-0mxqszfww-fngp",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.visual",
+  "role": {
+    "name": "visual reviewer of the designbench revamp",
+    "kind": "inspector"
+  },
+  "slug": "judge-the-designbench-revamp-s-captures",
+  "objective": "Judge the designbench revamp's captures against the maintainer's feedback in the brief file and the web-design checklist: composition, alignment, typography hierarchy, density, component consistency and states, the Evaluate surface (design nearly fullscreen, tools over it, gesture annotation, criteria not skippable), the landing page, Rounds and Compare, error card styling, motion evidence where frames show it, and phone layouts",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only. The captures are stills taken by the builder; say so where a judgment needs interaction."
+  ],
+  "criteria": [
+    {
+      "text": "Every visible defect against the brief or the web-design checklist is reported with the capture file, the region and what a fix looks like, ranked by severity; what works is named too",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Brief points the captures cannot show are listed as not verifiable from stills",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:10:30.609Z"
+}
