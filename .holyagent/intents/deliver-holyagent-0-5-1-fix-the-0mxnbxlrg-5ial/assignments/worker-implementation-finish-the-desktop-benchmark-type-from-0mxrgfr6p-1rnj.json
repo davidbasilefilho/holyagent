@@ -9,7 +9,7 @@
   },
   "slug": "finish-the-desktop-benchmark-type-from",
   "objective": "Finish the desktop benchmark type from the interrupted work already in the tree (starter, types/desktop, fixture, prompts, rubric, registry and docs edits are present but unverified): run --type desktop accepted, a secure pinned Electron starter, Tide desktop prompt, judge prompt and desktop-v1 rubric, and a capture under Xvfb with screenshots at three window sizes, a recorded scripted interaction and the build, typecheck, lint, runtime, frames and visions gates; reuse runLimited from scripts/benchmark/capture.ts for process-group timeouts",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Use T3 Code's Electron code and Electron's security guide for ideas and patterns only; copy minimal real code from third-party projects.",
@@ -53,5 +53,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxqsz32z-v5ss",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:07:03.909Z"
+  },
   "createdAt": "2026-12-17T11:07:02.881Z"
 }
