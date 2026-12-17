@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { readStdin } from "../../../core/src/platform/index.ts"
 import { StdinMissing } from "./errors.ts"
 
 /** The text on the standard input of the process; a terminal, or a read that fails, is StdinMissing. */
@@ -7,7 +8,7 @@ export const stdin = Effect.suspend(() =>
   process.stdin.isTTY
     ? Effect.fail(new StdinMissing({ reason: "stdin is a terminal" }))
     : Effect.tryPromise({
-        try: () => Bun.stdin.text(),
+        try: () => readStdin(),
         catch: (cause) => new StdinMissing({ reason: String(cause) }),
       }),
 )

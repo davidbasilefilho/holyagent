@@ -22,6 +22,7 @@ import {
   unsafeBytesFromLatin1,
 } from "just-bash"
 
+import { spawnProcess } from "../../../../core/src/platform/index.ts"
 import { installStableWaitAsync } from "./atomics.ts"
 import { cmdExeArguments, isBatchFile } from "./cmd.ts"
 import { withNullDevice } from "./devices.ts"
@@ -391,7 +392,7 @@ const runHost = (
     if (!launch.ok) return yield* Effect.fail(new ShellFailed({ reason: launch.reason }))
     const proc = yield* Effect.try({
       try: () =>
-        Bun.spawn({
+        spawnProcess({
           cmd: [...launch.cmd],
           cwd: toHostPath(ctx.cwd, run.drives, run.platform),
           env,

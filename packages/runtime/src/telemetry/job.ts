@@ -16,6 +16,7 @@ import { join, resolve } from "node:path"
 import { holyagentHome } from "@holyagent/core/config/user-file.ts"
 import { Context, Effect, Option } from "effect"
 
+import { cronScheduler, spawnProcessSync } from "../../../core/src/platform/index.ts"
 import type { AtomicWriteOptions } from "../../../core/src/setup/atomic-file.ts"
 import { homeDirectory } from "../setup/environment.ts"
 
@@ -65,11 +66,6 @@ export interface CronApi {
  */
 export class Cron extends Context.Service<Cron, CronApi | undefined>()("holyagent/Cron") {}
 
-const liveCron: CronApi = Object.assign(
-  (script: string, pattern: string, title: string) => Bun.cron(script, pattern, title),
-  { remove: (title: string) => Bun.cron.remove(title) },
-)
-
 /** Why no job is registered when Bun has no `Bun.cron`, as setup says it. */
 export const NEEDS_BUN =
   "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again"
@@ -88,7 +84,7 @@ const passwdEntry = (uid: number): ReadonlyArray<string> | undefined => {
     process.platform === "darwin"
       ? ["/usr/bin/id", "-P"]
       : ["/usr/bin/getent", "passwd", String(uid)]
-  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} })
+  const done = spawnProcessSync(command, { env: {} })
   return done.exitCode === 0 ? done.stdout.toString().trim().split("\n")[0]?.split(":") : undefined
 }
 
@@ -238,8 +234,9 @@ export const cronFor = (env: Env) =>
       return injected.value === undefined
         ? ({ refused: NEEDS_BUN } as const)
         : ({ cron: injected.value } as const)
-    if (typeof Bun === "undefined" || typeof Bun.cron !== "function")
-      return { refused: NEEDS_BUN } as const
+    // Node has no scheduler of its own, and a Bun before `Bun.cron` has none either.
+    const liveCron: CronApi | undefined = cronScheduler()
+    if (liveCron === undefined) return { refused: NEEDS_BUN } as const
     if (!(yield* ownsHome(env))) return { refused: FOREIGN_HOME } as const
     return { cron: liveCron } as const
   })

@@ -13,6 +13,7 @@ import type {
 } from "@holyagent/core/config/settings.ts"
 import { Effect } from "effect"
 
+import { mainScript } from "../../../core/src/platform/index.ts"
 import {
   INTEGRATION_LABELS,
   integrationEnabled,
@@ -63,7 +64,7 @@ const integrationOf = (call: Call) =>
  * written) stops recording for an integration: the integration named, else the host's.
  */
 const markerFolder = (call: Call, integration: Integration | undefined) =>
-  telemetryFolder(integration ?? harnessOf(call.env), call.env, Bun.main)
+  telemetryFolder(integration ?? harnessOf(call.env), call.env, mainScript())
 
 // The marker stops recording whatever `telemetry.enable` says, so the shared setting reads false
 // while it is there, with the marker's path as its source.
@@ -92,7 +93,7 @@ const clearMarkers = (call: Call, key: SettingKey) => {
       ? [first]
       : (["claude", "pi", "codex"] as const)
   return Effect.forEach(named, (harness) =>
-    clearMarker(telemetryFolder(harness, call.env, Bun.main)),
+    clearMarker(telemetryFolder(harness, call.env, mainScript())),
   )
 }
 

@@ -275,9 +275,15 @@ setInterval(() => {}, 1000)
         )
         expect(result.findings).toContain("started")
         const pid = Number(await readFile(join(workspace, "child.pid"), "utf8"))
-        const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")
-        // Gone, or a zombie nothing has reaped yet.
-        expect(stat === "" || /^\d+ \(.*\) [ZX]/.test(stat)).toBe(true)
+        // Gone, or a zombie nothing has reaped yet. A killed process closes its files (which ends
+        // the reads the gate waits for) a moment before it becomes a zombie, so it may still be
+        // exiting when the gate returns.
+        const ended = async () => {
+          const stat = await readFile(`/proc/${pid}/stat`, "utf8").catch(() => "")
+          return stat === "" || /^\d+ \(.*\) [ZX]/.test(stat)
+        }
+        for (let waited = 0; waited < 40 && !(await ended()); waited++) await Bun.sleep(25)
+        expect(await ended()).toBe(true)
       } finally {
         await cleanup()
       }

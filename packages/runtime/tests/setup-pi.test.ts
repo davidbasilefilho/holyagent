@@ -748,15 +748,13 @@ describe("holyagent doctor, capabilities", () => {
       )
     })
 
-    test("the just-bash capability needs Bun, whatever the form, and names where to get it", async () => {
+    test("the just-bash capability needs nothing on the PATH, since its shell runs on Node when there is no Bun", async () => {
       const entry = CAPABILITIES.find((capability) => capability.name === "just-bash")
       if (entry === undefined) throw new Error("no just-bash capability")
-      expect(await probe(entry, "normal", [], [])).toBe(
-        "FAIL pi capability just-bash: needs bun on PATH; install Bun from https://bun.sh, since the shell runs on it",
-      )
-      expect(await probe(entry, "headless", [], ["bun"])).toBe(
-        "ok   pi capability just-bash: headless form, both, nothing to install",
-      )
+      for (const form of ["normal", "headless"] as const)
+        expect(await probe(entry, form, [], [])).toBe(
+          `ok   pi capability just-bash: ${form} form, both, nothing to install`,
+        )
     })
 
     test("fff is healthy where its native library has a build, and a note that fails nothing where it has none", async () => {

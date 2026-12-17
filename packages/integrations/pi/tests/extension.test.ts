@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { readFileSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import nodePath, { isAbsolute, join, posix, resolve, win32 } from "node:path"
@@ -58,6 +58,7 @@ import {
   HOST_ENV,
   hostEnvironment,
   memoizeLast,
+  nodeExecutable,
   NOTICE_MESSAGE,
   refuseExcludedTool,
   refuseNonSpecialist,
@@ -82,7 +83,7 @@ import { removeTemporary } from "./temp-folder.ts"
 // production extension switched to direct Node core calls. Real direct integration is tested in
 // native-direct.test.ts.
 const createExtension =
-  (options: ExtensionOptions = {}) =>
+  (options: ExtensionOptions & { readonly mockSearch?: BunSearch } = {}) =>
   (pi: ExtensionAPI) => {
     let cached: string | undefined
     const runtime = (project: string, signal: AbortSignal, ...words: ReadonlyArray<string>) =>
@@ -94,7 +95,9 @@ const createExtension =
         const path = options.platformPath ?? nodePath
         const root = options.packageRoot ?? PACKAGE_ROOT
         const argv = [...runtimeArgs(root, path), PI_PROJECT_FLAG, project, ...words]
-        const search = options.bunSearch ?? {}
+        // The core port finds its Bun in `mockSearch` when a test wants the extension's own lookup
+        // to differ from the one that lets the session's collection run.
+        const search = options.mockSearch ?? options.bunSearch ?? {}
         const launch = (program: string) =>
           platform === "win32" && /\.cmd$/i.test(program)
             ? cmdExeArguments(program, argv)
@@ -201,7 +204,8 @@ const createExtension =
           Effect.flatMap((text) => parseOutput("reconcile", text)),
         ),
     }
-    return actualCreateExtension({ ...options, coreServices })(pi)
+    const { mockSearch: _, ...extension } = options
+    return actualCreateExtension({ ...extension, coreServices })(pi)
   }
 
 const PACKAGE_ROOT = join(REPOSITORY, DIST_DIRECTORY)
@@ -486,6 +490,10 @@ const run = async (
     platform?: ExtensionOptions["platform"]
     /** Where Bun is: on the PATH of a POSIX machine, or of a Windows one with `platform` win32. */
     bunSearch?: BunSearch
+    /** Where the stand-in core finds Bun, when that is not where the extension does. */
+    mockSearch?: BunSearch
+    /** The Node the extension falls back on; none by default, as under Bun. */
+    node?: string
   } = {},
 ) => {
   const api = fakeApi(responder, options.flag, options.cwd, {
@@ -512,6 +520,8 @@ const run = async (
     // A POSIX machine unless a test says otherwise, whatever the platform the tests run on.
     platform: options.platform ?? "linux",
     bunSearch: options.bunSearch ?? (options.platform === "win32" ? WINDOWS_SEARCH : BUN_SEARCH),
+    ...(options.mockSearch === undefined ? {} : { mockSearch: options.mockSearch }),
+    ...(options.node === undefined ? {} : { node: options.node }),
   })(api.pi)
   await api.emit("session_start", options.start ?? { reason: "startup" })
   await options.afterwards?.(api)
@@ -521,7 +531,7 @@ const run = async (
     systemPrompt: options.systemPrompt ?? "the system prompt",
   })
   const delivered = results.find((result) => result !== undefined) as Delivered | undefined
-  return { api, delivered, env }
+  return { api, delivered, env, results }
 }
 
 /**
@@ -2147,6 +2157,7 @@ describe("telling a child from the root", () => {
       systemPrompt: prompt,
       packageRoot: "C:\\Users\\me\\pkg",
       platformPath: win32,
+      platform: "win32",
     })
     expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "C:\\Users\\me\\pkg", win32))
     expect(delivered?.systemPrompt).toBe(
@@ -2156,6 +2167,101 @@ describe("telling a child from the root", () => {
     // unreadable and the provider's variables are the defaults'; the host and the worker cap are
     // the root's alone.
     expect(env).toEqual(providerEnv(DEFAULTS))
+  })
+
+  const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
+  const CLI_PROMPT = `run ${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status`
+  const child = (options: Parameters<typeof run>[1]) =>
+    run(healthy("/missing"), {
+      sessionName: "worker-implementation#a1b2c3d4",
+      activeTools: ["SubagentWorkflow", "codemode"],
+      systemPrompt: CLI_PROMPT,
+      packageRoot: "/pkg",
+      ...options,
+    })
+
+  test("with no Bun on the machine, a child's commands name the Node the extension is given, with `/` separators on every system", async () => {
+    // Built with the host's path module: a `\` path on Windows, which the command writes with `/`.
+    const { delivered } = await child({ bunSearch: NO_BUN, node: join("/opt/node", "bin", "node") })
+    expect(delivered?.systemPrompt).toBe(
+      "run '/opt/node/bin/node' --disable-warning=ExperimentalWarning '/pkg/scripts/holyagent-cli.js' status",
+    )
+  })
+
+  test("a process running on Bun is no Node: with no Bun found the commands still name bun, never the process's own executable", async () => {
+    const { delivered } = await child({ bunSearch: NO_BUN })
+    expect(delivered?.systemPrompt).toBe(
+      "run bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status",
+    )
+    expect(delivered?.systemPrompt).not.toContain(process.execPath)
+  })
+
+  test("a Bun that exists but cannot be started is named in a notice to the root, which runs on Node meanwhile", async () => {
+    // cmd.exe would read the % in the package folder as syntax, so the bun.cmd shim is refused.
+    const { results } = await run(healthy("/missing"), {
+      platform: "win32",
+      platformPath: win32,
+      packageRoot: "C:\\Users\\me\\100%\\pkg",
+      bunSearch: {
+        env: { Path: "C:\\npm" },
+        exists: (path) => path === "C:\\npm\\bun.cmd",
+      },
+      mockSearch: WINDOWS_SEARCH,
+      node: "C:\\node\\node.exe",
+    })
+    const notices = JSON.stringify(results)
+    expect(notices).toContain("Bun was found but cannot be started")
+    expect(notices).toContain("runs on Node meanwhile")
+    // With no Bun at all there is nothing to fix: no notice, only the Node start.
+    const none = await run(healthy("/missing"), {
+      bunSearch: NO_BUN,
+      mockSearch: BUN_SEARCH,
+      node: "/opt/node/bin/node",
+    })
+    expect(JSON.stringify(none.results)).not.toContain("Node meanwhile")
+  })
+
+  test("the Node is the process's own executable except on Bun", () => {
+    expect(nodeExecutable({ node: "22.13.0" }, "/usr/bin/node")).toBe("/usr/bin/node")
+    expect(nodeExecutable({ node: "22.13.0", bun: "1.4.4" }, "/usr/bin/bun")).toBeUndefined()
+    expect(nodeExecutable({}, "/usr/bin/pi")).toBe("/usr/bin/pi")
+  })
+
+  test("a Bun found where a shell does not look (~/.bun/bin, off the PATH) is named by its full path, quoted; one on the PATH stays `bun`", async () => {
+    const bunHome = "/home/me with 'quote/.bun/bin/bun"
+    const home: BunSearch = {
+      env: { PATH: "/usr/bin", HOME: "/home/me with 'quote" },
+      exists: (path) => path === bunHome,
+      executable: () => true,
+    }
+    // POSIX paths on every OS, so the search joins `~/.bun/bin` the way this fixture names it.
+    const { delivered } = await child({
+      bunSearch: home,
+      mockSearch: BUN_SEARCH,
+      platformPath: posix,
+    })
+    expect(delivered?.systemPrompt).toBe(
+      `run '/home/me with '"'"'quote/.bun/bin/bun' --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status`,
+    )
+    const onPath = await child({ bunSearch: BUN_SEARCH })
+    expect(onPath.delivered?.systemPrompt).toBe(
+      "run bun --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status",
+    )
+  })
+
+  test("the command a package folder with a space or an apostrophe gets names the folder and the Node quoted", () => {
+    const form = { node: "/opt/my node/bin/node" }
+    expect(fillPackageRoot("`holyagent-cli x`", "/pk g/it's", posix, form)).toBe(
+      "`'/opt/my node/bin/node' --disable-warning=ExperimentalWarning '/pk g/it'\"'\"'s/scripts/holyagent-cli.js' x`",
+    )
+    expect(
+      fillPackageRoot("`holyagent-cli x`", "/pk g/it's", posix, { ...form, rootOnce: true }),
+    ).toBe(
+      "`PKG='/pk g/it'\"'\"'s'; '/opt/my node/bin/node' --disable-warning=ExperimentalWarning \"$PKG/scripts/holyagent-cli.js\" x`",
+    )
+    expect(fillPackageRoot("`holyagent-cli x`", "/pk g", posix, { bun: "/h/it's/bun" })).toBe(
+      "`'/h/it'\"'\"'s/bun' --no-env-file --config='/pk g/scripts/empty-bunfig.toml' '/pk g/scripts/holyagent-cli.js' x`",
+    )
   })
 
   test("a prompt without the placeholder is left as it is: no override is returned", async () => {
@@ -4310,6 +4416,60 @@ describe("the bash tool on just-bash", () => {
     expect(kept.env["BILI_GUARDRAIL_REPETITION"]).toBe("0")
   })
 
+  const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
+  type Tool = { execute: (...args: ReadonlyArray<unknown>) => Promise<unknown> }
+  // A session with an id and nothing else, whatever method of the session the tool asks for.
+  const callContext = {
+    cwd: tmpdir(),
+    sessionManager: new Proxy(
+      {},
+      { get: (_, name) => () => (name === "getSessionId" ? "s" : undefined) },
+    ),
+  }
+
+  test("with no Bun and no Node (Pi runs on Bun) a command says the shell cannot start, and why", async () => {
+    const { api } = await run(healthy("/missing"), {
+      startOnly: true,
+      bunSearch: NO_BUN,
+      mockSearch: BUN_SEARCH,
+    })
+    const bash = api.tools.find((tool) => tool.name === "bash") as unknown as Tool
+    await expect(
+      bash.execute("call", { command: "echo hi" }, undefined, undefined, callContext),
+    ).rejects.toThrow(/cannot start its shell: Bun was not found.*no Node to run it on instead/)
+  })
+
+  test("with no Bun the shell starts on the Node the extension is given, with Node's flags, in the package folder", async () => {
+    if (process.platform === "win32") return
+    const directory = await mkdtemp(join(tmpdir(), "holyagent-shell-node-"))
+    try {
+      const record = join(directory, "args.txt")
+      const fakeNode = join(directory, "node")
+      await writeFile(fakeNode, `#!/bin/sh\nprintf '%s\\n' "$PWD" "$@" > '${record}'\n`, {
+        mode: 0o755,
+      })
+      const { api } = await run(healthy("/missing"), {
+        startOnly: true,
+        bunSearch: NO_BUN,
+        mockSearch: BUN_SEARCH,
+        node: fakeNode,
+        packageRoot: directory,
+      })
+      const bash = api.tools.find((tool) => tool.name === "bash") as unknown as Tool
+      // The stand-in prints no result, so the call fails; what it was started with is the point.
+      await bash
+        .execute("call", { command: "echo hi" }, undefined, undefined, callContext)
+        .catch(() => undefined)
+      expect(readFileSync(record, "utf8").trim().split("\n")).toEqual([
+        realpathSync(directory),
+        "--disable-warning=ExperimentalWarning",
+        join(directory, "scripts", "just-bash.js"),
+      ])
+    } finally {
+      await removeTemporary(directory)
+    }
+  })
+
   test("a specialist gets the tool too, and leaves the process environment to the root", async () => {
     const { api, env } = await run(healthy("/missing"), {
       sessionName: "worker-implementation#a1b2c3d4",
@@ -4332,12 +4492,20 @@ describe("the MCP servers of the screen capability", () => {
     options: {
       readonly env?: Record<string, string>
       readonly features?: Record<string, unknown>
+      readonly bunSearch?: BunSearch
+      readonly mockSearch?: BunSearch
+      readonly node?: string
+      readonly packageRoot?: string
     } = {},
   ) => {
     const { api } = await run(configWith(options.features ?? {}), {
       ...(sessionName === undefined ? {} : { sessionName }),
       env: options.env ?? DISPLAY,
       startOnly: true,
+      ...(options.bunSearch === undefined ? {} : { bunSearch: options.bunSearch }),
+      ...(options.mockSearch === undefined ? {} : { mockSearch: options.mockSearch }),
+      ...(options.node === undefined ? {} : { node: options.node }),
+      ...(options.packageRoot === undefined ? {} : { packageRoot: options.packageRoot }),
     })
     return api.mcpServers
   }
@@ -4423,6 +4591,39 @@ describe("the MCP servers of the screen capability", () => {
       args: [...RUNTIME, "browser-server"],
       cwd: "/home/neutral",
     })
+  })
+
+  const NO_BUN: BunSearch = { env: { PATH: "/stub/bin" }, exists: () => false }
+
+  test("with no Bun the browser-server starts on the Node the extension is given, with Node's flags and none of Bun's", async () => {
+    const [server] = await registered("worker-visual-headless-screen#a1b2c3d4", {
+      env: { ...DISPLAY, HOME: "/home/neutral" },
+      bunSearch: NO_BUN,
+      mockSearch: BUN_SEARCH,
+      node: "/opt/node/bin/node",
+      packageRoot: "/pkg",
+    })
+    expect(server?.config).toEqual({
+      command: "/opt/node/bin/node",
+      args: [
+        "--disable-warning=ExperimentalWarning",
+        join("/pkg", "scripts", "holyagent.js"),
+        "browser-server",
+      ],
+      cwd: "/home/neutral",
+    })
+  })
+
+  test("with no Bun and no Node (Pi runs on Bun) no server is registered and the specialist is told why", async () => {
+    const { api, delivered } = await run(configWith({}), {
+      sessionName: "worker-visual-headless-screen#a1b2c3d4",
+      env: DISPLAY,
+      bunSearch: NO_BUN,
+      mockSearch: BUN_SEARCH,
+    })
+    expect(api.mcpServers).toEqual([])
+    expect(delivered?.message?.content).toContain("Bun was not found")
+    expect(delivered?.message?.content).toContain("no Node to run it on instead")
   })
 
   describe("in a session T3 hosts", () => {

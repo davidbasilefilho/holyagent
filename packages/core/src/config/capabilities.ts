@@ -873,7 +873,8 @@ export const CAPABILITIES = [
   },
   {
     // The bash tool on just-bash (`pi/bash/`, run by the extension's `bash.ts`): no package and no
-    // tool of its own, so off leaves Pi's own bash tool. Bun runs the shell, since Pi runs on Node.
+    // tool of its own, so off leaves Pi's own bash tool. The shell runs on Bun when the extension
+    // finds it and on the Node that runs Pi otherwise, so it needs nothing on the PATH.
     // The shell needs no display, so both forms are the same. Billion Context's bash guardrails go
     // off with it (the environment, see `justBashEnvironment`, and its file, written here so the
     // setting holds whatever the load order of the two extensions is); setup takes the file's keys
@@ -885,13 +886,7 @@ export const CAPABILITIES = [
     skills: [],
     applicability: "both",
     defaultOn: true,
-    needs: [
-      {
-        kind: "command",
-        command: "bun",
-        fix: "install Bun from https://bun.sh, since the shell runs on it",
-      },
-    ],
+    needs: [],
     forms: sameForm([]),
     tools: { rootExclude: [], visual: [], screen: [] },
     settings: [
