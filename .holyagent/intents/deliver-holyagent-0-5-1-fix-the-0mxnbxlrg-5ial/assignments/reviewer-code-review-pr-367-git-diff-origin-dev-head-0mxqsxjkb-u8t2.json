@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0mxqsxjkb-u8t2",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer of the Node fallback runtime layer",
+    "kind": "reader"
+  },
+  "slug": "review-pr-367-git-diff-origin-dev-head",
+  "objective": "Review PR #367 (git diff origin/dev...HEAD in /home/user/holyagent-node, generated dist files excluded) for correctness and regressions: does each function in packages/core/src/platform behave the same under Bun and Node (exit codes, signals, missing files, encodings, stdin, spawn and shell quoting, glob and semver semantics, Windows paths), does the launcher and extension runtime discovery pick the right binary and quote it safely in model commands, and does the module-graph check catch every direct Bun use in the Node entry graph",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Read-only. Run only targeted tests (bun test <files>, node --test <files>), one at a time: a benchmark round runs on this 4-core machine. Make no version-control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every behavior difference between the Bun and Node branches of a platform function, and every call site whose result changes under Bun because of the swap, is reported with file:line and a concrete input",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every way the launcher or the Pi extension can pick a wrong runtime, build an unsafe command line, or miss Bun when it is installed is reported with file:line and a concrete environment",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Gaps where a Node-only branch has no test are listed",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:09:02.028Z"
+}
