@@ -28,10 +28,12 @@ import { buttonClass } from "../components/ui/button.tsx"
 import { Callout, Card } from "../components/ui/card.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
 import { useBenchmark } from "../db/hooks.ts"
+import { pictureOf } from "../lib/captures.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { latestOf, visibleRounds } from "../lib/rounds.ts"
 import { VISIONS } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
+import { typeInfo } from "../shared/types.ts"
 
 /** The landing page: what Designbench is, how the latest round came out, and the way in. */
 export const Route = createFileRoute("/")({ component: LandingPage })
@@ -108,10 +110,14 @@ function BothBuilds({
   readonly runs: ReadonlyArray<RunRow>
 }) {
   const [vision, setVision] = useState(1)
+  // The widest size of the round's type: 1280 px for a web round, 160x50 for a terminal one.
+  const widest = typeInfo(round.type).sizes.at(-1)
   const captureOf = (condition: "holyagent" | "baseline") =>
-    runs
-      .find((run) => run.round === round.id && run.condition === condition)
-      ?.captures.find((file) => file.vision === vision && file.width === 1280)
+    pictureOf(
+      runs.find((run) => run.round === round.id && run.condition === condition),
+      vision,
+      widest?.width ?? 0,
+    )
   return (
     <Section
       id="both-builds"
@@ -131,12 +137,12 @@ function BothBuilds({
           label={`Vision ${vision} of ${round.id}, HolyAgent against the baseline`}
           before={{
             src: captureOf("holyagent")?.url,
-            alt: `Vision ${vision} built with HolyAgent, at 1280 px`,
+            alt: `Vision ${vision} built with HolyAgent, at ${widest?.label}`,
             label: <ConditionName condition="holyagent" />,
           }}
           after={{
             src: captureOf("baseline")?.url,
-            alt: `Vision ${vision} built by the baseline, at 1280 px`,
+            alt: `Vision ${vision} built by the baseline, at ${widest?.label}`,
             label: <ConditionName condition="baseline" />,
           }}
           className="shadow-quiet ring-1 ring-line"

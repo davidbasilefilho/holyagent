@@ -3,7 +3,12 @@ import { extname, join, relative, resolve } from "node:path"
 
 import { Console, Data, Effect, Schema } from "effect"
 
-import { decodeCapture, decodeManifest } from "../../../scripts/benchmark/schema.ts"
+import {
+  captureType,
+  decodeCapture,
+  decodeManifest,
+  gateResults,
+} from "../../../scripts/benchmark/schema.ts"
 import type { CaptureReport, Manifest } from "../../../scripts/benchmark/schema.ts"
 import {
   criterionMean,
@@ -12,18 +17,21 @@ import {
   visionMean,
 } from "../../../scripts/benchmark/scores.ts"
 import type { Evaluation } from "../../../scripts/benchmark/scores.ts"
-import { CONDITIONS, GATES } from "../src/shared/benchmark.ts"
-import type { Condition, GateName } from "../src/shared/benchmark.ts"
+import { Frame } from "../../../scripts/benchmark/types/tui/frames.ts"
+import { CONDITIONS } from "../src/shared/benchmark.ts"
+import type { Condition } from "../src/shared/benchmark.ts"
 import type {
   CaptureFile,
   GateResult,
   JudgeNoteRow,
   JudgeScoreRow,
   RoundRow,
+  RunFile,
   RunRow,
   Verdict,
 } from "../src/shared/data.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
+import { typeInfo } from "../src/shared/types.ts"
 import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
 import type { VerdictSource } from "../src/shared/verdict.ts"
 
@@ -117,19 +125,48 @@ const loadJudge = (roundDir: string) =>
     return yield* decodeEvaluation(path, yield* read(path)).pipe(Effect.mapError(failed(path)))
   })
 
-const gateOf = (capture: CaptureReport, name: GateName): GateResult => {
-  const gate = capture.gates[name]
-  return { status: gate.status, summary: gate.summary, findings: [...gate.findings] }
+/** A report's gates by id, in the order its type's spec lists them. */
+const gatesOf = (capture: CaptureReport): RunRow["gates"] => {
+  const reported = gateResults(capture)
+  return Object.fromEntries(
+    typeInfo(captureType(capture)).gates.flatMap(({ id }) => {
+      const gate = reported[id]
+      return gate === undefined
+        ? []
+        : [
+            [
+              id,
+              {
+                status: gate.status,
+                summary: gate.summary,
+                findings: [...gate.findings],
+              } satisfies GateResult,
+            ],
+          ]
+    }),
+  )
 }
 
-const gateResults = (capture: CaptureReport): RunRow["gates"] => ({
-  build: gateOf(capture, "build"),
-  typecheck: gateOf(capture, "typecheck"),
-  lint: gateOf(capture, "lint"),
-  console: gateOf(capture, "console"),
-  axe: gateOf(capture, "axe"),
-  visions: gateOf(capture, "visions"),
+/** The size of a typed capture file, in the fields a row keeps. */
+const sizeFields = (size: {
+  readonly width: number
+  readonly height?: number
+  readonly unit: "px" | "cell"
+}) => ({
+  width: size.width,
+  ...(size.height === undefined ? {} : { height: size.height }),
+  unit: size.unit,
 })
+
+/** Reads a terminal frame file, refusing one that is not a frame, so a broken one never ships. */
+const checkFrame = (path: string) =>
+  read(path).pipe(
+    Effect.flatMap((text) =>
+      Schema.decodeUnknownEffect(Schema.fromJsonString(Frame), { onExcessProperty: "error" })(
+        text,
+      ).pipe(Effect.mapError(failed(path))),
+    ),
+  )
 
 const exportRound = (rounds: string, round: string) =>
   Effect.gen(function* () {
@@ -154,61 +191,79 @@ const exportRound = (rounds: string, round: string) =>
     for (const { condition } of loaded)
       if (yield* exists(join(roundDir, condition, "site/index.html")))
         sites.push({ from: join(round, condition, "site"), base: siteBase(round, condition) })
-    const runs: Array<RunRow> = loaded.map(({ manifest, capture, condition }) => {
-      const scored = meanOf(judge, manifest.runId)
-      const gates = gateResults(capture)
-      const captures: Array<CaptureFile> = capture.screenshots.map((shot) => {
-        files.push([
-          join(round, condition, shot.file),
-          `${round}/${condition}/${shot.file.replace(/^captures\//, "")}`,
-        ])
-        return {
-          vision: shot.vision,
-          width: shot.width,
-          url: captureUrl(round, condition, shot.file),
+    const copy = (condition: Condition, file: string) => {
+      files.push([
+        join(round, condition, file),
+        `${round}/${condition}/${file.replace(/^captures\//, "")}`,
+      ])
+    }
+    const runs = yield* Effect.forEach(loaded, ({ manifest, capture, condition }) =>
+      Effect.gen(function* () {
+        const scored = meanOf(judge, manifest.runId)
+        const gates = gatesOf(capture)
+        const captures: Array<CaptureFile> = capture.screenshots.map((shot) => {
+          copy(condition, shot.file)
+          return {
+            vision: shot.vision,
+            width: shot.width,
+            ...(shot.height === undefined ? {} : { height: shot.height }),
+            ...(shot.unit === undefined ? {} : { unit: shot.unit }),
+            url: captureUrl(round, condition, shot.file),
+          }
+        })
+        const typed = "files" in capture ? capture.files : []
+        const others: Array<RunFile> = []
+        for (const file of typed) {
+          if (file.kind === "frame") yield* checkFrame(join(roundDir, condition, file.file))
+          copy(condition, file.file)
+          others.push({
+            kind: file.kind,
+            ...(file.vision === undefined ? {} : { vision: file.vision }),
+            ...(file.size === undefined ? {} : sizeFields(file.size)),
+            ...(file.label === undefined ? {} : { label: file.label }),
+            url: captureUrl(round, condition, file.file),
+          })
         }
-      })
-      if (capture.video !== undefined)
-        files.push([
-          join(round, condition, capture.video),
-          `${round}/${condition}/${capture.video.replace(/^captures\//, "")}`,
-        ])
-      return {
-        id: `${round}/${condition}`,
-        round,
-        condition,
-        runId: manifest.runId,
-        holyagent: manifest.cell.holyagent,
-        model: manifest.cell.model,
-        effort: manifest.cell.effort,
-        exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
-        turns: manifest.turns,
-        costUsd: manifest.costUsd,
-        startedAt: manifest.startedAt,
-        endedAt: manifest.endedAt,
-        durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
-        gates,
-        gatesPassed: GATES.filter((name) => gates[name].status === "pass").length,
-        captures,
-        video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
-        site: sites.some((site) => site.base === siteBase(round, condition))
-          ? siteBase(round, condition)
-          : null,
-        judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
-        visionMeans:
-          scored === undefined
-            ? null
-            : scored.visions
-                .toSorted((a, b) => a.vision - b.vision)
-                .map((v) => Math.round(visionMean(v))),
-        criterionMeans:
-          scored === undefined
-            ? null
-            : (Object.fromEntries(
-                CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id))]),
-              ) as RunRow["criterionMeans"]),
-      }
-    })
+        if (capture.video !== undefined) copy(condition, capture.video)
+        return {
+          id: `${round}/${condition}`,
+          type: captureType(capture),
+          round,
+          condition,
+          runId: manifest.runId,
+          holyagent: manifest.cell.holyagent,
+          model: manifest.cell.model,
+          effort: manifest.cell.effort,
+          exit: { status: manifest.exit.status, detail: manifest.exit.detail ?? null },
+          turns: manifest.turns,
+          costUsd: manifest.costUsd,
+          startedAt: manifest.startedAt,
+          endedAt: manifest.endedAt,
+          durationSeconds: seconds(manifest.startedAt, manifest.endedAt),
+          gates,
+          gatesPassed: Object.values(gates).filter((gate) => gate.status === "pass").length,
+          captures,
+          files: others,
+          video: capture.video === undefined ? null : captureUrl(round, condition, capture.video),
+          site: sites.some((site) => site.base === siteBase(round, condition))
+            ? siteBase(round, condition)
+            : null,
+          judgeMean: scored === undefined ? null : Math.round(runMean(scored)),
+          visionMeans:
+            scored === undefined
+              ? null
+              : scored.visions
+                  .toSorted((a, b) => a.vision - b.vision)
+                  .map((v) => Math.round(visionMean(v))),
+          criterionMeans:
+            scored === undefined
+              ? null
+              : (Object.fromEntries(
+                  CRITERION_IDS.map((id) => [id, Math.round(criterionMean(scored, id))]),
+                ) as RunRow["criterionMeans"]),
+        } satisfies RunRow
+      }),
+    )
 
     const judgeScores: Array<JudgeScoreRow> = []
     const judgeNotes: Array<JudgeNoteRow> = []
@@ -285,13 +340,16 @@ const exportRound = (rounds: string, round: string) =>
         ? null
         : {
             passed: run.gatesPassed,
-            total: GATES.length,
-            failed: GATES.filter((name) => run.gates[name].status !== "pass"),
+            total: typeInfo(run.type).gates.length,
+            failed: typeInfo(run.type)
+              .gates.filter(({ id }) => run.gates[id]?.status !== "pass")
+              .map(({ id }) => id),
           }
     }
     const content = { runs, judgeScores, judgeNotes, marker, verdict, margin }
     const row: RoundRow = {
       id: round,
+      type: runs[0]?.type ?? "web",
       invalid: marker?.invalid ?? null,
       verdict,
       verdictSource,

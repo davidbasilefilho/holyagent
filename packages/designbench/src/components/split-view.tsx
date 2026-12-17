@@ -5,11 +5,15 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from "react"
 
 import { cn } from "../lib/cn.ts"
 
-/** One side of a {@link SplitView}: the image and what it is. */
+/**
+ * One side of a {@link SplitView}: the image and what it is. A side with a `node` shows it in place
+ * of the image, which is how a terminal frame is replayed as text in the same split.
+ */
 export interface SplitSide {
   readonly src: string | undefined
   readonly alt: string
   readonly label: ReactNode
+  readonly node?: ReactNode
 }
 
 const clamp = (value: number) => Math.min(100, Math.max(0, value))
@@ -28,6 +32,7 @@ export function SplitView({
   position: shared,
   onPosition,
   crop = false,
+  scrolls = false,
   className,
 }: {
   readonly before: SplitSide
@@ -37,6 +42,11 @@ export function SplitView({
   readonly onPosition?: (position: number) => void
   /** Show only the top of the captures at a 16 to 10 frame, for a preview. */
   readonly crop?: boolean
+  /**
+   * The view sits in a sideways scroller (a terminal wider than the screen): a touch on it scrolls
+   * the scroller, and on a touch screen only the line's handle moves the line.
+   */
+  readonly scrolls?: boolean
   readonly className?: string
 }) {
   const [own, setOwn] = useState(50)
@@ -88,6 +98,8 @@ export function SplitView({
         aria-label={label}
         onPointerDown={(event) => {
           if (event.button !== 0) return
+          const onHandle = event.target instanceof Element && event.target.closest("[role=slider]")
+          if (scrolls && event.pointerType === "touch" && !onHandle) return
           event.currentTarget.setPointerCapture(event.pointerId)
           setDragging(true)
           follow(event)
@@ -98,23 +110,33 @@ export function SplitView({
         onPointerUp={() => setDragging(false)}
         onPointerCancel={() => setDragging(false)}
         className={cn(
-          "group/split relative isolate grid cursor-ew-resize touch-pan-y overflow-hidden rounded-xl bg-surface-2 select-none",
+          "group/split relative isolate grid cursor-ew-resize overflow-hidden rounded-xl bg-surface-2 select-none",
+          scrolls ? "touch-manipulation" : "touch-pan-y",
           crop && "aspect-[16/10]",
           className,
         )}>
-        <img
-          src={before.src}
-          alt={before.alt}
-          draggable={false}
-          className="col-start-1 row-start-1 block h-auto w-full self-start"
-        />
-        <img
-          src={after.src}
-          alt={after.alt}
-          draggable={false}
-          className="col-start-1 row-start-1 block h-auto w-full self-start"
-          style={{ clipPath: `inset(0 0 0 ${position}%)` }}
-        />
+        <div className="col-start-1 row-start-1 self-start">
+          {before.node ?? (
+            <img
+              src={before.src}
+              alt={before.alt}
+              draggable={false}
+              className="block h-auto w-full"
+            />
+          )}
+        </div>
+        <div
+          className="col-start-1 row-start-1 self-start"
+          style={{ clipPath: `inset(0 0 0 ${position}%)` }}>
+          {after.node ?? (
+            <img
+              src={after.src}
+              alt={after.alt}
+              draggable={false}
+              className="block h-auto w-full"
+            />
+          )}
+        </div>
         <div
           role="slider"
           tabIndex={0}
@@ -124,7 +146,10 @@ export function SplitView({
           aria-valuenow={Math.round(position)}
           aria-valuetext={`${Math.round(position)} percent shows the left capture`}
           onKeyDown={onKey}
-          className="absolute inset-y-0 z-[3] w-11 -translate-x-1/2 outline-none"
+          className={cn(
+            "absolute inset-y-0 z-[3] w-11 -translate-x-1/2 outline-none",
+            scrolls && "touch-none",
+          )}
           style={{ left: `${position}%` }}>
           <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-surface shadow-[0_0_0_1px_rgb(0_0_0/0.15)]" />
           <span

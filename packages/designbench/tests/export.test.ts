@@ -7,6 +7,7 @@ import { Effect } from "effect"
 
 import { buildBundle, writeBundle } from "../scripts/export-data.ts"
 import { DEFAULT_MARGIN, readJudgeVerdict, verdictByMargin } from "../src/shared/verdict.ts"
+import { FIXTURE_ROUND, writeTerminalRound } from "./fixtures/terminal-round.ts"
 
 const rounds = resolve(import.meta.dir, "../../../benchmark/rounds")
 
@@ -120,6 +121,98 @@ describe("the recorded rounds", () => {
       await rm(publicDir, { recursive: true, force: true })
     }
   })
+})
+
+describe("a terminal round", () => {
+  const withRound = async <A>(use: (folder: string) => Promise<A>) => {
+    const folder = await mkdtemp(join(tmpdir(), "designbench-terminal-"))
+    try {
+      await writeTerminalRound(folder)
+      return await use(folder)
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  }
+
+  test("is exported with the terminal type's own gates, labelled as its spec words them", () =>
+    withRound(async (folder) => {
+      const bundle = await Effect.runPromise(buildBundle(folder))
+      expect(bundle.rounds.map((round) => round.id)).toEqual([FIXTURE_ROUND])
+      expect(bundle.rounds[0]).toMatchObject({
+        type: "tui",
+        verdict: "holyagent",
+        gates: {
+          baseline: { passed: 5, total: 6, failed: ["frames"] },
+          holyagent: { passed: 6, total: 6, failed: [] },
+        },
+      })
+      const run = bundle.runs.find((candidate) => candidate.id === `${FIXTURE_ROUND}/baseline`)
+      expect(run?.type).toBe("tui")
+      expect(Object.keys(run?.gates ?? {})).toEqual([
+        "build",
+        "typecheck",
+        "lint",
+        "runtime",
+        "frames",
+        "visions",
+      ])
+      expect(run?.gates["frames"]).toMatchObject({
+        status: "fail",
+        findings: ["vision 2 at 80x24: row 24 spans 79 cells, not 80"],
+      })
+      expect(run?.gatesPassed).toBe(5)
+    }))
+
+  test("keeps each picture's height and unit, and lists its frames and interaction files", () =>
+    withRound(async (folder) => {
+      const bundle = await Effect.runPromise(buildBundle(folder))
+      const run = bundle.runs.find((candidate) => candidate.id === `${FIXTURE_ROUND}/holyagent`)
+      expect(run?.captures).toHaveLength(6)
+      expect(run?.captures[0]).toEqual({
+        vision: 1,
+        width: 80,
+        height: 24,
+        unit: "cell",
+        url: `/captures/${FIXTURE_ROUND}/holyagent/vision-1-80x24.png`,
+      })
+      expect(run?.files.filter((file) => file.kind === "frame")).toHaveLength(6)
+      expect(run?.files.find((file) => file.kind === "frame")).toEqual({
+        kind: "frame",
+        vision: 1,
+        width: 80,
+        height: 24,
+        unit: "cell",
+        url: `/captures/${FIXTURE_ROUND}/holyagent/frames/vision-1-80x24.json`,
+      })
+      expect(run?.files.map((file) => file.kind)).toContain("interaction")
+      expect(run?.files.map((file) => file.kind)).toContain("interaction-step")
+    }))
+
+  test("is written with its frame and interaction files beside the pictures", () =>
+    withRound(async (folder) => {
+      const publicDir = await mkdtemp(join(tmpdir(), "designbench-terminal-public-"))
+      try {
+        const bundle = await Effect.runPromise(buildBundle(folder))
+        await Effect.runPromise(writeBundle(bundle, folder, publicDir))
+        const written = (await walk(publicDir)).map((path) => path.slice(publicDir.length + 1))
+        const base = `captures/${FIXTURE_ROUND}/holyagent`
+        expect(written).toContain(`${base}/vision-2-160x50.png`)
+        expect(written).toContain(`${base}/frames/vision-2-160x50.json`)
+        expect(written).toContain(`${base}/interaction/vision-1.json`)
+        expect(written).toContain(`${base}/interaction/vision-1-step-1.png`)
+      } finally {
+        await rm(publicDir, { recursive: true, force: true })
+      }
+    }))
+
+  test("is refused with the frame's path when a frame is not a terminal frame", () =>
+    withRound(async (folder) => {
+      const frame = join(folder, FIXTURE_ROUND, "holyagent/captures/frames/vision-1-80x24.json")
+      await Bun.write(frame, JSON.stringify({ cols: 80 }))
+      const error = await Effect.runPromise(Effect.flip(buildBundle(folder)))
+      expect(error._tag).toBe("ExportFailed")
+      expect(error.path).toContain("vision-1-80x24.json")
+    }))
 })
 
 describe("a round the benchmark could not read", () => {

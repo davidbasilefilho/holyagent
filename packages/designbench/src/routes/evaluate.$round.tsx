@@ -24,29 +24,31 @@ import type { NoteDraft } from "../components/evaluate/note-popover.tsx"
 import { ProgressSheet } from "../components/evaluate/progress.tsx"
 import { Stage, useFrame } from "../components/evaluate/stage.tsx"
 import { StarRating, scaleWords, starWords } from "../components/evaluate/stars.tsx"
+import { TerminalStage } from "../components/evaluate/terminal-stage.tsx"
 import { StatusLabel, VisionPicker } from "../components/evaluate/visions.tsx"
 import { OriginLink } from "../components/origin-link.tsx"
-import { WIDTH_CHOICES } from "../components/round/captures.tsx"
+import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { Button } from "../components/ui/button.tsx"
 import { Popover, pointAnchor } from "../components/ui/popover.tsx"
 import type { Anchor } from "../components/ui/popover.tsx"
-import { Segmented } from "../components/ui/segmented.tsx"
 import { useToasts } from "../components/ui/toast.tsx"
 import { Hint } from "../components/ui/tooltip.tsx"
 import { useEvaluator } from "../db/evaluate.ts"
 import type { Target } from "../db/evaluate.ts"
 import { useBenchmark, useHuman, useSession } from "../db/hooks.ts"
 import type { Mark, Pick } from "../frame/protocol.ts"
+import { frameOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useMedia } from "../lib/media.ts"
 import { criterionLabel, criterionOf } from "../lib/rubric.ts"
 import { oneOf, oneOfNumber } from "../lib/search.ts"
-import { CONDITION_LABELS, CONDITIONS, VISIONS, WIDTHS } from "../shared/benchmark.ts"
+import { CONDITION_LABELS, CONDITIONS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import { scoreKey, scoreToStars } from "../shared/evaluation.ts"
 import type { NoteRow, Reply } from "../shared/evaluation.ts"
 import { CRITERION_IDS, SCALE_ANCHORS } from "../shared/rubric.ts"
+import { ALL_WIDTHS, isTerminal, sizeOf } from "../shared/types.ts"
 
 /**
  * Evaluating one round: the built design of one vision, live, full width at its real scale under
@@ -66,7 +68,7 @@ export const Route = createFileRoute("/evaluate/$round")({
   } => ({
     condition: oneOf(search.condition, CONDITIONS, "holyagent"),
     vision: oneOfNumber(search.vision, VISIONS, 1),
-    ...(WIDTHS.some((width) => width === Number(search.width))
+    ...(ALL_WIDTHS.some((width) => width === Number(search.width))
       ? { width: Number(search.width) }
       : {}),
     ...(typeof search.criterion === "string" && CRITERION_IDS.some((id) => id === search.criterion)
@@ -85,6 +87,8 @@ const GAP = 12
 const TOOLBAR = 64
 /** How much of the panel shows on a phone while it is folded down: the criterion and its stars. */
 const PEEK = 176
+/** The width of the floating scoring panel on a wide screen: 24 rem. */
+const PANEL = 384
 
 /** Sets the direction the next criterion arrives from, for the step transition's CSS. */
 const stepping = (direction: "forward" | "back") => {
@@ -121,8 +125,14 @@ function EvaluatePage() {
   const who = (session.canEvaluate ? session.user?.githubId : null) ?? session.allowedGithubId
   const writer = (session.user?.login ?? "").toLowerCase()
   const canWrite = session.canEvaluate && run !== undefined
-  // Without a chosen width the build that fits the screen is shown at its real scale.
-  const frameWidth = search.width ?? (wide ? 1280 : tablet ? 768 : 375)
+  const type = run?.type ?? round?.type ?? "web"
+  const terminal = isTerminal(type)
+  // Without a chosen width the build that fits the screen is shown at its real scale; a terminal is
+  // shown at the size its type opens at.
+  const frameWidth = terminal
+    ? sizeOf(type, search.width).width
+    : (search.width ?? (wide ? 1280 : tablet ? 768 : 375))
+  const terminalSize = sizeOf(type, search.width)
 
   const entries = visionEntries(human.scores, human.statuses, who, id)
   const entry = entries.find(
@@ -280,7 +290,9 @@ function EvaluatePage() {
     evaluator.addNote(target, `n${Date.now().toString(36)}`, {
       element: pick.element,
       note,
-      widths: [frameWidth],
+      // A terminal's sizes are cells, which a note's `widths` (pixels) cannot name, so its note
+      // names none and applies at every size.
+      ...(terminal ? {} : { widths: [frameWidth] }),
       ...(pick.selector === undefined ? {} : { selector: pick.selector }),
       ...(pick.region === undefined ? {} : { region: pick.region }),
       ...(pick.pattern === undefined ? {} : { pattern: pick.pattern }),
@@ -326,6 +338,9 @@ function EvaluatePage() {
     : { top: TOOLBAR - 6, right: 8, bottom: PEEK + 8, left: 8 }
   const site =
     run === undefined || run.site === null ? undefined : `${run.site}vision/${search.vision}/`
+  // On a wide screen the open panel covers the right edge, so a terminal, which is text that must
+  // not be hidden, is drawn in the room beside it.
+  const terminalInsets = wide && panelOpen ? { ...insets, right: PANEL + GAP * 2 } : insets
 
   return (
     <div
@@ -340,14 +355,24 @@ function EvaluatePage() {
         enter="vt-swap"
         exit="vt-swap"
         default="none">
-        <Stage
-          src={site}
-          width={frameWidth}
-          title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
-          frameRef={frame.ref}
-          insets={insets}
-          align={wide && panelOpen ? "start" : "center"}
-        />
+        {terminal ? (
+          <TerminalStage
+            url={frameOf(run, search.vision, terminalSize.width)?.url}
+            cols={terminalSize.width}
+            rows={terminalSize.height ?? 0}
+            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${terminalSize.label}, replayed`}
+            insets={terminalInsets}
+          />
+        ) : (
+          <Stage
+            src={site}
+            width={frameWidth}
+            title={`Vision ${search.vision} of the ${CONDITION_LABELS[search.condition]} build at ${frameWidth} px`}
+            frameRef={frame.ref}
+            insets={insets}
+            align={wide && panelOpen ? "start" : "center"}
+          />
+        )}
       </ViewTransition>
 
       <div
@@ -371,12 +396,11 @@ function EvaluatePage() {
           onGo={goVision}
         />
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />
-        <Segmented
-          label="Width"
-          iconOnly
-          value={String(frameWidth)}
-          onValueChange={(value) => go({ width: Number(value) })}
-          choices={WIDTH_CHOICES}
+        <SizePicker
+          type={type}
+          label={terminal ? "Size" : "Width"}
+          width={frameWidth}
+          onWidth={(width) => go({ width })}
           className="shrink-0"
         />
         <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden" />

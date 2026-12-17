@@ -1,19 +1,23 @@
 /** @jsxImportSource react */
 import { cn } from "../../lib/cn.ts"
-import { CONDITION_LABELS, GATE_LABELS, GATES } from "../../shared/benchmark.ts"
+import { CONDITION_LABELS } from "../../shared/benchmark.ts"
 import type { Condition } from "../../shared/benchmark.ts"
 import type { RunRow } from "../../shared/data.ts"
+import { typeInfo } from "../../shared/types.ts"
+import type { TypeId } from "../../shared/types.ts"
 import { ConditionName, GateMark, SHOWN_CONDITIONS } from "../outcome.tsx"
 import { Collapsible } from "../ui/collapsible.tsx"
 import { Table, TableHead, Td, Th, Tr } from "../ui/table.tsx"
 
 /**
  * The automatic gates of both runs side by side: each gate's result, its summary and the raw
- * findings behind it, opened in place.
+ * findings behind it, opened in place. The rows are the gates of the round's type.
  */
 export function GatesTable({
+  type,
   runs,
 }: {
+  readonly type: TypeId
   readonly runs: Readonly<Record<Condition, RunRow | undefined>>
 }) {
   return (
@@ -27,13 +31,13 @@ export function GatesTable({
         ))}
       </TableHead>
       <tbody>
-        {GATES.map((gate) => (
-          <Tr key={gate}>
+        {typeInfo(type).gates.map((gate) => (
+          <Tr key={gate.id}>
             <Td lead className="align-top font-semibold">
-              {GATE_LABELS[gate]}
+              {gate.label}
             </Td>
             {SHOWN_CONDITIONS.map((condition) => {
-              const result = runs[condition]?.gates[gate]
+              const result = runs[condition]?.gates[gate.id]
               const findings = result?.findings ?? []
               return (
                 <Td
@@ -47,7 +51,7 @@ export function GatesTable({
                       <Collapsible label={`${findings.length} lines of findings`}>
                         <pre
                           tabIndex={0}
-                          aria-label={`${GATE_LABELS[gate]} findings`}
+                          aria-label={`${gate.label} findings`}
                           className="mt-1 max-h-72 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap">
                           {findings.join("\n")}
                         </pre>

@@ -16,23 +16,26 @@ import {
 } from "../components/outcome.tsx"
 import { Page, PageHead, Section } from "../components/page.tsx"
 import { RoundPicker } from "../components/round-picker.tsx"
-import { WIDTH_CHOICES } from "../components/round/captures.tsx"
+import { SizePicker } from "../components/round/captures.tsx"
 import { Block } from "../components/skeleton.tsx"
 import { SplitView } from "../components/split-view.tsx"
+import { TerminalFrame, TerminalViewport } from "../components/terminal.tsx"
 import { Callout } from "../components/ui/card.tsx"
 import { Segmented } from "../components/ui/segmented.tsx"
 import { STRETCH, Table, TableHead, Td, Th, Tr } from "../components/ui/table.tsx"
 import { useBenchmark } from "../db/hooks.ts"
+import { frameOf, pictureOf } from "../lib/captures.ts"
 import { cn } from "../lib/cn.ts"
 import { useHideInvalid } from "../lib/preferences.ts"
 import { comparisonOf, latestOf, parseRounds, visibleRounds } from "../lib/rounds.ts"
 import { criterionLabel } from "../lib/rubric.ts"
 import { oneOfNumber } from "../lib/search.ts"
-import { CONDITION_LABELS, GATE_LABELS, GATES, VISIONS, WIDTHS } from "../shared/benchmark.ts"
+import { CONDITION_LABELS, VISIONS } from "../shared/benchmark.ts"
 import type { Condition } from "../shared/benchmark.ts"
 import type { RoundRow, RunRow } from "../shared/data.ts"
 import { CRITERION_IDS } from "../shared/rubric.ts"
 import type { CriterionId } from "../shared/rubric.ts"
+import { ALL_WIDTHS, isTerminal, sizeOf, typeInfo } from "../shared/types.ts"
 
 /**
  * Round over round, both conditions side by side. The search names the picked rounds; one picked
@@ -42,7 +45,7 @@ export const Route = createFileRoute("/compare")({
   validateSearch: (search: Record<string, unknown>) => ({
     rounds: typeof search.rounds === "string" ? search.rounds : "",
     vision: oneOfNumber(search.vision, VISIONS, 1),
-    width: oneOfNumber(search.width, WIDTHS, 1280),
+    width: oneOfNumber(search.width, ALL_WIDTHS, 1280),
   }),
   // Defaults stay out of the address, so a plain link is already the canonical one.
   search: { middlewares: [stripSearchParams({ rounds: "", vision: 1, width: 1280 })] },
@@ -86,6 +89,12 @@ function ComparePage() {
   const first = compared[0]
   const last = compared.at(-1)
   const invalid = compared.filter((round) => round.invalid !== null)
+  const type = last?.type ?? "web"
+  const size = sizeOf(type, search.width)
+  const terminal = isTerminal(type)
+  const leftOut = shown.filter(
+    (round) => picked.includes(round.id) && !compared.some((entry) => entry.id === round.id),
+  )
   const [split, setSplit] = useState(50)
   const set = (patch: Partial<typeof search>) =>
     void navigate({ search: (current) => ({ ...current, ...patch }), replace: true })
@@ -113,10 +122,13 @@ function ComparePage() {
           {compared.length === 0
             ? "Pick a round."
             : compared.length === 1
-              ? `${compared[0]?.id} has no earlier round to compare with.`
+              ? `${compared[0]?.id} has no earlier ${typeInfo(type).label.toLowerCase()} round to compare with.`
               : picked.length === 1
                 ? `${last?.id} against ${first?.id}, the round before it.`
                 : `${compared.length} rounds, oldest first.`}
+          {leftOut.length === 0
+            ? ""
+            : ` ${leftOut.map((round) => round.id).join(" and ")} left out: only rounds of one type compare, and ${last?.id} is a ${typeInfo(type).label.toLowerCase()} round.`}
         </p>
       </div>
 
@@ -239,10 +251,10 @@ function ComparePage() {
                 ))}
               </TableHead>
               <tbody>
-                {GATES.map((gate) => (
-                  <Tr key={gate}>
+                {typeInfo(type).gates.map((gate) => (
+                  <Tr key={gate.id}>
                     <Td lead className="font-semibold">
-                      {GATE_LABELS[gate]}
+                      {gate.label}
                     </Td>
                     {compared.map((round) => (
                       <Td key={round.id} label={round.id} className="max-sm:basis-full">
@@ -256,7 +268,8 @@ function ComparePage() {
                               <GateMark
                                 compact
                                 status={
-                                  runIn(runs, round.id, condition)?.gates[gate].status ?? "skipped"
+                                  runIn(runs, round.id, condition)?.gates[gate.id]?.status ??
+                                  "skipped"
                                 }
                               />
                             </span>
@@ -289,46 +302,61 @@ function ComparePage() {
                     label: String(vision),
                   }))}
                 />
-                <Segmented
-                  label="Capture width"
-                  iconOnly
-                  value={String(search.width)}
-                  onValueChange={(next) => set({ width: Number(next) })}
-                  choices={WIDTH_CHOICES}
+                <SizePicker
+                  type={type}
+                  label="Capture size"
+                  width={search.width}
+                  onWidth={(width) => set({ width })}
                 />
               </>
             }>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className={cn("grid grid-cols-1 gap-6", !terminal && "lg:grid-cols-2")}>
               {SHOWN_CONDITIONS.map((condition) => {
-                const file = (round: RoundRow | undefined) =>
-                  round === undefined
-                    ? undefined
-                    : runIn(runs, round.id, condition)?.captures.find(
-                        (capture) =>
-                          capture.vision === search.vision && capture.width === search.width,
-                      )
+                const run = (round: RoundRow | undefined) =>
+                  round === undefined ? undefined : runIn(runs, round.id, condition)
+                const pictureSide = (round: RoundRow | undefined) => ({
+                  src: pictureOf(run(round), search.vision, size.width)?.url,
+                  alt: `${CONDITION_LABELS[condition]} vision ${search.vision} in ${round?.id}`,
+                  label: round?.id ?? "",
+                })
+                const frameSide = (round: RoundRow | undefined) => ({
+                  ...pictureSide(round),
+                  node: (
+                    <TerminalFrame
+                      url={frameOf(run(round), search.vision, size.width)?.url}
+                      cols={size.width}
+                      rows={size.height ?? 0}
+                      missing={`${round?.id} has no frame of vision ${search.vision} at ${size.label}.`}
+                    />
+                  ),
+                })
+                const side = terminal ? frameSide : pictureSide
+                const view = (
+                  <SplitView
+                    crop={!terminal}
+                    scrolls={terminal}
+                    position={split}
+                    onPosition={setSplit}
+                    label={`${CONDITION_LABELS[condition]}, vision ${search.vision}: ${first?.id} against ${last?.id}`}
+                    before={side(first)}
+                    after={side(last)}
+                    className={cn("shadow-quiet ring-1 ring-line", terminal && "bg-black")}
+                  />
+                )
                 return (
                   <figure key={condition} className="flex min-w-0 flex-col gap-2">
                     <figcaption>
                       <ConditionName condition={condition} />
                     </figcaption>
-                    <SplitView
-                      crop
-                      position={split}
-                      onPosition={setSplit}
-                      label={`${CONDITION_LABELS[condition]}, vision ${search.vision}: ${first?.id} against ${last?.id}`}
-                      before={{
-                        src: file(first)?.url,
-                        alt: `${CONDITION_LABELS[condition]} vision ${search.vision} in ${first?.id}`,
-                        label: first?.id ?? "",
-                      }}
-                      after={{
-                        src: file(last)?.url,
-                        alt: `${CONDITION_LABELS[condition]} vision ${search.vision} in ${last?.id}`,
-                        label: last?.id ?? "",
-                      }}
-                      className="shadow-quiet ring-1 ring-line"
-                    />
+                    {terminal ? (
+                      <TerminalViewport
+                        cols={size.width}
+                        label={`${CONDITION_LABELS[condition]}, vision ${search.vision} at ${size.label}, replayed`}>
+                        {view}
+                      </TerminalViewport>
+                    ) : (
+                      view
+                    )}
                   </figure>
                 )
               })}
