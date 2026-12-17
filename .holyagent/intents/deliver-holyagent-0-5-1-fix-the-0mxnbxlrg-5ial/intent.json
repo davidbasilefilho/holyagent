@@ -89,7 +89,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Next: merge #367 (head 3e686b1), #368 (head 7047555) and #359 (head dbbcf45, access rule push on user-owned and maintain on org-owned repositories) into dev when CI is green; then fix designbench export-data.ts for TUI captures. Desktop type follow-up writer running in the desktop worktree; open its PR after #368 merges. Web round 2026-12-web-4 running since 11:05Z; then export, judge blind, round PR, then TUI, desktop, mobile and motion rounds. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes.",
+  "status": "Next: merge #367 (head d378e3a) when CI is green; #370 desktop type open, code review running, merge when review and CI pass. Typed-round export and site (terminal first) being built on fix/designbench-terminal-export. Web round 2026-12-web-4 running since 11:05Z; then export, judge blind, round PR, then TUI, desktop, mobile and motion rounds; mobile and motion types not started. After 0.5.1 is installed: enable intents.requireShip and set ship timings. Release PR dev to main waits for the maintainer's yes.",
   "goal": {
     "criteria": [],
     "issued": 0,
