@@ -18,7 +18,7 @@ import {
 import {
   readSharedRemote,
   hasOrigin
-} from "./mgwww3wd.js";
+} from "./dvsmyj0f.js";
 import {
   HARNESSES,
   telemetryFolder,

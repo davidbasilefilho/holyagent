@@ -99,7 +99,7 @@ import {
   readConfigFile,
   loadConfigWithSource,
   loadConfig
-} from "./58wagbpq.js";
+} from "./8nr4rh50.js";
 import {
   savedChannel,
   added,
@@ -192,7 +192,7 @@ import {
   loadPiConfig,
   unmetNeed,
   piChecks
-} from "./gmsxt8wc.js";
+} from "./stm0efq9.js";
 import {
   isBun,
   spawnProcess,
@@ -360,6 +360,22 @@ var nextIntBetween = (min, max, options) => {
   });
 };
 
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var Ship = String2.check(makeFilter((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+var parts = (release) => release.split(".").map(Number);
+var compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts(a), parts(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
+
 class UnknownRecord extends TaggedError("UnknownRecord") {
   get message() {
     return `Unknown ${this.kind} ${this.id}`;
@@ -486,6 +502,12 @@ class BaselineAlreadyRecorded extends TaggedError("BaselineAlreadyRecorded") {
 class NoGoalCriteria extends TaggedError("NoGoalCriteria") {
   get message() {
     return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
 
@@ -4866,6 +4888,7 @@ var Intent = Struct({
   state: IntentState,
   closeReason: optionalKey(Text),
   status: optionalKey(Text),
+  ship: optionalKey(Ship),
   goal: optionalKey(Goal),
   snooze: optionalKey(Snooze),
   parked: optionalKey(Parked),
@@ -4875,6 +4898,7 @@ var IntentDraft = Struct({
   id: IntentId,
   objective: Text,
   requirements: optionalKey(TextList),
+  ship: optionalKey(Ship),
   ...GoalDraftFields,
   now: Timestamp
 });
@@ -4890,6 +4914,7 @@ var createIntent = (project, input) => gen(function* () {
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
     ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
@@ -4909,6 +4934,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 var IntentUpdate = Struct({
   objective: optionalKey(Text),
   status: optionalKey(Text),
+  ship: optionalKey(NullOr(Ship)),
   requirements: optionalKey(TextList),
   editRequirements: optionalKey(listEdit(Text)),
   ...GoalUpdateFields,
@@ -4935,11 +4961,13 @@ var updateIntent = (project, intentId, input) => gen(function* () {
       ...current.goal === undefined && edited !== undefined ? edited : []
     ]
   }, update.material);
-  const { goal: _goal, ...rest } = current;
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
     ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
@@ -6460,6 +6488,7 @@ var schemas2 = {
   create: Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
     ...GoalDraftFields
   }),
   show: Struct({ id: optionalKey(IntentId) }),
@@ -6475,11 +6504,16 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map3((config) => config.intents.requireShip), orElseSucceed(() => false));
 var create2 = (context, input) => gen(function* () {
   const draft = yield* decode(schemas2.create, input);
   const id = yield* newId("intent");
   const at = yield* now2;
-  return yield* withState(context, "intent.create", "create", ({ update }) => update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map3((change) => ({ ...change, activeIntent: id })))).pipe(map3(({ intent }) => intent)));
+  return yield* withState(context, "intent.create", "create", ({ root, update }) => gen(function* () {
+    if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "create" });
+    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map3((change) => ({ ...change, activeIntent: id })))).pipe(map3(({ intent }) => intent));
+  }));
 });
 var show2 = (context, input) => gen(function* () {
   const request = yield* decode(schemas2.show, input);
@@ -6505,13 +6539,17 @@ var named = (snapshot, id) => gen(function* () {
 });
 var update = (context, input) => gen(function* () {
   const { id, ...request } = yield* decode(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen(function* () {
-    const current = yield* named(snapshot, id);
-    return yield* updateIntent(snapshot.project, current.id, {
-      ...request,
-      material: request.material ?? false
-    });
-  })).pipe(map3(({ intent }) => intent)));
+  return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen(function* () {
+    if (request.ship === null && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "clear" });
+    return yield* apply((snapshot) => gen(function* () {
+      const current = yield* named(snapshot, id);
+      return yield* updateIntent(snapshot.project, current.id, {
+        ...request,
+        material: request.material ?? false
+      });
+    })).pipe(map3(({ intent }) => intent));
+  }));
 });
 var baseline = (context, input) => gen(function* () {
   const { id, ...request } = yield* decode(schemas2.baseline, input);
@@ -9003,7 +9041,11 @@ var plan = (context, input) => gen(function* () {
 });
 var status = (context, input) => gen(function* () {
   yield* decode(schemas5.status, input);
-  return yield* withState(context, "status", "ifPresent", ({ directory }) => readOpenState(directory));
+  return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen(function* () {
+    const snapshot = yield* readOpenState(directory);
+    const requireShip = yield* requiresShip(context.env, root);
+    return { ...snapshot, requireShip };
+  }));
 });
 var reconcile = (context, input) => gen(function* () {
   yield* decode(schemas5.reconcile, input);
@@ -9749,6 +9791,7 @@ var USAGE_ERRORS = new Set([
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "ShipRequired",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -9798,6 +9841,7 @@ var HINTS = {
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
@@ -9962,7 +10006,7 @@ class Streamed {
 
 import { join as join27 } from "path";
 
-var loadSettings = () => promise(() => import("./51nt9q0n.js"));
+var loadSettings = () => promise(() => import("./sbw77hgz.js"));
 
 var SETTINGS_PERMISSION = "A coding agent must have the user's permission before it changes a setting.";
 var program = (call) => call.surface === "agent" ? "holyagent-cli" : "holyagent";
@@ -10201,7 +10245,7 @@ var detailRecord = (row, result, integration) => {
   };
 };
 var scopeOf = (call) => booleanFlag(call.args, "project") ? "project" : "user";
-var setupCommands = () => promise(() => import("./j5vk47h7.js"));
+var setupCommands = () => promise(() => import("./y861v8t5.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -10457,4 +10501,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent telemetry on\`.`
 }))));
 
-export { currentTimeMillis, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, compareShip, InvalidDraft, normalizedKey, Text, Revision, Timestamp, CriterionKind, AdditionWhy, decodeInput, findIntent, IntentId, AssignmentId, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, sumUsage, usageView, CriterionInput, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, DEFAULT_CONFIG, AGENT_HOSTS, CLAUDE_WORDS, wordsFor, isLiveLease, leaseDirectory, releaseOwnLeasesSync, signalGroup, withLease, WorkTree, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, killGroup, fetchRemoteBranch, commitState, resolveState, readStateMode, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, updateState, decode, withState, schemas, create, edit, dispatch, start, record, close, accept, show, list, reports, schemas2, create2, show2, list2, update, baseline, close2, reopen, use, gitLive, gitMaybe, IDENTITY_USAGE, githubLive, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, plan, status, reconcile, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, NoActiveIntent, plainText, describeFailure, INPUT_FLAG, readFlags, parseArgs, stringFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, loadSettings, writeTelemetrySetting, setRecording, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

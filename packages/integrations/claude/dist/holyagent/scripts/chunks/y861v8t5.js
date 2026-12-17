@@ -25,7 +25,7 @@ import {
   formContent,
   unavailableIn,
   PiProvider
-} from "./58wagbpq.js";
+} from "./8nr4rh50.js";
 import"./256sfbhc.js";
 import {
   RELEASE_CHANNEL_RULE,
@@ -72,7 +72,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./3smpaenk.js";
+} from "./vtk9vbsf.js";
 import"./3j45d3sy.js";
 import {
   enabledPiProviders,
@@ -106,7 +106,7 @@ import {
   piInUse,
   loadPiConfigSource,
   loadPiConfig
-} from "./gmsxt8wc.js";
+} from "./stm0efq9.js";
 import {
   isBun,
   sha256Hex,
@@ -152,7 +152,7 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./mgwww3wd.js";
+} from "./dvsmyj0f.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_ASSET_VERSION,
@@ -164,12 +164,12 @@ import {
   codexMarketplaceFiles,
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles
-} from "./t6zjnvnc.js";
+} from "./k3gc4z34.js";
 import"./ps19ycpn.js";
 import"./3dzvnjp2.js";
 import {
   reconcileSchedule2
-} from "./nx8kq8d7.js";
+} from "./xvp1md5k.js";
 import"./2fx3z090.js";
 import {
   REPOSITORY_NAME,
@@ -177,7 +177,7 @@ import {
   LOGIN,
   discoverTelemetryRepository,
   telemetryDecided
-} from "./ypbzt0dn.js";
+} from "./h9r9n4nc.js";
 import"./n3heep2r.js";
 import {
   inCloudSession
@@ -5193,7 +5193,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./bkr5hpsq.js"));
+var repository = () => promise(() => import("./ydtb7mn3.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

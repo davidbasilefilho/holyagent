@@ -34,7 +34,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./mgwww3wd.js";
+} from "./dvsmyj0f.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,

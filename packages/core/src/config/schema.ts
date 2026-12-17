@@ -40,6 +40,18 @@ export const VcsSettings = Schema.Struct({
 /** The `vcs` section of `.holyagent/config.json`. */
 export type VcsSettings = typeof VcsSettings.Type
 
+/** The `intents` section of `.holyagent/config.json`. */
+export const IntentSettings = Schema.Struct({
+  /**
+   * Whether `intent create` needs a ship timing (`--ship`: a release version, `future` or
+   * `whenever`), and `status` marks the open Intents that lack one. Off by default: the ship timing
+   * is optional unless a project turns this on.
+   */
+  requireShip: defaulted(Schema.Boolean, false),
+})
+/** The `intents` section of `.holyagent/config.json`. */
+export type IntentSettings = typeof IntentSettings.Type
+
 /**
  * The model providers the `pi` section can select. `kimi-coding-global`, the default, is Pi's
  * built-in `kimi-coding` with `pi-provider-kimi-code` on top and `KIMI_CODE_REGION` set to
@@ -461,6 +473,7 @@ const CodexSection = defaulted(
 export const Config = Schema.Struct({
   releaseChannel: Schema.optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
+  intents: defaulted(IntentSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,

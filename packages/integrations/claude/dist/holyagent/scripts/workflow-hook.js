@@ -7661,6 +7661,7 @@ var ERROR_NAMES = [
   "SetupFailure",
   "SharedRemoteFailed",
   "ShellFailed",
+  "ShipRequired",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "StagedOutsideScope",
@@ -8176,6 +8177,7 @@ var USAGE_ERRORS = new Set([
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "ShipRequired",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -8225,6 +8227,7 @@ var HINTS = {
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",

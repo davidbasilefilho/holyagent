@@ -54,6 +54,7 @@ export const intentView = (
     state: intent.state,
     objective: intent.objective,
     status: intent.status,
+    ship: intent.ship,
     requirements: intent.requirements,
     goal: intent.goal === undefined ? undefined : goalView(intent.goal),
     closeReason: intent.closeReason,
@@ -162,6 +163,7 @@ export const intentRow = (intent: Intent, inUse: boolean) => ({
   revision: intent.revision,
   inUse,
   objective: oneLine(intent.objective),
+  ...(intent.ship === undefined ? {} : { ship: intent.ship }),
   ...(intent.parked === undefined ? {} : { parked: oneLine(intent.parked.reason) }),
 })
 

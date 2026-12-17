@@ -27,7 +27,7 @@ import {
   profileRoute,
   Config,
   loadConfigWithSource
-} from "./58wagbpq.js";
+} from "./8nr4rh50.js";
 import {
   hasCode
 } from "./e878x61d.js";

@@ -1,5 +1,7 @@
 import { Data } from "effect"
 
+import { SHIP_RULE } from "./ship.ts"
+
 /** A referenced Intent or Assignment does not exist. */
 export class UnknownRecord extends Data.TaggedError("UnknownRecord")<{
   readonly kind: "intent" | "assignment"
@@ -241,5 +243,15 @@ export class NoGoalCriteria extends Data.TaggedError("NoGoalCriteria")<{
   /** The description shown to the user. */
   override get message() {
     return `Intent ${this.intentId} has no goal criteria to record a baseline against`
+  }
+}
+
+/** The project requires a ship timing on its Intents (`intents.requireShip`), and none was given. */
+export class ShipRequired extends Data.TaggedError("ShipRequired")<{
+  readonly action: "create" | "clear"
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`
   }
 }

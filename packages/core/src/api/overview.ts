@@ -17,6 +17,7 @@ import {
   setStateMode,
 } from "../state/tree.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
+import { requiresShip } from "./intent.ts"
 
 /** Where a state setting is written: the user's entry for the project (default) or this clone. */
 const SettingScope = Schema.Literals(["user", "clone"])
@@ -85,12 +86,21 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
     )
   })
 
-/** Returns recorded open work and the local registry. */
+/**
+ * Returns recorded open work and the local registry, with whether the project requires a ship
+ * timing on its Intents (`intents.requireShip`), for the status view to mark those without one. A
+ * config file that cannot be read counts as not required here: status stays readable, and the
+ * commands that read the config report the file.
+ */
 export const status = (context: Context, input: typeof schemas.status.Encoded) =>
   Effect.gen(function* () {
     yield* decode(schemas.status, input)
-    return yield* withState(context, "status", "ifPresent", ({ directory }) =>
-      readOpenState(directory),
+    return yield* withState(context, "status", "ifPresent", ({ root, directory }) =>
+      Effect.gen(function* () {
+        const snapshot = yield* readOpenState(directory)
+        const requireShip = yield* requiresShip(context.env, root)
+        return { ...snapshot, requireShip }
+      }),
     )
   })
 

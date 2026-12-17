@@ -14482,6 +14482,9 @@ var VcsSettings = Struct({
   stateMode: optionalKey2(StateMode),
   stateBranch: optionalKey2(String6)
 });
+var IntentSettings = Struct({
+  requireShip: defaulted(Boolean3, false)
+});
 var PiProvider = Literals([
   "kimi-coding-global",
   "openai-codex",
@@ -14640,6 +14643,7 @@ var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEG
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
+  intents: defaulted(IntentSettings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
   pi: PiSection,
   claude: ClaudeSection,
@@ -14732,6 +14736,23 @@ var loadConfig = (sources) => loadConfigWithSource(sources).pipe(map5(({ config 
 init_dist();
 
 init_dist();
+
+init_dist();
+var SHIP_WORDS = ["future", "whenever"];
+var RELEASE2 = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
+var isShip = (value) => RELEASE2.test(value) || SHIP_WORDS.includes(value);
+var Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
+var parts2 = (release) => release.split(".").map(Number);
+var compareShip = (a, b) => {
+  const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
+  if (rank(a) !== rank(b))
+    return rank(a) - rank(b);
+  if (a === undefined || b === undefined || rank(a) !== 0)
+    return 0;
+  const [left, right] = [parts2(a), parts2(b)];
+  return left.reduce((order, part, at) => order === 0 ? part - (right[at] ?? 0) : order, 0) || 0;
+};
 
 class UnknownRecord extends TaggedError2("UnknownRecord") {
   get message() {
@@ -14859,6 +14880,12 @@ class BaselineAlreadyRecorded extends TaggedError2("BaselineAlreadyRecorded") {
 class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
   get message() {
     return `Intent ${this.intentId} has no goal criteria to record a baseline against`;
+  }
+}
+
+class ShipRequired extends TaggedError2("ShipRequired") {
+  get message() {
+    return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
 
@@ -19480,6 +19507,7 @@ var Intent = Struct({
   state: IntentState,
   closeReason: optionalKey2(Text),
   status: optionalKey2(Text),
+  ship: optionalKey2(Ship),
   goal: optionalKey2(Goal),
   snooze: optionalKey2(Snooze),
   parked: optionalKey2(Parked),
@@ -19489,6 +19517,7 @@ var IntentDraft = Struct({
   id: IntentId,
   objective: Text,
   requirements: optionalKey2(TextList),
+  ship: optionalKey2(Ship),
   ...GoalDraftFields,
   now: Timestamp
 });
@@ -19504,6 +19533,7 @@ var createIntent = (project, input) => gen2(function* () {
     requirements: draft.requirements ?? [],
     revision: 1,
     state: "Open",
+    ...draft.ship === undefined ? {} : { ship: draft.ship },
     ...goal === undefined ? {} : { goal },
     createdAt: draft.now
   };
@@ -19523,6 +19553,7 @@ var IMMUTABLE_INTENT_FIELDS = {
 var IntentUpdate = Struct({
   objective: optionalKey2(Text),
   status: optionalKey2(Text),
+  ship: optionalKey2(NullOr(Ship)),
   requirements: optionalKey2(TextList),
   editRequirements: optionalKey2(listEdit(Text)),
   ...GoalUpdateFields,
@@ -19549,11 +19580,13 @@ var updateIntent = (project, intentId, input) => gen2(function* () {
       ...current.goal === undefined && edited !== undefined ? edited : []
     ]
   }, update.material);
-  const { goal: _goal, ...rest } = current;
+  const ship = update.ship === undefined ? current.ship : update.ship ?? undefined;
+  const { goal: _goal, ship: _ship, ...rest } = current;
   const intent = {
     ...rest,
     objective: update.objective ?? current.objective,
     ...update.status === undefined ? {} : { status: update.status },
+    ...ship === undefined ? {} : { ship },
     requirements,
     revision: update.material ? current.revision + 1 : current.revision,
     ...goal === undefined ? {} : { goal }
@@ -21432,6 +21465,7 @@ var schemas2 = {
   create: Struct({
     objective: IntentDraft.fields.objective,
     requirements: IntentDraft.fields.requirements,
+    ship: IntentDraft.fields.ship,
     ...GoalDraftFields
   }),
   show: Struct({ id: optionalKey2(IntentId) }),
@@ -21447,11 +21481,16 @@ var schemas2 = {
   use: Struct({ id: IntentId })
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
+var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
 var create3 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
   const at = yield* now2;
-  return yield* withState(context, "intent.create", "create", ({ update }) => update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
+    if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "create" });
+    return yield* update(({ project }) => createIntent(project, { ...draft, id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
+  }));
 });
 var show2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas2.show, input);
@@ -21477,13 +21516,17 @@ var named = (snapshot, id) => gen2(function* () {
 });
 var update2 = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.update, input);
-  return yield* withState(context, "intent.update", "ifPresent", ({ update: apply }) => apply((snapshot) => gen2(function* () {
-    const current = yield* named(snapshot, id);
-    return yield* updateIntent(snapshot.project, current.id, {
-      ...request,
-      material: request.material ?? false
-    });
-  })).pipe(map5(({ intent }) => intent)));
+  return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
+    if (request.ship === null && (yield* requiresShip(context.env, root)))
+      return yield* new ShipRequired({ action: "clear" });
+    return yield* apply((snapshot) => gen2(function* () {
+      const current = yield* named(snapshot, id);
+      return yield* updateIntent(snapshot.project, current.id, {
+        ...request,
+        material: request.material ?? false
+      });
+    })).pipe(map5(({ intent }) => intent));
+  }));
 });
 var baseline = (context, input) => gen2(function* () {
   const { id, ...request } = yield* decode4(schemas2.baseline, input);
@@ -26950,7 +26993,11 @@ var plan = (context, input) => gen2(function* () {
 });
 var status = (context, input) => gen2(function* () {
   yield* decode4(schemas5.status, input);
-  return yield* withState(context, "status", "ifPresent", ({ directory }) => readOpenState(directory));
+  return yield* withState(context, "status", "ifPresent", ({ root, directory }) => gen2(function* () {
+    const snapshot = yield* readOpenState(directory);
+    const requireShip = yield* requiresShip(context.env, root);
+    return { ...snapshot, requireShip };
+  }));
 });
 var reconcile = (context, input) => gen2(function* () {
   yield* decode4(schemas5.reconcile, input);
@@ -29419,12 +29466,13 @@ var goalSummary = (goal) => {
   const { assumptions: _assumptions, ...rest } = goalView(goal);
   return rest;
 };
+var SHIP_MISSING = "missing (required by intents.requireShip)";
 var spendOf = (rows) => {
   const spend = sumUsage(rows);
   return spend === undefined ? {} : { spend: usageView(spend) };
 };
 var statusFrom = (snapshot, options = {}) => {
-  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open"));
+  const open = byId2(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted((a, b) => compareShip(a.ship, b.ship));
   const openIds = new Set(open.map((intent) => intent.id));
   const live = byId2(snapshot.project.assignments.filter((row) => openIds.has(row.intentId)));
   const waiting = (id) => live.filter((row) => row.intentId === id);
@@ -29434,10 +29482,11 @@ var statusFrom = (snapshot, options = {}) => {
   const inUse = active?.id;
   const mine = live.filter((row) => row.intentId === inUse);
   return {
-    intents: open.map(({ id, revision, objective, parked, status, requirements, goal }) => ({
+    intents: open.map(({ id, revision, objective, ship, parked, status, requirements, goal }) => ({
       id,
       revision,
       objective: oneLine3(objective),
+      ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
       ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
       ...id === inUse ? present3({
         status: status === undefined ? undefined : oneLine3(status),
@@ -40337,6 +40386,7 @@ var USAGE_ERRORS = new Set([
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
+  "ShipRequired",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -40386,6 +40436,7 @@ var HINTS = {
   DependencyNotAccepted: "Close and accept the dependency first (`holyagent assignment accept <id>`), then dispatch.",
   UnknownCriterion: "List the goal criterion ids with `holyagent intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
+  ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
   CriterionLocked: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   CriteriaChangeNotMaterial: "Run the same `holyagent intent update` again with --material; it moves the revision and clears the baseline.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent intent update --material`) to record a new one.",
@@ -41369,7 +41420,7 @@ var CAPABILITIES2 = {
   "assignment list": supported(schemas.list, list),
   "assignment snooze": reminderApproval,
   plan: supported(schemas5.plan, plan),
-  status: supported(schemas5.status, (context, input) => status(context, input).pipe(map5((snapshot) => statusFrom(snapshot, { spend: true })))),
+  status: supported(schemas5.status, (context, input) => status(context, input).pipe(map5((snapshot) => statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })))),
   reconcile: supported(schemas5.reconcile, (context, input) => reconcile(context, input).pipe(map5((rows) => reconcileRows(rows, wordsFor(context.host))))),
   migrate: supported(schema, migrate),
   "state mode": supported(schemas5.stateMode, stateMode2),
@@ -42882,7 +42933,7 @@ var createExtension = ({
           deferRouting: true
         }) : undefined;
         const snapshot = coreServices === undefined && nativeContext !== undefined ? yield* status(nativeContext, {}) : undefined;
-        const status2 = snapshot === undefined ? yield* coreServices.status(project, signal) : statusFrom(snapshot);
+        const status2 = snapshot === undefined ? yield* coreServices.status(project, signal) : statusFrom(snapshot, { requireShip: snapshot.requireShip });
         const reconcile2 = RECONCILED.has(reason) ? coreServices === undefined && nativeContext !== undefined ? reconcileRows(yield* reconcile(nativeContext, {}), wordsFor("pi")) : yield* coreServices.reconcile(project, signal) : undefined;
         const requirements = RECONCILED.has(reason) && role !== "specialist" && snapshot !== undefined ? yield* requirementsOf(snapshot) : undefined;
         const directory = yield* fromResult2(folder);
