@@ -3,31 +3,38 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-/** Starts Bun with package-owned configuration before it can load a project's bunfig or .env. */
+/**
+ * Starts the CLI bundle with Bun, with package-owned configuration before Bun can load a project's
+ * bunfig or .env: Bun on PATH, else in its install folder. With no Bun at all the bundle runs on
+ * the Node that runs this launcher, which reads no .env file unless told to, with Node's notice of
+ * an experimental API it uses kept off the output.
+ */
 export const launch = (surface) => {
   const agent = surface === "agent"
   const directory = fileURLToPath(new URL("./", import.meta.url))
+  const script = join(directory, agent ? "holyagent-cli.js" : "holyagent-public.js")
   const args = [
     "--no-env-file",
     ...(agent ? [] : ["--no-install"]),
     `--config=${join(directory, "empty-bunfig.toml")}`,
-    join(directory, agent ? "holyagent-cli.js" : "holyagent-public.js"),
+    script,
     ...process.argv.slice(2),
   ]
+  const nodeArgs = ["--disable-warning=ExperimentalWarning", script, ...process.argv.slice(2)]
   const name = process.platform === "win32" ? "bun.exe" : "bun"
   const fallback = join(process.env.BUN_INSTALL || join(homedir(), ".bun"), "bin", name)
 
   const runtimeFailure = () => {
     if (agent)
       process.stdout.write(
-        "error:\n  tag: RuntimeUnavailable\n  message: Could not run the HolyAgent Bun runtime\n  hint: Install Bun and reopen your terminal.\n  code: 4\n",
+        "error:\n  tag: RuntimeUnavailable\n  message: Could not run the HolyAgent runtime with Bun or Node\n  hint: Install Bun and reopen your terminal.\n  code: 4\n",
       )
-    else process.stderr.write("Could not run Bun. Install Bun and reopen your terminal.\n")
+    else process.stderr.write("Could not run Bun or Node. Install Bun and reopen your terminal.\n")
     process.exitCode = 4
   }
 
-  const start = (program) => {
-    const child = spawn(program, args, {
+  const start = (program, argv = args) => {
+    const child = spawn(program, argv, {
       stdio: agent ? ["ignore", "pipe", "ignore"] : "inherit",
       windowsHide: agent,
     })
@@ -40,6 +47,7 @@ export const launch = (surface) => {
     child.once("error", (error) => {
       failed = true
       if (error.code === "ENOENT" && program === name) start(fallback)
+      else if (error.code === "ENOENT" && program === fallback) start(process.execPath, nodeArgs)
       else runtimeFailure()
     })
     child.once("close", (code) => {

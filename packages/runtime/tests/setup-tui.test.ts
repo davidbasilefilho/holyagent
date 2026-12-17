@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 
-import { cells, clip, wrap, wrapItems } from "../src/setup/tui/text.ts"
+import { cells, clip, wrap, wrapItems } from "../src/setup/tui/cells.ts"
 import { colorEnabled, TERMINAL_THEME, unicodeEnabled } from "../src/setup/tui/theme.ts"
 import { mount, type Mounted, spanListing } from "./setup-tui-harness.ts"
 

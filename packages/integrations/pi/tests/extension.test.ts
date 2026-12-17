@@ -2147,6 +2147,7 @@ describe("telling a child from the root", () => {
       systemPrompt: prompt,
       packageRoot: "C:\\Users\\me\\pkg",
       platformPath: win32,
+      platform: "win32",
     })
     expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "C:\\Users\\me\\pkg", win32))
     expect(delivered?.systemPrompt).toBe(
@@ -2156,6 +2157,20 @@ describe("telling a child from the root", () => {
     // unreadable and the provider's variables are the defaults'; the host and the worker cap are
     // the root's alone.
     expect(env).toEqual(providerEnv(DEFAULTS))
+  })
+
+  test("with no Bun on the machine, a child's commands name the Node that runs Pi", async () => {
+    const prompt = `run ${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status`
+    const { delivered } = await run(healthy("/missing"), {
+      sessionName: "worker-implementation#a1b2c3d4",
+      activeTools: ["SubagentWorkflow", "codemode"],
+      systemPrompt: prompt,
+      packageRoot: "/pkg",
+      bunSearch: { env: { PATH: "/stub/bin" }, exists: () => false },
+    })
+    expect(delivered?.systemPrompt).toBe(
+      `run '${process.execPath}' --disable-warning=ExperimentalWarning '/pkg/scripts/holyagent-cli.js' status`,
+    )
   })
 
   test("a prompt without the placeholder is left as it is: no override is returned", async () => {

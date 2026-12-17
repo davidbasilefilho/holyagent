@@ -61,7 +61,7 @@ import {
 import { cmdExeArguments, type CmdLaunch } from "../../../runtime/src/pi/bash/cmd.ts"
 import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { justBashOn } from "../../../runtime/src/pi/bash/settings.ts"
-import { bunFlags, fillPackageRoot } from "../../../runtime/src/pi/bun-flags.ts"
+import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
 import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
@@ -782,6 +782,11 @@ export interface ExtensionOptions {
    * its own to stand in for a machine with Bun in a given place.
    */
   readonly bunSearch?: BunSearch
+  /**
+   * The Node that starts the package's bundles when no Bun is found: the one that runs Pi and this
+   * extension by default. A test passes its own.
+   */
+  readonly node?: string
 }
 
 /** The data used to collect one session context, supplied by core in normal operation. */
@@ -940,6 +945,16 @@ export const scriptArgs = (
   ...bunFlags(platformPath.join(packageRoot, "scripts", "empty-bunfig.toml")),
   platformPath.join(packageRoot, "scripts", script),
 ]
+
+/**
+ * The Node arguments that run one of the package's bundles from its `scripts` folder: the Node
+ * fallback of {@link scriptArgs}.
+ */
+export const nodeScriptArgs = (
+  packageRoot: string,
+  script: string,
+  platformPath: Pick<typeof nodePath, "join"> = nodePath,
+): ReadonlyArray<string> => [...NODE_FLAGS, platformPath.join(packageRoot, "scripts", script)]
 
 /**
  * What `cmd.exe` reports as the exit code of a program it cannot find. Pi's `exec` starts a program
@@ -1154,10 +1169,10 @@ export const createExtension =
     platformPath = nodePath,
     platform = process.platform,
     bunSearch = {},
+    node = process.execPath,
     coreServices,
   }: ExtensionOptions = {}) =>
   (pi: ExtensionAPI): void => {
-    const bundled = runtimeArgs(packageRoot, platformPath)
     const windows = platform === "win32"
     // Bun is looked up when first needed, since the extension may load before an install finishes;
     // a miss is looked up again, a hit is kept until it is gone or cmd.exe cannot start it with a
@@ -1246,22 +1261,48 @@ export const createExtension =
       return { ok: true, program: bun }
     }
 
-    // The bash tool's shell: Bun on the package's `scripts/just-bash.js`, started in the package's
-    // folder like every other program, and found the same way as for the CLI. It is registered
-    // once a collection finds the capability on, and runs Pi's own bash while it is off.
-    const shellLaunch = (): ShellLaunch => {
-      const argv = scriptArgs(packageRoot, SHELL_BUNDLE, platformPath)
+    // One of the package's bundles with arguments after it, as a program to start: Bun, found as
+    // above and started with the wrapper's flags, else the Node that runs Pi and this extension, so
+    // a machine with no Bun still runs HolyAgent (Bun stays the first choice, being faster).
+    const bundleLaunch = (
+      script: string,
+      rest: ReadonlyArray<string> = [],
+    ):
+      | { readonly ok: true; readonly program: string; readonly args: ReadonlyArray<string> }
+      | { readonly ok: false; readonly reason: string } => {
+      const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest]
       const found = bunFor(argv)
-      if (!found.ok) return found
+      if (!found.ok)
+        return {
+          ok: true,
+          program: node,
+          args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
+        }
       const launch = launchOf(found.program, argv)
       return launch.ok
         ? {
             ok: true,
             program: isShim(found.program) ? "cmd.exe" : found.program,
             args: launch.args,
-            cwd: packageRoot,
           }
         : { ok: false, reason: launch.reason }
+    }
+
+    // The Node that the model's commands name for the agent CLI when no Bun is found; undefined
+    // while Bun is found, so the commands name Bun.
+    const modelNode = (): string | undefined =>
+      bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath)).ok
+        ? undefined
+        : toPosix(node, platformPath.sep)
+    const fill = (text: string) =>
+      fillPackageRoot(text, packageRoot, platformPath, { node: modelNode() })
+
+    // The bash tool's shell: the package's `scripts/just-bash.js`, started in the package's folder
+    // like every other program, on Bun found the same way as for the CLI or else on Node. It is
+    // registered once a collection finds the capability on, and runs Pi's own bash while it is off.
+    const shellLaunch = (): ShellLaunch => {
+      const launch = bundleLaunch(SHELL_BUNDLE)
+      return launch.ok ? { ...launch, cwd: packageRoot } : launch
     }
     const bash = createBash(pi, {
       active: () => held?.justBash === true,
@@ -1533,6 +1574,7 @@ export const createExtension =
               configured.uniformCodex === true ? configured.codex?.rootFamily : undefined,
             ),
             legacy,
+            modelNode(),
           )
           // The provider is checked only after a collection that ended well: a failed one already
           // carries a notice, and the checks would start commands after its deadline.
@@ -1781,18 +1823,15 @@ export const createExtension =
     }
 
     // A server that drives a Chromium it does not start is registered as `holyagent browser-server`:
-    // Bun on the package's bundled runtime, which starts the Chromium, runs the server against it
+    // the package's bundled runtime on Bun (else Node), which starts the Chromium, runs the server against it
     // and removes both when the server ends. Found and started like the bash tool's shell.
     const browserLauncher = (): {
       readonly command: string
       readonly args: ReadonlyArray<string>
     } => {
-      const argv = [...bundled, BROWSER_SERVER_COMMAND]
-      const found = bunFor(argv)
-      if (!found.ok) throw new Error(found.reason)
-      const launch = launchOf(found.program, argv)
+      const launch = bundleLaunch("holyagent.js", [BROWSER_SERVER_COMMAND])
       if (!launch.ok) throw new Error(launch.reason)
-      return { command: isShim(found.program) ? "cmd.exe" : found.program, args: launch.args }
+      return { command: launch.program, args: launch.args }
     }
 
     // A newer collection stops the older one, and the result of a stopped one is dropped: nobody
@@ -2029,15 +2068,10 @@ export const createExtension =
                   packageRoot,
                 )
             : undefined
-          const filled =
-            own === undefined ? undefined : fillPackageRoot(own, packageRoot, platformPath)
+          const filled = own === undefined ? undefined : fill(own)
           const rootText =
             !child && taken?.rootPrompt === true
-              ? fillPackageRoot(
-                  family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family],
-                  packageRoot,
-                  platformPath,
-                )
+              ? fill(family === undefined ? PI_ROOT_PROMPT : PI_ROOT_PROMPTS[family])
               : undefined
           const rooted = rootText === undefined ? undefined : `${rootText}\n\n${event.systemPrompt}`
           const given = rooted ?? filled
@@ -2274,7 +2308,7 @@ export const createExtension =
       // A package child that is not a specialist is not the root either, as `isRoot` reads it.
       isChild: () => isChild() || packageChildName(pi.getSessionName()),
       off: () => held?.gatesOff === true,
-      fill: (text) => fillPackageRoot(text, packageRoot, platformPath),
+      fill,
     })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own

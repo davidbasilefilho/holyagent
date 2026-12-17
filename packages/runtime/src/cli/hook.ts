@@ -7,6 +7,7 @@ import { idleReminder } from "@holyagent/core/state/idle-reminder.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
 import { Clock, Effect, Schema } from "effect"
 
+import { readText, writeFileAt } from "../../../core/src/platform/index.ts"
 import { CLAUDE_WORDS } from "../domain/host.ts"
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { SESSION_STATE_MODE_NOTICE, stateModeUnset } from "../hooks/state-mode-notice.ts"
@@ -399,7 +400,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     run: (call) =>
       Effect.gen(function* () {
         const file = call.args.positionals[0] ?? ""
-        const text = yield* io(file, () => Bun.file(file).text())
+        const text = yield* io(file, () => readText(file))
         const comment = yield* commentPrefix.pipe(Effect.provide(call.vcs))
         // `git commit -v` appends the staged diff after a scissors line; none of it is the message.
         const scissors = `${comment} ------------------------ >8 ------------------------`
@@ -422,7 +423,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         if (phrases.length > 0) return yield* new MessageRefused({ phrases })
         if (cleaned !== above.trim() || cleanedBelow !== below.trim())
           yield* io(file, () =>
-            Bun.write(file, below === "" ? `${cleaned}\n` : `${cleaned}\n\n${cleanedBelow}\n`),
+            writeFileAt(file, below === "" ? `${cleaned}\n` : `${cleaned}\n\n${cleanedBelow}\n`),
           )
         return NOTHING
       }),

@@ -72,10 +72,14 @@ export const PI_SESSION_REMINDER: string = PI_REMINDERS[defaultFamily]
  * The family’s core rules with its installed agent CLI command and paths filled in. The install
  * path is named once in each command, as a variable the command sets, because the context a session
  * starts with is held to {@link CONTEXT_BUDGET} and every character of a long path counts twice in
- * the plain form.
+ * the plain form. `node` names the Node that runs the CLI when no Bun is found (see
+ * {@link fillPackageRoot}).
  */
-export const piRootCore = (piRoot: string, family: PiFamily = defaultFamily): string =>
-  fillPackageRoot(coreOf(family), piRoot, undefined, { rootOnce: true })
+export const piRootCore = (
+  piRoot: string,
+  family: PiFamily = defaultFamily,
+  node?: string,
+): string => fillPackageRoot(coreOf(family), piRoot, undefined, { rootOnce: true, node })
 
 /**
  * What the CLI printed for a status or reconcile call, as the context builders read it: the decoded
@@ -140,7 +144,8 @@ const withReminder = (text: string, replacement: string | undefined): string => 
  * folders (the names `legacyFoldersWithState` finds) is told to run `migrate`. A `session` role
  * whose core leaves no room for the requirements within the budget gets the context without them. A
  * `specialist` gets no reminder, since the reminder restates root rules, and no legacy notice,
- * since the root converts the state. `piRoot` fills the core's placeholder.
+ * since the root converts the state. `piRoot` fills the core's placeholder. `node` names the Node
+ * that runs the agent CLI in the core's commands when no Bun is found.
  */
 export const piContext = (
   role: PiRole,
@@ -148,8 +153,9 @@ export const piContext = (
   state: ProjectState | undefined,
   family: PiFamily = defaultFamily,
   legacy: ReadonlyArray<string> = [],
+  node?: string,
 ): string | undefined => {
-  const core = role === "session" ? piRootCore(piRoot, family) : undefined
+  const core = role === "session" ? piRootCore(piRoot, family, node) : undefined
   const closing = role === "specialist" ? undefined : PI_REMINDERS[family]
   if (state === undefined) {
     if (legacy.length > 0 && role !== "specialist")

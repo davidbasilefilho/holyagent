@@ -31,6 +31,13 @@ import {
 import { Effect, Option, Schema } from "effect"
 
 import {
+  globMatch,
+  importBunFfi,
+  parseToml as parseTomlText,
+  semverOrder,
+  sha256Hex,
+} from "../../../../core/src/platform/index.ts"
+import {
   type Env,
   firstNonEmpty,
   homeDirectory,
@@ -80,7 +87,7 @@ const PluginList = Schema.Struct({
 })
 const receiptFile = join("holyagent", "setup-v1.json")
 const delegationLock = join("holyagent", ".delegation-migration.lock")
-const digest = (content: string) => Bun.CryptoHasher.hash("sha256", content, "hex")
+const digest = (content: string) => sha256Hex(content)
 // The last shipped three-skill payload, not the source of any current skill. These pins let an
 // unreceipted profile adopt only byte-identical earlier assets, without carrying a second catalog.
 const legacySkillDigests = new Map(
@@ -133,7 +140,7 @@ const verifiedRootOnlyRelease = "0.172.0"
 const verifiedRootOnly = (release: string | undefined): boolean =>
   release !== undefined &&
   !release.includes("-") &&
-  Bun.semver.order(release, verifiedRootOnlyRelease) >= 0
+  semverOrder(release, verifiedRootOnlyRelease) >= 0
 const nativeQueries = [
   { path: ["plugin", "marketplace", "add"], flags: ["json"] },
   { path: ["plugin", "add"], flags: ["json"] },
@@ -259,7 +266,7 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 
 const parseToml = (content: string) =>
   Effect.try({
-    try: () => record(Bun.TOML.parse(content)),
+    try: () => record(parseTomlText(content)),
     catch: () => fail("Invalid Codex config.toml; left it unchanged"),
   })
 
@@ -668,8 +675,7 @@ export const planCodexHost = Effect.fn("planCodexHostAnnouncement")(function* (b
   // Codex matches the patterns case-insensitively.
   const visible = included.some(
     (pattern) =>
-      typeof pattern === "string" &&
-      new Bun.Glob(pattern.toLowerCase()).match(hostVariable.toLowerCase()),
+      typeof pattern === "string" && globMatch(pattern.toLowerCase(), hostVariable.toLowerCase()),
   )
   if (included.length > 0 && !visible)
     return {
@@ -701,7 +707,7 @@ const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
   created: () => void,
 ) {
   if (process.arch !== "x64" && process.arch !== "arm64") return false
-  const ffi = yield* Effect.tryPromise(() => import("bun:ffi")).pipe(Effect.option)
+  const ffi = yield* Effect.tryPromise(() => importBunFfi()).pipe(Effect.option)
   if (Option.isNone(ffi)) return false
   const { dlopen, FFIType, ptr } = ffi.value
   const utf16 = (entry: string) => Buffer.from(win32.toNamespacedPath(entry) + "\0", "utf16le")

@@ -1388,7 +1388,10 @@ var isGreaterThan = (O) => dual(2, (self, that) => O(self, that) === 1);
 
 var none2 = () => none;
 var some2 = some;
+var isNone2 = isNone;
 var isSome2 = isSome;
+var getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone() : self.value);
+var fromNullishOr = (a) => a == null ? none2() : some2(a);
 
 var ServiceTypeId = "~effect/Context/Service";
 var Service = function() {
@@ -2161,6 +2164,10 @@ var findError = (self) => {
 var hasDies = (self) => self.reasons.some(isDieReason);
 var causeElectDefects = (self) => hasDies(self) && hasFails(self) ? causeFromReasons(self.reasons.map((reason) => reason._tag === "Fail" && !isDone(reason.error) ? new Die(reason.error, reason.annotations) : reason)) : self;
 var findRecoverableError = (self) => hasDies(self) ? fail2(causeElectDefects(self)) : findError(self);
+var findDefect = (self) => {
+  const reason = self.reasons.find(isDieReason);
+  return reason ? succeed2(reason.defect) : fail2(self);
+};
 var hasInterrupts = (self) => self.reasons.some(isInterruptReason);
 var causeMap = /* @__PURE__ */ dual(2, (self, f) => {
   let hasFail = false;
@@ -2956,9 +2963,52 @@ var tapCont = function(value) {
 var tapEffectCont = function(value) {
   return new ContImpl(this.payload, succeedPayload, value);
 };
+var asSome = (self) => map2(self, some2);
 var andThen = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? returnPayload : andThenCont, f));
 var tap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? tapEffectCont : tapCont, f));
 var asVoid = (self) => new ContImpl(self, returnPayload, exitVoid);
+var raceAllFirst = (all, options) => withFiber((parent) => {
+  const fibers = new Set;
+  onExitUnsafe(parent, () => fibers.size === 0 ? undefined : fiberInterruptAll(fibers));
+  return callbackNoSignal((resume) => {
+    let done = false;
+    let i = 0;
+    for (const effect of all) {
+      if (done)
+        break;
+      const index = i++;
+      const fiber = new FiberImpl(parent.context);
+      fibers.add(fiber);
+      fiber.addObserver((exit) => {
+        fibers.delete(fiber);
+        const isWinner = !done;
+        done = true;
+        resume(exit);
+        if (isWinner) {
+          interruptRaceLosers(fibers, parent);
+          options?.onWinner?.({
+            fiber,
+            index,
+            parentFiber: parent
+          });
+        }
+      });
+      if (done)
+        fiber.interruptUnsafe(parent.id, fiberStackAnnotations(parent));
+      else
+        fiber.evaluate(effect);
+      if (done)
+        break;
+    }
+  }, fibers);
+});
+var interruptRaceLosers = (fibers, parent) => {
+  const annotations = fiberStackAnnotations(parent);
+  for (const fiber of fibers) {
+    fiber.interruptUnsafe(parent.id, annotations);
+  }
+};
+var raceFirst = /* @__PURE__ */ dual((args) => isEffect(args[1]), (self, that, options) => raceAllFirst([self, that], options));
 var flatMap = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, andThenCont, f));
 var effectIsExit = (effect) => effect[ExitTypeId] !== undefined;
 var flatMapEager = /* @__PURE__ */ dual(2, (self, f) => {
@@ -2996,6 +3046,7 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUn
   return isFailure2(eb) ? failCause(eb.failure) : f(eb.success, cause);
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
+var catchDefect = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findDefect, f));
 var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter, f) => catchCauseUnary(self, (cause) => {
   const result = filter(cause);
   if (isFailure2(result)) {
@@ -3108,6 +3159,7 @@ var exitPrimitive = /* @__PURE__ */ makePrimitive({
     return fiber.succeedWith(exit ?? exitFailCause(cause));
   }
 });
+var timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as(sleep(duration), none2())));
 var combineFinalizerCause = (exit_, finalizer) => exitIsSuccess(exit_) ? finalizer : catchCauseUnary(finalizer, (cause) => failCause(causeElectDefects(causeCombine(exit_.cause, cause))));
 var OnExitImpl = /* @__PURE__ */ function() {
   const Proto = /* @__PURE__ */ makePrimitiveProto({
@@ -3152,6 +3204,9 @@ var OnExitImpl = /* @__PURE__ */ function() {
   return OnExitImpl;
 }();
 var onExitPrimitive = (effect, onExit, interruptible) => new OnExitImpl(effect, onExit, interruptible);
+var onExitUnsafe = (fiber, f) => {
+  fiber._stack.push(new OnExitImpl(undefined, f, undefined));
+};
 var onExit = /* @__PURE__ */ dual(2, onExitPrimitive);
 var ensuring = /* @__PURE__ */ dual(2, (self, finalizer) => onExit(self, (_) => finalizer));
 var acquireUseRelease = (acquire, use, release) => uninterruptibleMask((restore) => flatMap(acquire, (a) => onExitPrimitive(suspend(() => restore(use(a))), (exit) => release(a, exit), true)));
@@ -3594,6 +3649,8 @@ var wallTimeNanos = /* @__PURE__ */ function() {
     return origin + monotonic;
   };
 }();
+var clockWith = (f) => withFiber((fiber) => f(fiber.getRef(ClockRef)));
+var sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration)));
 var AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError";
 class AsyncFiberError extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
   [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
@@ -3785,6 +3842,30 @@ var fail4 = exitFail;
 var void_2 = exitVoid;
 var isSuccess3 = exitIsSuccess;
 
+var TypeId5 = "~effect/Layer";
+var LayerProto = {
+  [TypeId5]: {
+    _ROut: identity,
+    _E: identity,
+    _RIn: identity
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
+  }
+};
+var fromBuildUnsafe = (build) => {
+  const self = Object.create(LayerProto);
+  self.build = build;
+  return self;
+};
+var succeed5 = function() {
+  if (arguments.length === 1) {
+    return (resource) => succeedContext(make2(arguments[0], resource));
+  }
+  return succeedContext(make2(arguments[0], arguments[1]));
+};
+var succeedContext = (context) => fromBuildUnsafe(constant(succeed3(context)));
+
 var String2 = globalThis.String;
 var loneSurrogate = /[\uD800-\uDFFF]/u;
 var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
@@ -3792,10 +3873,11 @@ var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
 var all2 = all;
 var forEach2 = forEach;
 var tryPromise2 = tryPromise;
-var succeed5 = succeed3;
+var succeed6 = succeed3;
 var suspend2 = suspend;
 var sync2 = sync;
 var void_3 = void_;
+var callback2 = callback;
 var gen2 = gen;
 var fail5 = fail3;
 var failCauseSync2 = failCauseSync;
@@ -3808,12 +3890,15 @@ var tap2 = tap;
 var exit2 = exit;
 var map4 = map2;
 var as2 = as;
+var asVoid2 = asVoid;
 var catch_2 = catch_;
 var catchCause2 = catchCause;
+var catchDefect2 = catchDefect;
 var catchIf2 = catchIf;
 var tapError2 = tapError;
 var ignore2 = ignore;
 var orElseSucceed2 = orElseSucceed;
+var timeoutOption2 = timeoutOption;
 var filterOrFail2 = filterOrFail;
 var serviceOption2 = serviceOption;
 var acquireUseRelease2 = acquireUseRelease;
@@ -3831,12 +3916,12 @@ var decodeNative = (str, decodedLength, options) => {
     return;
   const NativeUint8Array = Uint8Array;
   if (typeof NativeUint8Array.fromBase64 !== "function") {
-    const Buffer = getBuffer();
-    if (Buffer === undefined)
+    const Buffer2 = getBuffer();
+    if (Buffer2 === undefined)
       return;
     const encoding = options?.alphabet ?? "base64";
     const bytes = new Uint8Array(decodedLength);
-    const buffer = Buffer.from(bytes.buffer);
+    const buffer = Buffer2.from(bytes.buffer);
     const canonical = options !== undefined && str.endsWith("=") ? str.slice(0, str.indexOf("=")) : str;
     return buffer.write(str, encoding) === decodedLength && buffer.toString(encoding) === canonical ? bytes : null;
   }
@@ -3856,13 +3941,13 @@ var getBuffer = () => {
   return typeof global.process?.versions?.node === "string" && typeof global.Buffer === "function" ? global.Buffer : undefined;
 };
 var encodeBuffer = (bytes, encoding) => {
-  const Buffer = getBuffer();
-  if (Buffer === undefined)
+  const Buffer2 = getBuffer();
+  if (Buffer2 === undefined)
     return;
   const byteLength = typedArrayByteLength.call(bytes);
   if (byteLength < 32)
     return;
-  return Buffer.from(typedArrayBuffer.call(bytes), typedArrayByteOffset.call(bytes), byteLength).toString(encoding);
+  return Buffer2.from(typedArrayBuffer.call(bytes), typedArrayByteOffset.call(bytes), byteLength).toString(encoding);
 };
 var stripCrlf = (str) => str.indexOf(`
 `) === -1 && str.indexOf("\r") === -1 ? str : str.replace(/[\n\r]/g, "");
@@ -4015,25 +4100,25 @@ var getExpected = /* @__PURE__ */ memoize((ast) => {
 });
 
 var missing = /* @__PURE__ */ Symbol.for("effect/schema/parser/missing");
-var succeed6 = succeed4;
-var missingExit = /* @__PURE__ */ succeed6(missing);
-var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed6(missing), {
+var succeed7 = succeed4;
+var missingExit = /* @__PURE__ */ succeed7(missing);
+var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed7(missing), {
   [missing]: true
 });
 var isSameExit = (result) => result[missing] === true;
 var toOption = (value) => value === missing ? none2() : some2(value);
-var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed6(option.value);
+var fromOptionExit = (option) => option._tag === "None" ? missingExit : succeed7(option.value);
 
-var TypeId5 = "~effect/SchemaIssue/Issue";
+var TypeId6 = "~effect/SchemaIssue/Issue";
 function isIssue(u) {
-  return hasProperty2(u, TypeId5) && u[TypeId5] === TypeId5;
+  return hasProperty2(u, TypeId6) && u[TypeId6] === TypeId6;
 }
 function hasInput(issue) {
   return Object.hasOwn(issue, "input");
 }
 
 class IssueNodeImpl {
-  [TypeId5] = TypeId5;
+  [TypeId6] = TypeId6;
   constructor(input, options) {
     if (options?.reportInput === true && input !== missing) {
       this.input = input;
@@ -4329,7 +4414,7 @@ function stringifyJson(options) {
 function encodeWithWellFormedString(encode) {
   return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail5(new InvalidValue({
     expected: "a well-formed Unicode string"
-  }, input, options)) : succeed5(encode(input)));
+  }, input, options)) : succeed6(encode(input)));
 }
 function encodeBase64() {
   return encodeWithWellFormedString(encode);
@@ -4348,9 +4433,9 @@ function setContent(operation, content) {
   return operation;
 }
 
-var TypeId6 = "~effect/SchemaTransformation/Transformation";
+var TypeId7 = "~effect/SchemaTransformation/Transformation";
 var Transformation = class extends Class {
-  [TypeId6] = TypeId6;
+  [TypeId7] = TypeId7;
   _tag = "Transformation";
   decode;
   encode;
@@ -4364,7 +4449,7 @@ var Transformation = class extends Class {
   }
 };
 function isTransformation(u) {
-  return hasProperty2(u, TypeId6) && u[TypeId6] === TypeId6;
+  return hasProperty2(u, TypeId7) && u[TypeId7] === TypeId7;
 }
 var makeTransformation = (options) => {
   if (isTransformation(options)) {
@@ -4384,10 +4469,10 @@ function passthrough2() {
 }
 var numberFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number3(), /* @__PURE__ */ transform((n) => Object.is(n, -0) ? "-0" : globalThis.String(n)));
 var urlFromString = /* @__PURE__ */ transformEffect2({
-  decode: (s, options) => URL.canParse(s) ? succeed5(new URL(s)) : fail5(new InvalidValue({
+  decode: (s, options) => URL.canParse(s) ? succeed6(new URL(s)) : fail5(new InvalidValue({
     expected: "a valid URL string"
   }, s, options)),
-  encode: (url) => succeed5(url.href)
+  encode: (url) => succeed6(url.href)
 });
 var uint8ArrayFromBase64String = /* @__PURE__ */ new Transformation(/* @__PURE__ */ decodeBase64(), /* @__PURE__ */ encodeBase64());
 function fromJsonString(options) {
@@ -4428,10 +4513,10 @@ var Context = class {
     this.annotations = annotations;
   }
 };
-var TypeId7 = "~effect/Schema";
+var TypeId8 = "~effect/Schema";
 
 class ASTNodeImpl {
-  [TypeId7] = TypeId7;
+  [TypeId8] = TypeId8;
   annotations;
   checks;
   encoding;
@@ -4860,7 +4945,7 @@ var Objects = class extends ASTNodeImpl {
         const terminal = stepProperty(state, property, exit);
         if (terminal)
           return terminal;
-        const done = () => succeed6(state.out);
+        const done = () => succeed7(state.out);
         const eff = parseProperties(state, properties.slice(index + 1));
         return eff ? flatMapEager2(eff, done) : done();
       });
@@ -4906,7 +4991,7 @@ var Objects = class extends ASTNodeImpl {
       } catch (error) {
         return die3(error);
       }
-      return succeed6(out);
+      return succeed7(out);
     };
   }
   recur(recur, recurParameter = recur) {
@@ -5346,7 +5431,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options) {
 function resumeUnion(eff, state) {
   return flatMapEager2(eff, (_) => {
     if (state.out)
-      return isSameExit(state.out) ? succeed5(state.input) : state.out;
+      return isSameExit(state.out) ? succeed6(state.input) : state.out;
     return fail5(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
   });
 }
@@ -5919,16 +6004,16 @@ function compileTransformation(transformation) {
 function compileTransformationUnsafe(transformation) {
   if (transformation._tag === "Middleware") {
     return (result, current, options) => {
-      const transformed = isSameExit(result) ? transformation.decode(succeed6(toOption(current)), options) : transformation.decode(mapEager2(result, toOption), options);
+      const transformed = isSameExit(result) ? transformation.decode(succeed7(toOption(current)), options) : transformation.decode(mapEager2(result, toOption), options);
       return fromOptionalEffect(transformed);
     };
   }
   const getter = transformation.decode;
   switch (getter._tag) {
     case "Passthrough":
-      return (result, current) => isSameExit(result) ? succeed6(current) : result;
+      return (result, current) => isSameExit(result) ? succeed7(current) : result;
     case "Transform": {
-      const transform = (value) => value === missing ? missingExit : succeed6(getter.transform(value));
+      const transform = (value) => value === missing ? missingExit : succeed7(getter.transform(value));
       return (result, current) => flatMapTransformation(result, current, transform);
     }
     case "TransformOptional": {
@@ -5967,7 +6052,7 @@ function withDefault(ast, parser) {
     }
     return flatMapEager2(wrapEncoding(ast, input, options, result), (value) => {
       const local = parser(value, options);
-      return isSameExit(local) ? succeed6(value) : local;
+      return isSameExit(local) ? succeed7(value) : local;
     });
   };
 }
@@ -6012,7 +6097,7 @@ function compile(ast, compile, compileField, base, specialize) {
                 return fail5(new Composite(ast, issues, input, options));
               }
             }
-            return succeed5(value);
+            return succeed6(value);
           });
         }
       }
@@ -6035,7 +6120,7 @@ function compile(ast, compile, compileField, base, specialize) {
                 return fail5(new Composite(ast, issues, value, options));
               }
             }
-            return succeed5(value);
+            return succeed6(value);
           });
         }
       }
@@ -6062,7 +6147,7 @@ function compile(ast, compile, compileField, base, specialize) {
         } else {
           result = flatMapEager2(result, (value) => {
             const nextResult = next(value, options);
-            return isSameExit(nextResult) ? succeed6(value) : nextResult;
+            return isSameExit(nextResult) ? succeed7(value) : nextResult;
           });
         }
       }
@@ -6075,7 +6160,7 @@ function compile(ast, compile, compileField, base, specialize) {
     result = wrapEncoding(ast, input, options, result);
     return flatMapEager2(result, (value) => {
       const local = parseLocal(value, options);
-      return isSameExit(local) ? succeed6(value) : local;
+      return isSameExit(local) ? succeed7(value) : local;
     });
   };
 }
@@ -6156,7 +6241,7 @@ function withDecode(fastDecode, decodeEffect) {
       try {
         const value = fastDecode(input, options);
         if (value !== invalid2)
-          return value === input ? sameExit : succeed6(value);
+          return value === input ? sameExit : succeed7(value);
       } catch (error) {
         return die3(error);
       }
@@ -6210,14 +6295,14 @@ var getValue = (value) => {
   if (value === missing) {
     return fail5(new InvalidValue);
   }
-  return succeed5(value);
+  return succeed6(value);
 };
 function run(ast) {
   return runWithCompiler(normalCompiler, ast);
 }
 function parserResult(result, input) {
   if (isSameExit(result)) {
-    return succeed5(input);
+    return succeed6(input);
   }
   if (!effectIsExit(result)) {
     return flatMapEager2(result, getValue);
@@ -6296,10 +6381,10 @@ function constructSync(entry, input, options) {
 }
 var normalCompiler = (ast) => resolve2(ast).parser;
 
-var TypeId8 = "~effect/Schema/Schema";
+var TypeId9 = "~effect/Schema/Schema";
 var RebuildOptions = /* @__PURE__ */ Symbol();
 var SchemaProto = {
-  [TypeId8]: TypeId8,
+  [TypeId9]: TypeId9,
   get make() {
     const value = make4(this);
     Object.defineProperty(this, "make", {
@@ -6365,7 +6450,7 @@ function declareConstructor() {
   };
 }
 function declare(is, annotations) {
-  return declareConstructor()([], () => (input, ast, options) => is(input) ? succeed5(input) : fail5(new InvalidType(ast, input, options)), annotations);
+  return declareConstructor()([], () => (input, ast, options) => is(input) ? succeed6(input) : fail5(new InvalidType(ast, input, options)), annotations);
 }
 class SchemaError extends (/* @__PURE__ */ TaggedError2("SchemaError")) {
   [SchemaErrorTypeId] = SchemaErrorTypeId;
@@ -6561,7 +6646,7 @@ var RegExp2 = /* @__PURE__ */ instanceOf(globalThis.RegExp, {
         expected: "valid RegExp source and flags"
       }, e, options)
     }),
-    encode: (regExp) => succeed5({
+    encode: (regExp) => succeed6({
       source: regExp.source,
       flags: regExp.flags
     })
@@ -6602,7 +6687,7 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
       }, e.data, options)),
       onSuccess: (bytes) => {
         const buffer = new globalThis.Uint8Array(bytes);
-        return succeed5(new globalThis.File([buffer], e.name, {
+        return succeed6(new globalThis.File([buffer], e.name, {
           type: e.type,
           lastModified: e.lastModified
         }));
@@ -6658,21 +6743,473 @@ var arbitraryMinimumTimeZoneOffset = -12 * 60 * 60 * 1000;
 var arbitraryMaximumTimeZoneOffset = 14 * 60 * 60 * 1000;
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync4,
+  existsSync as existsSync5,
   mkdirSync as mkdirSync3,
-  readdirSync as readdirSync4,
+  readdirSync as readdirSync5,
   renameSync as renameSync2,
   rmSync as rmSync3,
-  statSync,
+  statSync as statSync3,
   writeFileSync as writeFileSync2
 } from "fs";
-import { basename, dirname as dirname5, join as join7 } from "path";
+import { basename, dirname as dirname6, join as join8 } from "path";
 var version = "0.5.1";
 
-import { existsSync as existsSync3 } from "fs";
-import { dirname as dirname3, isAbsolute as isAbsolute2, join as join4 } from "path";
+var bunRuntime = () => globalThis.Bun;
+import { statSync } from "fs";
+import { mkdir, open, readFile, stat, unlink, writeFile as writeNodeFile } from "fs/promises";
+import { text } from "stream/consumers";
+var readByteRange = (path, start, end) => {
+  const bun = bunRuntime();
+  if (bun !== undefined)
+    return bun.file(path).slice(start, end).bytes();
+  const length = Math.max(0, end - start);
+  return open(path, "r").then((handle) => handle.read(Buffer.alloc(length), 0, length, start).then(({ buffer, bytesRead }) => handle.close().then(() => buffer.subarray(0, bytesRead)), (error) => handle.close().then(() => Promise.reject(error))));
+};
+var readTextPrefix = (path, bytes) => readByteRange(path, 0, bytes).then((range) => new TextDecoder().decode(range));
+var fileSize = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? statSync(path, { throwIfNoEntry: false })?.size ?? 0 : bun.file(path).size;
+};
+var readStdin = () => {
+  const bun = bunRuntime();
+  return bun === undefined ? text(process.stdin) : bun.stdin.text();
+};
+import { spawn as spawn2, spawnSync } from "child_process";
+import { once } from "events";
+import { constants as constants2 } from "os";
+import { resolve as resolve3 } from "path";
+import { Readable } from "stream";
 
-import { join } from "path";
+import * as sync3 from "fs";
+import * as promises from "fs/promises";
+var nodeFileSystem = {
+  get chmod() {
+    return promises.chmod;
+  },
+  get lstat() {
+    return promises.lstat;
+  },
+  get mkdir() {
+    return promises.mkdir;
+  },
+  get open() {
+    return promises.open;
+  },
+  get readFile() {
+    return promises.readFile;
+  },
+  get realpath() {
+    return promises.realpath;
+  },
+  get rename() {
+    return promises.rename;
+  },
+  get rm() {
+    return promises.rm;
+  },
+  get stat() {
+    return promises.stat;
+  },
+  get writeFile() {
+    return promises.writeFile;
+  },
+  get accessSync() {
+    return sync3.accessSync;
+  },
+  get existsSync() {
+    return sync3.existsSync;
+  },
+  get readdirSync() {
+    return sync3.readdirSync;
+  },
+  get lstatSync() {
+    return sync3.lstatSync;
+  },
+  get realpathSync() {
+    return sync3.realpathSync;
+  },
+  get statSync() {
+    return sync3.statSync;
+  }
+};
+
+class FileSystem extends Service()("holyagent/host/FileSystem") {
+}
+var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSystem)));
+
+import { constants, realpathSync as realpathSync2 } from "fs";
+import { delimiter, dirname, isAbsolute, join, posix, win32 as win322 } from "path";
+import { fileURLToPath } from "url";
+
+var UNQUOTABLE = /["%^!]|\p{Cc}/u;
+var BARE_SYNTAX = /[&|<>()]/;
+var cmdExeArguments = (command, args) => {
+  for (const word of [command, ...args]) {
+    if (UNQUOTABLE.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
+      };
+    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
+      return {
+        ok: false,
+        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
+      };
+  }
+  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
+};
+var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+
+import { spawn as spawnChild } from "child_process";
+import { win32 } from "path";
+var taskkillCommand = (pid, env = process.env) => {
+  const root = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "C:\\Windows";
+  return {
+    program: win32.join(root, "System32", "taskkill.exe"),
+    args: ["/pid", String(pid), "/T", "/F"],
+    cwd: root
+  };
+};
+var spawn = (program, args, options) => callback2((resume) => {
+  const child = spawnChild(program, args, {
+    cwd: options.cwd,
+    env: options.env,
+    detached: process.platform !== "win32",
+    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
+    windowsHide: true
+  });
+  const stdout = [];
+  const stderr = [];
+  child.stdout?.on("data", (chunk) => stdout.push(chunk));
+  child.stderr?.on("data", (chunk) => stderr.push(chunk));
+  child.stdin?.on("error", () => {});
+  child.once("error", (cause) => resume(die3(cause)));
+  child.once(options.discard === true ? "exit" : "close", (code) => resume(succeed6({
+    code: code ?? -1,
+    stdout: Buffer.concat(stdout),
+    stderr: Buffer.concat(stderr).toString("utf8")
+  })));
+  child.stdin?.end(options.stdin);
+  return suspend2(() => {
+    if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
+      return void_3;
+    const killed = process.platform === "win32" ? options.singleProcess === true ? sync2(() => {
+      child.kill("SIGKILL");
+    }) : callback2((done) => {
+      const command = taskkillCommand(child.pid ?? 0);
+      const killer = spawnChild(command.program, command.args, {
+        cwd: command.cwd,
+        stdio: "ignore",
+        windowsHide: true
+      });
+      killer.once("error", () => {
+        child.kill("SIGKILL");
+        done(void_3);
+      });
+      killer.once("close", () => done(void_3));
+    }) : sync2(() => {
+      try {
+        if (child.pid !== undefined)
+          process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    });
+    const exited = callback2((done) => {
+      const finish = () => done(void_3);
+      child.once("exit", finish);
+      if (child.exitCode !== null || child.signalCode !== null)
+        finish();
+      return sync2(() => {
+        child.removeListener("exit", finish);
+      });
+    });
+    return killed.pipe(andThen2(exited), timeoutOption2(2000), asVoid2);
+  });
+});
+
+import { homedir } from "os";
+var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
+var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
+var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
+
+var whichInDirectory = (fs, command, directory) => {
+  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
+  for (const name of names) {
+    const candidate = join(directory || ".", name);
+    try {
+      fs.accessSync(candidate, process.platform === "win32" ? constants.F_OK : constants.X_OK);
+      if (fs.statSync(candidate).isFile())
+        return candidate;
+    } catch {}
+  }
+  return null;
+};
+var whichWith = (fs, command, options) => {
+  for (const directory of options.PATH.split(delimiter)) {
+    const found = whichInDirectory(fs, command, directory);
+    if (found !== null)
+      return found;
+  }
+  return null;
+};
+var which = (command, options) => whichWith(nodeFileSystem, command, options);
+var pathKey = (env, insensitive = process.platform === "win32") => {
+  if (!insensitive || env.PATH !== undefined)
+    return "PATH";
+  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+};
+var pathWithBunBin = (env, options) => {
+  const key = pathKey(env, options.insensitive);
+  const root = options.bunInstall ? options.bunInstall : join(options.home, ".bun");
+  const bunBin = join(root, "bin");
+  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+};
+var shellRunEnvironment = (env, child, path, searchPath) => {
+  const merged = { ...env, ...child };
+  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
+  return { ...definedEnv(merged, omit), [path.key]: searchPath ?? path.value };
+};
+var comparableToolPath = (api, path) => {
+  if (api !== win322)
+    return path;
+  if (/^\\\\\?\\[a-z]:\\/i.test(path))
+    return win322.normalize(path.slice(4));
+  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
+    return win322.normalize(`\\\\${path.slice(8)}`);
+  return win322.normalize(path);
+};
+var isInside = (api, parent, path) => {
+  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+};
+var checkoutAncestors = (api, cwd, fs) => {
+  const roots = [];
+  for (let dir = cwd;; dir = api.dirname(dir)) {
+    try {
+      const path = api.join(dir, ".git");
+      const marker = fs.lstatSync(path);
+      if (marker.isDirectory()) {
+        const head = fs.lstatSync(api.join(path, "HEAD"));
+        if (head.isFile() || head.isSymbolicLink())
+          roots.push(dir);
+      } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
+        roots.push(dir);
+      }
+    } catch (error) {
+      if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
+        throw error;
+    }
+    if (api.dirname(dir) === dir)
+      return roots;
+  }
+};
+var isOutsideToolCheckouts = (api, paths) => {
+  try {
+    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+  } catch {
+    return false;
+  }
+};
+var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
+  if (!api.isAbsolute(cwd))
+    return;
+  try {
+    const lexical = comparableToolPath(api, cwd);
+    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const roots = new Set([lexical, physical]);
+    if (options.home !== undefined) {
+      const home = comparableToolPath(api, options.home);
+      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      for (const root of roots) {
+        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+          roots.delete(root);
+      }
+    }
+    if (options.includeCheckout) {
+      for (const root of [
+        ...checkoutAncestors(api, lexical, fs),
+        ...checkoutAncestors(api, physical, fs)
+      ]) {
+        roots.add(root);
+        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+      }
+    }
+    return [...roots];
+  } catch {
+    return;
+  }
+};
+var strictWhich = (command, path, strict, lookup = which) => {
+  const windows = (strict.platform ?? process.platform) === "win32";
+  const api = windows ? win322 : posix;
+  if (!api.isAbsolute(strict.cwd))
+    return null;
+  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  if (excluded === undefined)
+    return null;
+  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
+  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  if (trusted.length === 0)
+    return null;
+  const acceptable = (found) => {
+    if (found === null || !api.isAbsolute(found) || excludedPath(found))
+      return false;
+    if (windows && !found.toLowerCase().endsWith(".exe"))
+      return false;
+    if (strict.which === undefined) {
+      try {
+        const physical = realpathSync2(found);
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+          return false;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (strict.which !== undefined) {
+    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    return acceptable(found) ? found : null;
+  }
+  for (const directory of trusted) {
+    const found = lookup(command, { PATH: directory });
+    if (acceptable(found))
+      return found;
+  }
+  return null;
+};
+var findCommand = (env, command, options, lookup = which) => {
+  const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
+  const path = options?.includeBunBin ? bunBin.value : env[bunBin.key] ?? "";
+  return fromNullishOr(options?.directory !== undefined ? isAbsolute(options.directory) ? whichInDirectory(nodeFileSystem, command, options.directory) : null : options?.strict === undefined ? lookup(command, { PATH: path }) : strictWhich(command, path, options.strict, lookup));
+};
+var EMPTY_BUNFIG = join(dirname(fileURLToPath(import.meta.url)), "empty-bunfig.toml");
+
+class Shell extends Service()("holyagent/Shell") {
+  static live = (env) => {
+    const bunBin = pathWithBunBin({ ...env }, { home: homeDirectory(env), bunInstall: env.BUN_INSTALL });
+    return succeed5(Shell, Shell.of({
+      which: (command, options) => sync2(() => findCommand(env, command, options)),
+      run: (command, args, options) => {
+        const runEnv = options.replaceEnv === true ? definedEnv(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
+        const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
+        const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
+        if (batch !== undefined && !batch.ok)
+          return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
+        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+          cwd: options.cwd,
+          env: runEnv,
+          ...options.replaceEnv === true ? { singleProcess: true } : {}
+        }).pipe(map4((result) => ({
+          exitCode: result.code,
+          stdout: new TextDecoder().decode(result.stdout),
+          stderr: result.stderr
+        })), catchDefect2((error) => succeed6({ exitCode: 127, stdout: "", stderr: String(error) })));
+      }
+    }));
+  };
+}
+
+var empty3 = () => new ReadableStream({ start: (controller) => controller.close() });
+var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty3();
+var signalCode = (signal) => signal === null ? -1 : 128 + (constants2.signals[signal] ?? 0);
+var spawnProcess = (options) => {
+  const [program = "", ...args] = options.cmd;
+  const stdin = options.stdin ?? "ignore";
+  const stdout = options.stdout ?? "pipe";
+  const stderr = options.stderr ?? "inherit";
+  const env = options.env === undefined ? undefined : Object.fromEntries(Object.entries(options.env).filter((entry) => entry[1] !== undefined));
+  const bun = bunRuntime();
+  if (bun !== undefined) {
+    const child = bun.spawn({
+      cmd: [program, ...args],
+      ...options.cwd === undefined ? {} : { cwd: options.cwd },
+      ...env === undefined ? {} : { env },
+      stdin,
+      stdout,
+      stderr,
+      ...options.detached === undefined ? {} : { detached: options.detached },
+      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
+    });
+    return {
+      pid: child.pid,
+      exited: child.exited,
+      get exitCode() {
+        return child.exitCode;
+      },
+      get signalCode() {
+        return typeof child.signalCode === "string" ? child.signalCode : null;
+      },
+      stdout: streamOf(child.stdout),
+      stderr: streamOf(child.stderr),
+      kill: (signal) => child.kill(signal),
+      unref: () => child.unref()
+    };
+  }
+  const child = spawn2(program, args, {
+    ...options.cwd === undefined ? {} : { cwd: options.cwd },
+    ...env === undefined ? {} : { env },
+    stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
+    detached: options.detached === true,
+    windowsHide: options.windowsHide === true
+  });
+  child.on("error", () => {});
+  if (child.pid === undefined)
+    throw new Error(`cannot start ${program}`);
+  child.stdin?.on("error", () => {});
+  if (stdin instanceof Uint8Array)
+    child.stdin?.end(stdin);
+  const exited = once(child, "exit").then(([code, signal]) => typeof code === "number" ? code : signalCode(signal), () => 127);
+  return {
+    pid: child.pid,
+    exited,
+    get exitCode() {
+      return child.exitCode;
+    },
+    get signalCode() {
+      return child.signalCode;
+    },
+    stdout: child.stdout === null ? empty3() : streamOf(Readable.toWeb(child.stdout)),
+    stderr: child.stderr === null ? empty3() : streamOf(Readable.toWeb(child.stderr)),
+    kill: (signal) => {
+      child.kill(signal);
+    },
+    unref: () => child.unref()
+  };
+};
+var spawnProcessSync = (cmd, options = {}) => {
+  const [program = "", ...args] = cmd;
+  const bun = bunRuntime();
+  if (bun !== undefined) {
+    const done = bun.spawnSync([program, ...args], {
+      stdin: "ignore",
+      stderr: "ignore",
+      ...options.env === undefined ? {} : { env: { ...options.env } },
+      ...options.cwd === undefined ? {} : { cwd: options.cwd }
+    });
+    return { exitCode: done.exitCode ?? -1, stdout: done.stdout };
+  }
+  const done = spawnSync(program, args, {
+    stdio: ["ignore", "pipe", "ignore"],
+    ...options.env === undefined ? {} : { env: { ...options.env } },
+    ...options.cwd === undefined ? {} : { cwd: options.cwd }
+  });
+  if (done.error !== undefined)
+    throw done.error;
+  return { exitCode: done.status ?? -1, stdout: done.stdout };
+};
+var mainScript = () => bunRuntime()?.main ?? resolve3(process.argv[1] ?? "");
+var cronScheduler = () => {
+  const bun = bunRuntime();
+  if (bun === undefined || typeof bun.cron !== "function")
+    return;
+  return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
+};
+import { existsSync as existsSync4 } from "fs";
+import { dirname as dirname4, isAbsolute as isAbsolute3, join as join5 } from "path";
+
+import { join as join2 } from "path";
 
 var Role = Literals(["Explorer", "Librarian", "Worker", "Reviewer"]);
 var Task = Literals([
@@ -6718,7 +7255,7 @@ var caseInsensitive = (names, what) => String5.pipe(decodeTo2(names, {
     const found = names.literals.find((name) => name.toLowerCase() === given.trim().toLowerCase());
     return found === undefined ? fail5(new InvalidValue({
       message: `${what} "${given}" is not known; use one of ${names.literals.join(", ")} (case does not matter)`
-    }, given)) : succeed5(found);
+    }, given)) : succeed6(found);
   }),
   encode: transform((name) => name)
 }));
@@ -6804,32 +7341,32 @@ var TRACKED_STATE_PATHSPEC = [
   `:(exclude)${STATE_DIRECTORY}/${CONFIG_FILE}`
 ];
 
-import { homedir } from "os";
-var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
-var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
+import { homedir as homedir2 } from "os";
+var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
+var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
 
 var HOME_VARIABLE = "HOLYAGENT_HOME";
-var holyagentHome = (env) => firstNonEmpty(env[HOME_VARIABLE]?.trim());
-var userConfigFile = (env) => join(holyagentHome(env) ?? homeDirectory(env), STATE_DIRECTORY, CONFIG_FILE);
+var holyagentHome = (env) => firstNonEmpty2(env[HOME_VARIABLE]?.trim());
+var userConfigFile = (env) => join2(holyagentHome(env) ?? homeDirectory2(env), STATE_DIRECTORY, CONFIG_FILE);
 
 import {
   appendFileSync,
-  existsSync as existsSync2,
+  existsSync as existsSync3,
   linkSync,
   mkdirSync,
-  readdirSync as readdirSync2,
+  readdirSync as readdirSync3,
   readFileSync,
   renameSync,
   rmdirSync,
   rmSync,
   writeFileSync
 } from "fs";
-import { homedir as homedir3 } from "os";
-import { dirname as dirname2, join as join3 } from "path";
+import { homedir as homedir4 } from "os";
+import { dirname as dirname3, join as join4 } from "path";
 
-import { existsSync, lstatSync, readdirSync } from "fs";
-import { homedir as homedir2 } from "os";
-import { dirname, isAbsolute, join as join2, resolve as resolve3 } from "path";
+import { existsSync as existsSync2, lstatSync as lstatSync2, readdirSync as readdirSync2 } from "fs";
+import { homedir as homedir3 } from "os";
+import { dirname as dirname2, isAbsolute as isAbsolute2, join as join3, resolve as resolve4 } from "path";
 var HARNESSES = ["claude", "pi", "codex"];
 var EVENTS_FOLDER = "events";
 var DEFAULT_CLAUDE_DATA = "holyagent";
@@ -6842,52 +7379,52 @@ var harnessOf = (env) => {
   const host = set(env.HOLYAGENT_HOST);
   return host === "pi" || host === "codex" ? host : "claude";
 };
-var isFolder = (path) => runSync2(try_2(() => lstatSync(path)).pipe(map4((stat) => stat.isDirectory() && !stat.isSymbolicLink()), orElseSucceed2(() => false)));
+var isFolder = (path) => runSync2(try_2(() => lstatSync2(path)).pipe(map4((stat) => stat.isDirectory() && !stat.isSymbolicLink()), orElseSucceed2(() => false)));
 var localTelemetryFolder = (cwd, env) => {
   const project = set(env.CLAUDE_PROJECT_DIR);
-  for (const start of [cwd, ...project !== undefined && isAbsolute(project) ? [project] : []]) {
-    for (let directory = resolve3(start);; directory = dirname(directory)) {
-      const folder = join2(directory, LOCAL_TELEMETRY_FOLDER);
+  for (const start of [cwd, ...project !== undefined && isAbsolute2(project) ? [project] : []]) {
+    for (let directory = resolve4(start);; directory = dirname2(directory)) {
+      const folder = join3(directory, LOCAL_TELEMETRY_FOLDER);
       if (isFolder(folder))
         return folder;
-      if (dirname(directory) === directory)
+      if (dirname2(directory) === directory)
         break;
     }
   }
   return;
 };
 var hooksData = (claude) => {
-  const plugins = join2(claude, "plugins", "data");
-  const rank = (folder) => existsSync(join2(folder, ".git")) || existsSync(join2(folder, "push.json")) ? 2 : existsSync(join2(folder, "machine.json")) ? 1 : 0;
-  const found = runSync2(try_2(() => readdirSync(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join2(plugins, name)).map((data) => ({ data, rank: rank(join2(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
+  const plugins = join3(claude, "plugins", "data");
+  const rank = (folder) => existsSync2(join3(folder, ".git")) || existsSync2(join3(folder, "push.json")) ? 2 : existsSync2(join3(folder, "machine.json")) ? 1 : 0;
+  const found = runSync2(try_2(() => readdirSync2(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name)).map((data) => ({ data, rank: rank(join3(data, "telemetry")) })).filter((candidate) => candidate.rank > 0).toSorted((a, b) => b.rank - a.rank)[0])));
   return found?.data;
 };
 var claudeData = (env, script, search = true) => {
   const given = set(env.CLAUDE_PLUGIN_DATA);
-  if (given !== undefined && isAbsolute(given))
+  if (given !== undefined && isAbsolute2(given))
     return given;
   const cached = /^(?<claude>.*)[\\/]plugins[\\/]cache[\\/](?<marketplace>[^\\/]+)[\\/](?<plugin>[^\\/]+)[\\/][^\\/]+[\\/]scripts[\\/][^\\/]+$/.exec(script)?.groups;
   if (cached?.claude !== undefined)
-    return join2(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
-  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join2(set(env.HOME) ?? homedir2(), ".claude");
-  return (search ? hooksData(claude) : undefined) ?? join2(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
+    return join3(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
+  const claude = set(env.CLAUDE_CONFIG_DIR) ?? join3(set(env.HOME) ?? homedir3(), ".claude");
+  return (search ? hooksData(claude) : undefined) ?? join3(claude, "plugins", "data", DEFAULT_CLAUDE_DATA);
 };
 var telemetryFolder = (harness, env, script) => {
   if (harness === "claude")
-    return join2(claudeData(env, script), "telemetry");
+    return join3(claudeData(env, script), "telemetry");
   return otherFolder(harness, env);
 };
-var claudeDefaultFolder = (env) => join2(claudeData(env, "", false), "telemetry");
+var claudeDefaultFolder = (env) => join3(claudeData(env, "", false), "telemetry");
 var otherFolder = (harness, env) => {
-  const home = set(env.HOME) ?? homedir2();
+  const home = set(env.HOME) ?? homedir3();
   const given = set(harness === "codex" ? env.CODEX_HOME : env.PI_CODING_AGENT_DIR);
-  const folder = given !== undefined ? resolve3(given) : harness === "codex" ? join2(home, ".codex") : join2(home, ".pi", "agent");
-  return join2(folder, "holyagent", "telemetry");
+  const folder = given !== undefined ? resolve4(given) : harness === "codex" ? join3(home, ".codex") : join3(home, ".pi", "agent");
+  return join3(folder, "holyagent", "telemetry");
 };
 
 var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
-var sizeOf = (path) => Bun.file(path).size;
+var sizeOf = (path) => fileSize(path);
 
 var MACHINE_FILE = "machine.json";
 var MACHINE_ID = /^[0-9a-f]{12}$/;
@@ -6903,7 +7440,7 @@ var MachineFile = Struct({
 var decodeFile = decodeUnknownOption2(fromJsonString2(MachineFile), {
   onExcessProperty: "error"
 });
-var sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join3(dirname2(userConfigFile(env)), "telemetry", MACHINE_FILE);
+var sharedMachineFile = (env) => (holyagentHome(env) ?? firstNonEmpty2(env["HOME"], env["USERPROFILE"])) === undefined ? undefined : join4(dirname3(userConfigFile(env)), "telemetry", MACHINE_FILE);
 var readIdFile = (file) => try_2(() => readFileSync(file, "utf8")).pipe(map4((text) => {
   const decoded = decodeFile(text);
   return decoded._tag === "Some" ? decoded.value.id : undefined;
@@ -6927,31 +7464,31 @@ var place = (file, id, replace = false) => {
   });
   return try_2({
     try: () => {
-      mkdirSync(dirname2(file), { recursive: true });
+      mkdirSync(dirname3(file), { recursive: true });
       writeFileSync(temporary, body);
     },
     catch: (cause) => new MachineFailed({ detail: String(cause) })
-  }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed5(known) : existsSync2(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
+  }).pipe(andThen2(replace ? overwrite : put), map4(() => id), catch_2((failure) => readIdFile(file).pipe(flatMap2((known) => known !== undefined ? succeed6(known) : existsSync3(file) ? as2(overwrite, id) : fail5(failure)))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
 var moveRuns = (folder, from, to) => try_2(() => {
-  const source = join3(folder, EVENTS_FOLDER, from);
-  if (!existsSync2(source))
+  const source = join4(folder, EVENTS_FOLDER, from);
+  if (!existsSync3(source))
     return [];
-  mkdirSync(join3(folder, EVENTS_FOLDER, to), { recursive: true });
-  return readdirSync2(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join3(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
+  mkdirSync(join4(folder, EVENTS_FOLDER, to), { recursive: true });
+  return readdirSync3(source, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+}).pipe(flatMap2((names) => forEach2(names, (name) => moveRun(folder, from, to, name), { discard: true })), andThen2(try_2(() => rmdirSync(join4(folder, EVENTS_FOLDER, from))).pipe(ignore2)));
 var moveRun = (folder, from, to, name) => {
-  const file = join3(folder, EVENTS_FOLDER, from, name);
-  const into = join3(folder, EVENTS_FOLDER, to, name);
+  const file = join4(folder, EVENTS_FOLDER, from, name);
+  const into = join4(folder, EVENTS_FOLDER, to, name);
   if (name === MACHINE_META_FILE)
     return try_2(() => rmSync(file, { force: true }));
   if (!name.endsWith(".jsonl"))
     return void_3;
-  if (!existsSync2(into))
+  if (!existsSync3(into))
     return try_2(() => renameSync(file, into));
   if (sizeOf(file) + sizeOf(into) > MAX_FILE_BYTES)
     return void_3;
-  const claim = join3(folder, `.joining-${process.pid}-${newId()}`);
+  const claim = join4(folder, `.joining-${process.pid}-${newId()}`);
   return try_2(() => renameSync(file, claim)).pipe(andThen2(try_2(() => {
     const text = readFileSync(claim, "utf8");
     appendFileSync(into, text.endsWith(`
@@ -6960,9 +7497,9 @@ var moveRun = (folder, from, to, name) => {
   }).pipe(tapError2(() => try_2(() => renameSync(claim, file)).pipe(ignore2)))), andThen2(try_2(() => rmSync(claim, { force: true })).pipe(ignore2)));
 };
 var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
-  const local = join3(folder, MACHINE_FILE);
+  const local = join4(folder, MACHINE_FILE);
   const own = yield* readIdFile(local);
-  const alone = () => own === undefined ? place(local, newId()) : succeed5(own);
+  const alone = () => own === undefined ? place(local, newId()) : succeed6(own);
   if (shared === undefined)
     return yield* alone();
   const common = yield* readIdFile(shared);
@@ -6980,17 +7517,17 @@ var ensureMachineId = (folder, shared, preferred) => gen2(function* () {
   }
   return stands;
 });
-var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed5(undefined) : gen2(function* () {
-  const plugins = join3(firstNonEmpty(env["CLAUDE_CONFIG_DIR"]) ?? join3(firstNonEmpty(env["HOME"]) ?? homedir3(), ".claude"), "plugins", "data");
-  const named = try_2(() => readdirSync2(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join3(plugins, name, "telemetry"))));
+var claudeMachineId = (env) => harnessOf(env) === "claude" ? succeed6(undefined) : gen2(function* () {
+  const plugins = join4(firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? join4(firstNonEmpty2(env["HOME"]) ?? homedir4(), ".claude"), "plugins", "data");
+  const named = try_2(() => readdirSync3(plugins)).pipe(orElseSucceed2(() => []), map4((names) => names.filter((name) => name === "holyagent" || name.startsWith("holyagent-")).toSorted().map((name) => join4(plugins, name, "telemetry"))));
   const folders = [claudeDefaultFolder(env), ...yield* named];
   const found = [];
   for (const candidate of folders) {
-    const id = yield* readIdFile(join3(candidate, MACHINE_FILE));
+    const id = yield* readIdFile(join4(candidate, MACHINE_FILE));
     if (id !== undefined)
       found.push({
         id,
-        used: existsSync2(join3(candidate, ".git")) || existsSync2(join3(candidate, EVENTS_FOLDER))
+        used: existsSync3(join4(candidate, ".git")) || existsSync3(join4(candidate, EVENTS_FOLDER))
       });
   }
   return (found.find(({ used }) => used) ?? found[0])?.id;
@@ -6999,17 +7536,17 @@ var MACHINE_META_FILE = "meta.json";
 
 var userTelemetryFolder = (env) => {
   const given = holyagentHome(env);
-  if (given !== undefined && !isAbsolute2(given))
+  if (given !== undefined && !isAbsolute3(given))
     return;
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : dirname3(machine);
+  return machine === undefined ? undefined : dirname4(machine);
 };
 var CLOUD_FILE = "cloud.json";
 var inCloud = (env) => {
   if (env["CLAUDE_CODE_REMOTE"] === "true")
     return true;
   const folder = userTelemetryFolder(env);
-  return folder !== undefined && existsSync3(join4(folder, CLOUD_FILE));
+  return folder !== undefined && existsSync4(join5(folder, CLOUD_FILE));
 };
 
 var ERROR_NAMES = [
@@ -7117,31 +7654,26 @@ var errorName = (tag) => NAMES.has(tag) ? tag : UNLISTED_ERROR;
 
 import {
   closeSync,
-  constants,
+  constants as constants3,
   fchmodSync,
   fstatSync,
-  lstatSync as lstatSync2,
+  lstatSync as lstatSync3,
   mkdirSync as mkdirSync2,
   openSync,
-  readdirSync as readdirSync3,
+  readdirSync as readdirSync4,
   readFileSync as readFileSync2,
-  realpathSync
+  realpathSync as realpathSync3
 } from "fs";
 import { userInfo } from "os";
-import { join as join5, resolve as resolve4 } from "path";
-
-import { homedir as homedir4 } from "os";
-var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
-var homeDirectory2 = (env, fallback = homedir4) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
+import { join as join6, resolve as resolve5 } from "path";
 var SCHEDULE_FILE = "schedule.json";
 class Cron extends Service()("holyagent/Cron") {
 }
-var liveCron = Object.assign((script, pattern, title) => Bun.cron(script, pattern, title), { remove: (title) => Bun.cron.remove(title) });
 var NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again";
 var FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled";
 var passwdEntry = (uid) => {
   const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
-  const done = Bun.spawnSync(command, { stdin: "ignore", stderr: "ignore", env: {} });
+  const done = spawnProcessSync(command, { env: {} });
   return done.exitCode === 0 ? done.stdout.toString().trim().split(`
 `)[0]?.split(":") : undefined;
 };
@@ -7152,7 +7684,7 @@ var accountHome = () => {
     }));
   const uid = process.getuid?.();
   if (uid === undefined)
-    return succeed5(undefined);
+    return succeed6(undefined);
   const inFile = try_2(() => readFileSync2("/etc/passwd", "utf8").split(`
 `).map((line) => line.split(":")).find((fields) => fields[2] === String(uid))?.[5]).pipe(orElseSucceed2(() => {
     return;
@@ -7161,15 +7693,15 @@ var accountHome = () => {
   const inDatabase = try_2(() => passwdEntry(uid)?.[home]).pipe(orElseSucceed2(() => {
     return;
   }));
-  return flatMap2(process.platform === "darwin" ? succeed5(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed5(found));
+  return flatMap2(process.platform === "darwin" ? succeed6(undefined) : inFile, (found) => found === undefined || found === "" ? inDatabase : succeed6(found));
 };
 var ownsHome = (env) => {
   if (holyagentHome(env) !== undefined)
-    return succeed5(false);
-  const canonical = (folder) => try_2(() => realpathSync(folder)).pipe(orElseSucceed2(() => resolve4(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
-  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed5(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
+    return succeed6(false);
+  const canonical = (folder) => try_2(() => realpathSync3(folder)).pipe(orElseSucceed2(() => resolve5(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
 };
-var narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)), (descriptor) => try_2(() => {
+var narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants3.O_RDONLY | constants3.O_NOFOLLOW | constants3.O_NONBLOCK)), (descriptor) => try_2(() => {
   const stat = fstatSync(descriptor);
   if (kind === "file" ? !stat.isFile() : !stat.isDirectory())
     return;
@@ -7179,7 +7711,7 @@ var narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, con
     fchmodSync(descriptor, stat.mode & 448 | (kind === "file" ? 384 : 448));
 }), (descriptor) => try_2(() => closeSync(descriptor)).pipe(ignore2)).pipe(ignore2);
 var ownFolder = (folder) => try_2(() => {
-  const stat = lstatSync2(folder);
+  const stat = lstatSync3(folder);
   return stat.isDirectory() && stat.uid === process.getuid?.();
 }).pipe(orElseSucceed2(() => false));
 var secureFolder = (folder) => gen2(function* () {
@@ -7189,8 +7721,8 @@ var secureFolder = (folder) => gen2(function* () {
   if (process.platform === "win32" || !(yield* ownFolder(folder)))
     return;
   yield* narrowed(folder, "folder");
-  const names = yield* try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => []));
-  yield* forEach2(names, (name) => narrowed(join5(folder, name), "file"), {
+  const names = yield* try_2(() => readdirSync4(folder)).pipe(orElseSucceed2(() => []));
+  yield* forEach2(names, (name) => narrowed(join6(folder, name), "file"), {
     discard: true
   });
 });
@@ -7198,13 +7730,14 @@ var cronFor = (env) => gen2(function* () {
   const injected = yield* serviceOption2(Cron);
   if (isSome2(injected))
     return injected.value === undefined ? { refused: NEEDS_BUN } : { cron: injected.value };
-  if (typeof Bun === "undefined" || typeof Bun.cron !== "function")
+  const liveCron = cronScheduler();
+  if (liveCron === undefined)
     return { refused: NEEDS_BUN };
   if (!(yield* ownsHome(env)))
     return { refused: FOREIGN_HOME };
   return { cron: liveCron };
 });
-var registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync2(join5(folder, SCHEDULE_FILE), "utf8"))).pipe(map4((saved) => {
+var registeredMinutes = (folder) => try_2(() => JSON.parse(readFileSync2(join6(folder, SCHEDULE_FILE), "utf8"))).pipe(map4((saved) => {
   const minutes = typeof saved === "object" && saved !== null && "minutes" in saved ? saved.minutes : undefined;
   return typeof minutes === "number" ? minutes : undefined;
 }), orElseSucceed2(() => {
@@ -7252,7 +7785,7 @@ var telemetrySyncInterval = (env) => try_2(() => JSON.parse(readFileSync3(userCo
 var decodeJson = decodeUnknownOption2(fromJsonString2(Unknown2));
 
 import { readFileSync as readFileSync4, rmSync as rmSync2 } from "fs";
-import { dirname as dirname4, join as join6 } from "path";
+import { dirname as dirname5, join as join7 } from "path";
 
 class AtomicWriteFailed extends TaggedError2("AtomicWriteFailed") {
   get message() {
@@ -7313,12 +7846,12 @@ var decodeFile2 = decodeUnknownOption2(fromJsonString2(SharedRemote), {
 });
 var sharedRemoteFile = (env) => {
   const machine = sharedMachineFile(env);
-  return machine === undefined ? undefined : join6(dirname4(machine), SHARED_REMOTE_FILE);
+  return machine === undefined ? undefined : join7(dirname5(machine), SHARED_REMOTE_FILE);
 };
 var readSharedRemote = (env) => {
   const file = sharedRemoteFile(env);
   if (file === undefined)
-    return succeed5(undefined);
+    return succeed6(undefined);
   return try_2(() => readFileSync4(file, "utf8")).pipe(map4((text) => {
     const decoded = decodeFile2(text);
     return isSome2(decoded) && savedRemoteProblem(decoded.value.url) === undefined ? decoded.value.url : undefined;
@@ -7326,9 +7859,9 @@ var readSharedRemote = (env) => {
     return;
   }));
 };
-var hasOrigin = (folder) => try_2(() => readFileSync4(join6(folder, ".git", "config"), "utf8")).pipe(map4((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false));
-var hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed5(true) : readSharedRemote(env).pipe(map4((url) => url !== undefined))));
-var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed5(undefined) : hasOrigin(folder).pipe(map4((has) => has ? undefined : url))));
+var hasOrigin = (folder) => try_2(() => readFileSync4(join7(folder, ".git", "config"), "utf8")).pipe(map4((config) => /^\[remote "origin"\]/m.test(config)), orElseSucceed2(() => false));
+var hasRemote = (folder, env) => hasOrigin(folder).pipe(flatMap2((has) => has ? succeed6(true) : readSharedRemote(env).pipe(map4((url) => url !== undefined))));
+var adoptableRemote = (folder, env) => readSharedRemote(env).pipe(flatMap2((url) => url === undefined ? succeed6(undefined) : hasOrigin(folder).pipe(map4((has) => has ? undefined : url))));
 
 var TELEMETRY_VARIABLE = "HOLYAGENT_TELEMETRY";
 var optedOut = (env) => env[TELEMETRY_VARIABLE]?.trim().toLowerCase() === "off";
@@ -7343,16 +7876,16 @@ var SYNC_COMMAND = "telemetry sync";
 var SCHEDULED_COMMAND = "telemetry scheduled";
 var REGISTER_COMMAND = "telemetry register";
 var REGISTERING_FILE = "registering";
-var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename(dirname5(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
+var startsBackground = ({ harness, command }, folder) => harness === "claude" ? command === SYNC_TRIGGER || command !== SYNC_COMMAND && !command.startsWith(HOOK_PREFIX) && basename(dirname6(folder)) === DEFAULT_CLAUDE_DATA : command !== SYNC_COMMAND;
 var day = (at) => at.slice(0, 10);
 var claimStart = (marker, intervalMs) => try_2(() => {
-  if (existsSync4(marker)) {
-    if (Date.now() - statSync(marker).mtimeMs < intervalMs)
+  if (existsSync5(marker)) {
+    if (Date.now() - statSync3(marker).mtimeMs < intervalMs)
       return false;
     const stale = `${marker}.${process.pid}`;
     renameSync2(marker, stale);
-    const fresh = Date.now() - statSync(stale).mtimeMs < intervalMs;
-    if (fresh && !existsSync4(marker))
+    const fresh = Date.now() - statSync3(stale).mtimeMs < intervalMs;
+    if (fresh && !existsSync5(marker))
       renameSync2(stale, marker);
     else
       rmSync3(stale, { force: true });
@@ -7362,30 +7895,30 @@ var claimStart = (marker, intervalMs) => try_2(() => {
   writeFileSync2(marker, "", { flag: "wx", mode: 384 });
   return true;
 }).pipe(orElseSucceed2(() => false));
-var syncSoon = (folder, context, script) => claimStart(join7(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+var syncSoon = (folder, context, script) => claimStart(join8(folder, SYNCED_FILE), CLOUD_COOLDOWN_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
   cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
   env: { ...context.env, HOLYAGENT_HOST: context.harness },
   stdin: "ignore",
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join7(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
+}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join8(folder, SYNCED_FILE), { force: true })).pipe(ignore2))) : void_3), ignore2);
 var recordRun = (context) => {
   if (optedOut(context.env) || context.command === SCHEDULED_COMMAND || context.command === REGISTER_COMMAND)
     return void_3;
   const local = localTelemetryFolder(context.cwd ?? process.cwd(), context.env);
   if (local !== undefined)
     return ensureMachineId(local).pipe(flatMap2((machine) => write(context, local, machine)), ignore2);
-  const script = context.script ?? Bun.main;
+  const script = context.script ?? mainScript();
   const folder = telemetryFolder(context.harness, context.env, script);
-  if (existsSync4(join7(folder, OFF_FILE)))
+  if (existsSync5(join8(folder, OFF_FILE)))
     return void_3;
   return telemetryFlags(context.env, context.harness).pipe(flatMap2(({ enable, autosync }) => enable ? append(context, folder, script, autosync) : void_3));
 };
 var ADOPT_COMMAND = "telemetry remote";
 var ADOPTING_FILE = "adopting";
 var ADOPT_RETRY_MS = 5 * 60 * 1000;
-var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join7(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => Bun.spawn({
+var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env).pipe(flatMap2((url) => url === undefined ? void_3 : claimStart(join8(folder, ADOPTING_FILE), ADOPT_RETRY_MS).pipe(flatMap2((claimed) => claimed ? try_2(() => spawnProcess({
   cmd: [
     process.execPath,
     ...process.execArgv,
@@ -7399,7 +7932,7 @@ var adoptSoon = (folder, context, script) => adoptableRemote(folder, context.env
   stdout: "ignore",
   stderr: "ignore",
   detached: true
-}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join7(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2);
+}).unref()).pipe(tapError2(() => try_2(() => rmSync3(join8(folder, ADOPTING_FILE), { force: true })).pipe(ignore2))) : void_3))), ignore2);
 var registerSoon = (context, script) => gen2(function* () {
   const user = userTelemetryFolder(context.env);
   if (user === undefined || inCloud(context.env) || !(yield* telemetryAutosyncAny(context.env)))
@@ -7409,11 +7942,11 @@ var registerSoon = (context, script) => gen2(function* () {
     return;
   if ("refused" in (yield* cronFor(context.env)))
     return;
-  const marker = join7(user, REGISTERING_FILE);
+  const marker = join8(user, REGISTERING_FILE);
   yield* secureFolder(user);
   if (!(yield* claimStart(marker, minutes * 60 * 1000)))
     return;
-  yield* try_2(() => Bun.spawn({
+  yield* try_2(() => spawnProcess({
     cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
     env: { ...context.env, HOLYAGENT_HOST: context.harness },
     stdin: "ignore",
@@ -7435,8 +7968,8 @@ var write = (context, folder, machine) => {
     machine,
     ...context.errorTag === undefined ? {} : { error: errorName(context.errorTag) }
   };
-  const directory = join7(folder, EVENTS_FOLDER, machine);
-  const file = join7(directory, `${day(at)}.jsonl`);
+  const directory = join8(folder, EVENTS_FOLDER, machine);
+  const file = join8(directory, `${day(at)}.jsonl`);
   const line = `${JSON.stringify(record)}
 `;
   return try_2(() => appendFileSync2(file, line)).pipe(catch_2(() => try_2(() => {
@@ -7450,16 +7983,16 @@ var decodeLine = decodeUnknownOption2(fromJsonString2(Sent));
 var TAIL_BYTES = 64 * 1024;
 var hasUnsent = (folder, directory, own) => gen2(function* () {
   let ownSeen = false;
-  const sent = yield* try_2(() => statSync(join7(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
-  const files = yield* try_2(() => readdirSync4(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join7(directory, name))).pipe(orElseSucceed2(() => []));
+  const sent = yield* try_2(() => statSync3(join8(folder, SENT_FILE)).mtimeMs).pipe(orElseSucceed2(() => 0));
+  const files = yield* try_2(() => readdirSync5(directory).filter((name) => name.endsWith(".jsonl")).toSorted().slice(-2).map((name) => join8(directory, name))).pipe(orElseSucceed2(() => []));
   for (const file of files) {
     const size = yield* try_2(() => {
-      const { mtimeMs, size } = statSync(file);
+      const { mtimeMs, size } = statSync3(file);
       return mtimeMs > sent ? size : 0;
     }).pipe(orElseSucceed2(() => 0));
     if (size === 0)
       continue;
-    const tail = yield* tryPromise2(() => Bun.file(file).slice(Math.max(0, size - TAIL_BYTES), size).text()).pipe(orElseSucceed2(() => ""));
+    const tail = yield* tryPromise2(() => readByteRange(file, Math.max(0, size - TAIL_BYTES), size).then((bytes) => new TextDecoder().decode(bytes))).pipe(orElseSucceed2(() => ""));
     const found = tail.split(`
 `).some((text) => {
       if (text === own && !ownSeen) {
@@ -7475,7 +8008,7 @@ var hasUnsent = (folder, directory, own) => gen2(function* () {
   return false;
 });
 var endsTurn = ({ harness, command }) => harness === "claude" ? command === STOP_HOOK : harness === "codex" && command !== SYNC_COMMAND;
-var cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap2((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed5(false)), flatMap2((unsent) => unsent ? syncSoon(folder, context, script) : void_3)) : void_3;
+var cloudSync = (context, folder, script, directory, own) => endsTurn(context) && inCloud(context.env) ? hasRemote(folder, context.env).pipe(flatMap2((somewhere) => somewhere ? hasUnsent(folder, directory, own) : succeed6(false)), flatMap2((unsent) => unsent ? syncSoon(folder, context, script) : void_3)) : void_3;
 
 class Usage extends TaggedError2("Usage") {
 }
@@ -7716,7 +8249,7 @@ var Payload = Struct({
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
-  try: () => Bun.stdin.text(),
+  try: () => readStdin(),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail2(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
@@ -7728,7 +8261,7 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   errorTag: undefined
 })), catch_2((error) => {
   const { tag, message } = describeFailure(error);
-  return succeed5({
+  return succeed6({
     stdout: "",
     stderr: `holyagent hook ${name}: ${message}
 `,
@@ -7748,9 +8281,9 @@ var runHookEntry = (name, reply) => runPromise2(stdin.pipe(nonBlank, flatMap2(de
   env: process.env
 }))));
 
-import { lstat, mkdir, open, rm, writeFile } from "fs/promises";
+import { lstat as lstat2, mkdir as mkdir3, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
 import { tmpdir, userInfo as userInfo2 } from "os";
-import { join as join8 } from "path";
+import { join as join9 } from "path";
 
 class StateIo extends TaggedError2("StateIo") {
   get message() {
@@ -7787,29 +8320,29 @@ var hasCode = (cause, code) => typeof cause === "object" && cause !== null && ("
 
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join8(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
-var markerOf = (sessionId) => join8(markers(), sessionId);
+var markers = () => join9(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markerOf = (sessionId) => join9(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();
   const uid = process.getuid?.();
-  return io(folder, () => mkdir(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
+  return io(folder, () => mkdir3(folder, { recursive: true, mode: 448 })).pipe(andThen2(io(folder, () => lstat2(folder))), filterOrFail2((found) => found.isDirectory() && (uid === undefined || found.uid === uid && (found.mode & 18) === 0), () => new StateIo({
     path: folder,
     cause: new Error("not a private directory owned by the current user")
   })));
 };
-var create = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed5(false)));
+var create = (sessionId) => ensureMarkers().pipe(andThen2(io(markerOf(sessionId), () => open3(markerOf(sessionId), "wx").then((file) => file.close()))), as2(true), catchIf2((error) => error.path === markerOf(sessionId) && hasCode(error.cause, "EEXIST"), () => succeed6(false)));
 var claimRulesDelivery = create;
 var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
 var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => {
   const file = startedOf(sessionId);
-  return ensureMarkers().pipe(andThen2(io(file, () => Bun.file(file).slice(0, STARTED_BYTES).text())), map4((text) => text.trim() || undefined), orElseSucceed2(() => {
+  return ensureMarkers().pipe(andThen2(io(file, () => readTextPrefix(file, STARTED_BYTES))), map4((text) => text.trim() || undefined), orElseSucceed2(() => {
     return;
   }));
 };
 
-import { readdir, readFile } from "fs/promises";
-import { basename as basename2, dirname as dirname6, join as join9 } from "path";
+import { readdir, readFile as readFile3 } from "fs/promises";
+import { basename as basename2, dirname as dirname7, join as join10 } from "path";
 var VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 var LONGEST_VERSION = 64;
 var isVersion = (text) => text !== undefined && text.length <= LONGEST_VERSION && VERSION.test(text);
@@ -7847,7 +8380,7 @@ var compareVersions = (left, right) => {
   return Math.sign(first.length - second.length);
 };
 var newestVersion = (names) => names.filter(isVersion).reduce((newest, name) => newest === undefined || compareVersions(name, newest) > 0 ? name : newest, undefined);
-var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename2(root)) ? succeed5(undefined) : tryPromise2(() => readdir(dirname6(root), { withFileTypes: true })).pipe(map4((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
+var newestInstalledVersion = (root) => root === undefined || root === "" || !isVersion(basename2(root)) ? succeed6(undefined) : tryPromise2(() => readdir(dirname7(root), { withFileTypes: true })).pipe(map4((entries) => newestVersion(entries.filter((entry) => !entry.isFile()).map((entry) => entry.name))), orElseSucceed2(() => {
   return;
 }));
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
@@ -7964,7 +8497,7 @@ var rootRulesReply = (payload, env) => {
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;
   const sessionId = payload.session_id;
   if (!(event === "UserPromptSubmit" || event === "PreToolUse" && cloud !== undefined) || !isMainThread(payload) || !isSessionId(sessionId))
-    return succeed5("");
+    return succeed6("");
   return gen2(function* () {
     const rules = core !== undefined && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? core : undefined;
     const update = event === "UserPromptSubmit" ? yield* versionNoticeFor(sessionId, env) : undefined;

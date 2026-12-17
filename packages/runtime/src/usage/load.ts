@@ -3,6 +3,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
+import { fileStat, globPaths, readByteRange } from "../../../core/src/platform/index.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
 import { piAgentDirectory } from "../setup/pi-check.ts"
 import { parseClaudeTranscript } from "./claude.ts"
@@ -39,9 +40,7 @@ export interface LoadedSessions {
 // directory with that name is no session file, so it is left out rather than counted unreadable.
 const files = (folder: string): Effect.Effect<ReadonlyArray<string>> =>
   existsSync(folder)
-    ? Effect.try(() => [
-        ...new Bun.Glob("**/*.jsonl").scanSync({ cwd: folder, absolute: true, onlyFiles: false }),
-      ]).pipe(
+    ? Effect.try(() => globPaths("**/*.jsonl", folder)).pipe(
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
         // Each path is checked on its own: one that cannot be measured (a symlink loop, a denied
         // path) stays in the list for the reader to count unreadable, and leaves the rest intact.
@@ -63,13 +62,9 @@ const files = (folder: string): Effect.Effect<ReadonlyArray<string>> =>
  */
 const readText = (file: string, maxBytes: number): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
-    const stat = yield* Effect.tryPromise(() => Bun.file(file).stat())
+    const stat = yield* Effect.tryPromise(() => fileStat(file))
     if (!stat.isFile() || stat.size > maxBytes) return undefined
-    const bytes = yield* Effect.tryPromise(() =>
-      Bun.file(file)
-        .slice(0, maxBytes + 1)
-        .bytes(),
-    )
+    const bytes = yield* Effect.tryPromise(() => readByteRange(file, 0, maxBytes + 1))
     return bytes.byteLength > maxBytes ? undefined : new TextDecoder().decode(bytes)
   }).pipe(Effect.orElseSucceed((): string | undefined => undefined))
 

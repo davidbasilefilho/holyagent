@@ -3,11 +3,12 @@ import { join } from "node:path"
 
 import { Schema } from "effect"
 
+import { TUI_MANIFEST_NAME } from "./files.ts"
+
 /** The packages the setup interface runs on, which setup installs on first use. */
 export const TUI_PACKAGE_NAMES = ["@opentui/core", "@opentui/solid", "solid-js"] as const
 
-/** The name of the package.json that setup writes beside the lockfile it installs from. */
-export const TUI_MANIFEST_NAME = "holyagent-setup-tui"
+export { TUI_MANIFEST_NAME }
 
 const Dependencies = Schema.optional(Schema.Record(Schema.String, Schema.String))
 

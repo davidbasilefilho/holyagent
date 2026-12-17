@@ -13,6 +13,7 @@ import { basename, dirname, join } from "node:path"
 import { Effect, Schema } from "effect"
 
 import { version } from "../../../../package.json" with { type: "json" }
+import { mainScript, readByteRange, spawnProcess } from "../../../core/src/platform/index.ts"
 import { inCloud, userTelemetryFolder } from "./cloud.ts"
 import { errorName } from "./errors.ts"
 import {
@@ -213,7 +214,7 @@ const syncSoon = (folder: string, context: RunContext, script: string) =>
     Effect.flatMap((claimed) =>
       claimed
         ? Effect.try(() =>
-            Bun.spawn({
+            spawnProcess({
               cmd: [process.execPath, ...process.execArgv, script, "telemetry", "sync"],
               env: { ...context.env, HOLYAGENT_HOST: context.harness },
               stdin: "ignore",
@@ -265,7 +266,7 @@ export const recordRun = (context: RunContext): Effect.Effect<void> => {
       Effect.flatMap((machine) => write(context, local, machine)),
       Effect.ignore,
     )
-  const script = context.script ?? Bun.main
+  const script = context.script ?? mainScript()
   const folder = telemetryFolder(context.harness, context.env, script)
   if (existsSync(join(folder, OFF_FILE))) return Effect.void
   // One read of the user config gives both settings.
@@ -306,7 +307,7 @@ const adoptSoon = (folder: string, context: RunContext, script: string) =>
             Effect.flatMap((claimed) =>
               claimed
                 ? Effect.try(() =>
-                    Bun.spawn({
+                    spawnProcess({
                       cmd: [
                         process.execPath,
                         ...process.execArgv,
@@ -361,7 +362,7 @@ const registerSoon = (context: RunContext, script: string) =>
     yield* secureFolder(user)
     if (!(yield* claimStart(marker, minutes * 60 * 1000))) return
     yield* Effect.try(() =>
-      Bun.spawn({
+      spawnProcess({
         cmd: [process.execPath, ...process.execArgv, script, ...REGISTER_COMMAND.split(" ")],
         env: { ...context.env, HOLYAGENT_HOST: context.harness },
         stdin: "ignore",
@@ -466,9 +467,9 @@ const hasUnsent = (folder: string, directory: string, own: string): Effect.Effec
       }).pipe(Effect.orElseSucceed(() => 0))
       if (size === 0) continue
       const tail = yield* Effect.tryPromise(() =>
-        Bun.file(file)
-          .slice(Math.max(0, size - TAIL_BYTES), size)
-          .text(),
+        readByteRange(file, Math.max(0, size - TAIL_BYTES), size).then((bytes) =>
+          new TextDecoder().decode(bytes),
+        ),
       ).pipe(Effect.orElseSucceed(() => ""))
       const found = tail.split("\n").some((text) => {
         if (text === own && !ownSeen) {

@@ -4,6 +4,7 @@ import { join } from "node:path"
 
 import { Data, Deferred, Effect, Option, type Scope } from "effect"
 
+import { readText, spawnProcess, type Subprocess } from "../../../core/src/platform/index.ts"
 import { definedEnv, type Env } from "../setup/environment.ts"
 import { killGroup } from "../state/tree.ts"
 
@@ -330,7 +331,7 @@ const reason = (cause: unknown) => (cause instanceof Error ? cause.message : Str
 // Asks the process group the child leads to end. Nothing is signalled when the pid is not a real
 // child's: a pid of 0 or 1 would make the negative one reach every process the user may signal. A
 // group that is already empty answers ESRCH, which is ignored.
-const terminateGroup = (child: Pick<Bun.Subprocess, "pid">) =>
+const terminateGroup = (child: Pick<Subprocess, "pid">) =>
   Effect.try(() => {
     if (Number.isInteger(child.pid) && child.pid > 1) process.kill(-child.pid, "SIGTERM")
   }).pipe(Effect.ignore)
@@ -348,7 +349,7 @@ const terminateGroup = (child: Pick<Bun.Subprocess, "pid">) =>
  * parameter so a test can stand in for either system.
  */
 export const stopGroup = (
-  child: Pick<Bun.Subprocess, "pid" | "kill" | "exited" | "exitCode">,
+  child: Pick<Subprocess, "pid" | "kill" | "exited" | "exitCode">,
   platform: string = process.platform,
 ) =>
   Effect.gen(function* () {
@@ -372,7 +373,7 @@ export const liveHost: LaunchHost = {
   spawn: (spec) =>
     Effect.try({
       try: () => {
-        const child = Bun.spawn({
+        const child = spawnProcess({
           cmd: [spec.command, ...spec.args],
           env: { ...spec.env },
           stdin: spec.stdio === "inherit" ? "inherit" : "ignore",
@@ -388,7 +389,7 @@ export const liveHost: LaunchHost = {
       catch: (cause) => failed(`cannot start ${spec.command}: ${reason(cause)}`),
     }),
   devToolsPort: (profile) =>
-    Effect.tryPromise(() => Bun.file(join(profile, "DevToolsActivePort")).text()).pipe(
+    Effect.tryPromise(() => readText(join(profile, "DevToolsActivePort"))).pipe(
       Effect.map(parseDevToolsActivePort),
       Effect.orElseSucceed(() => undefined),
     ),

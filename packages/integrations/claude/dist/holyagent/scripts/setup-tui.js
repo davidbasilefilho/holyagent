@@ -8049,78 +8049,6 @@ var Config = Struct({
 });
 var ConfigFile = toEncoded2(Config);
 var defaultConfig = decodeUnknownEffect2(Config)({});
-var browserSubject = (detail, mark) => {
-  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
-    return;
-  if (detail.startsWith("OpenCode Browse: could not run "))
-    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
-  return detail;
-};
-var subjects = (lines, mark) => {
-  const counts = new Map;
-  for (const line of lines) {
-    if (!line.startsWith(mark))
-      continue;
-    const detail = line.slice(mark.length);
-    const [label = ""] = detail.split(": ", 1);
-    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
-    const subject = browserSubject(detail, mark) ?? short;
-    if (subject === "")
-      continue;
-    counts.set(subject, (counts.get(subject) ?? 0) + 1);
-  }
-  return [...counts].map(([item, count]) => count > 1 ? `${item} (${count})` : item);
-};
-var resultHeadline = (ok, dryRun) => {
-  if (dryRun)
-    return ok ? "Dry run finished; nothing was written." : "Dry run found failures.";
-  return ok ? "Setup finished." : "Setup finished with failures.";
-};
-var setupNotice = (line) => {
-  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
-    return "status";
-  if (!line.startsWith("~ "))
-    return;
-  const detail = line.slice(2);
-  if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
-    return "status";
-  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
-    return "next";
-  return "warning";
-};
-var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
-var summarizeResult = (result, dryRun) => {
-  const changes = [
-    ...subjects(result.lines, "+ "),
-    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
-    ...subjects(result.lines.filter(isReplacement), "~ ")
-  ];
-  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
-  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
-  const failures = subjects(result.lines, "! ");
-  const warnings = subjects(linesOf("warning"), "~ ");
-  const next = linesOf("next").map((line) => line.slice(2));
-  if (!result.ok)
-    next.push("Check the failures in the full report before running setup again.");
-  else if (warnings.length > 0)
-    next.push("Check the warnings in the full report.");
-  return [
-    {
-      title: dryRun ? "Planned changes" : "Changes",
-      lines: changes.length === 0 ? ["No changes."] : changes
-    },
-    ...status.length > 0 ? [{ title: "Status", lines: status }] : [],
-    ...failures.length > 0 ? [{ title: "Failures", lines: failures }] : [],
-    ...warnings.length > 0 ? [{ title: "Warnings", lines: warnings }] : [],
-    ...next.length > 0 ? [{ title: "Next steps", lines: next }] : []
-  ];
-};
-
-var FORMAT_CHARACTERS = /\p{Cf}/gu;
-var plain = (text) => Array.from(Bun.stripANSI(text).replaceAll(FORMAT_CHARACTERS, "")).filter((character) => {
-  const code = character.codePointAt(0) ?? 0;
-  return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
-}).join("");
 var segmenter = new Intl.Segmenter;
 var cells = (text) => Bun.stringWidth(text);
 var graphemes = (text) => Array.from(segmenter.segment(text), (part) => part.segment);
@@ -8209,6 +8137,73 @@ var wrapItems = (items, width, separator) => {
     }
   }
   return line === "" ? lines : [...lines, line];
+};
+
+var browserSubject = (detail, mark) => {
+  if (mark !== "~ " && mark !== "! " || !/^(?:OpenCode Browse|ChatGPT browser extension): /i.test(detail))
+    return;
+  if (detail.startsWith("OpenCode Browse: could not run "))
+    return /^OpenCode Browse: could not run [^\r\n]*? \(exit -?\d+\)/.exec(detail)?.[0];
+  return detail;
+};
+var subjects = (lines, mark) => {
+  const counts = new Map;
+  for (const line of lines) {
+    if (!line.startsWith(mark))
+      continue;
+    const detail = line.slice(mark.length);
+    const [label = ""] = detail.split(": ", 1);
+    const [short = ""] = label.split(/ (?:\/|[a-z]:[\\/]|\\\\)/i, 1);
+    const subject = browserSubject(detail, mark) ?? short;
+    if (subject === "")
+      continue;
+    counts.set(subject, (counts.get(subject) ?? 0) + 1);
+  }
+  return [...counts].map(([item, count]) => count > 1 ? `${item} (${count})` : item);
+};
+var resultHeadline = (ok, dryRun) => {
+  if (dryRun)
+    return ok ? "Dry run finished; nothing was written." : "Dry run found failures.";
+  return ok ? "Setup finished." : "Setup finished with failures.";
+};
+var setupNotice = (line) => {
+  if (/^= (?:pi package(?: source)?|pi setup build|pi installed build|Pi model providers|Codex plugin|ChatGPT browser extension|OpenCode Browse): /i.test(line))
+    return "status";
+  if (!line.startsWith("~ "))
+    return;
+  const detail = line.slice(2);
+  if (/^(?:scope|form|setup harness|Codex home|Startup): /i.test(detail))
+    return "status";
+  if (/^(?:Start Codex with this CODEX_HOME\b|If you meant native Codex\b|Restart (?:T3 Code|Pi|Codex)\b|OpenCode Browse: close this screen to |ChatGPT browser extension: pending\b)/i.test(detail))
+    return "next";
+  return "warning";
+};
+var isReplacement = (line) => /^~ [^:]+: replaced .+ with /.test(line);
+var summarizeResult = (result, dryRun) => {
+  const changes = [
+    ...subjects(result.lines, "+ "),
+    ...subjects(result.lines.filter((line) => /: (?:removed|would remove|set to false|would be set to false)\b/.test(line)), "- "),
+    ...subjects(result.lines.filter(isReplacement), "~ ")
+  ];
+  const linesOf = (kind) => result.lines.filter((line) => setupNotice(line) === kind && !isReplacement(line));
+  const status = [...new Set(linesOf("status").map((line) => line.slice(2)))];
+  const failures = subjects(result.lines, "! ");
+  const warnings = subjects(linesOf("warning"), "~ ");
+  const next = linesOf("next").map((line) => line.slice(2));
+  if (!result.ok)
+    next.push("Check the failures in the full report before running setup again.");
+  else if (warnings.length > 0)
+    next.push("Check the warnings in the full report.");
+  return [
+    {
+      title: dryRun ? "Planned changes" : "Changes",
+      lines: changes.length === 0 ? ["No changes."] : changes
+    },
+    ...status.length > 0 ? [{ title: "Status", lines: status }] : [],
+    ...failures.length > 0 ? [{ title: "Failures", lines: failures }] : [],
+    ...warnings.length > 0 ? [{ title: "Warnings", lines: warnings }] : [],
+    ...next.length > 0 ? [{ title: "Next steps", lines: next }] : []
+  ];
 };
 
 var inCi = (env) => {
@@ -9359,6 +9354,22 @@ import { For as For2 } from "solid-js";
 
 import { pathToFileURL } from "url";
 import { bold, fg, link as link2, t, TextAttributes } from "@opentui/core";
+
+import { stripVTControlCharacters } from "util";
+
+var bunRuntime = () => globalThis.Bun;
+
+var stripAnsi = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? stripVTControlCharacters(text) : bun.stripANSI(text);
+};
+
+var FORMAT_CHARACTERS = /\p{Cf}/gu;
+var plain = (text) => Array.from(stripAnsi(text).replaceAll(FORMAT_CHARACTERS, "")).filter((character) => {
+  const code = character.codePointAt(0) ?? 0;
+  return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
+}).join("");
+
 var terminalSpan = (text, fg, bold) => {
   const [r, g, b] = fg.toInts();
   return `\x1B[${bold ? "1;" : ""}38;2;${r};${g};${b}m${text}\x1B[0m`;
