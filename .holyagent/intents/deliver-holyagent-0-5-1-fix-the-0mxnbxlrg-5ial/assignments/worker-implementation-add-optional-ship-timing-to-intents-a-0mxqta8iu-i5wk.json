@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0mxqta8iu-i5wk",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "optional Intent ship timing"
+  },
+  "slug": "add-optional-ship-timing-to-intents-a",
+  "objective": "Add optional ship timing to Intents (a specific release, a future release, or whenever), settable from the CLI and native tools, shown in status, and a project setting that makes it required",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Maintainer (verbatim): 'mas isso tem que ser opcional claro. mas nesse repo tem que colocar isso nos intents'",
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only the targeted tests of what you changed; the full suite, build and repo-wide lint and format run in CI."
+  ],
+  "criteria": [
+    {
+      "text": "An Intent can carry an optional ship timing of exactly one of: a specific release version, a future release not yet chosen, or whenever (no priority); intent create and intent update set and clear it; an Intent without it decodes and behaves as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A project setting, off by default, makes ship timing required: intent create without it fails with a tagged error that names the accepted values, and status marks open Intents that lack it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Ship timing appears in intent show, intent list, status and the SessionStart open-Intent lines, and changing it does not move the Intent revision",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "State written with ship timing does not break reading by the state-compatibility path the repository already uses for new optional fields",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Targeted tests cover decode with and without the field, invalid values, set and clear, the required setting on and off, and the display",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Docs and the state-mode skill sources of every family describe the field and the setting; JSDoc on exports; Effect and Schema patterns as AGENTS.md says",
+      "blocking": false,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core",
+    "packages/runtime",
+    "packages/integrations",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:18:54.246Z"
+}
