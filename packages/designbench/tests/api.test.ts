@@ -9,7 +9,7 @@ import { openDb } from "../src/server/d1.ts"
 import type { WorkerEnv } from "../src/server/env.ts"
 import type { SessionUser } from "../src/server/guard.ts"
 import type { LiveMessage } from "../src/server/live.ts"
-import { noteKey, scoreKey, statusKey } from "../src/shared/evaluation.ts"
+import { AUTOMATIC_RULE, noteKey, scoreKey, statusKey } from "../src/shared/evaluation.ts"
 import { CRITERION_IDS } from "../src/shared/rubric.ts"
 import { migratedD1 } from "./d1.ts"
 
@@ -120,7 +120,7 @@ describe("reads need no login", () => {
       allowedLogin: "davidbasilefilho",
       allowedGithubId: MAINTAINER_ID,
       repository: "davidbasilefilho/holyagent",
-      minPermission: "maintain",
+      minPermission: AUTOMATIC_RULE,
       user: null,
       role: "reader",
       canEvaluate: false,
@@ -371,27 +371,36 @@ describe("collaborators of the repository", () => {
     expect((await call("PUT", `/api/scores/${byLogin}`, SCORE_BODY)).status).toBe(400)
   })
 
-  test("by default a push collaborator cannot write, and loses every session at once", async () => {
-    const { call, db, binding } = await setup({ user: collaborator })
+  test("by default a recorded push collaborator writes", async () => {
+    const { call, db } = await setup({ user: collaborator })
+    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
+    expect((await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(200)
+  })
+
+  test("a Worker that names maintain refuses a push collaborator, says so, and drops every session at once", async () => {
+    const { call, db, binding } = await setup({
+      user: collaborator,
+      env: { DESIGNBENCH_MIN_PERMISSION: "maintain" },
+    })
     signedIn(binding)
     await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
     expect(sessionsOf(binding)).toBe(1)
     const refused = await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)
     expect(refused.status).toBe(403)
-    expect((await refused.json()).error).toBe("not-collaborator")
+    const body = await refused.json()
+    expect(body.error).toBe("not-collaborator")
+    expect(body.detail).toContain("maintain access")
     expect(sessionsOf(binding)).toBe(0)
     expect(binding.sqlite.query("SELECT count(*) AS n FROM user").get()).toEqual({ n: 0 })
     expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
     expect(await (await call("GET", "/api/scores")).json()).toEqual([])
+    expect((await (await call("GET", "/api/session")).json()).minPermission).toBe("maintain")
   })
 
-  test("a Worker that names push as the minimum lets a push collaborator write", async () => {
-    const { call, db } = await setup({
-      user: collaborator,
-      env: { DESIGNBENCH_MIN_PERMISSION: "push" },
-    })
-    await Effect.runPromise(recordCollaborator(db, "4242", "Ana-Dev", "push", Date.now()))
-    expect((await call("PUT", `/api/scores/${ANA_ID}`, SCORE_BODY)).status).toBe(200)
+  test("without a named minimum the refusal and the session name the owner rule", async () => {
+    const { call } = await setup({ user: stranger })
+    const refused = await call("PUT", `/api/scores/${SCORE_ID}`, SCORE_BODY)
+    expect((await refused.json()).detail).toContain(AUTOMATIC_RULE)
   })
 
   test("a check older than a minute is asked again; access gone means no write and no session", async () => {

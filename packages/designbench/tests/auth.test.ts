@@ -84,13 +84,15 @@ const GITHUB_TOKEN = "gho_a_real_looking_token"
 
 /**
  * The profile GitHub answers `/user` with, the e-mail it lists for it, and what the account may do
- * on the repository (`pull` when not given: a public repository anyone can read).
+ * on the repository (`pull` when not given: a public repository anyone can read), which an account
+ * of `owner` type owns (`User` when not given).
  */
 interface GithubAccount {
   readonly id: number
   readonly login: string
   readonly email: string
   readonly permission?: "pull" | "triage" | "push" | "maintain" | "admin"
+  readonly owner?: "User" | "Organization"
 }
 
 const originalFetch = globalThis.fetch
@@ -128,6 +130,7 @@ const mockGithub = (account: GithubAccount) => {
       return Response.json({
         id: 1,
         full_name: "davidbasilefilho/holyagent",
+        owner: { login: "davidbasilefilho", type: account.owner ?? "User" },
         permissions: {
           pull: have >= 0,
           triage: have >= 1,
@@ -275,14 +278,66 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect((await call("PUT", `/api/scores/${theirs}`, { body: SCORE, cookie })).status).toBe(400)
   })
 
-  test("a push collaborator is turned away by default and leaves no row", async () => {
+  const ANA = { id: 4242, login: "Ana-Dev", email: "ana@example.test" } as const
+  const collaboratorRows = (binding: Awaited<ReturnType<typeof migratedD1>>) =>
+    binding.sqlite.query("SELECT permission FROM collaborators").all()
+
+  test("by default a push collaborator signs in on a user-owned repository", async () => {
     const binding = await migratedD1()
     const call = workerCall({ DB: binding, ...GITHUB })
-    mockGithub({ id: 4242, login: "Ana-Dev", email: "ana@example.test", permission: "push" })
+    mockGithub({ ...ANA, permission: "push", owner: "User" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(collaboratorRows(binding)).toEqual([{ permission: "push" }])
+    const cookie = cookiesOf(callback)
+    const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
+    expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
+  })
+
+  test("by default a push collaborator is turned away on an organization-owned repository and leaves no row", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ ...ANA, permission: "push", owner: "Organization" })
     const callback = await signInThroughGithub(call)
     expect(callback.headers.get("location")).toContain("error=")
     expect(rowCounts(binding)).toEqual(NO_ROWS)
-    expect(binding.sqlite.query("SELECT count(*) AS n FROM collaborators").get()).toEqual({ n: 0 })
+    expect(collaboratorRows(binding)).toEqual([])
+  })
+
+  test("by default a maintain collaborator signs in on an organization-owned repository", async () => {
+    const binding = await migratedD1()
+    const call = workerCall({ DB: binding, ...GITHUB })
+    mockGithub({ ...ANA, permission: "maintain", owner: "Organization" })
+    const callback = await signInThroughGithub(call)
+    expect(callback.headers.get("location")).toBe("/")
+    expect(collaboratorRows(binding)).toEqual([{ permission: "maintain" }])
+  })
+
+  test("a named minimum overrides the owner rule in both directions", async () => {
+    // push is named: an organization-owned repository lets a push collaborator in.
+    const pushBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "push", owner: "Organization" })
+    const pushed = await signInThroughGithub(
+      workerCall({ DB: pushBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "push" }),
+    )
+    expect(pushed.headers.get("location")).toBe("/")
+    expect(collaboratorRows(pushBinding)).toEqual([{ permission: "push" }])
+    // maintain is named: a user-owned repository turns a push collaborator away.
+    const maintainBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "push", owner: "User" })
+    const refused = await signInThroughGithub(
+      workerCall({ DB: maintainBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "maintain" }),
+    )
+    expect(refused.headers.get("location")).toContain("error=")
+    expect(collaboratorRows(maintainBinding)).toEqual([])
+    // admin is named: a maintain collaborator is turned away on either owner.
+    const adminBinding = await migratedD1()
+    mockGithub({ ...ANA, permission: "maintain", owner: "Organization" })
+    const adminRefused = await signInThroughGithub(
+      workerCall({ DB: adminBinding, ...GITHUB, DESIGNBENCH_MIN_PERMISSION: "admin" }),
+    )
+    expect(adminRefused.headers.get("location")).toContain("error=")
+    expect(collaboratorRows(adminBinding)).toEqual([])
   })
 
   test("a recheck after the minute reads the token through the account row and keeps the collaborator", async () => {
@@ -309,15 +364,23 @@ describe("Better Auth on D1 through Drizzle", () => {
     expect((await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie })).status).toBe(200)
   })
 
-  test("a collaborator whose permission drops below maintain loses every session at the next recheck", async () => {
+  /**
+   * Signs Ana in twice under `before`, then has GitHub answer `after` for a check older than a
+   * minute, and asserts the write is refused and every trace of her is gone.
+   */
+  const losesAccessAtRecheck = async (
+    before: Pick<GithubAccount, "permission" | "owner">,
+    after: Pick<GithubAccount, "permission" | "owner">,
+    env: Partial<WorkerEnv> = {},
+  ) => {
     const binding = await migratedD1()
-    const call = workerCall({ DB: binding, ...GITHUB })
-    mockGithub({ id: 4242, login: "Ana-Dev", email: "ana@example.test", permission: "maintain" })
+    const call = workerCall({ DB: binding, ...GITHUB, ...env })
+    mockGithub({ ...ANA, ...before })
     const first = cookiesOf(await signInThroughGithub(call))
     await signInThroughGithub(call)
     expect(rowCounts(binding)).toEqual({ user: 1, account: 1, session: 2, verification: 0 })
 
-    mockGithub({ id: 4242, login: "Ana-Dev", email: "ana@example.test", permission: "push" })
+    mockGithub({ ...ANA, ...after })
     binding.sqlite.exec(`UPDATE collaborators SET checked_at = ${Date.now() - RECHECK_MS - 1}`)
     const own = scoreKey("4242", "2026-12-web-2", "baseline", 1, "design-system")
     const refused = await call("PUT", `/api/scores/${own}`, { body: SCORE, cookie: first })
@@ -328,6 +391,27 @@ describe("Better Auth on D1 through Drizzle", () => {
       user: null,
       role: "reader",
     })
+  }
+
+  test("a collaborator whose permission drops below push loses every session at the next recheck", async () => {
+    await losesAccessAtRecheck({ permission: "push" }, { permission: "triage" })
+  })
+
+  test("a push collaborator loses every session at the next recheck once an organization owns the repository", async () => {
+    await losesAccessAtRecheck(
+      { permission: "push", owner: "User" },
+      { permission: "push", owner: "Organization" },
+    )
+  })
+
+  test("a named minimum is held at the recheck too: maintain drops a collaborator who fell to push", async () => {
+    await losesAccessAtRecheck(
+      { permission: "maintain" },
+      { permission: "push" },
+      {
+        DESIGNBENCH_MIN_PERMISSION: "maintain",
+      },
+    )
   })
 
   test("an account that may only read or triage is turned away and leaves no row", async () => {

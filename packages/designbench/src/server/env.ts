@@ -52,8 +52,10 @@ export interface WorkerEnv {
    */
   readonly DESIGNBENCH_REPOSITORY?: string | undefined
   /**
-   * The lowest repository permission that may evaluate: `maintain` (the default), `push` or
-   * `admin`.
+   * The lowest repository permission that may evaluate: `push`, `maintain` or `admin`. Unset (or
+   * anything else), it is `push` on a user-owned repository and `maintain` on an organization-owned
+   * one, which is where GitHub has that role; the owner type comes from GitHub's repository
+   * answer.
    */
   readonly DESIGNBENCH_MIN_PERMISSION?: string | undefined
   /** The public address of the site, used for sign-in redirects; the request's own origin if unset. */

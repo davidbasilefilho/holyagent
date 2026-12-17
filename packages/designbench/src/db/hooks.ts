@@ -2,6 +2,7 @@ import { useLiveQuery } from "@tanstack/react-db"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect } from "react"
 
+import { AUTOMATIC_RULE } from "../shared/evaluation.ts"
 import type { SessionInfo } from "../shared/evaluation.ts"
 import { markVisited } from "./client.ts"
 import { useDb } from "./provider.tsx"
@@ -49,7 +50,7 @@ const SIGNED_OUT: SessionInfo = {
   allowedLogin: "",
   allowedGithubId: "",
   repository: "",
-  minPermission: "maintain",
+  minPermission: AUTOMATIC_RULE,
   user: null,
   role: "reader",
   canEvaluate: false,

@@ -174,6 +174,13 @@ export const statusOf = (progress: Progress, stored: StoredStatus | undefined): 
 /** What the account behind a session may do. */
 export type Role = "maintainer" | "collaborator" | "reader"
 
+/**
+ * The rule that applies while the Worker names no minimum permission: `push`, except on a
+ * repository an organization owns, where GitHub has the `maintain` role and the Worker asks for
+ * it.
+ */
+export const AUTOMATIC_RULE = "push (maintain if an organization owns the repository)"
+
 /** What `GET /api/session` tells the page about who is looking. */
 export interface SessionInfo {
   readonly configured: boolean
@@ -183,7 +190,10 @@ export interface SessionInfo {
   readonly allowedGithubId: string
   /** The repository whose collaborators may evaluate, as `owner/name`. */
   readonly repository: string
-  /** The lowest repository permission that evaluates: `maintain` unless the Worker names another. */
+  /**
+   * The rule for the lowest repository permission that evaluates: the one the Worker names, else
+   * {@link AUTOMATIC_RULE}.
+   */
   readonly minPermission: string
   readonly user: {
     readonly name: string

@@ -3,7 +3,13 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import type { GithubProfile as GithubProviderProfile } from "better-auth/social-providers"
 import { Effect } from "effect"
 
-import { fetchPermission, isRecordedCollaborator, meets, recordCollaborator } from "./access.ts"
+import {
+  fetchRepositoryAccess,
+  grantsWrite,
+  isRecordedCollaborator,
+  recordCollaborator,
+  recordedFloor,
+} from "./access.ts"
 import type { Permission } from "./access.ts"
 import type { Db } from "./d1.ts"
 import * as schema from "./schema.ts"
@@ -17,8 +23,11 @@ export interface AuthSettings {
   readonly allowedGithubId: string
   /** The repository whose collaborators may sign in, as `owner/name`. */
   readonly repository: string
-  /** The lowest repository permission that may sign in. */
-  readonly minPermission: Permission
+  /**
+   * The lowest repository permission the Worker names for signing in, or `undefined` to follow the
+   * repository's owner type (see `requiredPermission` in `access.ts`).
+   */
+  readonly explicitMinPermission: Permission | undefined
   readonly githubClientId: string
   readonly githubClientSecret: string
 }
@@ -68,11 +77,11 @@ export const AUTH_ROUTES: ReadonlyArray<readonly [method: string, path: string]>
  * Only the maintainer and the repository's collaborators get rows. The sign-in state rides an
  * encrypted cookie (`storeStateStrategy: "cookie"`), so starting a sign-in writes no row. Reading
  * the profile asks GitHub, with the account's own token and the default scopes, what it may do on
- * {@link AuthSettings.repository}; an account below {@link AuthSettings.minPermission} gets no
- * profile, so the callback fails before any user, account or session row exists, and the
- * user-create hook checks the same again. Accounts are never linked implicitly, and OAuth tokens
- * are stored encrypted. D1 has no interactive transactions, so the adapter runs its statements one
- * after another (`transaction: false`).
+ * {@link AuthSettings.repository}, and who owns it; an account below the lowest write permission
+ * that applies gets no profile, so the callback fails before any user, account or session row
+ * exists, and the user-create hook checks the same again. Accounts are never linked implicitly, and
+ * OAuth tokens are stored encrypted. D1 has no interactive transactions, so the adapter runs its
+ * statements one after another (`transaction: false`).
  */
 export const createAuth = (settings: AuthSettings) =>
   betterAuth({
@@ -99,7 +108,11 @@ export const createAuth = (settings: AuthSettings) =>
             if (typeof githubId !== "string") return false
             if (githubId === settings.allowedGithubId) return undefined
             const allowed = await Effect.runPromise(
-              isRecordedCollaborator(settings.db, githubId, settings.minPermission),
+              isRecordedCollaborator(
+                settings.db,
+                githubId,
+                recordedFloor(settings.explicitMinPermission),
+              ),
             )
             return allowed ? undefined : false
           },
@@ -122,12 +135,18 @@ export const createAuth = (settings: AuthSettings) =>
           if (profile === null) return null
           const githubId = String(profile.id)
           if (githubId !== settings.allowedGithubId) {
-            const permission = await Effect.runPromise(
-              fetchPermission(accessToken, settings.repository),
+            const access = await Effect.runPromise(
+              fetchRepositoryAccess(accessToken, settings.repository),
             )
-            if (!meets(permission, settings.minPermission)) return null
+            if (!grantsWrite(settings.explicitMinPermission, access)) return null
             await Effect.runPromise(
-              recordCollaborator(settings.db, githubId, profile.login, permission, Date.now()),
+              recordCollaborator(
+                settings.db,
+                githubId,
+                profile.login,
+                access.permission,
+                Date.now(),
+              ),
             )
           }
           const emails =

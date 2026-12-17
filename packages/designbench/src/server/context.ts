@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { githubAccountRowId, minPermissionOf, resolveAccess } from "./access.ts"
+import { explicitMinPermission, githubAccountRowId, resolveAccess, ruleOf } from "./access.ts"
 import { createAuth } from "./auth.ts"
 import type { Auth } from "./auth.ts"
 import { openDb } from "./d1.ts"
@@ -113,7 +113,7 @@ export const resolveContext: ContextResolver = (request) =>
       env.DESIGNBENCH_GITHUB_CLIENT_ID,
       allowedId,
       repositoryOf(env),
-      minPermissionOf(env),
+      ruleOf(env),
       secret,
     ].join("\n")
     let auth = authentications.get(cacheKey)
@@ -124,7 +124,7 @@ export const resolveContext: ContextResolver = (request) =>
         baseURL,
         allowedGithubId: allowedId,
         repository: repositoryOf(env),
-        minPermission: minPermissionOf(env),
+        explicitMinPermission: explicitMinPermission(env),
         githubClientId: env.DESIGNBENCH_GITHUB_CLIENT_ID ?? "",
         githubClientSecret: env.DESIGNBENCH_GITHUB_CLIENT_SECRET ?? "",
       })
@@ -175,7 +175,7 @@ export const sessionInfo = (context: RequestContext, request: Request) =>
       allowedLogin: allowedLogin(context.env),
       allowedGithubId: allowedGithubId(context.env),
       repository: repositoryOf(context.env),
-      minPermission: minPermissionOf(context.env),
+      minPermission: ruleOf(context.env),
       user:
         user === null
           ? null

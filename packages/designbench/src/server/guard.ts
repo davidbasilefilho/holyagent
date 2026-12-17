@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { minPermissionOf } from "./access.ts"
+import { ruleOf } from "./access.ts"
 import type { Access } from "./access.ts"
 import { allowedGithubId, githubConfigured, repositoryOf } from "./env.ts"
 import type { WorkerEnv } from "./env.ts"
@@ -63,8 +63,8 @@ export const isMaintainer = (env: WorkerEnv, user: SessionUser | null): boolean 
  * The one check every write goes through. It refuses, in this order: a request that did not come
  * from this site (see {@link fromThisSite}), any write while the GitHub credentials are missing, a
  * request with no session, and an account that is neither the maintainer nor a collaborator with at
- * least the Worker's lowest write permission on the repository (see `access.ts`). Reads never call
- * it.
+ * least the lowest write permission on the repository (see `requiredPermission` in `access.ts`).
+ * Reads never call it.
  */
 export const authorizeWrite = (
   ports: GuardPorts,
@@ -97,7 +97,7 @@ export const authorizeWrite = (
       return yield* new WriteRefused({
         reason: "not-collaborator",
         status: 403,
-        detail: `only collaborators with ${minPermissionOf(ports.env)} access to ${repositoryOf(ports.env)} can evaluate`,
+        detail: `only collaborators with ${ruleOf(ports.env)} access to ${repositoryOf(ports.env)} can evaluate`,
       })
     return { githubId, login, access }
   })
