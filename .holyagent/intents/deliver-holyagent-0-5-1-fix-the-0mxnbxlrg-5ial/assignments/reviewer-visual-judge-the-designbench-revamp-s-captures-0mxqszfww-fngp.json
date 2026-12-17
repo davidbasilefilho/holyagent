@@ -9,7 +9,7 @@
   },
   "slug": "judge-the-designbench-revamp-s-captures",
   "objective": "Judge the designbench revamp's captures against the maintainer's feedback in the brief file and the web-design checklist: composition, alignment, typography hierarchy, density, component consistency and states, the Evaluate surface (design nearly fullscreen, tools over it, gesture annotation, criteria not skippable), the landing page, Rounds and Compare, error card styling, motion evidence where frames show it, and phone layouts",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. The captures are stills taken by the builder; say so where a judgment needs interaction."
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:10:31.284Z"
+  },
   "createdAt": "2026-12-17T00:10:30.609Z"
 }
