@@ -1,6 +1,7 @@
 // The artifact types the site shows. A type's gates and capture sizes live with the benchmark, in
 // its spec; the spec files hold data only and import nothing heavy, so the site reads the same
 // lists the capture wrote its report from.
+import { DESKTOP_SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/desktop-v1.ts"
 import { TUI_SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/tui-v1.ts"
 import { SCALE_ANCHORS } from "../../../../scripts/benchmark/rubrics/web-v1.ts"
 import { isTypeId, typeSpec, TYPES } from "../../../../scripts/benchmark/types/registry.ts"
@@ -33,19 +34,27 @@ export interface TypeInfo {
   readonly label: string
   readonly gates: ReadonlyArray<GateInfo>
   readonly sizes: ReadonlyArray<SizeInfo>
-  /** The size shown first: the widest web width, and the middle terminal. */
+  /** The size shown first: the widest web width, the middle terminal and the middle window. */
   readonly defaultWidth: number
 }
 
 /** The size each type is shown at first. */
-const DEFAULT_WIDTH: Readonly<Record<TypeId, number>> = { web: 1280, tui: 120 }
+const DEFAULT_WIDTH: Readonly<Record<TypeId, number>> = { web: 1280, tui: 120, desktop: 1280 }
 
-/** How a capture size reads: `375 px` for a web width, `80x24` for a terminal. */
+/**
+ * How a capture size reads: `375 px` for a web width, `1280x800 px` for a window, `80x24` for a
+ * terminal.
+ */
 export const sizeLabel = (size: {
   readonly width: number
   readonly height?: number
   readonly unit: "px" | "cell"
-}): string => (size.unit === "cell" ? `${size.width}x${size.height ?? 0}` : `${size.width} px`)
+}): string =>
+  size.unit === "cell"
+    ? `${size.width}x${size.height ?? 0}`
+    : size.height === undefined
+      ? `${size.width} px`
+      : `${size.width}x${size.height} px`
 
 /** A type's gates and sizes, as its spec lists them. */
 export const typeInfo = (type: TypeId): TypeInfo => {
@@ -88,6 +97,7 @@ export const isTerminal = (type: TypeId): boolean => type === "tui"
 const SCALES: Readonly<Record<TypeId, Readonly<Record<0 | 500 | 1000, string>>>> = {
   web: SCALE_ANCHORS,
   tui: TUI_SCALE_ANCHORS,
+  desktop: DESKTOP_SCALE_ANCHORS,
 }
 
 /** The scale anchors of a type's own rubric. */

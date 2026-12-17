@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
+import { TYPES } from "../../../scripts/benchmark/types/registry.ts"
 import { TUI_GATES, TUI_SIZES } from "../../../scripts/benchmark/types/tui/spec.ts"
 import { comparisonOf, previousOf } from "../src/lib/rounds.ts"
 import type { RoundRow } from "../src/shared/data.ts"
-import { sizeOf, typeInfo } from "../src/shared/types.ts"
+import { scaleAnchorsOf, sizeOf, typeInfo } from "../src/shared/types.ts"
 
 const round = (id: string, type: RoundRow["type"], startedAt: string): RoundRow => ({
   id,
@@ -34,6 +35,19 @@ describe("a type's gates and sizes", () => {
       "visions",
     ])
     expect(typeInfo("web").sizes.map((size) => size.label)).toEqual(["375 px", "768 px", "1280 px"])
+  })
+
+  test("a window size reads with its height, and every type opens on one of its own sizes", () => {
+    expect(typeInfo("desktop").sizes.map((size) => size.label)).toEqual([
+      "800x600 px",
+      "1280x800 px",
+      "1680x1050 px",
+    ])
+    for (const type of TYPES) {
+      const info = typeInfo(type)
+      expect(info.sizes.map((size) => size.width)).toContain(info.defaultWidth)
+      expect(Object.keys(scaleAnchorsOf(type))).toEqual(["0", "500", "1000"])
+    }
   })
 
   test("name the size a width asks for, or the type's own default for one it has not", () => {
