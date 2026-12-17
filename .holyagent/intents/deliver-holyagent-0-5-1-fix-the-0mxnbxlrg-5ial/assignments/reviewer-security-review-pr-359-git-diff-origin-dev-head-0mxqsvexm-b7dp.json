@@ -9,7 +9,7 @@
   },
   "slug": "review-pr-359-git-diff-origin-dev-head",
   "objective": "Review PR #359 (git diff origin/dev...HEAD -- packages/designbench in /home/user/holyagent-revamp) at its trust boundaries: GitHub sign-in and the collaborator write rule (src/server/access.ts, auth), the live WebSocket and its Durable Object (src/db/live.ts, the server side, vite.config.ts binding), the sandboxed design iframe and its postMessage protocol (src/frame/agent.ts, protocol.ts, components/evaluate/stage.tsx), and the new /sites/** headers (content-security-policy sandbox, access-control-allow-origin *)",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Read-only. Run only targeted tests (bun test <files>). Make no version-control writes. The designbench writes are bound to GitHub id 39467981 (the maintainer) or collaborators with write access; reads are open."
@@ -30,5 +30,10 @@
   "ownershipPaths": [],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:07:23.329Z"
+  },
   "createdAt": "2026-12-17T00:07:22.714Z"
 }
