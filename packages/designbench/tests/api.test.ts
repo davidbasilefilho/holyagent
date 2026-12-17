@@ -345,9 +345,9 @@ describe("collaborators of the repository", () => {
     expect(refused.status).toBe(403)
     expect((await refused.json()).error).toBe("not-collaborator")
 
-    const later = Date.now() + RECHECK_MS + 1
-    const stale = await setup({ user: collaborator, now: () => later })
-    await Effect.runPromise(recordCollaborator(stale.db, "4242", "Ana-Dev", "push", Date.now()))
+    const checkedAt = Date.now()
+    const stale = await setup({ user: collaborator, now: () => checkedAt + RECHECK_MS + 1 })
+    await Effect.runPromise(recordCollaborator(stale.db, "4242", "Ana-Dev", "push", checkedAt))
     expect((await stale.call("PUT", `/api/scores/${id}`, SCORE_BODY)).status).toBe(403)
     // The account that lost its access is forgotten, so the next write does not even ask.
     expect((await stale.call("GET", "/api/session")).status).toBe(200)
