@@ -9,7 +9,7 @@
   },
   "slug": "fix-on-pr-359-the-security-review-s",
   "objective": "Fix on PR #359 the security review's findings and the visual review's findings, and apply the maintainer's edit-access answer. Security: B1 accept the live broadcast only on the internal Worker call (internal host, no Upgrade header) and refuse non-GET requests carrying Upgrade, with a serveLive regression test; N1 validate the pick message shape in isFromFrame; N2 fix getAccessToken to use the Better Auth account row (or providerId selection) so collaborator rechecks work; N3 key evaluator rows by GitHub id, not login; N4 check Origin on live upgrades. Edit access (maintainer's answer 'Require maintain'): DESIGNBENCH_MIN_PERMISSION=maintain by default, recheck every minute, delete an account's sessions as soon as its permission falls below the minimum, and record which collaborator wrote each score. Visual: H1 Evaluate renders the design at full width and readable scale under the top bar with the scoring panel a floating, collapsible layer over it; H2 phone Evaluate defaults to the phone build and the sheet caps near 60 percent; H3 no horizontal overflow at 390 px on Round, Compare and Rounds, words wrap only at spaces, rows reflow to two-line cards, tab lists show a scroll cue; M1-M7 and L1-L3 as the review states; the judge's stars and text stay hidden for a criterion until the evaluator scores it, then show.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Where the repository has CI, leave the full test suite, builds and repo-wide validation to CI; run locally only the targeted tests of what you change, plus the package type-check and oxlint. A benchmark round runs on this 4-core machine: one dev server at a time, stop every process you start. Make no version-control writes, no Cloudflare changes and no edits under .git/ or .holyagent/; report changed paths and new capture paths.",
@@ -38,5 +38,10 @@
   ],
   "dependencies": [],
   "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T00:13:41.899Z"
+  },
   "createdAt": "2026-12-17T00:13:41.309Z"
 }
