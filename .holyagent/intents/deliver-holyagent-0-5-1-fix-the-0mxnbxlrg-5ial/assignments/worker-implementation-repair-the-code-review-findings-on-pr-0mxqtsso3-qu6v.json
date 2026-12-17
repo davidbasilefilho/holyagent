@@ -1,0 +1,48 @@
+{
+  "id": "assignment-0mxqtsso3-qu6v",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 31,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the benchmark types repair round"
+  },
+  "slug": "repair-the-code-review-findings-on-pr",
+  "objective": "Repair the code review findings on PR #368 (compare gates per type, single-type rounds, TUI capture hang and crash reporting, incremental driver results, font load, command gate timeout) with tests",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Make no version-control writes and no edits under .git/ or .holyagent/; report changed paths. Run only targeted tests, one at a time and with nice (a benchmark round shares this 4-core machine); the full suite, build and repo-wide lint/format run in CI. Do not edit packages/designbench."
+  ],
+  "criteria": [
+    {
+      "text": "Findings 1, 3, 4, 5 and 6 in the findings list are fixed as described, or the report says why one stays",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each fix has a targeted test that fails before and passes after, including a TUI round in compare.test.ts, a mixed-type refusal, and a vision whose background child would otherwise hang the capture",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The font load before video frames, the command gate timeout and the listed capture and replay test gaps are closed",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Web runs, capture, export, judge and compare give the same results as before",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-17T00:33:20.163Z"
+}
