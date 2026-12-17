@@ -5,11 +5,12 @@
  * loading capture code; `types/captures.ts` loads a type's capture when a run is captured.
  */
 import type { TypeSpec } from "./contract.ts"
+import { desktop } from "./desktop/spec.ts"
 import { tui } from "./tui/spec.ts"
 import { web } from "./web/spec.ts"
 
 /** Every registered type, one entry each. */
-const SPECS = [web, tui] as const satisfies ReadonlyArray<TypeSpec>
+const SPECS = [web, tui, desktop] as const satisfies ReadonlyArray<TypeSpec>
 
 /** The id of a registered artifact type. */
 export type TypeId = (typeof SPECS)[number]["id"]

@@ -28,14 +28,15 @@ import {
 import { PLACEHOLDER_TEXT } from "./tui/frames.ts"
 
 describe("the type registry", () => {
-  test("lists web and tui once each, web first and the default, and only web has the web report", () => {
-    expect(TYPES).toEqual(["web", "tui"])
+  test("lists web, tui and desktop once each, web first and the default, and only web has the web report", () => {
+    expect(TYPES).toEqual(["web", "tui", "desktop"])
     expect(new Set(TYPES).size).toBe(TYPES.length)
     expect(DEFAULT_TYPE).toBe("web")
-    expect(TYPED_TYPES).toEqual(["tui"])
+    expect(TYPED_TYPES).toEqual(["tui", "desktop"])
     expect(isTypeId("tui")).toBe(true)
-    expect(isTypeId("desktop")).toBe(false)
-    expect(RUBRICS).toEqual(["web-v1", "tui-v1"])
+    expect(isTypeId("desktop")).toBe(true)
+    expect(isTypeId("mobile")).toBe(false)
+    expect(RUBRICS).toEqual(["web-v1", "tui-v1", "desktop-v1"])
   })
 
   test("the web spec keeps the versions and gates rounds 1 to 3 ran with", () => {
@@ -72,6 +73,30 @@ describe("the type registry", () => {
       "120x40",
       "160x50",
     ])
+  })
+
+  test("the desktop spec runs tide-desktop-v1 on the desktop-v1 starter and loads holyagent:desktop-design", () => {
+    const desktop = typeSpec("desktop")
+    expect(desktop.promptVersion).toBe("tide-desktop-v1")
+    expect(desktop.starterVersion).toBe("desktop-v1")
+    expect(desktop.rubric.version).toBe("desktop-v1")
+    expect(desktop.holyagentSkill).toBe("holyagent:desktop-design")
+    expect(desktop.baselineSkill).toBe("frontend-design:frontend-design")
+    expect(desktop.sandboxHosts).toEqual([])
+    expect(desktop.gates.map((gate) => gate.id)).toEqual([
+      "build",
+      "typecheck",
+      "lint",
+      "runtime",
+      "frames",
+      "visions",
+    ])
+    expect(desktop.sizes.map((size) => `${size.width}x${size.height}`)).toEqual([
+      "800x600",
+      "1280x800",
+      "1680x1050",
+    ])
+    expect(desktop.output).toEqual({ directory: "dist", site: false })
   })
 
   for (const spec of typeSpecs())
@@ -149,5 +174,98 @@ describe("the terminal starter", () => {
     expect(await Bun.file(join(starter, "src", "placeholder.tsx")).text()).toContain(
       PLACEHOLDER_TEXT,
     )
+  })
+})
+
+describe("the desktop starter", () => {
+  const starter = join(BENCHMARK_DIRECTORY, "starters", "desktop")
+  const read = (path: string) => Bun.file(join(starter, path)).text()
+
+  test("has its own lockfile, Electron, React with the compiler, Base UI, Tabler Icons and the gate scripts", async () => {
+    const manifest = (await Bun.file(join(starter, "package.json")).json()) as {
+      main: string
+      scripts: Record<string, string>
+      dependencies: Record<string, string>
+      devDependencies: Record<string, string>
+      trustedDependencies: Array<string>
+    }
+    expect(Object.keys(manifest.scripts)).toEqual(
+      expect.arrayContaining(["build", "typecheck", "lint", "start", "postinstall"]),
+    )
+    expect(Object.keys(manifest.dependencies).toSorted()).toEqual([
+      "@base-ui/react",
+      "@tabler/icons-react",
+      "react",
+      "react-dom",
+    ])
+    expect(Object.keys(manifest.devDependencies)).toEqual(
+      expect.arrayContaining([
+        "electron",
+        "babel-plugin-react-compiler",
+        "oxlint",
+        "oxfmt",
+        "tsrs",
+      ]),
+    )
+    // Electron downloads its binary on first use; the install step fetches it, outside the session.
+    expect(manifest.trustedDependencies).toEqual(["electron"])
+    expect(manifest.scripts["postinstall"]).toBe("install-electron")
+    expect(manifest.main).toBe("dist/main/index.cjs")
+    expect(await Bun.file(join(starter, "bun.lock")).exists()).toBe(true)
+    expect(await read("vite.config.ts")).toContain("reactCompilerPreset")
+  })
+
+  test("opens its window with context isolation, a sandbox, no Node.js integration and a preload bridge", async () => {
+    const security: unknown = await import(join(starter, "src", "main", "security.ts"))
+    expect(security).toMatchObject({
+      SECURE_WEB_PREFERENCES: {
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        nodeIntegrationInWorker: false,
+        nodeIntegrationInSubFrames: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        webviewTag: false,
+      },
+    })
+    // The window takes those and adds only its preload script, so nothing overrides them.
+    const window = await read(join("src", "main", "window.ts"))
+    expect(window).toMatch(
+      /webPreferences:\s*\{\s*\.\.\.SECURE_WEB_PREFERENCES,\s*preload:\s*join\(app\.getAppPath\(\), "dist\/preload\/index\.cjs"\),?\s*\}/,
+    )
+    // The preload script gives the page one typed object and no Electron API.
+    const preload = await read(join("src", "preload", "index.ts"))
+    expect(preload).toContain('contextBridge.exposeInMainWorld("tide", api)')
+    expect(preload).toContain("const api: TideApi")
+    expect(preload).not.toMatch(/exposeInMainWorld\([^)]*ipcRenderer\)/)
+    // The main process refuses new windows, navigation and permissions.
+    const main = await read(join("src", "main", "index.ts"))
+    expect(main).toContain('action: "deny"')
+    expect(main).toContain("will-navigate")
+    expect(main).toContain("setPermissionRequestHandler")
+  })
+
+  test("the page has a strict content security policy", async () => {
+    const html = await read("index.html")
+    const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(html)?.[1] ?? ""
+    expect(policy).toContain("default-src 'self'")
+    expect(policy).toContain("script-src 'self'")
+    expect(policy).toContain("object-src 'none'")
+    for (const directive of policy.split(";").map((part) => part.trim()))
+      if (directive.startsWith("script-src") || directive.startsWith("default-src"))
+        expect(directive).not.toMatch(/unsafe-(?:inline|eval)|https?:|\*/)
+  })
+
+  test("has a placeholder module for each of the five visions and a typed bridge", async () => {
+    for (let vision = 1; vision <= VISION_COUNT; vision += 1) {
+      const text = await read(join("src", "renderer", "vision", String(vision), "index.tsx"))
+      expect(text).toContain("export default function Vision")
+      expect(text).toContain("Placeholder")
+    }
+    expect(await read(join("src", "renderer", "placeholder.tsx"))).toContain(
+      "data-starter-placeholder",
+    )
+    expect(await read(join("src", "shared", "contract.ts"))).toContain("export interface TideApi")
   })
 })
