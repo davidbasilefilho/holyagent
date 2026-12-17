@@ -10,7 +10,7 @@
   },
   "slug": "repair-the-review-findings-of-pr-370-s",
   "objective": "Repair the review findings of PR #370's desktop capture and starter.",
-  "state": "Ready",
+  "state": "Running",
   "scope": [],
   "constraints": [
     "Repo docs, commits and PRs are in English. The root alone commits, pushes and edits .git or .holyagent.",
@@ -54,5 +54,10 @@
   "dependencies": [],
   "independentFrom": [],
   "followUpOf": "assignment-0mxrh4whx-iu17",
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-17T11:34:41.361Z"
+  },
   "createdAt": "2026-12-17T11:34:40.131Z"
 }
