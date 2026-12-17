@@ -90,7 +90,7 @@
   ],
   "revision": 31,
   "state": "Open",
-  "status": "Paused by the maintainer at 21:53 São Paulo on 2026-12-16; resumes 2026-12-17 08:00 São Paulo through a scheduled check-in. Open PRs into dev: #359 designbench revamp (green; needs the access answer: push for personal repos, maintain for org repos; then merge), #367 Node fallback (check and windows failing on 6adca2a, unread), #368 benchmark types (repair committed; dev merge staged but uncommitted in its worktree). #369 merged. Web round 2026-12-web-4 died in a container restart; restart it. Desktop type interrupted, uncommitted work in its worktree; re-plan. Then TUI round, mobile and motion types, hillclimb, designbench TUI export, old Intents gcic/lxa2/nmod, step-7 items. Release dev->main waits for the maintainer.",
+  "status": "Resumed 2026-12-17 08:00 São Paulo (maintainer busy until 15:00: no questions, defaults recorded). Open PRs into dev: #359 designbench revamp (writer adding push-on-personal / maintain-on-org access rule; then merge when green), #367 Node fallback (fixes for preview engines, just-bash need and a Windows path test pushed; CI pending), #368 benchmark types/TUI (repair and dev merge pushed; CI pending; designbench TUI export after #359). Running: web round 2026-12-web-4 (restarted 11:05Z), desktop type follow-up writer on the merged types branch. Next: judge web-4, TUI round, mobile and motion types, hillclimb on results, old Intents gcic/lxa2/nmod, step-7 items. After 0.5.1 installs: intents.requireShip and ship timings. Release dev->main waits for the maintainer.",
   "goal": {
     "criteria": [],
     "issued": 0,
