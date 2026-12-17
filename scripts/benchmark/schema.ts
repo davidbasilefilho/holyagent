@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect"
 
 import { RecordInvalid } from "./errors.ts"
+import { TYPED_TYPES, TYPES, typeSpec } from "./types/registry.ts"
 
 const Sha256 = Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))
 const GitSha = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/))
@@ -14,8 +15,11 @@ const Text = Schema.String.check(Schema.isNonEmpty())
 /** The effort levels the Claude Code harness takes. */
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const
 
-/** The kinds of artifact a round asks for; phase 1 builds the web type only. */
-export const TYPES = ["web"] as const
+/**
+ * The kinds of artifact a round asks for, one per round: the registered types
+ * (`types/registry.ts`).
+ */
+export { TYPES }
 
 /** The two conditions of a round: HolyAgent at a named commit, and the skill-only baseline. */
 export const CONDITIONS = ["holyagent", "baseline"] as const
@@ -26,7 +30,7 @@ export type Condition = (typeof CONDITIONS)[number]
 /** How many visions each run asks for, and the widths each is captured at. */
 export const VISION_COUNT = 5
 
-/** The widths, in pixels, each vision is captured at. */
+/** The widths, in pixels, each vision of a web run is captured at. */
 export const WIDTHS = [375, 768, 1280] as const
 
 /** HolyAgent as the cell names it: a version at a commit, or `none` for the baseline. */
@@ -145,13 +149,16 @@ export const Manifest = Schema.Struct({
 /** The record of one finished run. */
 export type Manifest = typeof Manifest.Type
 
-/** The gates every run is checked against, in the order they are shown. */
+/**
+ * The gates a web run is checked against, in the order they are shown; the other types' gates are
+ * in their specs (`types/<id>/spec.ts`).
+ */
 export const GATES = ["build", "typecheck", "lint", "console", "axe", "visions"] as const
 
 /** One gate of the capture. */
 export type GateName = (typeof GATES)[number]
 
-/** What each gate asks, as the viewer words it. */
+/** What each web gate asks, as the viewer words it. */
 export const GATE_LABELS: Readonly<Record<GateName, string>> = {
   build: "Build",
   typecheck: "Type check",
@@ -171,22 +178,35 @@ export const Gate = Schema.Struct({
 /** The result of one automatic gate. */
 export type Gate = typeof Gate.Type
 
-/** A screenshot of one vision at one width, relative to the run's folder. */
+const PositiveInt = Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1))
+
+/**
+ * A picture of one vision at one size, relative to the run's folder. A web run's is at a width in
+ * pixels and the page's full height, with no `height` or `unit`; another type's names its height
+ * and its unit (`cell` for a terminal: `80` by `24` cells).
+ */
 export const Screenshot = Schema.Struct({
   vision: Schema.Number.check(
     Schema.isInt(),
     Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
   ),
-  width: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(1)),
+  width: PositiveInt,
+  height: Schema.optionalKey(PositiveInt),
+  unit: Schema.optionalKey(Schema.Literals(["px", "cell"])),
   file: Text,
 })
-/** A screenshot of one vision at one width. */
+/** A picture of one vision at one size. */
 export type Screenshot = typeof Screenshot.Type
 
-/** What capture stored for a run: the gates and the files. Written once, beside the manifest. */
-export const CaptureReport = Schema.Struct({
+/**
+ * What capture stored for a web run: the six web gates and the files. Written once, beside the
+ * manifest. A web report carries no `type` (rounds 1 to 3 were written before there were other
+ * types) or `type: "web"`.
+ */
+export const WebCaptureReport = Schema.Struct({
   schemaVersion: Schema.Literal(1),
   runId: Name,
+  type: Schema.optionalKey(Schema.Literal("web")),
   startedAt: Timestamp,
   endedAt: Timestamp,
   gates: Schema.Struct({
@@ -200,8 +220,98 @@ export const CaptureReport = Schema.Struct({
   screenshots: Schema.Array(Screenshot),
   video: Schema.optionalKey(Text),
 })
+/** What capture stored for a web run. */
+export type WebCaptureReport = typeof WebCaptureReport.Type
+
+/** A size a vision was captured at: a viewport in pixels, or a terminal in cells. */
+export const CaptureSize = Schema.Struct({
+  width: PositiveInt,
+  height: Schema.optionalKey(PositiveInt),
+  unit: Schema.Literals(["px", "cell"]),
+})
+/** A size a vision was captured at. */
+export type CaptureSize = typeof CaptureSize.Type
+
+/** How a size reads: `375px`, `1280x800px` or `80x24` (cells). */
+export const sizeLabel = (size: {
+  readonly width: number
+  readonly height?: number
+  readonly unit?: "px" | "cell"
+}) =>
+  size.unit === "cell"
+    ? `${size.width}x${size.height ?? 0}`
+    : size.height === undefined
+      ? `${size.width}px`
+      : `${size.width}x${size.height}px`
+
+const CaptureVision = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 1, maximum: VISION_COUNT }),
+)
+
+/**
+ * Another file a type's capture stored, relative to the run's folder, named by a kind of the type's
+ * own (the terminal type's `frame` JSON of a vision at a size, its `interaction` recording and the
+ * `interaction-step` pictures of it, say).
+ */
+export const CaptureFile = Schema.Struct({
+  kind: Name,
+  vision: Schema.optionalKey(CaptureVision),
+  size: Schema.optionalKey(CaptureSize),
+  label: Schema.optionalKey(Text),
+  file: Text,
+})
+/** Another file a type's capture stored. */
+export type CaptureFile = typeof CaptureFile.Type
+
+/**
+ * What capture stored for a run of any type but web: the gates its spec lists (exactly those, by
+ * id), the pictures of each vision at each size, the other files and an optional video. Written
+ * once, beside the manifest.
+ */
+export const TypedCaptureReport = Schema.Struct({
+  schemaVersion: Schema.Literal(1),
+  runId: Name,
+  type: Schema.Literals(TYPED_TYPES),
+  startedAt: Timestamp,
+  endedAt: Timestamp,
+  gates: Schema.Record(Name, Gate),
+  screenshots: Schema.Array(Screenshot),
+  files: Schema.Array(CaptureFile),
+  video: Schema.optionalKey(Text),
+}).check(
+  Schema.makeFilter((report) => {
+    const wanted = typeSpec(report.type)
+      .gates.map((gate) => gate.id)
+      .toSorted()
+    return Object.keys(report.gates).toSorted().join() === wanted.join()
+      ? undefined
+      : `a ${report.type} capture reports exactly the gates ${wanted.join(", ")}`
+  }),
+)
+/** What capture stored for a run of any type but web. */
+export type TypedCaptureReport = typeof TypedCaptureReport.Type
+
+/** What capture stored for a run: a web report or a typed one. Written once, beside the manifest. */
+export const CaptureReport = Schema.Union([WebCaptureReport, TypedCaptureReport])
 /** What capture stored for a run. */
 export type CaptureReport = typeof CaptureReport.Type
+
+/** The type a capture report is of: `web` when it names none. */
+export const captureType = (report: CaptureReport) => report.type ?? "web"
+
+/** A report's gates by id, whatever its type. */
+export const gateResults = (report: CaptureReport): Readonly<Record<string, Gate>> => report.gates
+
+/** A report's pictures, each with the vision, the size as it reads (`375px`, `80x24`) and the file. */
+export const screenshotsOf = (
+  report: CaptureReport,
+): ReadonlyArray<{ readonly vision: number; readonly label: string; readonly file: string }> =>
+  report.screenshots.map((shot) => ({
+    vision: shot.vision,
+    label: sizeLabel(shot),
+    file: shot.file,
+  }))
 
 const Amount = Schema.Number.check(Schema.isFinite(), Schema.isGreaterThanOrEqualTo(0))
 const Names = <S extends Schema.Top>(value: S) => Schema.Record(Schema.String, value)

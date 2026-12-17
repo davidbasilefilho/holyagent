@@ -1,5 +1,5 @@
 import { appendFile, rmdir } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -37,9 +37,10 @@ const step = (what: string, run: () => Promise<{ exitCode: number; stderr: Buffe
 /**
  * Makes the folder a run works in: a fresh copy of the starter, a git repository whose one commit
  * is the starter (so every run, of either condition, starts from the same recorded state and the
- * agent's changes show as a diff), and its locked dependencies installed. Nothing of an earlier run
- * is reused: the folder must not exist yet. The install goes through `cacheDirectory`, the round's
- * shared install cache, so the dependencies download once for the round.
+ * agent's changes show as a diff; the commit is named for the starter's folder, `Tide tui starter`
+ * for `starters/tui`), and its locked dependencies installed. Nothing of an earlier run is reused:
+ * the folder must not exist yet. The install goes through `cacheDirectory`, the round's shared
+ * install cache, so the dependencies download once for the round.
  */
 export const prepareWorkspace = (starter: string, workspace: string, cacheDirectory: string) =>
   Effect.gen(function* () {
@@ -49,7 +50,7 @@ export const prepareWorkspace = (starter: string, workspace: string, cacheDirect
     yield* step("git init", () => $`git init -q`.cwd(workspace).quiet().nothrow())
     yield* step("git add", () => $`git add -A`.cwd(workspace).quiet().nothrow())
     yield* step("git commit", () =>
-      $`git ${GIT_IDENTITY} commit -q --no-verify -m ${"Tide web starter"}`
+      $`git ${GIT_IDENTITY} commit -q --no-verify -m ${`Tide ${basename(starter)} starter`}`
         .cwd(workspace)
         .quiet()
         .nothrow(),

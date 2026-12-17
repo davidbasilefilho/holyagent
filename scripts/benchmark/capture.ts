@@ -8,7 +8,7 @@ import { type Browser, chromium, type Page } from "playwright"
 
 import { sha256 } from "./assets.ts"
 import { BenchmarkFile, CaptureFailed } from "./errors.ts"
-import { type CaptureReport, type Gate, type GateName, VISION_COUNT, WIDTHS } from "./schema.ts"
+import { type Gate, VISION_COUNT, type WebCaptureReport, WIDTHS } from "./schema.ts"
 import { CAPTURES_DIR, ensureDirectory, removePath } from "./store.ts"
 
 /** The project scripts the command gates run; the starter defines all three. */
@@ -33,7 +33,8 @@ export interface CaptureOptions {
 }
 
 const DEFAULT_SCRIPTS: GateScripts = { build: "build", typecheck: "typecheck", lint: "lint" }
-const LOG_DIRECTORY = "logs"
+/** The folder, inside a run's folder, the gates' whole output is kept in. */
+export const LOG_DIRECTORY = "logs"
 const SETTLE_MS = 500
 const TAIL_LINES = 12
 const FINDING_LIMIT = 20
@@ -41,7 +42,8 @@ const FINDING_LIMIT = 20
 /** The address of a vision's page: a route of the static export, `/vision/<n>/`. */
 export const visionPath = (vision: number) => `/vision/${vision}/`
 
-const iso = (now: () => Date) =>
+/** A time as a record writes it: ISO 8601 in UTC, to the second. */
+export const iso = (now: () => Date) =>
   now()
     .toISOString()
     .replace(/\.\d+Z$/, "Z")
@@ -50,9 +52,10 @@ const tail = (text: string) => text.trim().split("\n").slice(-TAIL_LINES)
 
 /**
  * Runs one project script (`bun run <script>`) in the workspace, keeps its whole output in the
- * run's logs and returns the gate: pass on exit 0, otherwise fail with the tail of the output.
+ * run's logs as `<name>.log` and returns the gate: pass on exit 0, otherwise fail with the tail of
+ * the output. Every type's build, type-check and lint gates are this.
  */
-const commandGate = (workspace: string, logs: string, name: GateName, script: string) =>
+export const commandGate = (workspace: string, logs: string, name: string, script: string) =>
   Effect.gen(function* () {
     const started = performance.now()
     const result = yield* Effect.tryPromise({
@@ -76,7 +79,8 @@ const commandGate = (workspace: string, logs: string, name: GateName, script: st
     } satisfies Gate
   })
 
-const skipped = (summary: string): Gate => ({
+/** A gate that could not run, with why; it counts as not passed. */
+export const skipped = (summary: string): Gate => ({
   status: "skipped",
   summary,
   findings: [],
@@ -394,7 +398,7 @@ export const captureRun = (options: CaptureOptions) =>
           }),
         )
       : undefined
-    const report: CaptureReport = {
+    const report: WebCaptureReport = {
       schemaVersion: 1,
       runId: options.runId,
       startedAt,
@@ -418,7 +422,7 @@ export const captureRun = (options: CaptureOptions) =>
   })
 
 /** Reads a text file; used by tests to compare a log. */
-export const readLog = (runDirectory: string, gate: GateName) =>
+export const readLog = (runDirectory: string, gate: string) =>
   Effect.tryPromise({
     try: () => readFile(join(runDirectory, LOG_DIRECTORY, `${gate}.log`), "utf8"),
     catch: (cause) => new BenchmarkFile({ path: gate, cause }),

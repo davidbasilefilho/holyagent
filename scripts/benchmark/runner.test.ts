@@ -38,7 +38,8 @@ import {
   writeManifest,
 } from "./store.ts"
 import { readRunRecords, roundTelemetry } from "./telemetry.ts"
-import { aCapture, aManifest, aMetrics } from "./testing.ts"
+import { aCapture, aManifest, aMetrics, aTuiCapture } from "./testing.ts"
+import { tui } from "./types/tui/spec.ts"
 
 const HOLYAGENT_LOADED = { skills: ["holyagent:web-design"], plugins: ["holyagent"], agents: [] }
 const BASELINE_LOADED = {
@@ -1568,5 +1569,99 @@ describe("telemetry of a run", () => {
       await rm(account, { recursive: true, force: true })
       await rm(to, { recursive: true, force: true })
     }
+  })
+})
+
+describe("a round of another type", () => {
+  const TUI_LOADED = { skills: ["holyagent:tui-design"], plugins: ["holyagent"], agents: [] }
+  const tuiPlans: ReadonlyArray<ConditionPlan> = [
+    { ...plans[0]!, setup: holyagentSetup("/assets/holyagent", tui.holyagentSkill) },
+    { ...plans[1]!, setup: baselineSetup("/assets/frontend-design", tui.baselineSkill) },
+  ]
+  const tuiConfig: Partial<RoundConfig> = {
+    type: "tui",
+    plans: tuiPlans,
+    prompt: { version: tui.promptVersion, text: "Design a terminal app.", hash: "b".repeat(64) },
+    starter: { version: tui.starterVersion, dir: "/starter", hash: "c".repeat(64) },
+    sandboxHosts: ["registry.example.test"],
+  }
+  const tuiDeps = (rig: Rig): RunnerDeps => ({
+    ...rig.deps,
+    capture: ({ runId }) =>
+      Effect.sync(() => {
+        rig.captured.push(runId)
+        return aTuiCapture(runId, "pass")
+      }),
+  })
+  const runTui = (rig: Rig, config: Partial<RoundConfig> = {}) =>
+    Effect.runPromise(runRound({ ...rig.config, ...tuiConfig, ...config }, tuiDeps(rig)))
+  const tuiLoaded = (input: HarnessInput) =>
+    input.setup.condition === "holyagent" ? TUI_LOADED : BASELINE_LOADED
+
+  test("names its runs for the type, records the cell and the terminal capture, and lets the extra hosts through the sandbox", async () => {
+    await withRig(
+      (input) => finished({ loaded: tuiLoaded(input) }),
+      async (rig) => {
+        const outcome = await runTui(rig)
+        expect(outcome.finished).toEqual(["holyagent-tui-r1", "baseline-tui-r1"])
+        expect(rig.captured).toEqual(["holyagent-tui-r1", "baseline-tui-r1"])
+        const dir = runDirectory(rig.out, "r1", "holyagent-tui-r1")
+        const manifest = await Effect.runPromise(readManifest(dir))
+        expect(manifest.cell).toMatchObject({
+          type: "tui",
+          promptVersion: "tide-tui-v1",
+          starterVersion: "tui-v1",
+        })
+        const report = await Effect.runPromise(readCapture(dir))
+        expect(report?.type).toBe("tui")
+        expect(rig.sessions.map((session) => session.setup.skill)).toEqual([
+          "holyagent:tui-design",
+          "frontend-design:frontend-design",
+        ])
+        for (const session of rig.sessions) {
+          const settings = JSON.parse(await readFile(session.settingsFile, "utf8")) as {
+            sandbox: { network: { allowedDomains: Array<string> } }
+          }
+          expect(settings.sandbox.network.allowedDomains).toContain("registry.example.test")
+          expect(settings.sandbox.network.allowedDomains).toContain("registry.npmjs.org")
+        }
+      },
+    )
+  })
+
+  test("the preflight loads the type's design skill", async () => {
+    await withRig(
+      (input) => {
+        if (input.maxTurns === undefined) return finished({ loaded: tuiLoaded(input) })
+        writeFiles(input.cwd, HEALTHY)
+        writeFileSync(input.sessionLog, `${healthyStream(input).join("\n")}\n`)
+        return finished({ loaded: tuiLoaded(input), turns: 2, costUsd: 0.04 })
+      },
+      async (rig) => {
+        const outcome = await runTui(rig, { preflight: linux })
+        expect(outcome.finished).toEqual(["holyagent-tui-r1", "baseline-tui-r1"])
+        const prompt = await readFile(
+          join(rig.out, "r1", "preflight", "holyagent", "prompt.md"),
+          "utf8",
+        )
+        expect(prompt).toContain("With the Skill tool, load the skill holyagent:tui-design.")
+      },
+    )
+  })
+
+  test("a stored web baseline is never reused for a terminal round, and a stored terminal one is", async () => {
+    await withRig(
+      (input) => finished({ loaded: tuiLoaded(input) }),
+      async (rig) => {
+        await storeBaseline(rig)
+        const fresh = await runTui(rig, { round: "r1", timeoutMs: LONG })
+        expect(fresh.reused).toEqual([])
+        expect(fresh.finished).toEqual(["holyagent-tui-r1", "baseline-tui-r1"])
+        // The terminal baseline of r1 is the one a later terminal round takes.
+        const later = await runTui(rig, { round: "r2", timeoutMs: LONG })
+        expect(later.reused).toEqual([{ runId: "baseline-tui-r1", from: "r1" }])
+        expect(later.finished).toEqual(["holyagent-tui-r1"])
+      },
+    )
   })
 })

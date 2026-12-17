@@ -3,10 +3,11 @@
  * real Claude Code sessions on the maintainer's login.
  *
  * Usage: bun scripts/benchmark/main.ts run --round <id> --holyagent <git ref> --model <model>
- * --effort <level> [options] bun scripts/benchmark/main.ts capture <run folder> bun
- * scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun scripts/benchmark/main.ts
- * export --round <id> [--out <folder>] [--to <folder>] bun scripts/benchmark/main.ts view [--out
- * <folder>] [--port <port>] bun scripts/benchmark/main.ts status --round <id> [--out <folder>]
+ * --effort <level> [--type <web|tui>] [options] bun scripts/benchmark/main.ts capture <run folder>
+ * bun scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun
+ * scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] bun
+ * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
+ * status --round <id> [--out <folder>]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -23,11 +24,8 @@ import {
   frontendDesignAt,
   loadPrompt,
   loadStarter,
-  PROMPT_VERSION,
   REPOSITORY_ROOT,
-  STARTER_VERSION,
 } from "./assets.ts"
-import { captureRun } from "./capture.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
 import { exportRound } from "./export.ts"
@@ -44,6 +42,8 @@ import {
   writeCapture,
 } from "./store.ts"
 import { writeRound } from "./telemetry.ts"
+import { captureFor } from "./types/captures.ts"
+import { DEFAULT_TYPE, isTypeId, TYPES, typeSpec } from "./types/registry.ts"
 import { startViewer } from "./viewer.ts"
 import { prepareWorkspace } from "./workspace.ts"
 
@@ -68,6 +68,7 @@ export const RUN_OPTIONS = {
   holyagent: { type: "string" },
   model: { type: "string" },
   effort: { type: "string" },
+  type: { type: "string", default: DEFAULT_TYPE },
   repeats: { type: "string", default: "1" },
   out: { type: "string", default: DEFAULT_OUT },
   "frontend-design": { type: "string" },
@@ -158,6 +159,8 @@ const run = (argv: ReadonlyArray<string>) =>
     const effort = yield* Schema.decodeUnknownEffect(Schema.Literals(EFFORTS))(
       yield* flag("effort", values.effort),
     ).pipe(Effect.mapError(() => usage(`--effort is one of ${EFFORTS.join(", ")}`)))
+    if (!isTypeId(values.type)) return yield* usage(`--type is one of ${TYPES.join(", ")}`)
+    const spec = typeSpec(values.type)
     const repeats = yield* integer("repeats", values.repeats, 1)
     const minutes = yield* integer("timeout-minutes", values["timeout-minutes"], 1)
     const maxWaitMinutes = yield* integer("max-wait-minutes", values["max-wait-minutes"], 0)
@@ -165,8 +168,8 @@ const run = (argv: ReadonlyArray<string>) =>
     if (values.detach) return yield* detach(argv, out, round)
     const assets = join(out, "assets")
 
-    const prompt = yield* loadPrompt(PROMPT_VERSION)
-    const starter = yield* loadStarter(STARTER_VERSION)
+    const prompt = yield* loadPrompt(spec.promptVersion)
+    const starter = yield* loadStarter(spec.starterVersion)
     const holyagent = yield* ensureHolyAgent(resolve(values.repo), ref, assets)
     const frontendDesign =
       values["frontend-design"] === undefined
@@ -179,20 +182,20 @@ const run = (argv: ReadonlyArray<string>) =>
       {
         condition: "holyagent",
         holyagent: { version: holyagent.version, commit: holyagent.commit },
-        setup: holyagentSetup(holyagent.pluginDir),
+        setup: holyagentSetup(holyagent.pluginDir, spec.holyagentSkill),
         build: buildIdentity(holyagent),
         frontendDesignHash: undefined,
       },
       {
         condition: "baseline",
         holyagent: "none",
-        setup: baselineSetup(frontendDesign.dir),
+        setup: baselineSetup(frontendDesign.dir, spec.baselineSkill),
         frontendDesignHash: frontendDesign.hash,
       },
     ]
     const config: RoundConfig = {
       round,
-      type: "web",
+      type: values.type,
       model,
       effort,
       repeats,
@@ -203,6 +206,7 @@ const run = (argv: ReadonlyArray<string>) =>
       harnessVersion,
       timeoutMs: minutes * 60_000,
       toolchainDirs: toolchainDirectories(),
+      sandboxHosts: spec.sandboxHosts,
       backoff: { maxAttempts: 6, baseMs: 60_000, maxMs: 30 * 60_000 },
       maxWaitMs: maxWaitMinutes * 60_000,
       reuse: !values["no-reuse"],
@@ -222,7 +226,7 @@ const run = (argv: ReadonlyArray<string>) =>
     const outcome = yield* runRound(config, {
       harness,
       prepare: prepareWorkspace,
-      capture: (input) => captureRun(input),
+      capture: captureFor(values.type),
       sleep: (ms) => Effect.sleep(ms),
       now: () => new Date(),
       log,
@@ -246,7 +250,7 @@ const capture = (argv: ReadonlyArray<string>) =>
     const dir = resolve(directory)
     const manifest = yield* readManifest(dir)
     yield* ensureVideoEncoder()
-    const report = yield* captureRun({
+    const report = yield* captureFor(manifest.cell.type)({
       runId: manifest.runId,
       runDirectory: dir,
       workspace: join(dir, WORKSPACE_DIR),

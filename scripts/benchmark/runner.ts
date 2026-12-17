@@ -80,6 +80,7 @@ export interface Backoff {
 /** Everything a round is run from. */
 export interface RoundConfig {
   readonly round: string
+  /** The artifact type every run of the round builds (`types/registry.ts`). */
   readonly type: Cell["type"]
   readonly model: string
   readonly effort: Cell["effort"]
@@ -95,6 +96,8 @@ export interface RoundConfig {
   readonly timeoutMs: number
   /** The directories of the binaries a session runs, opened for reading inside the sandbox. */
   readonly toolchainDirs: ReadonlyArray<string>
+  /** Hosts the type's install needs besides the package registry; absent or empty adds none. */
+  readonly sandboxHosts?: ReadonlyArray<string>
   readonly backoff: Backoff
   /**
    * The longest a run waits for a plan limit to reset ({@link PLAN_LIMIT_MARGIN_MS} included). A
@@ -268,7 +271,10 @@ const runCell = (config: RoundConfig, deps: RunnerDeps, plan: ConditionPlan, rep
       const cache = join(dir, CACHE_DIR)
       yield* ensureDirectory(cache)
       const settingsFile = join(dir, SETTINGS_FILE)
-      yield* writeText(settingsFile, sessionSettingsText(cache, config.toolchainDirs, plan.setup))
+      yield* writeText(
+        settingsFile,
+        sessionSettingsText(cache, config.toolchainDirs, plan.setup, config.sandboxHosts),
+      )
       // A HolyAgent run records its own hook and CLI telemetry: this folder opts the workspace in,
       // so the runtime records into it and not into the account's telemetry (the agent and the
       // person running the round take no step). The baseline has no HolyAgent to record.
