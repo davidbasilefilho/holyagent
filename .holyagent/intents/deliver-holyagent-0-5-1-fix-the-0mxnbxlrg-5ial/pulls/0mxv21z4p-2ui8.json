@@ -1,0 +1,10 @@
+{
+  "id": "pull-0mxv21z4p-2ui8",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "number": 385,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/385",
+  "branch": "refactor/prompt-audit-duplicates",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-19T23:35:30.073Z"
+}
