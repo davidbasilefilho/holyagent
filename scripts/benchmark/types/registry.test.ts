@@ -13,6 +13,7 @@ import {
   REPOSITORY_ROOT,
   starterDirectory,
 } from "../assets.ts"
+import { BRIEFS_MARKER, loadBriefSet } from "../briefs.ts"
 import { CRITERION_IDS } from "../rubrics/web-v1.ts"
 import { GATE_LABELS, GATES, VISION_COUNT } from "../schema.ts"
 import { captureFor } from "./captures.ts"
@@ -39,22 +40,24 @@ describe("the type registry", () => {
     expect(RUBRICS).toEqual(["web-v1", "tui-v1", "desktop-v1"])
   })
 
-  test("the web spec keeps the versions and gates rounds 1 to 3 ran with", () => {
+  test("the web spec runs the briefed prompts on the starter and gates rounds 1 to 3 ran with", () => {
     const web = typeSpec("web")
     expect([web.promptVersion, web.starterVersion, web.judgePromptVersion]).toEqual([
-      "tide-v1",
+      "tide-v2",
       "web-v1",
-      "judge-web-v1",
+      "judge-web-v2",
     ])
+    expect(web.briefsVersion).toBe("visions-v1")
     expect(web.gates.map((gate) => gate.id)).toEqual([...GATES])
     expect(web.gates.map((gate) => gate.label)).toEqual(GATES.map((gate) => GATE_LABELS[gate]))
     expect(web.sizes.map((size) => size.width)).toEqual([375, 768, 1280])
     expect(web.holyagentSkill).toBe("holyagent:web-design")
   })
 
-  test("the terminal spec runs tide-tui-v1 on the tui-v1 starter and loads holyagent:tui-design", () => {
+  test("the terminal spec runs tide-tui-v2 on the tui-v1 starter and loads holyagent:tui-design", () => {
     const tui = typeSpec("tui")
-    expect(tui.promptVersion).toBe("tide-tui-v1")
+    expect(tui.promptVersion).toBe("tide-tui-v2")
+    expect(tui.briefsVersion).toBe("visions-v1")
     expect(tui.starterVersion).toBe("tui-v1")
     expect(tui.rubric.version).toBe("tui-v1")
     expect(tui.holyagentSkill).toBe("holyagent:tui-design")
@@ -75,9 +78,10 @@ describe("the type registry", () => {
     ])
   })
 
-  test("the desktop spec runs tide-desktop-v1 on the desktop-v1 starter and loads holyagent:desktop-design", () => {
+  test("the desktop spec runs tide-desktop-v2 on the desktop-v1 starter and loads holyagent:desktop-design", () => {
     const desktop = typeSpec("desktop")
-    expect(desktop.promptVersion).toBe("tide-desktop-v1")
+    expect(desktop.promptVersion).toBe("tide-desktop-v2")
+    expect(desktop.briefsVersion).toBe("visions-v1")
     expect(desktop.starterVersion).toBe("desktop-v1")
     expect(desktop.rubric.version).toBe("desktop-v1")
     expect(desktop.holyagentSkill).toBe("holyagent:desktop-design")
@@ -121,6 +125,34 @@ describe("the type registry", () => {
         const { text } = await Effect.runPromise(loadPrompt(spec.promptVersion))
         expect(text).toMatch(/five distinct (?:terminal )?design visions/i)
         expect(text).toMatch(/without asking questions/i)
+      })
+
+      test("its prompt and judge prompt carry the briefs: vision N follows brief N, and the judge checks each vision against its brief", async () => {
+        const prompt = await Effect.runPromise(loadPrompt(spec.promptVersion))
+        const judge = await Effect.runPromise(loadPrompt(spec.judgePromptVersion))
+        for (const text of [prompt.text, judge.text])
+          expect(text.split(BRIEFS_MARKER)).toHaveLength(2)
+        expect(prompt.text).toMatch(/vision N follows brief N/i)
+        expect(prompt.text).toMatch(/complete/i)
+        expect(prompt.text).toMatch(/distinct/i)
+        expect(judge.text).toMatch(/against its brief/i)
+      })
+
+      test("the versions earlier rounds ran stay pinned, load and carry no briefs", async () => {
+        const earlier = [spec.promptVersion, spec.judgePromptVersion].map((version) =>
+          version.replace(/-v2$/, "-v1"),
+        )
+        for (const version of earlier) {
+          const prompt = await Effect.runPromise(loadPrompt(version))
+          expect(prompt.hash).toBe(spec.pinnedHashes[version] ?? "")
+          expect(prompt.text).not.toContain(BRIEFS_MARKER)
+        }
+      })
+
+      test("its brief set is committed, pinned by hash and decodes to five briefs", async () => {
+        const briefs = await Effect.runPromise(loadBriefSet(spec.briefsVersion))
+        expect(briefs.set.briefs).toHaveLength(VISION_COUNT)
+        expect(briefs.hash).toMatch(/^[0-9a-f]{64}$/)
       })
 
       test("its rubric scores the 15 shared criterion ids in order, each with three anchors", () => {

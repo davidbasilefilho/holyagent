@@ -7,7 +7,9 @@
  * bun scripts/benchmark/main.ts telemetry --round <id> [--out <folder>] bun
  * scripts/benchmark/main.ts export --round <id> [--out <folder>] [--to <folder>] bun
  * scripts/benchmark/main.ts view [--out <folder>] [--port <port>] bun scripts/benchmark/main.ts
- * status --round <id> [--out <folder>]
+ * status --round <id> [--out <folder>] bun scripts/benchmark/main.ts briefs --version <visions-vN>
+ * --model <model> --effort <level> [--out <folder>] bun scripts/benchmark/main.ts prompt --type
+ * <type> [--judge]
  */
 import { appendFile, readFile, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -22,10 +24,17 @@ import {
   ensureFrontendDesign,
   ensureHolyAgent,
   frontendDesignAt,
-  loadPrompt,
   loadStarter,
   REPOSITORY_ROOT,
 } from "./assets.ts"
+import {
+  BRIEFS_DIRECTORY,
+  generateBriefs,
+  loadBriefSet,
+  loadComposedPrompt,
+  PINS_FILE,
+  requirePublished,
+} from "./briefs.ts"
 import { compareCommand } from "./compare.ts"
 import { baselineSetup, holyagentSetup, toolchainDirectories } from "./conditions.ts"
 import { BenchmarkUsage } from "./errors.ts"
@@ -169,7 +178,9 @@ const run = (argv: ReadonlyArray<string>) =>
     if (values.detach) return yield* detach(argv, out, round)
     const assets = join(out, "assets")
 
-    const prompt = yield* loadPrompt(spec.promptVersion)
+    // Both conditions are given this text, byte for byte, with the type's brief set composed in.
+    yield* requirePublished(yield* loadBriefSet(spec.briefsVersion))
+    const prompt = yield* loadComposedPrompt(spec.promptVersion, spec.briefsVersion)
     const starter = yield* loadStarter(spec.starterVersion)
     const holyagent = yield* ensureHolyAgent(resolve(values.repo), ref, assets)
     const frontendDesign =
@@ -241,6 +252,77 @@ const run = (argv: ReadonlyArray<string>) =>
       )
       return 2
     }
+    return 0
+  })
+
+/** The options of the `briefs` command, with their defaults. */
+export const BRIEFS_OPTIONS = {
+  version: { type: "string" },
+  model: { type: "string" },
+  effort: { type: "string" },
+  out: { type: "string", default: DEFAULT_OUT },
+  claude: { type: "string", default: "claude" },
+  "timeout-minutes": { type: "string", default: "30" },
+} as const
+
+/**
+ * Writes a new brief set with a neutral session (no HolyAgent, no plugin, no user settings) and
+ * pins it. This starts a model session on the maintainer's login, like a round.
+ */
+const briefsCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () => parseArgs({ args: [...argv], options: BRIEFS_OPTIONS, strict: true }),
+      catch: (cause) => usage(String(cause)),
+    })
+    const version = yield* flag("version", values.version)
+    const model = yield* flag("model", values.model)
+    const effort = yield* Schema.decodeUnknownEffect(Schema.Literals(EFFORTS))(
+      yield* flag("effort", values.effort),
+    ).pipe(Effect.mapError(() => usage(`--effort is one of ${EFFORTS.join(", ")}`)))
+    const minutes = yield* integer("timeout-minutes", values["timeout-minutes"], 1)
+    const written = yield* generateBriefs(
+      {
+        version,
+        model,
+        effort,
+        out: resolve(values.out),
+        timeoutMs: minutes * 60_000,
+        toolchainDirs: toolchainDirectories(),
+      },
+      { harness: claudeHarness(values.claude), now: () => new Date() },
+    )
+    yield* Console.log(
+      `wrote ${written.file} (sha256 ${written.hash}) and pinned it in ${join(BRIEFS_DIRECTORY, PINS_FILE)}; the session is kept in ${written.sessionDirectory}. Commit both files; a type runs a set once its spec's briefsVersion names it.`,
+    )
+    return 0
+  })
+
+/**
+ * Prints the prompt a round gives a type's sessions, or with `--judge` the judge's prompt, with the
+ * type's brief set composed in, so the judge is given exactly the briefs the runs followed.
+ */
+const promptCommand = (argv: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { values } = yield* Effect.try({
+      try: () =>
+        parseArgs({
+          args: [...argv],
+          options: {
+            type: { type: "string", default: DEFAULT_TYPE },
+            judge: { type: "boolean", default: false },
+          },
+          strict: true,
+        }),
+      catch: (cause) => usage(String(cause)),
+    })
+    if (!isTypeId(values.type)) return yield* usage(`--type is one of ${TYPES.join(", ")}`)
+    const spec = typeSpec(values.type)
+    const prompt = yield* loadComposedPrompt(
+      values.judge ? spec.judgePromptVersion : spec.promptVersion,
+      spec.briefsVersion,
+    )
+    yield* Console.log(prompt.text.trimEnd())
     return 0
   })
 
@@ -374,6 +456,10 @@ const main = Effect.gen(function* () {
   switch (command) {
     case "run":
       return yield* run(rest)
+    case "briefs":
+      return yield* briefsCommand(rest)
+    case "prompt":
+      return yield* promptCommand(rest)
     case "capture":
       return yield* capture(rest)
     case "telemetry":
@@ -388,7 +474,7 @@ const main = Effect.gen(function* () {
       return yield* status(rest)
     default:
       return yield* usage(
-        "usage: main.ts run [--detach] | status | capture <run folder> | telemetry | export | compare | view (see docs/benchmark.md)",
+        "usage: main.ts run [--detach] | status | briefs | prompt | capture <run folder> | telemetry | export | compare | view (see docs/benchmark.md)",
       )
   }
 }).pipe(Effect.catch((error) => Console.error(`error: ${error.message}`).pipe(Effect.as(1))))

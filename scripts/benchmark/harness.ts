@@ -91,10 +91,36 @@ const InitEvent = Schema.Struct({
   model: Schema.optionalKey(Schema.String),
   skills: Schema.optionalKey(Schema.Array(Schema.String)),
   plugins: Schema.optionalKey(
-    Schema.Array(Schema.Union([Schema.String, Schema.Struct({ name: Schema.String })])),
+    Schema.Array(
+      Schema.Union([
+        Schema.String,
+        Schema.Struct({
+          name: Schema.String,
+          path: Schema.optionalKey(Schema.String),
+          source: Schema.optionalKey(Schema.String),
+        }),
+      ]),
+    ),
   ),
   agents: Schema.optionalKey(Schema.Array(Schema.String)),
 })
+
+type ReportedPlugin =
+  | string
+  | { readonly name: string; readonly path?: string; readonly source?: string }
+
+/**
+ * Whether a reported plugin ships inside Claude Code itself: its path is the literal `builtin` and
+ * its source names the `builtin` marketplace. Every session of a given harness version loads the
+ * same ones, whatever its condition, so they are recorded apart from the plugins a setup chose.
+ */
+const isBuiltinPlugin = (
+  plugin: ReportedPlugin,
+): plugin is { readonly name: string; readonly path: string; readonly source: string } =>
+  typeof plugin !== "string" &&
+  plugin.path === "builtin" &&
+  plugin.source !== undefined &&
+  plugin.source.endsWith("@builtin")
 
 const ResultEvent = Schema.Struct({
   type: Schema.Literal("result"),
@@ -164,12 +190,15 @@ export const parseSession = (text: string, timing?: StreamTiming): SessionSummar
     reader.add(parsed.value, offset)
     const init = initEvent(parsed.value)
     if (Option.isSome(init)) {
+      const reported = init.value.plugins ?? []
+      const builtin = reported.filter(isBuiltinPlugin).map((plugin) => plugin.name)
       loaded = {
         skills: init.value.skills ?? [],
-        plugins: (init.value.plugins ?? []).map((plugin) =>
-          typeof plugin === "string" ? plugin : plugin.name,
-        ),
+        plugins: reported
+          .filter((plugin) => !isBuiltinPlugin(plugin))
+          .map((plugin) => (typeof plugin === "string" ? plugin : plugin.name)),
         agents: init.value.agents ?? [],
+        ...(builtin.length === 0 ? {} : { builtin }),
       }
       continue
     }

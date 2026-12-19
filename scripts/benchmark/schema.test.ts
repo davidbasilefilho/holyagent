@@ -68,6 +68,26 @@ describe("manifest decoding", () => {
     expect(older.timeoutMs).toBeUndefined()
   })
 
+  test("a run records the brief set it was given, with its hash, and a manifest from before the briefs decodes without them", async () => {
+    const base = aManifest("holyagent")
+    const given = {
+      ...base,
+      cell: { ...base.cell, promptVersion: "tide-v2", briefsVersion: "visions-v1" },
+      hashes: { ...base.hashes, briefs: "e".repeat(64) },
+    }
+    const decoded = await Effect.runPromise(decodeManifest("m", text(given)))
+    expect(decoded.cell.briefsVersion).toBe("visions-v1")
+    expect(decoded.hashes.briefs).toBe("e".repeat(64))
+    const older = await Effect.runPromise(decodeManifest("m", text(base)))
+    expect(older.cell.briefsVersion).toBeUndefined()
+    expect(older.hashes.briefs).toBeUndefined()
+    // The version and the hash go together: one without the other names a set nobody can check.
+    const versionOnly = { ...base, cell: given.cell }
+    const hashOnly = { ...base, hashes: given.hashes }
+    for (const bad of [versionOnly, hashOnly])
+      expect((await failure(decodeManifest("m", text(bad))))._tag).toBe("RecordInvalid")
+  })
+
   test("a reused run names the run it came from, and only a baseline from another round can", async () => {
     const reused = aManifest("baseline", {
       round: "r2",

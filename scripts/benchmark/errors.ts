@@ -104,3 +104,28 @@ export class PreflightFailed extends Data.TaggedError("PreflightFailed")<{
     return `preflight failed for the ${this.condition} condition, so the round was not started:\n${this.problems.map((problem) => `- ${problem}`).join("\n")}\nFix this and run the same command again; --skip-preflight starts the round anyway.`
   }
 }
+
+/**
+ * A vision brief set could not be read, checked or written: it does not decode, it changed after it
+ * was pinned, the neutral session broke its isolation or wrote no usable briefs. `detail` says
+ * which.
+ */
+export class BriefsFailed extends Data.TaggedError("BriefsFailed")<{ readonly detail: string }> {
+  /** The description shown to the user. */
+  override get message() {
+    return this.detail
+  }
+}
+
+/**
+ * A new brief set was asked for under the name of a published one. A published set is what earlier
+ * rounds were given, so it is never rewritten; a new set takes a new version.
+ */
+export class BriefsPublished extends Data.TaggedError("BriefsPublished")<{
+  readonly version: string
+}> {
+  /** The description shown to the user. */
+  override get message() {
+    return `the brief set ${this.version} is published and is never overwritten: write a new version (for example the next visions-v<n>) and point the types' specs at it`
+  }
+}

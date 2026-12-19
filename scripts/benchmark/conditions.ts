@@ -72,6 +72,20 @@ export const baselineSetup = (
   workspaceSettings: undefined,
 })
 
+/**
+ * The setup of the neutral step that writes the vision briefs: the baseline's session without its
+ * skill. No plugin folder, no skill, nothing of HolyAgent and none of the maintainer's user
+ * settings, so the briefs come from the model alone, and both conditions are later given the same
+ * text. It goes through {@link claudeArguments} and {@link sessionSettingsText} like a round's
+ * session.
+ */
+export const neutralSetup = (): ConditionSetup => ({
+  condition: "baseline",
+  pluginDirs: [],
+  skill: "",
+  workspaceSettings: undefined,
+})
+
 /** How a session is started, apart from its condition. */
 export interface SessionOptions {
   readonly model: string
@@ -283,4 +297,22 @@ export const isolationViolations = (
       found.push("the HolyAgent run did not load the HolyAgent plugin")
   }
   return found
+}
+
+/**
+ * The ways the neutral step's reported start breaks its isolation; empty when it holds. It loads no
+ * plugin beyond the ones that ship inside the harness, and nothing it lists comes from HolyAgent,
+ * from the frontend-design skill or from a plugin at all (a plugin's skills and agents carry its
+ * name before a colon; a built-in skill does not). A session that reported nothing proves nothing,
+ * so it counts as a break.
+ */
+export const neutralViolations = (loaded: Loaded | undefined): Array<string> => {
+  if (loaded === undefined)
+    return ["the session reported no start event, so its isolation is unproven"]
+  return [
+    ...loaded.plugins.map((name) => `the neutral step loaded the plugin ${name}`),
+    ...[...loaded.skills, ...loaded.agents, ...(loaded.builtin ?? [])]
+      .filter((name) => /holyagent|frontend-design/i.test(name) || name.includes(":"))
+      .map((name) => `the neutral step loaded ${name}`),
+  ]
 }
