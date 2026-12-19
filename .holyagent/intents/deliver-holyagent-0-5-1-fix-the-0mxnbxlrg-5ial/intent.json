@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "Merged into dev: #372 to #379. Step 7 reusable hillclimb: #380 (blinded three-arm ablation, umbrella hillclimb) and #381 (history metrics baseline, candidates) open into dev, CI running; merge each when green. Next in step 7: PR2 eval cases mined from the 51 missed-bug candidates, with a shape check; proving each case fails needs model budget. Waiting on David: full web-4 rerun, web-3 improvement proposal, model budget for ablation and case runs. Then step 8 prompt audit, step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
+  "status": "Merged into dev: #372 to #381 (incl. #380 blinded three-arm ablation and umbrella hillclimb, #381 history metrics baseline). Step 7 last part in progress: eval cases mined from the history candidates with a CI shape check (feat/history-evals, writer running); each case proof needs model budget. Waiting on David: full web-4 rerun, web-3 improvement proposal, model budget for ablation and case runs. Then step 8 prompt audit, step 9 CI test impact analysis. Scheduled 2026-12-20 00:15 UTC: Bun 1.5 follow-up.",
   "goal": {
     "criteria": [],
     "issued": 0,
