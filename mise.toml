@@ -14,6 +14,9 @@ lockfile = true
 # list to `mise lock`, because mise adds the current platform otherwise and the result would depend
 # on the machine that ran it.
 lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
+# Temporary: Bun 1.5.0 is younger than mise's default minimum release age, which would keep
+# mise.lock on 1.4. Remove this line once 1.5.0 is old enough to pass on its own.
+minimum_release_age_excludes = ["bun"]
 
 # Package scripts and hk delegate to these tasks. Tools resolve from the frozen lockfile.
 
