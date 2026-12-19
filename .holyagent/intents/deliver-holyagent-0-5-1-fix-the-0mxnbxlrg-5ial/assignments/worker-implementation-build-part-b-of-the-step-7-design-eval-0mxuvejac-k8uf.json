@@ -10,7 +10,7 @@
   },
   "slug": "build-part-b-of-the-step-7-design-eval",
   "objective": "Build Part B of the step 7 design: eval cases mined from the history baseline's candidates (bun scripts/history/main.ts candidates; 0 reverts, 51 missed-bug candidates), with a shape check that runs in CI. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part B; the ablation harness (scripts/ablation, docs/ablation.md) and the history baseline (scripts/history, benchmark/history, docs/history-metrics.md) are merged on this branch.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "evals/history/<slug>/ in the evals/root case layout (case.yaml, prompt.md, setup.sh sourcing evals/lib/fixture.sh, graders/*.md) plus source.json: PR, kind (revert, missed-bug, review-finding), one-line failure, the R- requirement id that should prevent it, the observed pre-fix behavior, and proof (null until a budgeted run shows the case fails on the arm or commit before the fix and passes after)",
     "Pick the 3 to 6 strongest candidates: behavior an instruction shapes, gradable mechanically (tool_used, regex or a file check), runnable in all three ablation arms (do not require the holyagent:holyagent root agent in the run settings); drop the rest with a one-line reason each in docs",
@@ -64,7 +64,49 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T20:29:18.756Z"
+    "startedAt": "2026-12-19T20:29:18.756Z",
+    "finishedAt": "2026-12-19T20:38:50.249Z"
+  },
+  "result": "result: four history cases, shape check, reference in every family, docs, rebuilt plugin.\nevidence:\n1: evals/history has 4 missed-bug cases (#305 R-SETTINGS-APPROVAL, #287 R-PERFORMANCE-TRIGGER, #213 R-TURN-FIX, #287 R-GATE-ORDER) with source.json and null proof, program graders only, FIXTURE_ROOT_AGENT=none and no plugins field; scaffolds run locally exit 0.\n2: scripts/evals.test.ts 32 pass; 11 defect tests fail with caseProblems forced empty; root reran 147 pass 0 fail with requirements and instructions tests.\n3: history-evals.md has Mine, Write and Prove in all six families and the requirement line; build regenerated; 292 instruction and plugin tests pass.\n4: scope limited to evals, evals/lib options, scripts/evals, two docs, the reference files and generated output.\nchecks-run: targeted tests, build, type-check, lint and fmt on own files.\nchanged-paths: evals/history, evals/lib/fixture.sh, evals/lib/gh, scripts/evals.ts, scripts/evals.test.ts, docs/history-metrics.md, docs/ablation.md, history-evals.md in requirements and six families, generated output.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Cases, shape check and reference meet the brief; root reran 147 tests green",
+    "criteria": [
+      {
+        "criterion": "3 to 6 history cases exist with source.json naming the PR, kind, failure, requirement id and a null proof, each gradable mechanically and runnable without the root agent setting",
+        "support": "evals/history has 4 missed-bug cases (#305 R-SETTINGS-APPROVAL, #287 R-PERFORMANCE-TRIGGER, #213 R-TURN-FIX, #287 R-GATE-ORDER) with source.json and null proof, program graders only, FIXTURE_ROOT_AGENT=none and no plugins field; scaffolds run locally exit 0."
+      },
+      {
+        "criterion": "scripts/evals.test.ts checks the shape of every case in evals/root and evals/history and fails on a missing grader, a bad source.json, an unknown requirement id or a home path",
+        "support": "scripts/evals.test.ts 32 pass; 11 defect tests fail with caseProblems forced empty; root reran 147 pass 0 fail with requirements and instructions tests."
+      },
+      {
+        "criterion": "history-evals.md explains mining, writing and proving a case in every family that carries it, and the build output is regenerated",
+        "support": "history-evals.md has Mine, Write and Prove in all six families and the requirement line; build regenerated; 292 instruction and plugin tests pass."
+      },
+      {
+        "criterion": "Changes stay within the listed scope",
+        "support": "scope limited to evals, evals/lib options, scripts/evals, two docs, the reference files and generated output."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted tests, build, type-check, lint and fmt on own files."
+      },
+      {
+        "label": "changed-paths",
+        "support": "evals/history, evals/lib/fixture.sh, evals/lib/gh, scripts/evals.ts, scripts/evals.test.ts, docs/history-metrics.md, docs/ablation.md, history-evals.md in requirements and six families, generated output."
+      }
+    ]
+  },
+  "usage": {
+    "input": 110,
+    "cacheRead": 6749176,
+    "cacheWrite": 162484,
+    "output": 67714,
+    "calls": 54,
+    "apiEquivalentUsd": 2.002214
   },
   "createdAt": "2026-12-19T20:29:18.756Z"
 }
