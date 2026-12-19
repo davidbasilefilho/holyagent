@@ -10,7 +10,7 @@
   },
   "slug": "replace-holyagent-s-pr-stacking-rule",
   "objective": "Replace HolyAgent's PR-stacking rule with the maintainer's approved rule, both in this repository's AGENTS.md and in the instructions HolyAgent distributes (requirement R-STACK and its translation in every model family), and align the repository's branch-model docs to current practice.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "The approved rule (maintainer, verbatim): 'o repo deve usar o padrão de pr stack mas não com muitos prs. tem que agregar prs de forma sensata pra não ter muito pr. isso deve ser distribuído pelo holyagent pra fazer pr stacks melhores. mergeability is king still'. The approved proposal it answers: one PR per reason to merge, not per change, so small related gains that serve the same goal go together (this refines the old 'one gain per PR'); split only when a piece can merge on its own and gains from it (a different risk, a review that needs its own attention, or it unblocks other work); stack only when the upper PR needs the lower one unmerged, and send independent changes as sibling PRs on the base, outside the stack; mechanical changes (renames, formatting, dependency bumps) ride with the PR that needs them; use GitHub's native stacked pull requests where the host offers them so the upper PR retargets itself when its base merges (verify the feature exists and how it works from GitHub's own docs before naming it; if it does not exist, describe retargeting the upper PR after the lower one merges instead); no numeric limit on PR count or stack depth: describe the behavior (group by reason, stack by dependency) and let the agent decide from context, with no conflict ceremony; mergeability stays the first concern.",
     "Distributed: rewrite R-STACK in packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md and translate it into every family listed in FAMILIES (packages/runtime/src/instructions/families.ts), following .claude/skills/requirements/SKILL.md (read it first) and each family's guide.md; update REQUIREMENT_COVERAGE phrases in packages/runtime/src/instructions/coverage.ts where the wording changes; update R-VCS-SKILL-TRIGGER or other requirements only where they contradict the new rule (for example text that says to stack only when explicitly required), and docs/usage.md where it describes the old default. Rebuild the generated plugin with `bunx --no-install mise run build` and include its output.",
@@ -64,9 +64,62 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "af930254bc488a81a",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-19T17:24:05.374Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-19T17:24:05.374Z",
+    "finishedAt": "2026-12-19T17:32:54.357Z"
+  },
+  "result": "result: R-STACK is rewritten to the approved rule in the requirements and in all 6 families (claude-5.5, kimi-k3.1, gpt-6, gpt-6.2, minimax-m4, glm-5.4). AGENTS.md, docs/usage.md and docs/development.md carry it too, the plugin is rebuilt, and the targeted tests pass.\nevidence:\n1: The requirements file packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md (R-STACK) states group by reason, split only for independent merge value, stack only on real dependency with sibling PRs otherwise, mechanical changes ride along, native stacks or retargeting, no numeric limit, and mergeability first. The \"Stack plan\" section (Shape and Merging forward) of each of the 6 families' version-control SKILL.md translates it. The new instructions.test.ts test asserts it for every family, and the requirements and coverage tests pass.\n2: `rg -in \"required stack|explicitly requir.*stack|opt the project into stacking|named predecessor|Do not create stacked\"` finds only docs/decisions.md lines 61 and 126, outside the scope; the root updated both afterwards.\n3: AGENTS.md \"The release-branch model\" first bullet names `<type>/<change>` branches (feat/, fix/, docs/, chore/) from `dev` and carries the rule. The \"Commits and pull requests\" bullet is aligned. Nothing is said about deleting release/* or integration branches.\n4: `mise run build` exit 0, and the targeted `bun test` run is 1512 pass, 0 fail across 43 files (instruction mirror, id coverage, generated plugin).\n5: The diff touches only the stacking rule and its coverage phrase, branch naming, the contradicting R-GIT clause, the tests that asserted the old wording, and build output. docs/development.md line 247 and instructions.test.ts are outside the owned paths and were flagged.\nchecks-run: build, targeted bun test (43 files), bun fmt --no-script --check on changed files, bun lint --no-script on changed TypeScript. The full suite and repo-wide gates are left to CI.\nchanged-paths: AGENTS.md, docs/usage.md, docs/development.md, packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md, packages/runtime/src/instructions/requirements/root/identity.md, packages/runtime/src/instructions/*/skills/version-control/SKILL.md (6 families), packages/runtime/src/instructions/coverage.ts, packages/runtime/tests/instructions.test.ts, packages/integrations/claude/tests/plugin.test.ts, generated dist under packages/integrations/{claude,pi}/dist, packages/runtime/src/setup/codex/catalog.generated.json\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/stk-docs-pr-stacks.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "R-STACK and all six family translations match the approved rule; contradicting text updated; build and 1512 targeted tests pass; root read the hand edits",
+    "criteria": [
+      {
+        "criterion": "R-STACK states the approved rule (group by reason to merge, split only for independent merge value, stack only on real dependency with siblings otherwise, mechanical changes ride along, native stacks or retargeting, no numeric limit, mergeability first) and every family's version-control skill translates it",
+        "support": "The requirements file packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md (R-STACK) states group by reason, split only for independent merge value, stack only on real dependency with sibling PRs otherwise, mechanical changes ride along, native stacks or retargeting, no numeric limit, and mergeability first. The \"Stack plan\" section (Shape and Merging forward) of each of the 6 families' version-control SKILL.md translates it. The new instructions.test.ts test asserts it for every family, and the requirements and coverage tests pass."
+      },
+      {
+        "criterion": "No requirement, family file, AGENTS.md or docs/usage.md sentence still says to stack only when the project or user explicitly requires it",
+        "support": "`rg -in \"required stack|explicitly requir.*stack|opt the project into stacking|named predecessor|Do not create stacked\"` finds only docs/decisions.md lines 61 and 126, outside the scope; the root updated both afterwards."
+      },
+      {
+        "criterion": "AGENTS.md carries the same rule and names work branches as <type>/<change> from dev",
+        "support": "AGENTS.md \"The release-branch model\" first bullet names `<type>/<change>` branches (feat/, fix/, docs/, chore/) from `dev` and carries the rule. The \"Commits and pull requests\" bullet is aligned. Nothing is said about deleting release/* or integration branches."
+      },
+      {
+        "criterion": "The generated plugin is rebuilt and the instruction mirror, coverage and build tests pass",
+        "support": "`mise run build` exit 0, and the targeted `bun test` run is 1512 pass, 0 fail across 43 files (instruction mirror, id coverage, generated plugin)."
+      },
+      {
+        "criterion": "Nothing outside the stacking rule, branch naming and their coverage changes",
+        "support": "The diff touches only the stacking rule and its coverage phrase, branch naming, the contradicting R-GIT clause, the tests that asserted the old wording, and build output. docs/development.md line 247 and instructions.test.ts are outside the owned paths and were flagged."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build, targeted bun test (43 files), bun fmt --no-script --check on changed files, bun lint --no-script on changed TypeScript. The full suite and repo-wide gates are left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "AGENTS.md, docs/usage.md, docs/development.md, packages/runtime/src/instructions/requirements/skills/version-control/SKILL.md, packages/runtime/src/instructions/requirements/root/identity.md, packages/runtime/src/instructions/*/skills/version-control/SKILL.md (6 families), packages/runtime/src/instructions/coverage.ts, packages/runtime/tests/instructions.test.ts, packages/integrations/claude/tests/plugin.test.ts, generated dist under packages/integrations/{claude,pi}/dist, packages/runtime/src/setup/codex/catalog.generated.json"
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/stk-docs-pr-stacks.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 104,
+    "cacheRead": 5525882,
+    "cacheWrite": 154599,
+    "output": 35779,
+    "calls": 52,
+    "apiEquivalentUsd": 1.528982
   },
   "createdAt": "2026-12-19T17:24:05.374Z"
 }
