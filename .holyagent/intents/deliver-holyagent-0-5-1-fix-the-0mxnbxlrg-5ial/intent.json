@@ -101,7 +101,7 @@
   ],
   "revision": 32,
   "state": "Open",
-  "status": "RESUMED 2026-12-19 in the main session after the Bun 1.5 migration (#374 merged into dev as 41f055297); the maintainer approved the nine-step proposal. Next: merge #372 and #373 into dev once reconcile has brought them up to date and CI is green; then the judge's five groups, the web-4 baseline and the web-3 improvement proposal; then the PR stacks PR. Release dev->main waits for his yes.",
+  "status": "Resumed 2026-12-19 per the approved nine-step proposal. Merged into dev: #374 (Bun 1.5), #372 (vision briefs), #373 (Evaluate rework). Open: #375 repo deny rules + REVIEW.md, #376 PR stacks rule (all families + AGENTS.md), CI running. Running: judge scores five groups (assignment on feat/judge-groups). Proposed, waiting for the maintainer: web-3 improvement (control hover/pressed states with a mechanical hover-diff check; desktop layouts that use the width, with a capture check). Decision pending: the web-4 round data was lost with the old container (HolyAgent cell included), so a full rerun costs both cells on the plan. Next instruction PRs (review/testing, hook + catch-up) wait for #376 to avoid coverage/dist conflicts. Release dev->main waits for his yes.",
   "goal": {
     "criteria": [],
     "issued": 0,
