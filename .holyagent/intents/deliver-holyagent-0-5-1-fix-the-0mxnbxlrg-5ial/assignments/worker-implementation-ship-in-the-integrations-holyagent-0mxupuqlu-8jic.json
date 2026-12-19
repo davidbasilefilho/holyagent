@@ -10,7 +10,7 @@
   },
   "slug": "ship-in-the-integrations-holyagent",
   "objective": "Ship, in the integrations HolyAgent distributes, a pre-tool hook that asks for confirmation before destructive Git the user did not ask for, and a model-invoked catch-up skill that decides whether a task's work still matters and then drops or continues it.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Hook (maintainer, approved): a PreToolUse hook that blocks destructive git when the user did not ask for it; the maintainer's decision on the form: it asks for confirmation in the permission prompt instead of denying, so the user stays the one who decides. Cover at least git reset --hard, git clean with -f, git checkout -- <paths>, git restore of worktree files, git stash drop and clear, git branch -D, and force pushes (--force, --force-with-lease, -f, +refspec), however the command spells git's global options where feasible (for example git -C dir). It never denies, never asks for anything else, and gives a one-line reason naming the effect.",
     "This reverses a documented design: today HolyAgent's hooks only add context and nothing blocks a write (docs/hooks.md, the root instructions, R-ids that say so). Update those statements to say the one exception, and record the decision in docs/decisions.md with the maintainer's reason. Read docs/hooks.md first for how hooks are built, registered, tested and shipped for each harness; implement the hook for every harness whose hook system can ask before a tool call (Claude Code's plugin hooks at least; Pi or Codex where they support it, else say so), with the hook logic in TypeScript under the runtime and tests that call the public entry with real inputs.",
@@ -80,7 +80,65 @@
     "effort": "xhigh",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T17:53:57.042Z"
+    "startedAt": "2026-12-19T17:53:57.042Z",
+    "finishedAt": "2026-12-19T18:34:09.717Z"
+  },
+  "result": "result: Destructive-git ask hook (plugin PreToolUse and Pi tool_call) and the catch-up skill are done, with the intent drop mark joining them; docs and requirements updated; build regenerated; targeted checks pass.\nevidence:\n1: packages/runtime/tests/destructive-git-hook.test.ts (40 pass) drives run([\"hook\",\"destructive-git\"]): destructive Git gets permissionDecision \"ask\" with a one-line reason; ordinary Git, other tools and non-shell tools print nothing; PowerShell covered. destructive-git.test.ts (104 pass) covers -C, -c, sh -c, env/sudo, pipelines and force-push forms. The plugin entry has a parity test in packages/integrations/claude/tests/hooks.test.ts; Pi destructive-git.test.ts (7 pass). Codex registers no hooks.\n2: destructive-git-hook.test.ts \"drop flow\": after intent drop --user-request, a git branch -D or force push whose every target is a recorded branch passes; any other branch, -C/--git-dir, or a step naming no branch still asks; the exemption is for the Intent in use only and ends on window expiry, a material update, a close or an unreadable mark.\n3: catch-up/SKILL.md exists in all six families and in the plugin and Pi dist, registered root-internal; it holds the still-matters checks, Drop and Continue with the 15-second summary.\n4: docs/hooks.md names destructive-git as the one exception; docs/decisions.md records the decision; R-DESTRUCTIVE-GIT and reworded R-S-VCS reach every family; AGENTS.md updated by the root.\n5: No disable-model-invocation or user-invocable false appears in any skill source or output; plugin.test.ts asserts it; all skills are model-invoked.\n6: build exit 0; targeted tests 1773 pass, 0 fail across 54 files; packages/core 418 pass.\n7: The diff holds only the hook, the drop mark and intent drop, the catch-up skill and its registration, root and specialist wording, coverage and docs; test edits update counts and lists the change affects.\nchecks-run: build twice; bun check --no-script 985 files no errors; bun lint --no-script exit 0; bun fmt --check on 49 files clean; targeted tests as above; full suite left to CI.\nchanged-paths: as listed in the writer's report; generated dist and codex files from the build.\ndiff-file: /tmp/claude-0/s/524566509227/scratchpad/catch-up-hook.diff\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Evidence covers each criterion; security review dispatched before push",
+    "criteria": [
+      {
+        "criterion": "A destructive Git command reaches the permission prompt as an ask with a one-line reason in every harness that supports asking before a tool call, and ordinary Git passes untouched, shown by tests through the hook's public entry",
+        "support": "packages/runtime/tests/destructive-git-hook.test.ts (40 pass) drives run([\"hook\",\"destructive-git\"]): destructive Git gets permissionDecision \"ask\" with a one-line reason; ordinary Git, other tools and non-shell tools print nothing; PowerShell covered. destructive-git.test.ts (104 pass) covers -C, -c, sh -c, env/sudo, pipelines and force-push forms. The plugin entry has a parity test in packages/integrations/claude/tests/hooks.test.ts; Pi destructive-git.test.ts (7 pass). Codex registers no hooks."
+      },
+      {
+        "criterion": "During a recorded catch-up drop, a destructive step whose every target is a handle recorded on the Intent in use runs without the prompt, and any other target still asks, shown by tests",
+        "support": "destructive-git-hook.test.ts \"drop flow\": after intent drop --user-request, a git branch -D or force push whose every target is a recorded branch passes; any other branch, -C/--git-dir, or a step naming no branch still asks; the exemption is for the Intent in use only and ends on window expiry, a material update, a close or an unreadable mark."
+      },
+      {
+        "criterion": "The catch-up skill exists in every integration's catalog, is model-invoked, and states the still-matters checks, the drop path and the continue path with the 15-second summary",
+        "support": "catch-up/SKILL.md exists in all six families and in the plugin and Pi dist, registered root-internal; it holds the still-matters checks, Drop and Continue with the 15-second summary."
+      },
+      {
+        "criterion": "docs/hooks.md, docs/decisions.md and the root instructions no longer say that nothing blocks a write, and name this one exception",
+        "support": "docs/hooks.md names destructive-git as the one exception; docs/decisions.md records the decision; R-DESTRUCTIVE-GIT and reworded R-S-VCS reach every family; AGENTS.md updated by the root."
+      },
+      {
+        "criterion": "Every HolyAgent skill is model-invoked, or the report says which is not and why",
+        "support": "No disable-model-invocation or user-invocable false appears in any skill source or output; plugin.test.ts asserts it; all skills are model-invoked."
+      },
+      {
+        "criterion": "The requirements mirror, id coverage, generated-plugin, hook and skill-catalog tests pass after a rebuild",
+        "support": "build exit 0; targeted tests 1773 pass, 0 fail across 54 files; packages/core 418 pass."
+      },
+      {
+        "criterion": "Nothing outside the hook, the catch-up skill, their registration, docs and coverage changes",
+        "support": "The diff holds only the hook, the drop mark and intent drop, the catch-up skill and its registration, root and specialist wording, coverage and docs; test edits update counts and lists the change affects."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build twice; bun check --no-script 985 files no errors; bun lint --no-script exit 0; bun fmt --check on 49 files clean; targeted tests as above; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "as listed in the writer's report; generated dist and codex files from the build."
+      },
+      {
+        "label": "diff-file",
+        "support": "/tmp/claude-0/s/524566509227/scratchpad/catch-up-hook.diff"
+      }
+    ]
+  },
+  "usage": {
+    "input": 466,
+    "cacheRead": 53058412,
+    "cacheWrite": 659792,
+    "output": 199502,
+    "calls": 233,
+    "apiEquivalentUsd": 9.940961
   },
   "createdAt": "2026-12-19T17:53:57.042Z"
 }
