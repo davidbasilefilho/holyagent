@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0mxuvejac-k8uf",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementer",
+    "kind": "writer",
+    "focus": "eval cases mined from reverts and missed bugs"
+  },
+  "slug": "build-part-b-of-the-step-7-design-eval",
+  "objective": "Build Part B of the step 7 design: eval cases mined from the history baseline's candidates (bun scripts/history/main.ts candidates; 0 reverts, 51 missed-bug candidates), with a shape check that runs in CI. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part B; the ablation harness (scripts/ablation, docs/ablation.md) and the history baseline (scripts/history, benchmark/history, docs/history-metrics.md) are merged on this branch.",
+  "state": "Running",
+  "scope": [
+    "evals/history/<slug>/ in the evals/root case layout (case.yaml, prompt.md, setup.sh sourcing evals/lib/fixture.sh, graders/*.md) plus source.json: PR, kind (revert, missed-bug, review-finding), one-line failure, the R- requirement id that should prevent it, the observed pre-fix behavior, and proof (null until a budgeted run shows the case fails on the arm or commit before the fix and passes after)",
+    "Pick the 3 to 6 strongest candidates: behavior an instruction shapes, gradable mechanically (tool_used, regex or a file check), runnable in all three ablation arms (do not require the holyagent:holyagent root agent in the run settings); drop the rest with a one-line reason each in docs",
+    "scripts/evals.test.ts: a shape check over evals/root and evals/history (prompt present, at least one grader, setup.sh sources lib/fixture.sh, source.json decodes with Effect Schema and onExcessProperty error, its R- id exists in packages/runtime/src/instructions/coverage.ts, no home or temp paths, unique slugs)",
+    "Expand packages/runtime/src/instructions/claude-5.5/skills/hillclimb/references/history-evals.md (and the same reference in every family that has it) with how a case is mined, written and proved, then rebuild with bunx --no-install mise run build",
+    "a paragraph in docs/history-metrics.md and docs/ablation.md linking the cases; state that ablation registration should only take cases whose proof is recorded"
+  ],
+  "constraints": [
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes",
+    "Validation runs in CI: run locally only the targeted tests of what you change (show a new test fails before the code and passes after where it guards behavior) and bunx --no-install mise run build if plugin sources change; the full suite, lint, type-check and format check are left to CI",
+    "Use Bun 1.5.0 by putting /tmp/claude-0/s/524566509227/scratchpad/bin first on PATH; the default bun is 1.4.4",
+    "Make no version-control writes (git fetch included) and no edits under .git/ or .holyagent/; report changed paths",
+    "Run no paid model or agent session (no claude plugin eval run, no benchmark run); read-only gh api REST calls are allowed",
+    "Follow AGENTS.md: Effect and tagged errors, Effect Schema with onExcessProperty error at every boundary, Bun APIs and Bun Shell, JSDoc on exports, behavior-phrase test names, mise.toml as the source of commands, repository-relative paths in committed records",
+    "Defaults to apply (changeable at registration): speed metric = median hours first commit to merge; quality metric = revert rate within 14 days with fix-follow-up rate (fix PR within 14 days touching the same files) as registered companion; companions PRs per Intent, Reviewer Assignments per Intent, merge commits per PR; PR-stacks after-window starts at the #376 merge 2026-12-19T17:52Z and is read at 30 or more PRs; domain-only arm = standalone category skills only; minimal arm = no plugin; prune unit = requirement id; delta 10 percentage points; 3 repeats; tie keeps the rule"
+  ],
+  "criteria": [
+    {
+      "text": "3 to 6 history cases exist with source.json naming the PR, kind, failure, requirement id and a null proof, each gradable mechanically and runnable without the root agent setting",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "scripts/evals.test.ts checks the shape of every case in evals/root and evals/history and fails on a missing grader, a bad source.json, an unknown requirement id or a home path",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "history-evals.md explains mining, writing and proving a case in every family that carries it, and the build output is regenerated",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Changes stay within the listed scope",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T20:29:18.756Z"
+  },
+  "createdAt": "2026-12-19T20:29:18.756Z"
+}
