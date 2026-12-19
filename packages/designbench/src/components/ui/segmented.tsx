@@ -27,6 +27,7 @@ export function Segmented({
   choices,
   iconOnly = false,
   stretch = false,
+  disabled = false,
   className,
 }: {
   readonly label: string
@@ -34,14 +35,20 @@ export function Segmented({
   readonly onValueChange: (value: string) => void
   readonly choices: ReadonlyArray<SegmentChoice>
   readonly iconOnly?: boolean
-  /** Share the full width between the choices, for a control that spans its container. */
+  /**
+   * Span the container: each choice keeps its own padding and the spare room is shared out, so the
+   * gaps between labels stay even whatever the labels and counts are.
+   */
   readonly stretch?: boolean
+  /** Show the choices but take none, for a control that has nothing to say yet. */
+  readonly disabled?: boolean
   readonly className?: string
 }) {
   const { ref: indicatorRef, style: indicatorStyle } = useIndicator(value, "[data-checked]")
   return (
     <RadioGroup
       aria-label={label}
+      disabled={disabled}
       value={value}
       onValueChange={(next) => onValueChange(String(next))}
       ref={indicatorRef}
@@ -62,8 +69,8 @@ export function Segmented({
             value={choice.value}
             aria-label={iconOnly ? choice.label : undefined}
             className={cn(
-              "press relative z-[1] inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md text-[0.8125rem] font-semibold whitespace-nowrap text-ink-2 hover:text-ink active:bg-ink/5 data-[checked]:text-ink",
-              iconOnly ? "w-9" : stretch ? "min-w-0 flex-1 px-1.5" : "px-3",
+              "press relative z-[1] inline-flex h-8 cursor-pointer data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 items-center justify-center gap-1.5 rounded-md text-[0.8125rem] font-semibold whitespace-nowrap text-ink-2 hover:text-ink active:bg-ink/5 data-[checked]:text-ink",
+              iconOnly ? "w-9" : stretch ? "min-w-0 flex-auto px-3" : "px-3",
             )}>
             {choice.icon}
             <span className={iconOnly ? "sr-only" : undefined}>{choice.label}</span>

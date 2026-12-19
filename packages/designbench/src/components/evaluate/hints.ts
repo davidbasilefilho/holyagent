@@ -7,30 +7,30 @@ export interface EvaluationHints {
   readonly notes: string
   /** What the banner says while a reply waits for the place it belongs. */
   readonly awaiting: string
-  /** The toolbar's button for a note on the whole of what is shown. */
+  /** The label of the notes list's button for a note on the whole of what is shown. */
   readonly whole: string
   /** The critique menu's entry that answers at a place instead of on the whole. */
   readonly answerAt: string
 }
 
 /**
- * The hints for a type. A web design is held (a press that stays) to pick a component or an area; a
- * replayed terminal frame has no components, so its note goes on the whole frame or, with Alt held,
- * on the cells dragged over.
+ * The hints for a type. A web design is dragged over to note an area, or held (a press that stays)
+ * to pick the component under the pointer; a replayed terminal frame has no components, so its note
+ * goes on the whole frame or, with Alt held, on the cells dragged over.
  */
 export const evaluationHints = (type: TypeId): EvaluationHints =>
   isTerminal(type)
     ? {
         notes:
-          "Use Whole frame to note the frame, or drag over it with Alt held to note an area of cells.",
+          "Add a note on the whole frame, or drag over it with Alt held to note an area of cells.",
         awaiting: "Drag over the frame with Alt held where the answer belongs",
         whole: "Whole frame",
         answerAt: "Answer on the frame",
       }
     : {
         notes:
-          "Hold on the design to note what is under the pointer; hold and drag to note an area.",
-        awaiting: "Hold on the design where the answer belongs",
+          "Drag on the design to note an area, or hold on it to note what is under the pointer.",
+        awaiting: "Drag or hold on the design where the answer belongs",
         whole: "Whole page",
         answerAt: "Answer on the design",
       }

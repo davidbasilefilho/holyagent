@@ -4,13 +4,20 @@ const HIDE_INVALID = "designbench:hide-invalid"
 
 const listeners = new Set<() => void>()
 
-const read = (): boolean => {
+/**
+ * Whether invalid rounds are hidden, from what a browser stored: on until the visitor turns the
+ * switch off, so a missing, unreadable or unknown value hides them and a saved `0` shows them.
+ */
+export const hideInvalidFrom = (storage: Pick<Storage, "getItem"> | undefined): boolean => {
   try {
-    return localStorage.getItem(HIDE_INVALID) === "1"
+    return storage?.getItem(HIDE_INVALID) !== "0"
   } catch {
-    return false
+    return true
   }
 }
+
+const read = (): boolean =>
+  hideInvalidFrom(typeof localStorage === "undefined" ? undefined : localStorage)
 
 const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener)
@@ -36,6 +43,7 @@ export const setHideInvalid = (hide: boolean): void => {
 
 /**
  * Whether invalid rounds are left out everywhere: the landing page, the rounds list, the comparison
- * and the round pickers. It is a saved preference of this browser, set from the header.
+ * and the round pickers. It is a saved preference of this browser, set from the header, and on
+ * until the visitor turns it off.
  */
-export const useHideInvalid = (): boolean => useSyncExternalStore(subscribe, read, () => false)
+export const useHideInvalid = (): boolean => useSyncExternalStore(subscribe, read, () => true)
