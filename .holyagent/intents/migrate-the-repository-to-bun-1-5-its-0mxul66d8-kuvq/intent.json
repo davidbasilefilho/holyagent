@@ -14,6 +14,7 @@
   ],
   "revision": 1,
   "state": "Open",
+  "status": "Two commits on claude/bold-meitner-8eokr2 (toolchain + ES2026; Node fallback tests), not pushed: CI installs Bun from mise.lock (1.4.5), where bun check falls through to the package script and recurses. Next: at 22:20 UTC Bun 1.5.0 passes mise minimum_release_age; mise lock --bump bun, commit, push, open the PR to dev. After 00:07 UTC Dec 20 move @types/bun to 1.5.0 in bun.lock and drop the await-thenable test exemption in .oxlintrc.json (verified locally to lint clean with the 1.5.0 types). Then CI green, merge to dev.",
   "ship": "0.5.1",
   "goal": {
     "criteria": [
@@ -55,7 +56,10 @@
       }
     ],
     "issued": 6,
-    "assumptions": []
+    "assumptions": [
+      "The mise.lock move is limited to Bun with mise lock rather than the full updater, which would also move unrelated majors (@babel/core 8, wa-sqlite 2, react-hotkeys 1, Pi packages).",
+      "The one-day release-age gates of mise and bunfig.toml are respected, not overridden."
+    ]
   },
   "createdAt": "2026-12-19T15:42:52.604Z"
 }
