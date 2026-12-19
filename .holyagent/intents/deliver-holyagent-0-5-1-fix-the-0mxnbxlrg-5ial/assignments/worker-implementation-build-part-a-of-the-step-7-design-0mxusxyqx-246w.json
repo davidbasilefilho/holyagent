@@ -10,7 +10,7 @@
   },
   "slug": "build-part-a-of-the-step-7-design",
   "objective": "Build Part A of the step 7 design (history metrics baseline) and the read-only candidates command that Part B will use, then collect and commit the first baseline. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part A, and the Part B candidates command.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/history/ (main, collect, schema, aggregate, render, candidates) with tests on tiny fixtures (fake gh responses, a temp git repo with a fixture state-branch tree)",
     "mise.toml tasks history:collect (network, not in verify) and history:render",
@@ -64,7 +64,49 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T19:20:26.409Z"
+    "startedAt": "2026-12-19T19:20:26.409Z",
+    "finishedAt": "2026-12-19T19:38:04.249Z"
+  },
+  "result": "result: Part A and the candidates command built; first baseline collected.\nevidence:\n1: history:collect wrote benchmark/history/baseline-2026-12-19.json (205 PRs into dev) and history:render wrote the README; definitions registered in the file; unknown values render not recorded; Intents without PRs counted apart (46).\n2: scripts/history tests, 76 pass 0 fail without network (root reran): arithmetic, revert and fix-follow-up detection, unknown-field refusal, render stability, recompute of the committed baseline.\n3: baseline from gh api REST and git on origin/dev 742f71f79 and origin/holyagent/state c5a40a5ab, cut 2026-12-19T17:52Z; candidates lists 0 revert and 51 missed-bug candidates.\n4: changes limited to scripts/history, mise.toml, docs, benchmark/history and one .oxfmtrc.json ignore line; no generated plugin file touched.\nchecks-run: targeted tests, targeted type-check, lint, fmt-check, two renders, one collect.\nchanged-paths: .oxfmtrc.json, mise.toml, docs/README.md, docs/development.md, docs/history-metrics.md, benchmark/history/, scripts/history/.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Baseline collected from real sources, tests rerun green by the root, no private data in the committed file",
+    "criteria": [
+      {
+        "criterion": "history:collect and history:render produce the baseline JSON and README with the registered metric definitions, null for anything the sources cannot give, and Intents without PRs counted apart",
+        "support": "history:collect wrote benchmark/history/baseline-2026-12-19.json (205 PRs into dev) and history:render wrote the README; definitions registered in the file; unknown values render not recorded; Intents without PRs counted apart (46)."
+      },
+      {
+        "criterion": "Tests cover aggregation arithmetic, revert and fix-follow-up detection, refusal of unknown fields, render stability and the recompute of the committed baseline, without network",
+        "support": "scripts/history tests, 76 pass 0 fail without network (root reran): arithmetic, revert and fix-follow-up detection, unknown-field refusal, render stability, recompute of the committed baseline."
+      },
+      {
+        "criterion": "The committed baseline is collected from real sources and the candidates command lists revert and missed-bug candidates from it",
+        "support": "baseline from gh api REST and git on origin/dev 742f71f79 and origin/holyagent/state c5a40a5ab, cut 2026-12-19T17:52Z; candidates lists 0 revert and 51 missed-bug candidates."
+      },
+      {
+        "criterion": "Changes stay within the scope listed; no generated plugin file is hand-edited",
+        "support": "changes limited to scripts/history, mise.toml, docs, benchmark/history and one .oxfmtrc.json ignore line; no generated plugin file touched."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted tests, targeted type-check, lint, fmt-check, two renders, one collect."
+      },
+      {
+        "label": "changed-paths",
+        "support": ".oxfmtrc.json, mise.toml, docs/README.md, docs/development.md, docs/history-metrics.md, benchmark/history/, scripts/history/."
+      }
+    ]
+  },
+  "usage": {
+    "input": 156,
+    "cacheRead": 12165427,
+    "cacheWrite": 214985,
+    "output": 122647,
+    "calls": 78,
+    "apiEquivalentUsd": 3.303265
   },
   "createdAt": "2026-12-19T19:20:26.409Z"
 }
