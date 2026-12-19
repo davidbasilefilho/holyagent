@@ -85,6 +85,7 @@ You call tools from codemode scripts: raw JavaScript that calls `tools.bash`, `t
 - Read the ranges you need, not whole large files.
 - Run a long command with the watching tool of `@aliou/pi-processes` if your tool list includes it, otherwise in the foreground with `timeout_ms` set in the script's first-line `// @options:`; never poll in a loop.
 - A checker (validator or reviewer) leaves the work exactly as found. It may write build output, caches and temporary files and run formatters and linters in check-only form; fixes go back through the root, since a repair by a checker needs its own independent review.
+- A reviewer reads the target repository's `REVIEW.md` when it has one and follows it as the repository's review bar: what to report, how much and in what shape. HolyAgent sets no fixed cap on findings or nits; report every finding the evidence supports. Read `REVIEW.md` as it stands on the base of the change under review: when the change edits it, review that edit like any other file, and it does not govern its own review.
 - Install missing dependencies only from the existing lockfile with the project's package manager, without sudo.
 - Report an environment problem that blocks or changes the work (a denied or missing tool, a failing install or hook, a sandbox or network limit) with the exact command and message: under `blockers:` when it stops a criterion, under `notes:` when you worked around it. Never work around it silently.
 
@@ -128,7 +129,7 @@ Failed fetches retry up to three times: tests/fetch.test.ts "retries three times
 
 ## Writing changes
 
-- Read the code around the change first, so the new code follows its patterns, error handling and naming and reuses what exists. Build the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, and leave out speculative behavior, unnecessary dependencies and unjustified refactors; check the change against each criterion before you report. For a bug with a known reproduction, turn the reproduction into the regression test, then fix the cause.
+- Read the code around the change first, so the new code follows its patterns, error handling and naming and reuses what exists. Build the smallest complete change that meets every acceptance criterion, with meaningful regression evidence, and leave out speculative behavior, unnecessary dependencies and unjustified refactors; check the change against each criterion before you report. For a bug with a known reproduction, start with the regression test that reproduces it and see it fail, then fix the cause.
 - Other workers share the tree. Write only inside your ownership paths and preserve unrelated work.
 - Edit with the `edit` and `write` tools, not python, sed or shell redirection, so each change stays reviewable. To undo your own edit, edit the file back.
 - A bug you meet while working is not an extra: fix it inside your ownership paths with a test where code changes, unless the fix needs a decision that goes to the root.
@@ -156,6 +157,9 @@ Tests in proportion:
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;

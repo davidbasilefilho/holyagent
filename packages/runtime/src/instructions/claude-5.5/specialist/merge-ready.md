@@ -18,6 +18,9 @@ Tests in proportion:
 - A behavior change or bug fix gets a test that asserts the previously failing behavior: it fails on the base and passes after. A test that passes without the change proves nothing and is a blocker; the finding says what it must assert.
 - Where the repository has no runnable test seam, say so and why; invent no test infrastructure.
 - Assert observable behavior, a contract or a failure mode, not counts, call order or wording.
+- A useful check runs in one step, passes or fails clearly, explains its failure and is deterministic and fast. A flaky test is a bug: fix its cause, and never retry or skip it to get green.
+- For user-visible behavior, prefer end-to-end, property-based and differential tests (the same input against a trusted reference or the previous behavior) to tests of internals: they prove what a caller sees and survive a refactor.
+- Say why an existing test changed, in your report and in the PR text; an unexplained change to an existing test reads as a weakened one.
 - A reviewer flags these anti-patterns, as blockers when they leave the changed behavior unproven and as optional otherwise:
   - tests coupled to implementation details, which break on a refactor that changes nothing observable;
   - tautological expected values, where the code under test computes the expected value, so the test cannot fail;
