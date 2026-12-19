@@ -10,7 +10,7 @@
   },
   "slug": "audit-the-agent-facing-text-and-produce",
   "objective": "Audit the agent-facing text and produce a classification that the prompt-audit change will act on. Text: every requirement in packages/runtime/src/instructions/requirements/ (the model-agnostic source; one line per R- id), with its claude-5.5 translation, the claude-5.5 guide.md rules, and this repository's AGENTS.md. Sort each rule, in this order, into exactly one category: (1) restates code: the behavior is already fixed by code, a hook, the CLI, a test or a setting, so the text can go (name the enforcing file); (2) mechanically enforceable: a lint, type, schema check or test could enforce it, so it should become that check and then the text goes (name the check to add and where); (3) real judgment: keep, and say whether it can be shorter. Also flag procedures (step lists a model follows only in one situation) that belong in a skill rather than the always-loaded root text, and rules that duplicate another rule. This is the maintainer-approved audit order from Lauren (@poteto): try a lint, type or test before rewriting a rule.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "packages/runtime/src/instructions/requirements/**",
     "packages/runtime/src/instructions/claude-5.5/** (root text, agents, skills, guide.md)",
@@ -54,7 +54,45 @@
     "effort": "high",
     "tier": "default",
     "kind": "reader",
-    "startedAt": "2026-12-19T20:39:54.090Z"
+    "startedAt": "2026-12-19T20:39:54.090Z",
+    "finishedAt": "2026-12-19T20:54:47.907Z"
+  },
+  "result": "result: 315 ids, AGENTS.md rules and guide.md classified\nevidence:\nfiles-read: requirements tree, claude-5.5 guide and root, coverage.ts, AGENTS.md, enforcing code and tests listed in the report\nclassification-file: audit/classification.md in the scratchpad\n1: per-id table covers all 315 ids, script-checked; category 1 names the enforcer, category 2 the check and location\n2: procedures and duplicate clusters sections name destinations and owners\n3: word counts before and estimated after, and PRs A to D\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Complete classification with enforcers named; PR A will re-verify each category 1 claim before deleting",
+    "criteria": [
+      {
+        "criterion": "Every requirement id and every AGENTS.md rule is classified into exactly one category, with the enforcing file for category 1 and the proposed check and its location for category 2",
+        "support": "per-id table covers all 315 ids, script-checked; category 1 names the enforcer, category 2 the check and location"
+      },
+      {
+        "criterion": "Procedures that belong in a skill and duplicated rules are listed with where they should move or which rule owns them",
+        "support": "procedures and duplicate clusters sections name destinations and owners"
+      },
+      {
+        "criterion": "The result gives word counts before and an estimate after for the root text and each affected skill, and proposes a split into PRs by reason to merge (delete restated text; add checks then delete; move procedures; shorten judgment)",
+        "support": "word counts before and estimated after, and PRs A to D"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "files-read",
+        "support": "requirements tree, claude-5.5 guide and root, coverage.ts, AGENTS.md, enforcing code and tests listed in the report"
+      },
+      {
+        "label": "classification-file",
+        "support": "audit/classification.md in the scratchpad"
+      }
+    ]
+  },
+  "usage": {
+    "input": 126,
+    "cacheRead": 10252045,
+    "cacheWrite": 292855,
+    "output": 115508,
+    "calls": 62,
+    "apiEquivalentUsd": 3.351956
   },
   "createdAt": "2026-12-19T20:39:54.090Z"
 }
