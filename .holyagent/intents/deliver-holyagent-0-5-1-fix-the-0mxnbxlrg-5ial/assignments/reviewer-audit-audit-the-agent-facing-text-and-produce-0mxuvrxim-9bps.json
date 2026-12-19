@@ -10,7 +10,7 @@
   },
   "slug": "audit-the-agent-facing-text-and-produce",
   "objective": "Audit the agent-facing text and produce a classification that the prompt-audit change will act on. Text: every requirement in packages/runtime/src/instructions/requirements/ (the model-agnostic source; one line per R- id), with its claude-5.5 translation, the claude-5.5 guide.md rules, and this repository's AGENTS.md. Sort each rule, in this order, into exactly one category: (1) restates code: the behavior is already fixed by code, a hook, the CLI, a test or a setting, so the text can go (name the enforcing file); (2) mechanically enforceable: a lint, type, schema check or test could enforce it, so it should become that check and then the text goes (name the check to add and where); (3) real judgment: keep, and say whether it can be shorter. Also flag procedures (step lists a model follows only in one situation) that belong in a skill rather than the always-loaded root text, and rules that duplicate another rule. This is the maintainer-approved audit order from Lauren (@poteto): try a lint, type or test before rewriting a rule.",
-  "state": "Running",
+  "state": "Cancelled",
   "scope": [
     "packages/runtime/src/instructions/requirements/**",
     "packages/runtime/src/instructions/claude-5.5/** (root text, agents, skills, guide.md)",
@@ -51,7 +51,9 @@
   "specialist": {
     "model": "haiku",
     "effort": "xhigh",
-    "startedAt": "2026-12-19T20:39:43.726Z"
+    "startedAt": "2026-12-19T20:39:43.726Z",
+    "finishedAt": "2026-12-19T20:39:52.585Z"
   },
+  "result": "stopped: result: not launched; re-routed to a stronger reader\n",
   "createdAt": "2026-12-19T20:39:43.726Z"
 }
