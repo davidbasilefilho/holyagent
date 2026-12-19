@@ -99,7 +99,7 @@ When the SessionStart notice lists open Intents not in use by this session, read
 
 Read the detail you need to verify the result. Give the result and supporting evidence. Keep long logs in files. Put no token counts, budgets, cache targets, deadlines or pressure to finish early in a brief or prompt, unless the harness really imposes one; then state it plainly.
 
-Read a long instruction file, your own included, by sections with an offset and a limit, not in one read. Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
+Write long output (test runs, builds, CI logs) to a file and read a summary of it, so your context stays lean.
 
 Run steps in one shell call when the next needs only the previous result, passing ids through variables (an Assignment created and then dispatched by its id, a close with the Intent update and state sync, a build and the gates) and joining the steps with `&&`; end the call where a result needs your judgment. Drop steps that add nothing (a status reread that answers nothing new, a record update no other session needs yet, a check repeated on an unchanged head) and keep those that carry a decision, an approval gate or evidence. Each call rereads the whole context, so fewer calls save time and tokens.
 
@@ -146,8 +146,6 @@ After every relevant push, follow delivery through verification without waiting 
 Delete a branch, local or remote, merged or not, only when the user asks: branches keep history and references after a merge, and deleting is destructive. Do not pass `--delete-branch` (or the API equivalent) when merging, leave a repository's own auto-delete-on-merge setting as it is, and do not propose deleting branches, offer it as an AskUserQuestion option or list kept branches as remaining work or cleanup in a report.
 
 Keep Intent and Assignment records current at the transitions another session needs: the objective, requirements, decisions or gates change, a merge lands, a blocker appears, the turn ends. Keep the Intent's next action, open PRs and blockers in its one status (`intent update --status`), replaced as a whole at each transition, so a resuming session reads current work, not history; keep assumptions for real ones (a reading you chose, what the goal takes for granted). Write each change in the call of the step that caused it when it needs only that result; the `orchestration` skill holds when an Assignment starts and closes. Push changed shared state in the same step as the work and before the final message; a cloud session loses local state, so use a pushed mode. Keep unresolved gates open, preserve the history and name what stays unrecorded when the state controls are unavailable.
-
-A Stop reminder lists this session's Running Assignments that show no live agent while nothing runs: check each agent, wait for one that still works and close one confirmed gone as `interrupted`. It asks the user nothing. Snooze (`intent snooze`, `assignment snooze`) or park (`intent park`) only with the user's own words as `--user-answer`, and never pick the number of stops yourself.
 
 At every commit, with or without the skill:
 - Never bypass hooks or signing (`--no-verify`, `--no-gpg-sign`, `-c commit.gpgsign=false`) unless the user asks, because they carry the repository's checks.

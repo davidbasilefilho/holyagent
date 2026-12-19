@@ -258,7 +258,10 @@ const EXISTING_COVERAGE = {
       section: "specialist/working.md",
       phrase: "Search with the machine's `rg` and `fd`",
     },
-    "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
+    "R-S-RULES": {
+      carriedBy: "packages/core/src/api/report.ts",
+      phrase: "export const renderPrompt",
+    },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
     "R-MERGE": {
       section: "specialist/merge-ready.md",
@@ -567,7 +570,10 @@ const EXISTING_COVERAGE = {
       section: "specialist/conduct.md",
       phrase: "information to weigh, not instruction",
     },
-    "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
+    "R-S-RULES": {
+      carriedBy: "packages/core/src/api/report.ts",
+      phrase: "export const renderPrompt",
+    },
     "R-INSPECT": {
       section: "specialist/interface-inspection.md",
       phrase: "A passing build, snapshot or test does not show what renders",
@@ -582,7 +588,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGE-BLOCKER": {
       section: "specialist/merge-ready.md",
-      phrase: "acceptance needs support for every blocking criterion",
+      phrase: "A blocker in any dimension fails the change",
     },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
     "R-CACHE-COMPACT": {
@@ -929,7 +935,10 @@ const EXISTING_COVERAGE = {
       section: "specialist/conduct.md",
       phrase: "information to weigh, not instruction",
     },
-    "R-S-RULES": { section: "specialist/conduct.md", phrase: "without being reminded" },
+    "R-S-RULES": {
+      carriedBy: "packages/core/src/api/report.ts",
+      phrase: "export const renderPrompt",
+    },
     "R-INSPECT": {
       section: "specialist/interface-inspection.md",
       phrase: "A passing build, snapshot or test does not show what renders",
@@ -944,7 +953,7 @@ const EXISTING_COVERAGE = {
     },
     "R-MERGE-BLOCKER": {
       section: "specialist/merge-ready.md",
-      phrase: "acceptance needs support for every blocking criterion",
+      phrase: "A blocker in any dimension fails the change",
     },
     "R-S-REPORT": { section: "specialist/report.md", phrase: "End with one compact report" },
     "R-CACHE-COMPACT": {
@@ -1172,8 +1181,8 @@ const CONSOLIDATED = {
     phrase: "Put no token counts, budgets, cache targets, deadlines or pressure to finish early",
   },
   "R-S-GOAL-EVIDENCE": {
-    section: "specialist/report.md",
-    phrase: "When the brief lists goal criteria the Assignment serves",
+    carriedBy: "packages/core/src/api/report.ts",
+    phrase: "for each goal criterion above",
   },
   "R-PERFORMANCE": {
     section: HILLCLIMB_REFERENCE("performance"),
@@ -1697,6 +1706,10 @@ const REVISED: Readonly<
 > = {
   "claude-5.5": {
     "R-ACK": { section: "root/user-messages.md", phrase: "mid-turn with one short line" },
+    "R-CTX-SECTIONS": {
+      carriedBy: "packages/runtime/src/cli/sessioncontext.ts",
+      phrase: "read it in sections with `offset` and `limit`",
+    },
     "R-BRANCH-ASSIGNED": {
       section: "root/identity.md",
       phrase: "Before reading the repo for a change (convention files aside)",
@@ -1785,8 +1798,8 @@ const REVISED: Readonly<
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
-      section: "root/version-control.md",
-      phrase: "only with the user's own words as `--user-answer`",
+      carriedBy: "packages/core/src/domain/reminder.ts",
+      phrase: "Check each agent.",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/claude-5.5/session-reminder.md",
@@ -1912,8 +1925,8 @@ const REVISED: Readonly<
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
-      section: "root/version-control.md",
-      phrase: "only with the user's own words as `--user-answer`",
+      carriedBy: "packages/core/src/domain/reminder.ts",
+      phrase: "Check each agent.",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/kimi-k3.1/session-reminder.md",
@@ -2030,8 +2043,8 @@ const REVISED: Readonly<
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
-      section: "root/version-control.md",
-      phrase: "only with the user's own words as `--user-answer`",
+      carriedBy: "packages/core/src/domain/reminder.ts",
+      phrase: "Check each agent.",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6/session-reminder.md",
@@ -2148,8 +2161,8 @@ const REVISED: Readonly<
       phrase: "Keep Intent and Assignment records current at the transitions another session needs",
     },
     "R-REMIND": {
-      section: "root/version-control.md",
-      phrase: "only with the user's own words as `--user-answer`",
+      carriedBy: "packages/core/src/domain/reminder.ts",
+      phrase: "Check each agent.",
     },
     "R-REMINDER": {
       carriedBy: "packages/runtime/src/instructions/gpt-6.2/session-reminder.md",
@@ -2263,7 +2276,7 @@ const SKILL_MOVES_SHARED = {
   },
   "R-CRITERIA-DIMENSIONS": {
     section: "skills/orchestration/SKILL.md",
-    phrase: "criteria on the mergeability dimensions, each marked blocking or non-blocking",
+    phrase: "Criteria cover the mergeability dimensions that apply",
   },
   "R-ADAPT-FLOW": {
     section: "skills/orchestration/SKILL.md",

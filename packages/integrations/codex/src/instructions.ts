@@ -222,7 +222,6 @@ const ROOT_EDITS: Readonly<Record<string, ReadonlyArray<Edit>>> = {
     replace("holyagent reminders and session-start status,", "holyagent reminders,"),
     replace(" workflow diagnostics,", ""),
   ],
-  "version-control.md": [paragraph("A Stop reminder lists", "")],
   "skills.md": [
     replace("read each when several apply", "load each when several apply"),
     replace(

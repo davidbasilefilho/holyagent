@@ -412,7 +412,7 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(design?.content).toContain(check)
   })
 
-  test("has the root point to the iteration skill for the locked goal and the specialist support each served criterion", async () => {
+  test("has the root point to the iteration skill for the locked goal and the skill name each served criterion", async () => {
     const root = ["root/delegating.md", "root/skills.md"]
       .map((file) => read(join(FAMILY, file)))
       .join("\n")
@@ -424,9 +424,6 @@ describe.each(FAMILIES)("instruction sources of family %s", (family) => {
       expect(root).toContain(usage)
     expect(root).not.toContain("leaves the goal empty")
     expect(root).not.toContain("[kind[(threshold)]:]")
-    expect(read(join(FAMILY, "specialist/report.md"))).toContain(
-      "When the brief lists goal criteria the Assignment serves, give each its own line, starting with its id (its text also works).",
-    )
     // The HolyAgent copy of the iteration skill carries the goal fields too; the standalone copy
     // names no root or CLI, so it has none.
     const hillclimb = (files: ReadonlyArray<{ path: string; content: string }>) =>
@@ -613,12 +610,8 @@ describe("instruction sources", () => {
       for (const part of [
         "Never read or edit the record files under `.holyagent/`, and never run git on the state branch or in its worktree",
         "Every command takes the state lock, so concurrent sessions and agents write one at a time, and checks the whole record before writing",
-        "- `intent update`: `--add-requirement <text>`, `--remove-requirement <exact text>`, `--remove-requirement-at <n>` and `--replace-requirement <n=text>`",
-        "- `assignment edit <id>`: `--objective`, and `--add-<list>`, `--remove-<list>`, `--remove-<list>-at <n>` and `--replace-<list> <n=item>`",
-        "Only a Ready Assignment of an open Intent at its live revision is edited",
-        "- `state sync`, in `branch` mode: fetches the state branch",
-        "pushes what the remote lacks without forcing",
-        "In `work` and `local` mode it says there is nothing to carry",
+        "Change one field or list item at a time instead of resending a record",
+        "The item flags, `--ship` and `state sync` are described in the command's help",
         "push the state branch (`holyagent/state` by default) with `holyagent-cli state sync` when its records changed",
       ])
         expect({ family, part, found: skill.includes(part) }).toEqual({ family, part, found: true })

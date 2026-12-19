@@ -1427,14 +1427,13 @@ describe("agents", () => {
       )
   })
 
-  test("the root briefs a review with diff file and range, reads long files by sections and sends long logs to a file", () => {
+  test("the root briefs a review with diff file and range and sends long logs to a file", () => {
     // Review briefs moved to the root-internal orchestration skill.
     const root = rootWithSkills()
     // The brief the CLI writes names the work tree, so the root adds only the diff file and range.
     expect(root).toContain(
       "names the path of the diff file a writer lists as `diff-file` evidence and the range under review",
     )
-    expect(root).toContain("by sections with an offset and a limit")
     expect(root).toContain("to a file and read a summary of it")
   })
 
