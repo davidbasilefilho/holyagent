@@ -777,11 +777,13 @@ describe("the fetch of the remote state branch", () => {
         "remote",
         "add",
         "origin",
-        `http://localhost:${server.port}/octo/p.git`,
+        `http://127.0.0.1:${server.port}/octo/p.git`,
       ])
       await sh(dir, ["git", "config", "credential.helper", helper])
 
-      const found = await Effect.runPromise(fetchRemoteBranch(dir, GIT_ENV, STATE))
+      // 127.0.0.1 and a longer timeout than the default: on Windows, `localhost` and a slow git
+      // start can spend the default 8 s before git asks its helper, which is what this checks.
+      const found = await Effect.runPromise(fetchRemoteBranch(dir, GIT_ENV, STATE, 30_000))
 
       expect(found).toBe(false)
       expect(await Bun.file(log).text()).toContain("get")
