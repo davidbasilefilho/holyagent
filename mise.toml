@@ -1,7 +1,8 @@
 [tools]
 # ctx7 runs on Node.
 node = "lts"
-# Bun remains the runtime, package manager and test runner.
+# Bun is the runtime, package manager, test runner, type checker, linter and formatter; the check,
+# lint and fmt commands arrived in 1.5, which mise.lock records.
 bun = "1"
 hk = "2"
 
@@ -26,25 +27,29 @@ lease = "bun packages/runtime/src/cli/main.ts lease run --"
 description = "Install the git hooks (skipped outside a git work tree, e.g. a `git archive` export)"
 run = "bun scripts/prepare.ts"
 
+# Bun's own toolchain does the type check, the lint and the formatting. The root package.json has
+# scripts with the same names that delegate here, and a script wins over the built-in command, so
+# every task passes --no-script to reach the built-in.
+
 [tasks.check]
-description = "Type-check the repository"
-run = "{{vars.lease}} bunx --no-install tsrs --noEmit"
+description = "Type-check the repository with bun check (TypeScript 7.1)"
+run = "{{vars.lease}} bun check --no-script"
 
 [tasks.lint]
-description = "Lint the repository with type-aware rules, without fixing"
-run = "{{vars.lease}} bunx --no-install oxlint"
+description = "Lint the repository with bun lint and its type-aware rules, without fixing"
+run = "{{vars.lease}} bun lint --no-script"
 
 [tasks."lint:fix"]
-description = "Lint the repository and write fixes (extra arguments go to Oxlint)"
-run = "bunx --no-install oxlint --fix"
+description = "Lint the repository and write fixes (extra arguments go to bun lint)"
+run = "bun lint --no-script --fix"
 
 [tasks.fmt]
-description = "Format the repository in place (extra arguments go to Oxfmt)"
-run = "bunx --no-install oxfmt"
+description = "Format the repository in place with bun fmt (extra arguments go to it)"
+run = "bun fmt --no-script"
 
 [tasks."fmt:check"]
-description = "Check formatting without writing"
-run = "bunx --no-install oxfmt --check"
+description = "Check formatting with bun fmt, without writing"
+run = "bun fmt --no-script --check"
 
 [tasks.test]
 description = "Run the test suite under the heavy-check lease"

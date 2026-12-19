@@ -292,8 +292,7 @@ export const createMetricsReader = (): MetricsReader => {
       const assistant = assistantEvent(event)
       if (Option.isSome(assistant)) {
         const { id, model, usage, content } = assistant.value.message
-        for (const vision of visionsNamed(content))
-          if (!firstSeen.has(vision)) firstSeen.set(vision, index)
+        for (const vision of visionsNamed(content)) firstSeen.getOrInsert(vision, index)
         if (id !== undefined && model !== undefined && usage !== undefined)
           messages.set(id, {
             model,

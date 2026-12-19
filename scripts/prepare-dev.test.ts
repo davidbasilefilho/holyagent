@@ -19,8 +19,8 @@ afterEach(async () => {
 })
 
 describe("the dev toolchain check", () => {
-  test("is false when node_modules has no Oxc dev dependencies, as after a consumer install", async () => {
-    expect(hasDevToolchain(await makeRoot())).toBe(false)
+  test("is false when node_modules has no dev dependencies, as after a consumer install", async () => {
+    expect(await hasDevToolchain(await makeRoot())).toBe(false)
   })
 
   test("is true with dev dependencies and a native mise command", async () => {
@@ -30,10 +30,20 @@ describe("the dev toolchain check", () => {
     const shim = join(bin, process.platform === "win32" ? "mise.cmd" : "mise")
     await writeFile(shim, "")
     await chmod(shim, 0o755)
-    const hook = join(bin, process.platform === "win32" ? "oxlint.cmd" : "oxlint")
-    await writeFile(hook, "")
-    await chmod(hook, 0o755)
-    expect(hasDevToolchain(root)).toBe(true)
+    const plugin = join(root, "node_modules", "eslint-plugin-jsdoc")
+    await mkdir(plugin, { recursive: true })
+    await writeFile(join(plugin, "package.json"), "{}")
+    expect(await hasDevToolchain(root)).toBe(true)
+  })
+
+  test("is false with native mise but no dev dependencies", async () => {
+    const root = await makeRoot()
+    const bin = join(root, "node_modules", ".bin")
+    await mkdir(bin, { recursive: true })
+    const shim = join(bin, process.platform === "win32" ? "mise.cmd" : "mise")
+    await writeFile(shim, "")
+    await chmod(shim, 0o755)
+    expect(await hasDevToolchain(root)).toBe(false)
   })
 })
 
