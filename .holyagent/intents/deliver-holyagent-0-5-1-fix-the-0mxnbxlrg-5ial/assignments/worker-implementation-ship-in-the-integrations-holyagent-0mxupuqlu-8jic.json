@@ -1,0 +1,83 @@
+{
+  "id": "assignment-0mxupuqlu-8jic",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the destructive-git hook and the catch-up skill"
+  },
+  "slug": "ship-in-the-integrations-holyagent",
+  "objective": "Ship, in the integrations HolyAgent distributes, a pre-tool hook that asks for confirmation before destructive Git the user did not ask for, and a model-invoked catch-up skill that decides whether a task's work still matters and then drops or continues it.",
+  "state": "Running",
+  "scope": [
+    "Hook (maintainer, approved): a PreToolUse hook that blocks destructive git when the user did not ask for it; the maintainer's decision on the form: it asks for confirmation in the permission prompt instead of denying, so the user stays the one who decides. Cover at least git reset --hard, git clean with -f, git checkout -- <paths>, git restore of worktree files, git stash drop and clear, git branch -D, and force pushes (--force, --force-with-lease, -f, +refspec), however the command spells git's global options where feasible (for example git -C dir). It never denies, never asks for anything else, and gives a one-line reason naming the effect.",
+    "This reverses a documented design: today HolyAgent's hooks only add context and nothing blocks a write (docs/hooks.md, the root instructions, R-ids that say so). Update those statements to say the one exception, and record the decision in docs/decisions.md with the maintainer's reason. Read docs/hooks.md first for how hooks are built, registered, tested and shipped for each harness; implement the hook for every harness whose hook system can ask before a tool call (Claude Code's plugin hooks at least; Pi or Codex where they support it, else say so), with the hook logic in TypeScript under the runtime and tests that call the public entry with real inputs.",
+    "Catch-up skill (maintainer, approved, from Theo's 'My New Favorite Skill Is Effortless'): a distributed skill, loaded by the model when a user asks to catch up on, resume or check in on earlier work. It checks whether the work still matters: its own PR merged or closed, the problem already fixed on the default branch, or someone else further along. Drop path: close its own PR, clean up what the task started strictly by the handles HolyAgent recorded for it (branches, worktrees, PRs on the Intent), and settle the Intent. Continue path: update against the base and give a 15-second summary: what it is, where it stands, what is left, the next step. A catch-up request counts as the user asking for those steps under the hook, only for what the task itself created: the hook does not ask for a destructive step whose every target is a handle recorded on the Intent in use while a catch-up drop is in progress, and asks for anything else. Design the smallest mechanism for that (for example a CLI step the skill runs that marks the drop, read by the hook), with tests. Branch deletion still follows the existing rule that branches are deleted only when the user asks.",
+    "Write the skill through the write-skills skill (.claude/skills/write-skills/SKILL.md) and register it in the skill catalog for each integration the way existing skills are (packages/runtime/src/instructions/skill-catalog.ts and related). Also check that every HolyAgent skill is model-invoked (no flag that limits it to a slash command); fix any that is not, or report why it must stay."
+  ],
+  "constraints": [
+    "Questions for the maintainer go through the root; do not stop to ask.",
+    "Make no version-control writes (no commit, branch, push, stash, reset or checkout) and no edits under .git/ or .holyagent/; report your changed paths for the root to commit.",
+    "This repository has CI: run locally only the targeted tests of what you changed (the instruction mirror, coverage, generated-plugin and integration tests that cover your change, plus bun check --no-script, bun lint --no-script and bun fmt --no-script --check on changed files) and leave the full suite and repo-wide gates to CI. Put the scratchpad bin first on PATH (export PATH=/tmp/claude-0/s/524566509227/scratchpad/bin:$PATH) so bun is 1.5.0 and mise is found; the default bun on PATH is 1.4.4 and lacks bun lint.",
+    "A behavior change to the instructions HolyAgent distributes starts in packages/runtime/src/instructions/requirements/ and reaches every family in FAMILIES with its coverage entry, following .claude/skills/requirements/SKILL.md (read it first) and each family's guide.md; apply the instruction-writing skill (packages/runtime/src/instructions/claude-5.5/skills/instruction-writing/SKILL.md) to text a model reads. Adjust an existing requirement that already covers a point instead of adding a duplicate. Rebuild the generated plugin with `bunx --no-install mise run build` and include its output; another writer is changing other instructions in parallel, and the root rebuilds generated files after merging.",
+    "Write as the repository owner: no mention of agents, Claude, sessions or 'the user' in repository docs beyond what the existing text does; follow AGENTS.md's code and writing rules."
+  ],
+  "criteria": [
+    {
+      "text": "A destructive Git command reaches the permission prompt as an ask with a one-line reason in every harness that supports asking before a tool call, and ordinary Git passes untouched, shown by tests through the hook's public entry",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "During a recorded catch-up drop, a destructive step whose every target is a handle recorded on the Intent in use runs without the prompt, and any other target still asks, shown by tests",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The catch-up skill exists in every integration's catalog, is model-invoked, and states the still-matters checks, the drop path and the continue path with the 15-second summary",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "docs/hooks.md, docs/decisions.md and the root instructions no longer say that nothing blocks a write, and name this one exception",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Every HolyAgent skill is model-invoked, or the report says which is not and why",
+      "blocking": false,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The requirements mirror, id coverage, generated-plugin, hook and skill-catalog tests pass after a rebuild",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Nothing outside the hook, the catch-up skill, their registration, docs and coverage changes",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file"
+  ],
+  "ownershipPaths": [
+    "packages/runtime",
+    "packages/integrations",
+    "packages/core/src",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T17:53:57.042Z"
+  },
+  "createdAt": "2026-12-19T17:53:57.042Z"
+}
