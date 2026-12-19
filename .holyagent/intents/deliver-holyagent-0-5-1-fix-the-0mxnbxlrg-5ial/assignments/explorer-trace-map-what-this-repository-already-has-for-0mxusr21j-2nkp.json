@@ -10,7 +10,7 @@
   },
   "slug": "map-what-this-repository-already-has-for",
   "objective": "Map what this repository already has for measuring and hillclimbing HolyAgent's own instructions and delivery (benchmark/, packages/designbench, the hillclimb skill and its references, routing evidence, any repo-history metrics), and propose a concrete design for step 7, the reusable hillclimb, that reuses it. Step 7, as approved by the maintainer: the umbrella for measurements; a blinded ablation eval of the instructions in three arms (full, domain-only, minimal) with a prune rule registered before the run, as Lauren (@poteto) proposes; reverts and missed bugs become eval cases; one speed metric and one quality metric (revert rate) to measure changes such as the PR stacks rule; PRs per task, review rounds and conflicts per PR before and after, from a baseline taken from the repository's own history. Step 8, the prompt audit, will use this harness as its goal, so the design must let an audit change be measured.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "Source text of the approved batches: /tmp/claude-0/s/524566509227/scratchpad/step7-batches.txt",
     "benchmark/hillclimb.md, benchmark/comparison.md, benchmark/rounds, packages/designbench, packages/runtime/src/instructions/claude-5.5/skills/hillclimb, docs/benchmark.md, mise.toml tasks, scripts/",
@@ -46,9 +46,50 @@
   "dependencies": [],
   "independentFrom": [],
   "specialist": {
+    "agentId": "af4cd7e86d66412cf",
     "model": "sonnet",
-    "effort": "xhigh",
-    "startedAt": "2026-12-19T19:15:04.087Z"
+    "effort": "high",
+    "tier": "default",
+    "kind": "reader",
+    "startedAt": "2026-12-19T19:15:04.087Z",
+    "finishedAt": "2026-12-19T19:19:51.134Z"
+  },
+  "result": "result: design for step 7 in three PRs\nevidence:\nfiles-read: listed in the full report (benchmark, scripts/benchmark, evals, hillclimb skill, generate.ts, skills.ts, coverage.ts, state branch, gh REST)\ndesign: Parts A, B and C with files, commands, formats, blinding and CI versus person split, saved as hillclimb-design.md in the scratchpad\n1: reuse named with paths; missing pieces stated (no collector, zero reverts, no GitHub reviews, merge commits as conflict proxy)\n2: each part has files, commands, data format, blinding and CI versus person split\n3: three PRs by reason to merge with checks, and seven maintainer decisions\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Design reuses the benchmark, evals and hillclimb patterns with paths and gives a buildable three-PR split",
+    "criteria": [
+      {
+        "criterion": "The existing pieces that the design reuses are named with file paths, and what is missing is stated",
+        "support": "reuse named with paths; missing pieces stated (no collector, zero reverts, no GitHub reviews, merge commits as conflict proxy)"
+      },
+      {
+        "criterion": "The design gives, for each part (history metrics baseline, revert and missed-bug eval cases, blinded three-arm ablation with pre-registered prune rule), the files and commands to add, the data format, how blinding works, and what can run in CI versus needs a person's plan or model budget",
+        "support": "each part has files, commands, data format, blinding and CI versus person split"
+      },
+      {
+        "criterion": "The design is split into the smallest set of PRs by reason to merge, with what each PR checks, and names any decision only the maintainer can make",
+        "support": "three PRs by reason to merge with checks, and seven maintainer decisions"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "files-read",
+        "support": "listed in the full report (benchmark, scripts/benchmark, evals, hillclimb skill, generate.ts, skills.ts, coverage.ts, state branch, gh REST)"
+      },
+      {
+        "label": "design",
+        "support": "Parts A, B and C with files, commands, formats, blinding and CI versus person split, saved as hillclimb-design.md in the scratchpad"
+      }
+    ]
+  },
+  "usage": {
+    "input": 48,
+    "cacheRead": 1940289,
+    "cacheWrite": 107528,
+    "output": 26919,
+    "calls": 23,
+    "apiEquivalentUsd": 0.893427
   },
   "createdAt": "2026-12-19T19:15:04.087Z"
 }
