@@ -10,7 +10,7 @@
   },
   "slug": "build-part-c-of-the-step-7-design-arms",
   "objective": "Build Part C of the step 7 design: arms as (git ref, filter) pairs built from generate() into a folder outside the repo, a registration committed before any run, sealed blinding, a run wrapper over the eval tool, a report and the registered prune rule, plus the saved umbrella hillclimb definition benchmark/instructions-hillclimb.md and docs/ablation.md. Design: /tmp/claude-0/s/524566509227/scratchpad/hillclimb-design.md, section 2 Part C.",
-  "state": "Running",
+  "state": "Succeeded",
   "scope": [
     "scripts/ablation/ (main, arms, register, blind, run, report, prune) with tests that need no model",
     "mise.toml tasks ablation:arms, ablation:verify, ablation:report (CI-safe) and ablation:run (model budget; never run here)",
@@ -64,7 +64,49 @@
     "effort": "high",
     "tier": "default",
     "kind": "writer",
-    "startedAt": "2026-12-19T19:20:27.907Z"
+    "startedAt": "2026-12-19T19:20:27.907Z",
+    "finishedAt": "2026-12-19T19:36:09.007Z"
+  },
+  "result": "result: Part C built; 69 ablation tests pass with no model.\nevidence:\n1: arms.test.ts 11 pass: full equals generate() and dist byte for byte, domain-only has category skills only and no agents, hooks or scripts, minimal is a manifest; ablation:arms --ref HEAD built all three in the real repo.\n2: register.test.ts 16 and blind.test.ts 6 pass: hashes, sealed keyHash, verify fails on mismatch and on results before registration; unseal refuses before scores and on a wrong key.\n3: prune.test.ts 9 and report.test.ts 6 pass: tie, drop beyond delta and uncited rule keep; report byte-identical on rerun; mutation checks confirmed the tests bite.\n4: benchmark/instructions-hillclimb.md parses with parseDefinition; names quality, speed and size checks, levers, frozen items, stop and the two-ref audit form.\nchecks-run: root reran scripts/ablation plus core hillclimb tests, 168 pass 0 fail.\nchanged-paths: scripts/ablation/, benchmark/instructions-hillclimb.md, docs/ablation.md, mise.toml, docs/README.md, docs/hillclimbs.md.\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Harness matches the design; root reran 168 tests green and reviewed the definition",
+    "criteria": [
+      {
+        "criterion": "ablation:arms builds full (equal to the generated plugin), domain-only (no agents, hooks or CLI, standalone category skills only) and a no-plugin minimal arm from any git ref, outside the repository, with tests",
+        "support": "arms.test.ts 11 pass: full equals generate() and dist byte for byte, domain-only has category skills only and no agents, hooks or scripts, minimal is a manifest; ablation:arms --ref HEAD built all three in the real repo."
+      },
+      {
+        "criterion": "Registration records arm and case hashes, metrics, delta, repeats and prune unit; ablation:verify fails on a hash mismatch or when the registration commit is not an ancestor of the results; blinding is seeded, the key is sealed by hash and unsealed only after scores exist; tested without a model",
+        "support": "register.test.ts 16 and blind.test.ts 6 pass: hashes, sealed keyHash, verify fails on mismatch and on results before registration; unseal refuses before scores and on a wrong key."
+      },
+      {
+        "criterion": "The prune function keeps a rule on a tie, on a drop beyond delta and when no case cites it, and the report is byte-identical on rerun, with tests",
+        "support": "prune.test.ts 9 and report.test.ts 6 pass: tie, drop beyond delta and uncited rule keep; report byte-identical on rerun; mutation checks confirmed the tests bite."
+      },
+      {
+        "criterion": "The umbrella hillclimb definition names the quality, speed and size checks, the levers, what is frozen and the stop, and step 8 can measure an audit as two refs with the full filter",
+        "support": "benchmark/instructions-hillclimb.md parses with parseDefinition; names quality, speed and size checks, levers, frozen items, stop and the two-ref audit form."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "root reran scripts/ablation plus core hillclimb tests, 168 pass 0 fail."
+      },
+      {
+        "label": "changed-paths",
+        "support": "scripts/ablation/, benchmark/instructions-hillclimb.md, docs/ablation.md, mise.toml, docs/README.md, docs/hillclimbs.md."
+      }
+    ]
+  },
+  "usage": {
+    "input": 140,
+    "cacheRead": 12337244,
+    "cacheWrite": 242308,
+    "output": 126031,
+    "calls": 70,
+    "apiEquivalentUsd": 3.463546
   },
   "createdAt": "2026-12-19T19:20:27.907Z"
 }
