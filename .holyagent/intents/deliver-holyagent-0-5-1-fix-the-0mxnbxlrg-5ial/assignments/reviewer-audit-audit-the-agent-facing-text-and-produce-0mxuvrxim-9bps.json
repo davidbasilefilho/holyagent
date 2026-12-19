@@ -1,0 +1,57 @@
+{
+  "id": "assignment-0mxuvrxim-9bps",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Reviewer.audit",
+  "role": {
+    "name": "prompt auditor",
+    "kind": "reader",
+    "focus": "the claude-5.5 instructions and AGENTS.md"
+  },
+  "slug": "audit-the-agent-facing-text-and-produce",
+  "objective": "Audit the agent-facing text and produce a classification that the prompt-audit change will act on. Text: every requirement in packages/runtime/src/instructions/requirements/ (the model-agnostic source; one line per R- id), with its claude-5.5 translation, the claude-5.5 guide.md rules, and this repository's AGENTS.md. Sort each rule, in this order, into exactly one category: (1) restates code: the behavior is already fixed by code, a hook, the CLI, a test or a setting, so the text can go (name the enforcing file); (2) mechanically enforceable: a lint, type, schema check or test could enforce it, so it should become that check and then the text goes (name the check to add and where); (3) real judgment: keep, and say whether it can be shorter. Also flag procedures (step lists a model follows only in one situation) that belong in a skill rather than the always-loaded root text, and rules that duplicate another rule. This is the maintainer-approved audit order from Lauren (@poteto): try a lint, type or test before rewriting a rule.",
+  "state": "Running",
+  "scope": [
+    "packages/runtime/src/instructions/requirements/**",
+    "packages/runtime/src/instructions/claude-5.5/** (root text, agents, skills, guide.md)",
+    "packages/runtime/src/instructions/coverage.ts (which ids are already carriedBy code)",
+    "AGENTS.md",
+    "the CLI, hooks and tests under packages/ and scripts/ as needed to prove a rule restates code",
+    "docs/instruction-audit.md for past audits; do not repeat their settled findings without saying so"
+  ],
+  "constraints": [
+    "Read only: no edits, no version-control writes",
+    "Run no paid model or agent session",
+    "Merge to main, publishing and pushes to the base branch wait for the maintainer's yes"
+  ],
+  "criteria": [
+    {
+      "text": "Every requirement id and every AGENTS.md rule is classified into exactly one category, with the enforcing file for category 1 and the proposed check and its location for category 2",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Procedures that belong in a skill and duplicated rules are listed with where they should move or which rule owns them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The result gives word counts before and an estimate after for the root text and each affected skill, and proposes a split into PRs by reason to merge (delete restated text; add checks then delete; move procedures; shorten judgment)",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "files-read",
+    "classification-file"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "haiku",
+    "effort": "xhigh",
+    "startedAt": "2026-12-19T20:39:43.726Z"
+  },
+  "createdAt": "2026-12-19T20:39:43.726Z"
+}
