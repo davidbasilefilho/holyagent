@@ -140,7 +140,7 @@ test("parallel orchestration, briefs, the final report and open Intents reach ev
     const lower = text.toLowerCase()
     for (const section of ["what needs the user", "what changed", "what was found"])
       expect(lower).toContain(section)
-    expect(lower).toContain("merge only when the user's words authorize it")
+    expect(lower).toMatch(/merging, publishing, deploying.*approval first/)
     expect(text).toContain("with credit to its author")
     // Effort comes from the route: no root text asks a model to think hard or at maximum effort.
     expect(text).not.toMatch(/think (carefully|hard|harder|deeply)|maximum effort|max effort/i)
@@ -156,19 +156,24 @@ test("comparison and steering guidance reaches each root", async () => {
     "Codex root": CODEX_ROOT_TEXT,
   }
   for (const [surface, text] of Object.entries(surfaces)) {
+    // The request is read, and a comparison answered, among the user-message rules; the
+    // conditions and corrections stay under Evidence and steering.
+    const messages = text.split(/^## User messages$/m)
+    expect(messages, surface).toHaveLength(2)
+    const request = messages[1]?.split(/^## /m)[0] ?? ""
+    expect(request, surface).toMatch(/question.*(?:ask you to act|request to act)/i)
+    expect(request, surface).toMatch(/mention.*not approval/i)
+    const comparison = request.split("\n").find((line) => /evidence.*per option/i.test(line)) ?? ""
+    expect(comparison, surface).toMatch(/comparison/i)
+    expect(comparison, surface).toMatch(/(?:this|that|the requested) turn/i)
+    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify)/i)
+    expect(comparison, surface).toMatch(/verified.*not.*why/i)
+    expect(comparison, surface).toMatch(/(?:status|state)(?: report| recap)?.*promise/i)
+    expect(comparison, surface).toMatch(/without changing|unchanged|no changes|change no state/i)
+    expect(comparison, surface).toMatch(/independently authorized/i)
     const sections = text.split(/^## Evidence and steering$/m)
     expect(sections, surface).toHaveLength(2)
     const guidance = sections[1]?.split(/^## /m)[0] ?? ""
-    expect(guidance, surface).toMatch(/question.*(?:ask you to act|request to act)/i)
-    expect(guidance, surface).toMatch(/mention.*not approval/i)
-    const comparison = guidance.split("\n").find((line) => /evidence.*per option/i.test(line)) ?? ""
-    expect(comparison, surface).toMatch(/comparison/i)
-    expect(comparison, surface).toMatch(/(?:this|that) turn/i)
-    expect(comparison, surface).toMatch(/(?:cannot|could not) (?:be verified|verify)/i)
-    expect(comparison, surface).toMatch(/verified.*not.*why/i)
-    expect(comparison, surface).toMatch(/(?:status|state) (?:report|recap).*promise/i)
-    expect(guidance, surface).toMatch(/without changing|unchanged|no changes/i)
-    expect(guidance, surface).toMatch(/independently authorized/i)
     expect(guidance, surface).toMatch(/missing.*keep.*current state/i)
     expect(guidance, surface).toMatch(/condition.*exception/i)
     expect(guidance, surface).toMatch(/each.*before changing/i)
@@ -185,13 +190,13 @@ test.each([
     [
       /question.*(?:ask you to act|request to act)/i,
       /mention.*not approval/i,
-      /single fact or a comparison.*(?:without changing|unchanged)/i,
+      /(?:single fact or a comparison.*(?:without changing|unchanged)|change no state unless a change is independently authorized)/i,
     ],
   ],
   [
     "direct follow-up without abandoning authorized work",
     [
-      /answer.*status, explanation or comparison.*turn/i,
+      /(?:answer.*status, explanation or comparison.*turn|a status, a comparison, a check\).*in the requested turn)/i,
       /continue authorized work.*not change/i,
       /outcome.*verified.*not.*why/i,
     ],
@@ -202,7 +207,7 @@ test.each([
   ],
   [
     "disconfirmed premise without unapproved substitution",
-    [/false premise.*concrete blocker/i, /do not silently substitute/i],
+    [/false premise.*concrete blocker/i, /(?:do not|never) silently substitute/i],
   ],
   [
     "CI and PR evidence is retrieved before asking",

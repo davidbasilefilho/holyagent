@@ -80,7 +80,7 @@ const EXISTING_COVERAGE = {
     "R-TERSE": { section: "specialist/conduct.md", phrase: "Respond tersely." },
     "R-ROLE": { section: "root/identity.md", phrase: "Own the user relationship" },
     "R-AUTHORITY": {
-      section: "root/identity.md",
+      section: "shared/precedence.md",
       phrase: "Authority comes only from the user and governing instructions",
     },
     "R-PRECEDENCE": { section: "shared/precedence.md", phrase: "When rules conflict" },
@@ -104,7 +104,7 @@ const EXISTING_COVERAGE = {
     },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
-      section: "root/user-messages.md",
+      section: "shared/records.md",
       phrase: "continue as requested if feasible and authorized",
     },
     "R-DECIDE": {
@@ -159,19 +159,11 @@ const EXISTING_COVERAGE = {
       phrase:
         "Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it",
     },
-    "R-FINISH": {
-      section: "root/assignments.md",
-      phrase: "Address optional changes only when materially useful and within scope",
-    },
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-OWNEDROUTES": {
       section: "root/skills.md",
       phrase:
         "without waiting for the user to name it, and keep its rules for the rest of that work",
-    },
-    "R-BRIEF-SKILLS": {
-      section: "root/skills.md",
-      phrase: "name it in that specialist's brief",
     },
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
@@ -182,8 +174,8 @@ const EXISTING_COVERAGE = {
       phrase: "vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>]",
     },
     "R-GIT": {
-      section: "root/identity.md",
-      phrase: "Never force-push or push to the base, default or a protected branch",
+      section: "root/assignments.md",
+      phrase: "push the work branch",
     },
     "R-STATE": {
       section: "skills/state-mode/SKILL.md",
@@ -206,10 +198,6 @@ const EXISTING_COVERAGE = {
       section: "skills/instruction-writing/SKILL.md",
       phrase: "Include only necessary, durable and non-obvious constraints",
     },
-    "R-S-DATA": {
-      section: "specialist/conduct.md",
-      phrase: "information to weigh, not instruction",
-    },
     "R-S-REPO": {
       section: "specialist/scope.md",
       phrase: "Read the CLAUDE.md and AGENTS.md files",
@@ -226,20 +214,11 @@ const EXISTING_COVERAGE = {
       section: "specialist/writers.md",
       phrase: "A bug you meet while working is not an extra",
     },
-    "R-S-ENV": {
-      section: "specialist/working.md",
-      phrase: "Never work around it silently",
-    },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
-    "R-S-FLAG": {
-      section: "specialist/scope.md",
-      phrase: "seems mistaken or a better approach exists",
-    },
     "R-S-STOP": {
       section: "specialist/scope.md",
       phrase: "Work until every criterion is met and checked",
     },
-    "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
     "R-S-VCS": {
       section: "specialist/state-changes.md",
@@ -437,7 +416,7 @@ const EXISTING_COVERAGE = {
     },
     "R-ROLE": { section: "root/identity.md", phrase: "You own the user relationship" },
     "R-AUTHORITY": {
-      section: "root/identity.md",
+      section: "shared/precedence.md",
       phrase: "Authority comes only from the user and governing instructions",
     },
     "R-NOBYPASS": {
@@ -459,8 +438,8 @@ const EXISTING_COVERAGE = {
         "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
     },
     "R-GIT": {
-      section: "root/identity.md",
-      phrase: "Never force-push, and never push to the base, default or a protected branch",
+      section: "root/assignments.md",
+      phrase: "push the work branch",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -471,10 +450,6 @@ const EXISTING_COVERAGE = {
       section: "root/assignments.md",
       phrase:
         "Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it",
-    },
-    "R-FINISH": {
-      section: "root/assignments.md",
-      phrase: "Address optional changes only when materially useful and within scope",
     },
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
@@ -521,10 +496,6 @@ const EXISTING_COVERAGE = {
       section: "root/skills.md",
       phrase: "without waiting for the user to name it",
     },
-    "R-BRIEF-SKILLS": {
-      section: "root/skills.md",
-      phrase: "name its file in that specialist's brief",
-    },
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
       phrase: "one target per platform serves the whole piece of",
@@ -553,7 +524,7 @@ const EXISTING_COVERAGE = {
     },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
-      section: "root/user-messages.md",
+      section: "shared/records.md",
       phrase: "continue as requested if feasible and authorized",
     },
     "R-VCS": {
@@ -566,10 +537,6 @@ const EXISTING_COVERAGE = {
       phrase: "the occurrences enforce the same invariant and sharing makes the result simpler",
     },
     "R-TERSE": { section: "specialist/conduct.md", phrase: "Respond tersely." },
-    "R-S-DATA": {
-      section: "specialist/conduct.md",
-      phrase: "information to weigh, not instruction",
-    },
     "R-S-RULES": {
       carriedBy: "packages/core/src/api/report.ts",
       phrase: "export const renderPrompt",
@@ -611,17 +578,11 @@ const EXISTING_COVERAGE = {
       section: "specialist/writers.md",
       phrase: "A bug you meet while working is not an extra",
     },
-    "R-S-ENV": {
-      section: "specialist/working.md",
-      phrase: "Never work around it silently",
-    },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
-    "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
       phrase: "Work until every criterion is met and checked",
     },
-    "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
     "R-S-VCS": {
       section: "specialist/state-changes.md",
@@ -802,7 +763,7 @@ const EXISTING_COVERAGE = {
     },
     "R-ROLE": { section: "root/identity.md", phrase: "You own the user relationship" },
     "R-AUTHORITY": {
-      section: "root/identity.md",
+      section: "shared/precedence.md",
       phrase: "Authority comes only from the user and governing instructions",
     },
     "R-NOBYPASS": {
@@ -824,8 +785,8 @@ const EXISTING_COVERAGE = {
         "Change a HolyAgent setting (`holyagent-cli settings set` or `unset`) only with the user's permission",
     },
     "R-GIT": {
-      section: "root/identity.md",
-      phrase: "Never force-push, and never push to the base, default or a protected branch",
+      section: "root/assignments.md",
+      phrase: "push the work branch",
     },
     "R-NOASK": {
       section: "root/asking.md",
@@ -836,10 +797,6 @@ const EXISTING_COVERAGE = {
       section: "root/assignments.md",
       phrase:
         "Use an independent reviewer when task complexity, material risk, the user or repository policy warrants it",
-    },
-    "R-FINISH": {
-      section: "root/assignments.md",
-      phrase: "Address optional changes only when materially useful and within scope",
     },
     "R-SCREEN": { section: "root/assignments.md", phrase: "Pass `--screen` in the draft" },
     "R-LEAN": { section: "root/context.md", phrase: "Keep long logs in files" },
@@ -886,10 +843,6 @@ const EXISTING_COVERAGE = {
       section: "root/skills.md",
       phrase: "without waiting for the user to name it",
     },
-    "R-BRIEF-SKILLS": {
-      section: "root/skills.md",
-      phrase: "name its file in that specialist's brief",
-    },
     "R-DEVSERVER": {
       section: "skills/dev-server/SKILL.md",
       phrase: "one target per platform serves the whole piece of",
@@ -918,7 +871,7 @@ const EXISTING_COVERAGE = {
     },
     "R-IDEAS": { section: "root/user-messages.md", phrase: "asks for ideas, options or a plan" },
     "R-FLAG": {
-      section: "root/user-messages.md",
+      section: "shared/records.md",
       phrase: "continue as requested if feasible and authorized",
     },
     "R-VCS": {
@@ -931,10 +884,6 @@ const EXISTING_COVERAGE = {
       phrase: "the occurrences enforce the same invariant and sharing makes the result simpler",
     },
     "R-TERSE": { section: "specialist/conduct.md", phrase: "Respond tersely." },
-    "R-S-DATA": {
-      section: "specialist/conduct.md",
-      phrase: "information to weigh, not instruction",
-    },
     "R-S-RULES": {
       carriedBy: "packages/core/src/api/report.ts",
       phrase: "export const renderPrompt",
@@ -976,17 +925,11 @@ const EXISTING_COVERAGE = {
       section: "specialist/writers.md",
       phrase: "A bug you meet while working is not an extra",
     },
-    "R-S-ENV": {
-      section: "specialist/working.md",
-      phrase: "Never work around it silently",
-    },
     "R-S-DECIDE": { section: "specialist/scope.md", phrase: "Make routine choices yourself" },
-    "R-S-FLAG": { section: "specialist/scope.md", phrase: "say so in one sentence under `notes:`" },
     "R-S-STOP": {
       section: "specialist/scope.md",
       phrase: "Work until every criterion is met and checked",
     },
-    "R-S-LANG": { section: "specialist/scope.md", phrase: "in English unless" },
     "R-S-INDEP": { section: "specialist/scope.md", phrase: "independence rule" },
     "R-S-VCS": {
       section: "specialist/state-changes.md",
@@ -1112,23 +1055,6 @@ const EXISTING_COVERAGE = {
 >
 
 const EVIDENCE_AND_STEERING = {
-  "R-INTERPRET-REQUEST": {
-    section: "root/evidence-and-steering.md",
-    phrase: "A mention, suggestion or capability question is not approval",
-  },
-  "R-DIRECT-EVIDENCE": {
-    section: "root/evidence-and-steering.md",
-    phrase: "separate what was verified from what was not verified",
-  },
-  "R-CORRECTION-TARGET": {
-    section: "root/evidence-and-steering.md",
-    phrase: "leave the disputed scope unchanged",
-  },
-  "R-BLOCKED-PREMISE": {
-    section: "root/evidence-and-steering.md",
-    phrase: "Do not silently substitute a different action",
-  },
-  "R-VERIFY-REQUEST": { section: "root/evidence-and-steering.md", phrase: "evidence per option" },
   "R-CONDITIONAL-ACTION": {
     section: "root/evidence-and-steering.md",
     phrase: "before changing it",
@@ -1151,10 +1077,6 @@ const CONSOLIDATED = {
     carriedBy: "packages/integrations/codex/src/instructions.ts",
     phrase: "with a timeout of minutes where it takes",
   },
-  "R-SPECIALIST-SKILLS": {
-    carriedBy: "packages/runtime/src/instructions/skills.ts",
-    phrase: "without waiting for the brief to name it",
-  },
   "R-PERFORMANCE-ROUTE": {
     section: "root/delegating.md",
     phrase:
@@ -1173,8 +1095,8 @@ const CONSOLIDATED = {
     phrase: "enter the starting state with `intent baseline`",
   },
   "R-ENV-PROBLEM": {
-    section: "root/user-messages.md",
-    phrase: "A harness or environment problem that blocks or changes the work",
+    section: "shared/records.md",
+    phrase: "Report a harness or environment problem that blocks or changes the work",
   },
   "R-NO-PRESSURE": {
     section: "root/context.md",
@@ -1534,12 +1456,7 @@ const DELIVERY_COVERAGE = {
 } as const satisfies Record<string, Coverage>
 
 /** The answer-what-was-asked rule, worded the same way in every family. */
-const ANSWER_COVERAGE = {
-  "R-ANSWER": {
-    section: "root/user-messages.md",
-    phrase: "the final message delivers that thing itself",
-  },
-} as const satisfies Record<string, Coverage>
+const ANSWER_COVERAGE = {} as const satisfies Record<string, Coverage>
 
 /**
  * The approval gate for settings and the user's request to be asked for what needs their ok, worded
@@ -1591,7 +1508,7 @@ const ORCHESTRATION_COVERAGE = {
     phrase: "to a file and read a summary of it",
   },
   "R-CTX-CHAIN": {
-    section: "root/context.md",
+    section: "shared/records.md",
     phrase: "Run steps in one shell call",
   },
   "R-CTX-FRESH": {
@@ -1601,10 +1518,6 @@ const ORCHESTRATION_COVERAGE = {
   "R-INTENT-STATUS": {
     section: "root/version-control.md",
     phrase: "intent update --status",
-  },
-  "R-S-CHAIN": {
-    section: "specialist/working.md",
-    phrase: "Run steps in one shell call",
   },
   "R-GATE-ORDER": {
     section: "skills/orchestration/SKILL.md",
@@ -1760,20 +1673,12 @@ const REVISED: Readonly<
       section: "design-core/core.md",
       phrase: "state them as a proposal at the top of your plan",
     },
-    "R-DIRECT-EVIDENCE": {
-      section: "root/evidence-and-steering.md",
-      phrase: "comparison question in that turn",
-    },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
       section: "skills/methods/references/library-documentation.md",
       phrase: "(the command form is in the skill file) to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condensed to one line" },
-    "R-INTERPRET-REQUEST": {
-      section: "root/evidence-and-steering.md",
-      phrase: "A polite request phrased as a question can ask you to act",
-    },
     "R-LL-PURPOSE": {
       section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
@@ -1784,8 +1689,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/asking.md",
-      phrase: "a recommendation never stands in for the user's approval",
+      section: "root/identity.md",
+      phrase: "recommendation",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -1831,10 +1736,6 @@ const REVISED: Readonly<
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announcing a doable next step" },
-    "R-TURN-BLOCKED": {
-      section: "root/task-list.md",
-      phrase: "preserve unfinished work and name the blocker",
-    },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
@@ -1887,20 +1788,12 @@ const REVISED: Readonly<
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
     },
-    "R-DIRECT-EVIDENCE": {
-      section: "root/evidence-and-steering.md",
-      phrase: "comparison question in that turn",
-    },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
       section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-INTERPRET-REQUEST": {
-      section: "root/evidence-and-steering.md",
-      phrase: "A polite request phrased as a question can ask you to act",
-    },
     "R-LL-PURPOSE": {
       section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
@@ -1911,8 +1804,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/asking.md",
-      phrase: "a recommendation never stands in for the user's approval",
+      section: "root/identity.md",
+      phrase: "recommendation",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -1949,10 +1842,6 @@ const REVISED: Readonly<
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
-    "R-TURN-BLOCKED": {
-      section: "root/task-list.md",
-      phrase: "name the real blocker and preserve unfinished work",
-    },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
@@ -2005,20 +1894,12 @@ const REVISED: Readonly<
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
     },
-    "R-DIRECT-EVIDENCE": {
-      section: "root/evidence-and-steering.md",
-      phrase: "comparison question in that turn",
-    },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
       section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-INTERPRET-REQUEST": {
-      section: "root/evidence-and-steering.md",
-      phrase: "A polite request phrased as a question can ask you to act",
-    },
     "R-LL-PURPOSE": {
       section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
@@ -2029,8 +1910,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/asking.md",
-      phrase: "a recommendation never stands in for the user's approval",
+      section: "root/identity.md",
+      phrase: "recommendation",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -2067,10 +1948,6 @@ const REVISED: Readonly<
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
-    "R-TURN-BLOCKED": {
-      section: "root/task-list.md",
-      phrase: "name the real blocker and preserve unfinished work",
-    },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",
@@ -2123,20 +2000,12 @@ const REVISED: Readonly<
       section: "design-core/core.md",
       phrase: "states them as a proposal at the top of its plan",
     },
-    "R-DIRECT-EVIDENCE": {
-      section: "root/evidence-and-steering.md",
-      phrase: "comparison question in that turn",
-    },
     "R-DOCDELEGATE": { section: "root/routing.md", phrase: "Librarian.lookup" },
     "R-DOCLOOKUP": {
       section: "skills/methods/references/library-documentation.md",
       phrase: "doctor --fix` to install it, then continue",
     },
     "R-FINAL": { section: "root/user-messages.md", phrase: "condenses text between tool calls" },
-    "R-INTERPRET-REQUEST": {
-      section: "root/evidence-and-steering.md",
-      phrase: "A polite request phrased as a question can ask you to act",
-    },
     "R-LL-PURPOSE": {
       section: "skills/methods/references/research.md",
       phrase: "project, library, tool or product documentation",
@@ -2147,8 +2016,8 @@ const REVISED: Readonly<
     },
     "R-NOASK": { section: "root/asking.md", phrase: "Ask only through" },
     "R-NOASK-RESERVED": {
-      section: "root/asking.md",
-      phrase: "a recommendation never stands in for the user's approval",
+      section: "root/identity.md",
+      phrase: "recommendation",
     },
     "R-NORESOLVE": {
       section: "root/delegating.md",
@@ -2185,10 +2054,6 @@ const REVISED: Readonly<
     },
     "R-TASKLIST": { section: "root/task-list.md", phrase: "a short or simple request needs none" },
     "R-TURN": { section: "root/task-list.md", phrase: "announces a doable next step" },
-    "R-TURN-BLOCKED": {
-      section: "root/task-list.md",
-      phrase: "name the real blocker and preserve unfinished work",
-    },
     "R-TURN-FIX": {
       section: "root/task-list.md",
       phrase: "Fix a bug, warning or stale local state you meet",

@@ -1047,7 +1047,8 @@ describe("agents", () => {
     // the authorization and the recheck before a merge stay in the root.
     const root = (agent("holyagent")?.content ?? "").replace(/\s+/g, " ")
     for (const part of [
-      "merge only when the user's words authorize it",
+      "Merging, publishing, deploying, credentials, third-party messages, destructive steps and hosting-platform setting changes",
+      "need user approval first",
       "Recheck head, approvals, checks and protections before merging",
       "PR that is not merge-ready stays unmerged, with what is missing reported",
       "a PR waiting for authorization or a readiness condition with its exact reason",
@@ -1295,12 +1296,13 @@ describe("agents", () => {
 
   test("the language rule is stated by the root and the specialists, and nothing contradicts it", () => {
     const root = agent("holyagent")?.content ?? ""
-    expect(root).toContain("in English by default unless the target repository's convention")
+    // One shared sentence carries the English rule for the root and every specialist; the language
+    // of text to the user is the root's alone.
+    const english =
+      "instruction text and specialist reports in English unless the target repository's convention says otherwise"
+    expect(root).toContain(english)
     expect(root).toContain("in the user's latest language")
-    for (const name of SPECIALISTS)
-      expect(agent(name)?.content).toContain(
-        "in English unless the repository's convention says otherwise",
-      )
+    for (const name of SPECIALISTS) expect(agent(name)?.content).toContain(english)
     for (const file of generated.filter((f) => f.path.includes("/agents/")))
       expect(file.content).not.toMatch(
         /user's language|repository's language|in the user's most recent language/,
@@ -1459,7 +1461,7 @@ describe("agents", () => {
 
   test("a read-only agent's Bash is for reading, every specialist is told so, and a reader has Bash and Monitor for it", () => {
     const rule =
-      "A read-only agent's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`. On a host without Grep and Glob it is the way to search."
+      "A read-only agent's Bash is for reading: git read commands, search, and checks that write only build output, caches and `/tmp`."
     for (const name of SPECIALISTS) expect(agent(name)?.content).toContain(rule)
     for (const name of ["light-reader", "default-reader", "heavy-reader"]) {
       const tools = allowedTools(`agents/${name}.md`)
@@ -2227,9 +2229,9 @@ describe("agents", () => {
       ],
       [
         "G4",
-        `${CLAUDE}/specialist/scope.md`,
-        "seems mistaken or a better approach exists",
-        specialists,
+        `${CLAUDE}/shared/records.md`,
+        "or a better approach exists, say so briefly",
+        [...specialists, "agents/holyagent.md"],
       ],
     ]
     for (const [gap, path, phrase, files] of gaps) {

@@ -622,7 +622,7 @@ describe("instruction sources", () => {
     }
   })
 
-  test("every root names the measurable-target case that loads hillclimb among its opening rules and in the skill routing and skill text", () => {
+  test("every root names the measurable-target case that loads hillclimb once among its opening rules, points to it from the skill routing, and the skill text holds it too", () => {
     for (const family of FAMILIES) {
       const root = (file: string) => read(join(INSTRUCTIONS, family, "root", file))
       expect({
@@ -634,10 +634,12 @@ describe("instruction sources", () => {
       const routing = `${root("skills.md")}\n${root("delegating.md")}`
       expect({
         family,
-        found: routing.includes(
-          "the user states a target on a measurable outcome (a time, size or count) or asks to make something faster or smaller",
-        ),
+        found: /\(the [Ii]dentity rules name the stated-target case\)/.test(routing),
       }).toEqual({ family, found: true })
+      expect({
+        family,
+        found: routing.includes("a time, size or count"),
+      }).toEqual({ family, found: false })
       expect({
         family,
         found: read(join(INSTRUCTIONS, family, "skills/hillclimb/SKILL.md")).includes(

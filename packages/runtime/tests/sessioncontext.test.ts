@@ -103,7 +103,7 @@ describe("the core of the root rules", () => {
       "(delegated or long multi-step)",
       "mark items in progress and completed as work happens",
       "reconcile it before the final message",
-      "the answers, the blockers only the user can clear and the report",
+      "The final message ends on the report, with no question mark",
     ])
       expect(ROOT_CORE).toContain(part)
   })
@@ -150,7 +150,7 @@ describe("the core of the root rules", () => {
   })
 
   test("sets the language rule: English for repository artifacts, the user's latest language for the user", () => {
-    expect(ROOT_CORE).toContain("in English by default unless the target repository's convention")
+    expect(ROOT_CORE).toContain("in English unless the target repository's convention")
     expect(ROOT_CORE).toContain("in the user's latest language")
   })
 
