@@ -34,6 +34,7 @@ scripts/                        Bun scripts behind the mise tasks: hooks, versio
 scripts/routing-data/           the routing-data scrapers and join (`routing:refresh`, never part of `verify`; docs/routing-data-refresh.md)
 scripts/pricing/                the API list price refresh (`pricing:refresh`, never part of `verify`; docs/pricing-refresh.md)
 scripts/benchmark/              the frontend benchmark: the round runner, capture, results viewer, versioned prompt and starter (`mise run benchmark`, never part of `verify`; docs/benchmark.md)
+scripts/history/                the history metrics: the collector, aggregates and generated overview of merged pull requests (`history:collect` never part of `verify`, `history:render`; docs/history-metrics.md)
 install/wsl-install.sh          prerequisites installer (WSL Ubuntu): Bun, Node LTS, git, gh; --dev adds mise
 install/windows-install.ps1     the same for native Windows (PowerShell; -Dev adds mise)
 docs/                           these pages; docs/pi holds the Pi integration's docs, its decisions and the research behind them

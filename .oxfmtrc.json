@@ -16,6 +16,7 @@
     "/scripts/benchmark/starters/**",
     "/scripts/benchmark/fixtures/**",
     "/benchmark/rounds/**",
+    "/benchmark/history/baseline-*.json",
     "/packages/designbench/src/routeTree.gen.ts",
     "/packages/designbench/drizzle/**",
     "/.agents/skills/**",
